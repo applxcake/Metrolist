@@ -69,6 +69,16 @@ val DeletedPlaylistIdsJsonKey = "deletedPlaylistIdsJson"
 // Cache settings
 val MusicVideoCacheJsonKey = "musicVideoCacheJson"
 val MusicVideoQualityKey = "musicVideoQuality"
+val YouTubeCanvasModeKey = "youtubeCanvasMode"
+val YouTubeCanvasQualityKey = "youtubeCanvasQuality"
+val CanvasContentOrderKey = "canvasContentOrder"
+val AnimatedCoverResolutionKey = "animatedCoverResolution"
+val AnimatedCoverCacheJsonKey = "animatedCoverCacheJson"
+val AnimatedCoverCacheSizeKey = "animatedCoverCacheSize"
+val AppleMusicArtistImagesKey = "enableAppleMusicArtistArtwork"
+val AppleMusicArtistVideosKey = "enableAppleMusicArtistVideos"
+val AppleMusicArtistVideoResolutionKey = "appleMusicArtistVideoResolution"
+val AppleMusicArtistCacheJsonKey = "appleMusicArtistCacheJson"
 val SeekDurationSecondsKey = "seekDurationSeconds"
 
 enum class SongSortType {

@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">Hareketli Kapak Önbelleği</string>
     <string name="max_animated_cover_cache_size">Maksimum hareketli kapak önbellek boyutu</string>
     <string name="clear_animated_cover_cache">Hareketli kapak önbelleğini temizle</string>
+    <string name="animated_cover_resolution">Hareketli kapak kalitesi</string>
+    <string name="animated_cover_resolution_low">Düşük (360p)</string>
+    <string name="animated_cover_resolution_medium">Orta (720p)</string>
+    <string name="animated_cover_resolution_high">Yüksek (1080p)</string>
+    <string name="animated_cover_resolution_original">Orijinal</string>
     <string name="enable_animated_covers">Hareketli kapakları etkinleştir</string>
-    <string name="enable_animated_covers_desc">Kullanılabilir olduğunda Lyprio üzerinden Spotify ve Apple Music hareketli kapaklarını göster. Daha fazla depolama alanı ve mobil veri kullanır.</string>
+    <string name="enable_animated_covers_desc">Mevcut olduğunda Apple Music’ten hareketli albüm kapaklarını göster. Daha fazla depolama ve mobil veri kullanır.</string>
     <string name="pause_listen_history">Dinleme geçmişini duraklat</string>
     <string name="queue_youtube_history_when_offline">Çevrimdışıyken YouTube geçmişini sıraya al</string>
     <string name="queue_youtube_history_when_offline_desc">Etkinleştirildiğinde, geçmiş eşitlemesine uygun şarkılar tekrar çevrimiçi olduğunuzda yeniden denenir. Dinleme geçmişini duraklatma ve geçmiş süresi ayarları geçerliliğini korur.</string>
@@ -2191,6 +2196,12 @@
     <string name="pinned">Sabitlendi</string>
     <string name="link_copied_to_clipboard">Bağlantı panoya kopyalandı</string>
     <string name="downloaded">İndirildi</string>
+    <string name="apple_music_artist_images_title">Apple Music sanatçı görselleri</string>
+    <string name="apple_music_artist_images_description">Sanatçı sayfalarında yüksek çözünürlüklü Apple Music profil görsellerini kullanın.</string>
+    <string name="apple_music_artist_videos_title">Apple Music sanatçı profil videoları</string>
+    <string name="apple_music_artist_videos_description">Mevcut olduğunda sanatçı sayfalarında hareketli Apple Music profil videolarını oynatın.</string>
+    <string name="apple_music_artist_video_quality_title">Sanatçı profil videosu kalitesi</string>
+    <string name="apple_music_artist_video_quality_description">Hareketli sanatçı profil videoları için maksimum çözünürlüğü seçin.</string>
     <string name="playback_error_sabr_attestation">YouTube SABR akış doğrulamasını reddetti.</string>
     <string name="playback_error_explicit_signed_in">Bu uygunsuz içerikli parça geçerli YouTube oturumuyla oynatılamıyor.</string>
     <string name="playback_error_explicit_sign_in">Bu uygunsuz içerikli parçayı oynatmak için YouTube Music’te oturum açın.</string>
@@ -2359,4 +2370,13 @@
     <string name="import_error_local_files_require_local_playlist">Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.</string>
     <string name="import_error_file_read_failed">Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin.</string>
     <string name="lyrics_show_translations">Çevirileri göster</string>
+    <string name="animated_cover_resolution_desc">Tek çözünürlüklü klipler orijinal çözünürlüklerini kullanır.</string>
+    <string name="youtube_canvas_quality">YouTube tuval kalitesi</string>
+    <string name="youtube_canvas_quality_desc">Kanvas arka planlar olarak gösterilen YouTube müzik videoları için kullanılan çözünürlük.</string>
+    <string name="youtube_canvas_mode">YouTube tuvali oynatma</string>
+    <string name="youtube_canvas_mode_short_clips">Kısa klipler</string>
+    <string name="youtube_canvas_mode_full_video">Tam müzik videosu</string>
+    <string name="canvas_content_order">Kanvas içerik sırası</string>
+    <string name="canvas_content_order_desc">Hangi animasyonlu resim kaynağının ilk önce deneneceğini seçin.</string>
+    <string name="canvas_source_youtube_music_video">YouTube müzik videosu</string>
 </resources>

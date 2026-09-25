@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">एनिमेटेड कभर क्याश</string>
     <string name="max_animated_cover_cache_size">अधिकतम एनिमेटेड कभर क्याश आकार</string>
     <string name="clear_animated_cover_cache">एनिमेटेड कभर क्यास मेटाउनुहोस्</string>
+    <string name="animated_cover_resolution">एनिमेटेड कभर गुणसतर</string>
+    <string name="animated_cover_resolution_low">कम (360p)</string>
+    <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
+    <string name="animated_cover_resolution_high">उच्च (1080p)</string>
+    <string name="animated_cover_resolution_original">मूल</string>
     <string name="enable_animated_covers">एनिमेटेड कभरहरू अन गर्नुहोस्</string>
-    <string name="enable_animated_covers_desc">उपलब्ध हुँदा Lyprio मार्फत Spotify र Apple Music का एनिमेटेड कभरहरू देखाउनुहोस्। यसले बढी स्टोरेज र मोबाइल डेटा प्रयोग गर्छ।</string>
+    <string name="enable_animated_covers_desc">उपलब्ध हुँदा Apple Music बाट अनिमेटेड एल्बम आर्टवर्क देखाउनुहोस्। यसले बढी स्टोरेज र मोबाइल डेटा प्रयोग गर्छ।</string>
     <string name="pause_listen_history">सुन्ने इतिहास रोक्नुहोस्</string>
     <string name="queue_youtube_history_when_offline">अफलाइन हुँदा YouTube इतिहास क्युमा राख्नुहोस्</string>
     <string name="queue_youtube_history_when_offline_desc">अन हुँदा, इतिहास सिंक गर्न योग्य गीतहरू तपाईं पुनः अनलाइन भएपछि एकपटक पुनः प्रयास गरिनेछन्। सुन्ने इतिहास पज गर्ने सेटिङ र इतिहासको अवधि भने लागू भइरहनेछन्।</string>
@@ -1083,4 +1088,19 @@
         <item quantity="one">%1$d गीत</item>
         <item quantity="other">%1$d गीतहरू</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">एकल-रिजोल्युसन क्लिपहरूले तिनीहरूको मूल रिजोल्युसन प्रयोग गर्दछ।</string>
+    <string name="apple_music_artist_images_title">एप्पल संगीत कलाकार छविहरू</string>
+    <string name="apple_music_artist_images_description">कलाकार पृष्ठहरूमा उच्च-रिजोल्युसन एप्पल संगीत प्रोफाइल छविहरू प्रयोग गर्नुहोस्।</string>
+    <string name="apple_music_artist_videos_title">एप्पल संगीत कलाकार प्रोफाइल भिडियो</string>
+    <string name="apple_music_artist_videos_description">उपलब्ध हुँदा कलाकार पृष्ठहरूमा एनिमेटेड Apple Music प्रोफाइल भिडियोहरू प्ले गर्नुहोस्।</string>
+    <string name="apple_music_artist_video_quality_title">कलाकार प्रोफाइल भिडियो गुणस्तर</string>
+    <string name="apple_music_artist_video_quality_description">एनिमेटेड कलाकार प्रोफाइल भिडियोहरूको लागि अधिकतम रिजोलुसन छनौट गर्नुहोस्।</string>
+    <string name="youtube_canvas_quality">YouTube क्यानभास गुणस्तर</string>
+    <string name="youtube_canvas_quality_desc">क्यानभास पृष्ठभूमिको रूपमा देखाइएको YouTube संगीत भिडियोहरूको लागि प्रयोग गरिएको रिजोल्युसन।</string>
+    <string name="youtube_canvas_mode">YouTube क्यानभास प्लेब्याक</string>
+    <string name="youtube_canvas_mode_short_clips">छोटो क्लिपहरू</string>
+    <string name="youtube_canvas_mode_full_video">पूरा म्युजिक भिडियो</string>
+    <string name="canvas_content_order">क्यानभास सामग्री क्रम</string>
+    <string name="canvas_content_order_desc">कुन एनिमेटेड कलाकृति स्रोत पहिले प्रयास गरिएको छ छनौट गर्नुहोस्।</string>
+    <string name="canvas_source_youtube_music_video">YouTube संगीत भिडियो</string>
 </resources>

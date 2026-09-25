@@ -8,7 +8,6 @@
     <string name="import_error_unsupported_playlist_entries">Šajā atskaņošanas sarakstā ir lokāli faili vai tiešas saites, kam Android nevar piekļūt. Importējiet sarakstu ar YouTube saitēm vai izvēlieties lokālos failus datorā.</string>
     <string name="import_error_local_files_require_local_playlist">Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.</string>
     <string name="import_error_file_read_failed">Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam.</string>
-    <string name="enable_animated_covers_desc">Rādīt animētus vākus no Spotify un Apple Music, izmantojot Lyprio, ja tie ir pieejami. Izmanto vairāk krātuves un mobilo datu.</string>
     <string name="startup_error_title">Metrolist palaišanas kļūda</string>
     <string name="lyrics_show_translations">Rādīt tulkojumus</string>
     <string name="artist_latest_release">Jaunākais izdevums</string>
@@ -20,4 +19,26 @@
         <item quantity="one">%1$d dziesma</item>
         <item quantity="other">%1$d dziesmas</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Rādīt animētus vākus no Spotify un Apple Music, ja tie ir pieejami. Izmanto vairāk krātuves un mobilo datu.</string>
+    <string name="animated_cover_resolution">Animētā vāka kvalitāte</string>
+    <string name="animated_cover_resolution_desc">Vienas izšķirtspējas klipi izmanto to sākotnējo izšķirtspēju.</string>
+    <string name="animated_cover_resolution_low">Zems (360p)</string>
+    <string name="animated_cover_resolution_medium">Vidējs (720p)</string>
+    <string name="animated_cover_resolution_high">Augsts (1080p)</string>
+    <string name="animated_cover_resolution_original">Oriģināls</string>
+    <string name="apple_music_artist_images_title">Apple Music mākslinieku attēli</string>
+    <string name="apple_music_artist_images_description">Izmantojiet augstas izšķirtspējas Apple Music profila attēlus izpildītāju lapās.</string>
+    <string name="apple_music_artist_videos_title">Apple Music izpildītāja profila video</string>
+    <string name="apple_music_artist_videos_description">Atskaņojiet animētus Apple Music profila videoklipus izpildītāju lapās, ja tie ir pieejami.</string>
+    <string name="apple_music_artist_video_quality_title">Mākslinieka profila video kvalitāte</string>
+    <string name="apple_music_artist_video_quality_description">Izvēlieties maksimālo izšķirtspēju animētajiem izpildītāja profila videoklipiem.</string>
+    <string name="youtube_canvas_quality">YouTube kanvas kvalitāte</string>
+    <string name="youtube_canvas_quality_desc">Izšķirtspēja, kas tiek izmantota YouTube mūzikas videoklipiem, kas tiek rādīti kā kanvas foni.</string>
+    <string name="youtube_canvas_mode">YouTube kanvas atskaņošana</string>
+    <string name="youtube_canvas_mode_short_clips">Īsi klipi</string>
+    <string name="youtube_canvas_mode_full_video">Pilns mūzikas video</string>
+    <string name="enable_animated_covers">Iespējot animētus vākus</string>
+    <string name="canvas_content_order">Kanvas satura secība</string>
+    <string name="canvas_content_order_desc">Izvēlieties, kuru animēto mākslas darbu avotu izmēģināt vispirms.</string>
+    <string name="canvas_source_youtube_music_video">YouTube mūzikas video</string>
 </resources>

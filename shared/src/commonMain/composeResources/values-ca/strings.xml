@@ -221,6 +221,11 @@
     <string name="animated_cover_cache">Memòria cau de portades animades</string>
     <string name="max_animated_cover_cache_size">Mida màxima de memòria cau de portades animades</string>
     <string name="clear_animated_cover_cache">Neteja la memòria cau de portades animades</string>
+    <string name="animated_cover_resolution">Qualitat de portada animada</string>
+    <string name="animated_cover_resolution_low">Baixa (360p)</string>
+    <string name="animated_cover_resolution_medium">Mitjana (720p)</string>
+    <string name="animated_cover_resolution_high">Alta (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Activa portades animades</string>
     <string name="enable_animated_covers_desc">Mostra portades d\u0027àlbum animades d\u0027Apple Music quan estiguin disponibles. Utilitza més espai d\u0027emmagatzematge i dades mòbils.</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
@@ -2183,6 +2188,12 @@
     <string name="pinned">Fixat</string>
     <string name="link_copied_to_clipboard">Enllaç copiat al porta-retalls</string>
     <string name="downloaded">Descarregat</string>
+    <string name="apple_music_artist_images_title">Imatges d\u0027artistes d\u0027Apple Music</string>
+    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\u0027alta resolució d\u0027Apple Music a les pàgines d\u0027artistes.</string>
+    <string name="apple_music_artist_videos_title">Vídeos de perfil d\u0027artista d\u0027Apple Music</string>
+    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\u0027Apple Music a les pàgines d\u0027artistes quan estiguin disponibles.</string>
+    <string name="apple_music_artist_video_quality_title">Qualitat del vídeo de perfil d\u0027artista</string>
+    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\u0027artista.</string>
     <string name="playback_error_sabr_attestation">YouTube ha rebutjat l\u0027autenticació del flux SABR.</string>
     <string name="playback_error_explicit_signed_in">Aquesta pista explícita no es pot reproduir amb la sessió actual de YouTube.</string>
     <string name="playback_error_explicit_sign_in">Inicia sessió a YouTube Music per reproduir aquesta pista explícita.</string>
@@ -2385,4 +2396,13 @@
     <string name="device_connect_unshareable_queue">Aquesta cua conté fitxers locals i no es pot compartir.</string>
     <string name="device_connect_handoff_pending">La transferència de \u0027Listen Together\u0027 està pendent.</string>
     <string name="device_connect_handoff_failed">Listen Together no es va poder reprendre. La reproducció continua localment.</string>
+    <string name="animated_cover_resolution_desc">Els clips amb una sola resolució utilitzen la resolució original.</string>
+    <string name="youtube_canvas_quality">Qualitat del fons de YouTube</string>
+    <string name="youtube_canvas_quality_desc">Resolució dels vídeos musicals de YouTube que es mostren com a fons de Canvas.</string>
+    <string name="youtube_canvas_mode">Reproducció de Canvas de YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Clips curts</string>
+    <string name="youtube_canvas_mode_full_video">Vídeo musical complet</string>
+    <string name="canvas_content_order">Ordre del contingut de Canvas</string>
+    <string name="canvas_content_order_desc">Tria quina font d’art animat es prova primer.</string>
+    <string name="canvas_source_youtube_music_video">Vídeo musical de YouTube</string>
 </resources>

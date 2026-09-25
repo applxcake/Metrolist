@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">Animoitujen kansien välimuisti</string>
     <string name="max_animated_cover_cache_size">Animoitujen kansikuvien välimuistin maksimikoko</string>
     <string name="clear_animated_cover_cache">Tyhjennä animoitujen kansikuvien välimuisti</string>
+    <string name="animated_cover_resolution">Animoitujen kansikuvien laatu</string>
+    <string name="animated_cover_resolution_low">Matala (360p)</string>
+    <string name="animated_cover_resolution_medium">Keskitaso (720p)</string>
+    <string name="animated_cover_resolution_high">Korkea (1080p)</string>
+    <string name="animated_cover_resolution_original">Alkuperäinen</string>
     <string name="enable_animated_covers">Käytä animoituja kansikuvia</string>
-    <string name="enable_animated_covers_desc">Näytä Spotifyn ja Apple Musicin animoituja kansikuvia Lyprion kautta, kun niitä on saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
+    <string name="enable_animated_covers_desc">Näytä Apple Musicin animoituja kansikuvia, kun saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
     <string name="pause_listen_history">Keskeytä kuunteluhistoria</string>
     <string name="queue_youtube_history_when_offline">Tee Youtube-historiasta jono offline-tilassa</string>
     <string name="queue_youtube_history_when_offline_desc">Kun käytössä, kappaleet jotka sopivat historian synkronointiin yritetään ladata uudestaan, kun verkkoyhteys palautuu. Kuunteluhistorian poisto ja historian kesto vaikuttavat silti.</string>
@@ -1721,4 +1726,19 @@
     <string name="menu_signed_in_as">Kirjauduttu profiililla %1$s</string>
     <string name="menu_switch_account">Vaihdetaan tiliä…</string>
     <string name="menu_sign_out">Kirjaudu ulos</string>
+    <string name="animated_cover_resolution_desc">Klipit, joilla on vain yksi resoluutio käyttävät sitä.</string>
+    <string name="youtube_canvas_quality">Youtube-taustojen laatu</string>
+    <string name="youtube_canvas_quality_desc">Laatu, jota käytetään soittimen taustana käytettäville Youtube-musiikkivideoille.</string>
+    <string name="youtube_canvas_mode">Youtube-taustojen toisto</string>
+    <string name="youtube_canvas_mode_short_clips">Lyhyet klipit</string>
+    <string name="youtube_canvas_mode_full_video">Kokonaiset musiikkivideot</string>
+    <string name="apple_music_artist_images_title">Apple Musicin artistin kuvat</string>
+    <string name="apple_music_artist_images_description">Käytä korkearesoluutioisia Apple Music -profiilikuvia artistisivuilla.</string>
+    <string name="apple_music_artist_videos_title">Apple Music -artistiprofiilivideot</string>
+    <string name="apple_music_artist_videos_description">Toista animoituja Apple Music -profiilivideoita artistisivuilla, kun niitä on saatavilla.</string>
+    <string name="apple_music_artist_video_quality_title">Taiteilijaprofiilin videon laatu</string>
+    <string name="apple_music_artist_video_quality_description">Valitse suurin resoluutio animoiduille artistiprofiilivideoille.</string>
+    <string name="canvas_content_order">Kankaan sisällön järjestys</string>
+    <string name="canvas_content_order_desc">Valitse, mitä animoitua kuvituslähdettä kokeillaan ensin.</string>
+    <string name="canvas_source_youtube_music_video">YouTube musiikkivideo</string>
 </resources>

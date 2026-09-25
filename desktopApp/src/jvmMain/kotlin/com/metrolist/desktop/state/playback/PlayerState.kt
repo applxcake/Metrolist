@@ -26,6 +26,7 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -68,6 +69,7 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
@@ -107,7 +109,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1536,13 +1540,29 @@ object PlayerState {
                 val result =
                     try {
                         withContext(Dispatchers.IO) {
-                            directCanvasProvider.getCanvases(
-                                title = song.title,
-                                artist = artist,
-                                album = song.album?.name,
-                                duration = song.duration?.times(1_000),
-                                primaryArtist = song.artists.firstOrNull()?.name,
-                            )
+                            coroutineScope {
+                                val spotify =
+                                    async {
+                                        directCanvasProvider.getSpotifyCanvas(
+                                            title = song.title,
+                                            artist = artist,
+                                            album = song.album?.name,
+                                            duration = song.duration?.times(1_000),
+                                            primaryArtist = song.artists.firstOrNull()?.name,
+                                        )
+                                    }
+                                val appleMusic =
+                                    async {
+                                        AppState.animatedArtworkService
+                                            .fetchAnimatedCover(
+                                                song.title,
+                                                artist,
+                                                song.album?.name,
+                                                song.artworkExplicitness,
+                                            )?.url
+                                    }
+                                spotify.await() to appleMusic.await()
+                            }
                         }
                     } catch (error: CancellationException) {
                         throw error
@@ -1550,7 +1570,16 @@ object PlayerState {
                         null
                     }
                 if (Settings.shared.enableAnimatedCovers && currentTrack?.id == songId) {
-                    _animatedCoverUrl = result?.spotify ?: result?.appleMusic
+                    _animatedCoverUrl =
+                        result?.let { (spotify, appleMusic) ->
+                            CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder).firstNotNullOfOrNull { source ->
+                                when (source) {
+                                    CanvasContentSource.SPOTIFY_CANVAS -> spotify
+                                    CanvasContentSource.APPLE_MUSIC -> appleMusic
+                                    CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> null
+                                }
+                            }
+                        }
                     animatedCoverSongId = songId
                 }
             }
@@ -1575,9 +1604,14 @@ object PlayerState {
         videoPlayer.setPlaybackSpeed(playbackSpeed)
 
         scope.launch {
-            snapshotFlow { Settings.shared.enableAnimatedCovers }
-                .distinctUntilChanged()
-                .collectLatest { enabled ->
+            snapshotFlow {
+                Triple(
+                    Settings.shared.enableAnimatedCovers,
+                    Settings.shared.animatedCoverResolution,
+                    Settings.shared.canvasContentOrder,
+                )
+            }.distinctUntilChanged()
+                .collectLatest { (enabled, _, _) ->
                     if (enabled) {
                         currentTrack?.let(::fetchAnimatedCover)
                     } else {
@@ -2033,6 +2067,14 @@ object PlayerState {
                                                     null
                                                 }
                                             )
+                                    }
+
+                                    ArtistSource.ITUNES -> {
+                                        ArtistState.fetchArtistBannerOnDemand(
+                                            artistId ?: firstArtist.name,
+                                            firstArtist.name,
+                                            ArtistSource.ITUNES,
+                                        )
                                     }
 
                                     ArtistSource.LASTFM -> {

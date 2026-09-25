@@ -1,6 +1,8 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
+import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.toFullResolution
@@ -9,12 +11,14 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,12 +49,15 @@ internal fun visibleArtistSections(
 class ArtistViewModel(
     private val artistId: String?,
     private val scope: CoroutineScope,
+    private val animatedArtworkService: AnimatedArtworkService,
 ) {
     private val _uiState = MutableStateFlow(ArtistUiState())
     private var loadGeneration = 0L
     private val requestedMetadata = mutableSetOf<String>()
     private val metadataRequests = Semaphore(2)
     private val sectionTokens = mutableMapOf<String, MutableSet<String>>()
+    private var appleMusicArtworkRequestKey: String? = null
+    private var appleMusicArtworkJob: Job? = null
     val uiState: StateFlow<ArtistUiState> = _uiState.asStateFlow()
 
     init {
@@ -91,7 +98,10 @@ class ArtistViewModel(
                 }
                 loadItemMetadata(filteredSections.values.flatten().filter { it.id in metadataToReload })
                 val artistName = artistInfo?.title
-                if (artistName != null) fetchLastFmMetadata(artistName)
+                if (artistName != null) {
+                    fetchLastFmMetadata(artistName)
+                    fetchAppleMusicArtwork(artistName)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -229,6 +239,12 @@ class ArtistViewModel(
 
     fun refresh(onComplete: () -> Unit) = loadArtist(onComplete)
 
+    fun refreshAppleMusicArtwork() {
+        _uiState.value.artistInfo
+            ?.title
+            ?.let(::fetchAppleMusicArtwork)
+    }
+
     private fun applyBlockedContentFilter() {
         _uiState.update { state ->
             val sections = visibleArtistSections(state.unfilteredSections, artistId)
@@ -237,6 +253,63 @@ class ArtistViewModel(
                 artistInfo = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
             )
         }
+    }
+
+    private fun fetchAppleMusicArtwork(artistName: String) {
+        val requestKey =
+            listOf(
+                artistId,
+                artistName,
+                Settings.shared.enableAppleMusicArtistImages,
+                Settings.shared.enableAppleMusicArtistVideos,
+                Settings.shared.appleMusicArtistVideoResolution,
+                Settings.shared.lastResolvedContentCountry,
+                Settings.shared.lastResolvedContentLanguage,
+            ).joinToString("|")
+        if (appleMusicArtworkRequestKey == requestKey) return
+        appleMusicArtworkRequestKey = requestKey
+        appleMusicArtworkJob?.cancel()
+        val includeImage = Settings.shared.enableAppleMusicArtistImages
+        _uiState.update {
+            it.copy(
+                appleMusicArtworkUrl = it.appleMusicArtworkUrl.takeIf { includeImage },
+                appleMusicVideoUrl = null,
+                isAppleMusicImageLookupComplete = !includeImage || it.appleMusicArtworkUrl != null,
+            )
+        }
+        appleMusicArtworkJob =
+            scope.launch {
+                when (val result = animatedArtworkService.fetchArtistArtwork(artistName)) {
+                    is ArtistArtworkFetchResult.Found -> {
+                        if (appleMusicArtworkRequestKey != requestKey) return@launch
+                        _uiState.update {
+                            it.copy(
+                                appleMusicArtworkUrl = result.artwork.imageUrl,
+                                appleMusicVideoUrl = result.artwork.videoUrl,
+                                isAppleMusicImageLookupComplete = true,
+                            )
+                        }
+                    }
+
+                    ArtistArtworkFetchResult.Missing -> {
+                        if (appleMusicArtworkRequestKey != requestKey) return@launch
+                        _uiState.update {
+                            it.copy(
+                                appleMusicArtworkUrl = null,
+                                appleMusicVideoUrl = null,
+                                isAppleMusicImageLookupComplete = true,
+                            )
+                        }
+                    }
+
+                    ArtistArtworkFetchResult.Unavailable -> {
+                        if (appleMusicArtworkRequestKey == requestKey) {
+                            appleMusicArtworkRequestKey = null
+                            _uiState.update { it.copy(isAppleMusicImageLookupComplete = true) }
+                        }
+                    }
+                }
+            }
     }
 
     private fun fetchLastFmMetadata(artistName: String) {
@@ -307,6 +380,9 @@ class ArtistViewModel(
         val lastFmBio: String? = null,
         val lastFmTags: List<String> = emptyList(),
         val lastFmListeners: String? = null,
+        val appleMusicArtworkUrl: String? = null,
+        val appleMusicVideoUrl: String? = null,
+        val isAppleMusicImageLookupComplete: Boolean = false,
     ) {
         val loadableSections: Set<String> get() =
             sectionBrowseIds.keys.filterTo(mutableSetOf()) { title ->

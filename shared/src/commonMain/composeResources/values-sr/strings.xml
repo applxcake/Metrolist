@@ -222,8 +222,13 @@
     <string name="animated_cover_cache">Keš animiranih omota</string>
     <string name="max_animated_cover_cache_size">Maksimalna veličina animiranih omota</string>
     <string name="clear_animated_cover_cache">Obriši keš animiranih omota</string>
+    <string name="animated_cover_resolution">Kvalitet animiranog omota</string>
+    <string name="animated_cover_resolution_low">Nizak (360p)</string>
+    <string name="animated_cover_resolution_medium">Srednji (720p)</string>
+    <string name="animated_cover_resolution_high">Visok (1080p)</string>
+    <string name="animated_cover_resolution_original">Originalni</string>
     <string name="enable_animated_covers">Omogući animirane omote</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane omote sa Spotify-ja i Apple Music-a preko Lyprio-a kada su dostupni. Koristi više memorije i mobilnih podataka.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane omote od Apple Music-a kada je dostupno. Koristi više memorije i mobilnih podataka.</string>
     <string name="pause_listen_history">Pauziraj istoriju slušanja</string>
     <string name="queue_youtube_history_when_offline">Ubaci istoriju sa YouTube-a u red kada ste oflajn</string>
     <string name="queue_youtube_history_when_offline_desc">Kada uključeno, pesme koje se kvalifikuju za sinhronizaciju istorije su pokušane ponovo kada ste ponovo onlajn. Pauziranje istorije slušanja i dužina istorije se i dalje kvalifikuju.</string>
@@ -1074,4 +1079,19 @@
         <item quantity="few">%1$d песме</item>
         <item quantity="other">%1$d песама</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">Клипови у једној резолуцији користе своју оригиналну резолуцију.</string>
+    <string name="apple_music_artist_images_title">Слике извођача Аппле Мусиц</string>
+    <string name="apple_music_artist_images_description">Користите слике профила Аппле Мусиц високе резолуције на страницама извођача.</string>
+    <string name="apple_music_artist_videos_title">Видео снимци профила извођача Аппле Мусиц</string>
+    <string name="apple_music_artist_videos_description">Пустите анимиране видео снимке Аппле Мусиц профила на страницама извођача када су доступни.</string>
+    <string name="apple_music_artist_video_quality_title">Квалитет видеа профила извођача</string>
+    <string name="apple_music_artist_video_quality_description">Одаберите максималну резолуцију за анимиране видео снимке профила извођача.</string>
+    <string name="youtube_canvas_quality">Квалитет ИоуТубе платна</string>
+    <string name="youtube_canvas_quality_desc">Резолуција која се користи за ИоуТубе музичке видео снимке приказане као позадине на платну.</string>
+    <string name="youtube_canvas_mode">Репродукција ИоуТубе платна</string>
+    <string name="youtube_canvas_mode_short_clips">Кратки клипови</string>
+    <string name="youtube_canvas_mode_full_video">Комплетан музички видео</string>
+    <string name="canvas_content_order">Редослед садржаја платна</string>
+    <string name="canvas_content_order_desc">Изаберите који извор анимираних уметничких дела ће се прво испробати.</string>
+    <string name="canvas_source_youtube_music_video">ИоуТубе музички видео</string>
 </resources>

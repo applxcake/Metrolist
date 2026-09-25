@@ -16,6 +16,7 @@ import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
@@ -39,8 +40,10 @@ val viewModelsModule =
             )
         }
 
+        singleOf(::AnimatedArtworkService)
+
         viewModel { params ->
-            ArtistViewModel(params.getOrNull())
+            ArtistViewModel(params.getOrNull(), get())
         }
 
         viewModel {
@@ -78,6 +81,7 @@ val viewModelsModule =
                 get(),
                 get(),
                 androidContext().applicationContext as Application,
+                get(),
                 get(),
                 get(),
                 get(),

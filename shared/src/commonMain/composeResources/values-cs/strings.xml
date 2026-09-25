@@ -231,8 +231,13 @@
     <string name="animated_cover_cache">Mezipaměť animovaných obalů alb</string>
     <string name="max_animated_cover_cache_size">Maximalní velikost mezipaměti animovaných obalů alb</string>
     <string name="clear_animated_cover_cache">Vymazat mezipaměť animovaných obalů alb</string>
+    <string name="animated_cover_resolution">Kvalita animovaného coveru</string>
+    <string name="animated_cover_resolution_low">Nízká (360p)</string>
+    <string name="animated_cover_resolution_medium">Střední (720p)</string>
+    <string name="animated_cover_resolution_high">Vysoká (1080p)</string>
+    <string name="animated_cover_resolution_original">Původní</string>
     <string name="enable_animated_covers">Povolit animované obálky</string>
-    <string name="enable_animated_covers_desc">Zobrazovat animované obaly ze Spotify a Apple Music přes Lyprio, pokud jsou k dispozici. Spotřebovává více úložiště a mobilních dat.</string>
+    <string name="enable_animated_covers_desc">Zobrazit animované obaly alb z Apple Music, pokud jsou k dispozici. Spotřebovává více úložiště a mobilních dat.</string>
     <string name="pause_listen_history">Pozastavit historii poslechu</string>
     <string name="queue_youtube_history_when_offline">Přidat do fronty YouTube historii v offline režimu</string>
     <string name="queue_youtube_history_when_offline_desc">Při zapnutí se skladby určené k synchronizaci historie zkusí znovu odeslat, jakmile budeš online. Pozastavení historie poslechu i délka poslechu stále platí.</string>
@@ -1901,6 +1906,7 @@
     <string name="show_less_uppercase">ZOBRAZIT MÉNĚ</string>
     <string name="link_copied_to_clipboard">Odkaz zkopírován do schránky</string>
     <string name="downloaded">Staženo</string>
+    <string name="apple_music_artist_images_description">Používat profilové obrázky Apple Music ve vysokém rozlišení na stránkách umělců.</string>
     <string name="playback_error_sabr_attestation">YouTube zamítl potvrzení SABR streamu.</string>
     <string name="playback_error_explicit_signed_in">Tato explicitní skladba není přehratelná v současné YouTube relaci.</string>
     <string name="playback_error_explicit_sign_in">Přihlaš se do YouTube Music pro přehrátí této explicitní skladby.</string>
@@ -2219,4 +2225,18 @@
     <string name="change_folder">Změnit složku</string>
     <string name="limit_with_value">Limit: %1$s</string>
     <string name="pinned">Připnuto</string>
+    <string name="animated_cover_resolution_desc">Klipy s jedním rozlišením používají své původní rozlišení.</string>
+    <string name="apple_music_artist_images_title">Obrázky umělců Apple Music</string>
+    <string name="apple_music_artist_videos_title">Profilová videa interpreta Apple Music</string>
+    <string name="apple_music_artist_videos_description">Přehrávejte animovaná videa profilu Apple Music na stránkách interpretů, pokud jsou k dispozici.</string>
+    <string name="apple_music_artist_video_quality_title">Kvalita videa profilu umělce</string>
+    <string name="apple_music_artist_video_quality_description">Vyberte maximální rozlišení pro animovaná videa s profilem umělce.</string>
+    <string name="youtube_canvas_quality">Kvalita plátna YouTube</string>
+    <string name="youtube_canvas_quality_desc">Rozlišení použité pro hudební videa YouTube zobrazená jako pozadí plátna.</string>
+    <string name="youtube_canvas_mode">Přehrávání plátna YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Krátké klipy</string>
+    <string name="youtube_canvas_mode_full_video">Kompletní hudební video</string>
+    <string name="canvas_content_order">Objednávka obsahu plátna</string>
+    <string name="canvas_content_order_desc">Vyberte, který zdroj animované kresby chcete vyzkoušet jako první.</string>
+    <string name="canvas_source_youtube_music_video">Hudební video na YouTube</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPhoto
@@ -38,6 +39,8 @@ object ArtistState {
 
     private var artistLoadJob: Job? = null
     private var artistPhotosLoadJob: Job? = null
+    private var artistArtworkLoadJob: Job? = null
+    private var artistArtworkRequestKey: String? = null
     private var artistSubscriptionJob: Job? = null
 
     // Custom banner storage — backed by Settings so it survives restarts
@@ -87,6 +90,9 @@ object ArtistState {
     var artistPhotos by mutableStateOf<List<ArtistPhoto>>(emptyList())
     var artistGenres by mutableStateOf<List<String>>(emptyList())
     var artistLastFmListeners by mutableStateOf<String?>(null)
+    var appleMusicArtworkUrl by mutableStateOf<String?>(null)
+    var appleMusicVideoUrl by mutableStateOf<String?>(null)
+    var isAppleMusicImageLookupComplete by mutableStateOf(false)
     var isArtistPhotosLoading by mutableStateOf(false)
 
     // Persisted artist source preferences
@@ -161,6 +167,9 @@ object ArtistState {
             artistData = emptyMap()
             unfilteredArtistData = emptyMap()
             artistSectionBrowseIds = emptyMap()
+            appleMusicArtworkUrl = null
+            appleMusicVideoUrl = null
+            isAppleMusicImageLookupComplete = false
         }
         if (artistChanged) artistIsSubscribed = false
         artistPhotos = emptyList()
@@ -177,6 +186,8 @@ object ArtistState {
         checkmarkHideJob?.cancel()
         artistLoadJob?.cancel()
         artistPhotosLoadJob?.cancel()
+        artistArtworkLoadJob?.cancel()
+        artistArtworkRequestKey = null
         if (artistChanged) artistSubscriptionJob?.cancel()
         artistLoadJob =
             AppState.scope.launch {
@@ -189,12 +200,78 @@ object ArtistState {
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                     artistIsSubscribed = header?.isSubscribed ?: false
 
-                    header?.title?.let { name -> fetchArtistPhotos(name, header.id) }
+                    header?.title?.let { name ->
+                        fetchArtistPhotos(name, header.id)
+                        loadAppleMusicArtwork(id, name)
+                    }
                 } catch (_: Exception) {
                 } finally {
                     if (selectedArtistId == id) isArtistLoading = false
                 }
             }
+    }
+
+    fun refreshAppleMusicArtwork() {
+        val artistId = selectedArtistId ?: return
+        val artistName = (artistData["header"]?.firstOrNull() as? ArtistItem)?.title ?: return
+        loadAppleMusicArtwork(artistId, artistName)
+    }
+
+    private fun loadAppleMusicArtwork(
+        artistId: String,
+        artistName: String,
+    ) {
+        val requestKey =
+            listOf(
+                artistId,
+                artistName,
+                Settings.shared.enableAppleMusicArtistImages,
+                Settings.shared.enableAppleMusicArtistVideos,
+                Settings.shared.appleMusicArtistVideoResolution,
+                Settings.shared.lastResolvedContentCountry,
+                Settings.shared.lastResolvedContentLanguage,
+            ).joinToString("|")
+        if (artistArtworkRequestKey == requestKey) return
+        artistArtworkRequestKey = requestKey
+        artistArtworkLoadJob?.cancel()
+        val includeImage = Settings.shared.enableAppleMusicArtistImages
+        appleMusicArtworkUrl = appleMusicArtworkUrl.takeIf { includeImage }
+        appleMusicVideoUrl = null
+        isAppleMusicImageLookupComplete = !includeImage || appleMusicArtworkUrl != null
+        updateAppleMusicBannerCache(artistId)
+        artistArtworkLoadJob =
+            AppState.scope.launch {
+                when (val result = AppState.animatedArtworkService.fetchArtistArtwork(artistName)) {
+                    is ArtistArtworkFetchResult.Found -> {
+                        if (selectedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
+                        appleMusicArtworkUrl = result.artwork.imageUrl
+                        appleMusicVideoUrl = result.artwork.videoUrl
+                        isAppleMusicImageLookupComplete = true
+                        updateAppleMusicBannerCache(artistId)
+                    }
+
+                    ArtistArtworkFetchResult.Missing -> {
+                        if (selectedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
+                        appleMusicArtworkUrl = null
+                        appleMusicVideoUrl = null
+                        isAppleMusicImageLookupComplete = true
+                        updateAppleMusicBannerCache(artistId)
+                    }
+
+                    ArtistArtworkFetchResult.Unavailable -> {
+                        if (selectedArtistId == artistId && artistArtworkRequestKey == requestKey) {
+                            isAppleMusicImageLookupComplete = true
+                            artistArtworkRequestKey = null
+                            updateAppleMusicBannerCache(artistId)
+                        }
+                    }
+                }
+            }
+    }
+
+    private fun updateAppleMusicBannerCache(artistId: String) {
+        if (selectedArtistId != artistId || artistBannerSource != ArtistSource.ITUNES) return
+        appleMusicArtworkUrl?.let { artistBannerCache[artistId] = it } ?: artistBannerCache.remove(artistId)
     }
 
     private val artistPhotosMemoryCache =
@@ -251,6 +328,7 @@ object ArtistState {
                         if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
                             val iconUrl =
                                 when (artistIconSource) {
+                                    ArtistSource.ITUNES -> appleMusicArtworkUrl
                                     ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
                                     ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                     else -> null
@@ -261,6 +339,10 @@ object ArtistState {
                         if (artistId != null) {
                             val bannerUrl =
                                 when (artistBannerSource) {
+                                    ArtistSource.ITUNES -> {
+                                        appleMusicArtworkUrl
+                                    }
+
                                     ArtistSource.LASTFM -> {
                                         selectedLastFmPhotoUrl
                                             ?: photos.firstOrNull { it.source == "Last.fm" }?.url
@@ -297,6 +379,7 @@ object ArtistState {
         selectedArtistId?.let { artistId ->
             val bannerUrl =
                 when (source) {
+                    ArtistSource.ITUNES -> appleMusicArtworkUrl
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
                     ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                     else -> null
@@ -312,6 +395,7 @@ object ArtistState {
         if (!lastFmPhotoAutoCycle) {
             val selectedPhotoUrl =
                 when (source) {
+                    ArtistSource.ITUNES -> null
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl
                     ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
                     else -> null
@@ -477,6 +561,10 @@ object ArtistState {
             try {
                 val photoUrl =
                     when (source) {
+                        ArtistSource.ITUNES -> {
+                            fetchAppleMusicArtistImage(artistName)
+                        }
+
                         ArtistSource.LASTFM -> {
                             fetchLastFmIcon(artistName)
                         }
@@ -507,6 +595,10 @@ object ArtistState {
     ): String? =
         try {
             when (source) {
+                ArtistSource.ITUNES -> {
+                    fetchAppleMusicArtistImage(artistName)
+                }
+
                 ArtistSource.LASTFM -> {
                     fetchLastFmIcon(artistName)
                 }
@@ -522,6 +614,9 @@ object ArtistState {
         } catch (e: Exception) {
             null
         }
+
+    private suspend fun fetchAppleMusicArtistImage(name: String): String? =
+        (AppState.animatedArtworkService.fetchArtistArtwork(name) as? ArtistArtworkFetchResult.Found)?.artwork?.imageUrl
 
     internal suspend fun fetchLastFmIcon(name: String): String? {
         return try {

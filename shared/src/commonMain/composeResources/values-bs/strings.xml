@@ -189,7 +189,6 @@
     <string name="import_error_unsupported_playlist_entries">Ova plejlista sadrži lokalne datoteke ili direktne veze kojima Android ne može pristupiti. Uvezite plejlistu s YouTube vezama ili odaberite lokalne datoteke na računaru.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne audio datoteke mogu se uvesti samo u lokalnu plejlistu.</string>
     <string name="import_error_file_read_failed">Datoteku plejliste nije moguće pročitati. Odaberite je ponovo i odobrite pristup datoteci.</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane omote sa Spotifyja i Apple Musica putem Lyprija kada su dostupni. Koristi više prostora i mobilnih podataka.</string>
     <string name="startup_error_title">Greška pri pokretanju aplikacije Metrolist</string>
     <string name="lyrics_show_translations">Prikaži prijevode</string>
     <string name="artist_latest_release">Najnovije izdanje</string>
@@ -200,4 +199,26 @@
         <item quantity="few">%1$d pjesme</item>
         <item quantity="other">%1$d pjesama</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Prikaži animirane omote sa Spotifyja i Apple Musica putem Lyprija kada su dostupni. Koristi više prostora i mobilnih podataka.</string>
+    <string name="animated_cover_resolution">Kvaliteta animiranih naslovnica</string>
+    <string name="animated_cover_resolution_desc">Klipovi u jednoj rezoluciji koriste svoju originalnu rezoluciju.</string>
+    <string name="animated_cover_resolution_low">nisko (360p)</string>
+    <string name="animated_cover_resolution_medium">srednji (720p)</string>
+    <string name="animated_cover_resolution_high">visoka (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="apple_music_artist_images_title">Slike Apple Music izvođača</string>
+    <string name="apple_music_artist_images_description">Koristite slike profila Apple Music visoke rezolucije na stranicama izvođača.</string>
+    <string name="apple_music_artist_videos_title">Video zapisi profila izvođača na Apple Music-u</string>
+    <string name="apple_music_artist_videos_description">Reproducirajte animirane videozapise Apple Music profila na stranicama izvođača kada su dostupni.</string>
+    <string name="apple_music_artist_video_quality_title">Kvalitet videa profila izvođača</string>
+    <string name="apple_music_artist_video_quality_description">Odaberite maksimalnu rezoluciju za animirane videozapise profila izvođača.</string>
+    <string name="youtube_canvas_quality">Kvalitet YouTube platna</string>
+    <string name="youtube_canvas_quality_desc">Rezolucija koja se koristi za YouTube muzičke video zapise prikazane kao pozadine na platnu.</string>
+    <string name="youtube_canvas_mode">Reprodukcija YouTube platna</string>
+    <string name="youtube_canvas_mode_short_clips">Kratki klipovi</string>
+    <string name="youtube_canvas_mode_full_video">Cijeli muzički video</string>
+    <string name="enable_animated_covers">Omogući animirane naslovnice</string>
+    <string name="canvas_content_order">Redosled sadržaja platna</string>
+    <string name="canvas_content_order_desc">Odaberite koji izvor animiranih umjetničkih djela će se prvo isprobati.</string>
+    <string name="canvas_source_youtube_music_video">YouTube muzički video</string>
 </resources>

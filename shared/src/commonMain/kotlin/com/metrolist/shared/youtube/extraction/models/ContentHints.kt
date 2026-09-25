@@ -51,7 +51,7 @@ fun SongItem.toContentHints(): ContentHints {
     )
 }
 
-internal fun automaticVideoMaxHeight(
+fun automaticVideoMaxHeight(
     networkState: PlaybackNetworkState = PlaybackNetworkStateStore.current,
     bandwidthBps: Long = PlaybackBandwidthMeter.estimatedBandwidthBps,
     deviceMaxHeight: Int = getDeviceDisplayMaxVideoHeight(),

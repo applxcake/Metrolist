@@ -177,7 +177,6 @@
     <string name="import_error_unsupported_playlist_entries">เพลย์ลิสต์นี้มีไฟล์ในเครื่องหรือลิงก์โดยตรงที่ Android เข้าถึงไม่ได้ โปรดนำเข้าเพลย์ลิสต์ที่มีลิงก์ YouTube หรือเลือกไฟล์ในเครื่องบนเดสก์ท็อป</string>
     <string name="import_error_local_files_require_local_playlist">ไฟล์เสียงในเครื่องสามารถนำเข้าได้เฉพาะในเพลย์ลิสต์ในเครื่องเท่านั้น</string>
     <string name="import_error_file_read_failed">ไม่สามารถอ่านไฟล์เพลย์ลิสต์ได้ โปรดเลือกอีกครั้งและอนุญาตการเข้าถึงไฟล์</string>
-    <string name="enable_animated_covers_desc">แสดงปกแบบเคลื่อนไหวจาก Spotify และ Apple Music ผ่าน Lyprio เมื่อมีให้ใช้งาน โดยใช้พื้นที่จัดเก็บและอินเทอร์เน็ตมือถือมากขึ้น</string>
     <string name="startup_error_title">ข้อผิดพลาดในการเริ่มต้น Metrolist</string>
     <string name="lyrics_show_translations">แสดงคำแปล</string>
     <string name="artist_latest_release">ผลงานล่าสุด</string>
@@ -186,4 +185,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d เพลง</item>
     </plurals>
+    <string name="enable_animated_covers_desc">แสดงปกแบบเคลื่อนไหวจาก Spotify และ Apple Music เมื่อมีให้ใช้งาน โดยใช้พื้นที่จัดเก็บและอินเทอร์เน็ตมือถือมากขึ้น</string>
+    <string name="animated_cover_resolution">คุณภาพปกภาพเคลื่อนไหว</string>
+    <string name="animated_cover_resolution_desc">คลิปที่มีความละเอียดเดียวจะใช้ความละเอียดดั้งเดิม</string>
+    <string name="animated_cover_resolution_low">ต่ำ (360p)</string>
+    <string name="animated_cover_resolution_medium">ปานกลาง (720p)</string>
+    <string name="animated_cover_resolution_high">สูง (1080p)</string>
+    <string name="animated_cover_resolution_original">ต้นฉบับ</string>
+    <string name="apple_music_artist_images_title">รูปภาพศิลปิน Apple Music</string>
+    <string name="apple_music_artist_images_description">ใช้ภาพโปรไฟล์ Apple Music ความละเอียดสูงบนหน้าศิลปิน</string>
+    <string name="apple_music_artist_videos_title">วิดีโอโปรไฟล์ศิลปิน Apple Music</string>
+    <string name="apple_music_artist_videos_description">เล่นวิดีโอโปรไฟล์ Apple Music แบบเคลื่อนไหวบนหน้าศิลปินเมื่อมีให้ใช้งาน</string>
+    <string name="apple_music_artist_video_quality_title">คุณภาพวิดีโอโปรไฟล์ศิลปิน</string>
+    <string name="apple_music_artist_video_quality_description">เลือกความละเอียดสูงสุดสำหรับวิดีโอโปรไฟล์ศิลปินแบบเคลื่อนไหว</string>
+    <string name="youtube_canvas_quality">คุณภาพแคนวาสของ YouTube</string>
+    <string name="youtube_canvas_quality_desc">ความละเอียดที่ใช้สำหรับมิวสิควิดีโอ YouTube ที่แสดงเป็นพื้นหลังแคนวาส</string>
+    <string name="youtube_canvas_mode">การเล่น YouTube Canvas</string>
+    <string name="youtube_canvas_mode_short_clips">คลิปสั้น</string>
+    <string name="youtube_canvas_mode_full_video">มิวสิควีดีโอเต็ม</string>
+    <string name="enable_animated_covers">เปิดใช้งานหน้าปกแบบเคลื่อนไหว</string>
+    <string name="canvas_content_order">ลำดับเนื้อหาแคนวาส</string>
+    <string name="canvas_content_order_desc">เลือกแหล่งที่มาของอาร์ตเวิร์กแบบเคลื่อนไหวที่จะลองใช้ก่อน</string>
+    <string name="canvas_source_youtube_music_video">ยูทูปมิวสิกวิดีโอ</string>
 </resources>

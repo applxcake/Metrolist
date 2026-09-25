@@ -216,7 +216,7 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
-    fun versionTwoMigrationRemovesRetiredPlayerAndArtworkSettings() {
+    fun versionTwoMigrationRetiresArtworkSettingsAndPreservesCanvasPreferences() {
         val backing =
             MapSettings(
                 "settingsMigrationVersion" to 2,
@@ -224,7 +224,10 @@ class LegacySettingsMigrationTest {
                 "autoPlayMusicVideos" to false,
                 "resumeOnBluetoothConnect" to true,
                 "enableAppleMusicArtwork" to true,
+                "canvasContentOrder" to "APPLE_MUSIC,YOUTUBE_MUSIC_VIDEO",
                 "youtubeCanvasMode" to "FULL_VIDEO",
+                "youtubeCanvasQuality" to "P720",
+                "appleMusicArtistVideoResolution" to "HIGH_1080",
                 "appleMusicArtistCacheJson" to "{}",
                 "swipeSensitivity" to 0.5f,
                 "autoLoadMore" to true,
@@ -242,10 +245,13 @@ class LegacySettingsMigrationTest {
                 "autoPlayMusicVideos",
                 "resumeOnBluetoothConnect",
                 "enableAppleMusicArtwork",
-                "youtubeCanvasMode",
-                "appleMusicArtistCacheJson",
             ).none(backing::hasKey),
         )
+        assertEquals("APPLE_MUSIC,YOUTUBE_MUSIC_VIDEO", backing.getString("canvasContentOrder", ""))
+        assertEquals(YouTubeCanvasMode.FULL_VIDEO.ordinal, backing.getInt("youtubeCanvasMode", -1))
+        assertEquals(MusicVideoQuality.P720.ordinal, backing.getInt("youtubeCanvasQuality", -1))
+        assertEquals(AnimatedCoverResolution.HIGH_1080.ordinal, backing.getInt("appleMusicArtistVideoResolution", -1))
+        assertEquals("{}", backing.getString("appleMusicArtistCacheJson", ""))
         assertEquals(0.5f, backing.getFloat("swipeSensitivity", 0f))
         assertTrue(backing.getBoolean("autoLoadMore", false))
         assertEquals("session-key", backing.getString("lastFmSession", ""))

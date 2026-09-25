@@ -8,7 +8,6 @@
     <string name="import_error_unsupported_playlist_entries">Šiame grojaraštyje yra vietinių failų arba tiesioginių nuorodų, kurių „Android“ negali pasiekti. Importuokite grojaraštį su „YouTube“ nuorodomis arba pasirinkite vietinius failus kompiuteryje.</string>
     <string name="import_error_local_files_require_local_playlist">Vietinius garso failus galima importuoti tik į vietinį grojaraštį.</string>
     <string name="import_error_file_read_failed">Nepavyko perskaityti grojaraščio failo. Pasirinkite jį dar kartą ir suteikite prieigą prie failo.</string>
-    <string name="enable_animated_covers_desc">Rodyti animuotus viršelius iš „Spotify“ ir „Apple Music“ per „Lyprio“, kai jie pasiekiami. Naudojama daugiau saugyklos vietos ir mobiliųjų duomenų.</string>
     <string name="startup_error_title">„Metrolist“ paleidimo klaida</string>
     <string name="lyrics_show_translations">Rodyti vertimus</string>
     <string name="artist_latest_release">Naujausias leidimas</string>
@@ -20,4 +19,26 @@
         <item quantity="few">%1$d dainos</item>
         <item quantity="other">%1$d dainų</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Rodyti animuotus viršelius iš „Spotify“ ir „Apple Music“, kai jie pasiekiami. Naudojama daugiau saugyklos vietos ir mobiliųjų duomenų.</string>
+    <string name="animated_cover_resolution">Animuoto viršelio kokybė</string>
+    <string name="animated_cover_resolution_desc">Vienos raiškos klipams naudojama pradinė skiriamoji geba.</string>
+    <string name="animated_cover_resolution_low">Žemas (360p)</string>
+    <string name="animated_cover_resolution_medium">Vidutinė (720p)</string>
+    <string name="animated_cover_resolution_high">Aukšta (1080p)</string>
+    <string name="animated_cover_resolution_original">Originalus</string>
+    <string name="apple_music_artist_images_title">Apple Music atlikėjų vaizdai</string>
+    <string name="apple_music_artist_images_description">Atlikėjų puslapiuose naudokite didelės raiškos Apple Music profilio vaizdus.</string>
+    <string name="apple_music_artist_videos_title">Apple Music atlikėjo profilio vaizdo įrašai</string>
+    <string name="apple_music_artist_videos_description">Leiskite animuotus „Apple Music“ profilio vaizdo įrašus atlikėjų puslapiuose, kai įmanoma.</string>
+    <string name="apple_music_artist_video_quality_title">Atlikėjo profilio vaizdo kokybė</string>
+    <string name="apple_music_artist_video_quality_description">Pasirinkite maksimalią animuotų atlikėjų profilio vaizdo įrašų skyrą.</string>
+    <string name="youtube_canvas_quality">„YouTube“ drobės kokybė</string>
+    <string name="youtube_canvas_quality_desc">Skiriamoji geba, naudojama „YouTube“ muzikiniams vaizdo įrašams, rodomiems kaip drobės fonas.</string>
+    <string name="youtube_canvas_mode">„YouTube“ drobės atkūrimas</string>
+    <string name="youtube_canvas_mode_short_clips">Trumpi klipai</string>
+    <string name="youtube_canvas_mode_full_video">Pilnas muzikinis klipas</string>
+    <string name="enable_animated_covers">Įgalinti animuotus viršelius</string>
+    <string name="canvas_content_order">Drobės turinio tvarka</string>
+    <string name="canvas_content_order_desc">Pasirinkite, kuris animacinio meno šaltinis išbandomas pirmiausia.</string>
+    <string name="canvas_source_youtube_music_video">YouTube muzikinis vaizdo įrašas</string>
 </resources>

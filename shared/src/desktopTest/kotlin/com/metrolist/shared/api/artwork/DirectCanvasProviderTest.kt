@@ -88,6 +88,53 @@ class DirectCanvasProviderTest {
         }
 
     @Test
+    fun spotifyOnlyLookupLeavesAppleArtworkToTheResolutionAwareService() =
+        runBlocking {
+            var appleRequests = 0
+            val session =
+                Json.encodeToString(
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                )
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when {
+                            request.url.host == "api-partner.spotify.com" &&
+                                (request.body as TextContent).text.contains("searchTopResultsList") -> {
+                                respond(
+                                    """{"data":{"searchV2":{"topResultsV2":{"itemsV2":[{"item":{"data":{"__typename":"Track","id":"song-id","name":"Song","artists":{"items":[{"profile":{"name":"Artist"}}]},"albumOfTrack":{"name":"Album"},"duration":{"totalMilliseconds":200000}}}}]}}}}""",
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+
+                            request.url.host == "api-partner.spotify.com" -> {
+                                respond(
+                                    """{"data":{"trackUnion":{"canvas":{"url":"https://canvaz.scdn.co/canvas.mp4"}}}}""",
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+
+                            request.url.host.endsWith("apple.com") -> {
+                                appleRequests++
+                                respond("", HttpStatusCode.NotFound)
+                            }
+
+                            else -> {
+                                error("Unexpected URL ${request.url}")
+                            }
+                        }
+                    },
+                )
+            client.use {
+                val provider = DirectCanvasProvider(client, { session })
+                assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000, "Album"))
+                assertEquals(0, appleRequests)
+            }
+        }
+
+    @Test
     fun missingSpotifySessionAndExpiredAppleTokenStillTryAppleWithOneRefresh() =
         runBlocking {
             var searches = 0

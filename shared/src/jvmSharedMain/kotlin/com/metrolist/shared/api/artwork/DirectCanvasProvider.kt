@@ -64,25 +64,49 @@ class DirectCanvasProvider(
     private var token: Pair<String, Long>? = null
     private val cache = LinkedHashMap<List<Any?>, Pair<DirectCanvasUrls, Long>>(32, 0.75f, true)
 
+    suspend fun getSpotifyCanvas(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        primaryArtist: String? = null,
+    ): String? = getCanvasesInternal(title, artist, duration, album, primaryArtist, includeAppleMusic = false).spotify
+
     suspend fun getCanvases(
         title: String,
         artist: String,
         duration: Long?,
         album: String? = null,
         primaryArtist: String? = null,
+    ): DirectCanvasUrls = getCanvasesInternal(title, artist, duration, album, primaryArtist, includeAppleMusic = true)
+
+    private suspend fun getCanvasesInternal(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        primaryArtist: String?,
+        includeAppleMusic: Boolean,
     ): DirectCanvasUrls {
         if (title.isBlank() || artist.isBlank()) return DirectCanvasUrls()
         val login = session()
         val storefront = country().lowercase(Locale.ROOT)
         val lang = language()
-        val key = listOf(title, artist, primaryArtist, duration, album, storefront, lang, login.isNotBlank())
+        val key = listOf(title, artist, primaryArtist, duration, album, storefront, lang, login.isNotBlank(), includeAppleMusic)
         // ponytail: one lock serializes cold lookups; use per-key jobs if artwork throughput becomes a problem.
         return mutex.withLock {
             cache[key]?.takeIf { it.second > now() }?.let { return@withLock it.first }
             val result =
                 coroutineScope {
                     val spotify = async { attempt { spotify(title, artist, primaryArtist, album, duration, login) } }
-                    val apple = async { attempt { apple(title, artist, primaryArtist, album, duration, storefront, lang) } }
+                    val apple =
+                        async {
+                            if (includeAppleMusic) {
+                                attempt { apple(title, artist, primaryArtist, album, duration, storefront, lang) }
+                            } else {
+                                null
+                            }
+                        }
                     DirectCanvasUrls(spotify = spotify.await(), appleMusic = apple.await())
                 }
             cache[key] = result to (now() + if (result.spotify == null && result.appleMusic == null) 60_000 else 300_000)

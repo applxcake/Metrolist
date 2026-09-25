@@ -183,7 +183,6 @@
     <string name="import_error_unsupported_playlist_entries">Android-ന് ആക്‌സസ് ചെയ്യാനാകാത്ത ലോക്കൽ ഫയലുകളോ നേരിട്ടുള്ള ലിങ്കുകളോ ഈ പ്ലേലിസ്റ്റിലുണ്ട്. YouTube ലിങ്കുകളുള്ള പ്ലേലിസ്റ്റ് ഇറക്കുമതി ചെയ്യുക, അല്ലെങ്കിൽ ഡെസ്‌ക്‌ടോപ്പിൽ ലോക്കൽ ഫയലുകൾ തിരഞ്ഞെടുക്കുക.</string>
     <string name="import_error_local_files_require_local_playlist">ലോക്കൽ ഓഡിയോ ഫയലുകൾ ഒരു ലോക്കൽ പ്ലേലിസ്റ്റിലേക്ക് മാത്രമേ ഇറക്കുമതി ചെയ്യാനാകൂ.</string>
     <string name="import_error_file_read_failed">പ്ലേലിസ്റ്റ് ഫയൽ വായിക്കാനായില്ല. അത് വീണ്ടും തിരഞ്ഞെടുത്ത് ഫയൽ ആക്‌സസ് അനുവദിക്കുക.</string>
-    <string name="enable_animated_covers_desc">ലഭ്യമാകുമ്പോൾ Lyprio വഴി Spotify, Apple Music എന്നിവയിലെ ആനിമേറ്റഡ് കവറുകൾ കാണിക്കുക. കൂടുതൽ സ്റ്റോറേജും മൊബൈൽ ഡാറ്റയും ഉപയോഗിക്കുന്നു.</string>
     <string name="startup_error_title">Metrolist ആരംഭിക്കുന്നതിൽ പിശക്</string>
     <string name="lyrics_show_translations">വിവർത്തനങ്ങൾ കാണിക്കുക</string>
     <string name="artist_latest_release">ഏറ്റവും പുതിയ റിലീസ്</string>
@@ -193,4 +192,26 @@
         <item quantity="one">%1$d ഗാനം</item>
         <item quantity="other">%1$d ഗാനങ്ങൾ</item>
     </plurals>
+    <string name="enable_animated_covers_desc">ലഭ്യമാകുമ്പോൾ Spotify, Apple Music എന്നിവയിലെ ആനിമേറ്റഡ് കവറുകൾ കാണിക്കുക. കൂടുതൽ സ്റ്റോറേജും മൊബൈൽ ഡാറ്റയും ഉപയോഗിക്കുന്നു.</string>
+    <string name="animated_cover_resolution">ആനിമേറ്റഡ് കവർ നിലവാരം</string>
+    <string name="animated_cover_resolution_desc">സിംഗിൾ റെസല്യൂഷൻ ക്ലിപ്പുകൾ അവയുടെ യഥാർത്ഥ മിഴിവ് ഉപയോഗിക്കുന്നു.</string>
+    <string name="animated_cover_resolution_low">കുറവ് (360p)</string>
+    <string name="animated_cover_resolution_medium">ഇടത്തരം (720p)</string>
+    <string name="animated_cover_resolution_high">ഉയർന്നത് (1080p)</string>
+    <string name="animated_cover_resolution_original">ഒറിജിനൽ</string>
+    <string name="apple_music_artist_images_title">ആപ്പിൾ മ്യൂസിക് ആർട്ടിസ്റ്റ് ചിത്രങ്ങൾ</string>
+    <string name="apple_music_artist_images_description">ആർട്ടിസ്റ്റ് പേജുകളിൽ ഉയർന്ന മിഴിവുള്ള ആപ്പിൾ മ്യൂസിക് പ്രൊഫൈൽ ഇമേജുകൾ ഉപയോഗിക്കുക.</string>
+    <string name="apple_music_artist_videos_title">ആപ്പിൾ മ്യൂസിക് ആർട്ടിസ്റ്റ് പ്രൊഫൈൽ വീഡിയോകൾ</string>
+    <string name="apple_music_artist_videos_description">ആനിമേറ്റുചെയ്‌ത Apple Music പ്രൊഫൈൽ വീഡിയോകൾ ലഭ്യമാകുമ്പോൾ ആർട്ടിസ്റ്റ് പേജുകളിൽ പ്ലേ ചെയ്യുക.</string>
+    <string name="apple_music_artist_video_quality_title">ആർട്ടിസ്റ്റ് പ്രൊഫൈൽ വീഡിയോ നിലവാരം</string>
+    <string name="apple_music_artist_video_quality_description">ആനിമേറ്റഡ് ആർട്ടിസ്റ്റ് പ്രൊഫൈൽ വീഡിയോകൾക്കായി പരമാവധി മിഴിവ് തിരഞ്ഞെടുക്കുക.</string>
+    <string name="youtube_canvas_quality">YouTube ക്യാൻവാസ് നിലവാരം</string>
+    <string name="youtube_canvas_quality_desc">ക്യാൻവാസ് പശ്ചാത്തലമായി കാണിക്കുന്ന YouTube സംഗീത വീഡിയോകൾക്കായി ഉപയോഗിക്കുന്ന മിഴിവ്.</string>
+    <string name="youtube_canvas_mode">YouTube ക്യാൻവാസ് പ്ലേബാക്ക്</string>
+    <string name="youtube_canvas_mode_short_clips">ചെറിയ ക്ലിപ്പുകൾ</string>
+    <string name="youtube_canvas_mode_full_video">മുഴുവൻ സംഗീത വീഡിയോ</string>
+    <string name="enable_animated_covers">ആനിമേറ്റഡ് കവറുകൾ പ്രവർത്തനക്ഷമമാക്കുക</string>
+    <string name="canvas_content_order">ക്യാൻവാസ് ഉള്ളടക്ക ക്രമം</string>
+    <string name="canvas_content_order_desc">ഏത് ആനിമേറ്റഡ് ആർട്ട് വർക്ക് ഉറവിടമാണ് ആദ്യം പരീക്ഷിച്ചതെന്ന് തിരഞ്ഞെടുക്കുക.</string>
+    <string name="canvas_source_youtube_music_video">YouTube സംഗീത വീഡിയോ</string>
 </resources>

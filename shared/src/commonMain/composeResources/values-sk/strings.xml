@@ -218,8 +218,13 @@
     <string name="animated_cover_cache">Medzipamäť animovaných obalov</string>
     <string name="max_animated_cover_cache_size">Maximalna velkosť Medzipamäťe pre animované obaly</string>
     <string name="clear_animated_cover_cache">Vyčisťi medzipamäť animovaních obalov</string>
+    <string name="animated_cover_resolution">Kvalita animovaních obalov</string>
+    <string name="animated_cover_resolution_low">Nízka (360p)</string>
+    <string name="animated_cover_resolution_medium">Stredná (720p)</string>
+    <string name="animated_cover_resolution_high">Vysoká (1080p)</string>
+    <string name="animated_cover_resolution_original">Originálna</string>
     <string name="enable_animated_covers">Zapnuť animované obaly</string>
-    <string name="enable_animated_covers_desc">Zobrazovať animované obaly zo Spotify a Apple Music cez Lyprio, ak sú k dispozícii. Vyžaduje viac úložného priestoru a mobilných dát.</string>
+    <string name="enable_animated_covers_desc">Zobrazovať animované obaly albumov z Apple Music, ak sú k dispozícii. Vyžaduje viac úložného priestoru a mobilných dát.</string>
     <string name="pause_listen_history">Pozastaviť históriu počúvania</string>
     <string name="queue_youtube_history_when_offline">Rada YouTube historie v režime offline</string>
     <string name="search_history">História vyhľadávania</string>
@@ -694,4 +699,19 @@
     <string name="hide_podcasts_desc">Skryť podcasty a epizódy pred prehliadaním, vyhľadávaním a prehrávaním</string>
     <string name="hide_short_songs">Skryť krátke skladby</string>
     <string name="hide_short_songs_desc">Skryť ukážky, zvuk videí Shorts a ďalšie stopy pod stanovenou hranicou dĺžky.</string>
+    <string name="animated_cover_resolution_desc">Klipy s jedným rozlíšením používajú svoje pôvodné rozlíšenie.</string>
+    <string name="apple_music_artist_images_title">Obrázky interpretov Apple Music</string>
+    <string name="apple_music_artist_images_description">Na stránkach interpretov používajte obrázky profilu Apple Music vo vysokom rozlíšení.</string>
+    <string name="apple_music_artist_videos_title">Videá profilu interpreta Apple Music</string>
+    <string name="apple_music_artist_videos_description">Prehrávajte animované videá profilu Apple Music na stránkach interpretov, ak sú k dispozícii.</string>
+    <string name="apple_music_artist_video_quality_title">Kvalita videa profilu interpreta</string>
+    <string name="apple_music_artist_video_quality_description">Vyberte maximálne rozlíšenie pre animované videá profilu interpreta.</string>
+    <string name="youtube_canvas_quality">Kvalita plátna YouTube</string>
+    <string name="youtube_canvas_quality_desc">Rozlíšenie používané pre hudobné videá YouTube zobrazené ako pozadie plátna.</string>
+    <string name="youtube_canvas_mode">Prehrávanie plátna YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Krátke klipy</string>
+    <string name="youtube_canvas_mode_full_video">Kompletné hudobné video</string>
+    <string name="canvas_content_order">Poradie obsahu plátna</string>
+    <string name="canvas_content_order_desc">Vyberte, ktorý zdroj animovaného umeleckého diela sa vyskúša ako prvý.</string>
+    <string name="canvas_source_youtube_music_video">Hudobné video na YouTube</string>
 </resources>

@@ -74,6 +74,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -99,6 +100,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
+    val animatedArtworkService: AnimatedArtworkService = koinInject()
 
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
@@ -453,6 +455,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         coroutineScope.launch {
                             withContext(Dispatchers.IO) {
                                 AnimatedCoverCache.release()
+                                animatedArtworkService.clearCache()
                                 animatedCoverDir.deleteRecursively()
                                 animatedCoverDir.mkdirs()
                             }

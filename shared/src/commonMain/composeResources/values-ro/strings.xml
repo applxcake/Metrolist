@@ -223,8 +223,13 @@
     <string name="animated_cover_cache">Cache-ul pentru copertele animate</string>
     <string name="max_animated_cover_cache_size">Dimensiunea maximă a cache-ului pentru copertele animate</string>
     <string name="clear_animated_cover_cache">Elimină cache-ul pentru copertele animate</string>
+    <string name="animated_cover_resolution">Calitatea copertelor animate</string>
+    <string name="animated_cover_resolution_low">Scăzută (360p)</string>
+    <string name="animated_cover_resolution_medium">Medie (720p)</string>
+    <string name="animated_cover_resolution_high">Înaltă (1080p)</string>
+    <string name="animated_cover_resolution_original">Originală</string>
     <string name="enable_animated_covers">Activează copertele animate</string>
-    <string name="enable_animated_covers_desc">Afișează coperte animate de pe Spotify și Apple Music prin Lyprio atunci când sunt disponibile. Folosește mai mult spațiu de stocare și date mobile.</string>
+    <string name="enable_animated_covers_desc">Afișează coperte de album animate de pe Apple Music atunci când sunt disponibile. Folosește mai multă stocare și date mobile.</string>
     <string name="pause_listen_history">Întrerupe istoricul ascultărilor</string>
     <string name="queue_youtube_history_when_offline">Pune în coadă istoricul YouTube atunci când ești offline</string>
     <string name="queue_youtube_history_when_offline_desc">Atunci când această opțiune este activată, se va încerca din nou adăugarea melodiilor care se califică pentru sincronizarea istoricul în istoric odată ce revii online. Întreruperea istoricului ascultărilor și durata acestuia se aplică în continuare.</string>
@@ -2225,6 +2230,12 @@
     <string name="pinned">Fixat</string>
     <string name="link_copied_to_clipboard">Link copiat în clipboard</string>
     <string name="downloaded">Descărcat</string>
+    <string name="apple_music_artist_images_title">Imaginile artiștilor de pe Apple Music</string>
+    <string name="apple_music_artist_images_description">Folosește imagini de profil de înaltă rezoluție de la Apple Music pe paginile artiștilor.</string>
+    <string name="apple_music_artist_videos_title">Videoclipurile de profil ale artiștilor de pe Apple Music</string>
+    <string name="apple_music_artist_videos_description">Redă videoclipurile de profil animate de la Apple Music pe paginile artiștilor, atunci când sunt disponibile.</string>
+    <string name="apple_music_artist_video_quality_title">Calitatea videoclipurilor de profil ale artiștilor</string>
+    <string name="apple_music_artist_video_quality_description">Alege rezoluția maximă pentru videoclipurile de profil animate ale artiștilor.</string>
     <string name="playback_error_sabr_attestation">YouTube a respins atestarea fluxului SABR.</string>
     <string name="playback_error_explicit_signed_in">Această piesă explicită nu poate fi redată cu sesiunea YouTube actuală.</string>
     <string name="playback_error_explicit_sign_in">Autentifică-te la YouTube Music pentru a reda această piesă explicită.</string>
@@ -2442,4 +2453,13 @@
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
     <string name="device_connect_handoff_failed">Funcția Ascultă împreună nu a putut fi reluată. Redarea va continua local.</string>
     <string name="canvas">Canvas</string>
+    <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală.</string>
+    <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>
+    <string name="youtube_canvas_quality_desc">Rezoluția folosită pentru videoclipurile muzicale YouTube afișate ca fundale canvas.</string>
+    <string name="youtube_canvas_mode">Redare canvas YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Clipuri scurte</string>
+    <string name="youtube_canvas_mode_full_video">Videoclip muzical complet</string>
+    <string name="canvas_content_order">Ordinea conținutului Canvas</string>
+    <string name="canvas_content_order_desc">Alege ce sursă de imagini animate este încercată mai întâi.</string>
+    <string name="canvas_source_youtube_music_video">Videoclip muzical YouTube</string>
 </resources>

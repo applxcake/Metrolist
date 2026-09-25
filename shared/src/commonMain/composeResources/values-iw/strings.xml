@@ -189,7 +189,6 @@
     <string name="import_error_unsupported_playlist_entries">רשימת ההשמעה הזו מכילה קבצים מקומיים או קישורים ישירים שאין ל-Android גישה אליהם. יש לייבא רשימה עם קישורי YouTube או לבחור את הקבצים המקומיים במחשב.</string>
     <string name="import_error_local_files_require_local_playlist">אפשר לייבא קובצי שמע מקומיים רק לרשימת השמעה מקומית.</string>
     <string name="import_error_file_read_failed">לא ניתן לקרוא את קובץ רשימת ההשמעה. יש לבחור אותו שוב ולהעניק גישה לקובץ.</string>
-    <string name="enable_animated_covers_desc">הצגת עטיפות מונפשות מ-Spotify ומ-Apple Music דרך Lyprio כשהן זמינות. צורך יותר שטח אחסון ונתונים סלולריים.</string>
     <string name="startup_error_title">שגיאה בהפעלת Metrolist</string>
     <string name="lyrics_show_translations">הצגת תרגומים</string>
     <string name="artist_latest_release">ההוצאה האחרונה</string>
@@ -199,4 +198,26 @@
         <item quantity="one">שיר %1$d</item>
         <item quantity="other">%1$d שירים</item>
     </plurals>
+    <string name="enable_animated_covers_desc">הצגת עטיפות מונפשות מ-Spotify ומ-Apple Music כשהן זמינות. צורך יותר שטח אחסון ונתונים סלולריים.</string>
+    <string name="animated_cover_resolution">איכות כריכה מונפשת</string>
+    <string name="animated_cover_resolution_desc">קליפים ברזולוציה בודדת משתמשים ברזולוציה המקורית שלהם.</string>
+    <string name="animated_cover_resolution_low">נמוך (360p)</string>
+    <string name="animated_cover_resolution_medium">בינוני (720p)</string>
+    <string name="animated_cover_resolution_high">גבוה (1080p)</string>
+    <string name="animated_cover_resolution_original">מקורי</string>
+    <string name="apple_music_artist_images_title">תמונות אמנים מ-Apple Music</string>
+    <string name="apple_music_artist_images_description">השתמש בתמונות פרופיל Apple Music ברזולוציה גבוהה בדפי אמן.</string>
+    <string name="apple_music_artist_videos_title">סרטוני פרופיל אמנים מ-Apple Music</string>
+    <string name="apple_music_artist_videos_description">הפעל סרטוני פרופיל מונפשים של Apple Music בדפי אמנים כאשר הם זמינים.</string>
+    <string name="apple_music_artist_video_quality_title">איכות סרטון פרופיל אמן</string>
+    <string name="apple_music_artist_video_quality_description">בחר את הרזולוציה המקסימלית עבור סרטוני פרופיל אמן מונפש.</string>
+    <string name="youtube_canvas_quality">איכות קנבס של YouTube</string>
+    <string name="youtube_canvas_quality_desc">רזולוציה המשמשת עבור סרטוני מוזיקה ב-YouTube המוצגים כרקע בד.</string>
+    <string name="youtube_canvas_mode">השמעת קנבס של YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">קטעים קצרים</string>
+    <string name="youtube_canvas_mode_full_video">קליפ מלא</string>
+    <string name="enable_animated_covers">אפשר עטיפות מונפשות</string>
+    <string name="canvas_content_order">סדר תוכן קנבס</string>
+    <string name="canvas_content_order_desc">בחר איזה מקור גרפיקה מונפשת נוסה קודם.</string>
+    <string name="canvas_source_youtube_music_video">סרטון מוזיקה ביוטיוב</string>
 </resources>

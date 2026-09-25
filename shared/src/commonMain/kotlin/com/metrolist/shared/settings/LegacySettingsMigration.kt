@@ -1,5 +1,10 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.AnimatedCoverResolutionKey
+import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
+import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.YouTubeCanvasModeKey
+import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.Settings as KmpSettings
@@ -17,17 +22,8 @@ private val removedPlayerSettingsKeys =
 
 private val removedArtworkSettingsKeys =
     setOf(
-        "canvasContentOrder",
         "enableAppleMusicArtwork",
         "appleMusicArtworkCacheJson",
-        "enableAppleMusicArtistArtwork",
-        "enableAppleMusicArtistVideos",
-        "animatedCoverResolution",
-        "youtubeCanvasQuality",
-        "youtubeCanvasMode",
-        "appleMusicArtistVideoResolution",
-        "animatedCoverCacheJson",
-        "appleMusicArtistCacheJson",
     )
 
 internal val removedLegacyKeys =
@@ -120,6 +116,10 @@ private val enumTypes =
         "appFont" to FontOption.entries.map { it.name },
         "playerType" to PlayerType.entries.map { it.name },
         "miniPlayerType" to MiniPlayerType.entries.map { it.name },
+        AnimatedCoverResolutionKey to AnimatedCoverResolution.entries.map { it.name },
+        AppleMusicArtistVideoResolutionKey to AnimatedCoverResolution.entries.map { it.name },
+        YouTubeCanvasQualityKey to MusicVideoQuality.entries.map { it.name },
+        YouTubeCanvasModeKey to YouTubeCanvasMode.entries.map { it.name },
         "androidAutoPinnedPlaylistPlaybackMode" to AutomotivePinnedPlaylistPlaybackMode.entries.map { it.name },
     )
 
@@ -226,6 +226,8 @@ private val booleanKeys =
         "preventDuplicateTracksInQueue",
         "isQueueLocked",
         "enableAnimatedCovers",
+        "enableAppleMusicArtistArtwork",
+        AppleMusicArtistVideosKey,
         "libraryGridView",
     )
 
@@ -274,6 +276,16 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     }
     settings.remove("pureBlack")
     if (migrationVersion >= LEGACY_VALUE_MIGRATION_VERSION) {
+        listOf(
+            AnimatedCoverResolutionKey,
+            AppleMusicArtistVideoResolutionKey,
+            YouTubeCanvasQualityKey,
+            YouTubeCanvasModeKey,
+        ).forEach { key ->
+            settings.readStringOrNull(key)?.let { value ->
+                convertLegacyValue(key, value)?.let { writeValue(settings, key, it) }
+            }
+        }
         (removedPlayerSettingsKeys + removedArtworkSettingsKeys).forEach(settings::remove)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
         return

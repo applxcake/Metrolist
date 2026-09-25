@@ -161,7 +161,6 @@
     <string name="import_error_unsupported_playlist_entries">ਇਸ ਪਲੇਲਿਸਟ ਵਿੱਚ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਜਾਂ ਸਿੱਧੇ ਲਿੰਕ ਹਨ ਜਿਨ੍ਹਾਂ ਤੱਕ Android ਪਹੁੰਚ ਨਹੀਂ ਕਰ ਸਕਦਾ। YouTube ਲਿੰਕਾਂ ਵਾਲੀ ਪਲੇਲਿਸਟ ਇੰਪੋਰਟ ਕਰੋ ਜਾਂ ਡੈਸਕਟਾਪ ਉੱਤੇ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਚੁਣੋ।</string>
     <string name="import_error_local_files_require_local_playlist">ਲੋਕਲ ਆਡੀਓ ਫ਼ਾਈਲਾਂ ਸਿਰਫ਼ ਲੋਕਲ ਪਲੇਲਿਸਟ ਵਿੱਚ ਇੰਪੋਰਟ ਕੀਤੀਆਂ ਜਾ ਸਕਦੀਆਂ ਹਨ।</string>
     <string name="import_error_file_read_failed">ਪਲੇਲਿਸਟ ਫ਼ਾਈਲ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਇਸ ਨੂੰ ਦੁਬਾਰਾ ਚੁਣੋ ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਪਹੁੰਚ ਦਿਓ।</string>
-    <string name="enable_animated_covers_desc">ਉਪਲਬਧ ਹੋਣ ’ਤੇ Lyprio ਰਾਹੀਂ Spotify ਅਤੇ Apple Music ਦੇ ਐਨੀਮੇਟਡ ਕਵਰ ਦਿਖਾਓ। ਇਹ ਵਧੇਰੇ ਸਟੋਰੇਜ ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਵਰਤਦਾ ਹੈ।</string>
     <string name="startup_error_title">Metrolist ਸ਼ੁਰੂ ਕਰਨ ਵਿੱਚ ਗਲਤੀ</string>
     <string name="lyrics_show_translations">ਅਨੁਵਾਦ ਦਿਖਾਓ</string>
     <string name="artist_latest_release">ਨਵੀਨਤਮ ਰਿਲੀਜ਼</string>
@@ -170,4 +169,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d ਗੀਤ</item>
     </plurals>
+    <string name="enable_animated_covers_desc">ਉਪਲਬਧ ਹੋਣ ’ਤੇ Spotify ਅਤੇ Apple Music ਦੇ ਐਨੀਮੇਟਡ ਕਵਰ ਦਿਖਾਓ। ਇਹ ਵਧੇਰੇ ਸਟੋਰੇਜ ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਵਰਤਦਾ ਹੈ।</string>
+    <string name="animated_cover_resolution">ਐਨੀਮੇਟਡ ਕਵਰ ਗੁਣਵੱਤਾ</string>
+    <string name="animated_cover_resolution_desc">ਸਿੰਗਲ-ਰੈਜ਼ੋਲਿਊਸ਼ਨ ਕਲਿੱਪ ਆਪਣੇ ਮੂਲ ਰੈਜ਼ੋਲਿਊਸ਼ਨ ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹਨ।</string>
+    <string name="animated_cover_resolution_low">ਘੱਟ (360p)</string>
+    <string name="animated_cover_resolution_medium">ਮੱਧਮ (720p)</string>
+    <string name="animated_cover_resolution_high">ਉੱਚ (1080p)</string>
+    <string name="animated_cover_resolution_original">ਮੂਲ</string>
+    <string name="apple_music_artist_images_title">ਐਪਲ ਸੰਗੀਤ ਕਲਾਕਾਰ ਚਿੱਤਰ</string>
+    <string name="apple_music_artist_images_description">ਕਲਾਕਾਰ ਪੰਨਿਆਂ \u0027ਤੇ ਉੱਚ-ਰੈਜ਼ੋਲੂਸ਼ਨ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਚਿੱਤਰਾਂ ਦੀ ਵਰਤੋਂ ਕਰੋ।</string>
+    <string name="apple_music_artist_videos_title">ਐਪਲ ਸੰਗੀਤ ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ</string>
+    <string name="apple_music_artist_videos_description">ਉਪਲਬਧ ਹੋਣ \u0027ਤੇ ਕਲਾਕਾਰ ਪੰਨਿਆਂ \u0027ਤੇ ਐਨੀਮੇਟਡ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ ਚਲਾਓ।</string>
+    <string name="apple_music_artist_video_quality_title">ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ ਗੁਣਵੱਤਾ</string>
+    <string name="apple_music_artist_video_quality_description">ਐਨੀਮੇਟਡ ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓਜ਼ ਲਈ ਅਧਿਕਤਮ ਰੈਜ਼ੋਲਿਊਸ਼ਨ ਚੁਣੋ।</string>
+    <string name="youtube_canvas_quality">YouTube ਕੈਨਵਸ ਗੁਣਵੱਤਾ</string>
+    <string name="youtube_canvas_quality_desc">ਕੈਨਵਸ ਬੈਕਗ੍ਰਾਊਂਡ ਦੇ ਤੌਰ \u0027ਤੇ ਦਿਖਾਏ ਗਏ YouTube ਸੰਗੀਤ ਵੀਡੀਓਜ਼ ਲਈ ਵਰਤਿਆ ਗਿਆ ਰੈਜ਼ੋਲਿਊਸ਼ਨ।</string>
+    <string name="youtube_canvas_mode">YouTube ਕੈਨਵਸ ਪਲੇਬੈਕ</string>
+    <string name="youtube_canvas_mode_short_clips">ਛੋਟੀਆਂ ਕਲਿੱਪਾਂ</string>
+    <string name="youtube_canvas_mode_full_video">ਪੂਰਾ ਸੰਗੀਤ ਵੀਡੀਓ</string>
+    <string name="enable_animated_covers">ਐਨੀਮੇਟਡ ਕਵਰ ਨੂੰ ਸਮਰੱਥ ਬਣਾਓ</string>
+    <string name="canvas_content_order">ਕੈਨਵਸ ਸਮੱਗਰੀ ਆਰਡਰ</string>
+    <string name="canvas_content_order_desc">ਚੁਣੋ ਕਿ ਕਿਹੜਾ ਐਨੀਮੇਟਡ ਆਰਟਵਰਕ ਸਰੋਤ ਪਹਿਲਾਂ ਅਜ਼ਮਾਇਆ ਜਾਵੇ।</string>
+    <string name="canvas_source_youtube_music_video">ਯੂਟਿਊਬ ਸੰਗੀਤ ਵੀਡੀਓ</string>
 </resources>

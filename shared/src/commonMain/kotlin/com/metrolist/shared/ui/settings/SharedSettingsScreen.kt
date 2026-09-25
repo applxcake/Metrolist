@@ -116,8 +116,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItemType
@@ -132,6 +134,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -1446,6 +1449,20 @@ fun rememberMetrolistSettingsRegistry(
     }
 
     if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+        val resolutionChoices =
+            AnimatedCoverResolution.entries.map { resolution ->
+                SettingsChoice(
+                    resolution.name,
+                    stringResource(
+                        when (resolution) {
+                            AnimatedCoverResolution.LOW_360 -> Res.string.animated_cover_resolution_low
+                            AnimatedCoverResolution.MEDIUM_720 -> Res.string.animated_cover_resolution_medium
+                            AnimatedCoverResolution.HIGH_1080 -> Res.string.animated_cover_resolution_high
+                            AnimatedCoverResolution.ORIGINAL -> Res.string.animated_cover_resolution_original
+                        },
+                    ),
+                )
+            }
         builder.page(
             id = SettingsPageId.PLAYER_ARTWORK,
             title = stringResource(Res.string.artwork),
@@ -1460,6 +1477,74 @@ fun rememberMetrolistSettingsRegistry(
                     description = stringResource(Res.string.enable_animated_covers_desc),
                     checked = settings.enableAnimatedCovers,
                 ) { settings.enableAnimatedCovers = it }
+                if (host.platform != SettingsPlatform.IOS) {
+                    choice(
+                        id = "animatedCoverResolution",
+                        title = stringResource(Res.string.animated_cover_resolution),
+                        description = stringResource(Res.string.animated_cover_resolution_desc),
+                        valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
+                        choices = resolutionChoices,
+                        selectedChoiceId = settings.animatedCoverResolution.name,
+                    ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
+                    switch(
+                        id = "appleMusicArtistImages",
+                        title = stringResource(Res.string.apple_music_artist_images_title),
+                        description = stringResource(Res.string.apple_music_artist_images_description),
+                        checked = settings.enableAppleMusicArtistImages,
+                    ) { settings.enableAppleMusicArtistImages = it }
+                    switch(
+                        id = "appleMusicArtistVideos",
+                        title = stringResource(Res.string.apple_music_artist_videos_title),
+                        description = stringResource(Res.string.apple_music_artist_videos_description),
+                        checked = settings.enableAppleMusicArtistVideos,
+                    ) { settings.enableAppleMusicArtistVideos = it }
+                    choice(
+                        id = "appleMusicArtistVideoResolution",
+                        title = stringResource(Res.string.apple_music_artist_video_quality_title),
+                        description = stringResource(Res.string.apple_music_artist_video_quality_description),
+                        valueLabel = resolutionChoices.first { it.id == settings.appleMusicArtistVideoResolution.name }.label,
+                        choices = resolutionChoices,
+                        selectedChoiceId = settings.appleMusicArtistVideoResolution.name,
+                    ) { settings.appleMusicArtistVideoResolution = AnimatedCoverResolution.valueOf(it) }
+                }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    val canvasQualityChoices =
+                        MusicVideoQuality.entries.map { quality ->
+                            SettingsChoice(
+                                quality.name,
+                                if (quality == MusicVideoQuality.AUTO) {
+                                    stringResource(Res.string.music_video_quality_auto)
+                                } else {
+                                    stringResource(Res.string.music_video_quality_resolution, quality.name.drop(1))
+                                },
+                            )
+                        }
+                    val canvasModeChoices =
+                        listOf(
+                            SettingsChoice(YouTubeCanvasMode.SHORT_CLIPS.name, stringResource(Res.string.youtube_canvas_mode_short_clips)),
+                            SettingsChoice(YouTubeCanvasMode.FULL_VIDEO.name, stringResource(Res.string.youtube_canvas_mode_full_video)),
+                        )
+                    choice(
+                        id = "youtubeCanvasQuality",
+                        title = stringResource(Res.string.youtube_canvas_quality),
+                        description = stringResource(Res.string.youtube_canvas_quality_desc),
+                        valueLabel = canvasQualityChoices.first { it.id == settings.youtubeCanvasQuality.name }.label,
+                        choices = canvasQualityChoices,
+                        selectedChoiceId = settings.youtubeCanvasQuality.name,
+                    ) { settings.youtubeCanvasQuality = MusicVideoQuality.valueOf(it) }
+                    choice(
+                        id = "youtubeCanvasMode",
+                        title = stringResource(Res.string.youtube_canvas_mode),
+                        valueLabel = canvasModeChoices.first { it.id == settings.youtubeCanvasMode.name }.label,
+                        choices = canvasModeChoices,
+                        selectedChoiceId = settings.youtubeCanvasMode.name,
+                    ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
+                    custom(
+                        id = "canvasContentOrder",
+                        title = stringResource(Res.string.canvas_content_order),
+                        description = stringResource(Res.string.canvas_content_order_desc),
+                    ) { CanvasContentOrderSetting() }
+                }
             }
         }
     }
@@ -3592,6 +3677,50 @@ private fun highlightSearchMatches(
         }
     }
 }
+
+@Composable
+private fun CanvasContentOrderSetting() {
+    val settings = Settings.shared
+    val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        contentOrder.forEachIndexed { index, source ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(canvasContentSourceLabel(source), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index > 0,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
+                }
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index < contentOrder.lastIndex,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
+                }
+            }
+            if (index < contentOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun canvasContentSourceLabel(source: CanvasContentSource): String =
+    when (source) {
+        CanvasContentSource.SPOTIFY_CANVAS -> stringResource(Res.string.canvas_source_spotify)
+        CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> stringResource(Res.string.canvas_source_youtube_music_video)
+        CanvasContentSource.APPLE_MUSIC -> stringResource(Res.string.canvas_source_apple_music)
+    }
 
 @Composable
 private fun LyricsProviderOrderSetting() {

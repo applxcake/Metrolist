@@ -25,6 +25,7 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.components.AnimatedCoverVideo
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -85,9 +86,28 @@ fun ArtistScreenHost(
                 .distinctBy { it.id }
         }
     val displayArtist =
-        info?.copy(
-            monthlyListeners = info.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
-        )
+        info?.let { artist ->
+            val appleMusicImage = uiState.appleMusicArtworkUrl
+            val showYouTubeImage =
+                !Settings.shared.enableAppleMusicArtistImages ||
+                    (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
+            artist.copy(
+                banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
+                thumbnail = appleMusicImage ?: artist.thumbnail.takeIf { showYouTubeImage },
+                monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
+            )
+        }
+
+    LaunchedEffect(
+        info?.title,
+        Settings.shared.enableAppleMusicArtistImages,
+        Settings.shared.enableAppleMusicArtistVideos,
+        Settings.shared.appleMusicArtistVideoResolution,
+        Settings.shared.lastResolvedContentCountry,
+        Settings.shared.lastResolvedContentLanguage,
+    ) {
+        viewModel.refreshAppleMusicArtwork()
+    }
 
     fun refresh() = viewModel.refresh {}
 
@@ -186,6 +206,10 @@ fun ArtistScreenHost(
         showMonthlyListeners = Settings.shared.showMonthlyListeners,
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
+        headerVideoLayer =
+            uiState.appleMusicVideoUrl
+                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
+                ?.let { url -> { modifier -> AnimatedCoverVideo(url = url, modifier = modifier) } },
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         overlay = {
             selectedMenuArtist?.let { artist ->

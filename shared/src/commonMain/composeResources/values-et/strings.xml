@@ -215,6 +215,11 @@
     <string name="animated_cover_cache">Animeeritud albumipildi vahemälu</string>
     <string name="max_animated_cover_cache_size">Maksimum animeeritud albumipildi vahemälu suurus</string>
     <string name="clear_animated_cover_cache">puhasta animeeritud albumipiltide vahemälu</string>
+    <string name="animated_cover_resolution">Animeeritud albumipildi kvaliteet</string>
+    <string name="animated_cover_resolution_low">Madal (360p)</string>
+    <string name="animated_cover_resolution_medium">Keskmine (720p)</string>
+    <string name="animated_cover_resolution_high">Kõrge (1080p)</string>
+    <string name="animated_cover_resolution_original">Orginaal</string>
     <string name="enable_animated_covers">Luba animeeritud albumikatted</string>
     <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\u0027st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
     <string name="pause_listen_history">Peata kuulamiste ajaloo salvestamine</string>
@@ -365,4 +370,19 @@
     <plurals name="song_count">
         <item quantity="other">%1$d lugu</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">Ühe eraldusvõimega klipid kasutavad oma algset eraldusvõimet.</string>
+    <string name="apple_music_artist_images_title">Apple Music artisti pildid</string>
+    <string name="apple_music_artist_images_description">Kasutage artistide lehtedel kõrge eraldusvõimega Apple Musicu profiilipilte.</string>
+    <string name="apple_music_artist_videos_title">Apple Musicu artistiprofiili videod</string>
+    <string name="apple_music_artist_videos_description">Esitage animeeritud Apple Musicu profiilivideoid artistilehtedel, kui need on saadaval.</string>
+    <string name="apple_music_artist_video_quality_title">Esitaja profiili video kvaliteet</string>
+    <string name="apple_music_artist_video_quality_description">Valige animeeritud artistiprofiili videote jaoks maksimaalne eraldusvõime.</string>
+    <string name="youtube_canvas_quality">YouTube\u0027i lõuendi kvaliteet</string>
+    <string name="youtube_canvas_quality_desc">Lõuendi taustana kuvatavate YouTube\u0027i muusikavideote puhul kasutatav eraldusvõime.</string>
+    <string name="youtube_canvas_mode">YouTube\u0027i lõuendi taasesitus</string>
+    <string name="youtube_canvas_mode_short_clips">Lühikesed klipid</string>
+    <string name="youtube_canvas_mode_full_video">Täielik muusikavideo</string>
+    <string name="canvas_content_order">Lõuendi sisu järjekord</string>
+    <string name="canvas_content_order_desc">Valige, millist animeeritud kunstiteose allikat kõigepealt proovitakse.</string>
+    <string name="canvas_source_youtube_music_video">YouTube\u0027i muusikavideo</string>
 </resources>

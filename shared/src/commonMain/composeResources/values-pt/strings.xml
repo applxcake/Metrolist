@@ -222,8 +222,13 @@
     <string name="animated_cover_cache">Cache de Capas Animadas</string>
     <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
     <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
+    <string name="animated_cover_resolution">Qualidade da capa animada</string>
+    <string name="animated_cover_resolution_low">Baixo (360p)</string>
+    <string name="animated_cover_resolution_medium">Médio (720p)</string>
+    <string name="animated_cover_resolution_high">Alto (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Ativar capas animadas</string>
-    <string name="enable_animated_covers_desc">Mostra capas animadas do Spotify e Apple Music através do Lyprio quando disponíveis. Usa mais armazenamento e dados móveis.</string>
+    <string name="enable_animated_covers_desc">Mostrar capas de álbuns animadas do Apple Music quando disponível. Usa mais armazenamento e dados-móveis.</string>
     <string name="pause_listen_history">Pausar histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline_desc">Quando ativada, a sincronização do histórico das músicas elegíveis será tentada novamente quando voltar a estar online. A pausa do histórico de reprodução e a duração do histórico continuam a ser aplicadas.</string>
     <string name="search_history">Histórico de pesquisas</string>
@@ -709,4 +714,19 @@
     </plurals>
     <string name="lastfm_friends_title">Atividade de amigos</string>
     <string name="lastfm_friends_description">Mostra o que os teus amigos estão a ouvir no menu lateral</string>
+    <string name="animated_cover_resolution_desc">Os clipes com uma única resolução usam a resolução original.</string>
+    <string name="apple_music_artist_images_title">Imagens de artistas do Apple Music</string>
+    <string name="apple_music_artist_images_description">Utilize imagens de perfil do Apple Music em alta resolução nas páginas dos artistas.</string>
+    <string name="apple_music_artist_videos_title">Vídeos de perfil de artistas do Apple Music</string>
+    <string name="apple_music_artist_videos_description">Reproduza vídeos de perfil animados do Apple Music nas páginas dos artistas quando estiverem disponíveis.</string>
+    <string name="apple_music_artist_video_quality_title">Qualidade dos vídeos de perfil do artista</string>
+    <string name="apple_music_artist_video_quality_description">Escolha a resolução máxima dos vídeos de perfil animados.</string>
+    <string name="youtube_canvas_quality">Qualidade do fundo do YouTube</string>
+    <string name="youtube_canvas_quality_desc">Resolução dos vídeos musicais do YouTube apresentados como fundos do Canvas.</string>
+    <string name="youtube_canvas_mode">Reprodução do Canvas do YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Clipes curtos</string>
+    <string name="youtube_canvas_mode_full_video">Vídeo musical completo</string>
+    <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
+    <string name="canvas_content_order_desc">Escolha que fonte de arte animada experimentar primeiro.</string>
+    <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
 </resources>

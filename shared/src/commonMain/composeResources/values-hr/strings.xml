@@ -221,8 +221,13 @@
     <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
     <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
     <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
+    <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
+    <string name="animated_cover_resolution_low">Nisko (360p)</string>
+    <string name="animated_cover_resolution_medium">Srednje (720p)</string>
+    <string name="animated_cover_resolution_high">Visoko (1080p)</string>
+    <string name="animated_cover_resolution_original">Originalno</string>
     <string name="enable_animated_covers">Omogući animirane naslovnice</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice sa Spotifyja i Apple Musica putem Lyprija kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice albuma s platforme Apple Music kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
     <string name="pause_listen_history">Pauziraj povijest slušanja</string>
     <string name="queue_youtube_history_when_offline">Stavi YouTube povijest u red čekanja dok ste offline</string>
     <string name="queue_youtube_history_when_offline_desc">Kada je ova značajka omogućena, ponovno se pokušava sinkronizirati povijest za pjesme koje ispunjavaju uvjete čim se ponovno povežete s internetom. I dalje se primjenjuju postavke za pauziranje povijesti slušanja i trajanje povijesti.</string>
@@ -371,4 +376,19 @@
         <item quantity="few">%1$d pjesme</item>
         <item quantity="other">%1$d pjesama</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">Isječci u jednoj razlučivosti koriste svoju izvornu razlučivost.</string>
+    <string name="apple_music_artist_images_title">Slike izvođača Apple Musica</string>
+    <string name="apple_music_artist_images_description">Koristite slike profila visoke rezolucije Apple Music na stranicama izvođača.</string>
+    <string name="apple_music_artist_videos_title">Videozapisi profila izvođača na Apple Musicu</string>
+    <string name="apple_music_artist_videos_description">Reproducirajte animirane videozapise profila Apple Music na stranicama izvođača kada su dostupni.</string>
+    <string name="apple_music_artist_video_quality_title">Kvaliteta videozapisa profila umjetnika</string>
+    <string name="apple_music_artist_video_quality_description">Odaberite maksimalnu razlučivost za videozapise profila animiranog izvođača.</string>
+    <string name="youtube_canvas_quality">YouTube kvaliteta platna</string>
+    <string name="youtube_canvas_quality_desc">Razlučivost koja se koristi za YouTube glazbene videozapise prikazane kao platnene pozadine.</string>
+    <string name="youtube_canvas_mode">Reprodukcija YouTube platna</string>
+    <string name="youtube_canvas_mode_short_clips">Kratki isječci</string>
+    <string name="youtube_canvas_mode_full_video">Cijeli glazbeni video</string>
+    <string name="canvas_content_order">Redoslijed sadržaja platna</string>
+    <string name="canvas_content_order_desc">Odaberite koji će se izvor animiranog umjetničkog djela prvi isprobati.</string>
+    <string name="canvas_source_youtube_music_video">YouTube glazbeni video</string>
 </resources>

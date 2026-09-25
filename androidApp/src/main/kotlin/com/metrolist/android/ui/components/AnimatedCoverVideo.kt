@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import android.content.Context
 import android.graphics.Color
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
@@ -19,30 +20,68 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ClippingMediaSource
+import androidx.media3.exoplayer.source.ConcatenatingMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
+import com.metrolist.android.playback.buildDirectVideoMediaSource
 import com.metrolist.android.ui.player.AnimatedCoverCache
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.artwork.youtubeCanvasClips
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import java.util.concurrent.atomic.AtomicReference
 import android.R as AndroidR
 
 private const val TAG = "ArtworkVideo"
 
 @OptIn(UnstableApi::class)
+private fun buildCanvasMediaSource(
+    context: Context,
+    url: String,
+    playbackResource: PlaybackResource?,
+    mediaSourceFactory: DefaultMediaSourceFactory,
+    clips: List<YouTubeCanvasClip>,
+): MediaSource {
+    fun source(): MediaSource =
+        if (playbackResource != null) {
+            buildDirectVideoMediaSource(context, playbackResource)
+        } else {
+            mediaSourceFactory.createMediaSource(MediaItem.fromUri(url))
+        }
+    return if (clips.isEmpty()) {
+        source()
+    } else {
+        ConcatenatingMediaSource(
+            *clips
+                .map { clip ->
+                    ClippingMediaSource(source(), clip.startMs * 1_000L, clip.endMs * 1_000L)
+                }.toTypedArray(),
+        )
+    }
+}
+
+@OptIn(UnstableApi::class)
 @Composable
 fun AnimatedCoverVideo(
     url: String,
     modifier: Modifier = Modifier,
+    headers: Map<String, String> = emptyMap(),
+    playbackResource: PlaybackResource? = null,
+    clips: List<YouTubeCanvasClip> = emptyList(),
+    useActualDurationForClips: Boolean = false,
     onError: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val currentOnError = rememberUpdatedState(onError)
-    val playerView = remember(url) { AtomicReference<PlayerView>() }
+    val playerView =
+        remember(url, headers, playbackResource, clips, useActualDurationForClips) { AtomicReference<PlayerView>() }
     val videoPlayer =
-        remember(url) {
+        remember(url, headers, playbackResource, clips, useActualDurationForClips) {
             val trackSelector =
                 DefaultTrackSelector(context).apply {
                     parameters =
@@ -60,21 +99,23 @@ fun AnimatedCoverVideo(
                     .build()
             val mediaSourceFactory =
                 DefaultMediaSourceFactory(context).setDataSourceFactory(
-                    AnimatedCoverCache.createDataSourceFactory(context),
+                    AnimatedCoverCache.createDataSourceFactory(context, headers),
                 )
-            ExoPlayer
-                .Builder(context)
-                .setTrackSelector(trackSelector)
-                .setLoadControl(loadControl)
-                .setMediaSourceFactory(mediaSourceFactory)
-                .build()
-                .apply {
-                    volume = 0f
-                    repeatMode = Player.REPEAT_MODE_ALL
-                    setMediaItem(MediaItem.fromUri(url))
-                    prepare()
-                    YtLogger.d(TAG, "Prepared artwork video player")
-                }
+            val builder =
+                ExoPlayer
+                    .Builder(context)
+                    .setTrackSelector(trackSelector)
+                    .setLoadControl(loadControl)
+            builder.setMediaSourceFactory(mediaSourceFactory)
+            builder.build().apply {
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ALL
+                setMediaSource(
+                    buildCanvasMediaSource(context, url, playbackResource, mediaSourceFactory, clips),
+                )
+                prepare()
+                YtLogger.d(TAG, "Prepared artwork video player")
+            }
         }
 
     DisposableEffect(videoPlayer) {
@@ -88,6 +129,28 @@ fun AnimatedCoverVideo(
                             .setDuration(resources.getInteger(AndroidR.integer.config_longAnimTime).toLong())
                             .start()
                     }
+                }
+
+                var actualClipsApplied = false
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != Player.STATE_READY || !useActualDurationForClips || clips.isNotEmpty() ||
+                        actualClipsApplied
+                    ) {
+                        return
+                    }
+                    val duration = videoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: return
+                    val actualClips = youtubeCanvasClips(duration)
+                    if (actualClips.isEmpty()) return
+                    actualClipsApplied = true
+                    val mediaSourceFactory =
+                        DefaultMediaSourceFactory(context).setDataSourceFactory(
+                            AnimatedCoverCache.createDataSourceFactory(context, headers),
+                        )
+                    videoPlayer.setMediaSource(
+                        buildCanvasMediaSource(context, url, playbackResource, mediaSourceFactory, actualClips),
+                    )
+                    videoPlayer.prepare()
                 }
 
                 override fun onPlayerError(error: PlaybackException) {

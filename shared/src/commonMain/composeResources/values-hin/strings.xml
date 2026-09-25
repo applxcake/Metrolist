@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">Animate ki hui cover ki cache</string>
     <string name="max_animated_cover_cache_size">Adhiktam animate ki hui cover ke cache ki aakar</string>
     <string name="clear_animated_cover_cache">Animate ki gayi cover ki cache ko hataye</string>
+    <string name="animated_cover_resolution">Animate ki hui cover ki quality</string>
+    <string name="animated_cover_resolution_low">Kam (360p)</string>
+    <string name="animated_cover_resolution_medium">Madhya (720p)</string>
+    <string name="animated_cover_resolution_high">Jyada (1080p)</string>
+    <string name="animated_cover_resolution_original">Asli</string>
     <string name="enable_animated_covers">Animate hui covers ko on kare</string>
-    <string name="enable_animated_covers_desc">Lyprio ke zariye Spotify aur Apple Music ke animated covers uplabdh hone par dikhaye. Isme zyada storage aur mobile data istemal hota hai.</string>
+    <string name="enable_animated_covers_desc">Apple Music uplabdh hone par animate hui album kala ko dikhaye. Isme jyada storage aur data ishtmal hoga.</string>
     <string name="pause_listen_history">Suni hui itihas ko roke</string>
     <string name="queue_youtube_history_when_offline">Offline ke waqt YouTube history ki kataar</string>
     <string name="queue_youtube_history_when_offline_desc">On karne par online aane ke baad itihas me judne wale gaano ko fir se sync karne ki koshish ki jayegi. Sunne ki itihas rokne aur itihas ki awdhi ki setting fir bhi lagu rahegi.</string>
@@ -766,4 +771,19 @@
         <item quantity="one">%1$d गाना</item>
         <item quantity="other">%1$d गाने</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">Ek hi resolution wale clips apne original resolution ka istemal karte hain.</string>
+    <string name="apple_music_artist_images_title">Apple Music kalakaar tasveeren</string>
+    <string name="apple_music_artist_images_description">Artist pages par high-resolution Apple Music profile images ka istemal karein.</string>
+    <string name="apple_music_artist_videos_title">Apple Music kalakaar profile videos</string>
+    <string name="apple_music_artist_videos_description">Available hone par artist pages par animated Apple Music profile videos chalayen.</string>
+    <string name="apple_music_artist_video_quality_title">Kalakaar profile video ki quality</string>
+    <string name="apple_music_artist_video_quality_description">Animated artist profile videos ke liye maximum resolution chunein.</string>
+    <string name="youtube_canvas_quality">YouTube Canvas ki quality</string>
+    <string name="youtube_canvas_quality_desc">Canvas backgrounds ke roop mein dikhaye gaye YouTube music videos ka resolution.</string>
+    <string name="youtube_canvas_mode">YouTube Canvas ka playback</string>
+    <string name="youtube_canvas_mode_short_clips">Chhote clips</string>
+    <string name="youtube_canvas_mode_full_video">Pura music video</string>
+    <string name="canvas_content_order">Canvas content ka kram</string>
+    <string name="canvas_content_order_desc">Chunein ki animated artwork ka kaunsa source pehle aazmaya jaye.</string>
+    <string name="canvas_source_youtube_music_video">YouTube music video</string>
 </resources>

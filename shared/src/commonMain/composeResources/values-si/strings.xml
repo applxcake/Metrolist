@@ -10,7 +10,6 @@
     <string name="import_error_unsupported_playlist_entries">මෙම ධාවන ලැයිස්තුවේ Android හට ප්‍රවේශ විය නොහැකි දේශීය ගොනු හෝ සෘජු සබැඳි ඇත. YouTube සබැඳි සහිත ධාවන ලැයිස්තුවක් ආයාත කරන්න, නැතහොත් පරිගණකයේ දේශීය ගොනු තෝරන්න.</string>
     <string name="import_error_local_files_require_local_playlist">දේශීය ශ්‍රව්‍ය ගොනු ආයාත කළ හැක්කේ දේශීය ධාවන ලැයිස්තුවකට පමණි.</string>
     <string name="import_error_file_read_failed">ධාවන ලැයිස්තු ගොනුව කියවිය නොහැකි විය. එය නැවත තෝරා ගොනු ප්‍රවේශය ලබා දෙන්න.</string>
-    <string name="enable_animated_covers_desc">ලබා ගත හැකි විට Lyprio හරහා Spotify සහ Apple Music සජීවී කවර පෙන්වන්න. වැඩි ගබඩා ඉඩක් සහ ජංගම දත්ත භාවිත කරයි.</string>
     <string name="startup_error_title">Metrolist ආරම්භ කිරීමේ දෝෂය</string>
     <string name="lyrics_show_translations">පරිවර්තන පෙන්වන්න</string>
     <string name="artist_latest_release">නවතම නිකුතුව</string>
@@ -20,4 +19,26 @@
         <item quantity="one">ගීතය %1$d</item>
         <item quantity="other">ගීත %1$d</item>
     </plurals>
+    <string name="enable_animated_covers_desc">ලබා ගත හැකි විට Spotify සහ Apple Music හි සජීවී කවර පෙන්වන්න. වැඩි ගබඩා ඉඩක් සහ ජංගම දත්ත භාවිත කරයි.</string>
+    <string name="animated_cover_resolution">සජීවිකරණ ආවරණ ගුණාත්මකභාවය</string>
+    <string name="animated_cover_resolution_desc">තනි-විභේදන ක්ලිප් ඒවායේ මුල් විභේදනය භාවිතා කරයි.</string>
+    <string name="animated_cover_resolution_low">අඩු (360p)</string>
+    <string name="animated_cover_resolution_medium">මධ්‍යම (720p)</string>
+    <string name="animated_cover_resolution_high">ඉහළ (1080p)</string>
+    <string name="animated_cover_resolution_original">මුල්</string>
+    <string name="apple_music_artist_images_title">Apple Music කලාකරු පින්තූර</string>
+    <string name="apple_music_artist_images_description">කලාකරුවන්ගේ පිටු මත අධි-විභේදන Apple Music පැතිකඩ රූප භාවිතා කරන්න.</string>
+    <string name="apple_music_artist_videos_title">Apple Music කලාකරු පැතිකඩ වීඩියෝ</string>
+    <string name="apple_music_artist_videos_description">පවතින විට කලාකරුවන්ගේ පිටු මත සජීවිකරණ Apple Music පැතිකඩ වීඩියෝ වාදනය කරන්න.</string>
+    <string name="apple_music_artist_video_quality_title">කලාකරු පැතිකඩ වීඩියෝ ගුණත්වය</string>
+    <string name="apple_music_artist_video_quality_description">සජීවිකරණ කලාකරුවන්ගේ පැතිකඩ වීඩියෝ සඳහා උපරිම විභේදනය තෝරන්න.</string>
+    <string name="youtube_canvas_quality">YouTube කැන්වස් ගුණත්වය</string>
+    <string name="youtube_canvas_quality_desc">කැන්වස් පසුබිම් ලෙස පෙන්වන YouTube සංගීත වීඩියෝ සඳහා භාවිතා කරන විභේදනය.</string>
+    <string name="youtube_canvas_mode">YouTube කැන්වස් නැවත ධාවනය</string>
+    <string name="youtube_canvas_mode_short_clips">කෙටි ක්ලිප්</string>
+    <string name="youtube_canvas_mode_full_video">සම්පූර්ණ සංගීත වීඩියෝව</string>
+    <string name="enable_animated_covers">සජීවිකරණ ආවරණ සබල කරන්න</string>
+    <string name="canvas_content_order">කැන්වස් අන්තර්ගත අනුපිළිවෙල</string>
+    <string name="canvas_content_order_desc">පළමුව උත්සාහ කරන්නේ කුමන සජීවිකරණ කලා කෘති මූලාශ්‍රයද යන්න තෝරන්න.</string>
+    <string name="canvas_source_youtube_music_video">YouTube සංගීත වීඩියෝව</string>
 </resources>

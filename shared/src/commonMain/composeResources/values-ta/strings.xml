@@ -183,7 +183,6 @@
     <string name="import_error_unsupported_playlist_entries">இந்த பிளேலிஸ்ட்டில் Android அணுக முடியாத உள்ளூர் கோப்புகள் அல்லது நேரடி இணைப்புகள் உள்ளன. YouTube இணைப்புகள் கொண்ட பிளேலிஸ்ட்டை இறக்குமதி செய்யவும் அல்லது கணினியில் உள்ளூர் கோப்புகளைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="import_error_local_files_require_local_playlist">உள்ளூர் ஆடியோ கோப்புகளை உள்ளூர் பிளேலிஸ்ட்டில் மட்டுமே இறக்குமதி செய்ய முடியும்.</string>
     <string name="import_error_file_read_failed">பிளேலிஸ்ட் கோப்பைப் படிக்க முடியவில்லை. அதை மீண்டும் தேர்ந்தெடுத்து கோப்பு அணுகலை வழங்கவும்.</string>
-    <string name="enable_animated_covers_desc">கிடைக்கும்போது Lyprio மூலம் Spotify மற்றும் Apple Music இன் அசைவூட்டப்பட்ட அட்டைகளைக் காட்டு. அதிக சேமிப்பிடத்தையும் மொபைல் தரவையும் பயன்படுத்தும்.</string>
     <string name="startup_error_title">Metrolist தொடக்கப் பிழை</string>
     <string name="lyrics_show_translations">மொழிபெயர்ப்புகளைக் காட்டு</string>
     <string name="artist_latest_release">சமீபத்திய வெளியீடு</string>
@@ -193,4 +192,26 @@
         <item quantity="one">%1$d பாடல்</item>
         <item quantity="other">%1$d பாடல்கள்</item>
     </plurals>
+    <string name="enable_animated_covers_desc">கிடைக்கும்போது Spotify மற்றும் Apple Music இன் அசைவூட்டப்பட்ட அட்டைகளைக் காட்டு. அதிக சேமிப்பிடத்தையும் மொபைல் தரவையும் பயன்படுத்தும்.</string>
+    <string name="animated_cover_resolution">அனிமேஷன் கவர் தரம்</string>
+    <string name="animated_cover_resolution_desc">ஒற்றை தெளிவுத்திறன் கிளிப்புகள் அவற்றின் அசல் தெளிவுத்திறனைப் பயன்படுத்துகின்றன.</string>
+    <string name="animated_cover_resolution_low">குறைந்த (360p)</string>
+    <string name="animated_cover_resolution_medium">நடுத்தர (720p)</string>
+    <string name="animated_cover_resolution_high">உயர் (1080p)</string>
+    <string name="animated_cover_resolution_original">அசல்</string>
+    <string name="apple_music_artist_images_title">ஆப்பிள் மியூசிக் கலைஞர் படங்கள்</string>
+    <string name="apple_music_artist_images_description">கலைஞர் பக்கங்களில் உயர் தெளிவுத்திறன் கொண்ட Apple Music சுயவிவரப் படங்களைப் பயன்படுத்தவும்.</string>
+    <string name="apple_music_artist_videos_title">ஆப்பிள் மியூசிக் கலைஞர் சுயவிவர வீடியோக்கள்</string>
+    <string name="apple_music_artist_videos_description">அனிமேஷன் செய்யப்பட்ட ஆப்பிள் மியூசிக் சுயவிவர வீடியோக்களை கலைஞர் பக்கங்களில் கிடைக்கும்போது இயக்கவும்.</string>
+    <string name="apple_music_artist_video_quality_title">கலைஞர் சுயவிவர வீடியோ தரம்</string>
+    <string name="apple_music_artist_video_quality_description">அனிமேஷன் கலைஞர் சுயவிவர வீடியோக்களுக்கான அதிகபட்ச தெளிவுத்திறனைத் தேர்வுசெய்யவும்.</string>
+    <string name="youtube_canvas_quality">YouTube கேன்வாஸ் தரம்</string>
+    <string name="youtube_canvas_quality_desc">கேன்வாஸ் பின்னணியாகக் காட்டப்படும் YouTube இசை வீடியோக்களுக்குப் பயன்படுத்தப்படும் தீர்மானம்.</string>
+    <string name="youtube_canvas_mode">YouTube கேன்வாஸ் பிளேபேக்</string>
+    <string name="youtube_canvas_mode_short_clips">குறுகிய கிளிப்புகள்</string>
+    <string name="youtube_canvas_mode_full_video">முழு இசை வீடியோ</string>
+    <string name="enable_animated_covers">அனிமேஷன் அட்டைகளை இயக்கு</string>
+    <string name="canvas_content_order">கேன்வாஸ் உள்ளடக்க வரிசை</string>
+    <string name="canvas_content_order_desc">எந்த அனிமேஷன் கலைப்படைப்பு மூலத்தை முதலில் முயற்சிக்க வேண்டும் என்பதைத் தேர்வுசெய்யவும்.</string>
+    <string name="canvas_source_youtube_music_video">YouTube இசை வீடியோ</string>
 </resources>

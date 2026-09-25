@@ -223,6 +223,11 @@
     <string name="animated_cover_cache">Cache des pochettes animées</string>
     <string name="max_animated_cover_cache_size">Taille maximale du cache des pochettes animées</string>
     <string name="clear_animated_cover_cache">Vider le cache des pochettes animées</string>
+    <string name="animated_cover_resolution">Qualité des pochettes animées</string>
+    <string name="animated_cover_resolution_low">Basse (360p)</string>
+    <string name="animated_cover_resolution_medium">Moyenne (720p)</string>
+    <string name="animated_cover_resolution_high">Élevée (1080p)</string>
+    <string name="animated_cover_resolution_original">Originale</string>
     <string name="enable_animated_covers">Activer les pochettes animées</string>
     <string name="enable_animated_covers_desc">Affiche les pochettes animées d\u0027Apple Music lorsqu\u0027elles sont disponibles. Consomme plus d\u0027espace de stockage et de données mobiles.</string>
     <string name="pause_listen_history">Suspendre l\u0027historique d\u0027écoute</string>
@@ -866,4 +871,19 @@
     <string name="delete_all_recent_searches_question">Effacer toutes les recherches récentes ?</string>
     <string name="delete_downloaded_audio">Supprime le fichier audio téléchargé</string>
     <string name="delete_downloaded_episodes">Supprimer les épisodes téléchargés</string>
+    <string name="youtube_canvas_quality">Qualité des canvas YouTube</string>
+    <string name="youtube_canvas_quality_desc">Résolution utilisée pour les clips vidéos issus de YouTube et utilisés comme canvas d’arrière-plan lors de la lecture.</string>
+    <string name="youtube_canvas_mode">Lecture des canvas YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Short</string>
+    <string name="youtube_canvas_mode_full_video">Clip vidéo complet</string>
+    <string name="animated_cover_resolution_desc">Les clips disponibles dans une seule résolution utilisent leur résolution d’origine.</string>
+    <string name="apple_music_artist_images_title">Images d’artistes Apple Music</string>
+    <string name="apple_music_artist_images_description">Utilisez des images de profil Apple Music haute résolution sur les pages des artistes.</string>
+    <string name="apple_music_artist_videos_title">Vidéos de profil d’artistes Apple Music</string>
+    <string name="apple_music_artist_videos_description">Lisez les vidéos de profil animées Apple Music sur les pages des artistes lorsqu’elles sont disponibles.</string>
+    <string name="apple_music_artist_video_quality_title">Qualité des vidéos de profil d’artiste</string>
+    <string name="apple_music_artist_video_quality_description">Choisissez la résolution maximale des vidéos de profil animées.</string>
+    <string name="canvas_content_order">Ordre du contenu Canvas</string>
+    <string name="canvas_content_order_desc">Choisissez quelle source d’illustrations animées essayer en premier.</string>
+    <string name="canvas_source_youtube_music_video">Vidéo musicale YouTube</string>
 </resources>

@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">Cache för animerade omslag</string>
     <string name="max_animated_cover_cache_size">Maximal storlek för cache för animerade omslag</string>
     <string name="clear_animated_cover_cache">Rensa cache för animerade omslag</string>
+    <string name="animated_cover_resolution">Kvalitet på animerat omslag</string>
+    <string name="animated_cover_resolution_low">Låg (360p)</string>
+    <string name="animated_cover_resolution_medium">Medel (720p)</string>
+    <string name="animated_cover_resolution_high">Hög (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Aktivera animerade omslag</string>
-    <string name="enable_animated_covers_desc">Visa animerade omslag från Spotify och Apple Music via Lyprio när de finns tillgängliga. Kräver mer lagringsutrymme och mobildata.</string>
+    <string name="enable_animated_covers_desc">Visa animerade skivomslag från Apple Music när sådana finns tillgängliga. Kräver mer lagringsutrymme och mobildata.</string>
     <string name="pause_listen_history">Pausa lyssningshistorik</string>
     <string name="queue_youtube_history_when_offline">Lägg till YouTube-historik i kön när du är offline</string>
     <string name="queue_youtube_history_when_offline_desc">När funktionen är aktiverad görs ett nytt försök att synkronisera historiken för låtar som uppfyller kraven för detta så snart du är online igen. Inställningarna för att pausa lyssningshistoriken och för historikens varaktighet gäller fortfarande.</string>
@@ -1824,4 +1829,19 @@
     <string name="startup_error_title">Fel vid start av Metrolist</string>
     <string name="lyrics_show_translations">Visa översättningar</string>
     <string name="top_tracks">Topplåtar</string>
+    <string name="animated_cover_resolution_desc">Klipp med enkel upplösning använder sin ursprungliga upplösning.</string>
+    <string name="apple_music_artist_images_title">Apple Music artistbilder</string>
+    <string name="apple_music_artist_images_description">Använd högupplösta Apple Music-profilbilder på artistsidor.</string>
+    <string name="apple_music_artist_videos_title">Apple Music artistprofilvideor</string>
+    <string name="apple_music_artist_videos_description">Spela upp animerade Apple Music-profilvideor på artistsidor när det är tillgängligt.</string>
+    <string name="apple_music_artist_video_quality_title">Artistprofilens videokvalitet</string>
+    <string name="apple_music_artist_video_quality_description">Välj maximal upplösning för animerade artistprofilvideor.</string>
+    <string name="youtube_canvas_quality">YouTube canvas kvalitet</string>
+    <string name="youtube_canvas_quality_desc">Upplösning som används för YouTube-musikvideor som visas som bakgrunder på canvas.</string>
+    <string name="youtube_canvas_mode">YouTube kanvasuppspelning</string>
+    <string name="youtube_canvas_mode_short_clips">Korta klipp</string>
+    <string name="youtube_canvas_mode_full_video">Hela musikvideon</string>
+    <string name="canvas_content_order">Beställning av canvasinnehåll</string>
+    <string name="canvas_content_order_desc">Välj vilken animerad bildkälla som testas först.</string>
+    <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
 </resources>

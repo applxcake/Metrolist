@@ -226,7 +226,6 @@
     <string name="auto_load_more">ترانه‌های بیشتر رو به صورت خودکار بارگیری کن</string>
     <string name="auto_load_more_desc">درصف های مخلوطی و رادیو، به‌صورت خودکار ترانه‌های مشابه اضافه کن</string>
     <string name="auto_skip_next_on_error">بعد از خطاء پخش، به صورت خودکار به ترانه بعدی برو</string>
-    <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را از طریق Lyprio نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
     <string name="startup_error_title">خطای راه‌اندازی Metrolist</string>
     <string name="lyrics_show_translations">نمایش ترجمه‌ها</string>
     <string name="artist_latest_release">تازه‌ترین انتشار</string>
@@ -235,4 +234,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d ترانه</item>
     </plurals>
+    <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
+    <string name="animated_cover_resolution">کیفیت جلد متحرک</string>
+    <string name="animated_cover_resolution_desc">کلیپ های تک رزولوشن از وضوح اصلی خود استفاده می کنند.</string>
+    <string name="animated_cover_resolution_low">کم (360p)</string>
+    <string name="animated_cover_resolution_medium">متوسط (720p)</string>
+    <string name="animated_cover_resolution_high">بالا (1080p)</string>
+    <string name="animated_cover_resolution_original">اصلی</string>
+    <string name="apple_music_artist_images_title">تصاویر هنرمند اپل موزیک</string>
+    <string name="apple_music_artist_images_description">از تصاویر نمایه Apple Music با وضوح بالا در صفحات هنرمندان استفاده کنید.</string>
+    <string name="apple_music_artist_videos_title">ویدیوهای پروفایل هنرمند Apple Music</string>
+    <string name="apple_music_artist_videos_description">در صورت وجود، ویدیوهای متحرک نمایه Apple Music را در صفحات هنرمند پخش کنید.</string>
+    <string name="apple_music_artist_video_quality_title">کیفیت فیلم پروفایل هنرمند</string>
+    <string name="apple_music_artist_video_quality_description">حداکثر وضوح را برای ویدیوهای نمایه هنرمند متحرک انتخاب کنید.</string>
+    <string name="youtube_canvas_quality">کیفیت بوم یوتیوب</string>
+    <string name="youtube_canvas_quality_desc">وضوح مورد استفاده برای ویدیوهای موسیقی YouTube که به عنوان پس‌زمینه بوم نمایش داده می‌شوند.</string>
+    <string name="youtube_canvas_mode">پخش بوم یوتیوب</string>
+    <string name="youtube_canvas_mode_short_clips">کلیپ های کوتاه</string>
+    <string name="youtube_canvas_mode_full_video">موزیک ویدیو کامل</string>
+    <string name="enable_animated_covers">فعال کردن جلدهای متحرک</string>
+    <string name="canvas_content_order">سفارش محتوای بوم</string>
+    <string name="canvas_content_order_desc">انتخاب کنید کدام منبع اثر هنری متحرک ابتدا امتحان شود.</string>
+    <string name="canvas_source_youtube_music_video">موزیک ویدیو یوتیوب</string>
 </resources>

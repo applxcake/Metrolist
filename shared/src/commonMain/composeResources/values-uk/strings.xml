@@ -195,7 +195,6 @@
     <string name="import_error_unsupported_playlist_entries">Цей плейліст містить локальні файли або прямі посилання, до яких Android не має доступу. Імпортуйте плейліст із посиланнями YouTube або виберіть локальні файли на комп’ютері.</string>
     <string name="import_error_local_files_require_local_playlist">Локальні аудіофайли можна імпортувати лише до локального плейліста.</string>
     <string name="import_error_file_read_failed">Не вдалося прочитати файл плейліста. Виберіть його ще раз і надайте доступ до файлу.</string>
-    <string name="enable_animated_covers_desc">Показувати анімовані обкладинки зі Spotify та Apple Music через Lyprio, коли вони доступні. Використовує більше пам’яті пристрою та мобільних даних.</string>
     <string name="startup_error_title">Помилка запуску Metrolist</string>
     <string name="lyrics_show_translations">Показувати переклади</string>
     <string name="artist_latest_release">Останній реліз</string>
@@ -207,4 +206,26 @@
         <item quantity="many">%1$d пісень</item>
         <item quantity="other">%1$d пісні</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Показувати анімовані обкладинки зі Spotify та Apple Music, коли вони доступні. Використовує більше пам’яті пристрою та мобільних даних.</string>
+    <string name="animated_cover_resolution">Якість анімованої обкладинки</string>
+    <string name="animated_cover_resolution_desc">Кліпи з одинарною роздільною здатністю використовують оригінальну роздільну здатність.</string>
+    <string name="animated_cover_resolution_low">Низький (360p)</string>
+    <string name="animated_cover_resolution_medium">Середній (720p)</string>
+    <string name="animated_cover_resolution_high">Високий (1080p)</string>
+    <string name="animated_cover_resolution_original">Оригінал</string>
+    <string name="apple_music_artist_images_title">Зображення виконавців Apple Music</string>
+    <string name="apple_music_artist_images_description">Використовуйте зображення профілю Apple Music високої роздільної здатності на сторінках виконавців.</string>
+    <string name="apple_music_artist_videos_title">Відео профілю виконавця Apple Music</string>
+    <string name="apple_music_artist_videos_description">Відтворюйте анімовані відео профілю Apple Music на сторінках виконавців, якщо вони доступні.</string>
+    <string name="apple_music_artist_video_quality_title">Якість відео профілю виконавця</string>
+    <string name="apple_music_artist_video_quality_description">Виберіть максимальну роздільну здатність для анімованих відео профілю виконавця.</string>
+    <string name="youtube_canvas_quality">Якість полотна YouTube</string>
+    <string name="youtube_canvas_quality_desc">Роздільна здатність, яка використовується для музичних відео YouTube, які відображаються як фонове полотно.</string>
+    <string name="youtube_canvas_mode">Відтворення полотна YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Короткі кліпи</string>
+    <string name="youtube_canvas_mode_full_video">Повне музичне відео</string>
+    <string name="enable_animated_covers">Увімкнути анімовані обкладинки</string>
+    <string name="canvas_content_order">Порядок вмісту Canvas</string>
+    <string name="canvas_content_order_desc">Виберіть, яке джерело анімаційного твору пробувати першим.</string>
+    <string name="canvas_source_youtube_music_video">Музичне відео YouTube</string>
 </resources>

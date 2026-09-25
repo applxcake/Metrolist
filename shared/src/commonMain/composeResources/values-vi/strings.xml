@@ -177,7 +177,6 @@
     <string name="import_error_unsupported_playlist_entries">Danh sách phát này chứa tệp cục bộ hoặc liên kết trực tiếp mà Android không thể truy cập. Hãy nhập danh sách phát có liên kết YouTube hoặc chọn tệp cục bộ trên máy tính.</string>
     <string name="import_error_local_files_require_local_playlist">Chỉ có thể nhập tệp âm thanh cục bộ vào danh sách phát cục bộ.</string>
     <string name="import_error_file_read_failed">Không thể đọc tệp danh sách phát. Hãy chọn lại và cấp quyền truy cập tệp.</string>
-    <string name="enable_animated_covers_desc">Hiển thị ảnh bìa động từ Spotify và Apple Music qua Lyprio khi có sẵn. Sử dụng nhiều bộ nhớ và dữ liệu di động hơn.</string>
     <string name="startup_error_title">Lỗi khởi động Metrolist</string>
     <string name="lyrics_show_translations">Hiển thị bản dịch</string>
     <string name="artist_latest_release">Bản phát hành mới nhất</string>
@@ -186,4 +185,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d bài hát</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Hiển thị ảnh bìa động từ Spotify và Apple Music khi có sẵn. Sử dụng nhiều bộ nhớ và dữ liệu di động hơn.</string>
+    <string name="animated_cover_resolution">Chất lượng bìa hoạt hình</string>
+    <string name="animated_cover_resolution_desc">Các clip có độ phân giải đơn sử dụng độ phân giải gốc của chúng.</string>
+    <string name="animated_cover_resolution_low">Thấp (360p)</string>
+    <string name="animated_cover_resolution_medium">Trung bình (720p)</string>
+    <string name="animated_cover_resolution_high">Cao (1080p)</string>
+    <string name="animated_cover_resolution_original">Bản gốc</string>
+    <string name="apple_music_artist_images_title">Hình ảnh nghệ sĩ Apple Music</string>
+    <string name="apple_music_artist_images_description">Sử dụng hình ảnh hồ sơ Apple Music có độ phân giải cao trên trang nghệ sĩ.</string>
+    <string name="apple_music_artist_videos_title">Video hồ sơ nghệ sĩ Apple Music</string>
+    <string name="apple_music_artist_videos_description">Phát video hồ sơ Apple Music hoạt hình trên trang nghệ sĩ khi có sẵn.</string>
+    <string name="apple_music_artist_video_quality_title">Chất lượng video hồ sơ nghệ sĩ</string>
+    <string name="apple_music_artist_video_quality_description">Chọn độ phân giải tối đa cho video hồ sơ nghệ sĩ hoạt hình.</string>
+    <string name="youtube_canvas_quality">Chất lượng canvas YouTube</string>
+    <string name="youtube_canvas_quality_desc">Độ phân giải được sử dụng cho video nhạc YouTube được hiển thị dưới dạng nền canvas.</string>
+    <string name="youtube_canvas_mode">Phát lại canvas trên YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Clip ngắn</string>
+    <string name="youtube_canvas_mode_full_video">Video nhạc đầy đủ</string>
+    <string name="enable_animated_covers">Bật bìa hoạt hình</string>
+    <string name="canvas_content_order">Thứ tự nội dung canvas</string>
+    <string name="canvas_content_order_desc">Chọn nguồn tác phẩm nghệ thuật hoạt hình nào được thử đầu tiên.</string>
+    <string name="canvas_source_youtube_music_video">Video âm nhạc trên YouTube</string>
 </resources>

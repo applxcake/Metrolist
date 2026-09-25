@@ -113,6 +113,18 @@ enum class FontOption {
     MAPLE_MONO,
 }
 
+enum class AnimatedCoverResolution {
+    LOW_360,
+    MEDIUM_720,
+    HIGH_1080,
+    ORIGINAL,
+}
+
+enum class YouTubeCanvasMode {
+    SHORT_CLIPS,
+    FULL_VIDEO,
+}
+
 enum class MusicVideoQuality {
     AUTO,
     P2160,

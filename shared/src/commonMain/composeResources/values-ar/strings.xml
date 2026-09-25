@@ -246,8 +246,13 @@
     <string name="animated_cover_cache">ذاكرة التخزين المؤقتة الأغلفة المتحركة</string>
     <string name="max_animated_cover_cache_size">الحد الاقصى للذاكرة المؤقتة للاغلفة المتحركة</string>
     <string name="clear_animated_cover_cache">حذف الذاكرة المؤقتة الاغلفة المتحركة</string>
+    <string name="animated_cover_resolution">جودة الاغلفة المتحركة</string>
+    <string name="animated_cover_resolution_low">منخفضة (360p)</string>
+    <string name="animated_cover_resolution_medium">متوسطة (720p)</string>
+    <string name="animated_cover_resolution_high">عالية (1080p)</string>
+    <string name="animated_cover_resolution_original">اصلية</string>
     <string name="enable_animated_covers">تفعيل الأغلفة المتحركة</string>
-    <string name="enable_animated_covers_desc">اعرض أغلفة متحركة من Spotify وApple Music عبر Lyprio عند توفرها. يستخدم مساحة تخزين وبيانات جوال إضافية.</string>
+    <string name="enable_animated_covers_desc">عرض أغلفة الألبومات المتحركة من Apple Music عند توفرها. يستهلك ذلك سعة تخزين إضافية وبيانات هاتف اكثر .</string>
     <string name="pause_listen_history">اوقف تاريخ الاستماع</string>
     <string name="queue_youtube_history_when_offline">إدراج سجل YouTube في قائمة الاغاني التالية أثناء عدم وجود اتصال</string>
     <string name="queue_youtube_history_when_offline_desc">عند التفعيل، ستتم إعادة محاولة مزامنة الأغاني المؤهلة لسجل الاستماع بمجرد عودة الاتصال بالإنترنت. تظل إعدادات إيقاف سجل الاستماع مؤقتاً والمدة الزمنية للسجل سارية.</string>
@@ -314,4 +319,19 @@
         <item quantity="many">%1$d أغنية</item>
         <item quantity="other">%1$d أغنية</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">تستخدم المقاطع ذات الدقة الواحدة دقتها الأصلية.</string>
+    <string name="apple_music_artist_images_title">صور فناني Apple Music</string>
+    <string name="apple_music_artist_images_description">استخدم صور ملفات تعريف Apple Music عالية الدقة في صفحات الفنانين.</string>
+    <string name="apple_music_artist_videos_title">فيديوهات ملفات تعريف فناني Apple Music</string>
+    <string name="apple_music_artist_videos_description">شغّل فيديوهات ملفات تعريف Apple Music المتحركة في صفحات الفنانين عند توفرها.</string>
+    <string name="apple_music_artist_video_quality_title">جودة فيديو ملف تعريف الفنان</string>
+    <string name="apple_music_artist_video_quality_description">اختر الحد الأقصى لدقة فيديوهات ملفات تعريف الفنان المتحركة.</string>
+    <string name="youtube_canvas_quality">جودة خلفية YouTube</string>
+    <string name="youtube_canvas_quality_desc">دقة فيديوهات YouTube الموسيقية المعروضة كخلفيات Canvas.</string>
+    <string name="youtube_canvas_mode">تشغيل Canvas على YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">مقاطع قصيرة</string>
+    <string name="youtube_canvas_mode_full_video">الفيديو الموسيقي بالكامل</string>
+    <string name="canvas_content_order">ترتيب محتوى Canvas</string>
+    <string name="canvas_content_order_desc">اختر مصدر الأعمال الفنية المتحركة الذي تريد تجربته أولاً.</string>
+    <string name="canvas_source_youtube_music_video">فيديو موسيقي من YouTube</string>
 </resources>

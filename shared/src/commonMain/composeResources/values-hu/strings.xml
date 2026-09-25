@@ -183,7 +183,6 @@
     <string name="import_error_unsupported_playlist_entries">Ez a lejátszási lista olyan helyi fájlokat vagy közvetlen hivatkozásokat tartalmaz, amelyekhez az Android nem fér hozzá. Importálj YouTube-hivatkozásokat tartalmazó listát, vagy válaszd ki a helyi fájlokat asztali gépen.</string>
     <string name="import_error_local_files_require_local_playlist">Helyi hangfájlok csak helyi lejátszási listába importálhatók.</string>
     <string name="import_error_file_read_failed">A lejátszási lista fájlja nem olvasható. Válaszd ki újra, és engedélyezd a fájl elérését.</string>
-    <string name="enable_animated_covers_desc">Animált borítók megjelenítése a Spotifyból és az Apple Musicból a Lyprio használatával, ha elérhetők. Több tárhelyet és mobiladatot használ.</string>
     <string name="startup_error_title">Hiba a Metrolist indításakor</string>
     <string name="lyrics_show_translations">Fordítások megjelenítése</string>
     <string name="artist_latest_release">Legújabb kiadvány</string>
@@ -192,4 +191,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d zeneszám</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Animált borítók megjelenítése a Spotifyból és az Apple Musicból, ha elérhetők. Több tárhelyet és mobiladatot használ.</string>
+    <string name="animated_cover_resolution">Animált borító minőség</string>
+    <string name="animated_cover_resolution_desc">Az egyfelbontású klipek eredeti felbontásukat használják.</string>
+    <string name="animated_cover_resolution_low">Alacsony (360p)</string>
+    <string name="animated_cover_resolution_medium">Közepes (720p)</string>
+    <string name="animated_cover_resolution_high">Magas (1080p)</string>
+    <string name="animated_cover_resolution_original">Eredeti</string>
+    <string name="apple_music_artist_images_title">Az Apple Music előadói képei</string>
+    <string name="apple_music_artist_images_description">Használjon nagy felbontású Apple Music profilképeket az előadók oldalain.</string>
+    <string name="apple_music_artist_videos_title">Apple Music előadói profilvideók</string>
+    <string name="apple_music_artist_videos_description">Játssz le animált Apple Music-profilvideókat az előadói oldalakon, ha elérhető.</string>
+    <string name="apple_music_artist_video_quality_title">Előadói profil videó minősége</string>
+    <string name="apple_music_artist_video_quality_description">Válassza ki a maximális felbontást az animált előadói profilvideókhoz.</string>
+    <string name="youtube_canvas_quality">YouTube vászonminőség</string>
+    <string name="youtube_canvas_quality_desc">A vászonháttérként megjelenített YouTube zenei videókhoz használt felbontás.</string>
+    <string name="youtube_canvas_mode">YouTube vászon lejátszás</string>
+    <string name="youtube_canvas_mode_short_clips">Rövid klipek</string>
+    <string name="youtube_canvas_mode_full_video">Teljes zenei videó</string>
+    <string name="enable_animated_covers">Animált borítók engedélyezése</string>
+    <string name="canvas_content_order">Vászontartalom rendelése</string>
+    <string name="canvas_content_order_desc">Válassza ki, hogy melyik animált grafikai forrást próbálja ki először.</string>
+    <string name="canvas_source_youtube_music_video">YouTube zenei videó</string>
 </resources>

@@ -213,8 +213,13 @@
     <string name="animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్</string>
     <string name="max_animated_cover_cache_size">గరిష్ట కవర్ క్యాష్ పరిమాణం</string>
     <string name="clear_animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్ తొలగించండి</string>
+    <string name="animated_cover_resolution">యానిమేటెడ్ కవర్ నాణ్యత</string>
+    <string name="animated_cover_resolution_low">తక్కువ (360p)</string>
+    <string name="animated_cover_resolution_medium">మధ్య (720p)</string>
+    <string name="animated_cover_resolution_high">ఎక్కువ (1080p)</string>
+    <string name="animated_cover_resolution_original">మొదలైన</string>
     <string name="enable_animated_covers">యానిమేటెడ్ కవర్లను వాడండి.</string>
-    <string name="enable_animated_covers_desc">అందుబాటులో ఉన్నప్పుడు Lyprio ద్వారా Spotify మరియు Apple Music యానిమేటెడ్ కవర్‌లను చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను ఉపయోగిస్తుంది.</string>
+    <string name="enable_animated_covers_desc">Apple Music నుంచి యానిమేటెడ్ ఆల్బమ్ చిత్రాలు దొరికితే చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను వాడుతుంది.</string>
     <string name="pause_listen_history">విన్న చరిత్రను పాజ్ చేయండి</string>
     <string name="queue_youtube_history_when_offline">YouTube చరిత్ర ఆఫ్లైన ఉన్నప్పుడు క్యు‌ చెయండి</string>
     <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \"విన్న చరిత్ర ఆగిపోతుంది\" గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
@@ -456,4 +461,19 @@
     <string name="lyrics_upstream_providers">పాట సాహిత్య వనరులు</string>
     <string name="sources">వనరులు</string>
     <string name="lyrics_upstream_providers_desc">వనరులను మీరు ఎంచుకోండి మరియు క్రమం పెట్టండి. సహజంగా ఇది Lyprio, లేదా LRCLIB లేదా Zemer నుండి తెస్తుంది; గాని మొదటి వనరులు Lyprio లేకపోతేనే వాడుతుంది.</string>
+    <string name="animated_cover_resolution_desc">సింగిల్-రిజల్యూషన్ క్లిప్‌లు వాటి అసలు రిజల్యూషన్‌ను ఉపయోగిస్తాయి.</string>
+    <string name="apple_music_artist_images_title">ఆపిల్ మ్యూజిక్ ఆర్టిస్ట్ చిత్రాలు</string>
+    <string name="apple_music_artist_images_description">ఆర్టిస్ట్ పేజీలలో అధిక రిజల్యూషన్ ఉన్న Apple Music ప్రొఫైల్ చిత్రాలను ఉపయోగించండి.</string>
+    <string name="apple_music_artist_videos_title">ఆపిల్ మ్యూజిక్ ఆర్టిస్ట్ ప్రొఫైల్ వీడియోలు</string>
+    <string name="apple_music_artist_videos_description">యానిమేటెడ్ Apple Music ప్రొఫైల్ వీడియోలను కళాకారుని పేజీలలో అందుబాటులో ఉన్నప్పుడు ప్లే చేయండి.</string>
+    <string name="apple_music_artist_video_quality_title">ఆర్టిస్ట్ ప్రొఫైల్ వీడియో నాణ్యత</string>
+    <string name="apple_music_artist_video_quality_description">యానిమేటెడ్ ఆర్టిస్ట్ ప్రొఫైల్ వీడియోల కోసం గరిష్ట రిజల్యూషన్‌ని ఎంచుకోండి.</string>
+    <string name="youtube_canvas_quality">YouTube కాన్వాస్ నాణ్యత</string>
+    <string name="youtube_canvas_quality_desc">కాన్వాస్ బ్యాక్‌గ్రౌండ్‌లుగా చూపబడే YouTube మ్యూజిక్ వీడియోల కోసం రిజల్యూషన్ ఉపయోగించబడుతుంది.</string>
+    <string name="youtube_canvas_mode">YouTube కాన్వాస్ ప్లేబ్యాక్</string>
+    <string name="youtube_canvas_mode_short_clips">చిన్న క్లిప్‌లు</string>
+    <string name="youtube_canvas_mode_full_video">పూర్తి మ్యూజిక్ వీడియో</string>
+    <string name="canvas_content_order">కాన్వాస్ కంటెంట్ ఆర్డర్</string>
+    <string name="canvas_content_order_desc">ముందుగా ఏ యానిమేటెడ్ ఆర్ట్‌వర్క్ సోర్స్‌ని ప్రయత్నించాలో ఎంచుకోండి.</string>
+    <string name="canvas_source_youtube_music_video">యూట్యూబ్ మ్యూజిక్ వీడియో</string>
 </resources>

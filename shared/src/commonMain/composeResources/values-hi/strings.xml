@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">एनिमेटेड कवर कैश</string>
     <string name="max_animated_cover_cache_size">अधिकतम एनिमेटेड कवर कैश आकार</string>
     <string name="clear_animated_cover_cache">एनिमेटेड कवर कैश साफ़ करें</string>
+    <string name="animated_cover_resolution">एनिमेटेड कवर क्वालिटी</string>
+    <string name="animated_cover_resolution_low">कम (360p)</string>
+    <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
+    <string name="animated_cover_resolution_high">उच्च (1080p)</string>
+    <string name="animated_cover_resolution_original">मूल</string>
     <string name="enable_animated_covers">एनिमेटेड कवर सक्रिय करें</string>
-    <string name="enable_animated_covers_desc">उपलब्ध होने पर Lyprio के माध्यम से Spotify और Apple Music के एनिमेटेड कवर दिखाएं। इससे अधिक स्टोरेज और मोबाइल डेटा की खपत होती है।</string>
+    <string name="enable_animated_covers_desc">Apple Music से उपलब्ध होने पर एनिमेटेड एल्बम कलाकृति दिखाएं। इससे अधिक स्टोरेज और मोबाइल डेटा की खपत होती है।</string>
     <string name="pause_listen_history">ससुनने का इतिहास रोके</string>
     <string name="queue_youtube_history_when_offline">जब ऑफ़लाइन हों तो YouTube इतिहास क्यू में जोड़ें</string>
     <string name="queue_youtube_history_when_offline_desc">जब यह सक्रिय हो, तो इतिहास समकालिकरण के योग्य गाने ऑनलाइन वापस आने के बाद पुनः प्रयास किए जाएंगे। सुनने का इतिहास रुकने पर भी इतिहास अवधि अभी भी लागू होती है।</string>
@@ -1112,4 +1117,19 @@
         <item quantity="one">%1$d गाना</item>
         <item quantity="other">%1$d गाने</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">केवल एक रिज़ॉल्यूशन वाले क्लिप उसी मूल रिज़ॉल्यूशन का उपयोग करते हैं।</string>
+    <string name="apple_music_artist_images_title">Apple Music कलाकार चित्र</string>
+    <string name="apple_music_artist_images_description">कलाकार पेज पर उच्च-रिज़ॉल्यूशन वाले Apple Music प्रोफ़ाइल चित्र उपयोग करें।</string>
+    <string name="apple_music_artist_videos_title">Apple Music कलाकार प्रोफ़ाइल वीडियो</string>
+    <string name="apple_music_artist_videos_description">उपलब्ध होने पर कलाकार पेज पर Apple Music के एनिमेटेड प्रोफ़ाइल वीडियो चलाएँ।</string>
+    <string name="apple_music_artist_video_quality_title">कलाकार प्रोफ़ाइल वीडियो की गुणवत्ता</string>
+    <string name="apple_music_artist_video_quality_description">एनिमेटेड कलाकार प्रोफ़ाइल वीडियो का अधिकतम रिज़ॉल्यूशन चुनें।</string>
+    <string name="youtube_canvas_quality">YouTube Canvas गुणवत्ता</string>
+    <string name="youtube_canvas_quality_desc">Canvas पृष्ठभूमि के रूप में दिखाए गए YouTube संगीत वीडियो का रिज़ॉल्यूशन।</string>
+    <string name="youtube_canvas_mode">YouTube Canvas प्लेबैक</string>
+    <string name="youtube_canvas_mode_short_clips">छोटी क्लिप</string>
+    <string name="youtube_canvas_mode_full_video">पूरा संगीत वीडियो</string>
+    <string name="canvas_content_order">Canvas सामग्री क्रम</string>
+    <string name="canvas_content_order_desc">चुनें कि एनिमेटेड आर्टवर्क का कौन-सा स्रोत पहले आज़माया जाए।</string>
+    <string name="canvas_source_youtube_music_video">YouTube संगीत वीडियो</string>
 </resources>

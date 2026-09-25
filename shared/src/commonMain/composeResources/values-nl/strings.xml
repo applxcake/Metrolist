@@ -215,8 +215,13 @@
     <string name="animated_cover_cache">Geanimeerde albumhoes cache</string>
     <string name="max_animated_cover_cache_size">Maximaal geanimeerde albumhoes cache grootte</string>
     <string name="clear_animated_cover_cache">Verwijder geanimeerde album kunstwerken</string>
+    <string name="animated_cover_resolution">Geanimeerde album kunstwerk kwaliteit</string>
+    <string name="animated_cover_resolution_low">Laag (360p)</string>
+    <string name="animated_cover_resolution_medium">Gemiddeld (720p)</string>
+    <string name="animated_cover_resolution_high">Hoog (1080p)</string>
+    <string name="animated_cover_resolution_original">Orgineel</string>
     <string name="enable_animated_covers">Zet geanimeerde albumkunstwerken aan</string>
-    <string name="enable_animated_covers_desc">Toon geanimeerde hoezen van Spotify en Apple Music via Lyprio wanneer beschikbaar. Gebruikt meer opslagruimte en mobiele data.</string>
+    <string name="enable_animated_covers_desc">Laat geanimeerd albumkunstwerk van Apple Music zien waar mogelijk. Gebruikt meer opslag en mobiele data.</string>
     <string name="pause_listen_history">Pauzeer luistergeschiedenis</string>
     <string name="queue_youtube_history_when_offline">Sla YouTube geschiedenis op terwijl offline</string>
     <string name="queue_youtube_history_when_offline_desc">Wanneer aan, muziek die kwalificeert voor geschiedenis synchronisatie zijn opgeslagen wanneer je weer terug online bent. Pauzeerde luistermuziek en de geschiedenis lengte gelden nog steeds.</string>
@@ -1307,4 +1312,19 @@
     <string name="startup_error_title">Opstartfout van Metrolist</string>
     <string name="lyrics_show_translations">Vertalingen tonen</string>
     <string name="top_tracks">Top nummers</string>
+    <string name="animated_cover_resolution_desc">Clips met één resolutie gebruiken hun oorspronkelijke resolutie.</string>
+    <string name="apple_music_artist_images_title">Afbeeldingen van Apple Music-artiesten</string>
+    <string name="apple_music_artist_images_description">Gebruik Apple Music-profielafbeeldingen met hoge resolutie op artiestenpagina\u0027s.</string>
+    <string name="apple_music_artist_videos_title">Apple Music-artiestenprofielvideo\u0027s</string>
+    <string name="apple_music_artist_videos_description">Speel geanimeerde Apple Music-profielvideo\u0027s af op artiestenpagina\u0027s, indien beschikbaar.</string>
+    <string name="apple_music_artist_video_quality_title">Videokwaliteit van artiestenprofiel</string>
+    <string name="apple_music_artist_video_quality_description">Kies de maximale resolutie voor geanimeerde video\u0027s met artiestenprofielen.</string>
+    <string name="youtube_canvas_quality">Canvaskwaliteit van YouTube</string>
+    <string name="youtube_canvas_quality_desc">Resolutie die wordt gebruikt voor YouTube-muziekvideo\u0027s die worden weergegeven als canvasachtergronden.</string>
+    <string name="youtube_canvas_mode">YouTube-canvas afspelen</string>
+    <string name="youtube_canvas_mode_short_clips">Korte clips</string>
+    <string name="youtube_canvas_mode_full_video">Volledige muziekvideo</string>
+    <string name="canvas_content_order">Volgorde canvasinhoud</string>
+    <string name="canvas_content_order_desc">Kies welke bron van geanimeerde illustraties als eerste wordt geprobeerd.</string>
+    <string name="canvas_source_youtube_music_video">YouTube-muziekvideo</string>
 </resources>

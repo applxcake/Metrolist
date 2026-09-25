@@ -468,8 +468,12 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">音乐视频质量</string>
     <string name="max_animated_cover_cache_size">最大动态封面缓存大小</string>
     <string name="clear_animated_cover_cache">清除动态封面缓存</string>
+    <string name="animated_cover_resolution">动态封面质量</string>
+    <string name="animated_cover_resolution_low">低 (360p)</string>
+    <string name="animated_cover_resolution_medium">中等 (720p)</string>
+    <string name="animated_cover_resolution_high">高 (1080p)</string>
+    <string name="animated_cover_resolution_original">原始</string>
     <string name="enable_animated_covers">启用动态封面</string>
-    <string name="enable_animated_covers_desc">在可用时显示 Apple Music 的动态专辑封面。这会占用更多存储空间和移动数据。</string>
     <string name="startup_error_title">Metrolist 启动错误</string>
     <string name="lyrics_show_translations">显示翻译</string>
     <string name="artist_latest_release">最新发行</string>
@@ -501,4 +505,20 @@
     <string name="no">否</string>
     <string name="voice_search">语音搜索</string>
     <string name="voice_search_prompt">你想听什么？</string>
+    <string name="enable_animated_covers_desc">在可用时显示 Apple Music 的动态专辑封面。这会占用更多存储空间和移动数据。</string>
+    <string name="animated_cover_resolution_desc">仅提供一种分辨率的视频片段会使用其原始分辨率。</string>
+    <string name="apple_music_artist_images_title">Apple Music 艺人图片</string>
+    <string name="apple_music_artist_images_description">在艺人页面使用高分辨率的 Apple Music 个人资料图片。</string>
+    <string name="apple_music_artist_videos_title">Apple Music 艺人个人资料视频</string>
+    <string name="apple_music_artist_videos_description">有可用内容时，在艺人页面播放 Apple Music 动态个人资料视频。</string>
+    <string name="apple_music_artist_video_quality_title">艺人个人资料视频画质</string>
+    <string name="apple_music_artist_video_quality_description">选择动态艺人个人资料视频的最高分辨率。</string>
+    <string name="youtube_canvas_quality">YouTube Canvas 画质</string>
+    <string name="youtube_canvas_quality_desc">用作 Canvas 背景的 YouTube 音乐视频分辨率。</string>
+    <string name="youtube_canvas_mode">YouTube Canvas 播放方式</string>
+    <string name="youtube_canvas_mode_short_clips">短片段</string>
+    <string name="youtube_canvas_mode_full_video">完整音乐视频</string>
+    <string name="canvas_content_order">Canvas 内容顺序</string>
+    <string name="canvas_content_order_desc">选择优先尝试的动态艺术作品来源。</string>
+    <string name="canvas_source_youtube_music_video">YouTube 音乐视频</string>
 </resources>

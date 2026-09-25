@@ -153,7 +153,6 @@
     <string name="import_error_unsupported_playlist_entries">এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।</string>
     <string name="import_error_local_files_require_local_playlist">স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।</string>
     <string name="import_error_file_read_failed">প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।</string>
-    <string name="enable_animated_covers_desc">উপলভ্য থাকলে Lyprio-এর মাধ্যমে Spotify এবং Apple Music-এর অ্যানিমেটেড কভার দেখান। এতে বেশি স্টোরেজ ও মোবাইল ডেটা ব্যবহৃত হয়।</string>
     <string name="startup_error_title">Metrolist চালু করতে ত্রুটি</string>
     <string name="lyrics_show_translations">অনুবাদ দেখান</string>
     <string name="artist_latest_release">সর্বশেষ প্রকাশনা</string>
@@ -162,4 +161,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$dটি গান</item>
     </plurals>
+    <string name="enable_animated_covers_desc">উপলভ্য থাকলে Spotify এবং Apple Music-এর অ্যানিমেটেড কভার দেখান। এতে বেশি স্টোরেজ ও মোবাইল ডেটা ব্যবহৃত হয়।</string>
+    <string name="animated_cover_resolution">অ্যানিমেটেড কভার গুণমান</string>
+    <string name="animated_cover_resolution_desc">একক-রেজোলিউশন ক্লিপগুলি তাদের আসল রেজোলিউশন ব্যবহার করে।</string>
+    <string name="animated_cover_resolution_low">কম (360p)</string>
+    <string name="animated_cover_resolution_medium">মাঝারি (720p)</string>
+    <string name="animated_cover_resolution_high">উচ্চ (1080p)</string>
+    <string name="animated_cover_resolution_original">আসল</string>
+    <string name="apple_music_artist_images_title">অ্যাপল সঙ্গীত শিল্পীর ছবি</string>
+    <string name="apple_music_artist_images_description">শিল্পীর পৃষ্ঠাগুলিতে উচ্চ-রেজোলিউশন অ্যাপল মিউজিক প্রোফাইল ছবি ব্যবহার করুন।</string>
+    <string name="apple_music_artist_videos_title">অ্যাপল সঙ্গীত শিল্পীর প্রোফাইল ভিডিও</string>
+    <string name="apple_music_artist_videos_description">অ্যানিমেটেড অ্যাপল মিউজিক প্রোফাইল ভিডিওগুলি শিল্পী পৃষ্ঠাগুলিতে প্লে করুন যখন উপলব্ধ।</string>
+    <string name="apple_music_artist_video_quality_title">শিল্পী প্রোফাইল ভিডিও গুণমান</string>
+    <string name="apple_music_artist_video_quality_description">অ্যানিমেটেড আর্টিস্ট প্রোফাইল ভিডিওর জন্য সর্বোচ্চ রেজোলিউশন বেছে নিন।</string>
+    <string name="youtube_canvas_quality">ইউটিউব ক্যানভাসের গুণমান</string>
+    <string name="youtube_canvas_quality_desc">ক্যানভাস ব্যাকগ্রাউন্ড হিসাবে দেখানো YouTube মিউজিক ভিডিওর জন্য ব্যবহৃত রেজোলিউশন।</string>
+    <string name="youtube_canvas_mode">YouTube ক্যানভাস প্লেব্যাক</string>
+    <string name="youtube_canvas_mode_short_clips">ছোট ক্লিপ</string>
+    <string name="youtube_canvas_mode_full_video">সম্পূর্ণ মিউজিক ভিডিও</string>
+    <string name="enable_animated_covers">অ্যানিমেটেড কভার সক্ষম করুন</string>
+    <string name="canvas_content_order">ক্যানভাস কন্টেন্ট অর্ডার</string>
+    <string name="canvas_content_order_desc">কোন অ্যানিমেটেড আর্টওয়ার্ক উত্সটি প্রথমে চেষ্টা করা হয়েছে তা চয়ন করুন৷</string>
+    <string name="canvas_source_youtube_music_video">ইউটিউব মিউজিক ভিডিও</string>
 </resources>

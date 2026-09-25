@@ -16,8 +16,16 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
+import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
+import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.AppleMusicArtistCacheJsonKey
+import com.metrolist.shared.constants.AppleMusicArtistImagesKey
+import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
+import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -68,6 +76,8 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
+import com.metrolist.shared.constants.YouTubeCanvasModeKey
+import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.get
@@ -228,6 +238,7 @@ class Settings(
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
+    var canvasContentOrder by preference(CanvasContentOrderKey, "YOUTUBE_MUSIC_VIDEO,SPOTIFY_CANVAS,APPLE_MUSIC")
     var lyricsShowTranslations by preference(false)
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
@@ -409,11 +420,19 @@ class Settings(
 
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
-    var animatedCoverCacheSize by preference(1024)
+    var enableAppleMusicArtistImages by preference(AppleMusicArtistImagesKey, false)
+    var enableAppleMusicArtistVideos by preference(AppleMusicArtistVideosKey, enableAppleMusicArtistImages)
+    var animatedCoverResolution by preference(AnimatedCoverResolutionKey, AnimatedCoverResolution.MEDIUM_720)
+    var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
+    var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
+    var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
+    var animatedCoverCacheSize by preference(AnimatedCoverCacheSizeKey, 1024)
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
     var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
+    var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
+    var youtubeCanvasMode by preference(YouTubeCanvasModeKey, YouTubeCanvasMode.SHORT_CLIPS)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
@@ -792,6 +811,7 @@ class Settings(
                     DevtoolsPlaybackClientKey,
                     DevtoolsBenchmarkClientsKey,
                     "playbackClientHealthJson",
+                    "appleMusicArtistCacheJson",
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1

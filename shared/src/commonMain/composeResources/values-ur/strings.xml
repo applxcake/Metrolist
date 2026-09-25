@@ -8,7 +8,6 @@
     <string name="import_error_unsupported_playlist_entries">اس پلے لسٹ میں مقامی فائلیں یا براہ راست روابط ہیں جن تک Android رسائی حاصل نہیں کر سکتا۔ YouTube روابط والی پلے لسٹ درآمد کریں، یا ڈیسک ٹاپ پر مقامی فائلیں منتخب کریں۔</string>
     <string name="import_error_local_files_require_local_playlist">مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔</string>
     <string name="import_error_file_read_failed">پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔</string>
-    <string name="enable_animated_covers_desc">دستیاب ہونے پر Lyprio کے ذریعے Spotify اور Apple Music کے متحرک کور دکھائیں۔ یہ زیادہ اسٹوریج اور موبائل ڈیٹا استعمال کرتا ہے۔</string>
     <string name="startup_error_title">Metrolist شروع کرنے میں خرابی</string>
     <string name="lyrics_show_translations">ترجمے دکھائیں</string>
     <string name="artist_latest_release">تازہ ترین ریلیز</string>
@@ -19,4 +18,26 @@
         <item quantity="one">%1$d گانا</item>
         <item quantity="other">%1$d گانے</item>
     </plurals>
+    <string name="enable_animated_covers_desc">دستیاب ہونے پر Spotify اور Apple Music کے متحرک کور دکھائیں۔ یہ زیادہ اسٹوریج اور موبائل ڈیٹا استعمال کرتا ہے۔</string>
+    <string name="animated_cover_resolution">متحرک کور کا معیار</string>
+    <string name="animated_cover_resolution_desc">سنگل ریزولوشن کلپس اپنی اصل ریزولوشن استعمال کرتی ہیں۔</string>
+    <string name="animated_cover_resolution_low">کم (360p)</string>
+    <string name="animated_cover_resolution_medium">میڈیم (720p)</string>
+    <string name="animated_cover_resolution_high">ہائی (1080p)</string>
+    <string name="animated_cover_resolution_original">اصل</string>
+    <string name="apple_music_artist_images_title">ایپل میوزک آرٹسٹ کی تصاویر</string>
+    <string name="apple_music_artist_images_description">آرٹسٹ پیجز پر ہائی ریزولوشن ایپل میوزک پروفائل امیجز استعمال کریں۔</string>
+    <string name="apple_music_artist_videos_title">ایپل میوزک آرٹسٹ پروفائل ویڈیوز</string>
+    <string name="apple_music_artist_videos_description">دستیاب ہونے پر آرٹسٹ کے صفحات پر اینیمیٹڈ ایپل میوزک پروفائل ویڈیوز چلائیں۔</string>
+    <string name="apple_music_artist_video_quality_title">آرٹسٹ پروفائل ویڈیو کوالٹی</string>
+    <string name="apple_music_artist_video_quality_description">اینیمیٹڈ آرٹسٹ پروفائل ویڈیوز کے لیے زیادہ سے زیادہ ریزولوشن کا انتخاب کریں۔</string>
+    <string name="youtube_canvas_quality">YouTube کینوس کا معیار</string>
+    <string name="youtube_canvas_quality_desc">کینوس کے پس منظر کے طور پر دکھائے جانے والے YouTube میوزک ویڈیوز کے لیے استعمال ہونے والی ریزولوشن۔</string>
+    <string name="youtube_canvas_mode">YouTube کینوس پلے بیک</string>
+    <string name="youtube_canvas_mode_short_clips">مختصر کلپس</string>
+    <string name="youtube_canvas_mode_full_video">مکمل میوزک ویڈیو</string>
+    <string name="enable_animated_covers">متحرک کور کو فعال کریں۔</string>
+    <string name="canvas_content_order">کینوس کے مواد کا آرڈر</string>
+    <string name="canvas_content_order_desc">منتخب کریں کہ کون سا اینیمیٹڈ آرٹ ورک ماخذ پہلے آزمایا جاتا ہے۔</string>
+    <string name="canvas_source_youtube_music_video">یوٹیوب میوزک ویڈیو</string>
 </resources>

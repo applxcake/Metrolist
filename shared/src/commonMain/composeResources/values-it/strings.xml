@@ -222,8 +222,13 @@
     <string name="animated_cover_cache">Cache delle copertine animate</string>
     <string name="max_animated_cover_cache_size">Dimensione massima della cache delle copertine animate</string>
     <string name="clear_animated_cover_cache">Cancella la cache delle cover animate</string>
+    <string name="animated_cover_resolution">Qualità delle copertine animate</string>
+    <string name="animated_cover_resolution_low">Bassa (360p)</string>
+    <string name="animated_cover_resolution_medium">Media (720p)</string>
+    <string name="animated_cover_resolution_high">Alta (1080p)</string>
+    <string name="animated_cover_resolution_original">Originale</string>
     <string name="enable_animated_covers">Abilita copertine animate</string>
-    <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music quando disponibile. Utilizza più spazio e dati mobili.</string>
+    <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
     <string name="pause_listen_history">Sospendi cronologia ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Se abilitata, si riproverà a sincronizzare la cronologia di ascolti per i brani adatti. Si applicano comunque la pausa della cronologia di ascolto e la durata minima.</string>
@@ -2414,4 +2419,19 @@
     <string name="device_connect_split_conflict">Le code sono state modificate su entrambi i dispositivi. Riconnettiti per sceglierne una.</string>
     <string name="device_connect_unshareable_queue">Questa coda contiene file locali che non possono essere condivisi.</string>
     <string name="canvas">Canvas</string>
+    <string name="animated_cover_resolution_desc">Le clip a risoluzione singola utilizzano la loro risoluzione originale.</string>
+    <string name="apple_music_artist_images_title">Immagini artisti Apple Music</string>
+    <string name="apple_music_artist_images_description">Usa le immagini profilo di Apple Music ad alta risoluzione nelle pagine degli artisti.</string>
+    <string name="apple_music_artist_videos_title">Video profili artisti Apple Music</string>
+    <string name="apple_music_artist_videos_description">Riproduci i video profilo animati di Apple Music nelle pagine degli artisti quando disponibili.</string>
+    <string name="apple_music_artist_video_quality_title">Qualità video profilo artista</string>
+    <string name="apple_music_artist_video_quality_description">Scegli la risoluzione massima dei profili video animati dell’artista.</string>
+    <string name="youtube_canvas_quality">Qualità dei canvas di YouTube</string>
+    <string name="youtube_canvas_quality_desc">Risoluzione utilizzata per i video musicali di YouTube, mostrati come canvas sullo sfondo.</string>
+    <string name="youtube_canvas_mode">Riproduzione dei canvas di YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Brevi clips</string>
+    <string name="youtube_canvas_mode_full_video">Video musicale completo</string>
+    <string name="canvas_content_order">Ordine contenuto di Canvas</string>
+    <string name="canvas_content_order_desc">Scegli da quale fonte provare a reperire le cover animate.</string>
+    <string name="canvas_source_youtube_music_video">Video musicale da YouTube</string>
 </resources>

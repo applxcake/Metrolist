@@ -230,8 +230,13 @@
     <string name="animated_cover_cache">Predpomnilnik animiranih naslovnic</string>
     <string name="max_animated_cover_cache_size">Največja velikost predpomnilnika za animirane naslovnice</string>
     <string name="clear_animated_cover_cache">Počisti predpomnilnik animiranih naslovnic</string>
+    <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
+    <string name="animated_cover_resolution_low">Nizka (360p)</string>
+    <string name="animated_cover_resolution_medium">Srednja (720p)</string>
+    <string name="animated_cover_resolution_high">Visoka (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Omogoči animirane naslovnice</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice iz storitev Spotify in Apple Music prek Lypria, ko so na voljo. Porabi več prostora in mobilnih podatkov.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane slike albumov iz storitve Apple Music, ko so na voljo. Porabi več prostora za shranjevanje in mobilnih podatkov.</string>
     <string name="pause_listen_history">Začasno ustavi zgodovino poslušanja</string>
     <string name="queue_youtube_history_when_offline">Dodaj zgodovino YouTuba v čakalno vrsto, ko ste brez povezave</string>
     <string name="search_history">Zgodovina iskanja</string>
@@ -340,4 +345,19 @@
         <item quantity="one">%1$d pesem</item>
         <item quantity="other">%1$d pesmi</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">Posnetki z enojno ločljivostjo uporabljajo prvotno ločljivost.</string>
+    <string name="apple_music_artist_images_title">Slike izvajalcev Apple Music</string>
+    <string name="apple_music_artist_images_description">Uporabite slike profila Apple Music visoke ločljivosti na straneh izvajalcev.</string>
+    <string name="apple_music_artist_videos_title">Videoposnetki profila izvajalcev Apple Music</string>
+    <string name="apple_music_artist_videos_description">Predvajajte animirane videoposnetke profila Apple Music na straneh izvajalcev, ko so na voljo.</string>
+    <string name="apple_music_artist_video_quality_title">Kakovost videa profila izvajalca</string>
+    <string name="apple_music_artist_video_quality_description">Izberite največjo ločljivost za videoposnetke profila animiranega izvajalca.</string>
+    <string name="youtube_canvas_quality">YouTube kakovost platna</string>
+    <string name="youtube_canvas_quality_desc">Ločljivost, ki se uporablja za glasbene videoposnetke YouTube, prikazane kot ozadja platna.</string>
+    <string name="youtube_canvas_mode">Predvajanje platna YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Kratki posnetki</string>
+    <string name="youtube_canvas_mode_full_video">Celoten glasbeni video</string>
+    <string name="canvas_content_order">Vrstni red vsebine platna</string>
+    <string name="canvas_content_order_desc">Izberite, kateri vir animiranega umetniškega dela bo prvi preizkušen.</string>
+    <string name="canvas_source_youtube_music_video">YouTube glasbeni video</string>
 </resources>

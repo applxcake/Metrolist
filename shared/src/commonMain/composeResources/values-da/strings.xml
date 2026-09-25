@@ -15,7 +15,6 @@
     <string name="import_error_unsupported_playlist_entries">Denne playliste indeholder lokale filer eller direkte links, som Android ikke kan få adgang til. Importér en playliste med YouTube-links, eller vælg de lokale filer på computeren.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan kun importeres til en lokal playliste.</string>
     <string name="import_error_file_read_failed">Playlistens fil kunne ikke læses. Vælg den igen, og giv adgang til filen.</string>
-    <string name="enable_animated_covers_desc">Vis animerede covers fra Spotify og Apple Music via Lyprio, når de er tilgængelige. Bruger mere lagerplads og mobildata.</string>
     <string name="startup_error_title">Fejl ved start af Metrolist</string>
     <string name="lyrics_show_translations">Vis oversættelser</string>
     <string name="artist_latest_release">Seneste udgivelse</string>
@@ -25,4 +24,26 @@
         <item quantity="one">%1$d sang</item>
         <item quantity="other">%1$d sange</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Vis animerede covers fra Spotify og Apple Music, når de er tilgængelige. Bruger mere lagerplads og mobildata.</string>
+    <string name="animated_cover_resolution">Animeret coverkvalitet</string>
+    <string name="animated_cover_resolution_desc">Klip med enkelt opløsning bruger deres originale opløsning.</string>
+    <string name="animated_cover_resolution_low">Lav (360p)</string>
+    <string name="animated_cover_resolution_medium">Medium (720p)</string>
+    <string name="animated_cover_resolution_high">Høj (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="apple_music_artist_images_title">Apple Music kunstner billeder</string>
+    <string name="apple_music_artist_images_description">Brug højopløselige Apple Music-profilbilleder på kunstnersider.</string>
+    <string name="apple_music_artist_videos_title">Apple Music kunstner profil videoer</string>
+    <string name="apple_music_artist_videos_description">Afspil animerede Apple Music-profilvideoer på kunstnersider, når de er tilgængelige.</string>
+    <string name="apple_music_artist_video_quality_title">Kunstnerprofil videokvalitet</string>
+    <string name="apple_music_artist_video_quality_description">Vælg den maksimale opløsning for animerede kunstnerprofilvideoer.</string>
+    <string name="youtube_canvas_quality">YouTube lærred kvalitet</string>
+    <string name="youtube_canvas_quality_desc">Opløsning brugt til YouTube-musikvideoer vist som lærredsbaggrunde.</string>
+    <string name="youtube_canvas_mode">YouTube lærredsafspilning</string>
+    <string name="youtube_canvas_mode_short_clips">Korte klip</string>
+    <string name="youtube_canvas_mode_full_video">Fuld musikvideo</string>
+    <string name="enable_animated_covers">Aktiver animerede covers</string>
+    <string name="canvas_content_order">Bestilling af lærredsindhold</string>
+    <string name="canvas_content_order_desc">Vælg, hvilken animeret kunstkilde, der prøves først.</string>
+    <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
 </resources>

@@ -193,7 +193,6 @@
     <string name="import_error_unsupported_playlist_entries">Αυτή η λίστα αναπαραγωγής περιέχει τοπικά αρχεία ή άμεσους συνδέσμους στους οποίους δεν έχει πρόσβαση το Android. Εισαγάγετε μια λίστα με συνδέσμους YouTube ή επιλέξτε τα τοπικά αρχεία σε υπολογιστή.</string>
     <string name="import_error_local_files_require_local_playlist">Τα τοπικά αρχεία ήχου μπορούν να εισαχθούν μόνο σε τοπική λίστα αναπαραγωγής.</string>
     <string name="import_error_file_read_failed">Δεν ήταν δυνατή η ανάγνωση του αρχείου λίστας αναπαραγωγής. Επιλέξτε το ξανά και παραχωρήστε πρόσβαση στο αρχείο.</string>
-    <string name="enable_animated_covers_desc">Εμφάνιση κινούμενων εξωφύλλων από το Spotify και το Apple Music μέσω του Lyprio, όταν είναι διαθέσιμα. Χρησιμοποιεί περισσότερο χώρο αποθήκευσης και δεδομένα κινητής.</string>
     <string name="startup_error_title">Σφάλμα εκκίνησης του Metrolist</string>
     <string name="lyrics_show_translations">Εμφάνιση μεταφράσεων</string>
     <string name="artist_latest_release">Τελευταία κυκλοφορία</string>
@@ -203,4 +202,26 @@
         <item quantity="one">%1$d τραγούδι</item>
         <item quantity="other">%1$d τραγούδια</item>
     </plurals>
+    <string name="enable_animated_covers_desc">Εμφάνιση κινούμενων εξωφύλλων από το Spotify και το Apple Music όταν είναι διαθέσιμα. Χρησιμοποιεί περισσότερο χώρο αποθήκευσης και δεδομένα κινητής.</string>
+    <string name="animated_cover_resolution">Ποιότητα εξωφύλλου κινουμένων σχεδίων</string>
+    <string name="animated_cover_resolution_desc">Τα κλιπ μιας ανάλυσης χρησιμοποιούν την αρχική τους ανάλυση.</string>
+    <string name="animated_cover_resolution_low">Χαμηλή (360p)</string>
+    <string name="animated_cover_resolution_medium">Μεσαίο (720p)</string>
+    <string name="animated_cover_resolution_high">Υψηλό (1080p)</string>
+    <string name="animated_cover_resolution_original">Πρωτότυπο</string>
+    <string name="apple_music_artist_images_title">Εικόνες καλλιτέχνη της Apple Music</string>
+    <string name="apple_music_artist_images_description">Χρησιμοποιήστε εικόνες προφίλ Apple Music υψηλής ανάλυσης σε σελίδες καλλιτεχνών.</string>
+    <string name="apple_music_artist_videos_title">Βίντεο προφίλ καλλιτέχνη της Apple Music</string>
+    <string name="apple_music_artist_videos_description">Παίξτε κινούμενα βίντεο προφίλ Apple Music σε σελίδες καλλιτεχνών, όταν είναι διαθέσιμα.</string>
+    <string name="apple_music_artist_video_quality_title">Ποιότητα βίντεο προφίλ καλλιτέχνη</string>
+    <string name="apple_music_artist_video_quality_description">Επιλέξτε τη μέγιστη ανάλυση για κινούμενα βίντεο προφίλ καλλιτέχνη.</string>
+    <string name="youtube_canvas_quality">Ποιότητα καμβά YouTube</string>
+    <string name="youtube_canvas_quality_desc">Ανάλυση που χρησιμοποιείται για μουσικά βίντεο YouTube που εμφανίζονται ως φόντο καμβά.</string>
+    <string name="youtube_canvas_mode">Αναπαραγωγή καμβά YouTube</string>
+    <string name="youtube_canvas_mode_short_clips">Σύντομα κλιπ</string>
+    <string name="youtube_canvas_mode_full_video">Πλήρες μουσικό βίντεο</string>
+    <string name="enable_animated_covers">Ενεργοποίηση κινούμενων εξώφυλλων</string>
+    <string name="canvas_content_order">Παραγγελία περιεχομένου καμβά</string>
+    <string name="canvas_content_order_desc">Επιλέξτε ποια πηγή κινούμενων έργων τέχνης θα δοκιμαστεί πρώτα.</string>
+    <string name="canvas_source_youtube_music_video">Μουσικό βίντεο YouTube</string>
 </resources>

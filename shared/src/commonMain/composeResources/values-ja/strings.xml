@@ -177,7 +177,6 @@
     <string name="import_error_unsupported_playlist_entries">このプレイリストには、Android からアクセスできないローカルファイルまたは直接リンクが含まれています。YouTube リンクを含むプレイリストを読み込むか、デスクトップ版でローカルファイルを選択してください。</string>
     <string name="import_error_local_files_require_local_playlist">ローカル音声ファイルはローカルプレイリストにのみ読み込めます。</string>
     <string name="import_error_file_read_failed">プレイリストファイルを読み取れませんでした。もう一度選択し、ファイルへのアクセスを許可してください。</string>
-    <string name="enable_animated_covers_desc">利用可能な場合、Lyprio 経由で Spotify と Apple Music のアニメーションカバーを表示します。ストレージとモバイルデータの使用量が増えます。</string>
     <string name="startup_error_title">Metrolist の起動エラー</string>
     <string name="lyrics_show_translations">翻訳を表示</string>
     <string name="artist_latest_release">最新リリース</string>
@@ -186,4 +185,26 @@
     <plurals name="song_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
+    <string name="animated_cover_resolution">アニメーションカバーの画質</string>
+    <string name="animated_cover_resolution_desc">解像度が1種類のみのクリップは、元の解像度で再生されます。</string>
+    <string name="animated_cover_resolution_low">低 (360p)</string>
+    <string name="animated_cover_resolution_medium">中 (720p)</string>
+    <string name="animated_cover_resolution_high">高 (1080p)</string>
+    <string name="animated_cover_resolution_original">オリジナル</string>
+    <string name="apple_music_artist_images_title">Apple Musicのアーティスト画像</string>
+    <string name="apple_music_artist_images_description">アーティストページで高解像度のApple Musicプロフィール画像を使用します。</string>
+    <string name="apple_music_artist_videos_title">Apple Musicのアーティストプロフィール動画</string>
+    <string name="apple_music_artist_videos_description">利用可能な場合、アーティストページでApple Musicのアニメーションプロフィール動画を再生します。</string>
+    <string name="apple_music_artist_video_quality_title">アーティストプロフィール動画の画質</string>
+    <string name="apple_music_artist_video_quality_description">アニメーションプロフィール動画の最大解像度を選択します。</string>
+    <string name="youtube_canvas_quality">YouTube Canvasの画質</string>
+    <string name="youtube_canvas_quality_desc">Canvasの背景に表示するYouTubeミュージックビデオの解像度。</string>
+    <string name="youtube_canvas_mode">YouTube Canvasの再生方法</string>
+    <string name="youtube_canvas_mode_short_clips">短いクリップ</string>
+    <string name="youtube_canvas_mode_full_video">ミュージックビデオ全編</string>
+    <string name="enable_animated_covers">アニメーションカバーを有効にする</string>
+    <string name="enable_animated_covers_desc">利用可能な場合、SpotifyとApple Musicのアニメーションカバーを表示します。ストレージとモバイルデータの使用量が増えます。</string>
+    <string name="canvas_content_order">Canvasコンテンツの順序</string>
+    <string name="canvas_content_order_desc">最初に試すアニメーションアートワークのソースを選択します。</string>
+    <string name="canvas_source_youtube_music_video">YouTubeミュージックビデオ</string>
 </resources>

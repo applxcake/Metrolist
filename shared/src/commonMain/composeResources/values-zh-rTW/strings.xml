@@ -204,8 +204,13 @@
     <string name="animated_cover_cache">動畫封面快取</string>
     <string name="max_animated_cover_cache_size">最大動畫封面快取大小</string>
     <string name="clear_animated_cover_cache">清除動畫封面快取</string>
+    <string name="animated_cover_resolution">動畫封面品質</string>
+    <string name="animated_cover_resolution_low">低等（360p）</string>
+    <string name="animated_cover_resolution_medium">中等（720p）</string>
+    <string name="animated_cover_resolution_high">高等（1080p）</string>
+    <string name="animated_cover_resolution_original">原作</string>
     <string name="enable_animated_covers">啟用動畫封面</string>
-    <string name="enable_animated_covers_desc">可用時，透過 Lyprio 顯示 Spotify 和 Apple Music 的動態封面。會使用更多儲存空間及行動數據。</string>
+    <string name="enable_animated_covers_desc">當可用時，顯示 Apple Music 的動態專輯封面。會使用更多儲存空間及行動數據。</string>
     <string name="pause_listen_history">暫停觀看記錄</string>
     <string name="queue_youtube_history_when_offline">離線時佇列 YouTube 歷程記錄</string>
     <string name="queue_youtube_history_when_offline_desc">啟用後，符合歷史記錄同步條件的歌曲會在您重新上線時重試。暫停聽取歷史記錄與歷史記錄持續時間的設定仍會套用。</string>
@@ -398,4 +403,19 @@
     <plurals name="song_count">
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
+    <string name="animated_cover_resolution_desc">只有一種解析度的片段會使用其原始解析度。</string>
+    <string name="apple_music_artist_images_title">Apple Music 藝人圖片</string>
+    <string name="apple_music_artist_images_description">在藝人頁面使用高解析度的 Apple Music 個人資料圖片。</string>
+    <string name="apple_music_artist_videos_title">Apple Music 藝人個人資料影片</string>
+    <string name="apple_music_artist_videos_description">有可用內容時，在藝人頁面播放 Apple Music 動態個人資料影片。</string>
+    <string name="apple_music_artist_video_quality_title">藝人個人資料影片畫質</string>
+    <string name="apple_music_artist_video_quality_description">選擇動態藝人個人資料影片的最高解析度。</string>
+    <string name="youtube_canvas_quality">YouTube Canvas 畫質</string>
+    <string name="youtube_canvas_quality_desc">作為 Canvas 背景顯示的 YouTube 音樂影片解析度。</string>
+    <string name="youtube_canvas_mode">YouTube Canvas 播放方式</string>
+    <string name="youtube_canvas_mode_short_clips">短片段</string>
+    <string name="youtube_canvas_mode_full_video">完整音樂影片</string>
+    <string name="canvas_content_order">Canvas 內容順序</string>
+    <string name="canvas_content_order_desc">選擇優先嘗試的動態美術來源。</string>
+    <string name="canvas_source_youtube_music_video">YouTube 音樂影片</string>
 </resources>
