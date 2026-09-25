@@ -36,6 +36,7 @@ import com.metrolist.shared.generated.resources.spotify_import_imported_songs
 import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.AppleMusicPlaylistImporter
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -222,6 +223,7 @@ internal fun DesktopAppleMusicImportFlow(
         DesktopPlaylistImportExecutor(
             playlistManager = playlistManager,
             providerName = providerName,
+            provider = ImportSourceType.APPLE_MUSIC,
             logger = logger,
             onDismissRequest = onDismissRequest,
             onStatus = onStatus,

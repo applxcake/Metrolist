@@ -11,6 +11,7 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.db.daos.ImportTrackMatchDao
 import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
@@ -18,6 +19,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.FormatEntity
+import com.metrolist.shared.db.entities.ImportTrackMatch
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.PlayCountEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -35,7 +37,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 49
+const val DATABASE_VERSION = 50
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -126,6 +128,12 @@ internal val MIGRATION_48_49_SQL =
         "ALTER TABLE speed_dial ADD COLUMN explicitness INTEGER",
     )
 
+internal val MIGRATION_49_50_SQL =
+    listOf(
+        """CREATE TABLE IF NOT EXISTS `import_track_match` (`playlistId` TEXT NOT NULL, `provider` TEXT NOT NULL, `trackKey` TEXT NOT NULL, `songId` TEXT NOT NULL, PRIMARY KEY(`playlistId`, `provider`, `trackKey`), FOREIGN KEY(`playlistId`) REFERENCES `playlist`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`songId`) REFERENCES `song`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)""",
+        "CREATE INDEX IF NOT EXISTS `index_import_track_match_songId` ON `import_track_match` (`songId`)",
+    )
+
 @Database(
     entities = [
         SongEntity::class,
@@ -136,6 +144,7 @@ internal val MIGRATION_48_49_SQL =
         SongAlbumMap::class,
         AlbumArtistMap::class,
         PlaylistSongMap::class,
+        ImportTrackMatch::class,
         SearchHistory::class,
         FormatEntity::class,
         LyricsEntity::class,
@@ -160,6 +169,8 @@ internal val MIGRATION_48_49_SQL =
 @ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun dao(): DatabaseDao
+
+    abstract fun importTrackMatchDao(): ImportTrackMatchDao
 
     abstract fun speedDialDao(): SpeedDialDao
 }

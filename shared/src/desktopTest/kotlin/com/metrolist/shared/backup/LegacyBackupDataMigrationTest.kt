@@ -70,6 +70,8 @@ class LegacyBackupDataMigrationTest {
         requireSupportedBackupDatabaseTables(38, (tables - "speed_dial") + "speed_dial_item")
         requireSupportedBackupDatabaseTables(39, tables)
         requireSupportedBackupDatabaseTables(40, tables + "cached_audio")
+        requireSupportedBackupDatabaseTables(50, tables + "import_track_match")
+        assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(50, tables) }
         requireSupportedBackupDatabaseTables(1, setOf("song", "artist", "playlist", "playlist_song"))
         requireSupportedBackupDatabaseTables(
             1,
@@ -91,6 +93,6 @@ class LegacyBackupDataMigrationTest {
     @Test
     fun rejectsUnsupportedHistoricalSchemaVersions() {
         assertFailsWith<IllegalArgumentException> { legacyBackupDataMigrations(35) }
-        assertFailsWith<IllegalArgumentException> { legacyBackupDataMigrations(50) }
+        assertFailsWith<IllegalArgumentException> { legacyBackupDataMigrations(DATABASE_VERSION + 1) }
     }
 }

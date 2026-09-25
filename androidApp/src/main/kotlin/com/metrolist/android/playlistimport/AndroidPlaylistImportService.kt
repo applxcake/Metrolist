@@ -145,6 +145,7 @@ object AndroidPlaylistImportTransfer {
                     tracks = data.tracks,
                     destination = destination,
                     onStateUpdate = update,
+                    provider = data.provider,
                 ).getOrThrow()
         }
 

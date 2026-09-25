@@ -1204,6 +1204,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             title = name,
                             tracks = allTracks,
                             source = spotifySource,
+                            provider = ImportSourceType.SPOTIFY,
                         )
                     pendingImportData = data
                     AndroidPlaylistImportTransfer.replacePreparationResult(
@@ -1313,6 +1314,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             title = name,
                             tracks = allTracks,
                             source = appleMusicSource,
+                            provider = ImportSourceType.APPLE_MUSIC,
                         )
                     pendingImportData = data
                     AndroidPlaylistImportTransfer.replacePreparationResult(
@@ -1442,7 +1444,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     update(ImportProgressState.LoadingTracks(deezerSource, index + 1, playlists.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(deezerSource, tracks, source = deezerSource)
+                            ImportedPlaylistData(deezerSource, tracks, source = deezerSource, provider = ImportSourceType.DEEZER)
                         },
                         showError = false,
                     ) { error ->
@@ -1577,7 +1579,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     update(ImportProgressState.LoadingTracks(tidalSource, index + 1, selected.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(tidalSource, tracks, source = tidalSource)
+                            ImportedPlaylistData(tidalSource, tracks, source = tidalSource, provider = ImportSourceType.TIDAL)
                         },
                         showError = false,
                     ) { error ->
@@ -1712,7 +1714,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     update(ImportProgressState.LoadingTracks(amazonSource, index + 1, selected.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(amazonSource, tracks, source = amazonSource)
+                            ImportedPlaylistData(amazonSource, tracks, source = amazonSource, provider = ImportSourceType.AMAZON)
                         },
                         showError = false,
                     ) { error ->
