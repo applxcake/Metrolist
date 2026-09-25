@@ -2442,4 +2442,10 @@
     <string name="device_connect_handoff_pending">La transferencia de Listen Together está pendiente.</string>
     <string name="device_connect_handoff_failed">Listen Together no se pudo reanudar. La reproducción continúa localmente.</string>
     <string name="canvas">Canvas</string>
+    <string name="seek_duration_description_android">Segundos para adelantar al tocar dos veces la portada o usando los controles de salto</string>
+    <string name="seek_duration_description_skip_controls">Segundos para adelantar con los controles de adelanto</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Mantener pantalla encendida</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
