@@ -63,8 +63,8 @@ if ! command -v xcodebuild &>/dev/null; then
 fi
 
 app_version="$(awk -F= '$1 == "appVersion" { print $2; exit }' gradle.properties)"
-if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-a([0-9]+))?$ ]]; then
-  echo "Error: appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-aN: $app_version"
+if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[ab]([0-9]+))?$ ]]; then
+  echo "Error: appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-[ab]N: $app_version"
   exit 1
 fi
 marketing_version="${BASH_REMATCH[1]}"

@@ -637,8 +637,8 @@ compose.desktop {
             packageName = "Metrolist"
             // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
             val versionMatch =
-                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-a(\d+))?$""").matchEntire(appVersion)
-                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-aN: $appVersion")
+                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[ab](\d+))?$""").matchEntire(appVersion)
+                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-[ab]N: $appVersion")
             val versionComponents =
                 versionMatch.groupValues.slice(1..3).map { component ->
                     component.toIntOrNull()

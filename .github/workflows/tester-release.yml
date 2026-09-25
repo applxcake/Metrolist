@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Existing alpha appVersion to retry
+        description: Existing tester appVersion to retry
         required: true
         type: string
 
@@ -62,20 +62,22 @@ jobs:
           is_forward_version() {
             local previous="$1"
             local current="$2"
-            local previous_major previous_minor previous_patch previous_alpha
-            local current_major current_minor current_patch current_alpha
+            local previous_major previous_minor previous_patch previous_channel previous_pre
+            local current_major current_minor current_patch current_channel current_pre
 
-            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+(\.[0-9]+)*))?$ ]] || return 1
+            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([ab])([0-9]+))?$ ]] || return 1
             previous_major="${BASH_REMATCH[1]}"
             previous_minor="${BASH_REMATCH[2]}"
             previous_patch="${BASH_REMATCH[3]}"
-            previous_alpha="${BASH_REMATCH[5]}"
+            previous_channel="${BASH_REMATCH[5]}"
+            previous_pre="${BASH_REMATCH[6]}"
 
-            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-a([0-9]+(\.[0-9]+)*))?$ ]] || return 1
+            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([ab])([0-9]+))?$ ]] || return 1
             current_major="${BASH_REMATCH[1]}"
             current_minor="${BASH_REMATCH[2]}"
             current_patch="${BASH_REMATCH[3]}"
-            current_alpha="${BASH_REMATCH[5]}"
+            current_channel="${BASH_REMATCH[5]}"
+            current_pre="${BASH_REMATCH[6]}"
 
             if ((10#$current_major != 10#$previous_major)); then
               ((10#$current_major > 10#$previous_major))
@@ -89,10 +91,13 @@ jobs:
               ((10#$current_patch > 10#$previous_patch))
               return
             fi
-            [[ -n "$previous_alpha" ]] || return 1
-            [[ -z "$current_alpha" ]] && return 0
-            [[ "$previous_alpha" != "$current_alpha" ]] &&
-              [[ "$(printf '%s\n%s\n' "$previous_alpha" "$current_alpha" | sort -V | tail -n 1)" == "$current_alpha" ]]
+            [[ -n "$previous_channel" ]] || return 1
+            [[ -z "$current_channel" ]] && return 0
+            if [[ "$current_channel" != "$previous_channel" ]]; then
+              [[ "$current_channel" > "$previous_channel" ]]
+              return
+            fi
+            ((10#$current_pre > 10#$previous_pre))
           }
 
           find_previous_release_base() {
@@ -112,13 +117,13 @@ jobs:
           }
 
           version="$(read_version < gradle.properties)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-a[0-9]+$ ]]; then
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[ab][0-9]+$ ]]; then
             {
               echo "should-release=false"
               echo "version=$version"
               echo "base-sha="
             } >> "$GITHUB_OUTPUT"
-            echo "Skipping tester release for non-alpha appVersion \`$version\`." >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipping tester release for non-tester appVersion \`$version\`." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
