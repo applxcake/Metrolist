@@ -213,7 +213,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">جودة الفيديوهات الموسيقية</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">الجودة الافتراضية للفيديوهات الموسيقية</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">ذكي</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي (موصى به)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">جودة الفيديو</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">تغير الجودة للفيديو الموسيقي الحالي</string>
@@ -314,4 +314,12 @@
         <item quantity="many">%1$d أغنية</item>
         <item quantity="other">%1$d أغنية</item>
     </plurals>
+    <string name="song_cache_location_custom_desc">مجلد مخصص تم اختياره من خلال منتقي ملفات النظام</string>
+    <string name="settings_clear_search_history_description">حذف سجل البحث المحفوظ على هذا الجهاز وفي يوتيوب</string>
+    <string name="settings_clear_search_history_confirm_message">سيؤدي هذا إلى إزالة جميع سجلات البحث المحفوظة. لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="settings_show_secret">إظهار السّر</string>
+    <string name="settings_hide_secret">إخفاء السر</string>
+    <string name="block_screenshots">منع التقاط الشاشة</string>
+    <string name="block_screenshots_desc">يحظر لقطات الشاشة وتسجيلها. كما يتم إخفاء محتوى التطبيق من شاشة التطبيقات الأخيرة والشاشات الأخرى غير الآمنة.</string>
+    <string name="hidden_playlists">العناصر المخفية في المكتبة</string>
 </resources>
