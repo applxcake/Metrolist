@@ -32,6 +32,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1142,13 +1143,13 @@ class MediaSessionPlayer(
 
     override fun getPlayerError(): PlaybackException? = null
 
-    override fun getSeekBackIncrement(): Long = 5000L
+    override fun getSeekBackIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 
     override fun seekBack() {
         seekTo(maxOf(0, getCurrentPosition() - getSeekBackIncrement()))
     }
 
-    override fun getSeekForwardIncrement(): Long = 5000L
+    override fun getSeekForwardIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 
     override fun seekForward() {
         seekTo(minOf(getDuration(), getCurrentPosition() + getSeekForwardIncrement()))

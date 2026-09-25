@@ -578,6 +578,11 @@ class PlayerViewModel(
         playerConnection.seekTo(positionMs)
     }
 
+    fun seekBy(deltaMs: Long) {
+        val duration = _uiState.value.duration
+        playerConnection.seekTo(computeSeekTarget(playerConnection.currentPositionMs(), duration, deltaMs))
+    }
+
     fun retry() {
         // Retry playback - could reload the current song or restart the player
         _uiState.value = _uiState.value.copy(error = null)
@@ -1396,3 +1401,14 @@ class PlayerViewModel(
             )
     }
 }
+
+internal fun computeSeekTarget(
+    currentMs: Long,
+    durationMs: Long,
+    deltaMs: Long,
+): Long =
+    if (durationMs > 0L) {
+        (currentMs + deltaMs).coerceIn(0L, durationMs)
+    } else {
+        (currentMs + deltaMs).coerceAtLeast(0L)
+    }
