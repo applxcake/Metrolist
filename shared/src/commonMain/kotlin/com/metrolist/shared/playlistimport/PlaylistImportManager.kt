@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.ImportTrackMatch
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongArtistMap
@@ -19,6 +20,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -49,26 +51,90 @@ class PlaylistImportManager(
     suspend fun resolveCsvTracksVerbose(
         tracks: List<CsvTrack>,
         onProgress: (resolved: Int, total: Int, currentTrack: CsvTrack?) -> Unit = { _, _, _ -> },
-    ): List<SongItem> =
+    ): List<SongItem> = resolveImportTracks(tracks, null, null, onProgress).map { it.second }.distinctBy(SongItem::id)
+
+    suspend fun resolveImportTracks(
+        tracks: List<CsvTrack>,
+        destination: Destination?,
+        provider: ImportSourceType?,
+        onProgress: (resolved: Int, total: Int, currentTrack: CsvTrack?) -> Unit = { _, _, _ -> },
+    ): List<Pair<CsvTrack, SongItem>> =
         coroutineScope {
             val importTracks = tracks.take(MAX_PLAYLIST_TRACKS)
+            val playlist = (destination as? Destination.EXISTING)?.playlist
+            val cached =
+                if (playlist != null && provider != null) {
+                    val matches = database.importTrackMatchDao().importTrackMatches(playlist.id, provider.name)
+                    database
+                        .dao()
+                        .getSongsByIds(matches.map(ImportTrackMatch::songId))
+                        .associateBy { it.id }
+                        .let { songs ->
+                            matches
+                                .mapNotNull { match ->
+                                    songs[match.songId]?.let { match.trackKey to it.toSongItem() }
+                                }.toMap()
+                        }
+                } else {
+                    emptyMap()
+                }
             val semaphore = Semaphore(RESOLVE_CONCURRENCY)
             val progressMutex = Mutex()
             var completed = 0
             importTracks
                 .map { track ->
                     async {
-                        val song = semaphore.withPermit { resolveTrack(track) }
+                        val song = cached[track.matchKey()] ?: semaphore.withPermit { resolveTrack(track) }
                         progressMutex.withLock {
                             completed++
                             onProgress(completed, importTracks.size, track)
                         }
-                        song
+                        song?.let { track to it }
                     }
                 }.awaitAll()
                 .filterNotNull()
-                .distinctBy { it.id }
         }
+
+    suspend fun importResolvedTracks(
+        name: String,
+        matches: List<Pair<CsvTrack, SongItem>>,
+        destination: Destination,
+        provider: ImportSourceType?,
+        onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
+    ): Result<ImportResult> {
+        val songs = matches.map { it.second }.distinctBy(SongItem::id)
+        val existing = destination as? Destination.EXISTING
+        val existingIds = existing?.let { database.dao().playlistSongMaps(it.playlist.id, 0).mapTo(mutableSetOf()) { map -> map.songId } }
+        val newSongs =
+            if (existingIds == null ||
+                !existing.playlist.isEditable
+            ) {
+                songs
+            } else {
+                songs.filterNot { it.id in existingIds }
+            }
+        val result =
+            if (songs.isNotEmpty() && newSongs.isEmpty() && existing?.playlist?.isEditable == true && name.isNotBlank()) {
+                Result.success(ImportResult(existing.playlist, 0))
+            } else {
+                importVerbose(name, newSongs, destination, onProgress)
+            }
+        val playlist = result.getOrNull()?.playlist ?: (result.exceptionOrNull() as? IncompleteImportException)?.playlist
+        if (provider != null && playlist != null) {
+            val importedIds = database.dao().playlistSongMaps(playlist.id, 0).mapTo(mutableSetOf()) { it.songId }
+            database.importTrackMatchDao().upsert(
+                matches
+                    .filter { it.second.id in importedIds }
+                    .map { (track, song) ->
+                        ImportTrackMatch(playlist.id, provider.name, track.matchKey(), song.id)
+                    }.distinctBy(ImportTrackMatch::trackKey),
+            )
+        }
+        return result
+    }
+
+    private fun CsvTrack.matchKey(): String =
+        listOf(title.trim().lowercase(), artist.trim().lowercase(), directReference.orEmpty()).joinToString("\u0000")
 
     suspend fun loadYouTubePlaylist(
         input: String,

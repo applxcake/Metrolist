@@ -4,6 +4,7 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -18,6 +19,7 @@ import java.util.logging.Logger
 internal class DesktopPlaylistImportExecutor(
     private val playlistManager: PlaylistImportManager,
     private val providerName: String,
+    private val provider: ImportSourceType,
     private val logger: Logger,
     private val onDismissRequest: () -> Unit,
     private val onStatus: (String) -> Unit,
@@ -49,8 +51,12 @@ internal class DesktopPlaylistImportExecutor(
 
                     try {
                         val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
-                        val songs =
-                            playlistManager.resolveCsvTracks(tracks) { resolved, total ->
+                        val matches =
+                            playlistManager.resolveImportTracks(
+                                tracks,
+                                PlaylistImportManager.Destination.NewSynced,
+                                provider,
+                            ) { resolved, total, _ ->
                                 PlaylistImportStatusManager.updateProgress(
                                     statusId,
                                     ImportProgressState.ResolvingTracks(
@@ -61,19 +67,20 @@ internal class DesktopPlaylistImportExecutor(
                                     ),
                                 )
                             }
-                        check(songs.isNotEmpty()) { noMatchedSongs }
+                        check(matches.isNotEmpty()) { noMatchedSongs }
 
                         PlaylistImportStatusManager.updateProgress(
                             statusId,
-                            ImportProgressState.SavingToLibrary(0, songs.size),
+                            ImportProgressState.SavingToLibrary(0, matches.size),
                         )
                         val result =
                             playlistManager
-                                .import(
+                                .importResolvedTracks(
                                     playlist.name,
-                                    songs,
+                                    matches,
                                     PlaylistImportManager.Destination.NewSynced,
-                                ) { imported, total ->
+                                    provider,
+                                ) { imported, total, _ ->
                                     PlaylistImportStatusManager.updateProgress(
                                         statusId,
                                         ImportProgressState.SavingToLibrary(imported, total),
@@ -153,8 +160,11 @@ internal class DesktopPlaylistImportExecutor(
                 )
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
-                val songs =
-                    playlistManager.resolveCsvTracks(tracks) { resolved, total ->
+                val destination =
+                    selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
+                        ?: PlaylistImportManager.Destination.NewSynced
+                val matches =
+                    playlistManager.resolveImportTracks(tracks, destination, provider) { resolved, total, _ ->
                         PlaylistImportStatusManager.updateProgress(
                             statusId,
                             ImportProgressState.ResolvingTracks(
@@ -165,17 +175,14 @@ internal class DesktopPlaylistImportExecutor(
                             ),
                         )
                     }
-                check(songs.isNotEmpty()) { noMatchedSongs }
-                val destination =
-                    selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
-                        ?: PlaylistImportManager.Destination.NewSynced
+                check(matches.isNotEmpty()) { noMatchedSongs }
                 PlaylistImportStatusManager.updateProgress(
                     statusId,
-                    ImportProgressState.SavingToLibrary(0, songs.size),
+                    ImportProgressState.SavingToLibrary(0, matches.size),
                 )
                 val result =
                     playlistManager
-                        .import(name, songs, destination) { imported, total ->
+                        .importResolvedTracks(name, matches, destination, provider) { imported, total, _ ->
                             PlaylistImportStatusManager.updateProgress(
                                 statusId,
                                 ImportProgressState.SavingToLibrary(imported, total),
@@ -187,7 +194,7 @@ internal class DesktopPlaylistImportExecutor(
                     ImportProgressState.Completed(
                         playlistTitle = name,
                         totalSourceTracks = source.tracks.size,
-                        resolvedTracks = songs.size,
+                        resolvedTracks = matches.map { it.second.id }.distinct().size,
                         importedTracks = result.importedSongCount,
                         destinationName = name,
                         unresolvedTracks = emptyList(),

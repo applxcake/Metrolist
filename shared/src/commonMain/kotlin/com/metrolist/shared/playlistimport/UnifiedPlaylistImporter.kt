@@ -33,6 +33,7 @@ data class ImportedPlaylistData(
     val tracks: List<PlaylistImportManager.CsvTrack>,
     val description: String? = null,
     val source: String,
+    val provider: ImportSourceType? = null,
 )
 
 sealed interface ImportProgressState {
@@ -131,47 +132,58 @@ object UnifiedPlaylistImporter {
 
         return try {
             val source = detectSource(trimmed)
-            when (source) {
-                ImportSourceType.SPOTIFY -> {
-                    SpotifyUrlPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
-                }
+            val parsed =
+                when (source) {
+                    ImportSourceType.SPOTIFY -> {
+                        SpotifyUrlPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
+                    }
 
-                ImportSourceType.APPLE_MUSIC -> {
-                    AppleMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles = fallbackTitles, onProgress = onProgress)
-                }
+                    ImportSourceType.APPLE_MUSIC -> {
+                        AppleMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles = fallbackTitles, onProgress = onProgress)
+                    }
 
-                ImportSourceType.DEEZER -> {
-                    DeezerPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
-                }
+                    ImportSourceType.DEEZER -> {
+                        DeezerPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
+                    }
 
-                ImportSourceType.TIDAL -> {
-                    if (TidalPlaylistImporter.canHandle(trimmed)) {
-                        TidalPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
-                    } else {
+                    ImportSourceType.TIDAL -> {
+                        if (TidalPlaylistImporter.canHandle(trimmed)) {
+                            TidalPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
+                        } else {
+                            fallbackTextImport(trimmed, source, fallbackTitles)
+                        }
+                    }
+
+                    ImportSourceType.AMAZON -> {
+                        if (AmazonMusicPlaylistImporter.canHandle(trimmed)) {
+                            AmazonMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
+                        } else {
+                            fallbackTextImport(trimmed, source, fallbackTitles)
+                        }
+                    }
+
+                    ImportSourceType.YOUTUBE -> {
+                        val playlistId = PlaylistImportManager.parsePlaylistId(trimmed)
+                        if (playlistId != null) {
+                            Result.failure(ImportException(ImportErrorKey.YouTubeDedicatedFlow))
+                        } else {
+                            Result.failure(ImportException(ImportErrorKey.InvalidYouTubeUrl))
+                        }
+                    }
+
+                    else -> {
                         fallbackTextImport(trimmed, source, fallbackTitles)
                     }
                 }
-
-                ImportSourceType.AMAZON -> {
-                    if (AmazonMusicPlaylistImporter.canHandle(trimmed)) {
-                        AmazonMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
-                    } else {
-                        fallbackTextImport(trimmed, source, fallbackTitles)
-                    }
-                }
-
-                ImportSourceType.YOUTUBE -> {
-                    val playlistId = PlaylistImportManager.parsePlaylistId(trimmed)
-                    if (playlistId != null) {
-                        Result.failure(ImportException(ImportErrorKey.YouTubeDedicatedFlow))
-                    } else {
-                        Result.failure(ImportException(ImportErrorKey.InvalidYouTubeUrl))
-                    }
-                }
-
-                else -> {
-                    fallbackTextImport(trimmed, source, fallbackTitles)
-                }
+            parsed.map {
+                it.copy(
+                    provider =
+                        source.takeIf { provider ->
+                            provider !in setOf(ImportSourceType.UNKNOWN, ImportSourceType.YOUTUBE) &&
+                                (provider != ImportSourceType.TIDAL || TidalPlaylistImporter.canHandle(trimmed)) &&
+                                (provider != ImportSourceType.AMAZON || AmazonMusicPlaylistImporter.canHandle(trimmed))
+                        },
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -219,6 +231,7 @@ object UnifiedPlaylistImporter {
         title: String,
         tracks: List<PlaylistImportManager.CsvTrack>,
         destination: PlaylistImportManager.Destination,
+        provider: ImportSourceType? = null,
         onStateUpdate: (ImportProgressState) -> Unit,
     ): Result<ImportProgressState.Completed> {
         return try {
@@ -244,8 +257,8 @@ object UnifiedPlaylistImporter {
                 ),
             )
 
-            val songs =
-                manager.resolveCsvTracksVerbose(tracks) { completed, total, currentTrack ->
+            val matches =
+                manager.resolveImportTracks(tracks, destination, provider) { completed, total, currentTrack ->
                     onStateUpdate(
                         ImportProgressState.ResolvingTracks(
                             resolved = completed,
@@ -256,7 +269,7 @@ object UnifiedPlaylistImporter {
                     )
                 }
 
-            resolvedSongs.addAll(songs)
+            resolvedSongs.addAll(matches.map { it.second }.distinctBy(SongItem::id))
 
             val resolvedSongIds = resolvedSongs.map { it.id }.toSet()
             for (track in tracks) {
@@ -277,10 +290,11 @@ object UnifiedPlaylistImporter {
             onStateUpdate(ImportProgressState.SavingToLibrary(0, resolvedSongs.size))
 
             val importResult =
-                manager.importVerbose(
+                manager.importResolvedTracks(
                     name = title,
-                    songs = resolvedSongs,
+                    matches = matches,
                     destination = destination,
+                    provider = provider,
                 ) { imported, total, _ ->
                     onStateUpdate(ImportProgressState.SavingToLibrary(imported, total))
                 }

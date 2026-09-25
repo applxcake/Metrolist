@@ -33,6 +33,7 @@ import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
@@ -229,6 +230,7 @@ internal fun DesktopSpotifyImportFlow(
         DesktopPlaylistImportExecutor(
             playlistManager = playlistManager,
             providerName = providerName,
+            provider = ImportSourceType.SPOTIFY,
             logger = logger,
             onDismissRequest = onDismissRequest,
             onStatus = onStatus,

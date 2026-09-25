@@ -311,6 +311,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             title = targetTitle,
                             tracks = data.tracks,
                             destination = destination,
+                            provider = data.provider,
                         ) { state ->
                             liveProgressState = state
                             PlaylistImportStatusManager.updateProgress(statusId, state)

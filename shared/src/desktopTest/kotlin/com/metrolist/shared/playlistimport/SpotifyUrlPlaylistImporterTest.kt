@@ -79,6 +79,7 @@ class SpotifyUrlPlaylistImporterTest {
                     .getOrThrow()
 
             assertEquals(fallbackTitles.playlist, result.title)
+            assertEquals(ImportSourceType.SPOTIFY, result.provider)
         }
 
     @Test

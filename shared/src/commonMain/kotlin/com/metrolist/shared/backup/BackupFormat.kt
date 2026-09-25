@@ -79,13 +79,14 @@ fun requireSupportedBackupDatabaseTables(
         when {
             version == 1 -> setOf("song", "artist", "playlist", "playlist_song")
             version < 40 -> ROOM_DATA_TABLES - "speed_dial"
-            else -> ROOM_DATA_TABLES
+            version < 50 -> ROOM_DATA_TABLES
+            else -> ROOM_DATA_TABLES + "import_track_match"
         }
     val supported =
         when {
             version == 1 -> ROOM_DATA_TABLES + setOf("cached_audio", "playlist_song", "speed_dial_item", "download")
             version < 40 -> ROOM_DATA_TABLES + "speed_dial_item"
-            else -> ROOM_DATA_TABLES + "cached_audio"
+            else -> ROOM_DATA_TABLES + "cached_audio" + (if (version >= 50) setOf("import_track_match") else emptySet())
         }
     val speedDialTables = tables.intersect(setOf("speed_dial", "speed_dial_item"))
     require(

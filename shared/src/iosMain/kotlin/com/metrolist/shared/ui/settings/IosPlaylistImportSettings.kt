@@ -68,6 +68,7 @@ import com.metrolist.shared.generated.resources.track
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportFallbackTitles
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -104,6 +105,7 @@ fun IosPlaylistImportSettings(
     var input by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<PlaylistImportManager.CsvTrack>>(emptyList()) }
+    var provider by remember { mutableStateOf<ImportSourceType?>(null) }
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
     var operation by remember { mutableStateOf<Job?>(null) }
@@ -129,6 +131,7 @@ fun IosPlaylistImportSettings(
             scope.launch {
                 val currentJob = currentCoroutineContext()[Job]
                 tracks = emptyList()
+                provider = null
                 title = ""
                 progress = ImportProgressState.FetchingMetadata(file?.name ?: input)
                 try {
@@ -166,6 +169,7 @@ fun IosPlaylistImportSettings(
                             }
                         }
                     tracks = data.tracks
+                    provider = data.provider
                     title = data.title
                     progress = ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
                 } catch (error: CancellationException) {
@@ -204,7 +208,7 @@ fun IosPlaylistImportSettings(
                             return@launch
                         }
                     }
-                    UnifiedPlaylistImporter.executeImport(manager, title, tracks, target) { progress = it }.getOrThrow()
+                    UnifiedPlaylistImporter.executeImport(manager, title, tracks, target, provider) { progress = it }.getOrThrow()
                 } catch (error: CancellationException) {
                     if (operation === currentJob) progress = ImportProgressState.Idle
                 } catch (error: Exception) {
