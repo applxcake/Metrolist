@@ -1401,4 +1401,54 @@
     <string name="recognition_failed_with_code">L\'identification a échoué (%1$d)</string>
     <string name="recognition_too_many_requests">Trop de tentatives d\'identification</string>
     <string name="recognize">Identifier</string>
+    <string name="recognize_nearby_music">ldentifier les titres diffusés à proximité</string>
+    <string name="recommended">Recommendé</string>
+    <string name="refresh">Actualiser</string>
+    <string name="refreshing">Actualisation</string>
+    <string name="remove">Retirer</string>
+    <string name="remove_all">Tout retirer</string>
+    <string name="removed_download">Téléchargement supprimé</string>
+    <string name="remove_from_device">Supprimer de l\'appareil</string>
+    <string name="remove_from_favorites">Retirer des favoris</string>
+    <string name="remove_from_saved_episodes">Retirer des épisodes sauvegardés</string>
+    <string name="remove_recent_search_question">Effacer la recherche ?</string>
+    <string name="remove_recent_search_action">Effacer la recherche</string>
+    <string name="remove_selected_count">Retirer (%1$d)</string>
+    <string name="rename">Renommer</string>
+    <string name="rename_playlist">Renommer la playlist</string>
+    <string name="rename_playlist_description">Modifie le nom de la playlist</string>
+    <string name="replace">Remplacer</string>
+    <string name="lyrics_offset_invalid_format">Entrez un décalage en millisecondes</string>
+    <string name="lyrics_offset_out_of_range">Le décalage doit être compris entre -3000 et 3000 millisecondes</string>
+    <string name="saved">Sauvegardé</string>
+    <string name="saved_to_library">Ajouté à la bibliothèque</string>
+    <string name="save_episode">Sauvegarder l\'épisode</string>
+    <string name="save_podcast_episodes">Sauvegarder l\'épisode</string>
+    <string name="search_recognized_songs">Rechercher un titre</string>
+    <string name="search_songs">Rechercher un titre</string>
+    <string name="see_all">Voir tout</string>
+    <string name="queue_selected">Sélectionné</string>
+    <string name="select_track_by_artist">Sélectionner %1$s de %2$s</string>
+    <string name="share_album">Partager l\'album</string>
+    <string name="share_artist">Partager l\'artiste</string>
+    <string name="share_export">Partager l\'export</string>
+    <string name="share_playlist">Partager la playlist</string>
+    <string name="share_podcast">Partager le podcast</string>
+    <string name="share_song">Partager le titre</string>
+    <string name="sign_in_on_tv">Se connecter à une TV</string>
+    <string name="sign_in_to_youtube_music">Se connecter à YouTube Music</string>
+    <string name="choose_youtube_channel">Sélectionnez une chaîne YouTube</string>
+    <string name="choose_youtube_channel_description">Ce compte Google possède plusieurs chaînes. Sélectionnez celle que vous souhaitez utiliser.</string>
+    <string name="skip">Sauter</string>
+    <string name="skipped_duplicate">Doublon ignoré</string>
+    <string name="slider">Curseur</string>
+    <string name="small_album_art">Petite pochette</string>
+    <string name="song_already_in_playlist">%1$s se trouve déjà dans cette playlist.</string>
+    <string name="song_already_in_named_playlist">%1$s se trouve déjà dans %2$s.</string>
+    <string name="play_music_video" tools:ignore="MissingTranslation">Lire le clip vidéo</string>
+    <string name="play_original_track" tools:ignore="MissingTranslation">Lire le titre original</string>
+    <string name="music_video_looking_up" tools:ignore="MissingTranslation">Recherche du clip vidéo…</string>
+    <string name="music_video_unavailable">Impossible de lire le clip vidéo.</string>
+    <string name="song_liked">Vous avez aimé ce titre</string>
+    <string name="refetch_desc">Actualise avec les dernières métadonnées de YouTube Music</string>
 </resources>
