@@ -47,6 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,8 +60,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 
 private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
 private const val MAX_LASTFM_AVATAR_ENTRIES = 256
@@ -200,12 +203,14 @@ data class UserPlaylist(
 )
 
 internal suspend fun <T> homeRequestResult(request: suspend () -> T): Result<T> =
-    try {
-        Result.success(request())
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        Result.failure(error)
+    withContext(Dispatchers.Default) {
+        try {
+            Result.success(request())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
     }
 
 class HomeViewModel(
@@ -220,26 +225,33 @@ class HomeViewModel(
         )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private var cachedAllContent: HomeUiState? = null
-    private var cachedSelectedChipContent: HomeUiState? = null
+    @Volatile private var cachedAllContent: HomeUiState? = null
+
+    @Volatile private var cachedSelectedChipContent: HomeUiState? = null
     private var cachedLastFmMatches: List<LastFmArtistMatch>? = null
     private var cachedLastFmObsession: LastFmObsession? = null
-    private var lastKnownLocaleSignature: String =
+
+    @Volatile private var lastKnownLocaleSignature: String =
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
     private val cachedLastFmAvatars: MutableMap<String, String> =
         decodeCachedLastFmAvatars(Settings.shared.lastFmArtistAvatarsJson)
             ?.filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
             ?.toMutableMap()
             ?: mutableMapOf<String, String>().also { Settings.shared.lastFmArtistAvatarsJson = "{}" }
-    private var speedDialRecommendationItems: List<YTItem> = emptyList()
+
+    @Volatile private var speedDialRecommendationItems: List<YTItem> = emptyList()
     private var paginationJob: Job? = null
     private var loadJob: Job? = null
-    private var contentLoadGeneration = 0L
-    private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
-    private var latestSpeedDialItemMetadata: Map<String, YTItem> = emptyMap()
+
+    @Volatile private var contentLoadGeneration = 0L
+
+    @Volatile private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
+
+    @Volatile private var latestSpeedDialItemMetadata: Map<String, YTItem> = emptyMap()
     private var artworkCacheRevision = 0L
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
-    private var paginationInProgress = false
+
+    @Volatile private var paginationInProgress = false
 
     init {
         AuthManager().restorePersistedSession()
@@ -424,10 +436,10 @@ class HomeViewModel(
         cancelPagination()
         loadJob?.cancel()
         loadJob =
-            scope.launch {
+            scope.launch(Dispatchers.Default) {
                 if (!PlaybackNetworkStateStore.current.connected) {
                     _uiState.update(HomeUiState::asOfflineSnapshot)
-                    onComplete()
+                    scope.launch { onComplete() }
                     return@launch
                 }
                 _uiState.update { state ->
@@ -724,7 +736,7 @@ class HomeViewModel(
                                 homeContentForCurrentSelection(_uiState.value, cachedAllContent, cachedSelectedChipContent),
                             )
                         }
-                        onComplete()
+                        scope.launch { onComplete() }
                     }
                 }
             }
@@ -738,7 +750,7 @@ class HomeViewModel(
         _uiState.update { it.copy(isLoadingMore = true, loadMoreError = false) }
 
         paginationJob =
-            scope.launch {
+            scope.launch(Dispatchers.Default) {
                 try {
                     val (newSections, nextContinuation) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
                     if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
@@ -785,7 +797,7 @@ class HomeViewModel(
             }
         paginationJob?.cancel()
         paginationJob =
-            scope.launch {
+            scope.launch(Dispatchers.Default) {
                 try {
                     val (newSections, nextContinuation) =
                         GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)

@@ -65,9 +65,11 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.cancel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -4344,11 +4346,12 @@ class YouTubeRepository(
             throw YouTubeSessionExpiredException()
         }
         if (!response.status.isSuccess()) return null
-        return response
-            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            .toString()
-            .hasPlaylistEditControls()
-            .also { requireCurrentSession(requestSession) }
+        return withContext(Dispatchers.Default) {
+            response
+                .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+                .toString()
+                .hasPlaylistEditControls()
+        }.also { requireCurrentSession(requestSession) }
     }
 
     suspend fun createPlaylist(title: String): Result<String> =
