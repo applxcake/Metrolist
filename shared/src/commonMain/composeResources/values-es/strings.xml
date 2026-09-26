@@ -811,7 +811,7 @@
     <string name="clear_recent_searches_question">¿Borrar búsquedas recientes?</string>
     <string name="clear_recognition_history_description">Todas las canciones reconocidas se eliminarán de este dispositivo.</string>
     <string name="clear_recognition_history_question">¿Borrar historial de reconocimiento?</string>
-    <string name="clear_section">¿Borrar %1$s?</string>
+    <string name="clear_section">Borrar %1$s</string>
     <string name="clear_selection">Borrar selección</string>
     <string name="client">Cliente</string>
     <string name="collection_sort_newest">Más recientes</string>
