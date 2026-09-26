@@ -219,7 +219,7 @@
     <string name="enable_animated_covers_desc">Zeige animierte Cover von Spotify und Apple Music über Lyprio, wenn verfügbar. Benötigt mehr Speicherplatz und mobile Daten.</string>
     <string name="pause_listen_history">Hörverlauf pausieren</string>
     <string name="queue_youtube_history_when_offline">Speichern des YouTube-Verlaufs wenn Offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Speichere Höreinträge auf diesem Gerät und versuche es erneut, sobald du wieder verbunden bist und die App läuft. Der pausierte Hörverlauf wird nicht aufgezeichnet.</string>
+    <string name="queue_youtube_history_when_offline_desc">Speichere Höreinträge auf diesem Gerät und versuche es erneut, sobald du wieder verbunden bist und die App läuft. Der pausierte Verlauf wird nicht aufgezeichnet.</string>
     <string name="search_history">Verlauf durchsuchen</string>
     <string name="pause_search_history">Suchverlauf pausieren</string>
     <string name="clear_search_history">Suchverlauf löschen</string>
@@ -2383,7 +2383,10 @@
     <string name="device_connect_this_device_label">Dieses Gerät</string>
     <string name="device_connect_pair">Koppeln</string>
     <string name="canvas">Canvas</string>
-    <string name="seek_feedback_description">%1$s,%2$s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Bildschirm eingeschaltet lassen</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="seek_duration_description_android">Anzahl der Sekunden, die durch das doppelte Tippen auf das Cover oder die Schaltflächen übersprungen werden</string>
+    <string name="seek_duration_description_skip_controls">Anzahl der Sekunden, die mit den Sprung-Schaltflächen übersprungen werden</string>
+    <string name="seek_feedback_seconds">%1$d Sek.</string>
 </resources>
