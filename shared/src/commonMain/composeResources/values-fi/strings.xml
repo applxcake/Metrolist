@@ -246,7 +246,7 @@
     <string name="restore_failed">Varmuuskopion tuonti epäonnistui</string>
     <string name="dismiss">Hylkää</string>
     <string name="preview">Esikatselu</string>
-    <string name="about">Tietoa</string>
+    <string name="about">Tietoja</string>
     <string name="app_version">Sovelluksen versio</string>
     <string name="credits_lead_developer">Johtava kehittäjä</string>
     <string name="credits_android_lead">Androidin johtava kehittäjä</string>
@@ -270,15 +270,15 @@
     <string name="wanna_play_favorite_song">Haluatko soittaa lempikappaleesi?</string>
     <string name="yeah">Toki!</string>
     <string name="credits_collaborators_section">Kehittäjät</string>
-    <string name="community_and_info">Yhteiso sekä tietoa sovelluksesta</string>
+    <string name="community_and_info">Yhteiso sekä tietoja sovelluksesta</string>
     <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
     <string name="devmode_already_active" translatable="true">Kehittäjätila on jo päällä</string>
     <plurals name="authors_contributions">
-        <item quantity="one">%1$d osallistuminen</item>
-        <item quantity="other">%1$d osallistumista</item>
+        <item quantity="one">%1$d parannus</item>
+        <item quantity="other">%1$d parannusta</item>
     </plurals>
     <string name="about_tab_team">Tiimi</string>
-    <string name="about_tab_info">Tietoa</string>
+    <string name="about_tab_info">Tietoja</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>
     <string name="discord_login_description">Yhdistä Discord-tilisi</string>
@@ -310,7 +310,7 @@
     <string name="discord_integration_description">Näytä nykyinen kappaleesi Discord-profiilissasi</string>
     <string name="lastfm_integration_description">Yhdistä Last.fm ja lähetä toistetut kappaleet</string>
     <string name="listenbrainz_integration_description">Yhdistä ListenBrainz ja lähetä toistetut kappaleet</string>
-    <string name="listen_together_integration_description">Kuuntele musiikkia kavereiden kanssa reaaliajassa</string>
+    <string name="listen_together_integration_description">Kuuntele musiikkia kavereidesi kanssa reaaliajassa</string>
     <string name="settings_interface">Käyttöliittymä</string>
     <string name="settings_appearance_description">Mukauta Metrolistin tyyliä</string>
     <string name="settings_android_auto_description">Mukauta Android Auton käyttöliittymää</string>
@@ -330,11 +330,11 @@
     <string name="settings_open_supported_links_description">Anna sovelluksen avata tuetut linkit</string>
     <string name="settings_updates_title">Päivitykset</string>
     <string name="settings_updates_available_description">Uusi päivitys on saatavilla</string>
-    <string name="settings_about_title">Tietoa Metrolististä</string>
+    <string name="settings_about_title">Tietoja Metrolististä</string>
     <string name="settings_search_placeholder">Hae asetuksista</string>
     <string name="settings_search_results">Hakutulokset</string>
     <string name="settings_search_no_results">Asetuksia ei löytynyt</string>
-    <string name="settings_search_no_results_desc">Haulla \"%1$s\" ei löytynyt mitään</string>
+    <string name="settings_search_no_results_desc">Haulla %1$s ei löytynyt mitään</string>
     <string name="search_no_results">Mitään ei löytynyt</string>
     <string name="back">Takaisin</string>
     <string name="appearance_title">Ulkoasu</string>
@@ -376,7 +376,7 @@
     <string name="app_font_active">Aktiivinen</string>
     <string name="app_font_installed">Asennettu · Klikkaa käyttääksesi sitä</string>
     <string name="app_font_download_and_use">Klikkaa ladataksesi ja ottaaksesi käyttöön</string>
-    <string name="app_font_download_error">Fonttia \"%1$s\" ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.</string>
+    <string name="app_font_download_error">Fonttia %1$s ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.</string>
     <string name="app_font_import_custom">Tuo TTF- tai OTF-tiedosto</string>
     <string name="appearance_mini_player">Minisoitin</string>
     <string name="appearance_mini_player_type">Minisoittimen tyyppi</string>
@@ -546,12 +546,12 @@
     <string name="backup_restore_import_desc">Tuo Metrolist-varmuuskopio. Sovellus käynnistyy uudelleen onnistuneen tuonnin jälkeen.</string>
     <string name="backup_restore_busy">Työskennellään…</string>
     <string name="backup_sensitive_title">Arkaluonteinen varmuuskopio</string>
-    <string name="backup_sensitive_message">Varmuuskopioi API-avaimesi, tilitietosi, evästeet, istunnon tunnisteet ja muuta arkaluonteista tietoa. KUKA TAHANSA voi käyttää tiliäsi tällä tiedostolla. Pidä se turvassa ÄLÄKÄ KOSKAAN JAA SITÄ.</string>
+    <string name="backup_sensitive_message">Varmuuskopioi API-avaimesi, tilitietosi, evästeet, istunnon tunnisteet ja muita arkaluonteisia tietoja. KUKA TAHANSA voi käyttää tiliäsi tällä tiedostolla. Pidä se turvassa ÄLÄKÄ KOSKAAN JAA SITÄ.</string>
     <string name="restore_in_progress">Tuodaan varmuuskopiota...\nMetrolist käynnistyy automaattisesti uudelleen.</string>
     <string name="scrobble_section">Scrobblaaminen</string>
     <string name="scrobble_not_connected">Ei yhdistetty</string>
-    <string name="scrobble_signed_in_as">Kirjauduttu sisään profiililla \"%1$s\"</string>
-    <string name="scrobble_connected_as">Yhdistetty profiililla \"%1$s\"</string>
+    <string name="scrobble_signed_in_as">Kirjauduttu sisään profiililla %1$s</string>
+    <string name="scrobble_connected_as">Yhdistetty profiililla %1$s</string>
     <string name="scrobble_tap_to_disconnect">Klikkaa katkaistaksesi yhteyden</string>
     <string name="scrobble_enable">Ota scrobblaaminen käyttöön</string>
     <string name="scrobble_now_playing">Nyt kuunnellaan -päivitykset</string>
@@ -668,7 +668,7 @@
     <string name="updates_checking">Haetaan päivityksiä…</string>
     <string name="updates_no_updates">Metrolist on ajan tasalla</string>
     <string name="updates_error">Päivitysten hakeminen epäonnistui</string>
-    <string name="updates_status_current">Päivitettty Metrolistin versioon %1$s</string>
+    <string name="updates_status_current">Päivitetty Metrolistin versioon %1$s</string>
     <string name="updates_auto_check">Hae päivityksiä automaattisesti</string>
     <string name="updates_notifications">Vastaanota ilmoituksia päivityksistä</string>
     <string name="updates_changelogs">Muutoslokit</string>
@@ -768,7 +768,7 @@
     <string name="album_load_error">Albumin lataaminen epäonnistui</string>
     <string name="album_no_songs">Tässä albumissa ei ole kappaleita</string>
     <string name="album_type_with_year">Albumi • %1$s</string>
-    <string name="already_in_playlist_name">\"%1$s\" sisältää jo tämän</string>
+    <string name="already_in_playlist_name">%1$s sisältää jo tämän</string>
     <string name="animated_gradient">Animoitu liukuväri</string>
     <string name="artist">Artisti</string>
     <string name="artist_and_media_type">%1$s · %2$s</string>
@@ -798,8 +798,8 @@
     <string name="collection_sort_oldest">Vanhimmat</string>
     <string name="compact_rounded">Kompakti pyöristetty</string>
     <string name="configured">Valittu</string>
-    <string name="could_not_add_to_playlist">Lisääminen listaan \"%1$s\" epäonnistui: %2$s</string>
-    <string name="could_not_finish_adding_song">Kappaleen \"%1$s\" lisääminen epäonnistui: %2$s</string>
+    <string name="could_not_add_to_playlist">Lisääminen listaan %1$s epäonnistui: %2$s</string>
+    <string name="could_not_finish_adding_song">Kappaleen %1$s lisääminen epäonnistui: %2$s</string>
     <string name="could_not_finish_removing_songs">Kappaleiden poistaminen epäonnistui: %1$s</string>
     <string name="could_not_queue_download">Latauksen jonoon lisääminen epäonnistui</string>
     <string name="country_poland">Puola</string>
@@ -814,7 +814,7 @@
     <string name="delete_playlist">Poista soittolista</string>
     <string name="delete_playlist_description">Tämä poistaa soittolistan Youtube Musicista.</string>
     <string name="delete_playlist_question">Haluatko poistaa soittolistan?</string>
-    <string name="delete_playlist_youtube_message">\"%1$s\" poistetaan Youtube Musicista.</string>
+    <string name="delete_playlist_youtube_message">%1$s poistetaan Youtube Musicista.</string>
     <string name="delete_selected_count">Poista (%1$d)</string>
     <string name="deselect_all">Poista valinta kaikista</string>
     <string name="device_connect_devices">Laitteet</string>
@@ -865,7 +865,7 @@
     <string name="history_no_search_results">Haullesi ei löydy tuloksia historiasta</string>
     <string name="history_refresh">Päivitä historia</string>
     <string name="history_remote_delete_unavailable">Kohdetta ei voi poistaa Youtubesta, jos sitä ei ole synkronoitu sieltä sisäänkirjautuneena.</string>
-    <string name="history_remove_item_message">Poista \"%1$s\" kuunteluhistoriasta.</string>
+    <string name="history_remove_item_message">Poista %1$s kuunteluhistoriasta.</string>
     <string name="history_sort_listening_time">Kuunteluaika</string>
     <string name="home_load_item_failed">%1$s ei latautunut</string>
     <string name="home_similar_to_artist">Samankaltainen kuin %1$s</string>
@@ -906,7 +906,7 @@
     <string name="linear">Lineaarinen</string>
     <string name="linear_wavy">Aaltoileva lineaarinen</string>
     <string name="listen_together_add_custom_server">Lisää palvelin</string>
-    <string name="listen_together_add_queue_title">Lisää \"%1$s\"?</string>
+    <string name="listen_together_add_queue_title">Lisää %1$s?</string>
     <string name="listen_together_auto_join_paired_room">Liity paritettuun huoneeseen automaattisesti</string>
     <string name="listen_together_pair_this_room">Parita tämä huone</string>
     <string name="listen_together_server">Palvelin</string>
@@ -989,7 +989,7 @@
     <string name="podcast">Podcast</string>
     <string name="profile">Käyttäjä</string>
     <string name="profiles">Käyttäjät</string>
-    <string name="queued_song">\"%1$s\" lisättiin jonoon</string>
+    <string name="queued_song">%1$s lisättiin jonoon</string>
     <string name="queue_source_added_manually">Lisätty manuaalisesti</string>
     <string name="queue_source_added_to_mix">Lisätty mixiin</string>
     <string name="queue_source_started_from">Aloituskohta on %1$s</string>
@@ -1018,8 +1018,8 @@
     <string name="remove_from_recent_question">Poista viimeisimmistä?</string>
     <string name="remove_from_saved_episodes">Poista tallennetuista jaksoista</string>
     <string name="remove_from_speed_dial">Poista Pikaruudusta</string>
-    <string name="remove_recent_search_description">Poista \"%1$s\" viimeisimmistä hauistasi?</string>
-    <string name="remove_recent_search_item_description">Poista \"%1$s\" viimeisimmistä hauistasi?</string>
+    <string name="remove_recent_search_description">Poista %1$s viimeisimmistä hauistasi?</string>
+    <string name="remove_recent_search_item_description">Poista %1$s viimeisimmistä hauistasi?</string>
     <string name="remove_recent_search_question">Poista viimeaikainen haku?</string>
     <string name="remove_recent_search_action">Poista viimeaikainen haku</string>
     <string name="remove_recent_search_item_action">Poista viimeaikaisista hauistasi</string>
@@ -1065,8 +1065,8 @@
     <string name="small_album_art">Pieni kansikuva</string>
     <string name="solid_black">Täysin musta</string>
     <string name="solid_color">Kiinteä väri</string>
-    <string name="song_already_in_playlist">\"%1$s\" on jo tässä soittolistassa.</string>
-    <string name="song_already_in_named_playlist">\"%1$s\" on jo soittolistassa %2$s.</string>
+    <string name="song_already_in_playlist">%1$s on jo tässä soittolistassa.</string>
+    <string name="song_already_in_named_playlist">%1$s on jo soittolistassa %2$s.</string>
     <string name="song_details">Kappaleen tiedot</string>
     <string name="play_music_video" tools:ignore="MissingTranslation">Toista musiikkivideo</string>
     <string name="play_original_track" tools:ignore="MissingTranslation">Toista alkuperäinen raita</string>
@@ -1606,8 +1606,8 @@
     <string name="device_connect_paired">Yhdistetty</string>
     <string name="device_connect_pairing">Yhdistetään…</string>
     <string name="device_connect_waiting_approval">Odotetaan hyväksyntää…</string>
-    <string name="device_connect_pair_title">Yhdistä \"%1$s\"?</string>
-    <string name="device_connect_pair_same_account_message">\"%1$s\" käyttää samaa tiliä. Haluatko yhdistää sen?</string>
+    <string name="device_connect_pair_title">Yhdistä %1$s?</string>
+    <string name="device_connect_pair_same_account_message">%1$s käyttää samaa tiliä. Haluatko yhdistää sen?</string>
     <string name="device_connect_pair_code_message">Varmista, että %1$s näyttää samaa koodia kuin tämä laite, ja hyväksy sitten liittäminen molemmilla laitteilla.</string>
     <string name="device_connect_pair_code_accessibility">Liittämiskoodi: %1$s</string>
     <string name="device_connect_waiting_peer">Odotetaan toista laitetta…</string>
@@ -1864,7 +1864,7 @@
     <string name="action_cannot_undone">Tätä toimintoa ei voi peruuttaa.</string>
     <string name="also_delete_from_youtube">Poista myös Youtubesta</string>
     <string name="delete_history_item_confirm">Poista kohde historiasta?</string>
-    <string name="remove_from_history_confirm">Poista \"%1$s\" kuunteluhistoriastasi.</string>
+    <string name="remove_from_history_confirm">Poista %1$s kuunteluhistoriastasi.</string>
     <string name="remote_deletion_unavailable">Youtubesta poistaminen ei ole saatavilla, mikäli kappaletta ei ole synkronoitu Youtubesta sisäänkirjautuneena.</string>
     <string name="hidden_items_count">Piilota kohteet (%1$d)</string>
     <string name="hidden_library_items">Piilotetut kohteet kirjastosta</string>
@@ -1907,7 +1907,7 @@
     <string name="go_forward">Eteenpäin</string>
     <string name="search_music">Hae musiikkia</string>
     <string name="clear_search">Tyhjennä haku</string>
-    <string name="remove_from_search_history">Poista \"%1$s\" hakuhistoriastasi</string>
+    <string name="remove_from_search_history">Poista %1$s hakuhistoriastasi</string>
     <string name="downloading_count">Ladataan (%1$d)</string>
     <string name="queued">Jonossa</string>
     <string name="stop_downloading">Lopeta lataaminen</string>
@@ -1940,7 +1940,7 @@
     <string name="keyboard_shortcuts">Pikanäppäimet</string>
     <string name="press_x_or_esc_to_dismiss">Hylätäksesi paina %1$s ` tai Esc</string>
     <string name="search_shortcuts">Hae pikanäppäimiä…</string>
-    <string name="no_shortcuts_matching">Haulla \"%1$s\" ei löytynyt pikanäppäimiä</string>
+    <string name="no_shortcuts_matching">Haulla %1$s ei löytynyt pikanäppäimiä</string>
     <string name="or">tai</string>
     <string name="no_lyrics_for_this_track">Tälle kappaleelle ei löydy sanoituksia</string>
     <string name="shortcuts_playback">Toisto</string>
@@ -2052,7 +2052,7 @@
     <string name="discord_connected">Yhdistetty</string>
     <string name="discord_authorizing">Valtuutetaan…</string>
     <string name="discord_disconnected">Yhteys katkaistu</string>
-    <string name="discord_not_logged_in">Ei kirjauduttu sisään</string>
+    <string name="discord_not_logged_in">Ei kirjauduttu</string>
     <string name="discord_logged_in">Kirjauduttu sisään</string>
     <string name="discord_app_id_help">Määrittää Discordissa näytettävän toiminnan tyypin. Luo oma sovelluksesi osoitteessa discord.com/developers/applications.</string>
     <string name="discord_available_variables">Vaihtoehdot:</string>
@@ -2072,7 +2072,7 @@
     <string name="lastfm_account_section">Tili</string>
     <string name="lastfm_scrobbling_section">Scrobblaaminen</string>
     <string name="listenbrainz_description">Yhdistä Listenbrainz ja säädä scrobblaamisen asetuksia.</string>
-    <string name="listenbrainz_connected_as">Yhdistetty profiililla \"%1$s\"</string>
+    <string name="listenbrainz_connected_as">Yhdistetty profiililla %1$s</string>
     <string name="listenbrainz_not_connected">Ei yhdistetty</string>
     <string name="updates">Päivitykset</string>
     <string name="update_settings">Päivitysasetukset</string>
@@ -2376,4 +2376,8 @@
     <string name="device_connect_handoff_failed">Kuunneellaan yhdessä ei kyennyt jatkamaan. Toisto jatkuu paikallisesti.</string>
     <string name="keep_screen_on">Pidä näyttö päällä</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="seek_duration_description_android">Kaksoisnapauttamalla tai näppäimillä hypättävä aika</string>
+    <string name="seek_duration_description_skip_controls">Näppäimillä hypättävä aika</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
 </resources>
