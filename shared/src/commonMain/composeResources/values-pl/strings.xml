@@ -236,7 +236,7 @@
     <string name="pause_listen_history">Wstrzymaj historię odtwarzania</string>
     <string name="queue_youtube_history_when_offline">Dodaj historię z YouTube do kolejki w trybie offline</string>
     <string name="queue_youtube_history_when_offline_desc">Zapisuj historię odtwarzania na tym urządzeniu i ponawiaj próbę po przywróceniu połączenia, gdy aplikacja jest uruchomiona. Wstrzymana historia nie jest rejestrowana.</string>
-    <string name="search_history">Historia wyszukiwania</string>
+    <string name="search_history">Wyszukaj w historii</string>
     <string name="pause_search_history">Wstrzymaj historię wyszukiwania</string>
     <string name="clear_search_history">Wyczyść historię wyszukiwania</string>
     <string name="settings_clear_search_history_description">Usuń zapisane zapytania z tego urządzenia i YouTube.</string>
@@ -253,7 +253,7 @@
     <string name="hide_from_library">Ukryj w bibliotece</string>
     <string name="hide_explicit">Ukryj wulgarne treści</string>
     <string name="hide_explicit_desc">Ukrywaj utwory z treściami wulgarnymi podczas przeglądania, wyszukiwania i odtwarzania.</string>
-    <string name="explicit_only">Pokazuj tylko utwory z treściami wulgarnymi</string>
+    <string name="explicit_only">Pokaż tylko utwory z treściami wulgarnymi</string>
     <string name="explicit_only_desc">Ukryj utwory, które nie zostały oznaczone jako wulgarne.</string>
     <string name="action_backup">Kopia zapasowa</string>
     <string name="action_restore">Przywróć</string>
@@ -298,7 +298,7 @@
     <string name="about_tab_team">Zespół</string>
     <string name="about_tab_info">Informacje</string>
     <string name="discord_enable_rich_presence">Włącz Discord Rich Presence</string>
-    <string name="discord_listen_to_metrolist">Słuchaj Metrolist</string>
+    <string name="discord_listen_to_metrolist">Słucha Metrolist</string>
     <string name="discord_login_description">Połącz konto Discord</string>
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Stan</string>
@@ -339,7 +339,7 @@
     <string name="settings_content_description">Język, strona główna, odkrywanie</string>
     <string name="settings_lyrics_description">Pobieranie i tłumaczenie tekstów</string>
     <string name="settings_privacy_security">Prywatność i bezpieczeństwo</string>
-    <string name="settings_privacy_description">Historia odtwarzania, raportowanie błędów, ograniczenie zrzutów ekranu</string>
+    <string name="settings_privacy_description">Historia odtwarzania, ograniczenie zrzutów ekranu</string>
     <string name="settings_storage_data">Pamięć i dane</string>
     <string name="settings_storage_description">Pamięć i zarządzanie pamięcią podręczną</string>
     <string name="settings_backup_restore_description">Tworzenie i przywracanie kopii zapasowych, wgrywanie playlist</string>
@@ -593,24 +593,24 @@
     <string name="scrobble_connection_failed">Błąd połączenia</string>
     <string name="scrobble_sensitivity">Czułość</string>
     <string name="scrobble_delay">Opóźnienie scrobblowania</string>
-    <string name="scrobble_delay_description">Procent długości utworu, po którym nastąpi scrobbling</string>
+    <string name="scrobble_delay_description">Procent długości utworu, po którym nastąpi scrobblowanie</string>
     <string name="scrobble_min_duration_description">Minimalna długość utworu w sekundach wymagana do scrobblowania</string>
     <string name="scrobble_max_delay">Maksymalne opóźnienie</string>
     <string name="scrobble_max_delay_description">Maksymalny czas w sekundach przed wymuszeniem scrobblowania</string>
     <string name="lastfm_connect_account">Połącz konto Last.fm</string>
     <string name="lastfm_enable_description">Przesyłaj odtworzone utwory na swoje konto Last.fm</string>
-    <string name="lastfm_now_playing_description">Pokazuj aktualnie odtwarzany utwór na Last.fm</string>
+    <string name="lastfm_now_playing_description">Pokaż aktualnie odtwarzany utwór na Last.fm</string>
     <string name="lastfm_connect_title">Połącz z Last.fm</string>
-    <string name="lastfm_connect_description">Wprowadź swoje dane logowania do Last.fm, aby włączyć scrobbling</string>
+    <string name="lastfm_connect_description">Wprowadź swoje dane logowania do Last.fm, aby włączyć scrobblowanie</string>
     <string name="lastfm_home_title">Twoje scrobble w Last.fm</string>
     <string name="lastfm_home_title_short">Strona główna</string>
     <string name="lastfm_source_badge">Dostarczane przez Last.fm</string>
     <string name="lastfm_obsession_title">Aktualna obsesja</string>
     <string name="lastfm_play_count">Liczba odtworzeń: %1$s</string>
-    <string name="lastfm_show_on_home">Pokazuj w ekranie głównym</string>
+    <string name="lastfm_show_on_home">Wyświetl w ekranie głównym</string>
     <string name="lastfm_show_on_home_description">Wyświetlaj najpopularniejszych wykonawców i obsesję na ekranie głównym</string>
     <string name="lastfm_friends_title">Aktywność znajomych</string>
-    <string name="lastfm_friends_description">Pokazuj w menu bocznym, czego słuchają Twoi znajomi</string>
+    <string name="lastfm_friends_description">Pokaż w menu bocznym, czego słuchają Twoi znajomi</string>
     <string name="listenbrainz_connect_token">Połącz tokenem użytkownika ListenBrainz</string>
     <string name="listenbrainz_enable_description">Przesyłaj odtworzone utwory do ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Wyświetlaj aktualnie odtwarzany utwór w ListenBrainz</string>
@@ -651,7 +651,7 @@
     <string name="show_monthly_listeners_desc">Pokaż szacowaną liczbę miesięcznych słuchaczy na stronach wykonawców</string>
     <string name="listen_together_create_room">Utwórz pokój</string>
     <string name="listen_together_join_room">Dołacz do pokoju</string>
-    <string name="listen_together_entry_subtitle">Słuchaj utworów ze znajomymi w czasie rzeczywistym.</string>
+    <string name="listen_together_entry_subtitle">Słuchaj muzyki ze znajomymi w czasie rzeczywistym.</string>
     <string name="listen_together_create_room_title">Utwórz pokój</string>
     <string name="listen_together_join_room_title">Dołącz do pokoju</string>
     <string name="listen_together_username_required">Nazwa użytkownika jest wymagana</string>
@@ -885,7 +885,7 @@
     <string name="export_format_m3u" translatable="false">Format M3U</string>
     <string name="export_format_m3u_description">Plik playlisty z linkami do YouTube Music</string>
     <string name="export_saved">Eksport został zapisany</string>
-    <string name="full_screen">Tryb pełnoekranowy</string>
+    <string name="full_screen">Pełny ekran</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Włącz tryb obraz w obrazie</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Włącz tryb pełnoekranowy</string>
     <string name="genre">Gatunek</string>
@@ -993,7 +993,7 @@
     <string name="lyrics_romanization_enable">Romanizuj tekst</string>
     <string name="lyrics_romanization_enable_description">Dodaje lokalną romanizację pod pasującymi wersami tekstu bez nawiązywania połączenia z siecią.</string>
     <string name="lyrics_romanization_languages_description">Wersy zawierające wyłącznie znaki hanzi wymagają trybu romanizacji AI, aby uzyskać dokładny pinyin.</string>
-    <string name="manual">Ręczny</string>
+    <string name="manual">Ręcznie</string>
     <string name="matching">Dopasowanie</string>
     <string name="metadata_refreshed">Metadane zostały odświeżone</string>
     <string name="microphone_unavailable">Mikrofon jest niedostępny</string>
@@ -1701,7 +1701,7 @@
     <string name="settings_swap_player_controls_description">Umieść przyciski odtwarzacza na środku, a informacje o utworze po lewej</string>
     <string name="settings_player_interface">Interfejs odtwarzacza</string>
     <string name="settings_rounded_play_button_description">Użyj zaokrąglonego prostokąta dla głównego przycisku odtwarzania i pauzy</string>
-    <string name="settings_show_artist_photos">Pokazuj grafiki wykonawców</string>
+    <string name="settings_show_artist_photos">Pokaż grafiki wykonawców</string>
     <string name="settings_show_artist_photos_description">Wyświetlaj grafiki wykonawców w całej aplikacji</string>
     <string name="settings_artist_sources">Źródła grafik wykonawców</string>
     <string name="settings_artist_icon_source">Źródło ikon wykonawców</string>
@@ -2095,7 +2095,7 @@
     <string name="copy_all">Kopiuj wszystko</string>
     <string name="clear_logs">Wyczyść dzienniki</string>
     <string name="listen_together_how_it_works">Jak to działa</string>
-    <string name="listen_together_how_it_works_body">Funkcja Słuchaj Razem pozwala na synchronizowane słuchanie muzyki ze znajomymi. Host steruje odtwarzaniem, a goście dołączają automatycznie.</string>
+    <string name="listen_together_how_it_works_body">Słuchaj Razem pozwala na synchronizowane słuchanie muzyki ze znajomymi. Host steruje odtwarzaniem, a goście dołączają automatycznie.</string>
     <string name="listen_together_how_it_works_bullets">• Utwórz pokój, aby zostać hostem\n• Udostępnij kod pokoju znajomym\n• Goście mogą dołączyć, używając kodu pokoju\n• Tylko host może sterować odtwarzaniem</string>
     <string name="remove_server">Usuń serwer</string>
     <string name="selected">Wybrane</string>
