@@ -226,7 +226,7 @@
     <string name="enable_animated_covers_desc">Visualizza la copertina dell\'album animata da Spotify e Apple Music con Lyprio quando disponibile. Utilizza più spazio e dati mobili.</string>
     <string name="pause_listen_history">Sospendi cronologia ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Se attivo, riprova a sincronizzare i brani adatti nella cronologia una volta online. Persisteranno comunque la pausa della cronologia di ascolto e la durata minima.</string>
+    <string name="queue_youtube_history_when_offline_desc">Salva i report degli ascolti sul dispositivo e prova a riconnettersi mentre l\'app è aperta. Le pause non verranno registrate in cronologia.</string>
     <string name="search_history">Cronologia ricerche</string>
     <string name="pause_search_history">Sospendi cronologia ricerche</string>
     <string name="clear_search_history">Elimina cronologia ricerche</string>
@@ -2414,4 +2414,10 @@
     <string name="device_connect_split_conflict">Le code sono state modificate su entrambi i dispositivi. Riconnettiti per sceglierne una.</string>
     <string name="device_connect_unshareable_queue">Questa coda contiene file locali che non possono essere condivisi.</string>
     <string name="canvas">Canvas</string>
+    <string name="seek_duration_description_android">Secondi da saltare toccando due volte sulla copertina o usando i comandi di salto</string>
+    <string name="seek_duration_description_skip_controls">Secondi da saltare con i comandi di salto</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Mantieni lo schermo acceso</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
