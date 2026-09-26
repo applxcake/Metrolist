@@ -1451,4 +1451,6 @@
     <string name="music_video_unavailable">Impossible de lire le clip vidéo.</string>
     <string name="song_liked">Vous avez aimé ce titre</string>
     <string name="refetch_desc">Actualise avec les dernières métadonnées de YouTube Music</string>
+    <string name="stored_remove_selected_message">Les fichiers audios sélectionnés vont être supprimés.</string>
+    <string name="stored_search_songs">Rechercher dans les titres stockés localement</string>
 </resources>
