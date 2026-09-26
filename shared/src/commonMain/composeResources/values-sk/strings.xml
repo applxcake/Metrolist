@@ -777,4 +777,11 @@
     <string name="hide_video_songs">Skryť videoverzie skladby</string>
     <string name="hide_video_songs_desc">Skryť videoverzie skladieb vo vyhľadávaní a v zoznamoch skladieb</string>
     <string name="hide_non_musical_videos_desc">Ponechajte si oficiálne hudobné videá, ale skryte ostatný videoobsah, ako sú vlogy a upútavky</string>
+    <string name="updates_action">aktualizovať</string>
+    <string name="device_connect_forget">Zabudni</string>
+    <string name="device_connect_forget_title">Zabudnúť %1$s?</string>
+    <string name="device_connect_forget_message">Toto zariadenie sa musí znova spárovať, skôr než sa bude môcť znova pripojiť.</string>
+    <string name="device_connect_offline">Offline</string>
+    <string name="device_connect_device_type_android_phone">Telefón s Androidom</string>
+    <string name="device_connect_device_type_desktop">Počítač</string>
 </resources>
