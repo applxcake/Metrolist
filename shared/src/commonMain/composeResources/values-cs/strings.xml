@@ -2464,4 +2464,10 @@
     <string name="startup_error_message">Metrolist nemůže inicializovat svůj nativní runtime nebo dočasné úložiště.\n\nUmístění: %1$s\nChyba: %2$s\n\nUvolněte místo na disku nebo upravte dočasnou složku, poté restartujte Metrolist.</string>
     <string name="shortcut_toggle_device_connect">Přepnout Device Connect panel</string>
     <string name="shortcut_toggle_shortcuts">Přepnout panel zkratek</string>
+    <string name="seek_duration_description_android">Sekund pro posun pomocí dvojitým klepnutí na obal nebo použití ovládání pro přeskočení</string>
+    <string name="seek_duration_description_skip_controls">Sekund pro posun pomocí ovládání pro přeskočení</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%2$s, %1$s</string>
+    <string name="keep_screen_on">Nechat zapnutý displej</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
