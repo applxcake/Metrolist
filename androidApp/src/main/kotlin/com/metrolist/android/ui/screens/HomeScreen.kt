@@ -42,6 +42,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import com.metrolist.android.LocalIsTv
@@ -132,6 +134,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
@@ -360,7 +363,7 @@ fun HomeScreen(
                         .align(Alignment.BottomEnd)
                         .padding(
                             end = 16.dp,
-                            bottom = miniPlayerInset + 16.dp,
+                            bottom = floatingActionsBottomInset.value + 16.dp,
                         ),
             ) {
                 Column(

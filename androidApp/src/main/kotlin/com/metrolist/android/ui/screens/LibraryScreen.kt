@@ -45,6 +45,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -123,6 +125,7 @@ fun LibraryScreen(
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
     onNavigateToPlaylistImport: () -> Unit = {},
     topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
+    floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
@@ -687,7 +690,7 @@ fun LibraryScreen(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = miniPlayerInset + 16.dp),
+                        .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
             ) {
                 ExtendedFloatingActionButton(
                     expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,

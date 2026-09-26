@@ -56,12 +56,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -86,6 +88,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -663,6 +666,17 @@ fun MetrolistApp(
                             expandedBound = maxHeight,
                             initialAnchor = DISMISSED_ANCHOR,
                         )
+                    val floatingActionsBottomInset =
+                        rememberUpdatedState(
+                            if (shouldShowMiniPlayer) {
+                                (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
+                                    .coerceAtLeast(
+                                        if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
+                                    )
+                            } else {
+                                miniPlayerContentInset
+                            },
+                        )
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
@@ -1149,6 +1163,7 @@ fun MetrolistApp(
                                                                 pendingSearchQuery,
                                                                 libraryViewModel,
                                                                 topAppBarScrollBehavior,
+                                                                floatingActionsBottomInset,
                                                                 homeScrollToTopEvents,
                                                                 libraryScrollToTopEvents,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
@@ -1681,6 +1696,7 @@ fun getEntryProvider(
     pendingSearchQuery: String?,
     libraryViewModel: LibraryViewModel,
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
+    floatingActionsBottomInset: State<Dp>,
     homeScrollToTopEvents: SharedFlow<Unit>,
     libraryScrollToTopEvents: SharedFlow<Unit>,
     onSearchResultsVisible: (Boolean) -> Unit = {},
@@ -1689,6 +1705,7 @@ fun getEntryProvider(
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 libraryViewModel = libraryViewModel,
+                floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
@@ -1741,6 +1758,7 @@ fun getEntryProvider(
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
                 viewModel = libraryViewModel,
+                floatingActionsBottomInset = floatingActionsBottomInset,
                 topAppBarScrollBehavior = topAppBarScrollBehavior,
                 scrollToTopEvents = libraryScrollToTopEvents,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -1760,6 +1778,7 @@ fun getEntryProvider(
         entry<Screen.Search>(metadata = navTabMetadata) {
             SearchScreen(
                 navigator = navigator,
+                floatingActionsBottomInset = floatingActionsBottomInset,
                 initialQuery = pendingSearchQuery,
                 onSearchResultsVisible = onSearchResultsVisible,
             )
