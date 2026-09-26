@@ -916,7 +916,7 @@
     <string name="start_typing_to_search_music">Mulai mengetik untuk mencari musik Anda</string>
     <string name="statistics_activity">Aktivitas</string>
     <string name="statistics_detailed">Detail</string>
-    <string name="statistics_duration_hours_minutes">%1$djam %2$dmnt</string>
+    <string name="statistics_duration_hours_minutes">%1$dj %2$dmnt</string>
     <string name="statistics_duration_minutes">%1$dmnt</string>
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_listening_habits">Kebiasaan mendengarkan</string>
