@@ -2383,4 +2383,7 @@
     <string name="device_connect_this_device_label">Dieses Gerät</string>
     <string name="device_connect_pair">Koppeln</string>
     <string name="canvas">Canvas</string>
+    <string name="seek_feedback_description">%1$s,%2$s</string>
+    <string name="keep_screen_on">Bildschirm eingeschaltet lassen</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
