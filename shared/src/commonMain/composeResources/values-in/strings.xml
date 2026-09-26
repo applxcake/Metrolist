@@ -1637,4 +1637,20 @@
     <string name="tray_settings">Pengaturan</string>
     <string name="tray_quit_metrolist">Keluar Metrolist</string>
     <string name="sign_in_discord">Masuk ‐ Discord</string>
+    <string name="shortcut_jump_percent" formatted="false">Lompat ke 0% – 90%</string>
+    <string name="or">atau</string>
+    <string name="no_lyrics_for_this_track">Tidak ada lirik untuk lagu ini</string>
+    <string name="shortcuts_playback">Pemutaran</string>
+    <string name="shortcuts_volume">Volume</string>
+    <string name="shortcuts_music_video">Musik Video</string>
+    <string name="shortcuts_navigation_interface">Navigasi &amp; Antarmuka</string>
+    <string name="shortcut_play_pause">Putar / Jeda</string>
+    <string name="shortcut_next_track">Lagu selanjutnya</string>
+    <string name="shortcut_previous_track">Lagu sebelumnya</string>
+    <string name="shortcut_toggle_shuffle">Aktifkan/nonaktifkan mode acak</string>
+    <string name="shortcut_cycle_repeat">Mode pengulangan siklus</string>
+    <string name="shortcut_volume_up_down">Volume naik/turun 10%</string>
+    <string name="shortcut_volume_step">Naikkan / turunkan volume</string>
+    <string name="shortcut_mute_unmute">Bisukan / Bunyikan</string>
+    <string name="shortcut_toggle_video">Mode video / penampil</string>
 </resources>
