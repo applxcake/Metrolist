@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,20 +81,20 @@ fun PlaylistOrderControls(
                         onClick = {
                             // Touch-mode buttons reject focus; release the search field in that case.
                             if (!leadingFocusRequester.requestFocus()) focusManager.clearFocus()
-                            onSortChange(sort.next())
+                            sortMenuExpanded = true
                         },
                         enabled = !reorderMode,
-                        modifier = Modifier.focusRequester(leadingFocusRequester),
+                        modifier = Modifier.focusRequester(leadingFocusRequester).semantics { contentDescription = text.sortOptions },
                     ) {
                         Text(text.sortLabels.getValue(sort), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 trailingButton = {
                     SplitButtonDefaults.TonalTrailingButton(
-                        checked = sortMenuExpanded,
-                        onCheckedChange = {
-                            if (it && !trailingFocusRequester.requestFocus()) focusManager.clearFocus()
-                            sortMenuExpanded = it
+                        checked = sortDirection == SortDirection.ASCENDING,
+                        onCheckedChange = { ascending ->
+                            if (!trailingFocusRequester.requestFocus()) focusManager.clearFocus()
+                            onSortDirectionChange(if (ascending) SortDirection.ASCENDING else SortDirection.DESCENDING)
                         },
                         enabled = !reorderMode,
                         modifier =
@@ -110,12 +111,12 @@ fun PlaylistOrderControls(
                         shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                     ) {
                         val rotation by animateFloatAsState(
-                            targetValue = if (sortMenuExpanded) 180f else 0f,
-                            label = "Playlist sort menu icon rotation",
+                            targetValue = if (sortDirection == SortDirection.ASCENDING) 180f else 0f,
+                            label = "Playlist sort direction icon rotation",
                         )
                         Icon(
                             imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-                            contentDescription = text.sortOptions,
+                            contentDescription = if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             modifier =
                                 Modifier
                                     .size(SplitButtonDefaults.TrailingIconSize)
@@ -144,23 +145,6 @@ fun PlaylistOrderControls(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    enabled = !reorderMode,
-                    onClick = {
-                        onSortDirectionChange(
-                            if (sortDirection == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING,
-                        )
-                        sortMenuExpanded = false
-                    },
-                )
             }
         }
         Spacer(Modifier.weight(1f))
@@ -190,9 +174,4 @@ fun PlaylistOrderControls(
             }
         }
     }
-}
-
-private fun PlaylistSongSort.next(): PlaylistSongSort {
-    val values = PlaylistSongSort.entries
-    return values[(values.indexOf(this) + 1) % values.size]
 }

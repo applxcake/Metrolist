@@ -276,9 +276,9 @@ fun PlaylistScreen(
             if (isEditablePlaylist) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddSongSheet = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add_a_song)) },
                     text = { Text(stringResource(R.string.add_a_song)) },
-                    expanded = true,
+                    expanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
                     modifier = Modifier.padding(bottom = miniPlayerInset),
                 )
             }

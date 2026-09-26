@@ -125,6 +125,7 @@ fun PlaylistContent(
         }
     val displayedSongs = displayedIndices.map(songs::get)
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
+    val onAddToLibrary = onFavorite.takeUnless { isFavorite || playlist?.isEditable == true || playlist?.isLocal == true }
 
     LaunchedEffect(reorderMode) {
         if (reorderMode && isSearchOpen) {
@@ -205,7 +206,7 @@ fun PlaylistContent(
                             songCountLabel = text.songCount(songs.size),
                             fallbackIcon = fallbackIcon,
                             isFavorite = isFavorite,
-                            onFavorite = onFavorite,
+                            onFavorite = onAddToLibrary,
                             isSearchOpen = isSearchOpen,
                             onToggleSearch = toggleSearch,
                             searchQuery = effectiveQuery,
@@ -379,7 +380,7 @@ fun PlaylistContent(
                                 fallbackIcon = fallbackIcon,
                                 isMedium = isMedium,
                                 isFavorite = isFavorite,
-                                onFavorite = onFavorite,
+                                onFavorite = onAddToLibrary,
                                 isSearchOpen = isSearchOpen,
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,

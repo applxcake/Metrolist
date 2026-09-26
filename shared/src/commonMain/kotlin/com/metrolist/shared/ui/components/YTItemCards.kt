@@ -196,7 +196,7 @@ fun SongListItem(
     leadingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
     showThumbnail: Boolean = false,
-    showAlbum: Boolean = true,
+    showAlbum: Boolean = false,
 ) {
     val effectiveSong = SongMetadataState.apply(song)
     val hasArtwork = song.thumbnail != null && (showThumbnail || leadingContent != null || index == null)
@@ -277,7 +277,7 @@ fun SongListItem(
                     artists = effectiveSong.artists,
                     onArtistClick = onArtistClick,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                     clickable = clickableMetadata,
                 )
 
@@ -288,7 +288,7 @@ fun SongListItem(
                         id = effectiveSong.album.id,
                         onClick = onAlbumClick,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                         enabled = clickableMetadata,
                     )
                 }

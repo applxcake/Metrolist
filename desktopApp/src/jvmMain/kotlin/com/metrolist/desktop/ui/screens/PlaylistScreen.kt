@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -298,16 +299,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         }
 
         if (isEditable) {
-            Button(
+            ExtendedFloatingActionButton(
                 onClick = { showAddSongDialog = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add_a_song)) },
+                text = { Text(stringResource(Res.string.add_a_song)) },
+                expanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                    contentDescription = null,
-                )
-                Text(stringResource(Res.string.add_a_song))
-            }
+            )
         }
     }
 

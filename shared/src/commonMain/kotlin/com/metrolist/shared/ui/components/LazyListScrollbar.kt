@@ -1,5 +1,7 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -7,10 +9,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -20,6 +27,12 @@ fun LazyListScrollbar(
     state: LazyListState,
     modifier: Modifier = Modifier,
 ) {
+    var isDragging by remember(state) { mutableStateOf(false) }
+    val alpha by animateFloatAsState(
+        targetValue = if (state.isScrollInProgress || isDragging) 1f else 0f,
+        animationSpec = tween(durationMillis = 150),
+        label = "Scrollbar visibility",
+    )
     val minThumbLength = with(LocalDensity.current) { 32.dp.toPx() }
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val thumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
@@ -29,17 +42,28 @@ fun LazyListScrollbar(
             modifier
                 .width(16.dp)
                 .fillMaxHeight()
-                .pointerInput(state) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        scrollbarMetrics(state, size.height.toFloat(), minThumbLength)?.let { metrics ->
-                            val scrollTrackLength = metrics.trackLength - metrics.thumbLength
-                            if (scrollTrackLength > 0f) {
-                                state.dispatchRawDelta(dragAmount.y * metrics.maxScroll / scrollTrackLength)
+                .graphicsLayer { this.alpha = alpha }
+                .then(
+                    if (alpha > 0f) {
+                        Modifier.pointerInput(state) {
+                            detectDragGestures(
+                                onDragStart = { isDragging = true },
+                                onDragEnd = { isDragging = false },
+                                onDragCancel = { isDragging = false },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                scrollbarMetrics(state, size.height.toFloat(), minThumbLength)?.let { metrics ->
+                                    val scrollTrackLength = metrics.trackLength - metrics.thumbLength
+                                    if (scrollTrackLength > 0f) {
+                                        state.dispatchRawDelta(dragAmount.y * metrics.maxScroll / scrollTrackLength)
+                                    }
+                                }
                             }
                         }
-                    }
-                },
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         scrollbarMetrics(state, size.height, minThumbLength)?.let { metrics ->
             val barWidth = 4.dp.toPx()
