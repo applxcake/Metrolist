@@ -773,4 +773,8 @@
     <string name="device_connect_pair_code_message">Skontrolujte, či sa tento kód zhoduje na %1$s, potom schváľťe na oboch zariadeni.</string>
     <string name="device_connect_pair_code_accessibility">Párovací kód: %1$s</string>
     <string name="device_connect_waiting_peer">Čaká sa na druhé zariadenie…</string>
+    <string name="android_auto_pinned_playlist_mode_desc">Vyberte, ako sa spúšťajú pripnuté zoznamy skladieb počas jazdy.</string>
+    <string name="hide_video_songs">Skryť videoverzie skladby</string>
+    <string name="hide_video_songs_desc">Skryť videoverzie skladieb vo vyhľadávaní a v zoznamoch skladieb</string>
+    <string name="hide_non_musical_videos_desc">Ponechajte si oficiálne hudobné videá, ale skryte ostatný videoobsah, ako sú vlogy a upútavky</string>
 </resources>
