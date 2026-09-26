@@ -2204,4 +2204,17 @@
     <string name="channel_switch_unavailable">Unavailable ang Channel switch</string>
     <string name="youtube_signin_unavailable">Unavailable ang YouTube sign-in</string>
     <string name="ready_to_start_login">Handa na magsimula ang pag-login.</string>
+    <string name="launching_external_login">Binubuksan ang external login window…</string>
+    <string name="login_helper_not_found">Error: Hindi nahanap ang helper. Hinanap sa resources at fallback paths.</string>
+    <string name="login_successful_syncing">Naka-login na! Nagsi-sync…</string>
+    <string name="login_window_closed_unfinished">Isinara ang login window bago matapos.</string>
+    <string name="login_window_closed_or_failed">Nagsara o nag-fail ang login window.</string>
+    <string name="login_helper_failed">Nag-fail ang helper: %1$s</string>
+    <string name="saved_as_paired_room">Na-save bilang paired room</string>
+    <string name="pair_this_room">I-pair ang room na ito</string>
+    <string name="suggested_by_user">· ni %1$s</string>
+    <string name="saved_room_with_code">Na-save ang room: %1$s</string>
+    <string name="auto_join_enabled_for_device">Naka-enable ang auto-join sa device na ito.</string>
+    <string name="auto_join_disabled_for_device">Naka-disable ang auto-join sa device na ito.</string>
+    <string name="paired_room_saved_autojoin_on">Naka-save ang room na ito para sa auto-join ng naka-pair na device.</string>
 </resources>
