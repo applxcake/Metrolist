@@ -134,6 +134,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
@@ -255,6 +256,8 @@ fun HomeScreen(
                 )
             },
             onItemLongClick = { selectedMenuItem = it },
+            onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
+            onLibraryClick = onNavigateToLibrary,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },

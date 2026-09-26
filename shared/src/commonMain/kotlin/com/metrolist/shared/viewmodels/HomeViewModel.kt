@@ -1301,23 +1301,8 @@ class HomeViewModel(
             .mapNotNull { section ->
                 val items = section.items.distinctBy(::canonicalHomeItemId)
                 if (items.isEmpty()) return@mapNotNull null
-                val artistItem =
-                    items.filterIsInstance<ArtistItem>().firstOrNull()
-                        ?: ArtistItem(
-                            id = "",
-                            title = section.title,
-                            thumbnail =
-                                items
-                                    .firstOrNull()
-                                    ?.let { item ->
-                                        when (item) {
-                                            is SongItem -> item.artists.firstOrNull()?.thumbnail
-                                            is AlbumItem -> item.artists.firstOrNull()?.thumbnail
-                                            else -> null
-                                        }
-                                    },
-                        )
-                SimilarRecommendation(artistItem, items)
+                val source = ArtistItem(section.headerBrowseId.orEmpty(), section.title, section.thumbnail)
+                SimilarRecommendation(source, items, section.browseId, section.params, section.subtitle)
             }
 
     @Serializable
@@ -1407,6 +1392,9 @@ class HomeViewModel(
     data class SimilarRecommendation(
         val artist: ArtistItem,
         val items: List<YTItem>,
+        val browseId: String? = null,
+        val params: String? = null,
+        val label: String? = null,
     )
 
     @Serializable

@@ -16,13 +16,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,13 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
@@ -45,7 +47,6 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 enum class HomeShelfStyle {
     CAROUSEL,
@@ -57,16 +58,28 @@ enum class HomeShelfStyle {
     SIMILAR_TO,
 }
 
+enum class HomeShelfHeaderAction {
+    NONE,
+    BROWSE,
+    LIBRARY,
+    SHUFFLE,
+}
+
 data class HomeShelf(
     val key: String,
     val title: String,
     val items: List<YTItem>,
     val style: HomeShelfStyle,
+    val headerAction: HomeShelfHeaderAction = HomeShelfHeaderAction.NONE,
     val rows: Int? = null,
     val browseId: String? = null,
     val params: String? = null,
     val speedDialPinnedIds: List<String>? = null,
     val speedDialSurprisePinned: Boolean? = null,
+    val label: String? = null,
+    val headerTitle: String? = null,
+    val thumbnail: String? = null,
+    val headerArtistId: String? = null,
 )
 
 data class HomeContentText(
@@ -96,6 +109,8 @@ fun HomeContent(
     text: HomeContentText,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
+    onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
+    onLibraryClick: (() -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)? = onItemLongClick,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
@@ -130,8 +145,11 @@ fun HomeContent(
 
             renderHomeShelves(
                 shelves = effectiveShelves,
+                shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
+                onShuffleSongs = onShuffleSongs,
+                onLibraryClick = onLibraryClick,
                 onSpeedDialItemLongClick = onSpeedDialItemLongClick,
                 onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
@@ -168,8 +186,11 @@ fun HomeContent(
 
 fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
+    shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
+    onShuffleSongs: ((List<SongItem>) -> Unit)?,
+    onLibraryClick: (() -> Unit)?,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -191,8 +212,11 @@ fun LazyListScope.renderHomeShelves(
                 if (!shelfContent(shelf)) {
                     DefaultHomeShelf(
                         shelf = shelf,
+                        shuffleLabel = shuffleLabel,
                         onItemClick = onItemClick,
                         onItemLongClick = onItemLongClick,
+                        onShuffleSongs = onShuffleSongs,
+                        onLibraryClick = onLibraryClick,
                         onSpeedDialItemLongClick = onSpeedDialItemLongClick,
                         onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                         onArtistClick = onArtistClick,
@@ -213,8 +237,11 @@ fun LazyListScope.renderHomeShelves(
 @Composable
 private fun DefaultHomeShelf(
     shelf: HomeShelf,
+    shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
+    onShuffleSongs: ((List<SongItem>) -> Unit)?,
+    onLibraryClick: (() -> Unit)?,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -227,12 +254,42 @@ private fun DefaultHomeShelf(
     isWide: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth()) {
+        val songs = shelf.items.filterIsInstance<SongItem>().filter(isItemEnabled)
         SectionTitle(
-            title = shelf.title,
+            title = shelf.headerTitle ?: shelf.title,
+            label = shelf.label,
+            thumbnailUrl = shelf.thumbnail,
+            isArtistEndpoint = shelf.headerArtistId != null,
+            artworkSeed = shelf.headerArtistId.orEmpty(),
             modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+            onClick =
+                if (shelf.items.size > 3) {
+                    when (shelf.headerAction) {
+                        HomeShelfHeaderAction.BROWSE -> {
+                            shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->
+                                { onItemClick(BrowseItem(id, shelf.title, params = shelf.params)) }
+                            }
+                        }
+
+                        HomeShelfHeaderAction.LIBRARY -> {
+                            onLibraryClick
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
+                } else {
+                    null
+                },
+            shuffleLabel = shuffleLabel,
+            onShuffleClick =
+                onShuffleSongs?.takeIf { shelf.headerAction == HomeShelfHeaderAction.SHUFFLE && songs.isNotEmpty() }?.let { shuffle ->
+                    { shuffle(songs.shuffled()) }
+                },
             isWide = isWide,
         )
-        Spacer(Modifier.height(if (isWide) 14.dp else 8.dp))
+        Spacer(Modifier.height(10.dp))
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
@@ -303,33 +360,13 @@ private fun HomeCarouselShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val rowState = rememberLazyListState()
-    val itemWidth = if (isWide) 240.dp else 150.dp
-    val imageSize = if (isWide) 230.dp else 140.dp
+    val imageSize = if (isWide) 180.dp else 115.dp
+    val itemWidth = imageSize
+    val itemHeight =
+        imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
 
-    LazyRow(
-        state = rowState,
-        modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
-        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
-    ) {
-        itemsIndexed(
-            items = shelf.items,
-            key = { index, item -> item.homeKey(shelf.key, index) },
-            contentType = { _, item -> item::class },
-        ) { _, item ->
-            CarouselItem(
-                item,
-                itemWidth,
-                imageSize,
-                isWide,
-                isItemEnabled,
-                onItemClick,
-                onItemLongClick,
-                onArtistClick,
-                onAlbumClick,
-            )
-        }
+    HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else 5.dp, isWide = isWide) { _, item ->
+        CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
     }
 }
 
@@ -345,10 +382,7 @@ private fun CarouselItem(
     onArtistClick: ((String) -> Unit)?,
     onAlbumClick: ((String) -> Unit)?,
 ) {
-    val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
-    val actualWidth = if (isWide && aspectRatio != 1f) 410.dp else itemWidth
-
-    Box(Modifier.width(actualWidth)) {
+    Box(Modifier.width(itemWidth).clipToBounds()) {
         val enabled = isItemEnabled(item)
         YTGridItem(
             item = item,
@@ -358,6 +392,9 @@ private fun CarouselItem(
             onAlbumClick = onAlbumClick.takeIf { enabled },
             enabled = enabled,
             imageSize = imageSize,
+            contentPadding = 0.dp,
+            squareArtwork = true,
+            largeText = isWide,
             clickableMetadata = isWide,
         )
     }
@@ -373,34 +410,33 @@ private fun HomeGridShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val gridState = rememberLazyGridState()
     val rows = shelf.rows ?: 2
-    val useWideSizing = isWide && shelf.key != "keep_listening"
-    val itemWidth = if (useWideSizing) 460.dp else 300.dp
-    val gridHeight =
-        when {
-            useWideSizing && rows == 1 -> 120.dp
-            useWideSizing && rows == 2 -> 240.dp
-            useWideSizing -> 360.dp
-            rows == 1 -> 80.dp
-            rows == 2 -> 160.dp
-            else -> 240.dp
+    val useCards = rows == 2
+    val imageSize = if (isWide) 180.dp else 135.dp
+    val rowHeight =
+        if (useCards) {
+            imageSize + 4.dp +
+                with(LocalDensity.current) {
+                    if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp)
+                }
+        } else {
+            maxOf(48.dp, with(LocalDensity.current) { 36.sp.toDp() })
         }
-
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(rows),
-        state = gridState,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(gridHeight)
-                .carouselScroll(gridState),
-        contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (useWideSizing) 10.dp else 12.dp),
-    ) {
-        gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
-            GridShelfItem(item, itemWidth, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val itemWidth =
+            if (useCards) {
+                imageSize
+            } else if (isWide) {
+                420.dp
+            } else {
+                (maxWidth - 66.dp).coerceIn(240.dp, 346.dp)
+            }
+        HomeGallery(shelf, rows, itemWidth, rowHeight, if (useCards) 10.dp else 18.dp, isWide = isWide) { _, item ->
+            if (useCards) {
+                CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+            } else {
+                GridShelfItem(item, itemWidth, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+            }
         }
     }
 }
@@ -416,12 +452,14 @@ private fun GridShelfItem(
     onArtistClick: ((String) -> Unit)?,
     onAlbumClick: ((String) -> Unit)?,
 ) {
-    Box(Modifier.width(itemWidth)) {
+    Box(Modifier.width(itemWidth).clipToBounds()) {
         val enabled = isItemEnabled(item)
         YTListItem(
             item = item,
             onClick = { onItemClick(item) },
             onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+            onShowMenu = onItemLongClick?.let { handler -> { handler(item) } },
+            contentPadding = PaddingValues(0.dp),
             onArtistClick = onArtistClick.takeIf { enabled },
             onAlbumClick = onAlbumClick.takeIf { enabled },
             enabled = enabled,
@@ -471,24 +509,47 @@ private fun HomeMoodsShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val gridState = rememberLazyGridState()
-    val cardWidth = if (isWide) 300.dp else 180.dp
-    val verticalSpacing = if (isWide) 10.dp else 8.dp
+    val cardWidth = if (isWide) 240.dp else 185.dp
+    HomeGallery(shelf, 4, cardWidth, 52.dp, 5.dp, rowSpacing = 5.dp, isWide = isWide) { index, item ->
+        MoodsItem(item, index, shelf.items.size, cardWidth, isItemEnabled, onItemClick)
+    }
+}
 
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(3),
-        state = gridState,
+@Composable
+private fun HomeGallery(
+    shelf: HomeShelf,
+    rows: Int,
+    itemWidth: Dp,
+    rowHeight: Dp,
+    pageSpacing: Dp,
+    rowSpacing: Dp = 8.dp,
+    isWide: Boolean,
+    content: @Composable (Int, YTItem) -> Unit,
+) {
+    val state = rememberPagerState { (shelf.items.size + rows - 1) / rows }
+    val flingBehavior = PagerDefaults.flingBehavior(state)
+    HorizontalPager(
+        state = state,
+        pageSize = PageSize.Fixed(itemWidth),
+        pageSpacing = pageSpacing,
+        flingBehavior = flingBehavior,
+        key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) },
+        verticalAlignment = Alignment.Top,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(52.dp * 3 + verticalSpacing * 2)
-                .carouselScroll(gridState),
-        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 8.dp),
-        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-    ) {
-        gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
-            MoodsItem(item, cardWidth, isItemEnabled, onItemClick)
+                .padding(horizontal = if (isWide) 24.dp else 16.dp)
+                .height(rowHeight * rows + rowSpacing * (rows - 1))
+                .clipToBounds()
+                .carouselScroll(state, flingBehavior),
+    ) { page ->
+        Column(Modifier.width(itemWidth), verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
+            repeat(rows) { row ->
+                val index = page * rows + row
+                shelf.items.getOrNull(index)?.let { item ->
+                    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) { content(index, item) }
+                }
+            }
         }
     }
 }
@@ -496,6 +557,8 @@ private fun HomeMoodsShelf(
 @Composable
 private fun MoodsItem(
     item: YTItem,
+    index: Int,
+    count: Int,
     cardWidth: Dp,
     isItemEnabled: (YTItem) -> Boolean,
     onItemClick: (YTItem) -> Unit,
@@ -503,7 +566,13 @@ private fun MoodsItem(
     GenreCard(
         title = item.title,
         onClick = { if (isItemEnabled(item)) onItemClick(item) },
-        shape = RoundedCornerShape(8.dp),
+        shape =
+            RoundedCornerShape(
+                topStart = if (index == 0) 12.dp else 5.dp,
+                topEnd = if (index == (count - 1) / 4 * 4) 12.dp else 5.dp,
+                bottomStart = if (index == minOf(3, count - 1)) 12.dp else 5.dp,
+                bottomEnd = if (index == count - 1) 12.dp else 5.dp,
+            ),
         modifier = Modifier.width(cardWidth),
     )
 }

@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
@@ -12,6 +13,8 @@ import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
+import com.metrolist.shared.ui.screens.HomeShelfHeaderAction
+import com.metrolist.shared.ui.screens.HomeShelfStyle
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
@@ -198,7 +201,112 @@ class HomeSectionCategorizationTest {
         val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
 
         assertEquals(listOf("keep_listening", "moods"), shelves.map { it.key })
+        assertEquals(2, shelves.first().rows)
         assertEquals("chill", (shelves.last().items.single() as BrowseItem).params)
+    }
+
+    @Test
+    fun keepListeningRetainsArtistsAndAlbumsInTheSameShelf() {
+        val source =
+            HomeSection(
+                "API listen again",
+                listOf(song("recent"), ArtistItem("UCartist", "Artist", null), album("album")),
+                browseId = "FEmusic_listen_again",
+            )
+        val state =
+            HomeUiState(
+                keepListening = listOf(song("recent")),
+                sections = uncategorizedHomeSections(listOf(source)),
+            )
+        val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
+        assertEquals(1, shelves.size)
+        assertEquals(listOf("recent", "UCartist", "album"), shelves.single().items.map { it.id })
+        assertEquals(2, shelves.single().rows)
+    }
+
+    @Test
+    fun homeShelfActionsAreLimitedToBrowseLibraryAndShuffleSections() {
+        val state =
+            HomeUiState(
+                speedDialItems = (1..4).map { song("dial-$it") },
+                keepListening = (1..4).map { song("listen-$it") },
+                quickPicks = (1..4).map { song("quick-$it") },
+                forgottenFavorites = (1..4).map { song("forgotten-$it") },
+                newReleases = (1..4).map { album("release-$it") },
+                trending = (1..4).map { song("chart-$it") },
+                communityPlaylist = (1..4).map { playlist("community-$it") },
+                recapPlaylists = (1..4).map { playlist("recap-$it") },
+                podcasts = (1..4).map { podcast("podcast-$it") },
+                similarRecommendations =
+                    listOf(
+                        HomeViewModel.SimilarRecommendation(
+                            ArtistItem("UCartist", "Artist", "artist.jpg"),
+                            (1..4).map { song("similar-$it") },
+                            browseId = "FEmusic_similar_artist",
+                            params = "artist-recommendations",
+                        ),
+                    ),
+                moodsAndGenres = (1..4).map { HomeViewModel.Genre("Mood $it", "mood-$it") },
+                sections =
+                    listOf(
+                        HomeSection("Your YouTube library", (1..4).map { playlist("library-$it") }, browseId = "FEmusic_library"),
+                        HomeSection("Pop tube of the moment", (1..4).map { song("moment-$it") }, browseId = "browse_pop"),
+                        HomeSection("Other videos", (1..4).map { song("other-$it") }, browseId = "browse_other"),
+                    ),
+            )
+
+        val actions = HomeShelfBuilder.build(state, dummyText(), 400.dp).associate { it.title to it.headerAction }
+
+        assertEquals(HomeShelfHeaderAction.NONE, actions["Speed dial"])
+        assertEquals(HomeShelfHeaderAction.NONE, actions["Charts"])
+        assertEquals(HomeShelfHeaderAction.NONE, actions["Recap playlists"])
+        assertEquals(HomeShelfHeaderAction.NONE, actions["Other videos"])
+        assertEquals(HomeShelfHeaderAction.SHUFFLE, actions["Quick picks"])
+        assertEquals(HomeShelfHeaderAction.SHUFFLE, actions["Forgotten favorites"])
+        assertEquals(HomeShelfHeaderAction.LIBRARY, actions["Your YouTube library"])
+        val similar = HomeShelfBuilder.build(state, dummyText(), 400.dp).first { it.title == "Similar to Artist" }
+        assertEquals("FEmusic_similar_artist", similar.browseId)
+        assertEquals("artist-recommendations", similar.params)
+        assertEquals("Artist", similar.headerTitle)
+        assertEquals("Similar to", similar.label)
+        assertEquals("artist.jpg", similar.thumbnail)
+        assertEquals("UCartist", similar.headerArtistId)
+        listOf(
+            "Listen again",
+            "New releases",
+            "Podcasts for you",
+            "Moods & genres",
+            "Similar to Artist",
+            "Community playlists",
+            "Pop tube of the moment",
+        ).forEach { assertEquals(HomeShelfHeaderAction.BROWSE, actions[it], it) }
+    }
+
+    @Test
+    fun genericShelvesKeepTheirActions() {
+        val sections =
+            listOf(
+                HomeSection("Quick picks", (1..4).map { song("quick-$it") }, browseId = "other_quick_picks"),
+                HomeSection("Forgotten favorites", (1..4).map { song("forgotten-$it") }, browseId = "other_favorites"),
+                HomeSection("Listen again", (1..4).map { song("listen-$it") }, browseId = "other_listen"),
+                HomeSection("New releases", (1..4).map { album("release-$it") }, browseId = "other_releases"),
+                HomeSection("Other videos", (1..4).map { song("video-$it") }, browseId = "other_videos"),
+            )
+
+        val shelves = HomeShelfBuilder.build(HomeUiState(sections = sections), dummyText(), 400.dp)
+        val actions = shelves.map { it.headerAction }
+        assertTrue(shelves.take(2).all { it.style == HomeShelfStyle.SONG_GRID && it.rows == 4 })
+
+        assertEquals(
+            listOf(
+                HomeShelfHeaderAction.SHUFFLE,
+                HomeShelfHeaderAction.SHUFFLE,
+                HomeShelfHeaderAction.BROWSE,
+                HomeShelfHeaderAction.BROWSE,
+                HomeShelfHeaderAction.NONE,
+            ),
+            actions,
+        )
     }
 
     @Test

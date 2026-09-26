@@ -1241,6 +1241,10 @@ fun MobileApp(
                                                 text = text,
                                                 onItemClick = ::openItem,
                                                 onItemLongClick = { menuItem = it to null },
+                                                onShuffleSongs = { songs ->
+                                                    songs.firstOrNull()?.let { playbackController.play(it, songs) }
+                                                },
+                                                onLibraryClick = { selectTab(MobileRoute.Library) },
                                                 onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                                 onAlbumClick = { open(MobileRoute.Album(it, "")) },
                                                 isItemEnabled = isHomeItemEnabled,

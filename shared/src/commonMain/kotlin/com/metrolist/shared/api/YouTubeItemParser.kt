@@ -584,7 +584,10 @@ internal object YouTubeItemParser {
             .string("text")
             ?.substringAfterLast(" • ")
             ?.trim()
-            ?.takeIf { text -> text.firstOrNull()?.isDigit() == true && text.any(Char::isWhitespace) && text.any(Char::isLetter) }
+            ?.takeIf { text ->
+                text.firstOrNull()?.isDigit() == true && text.any(Char::isWhitespace) && text.any(Char::isLetter) &&
+                    !text.contains(Regex("(?i)\\b(?:views|plays|listeners|audience)\\b"))
+            }
     }
 
     private fun JsonArray?.extractYear(): String? =

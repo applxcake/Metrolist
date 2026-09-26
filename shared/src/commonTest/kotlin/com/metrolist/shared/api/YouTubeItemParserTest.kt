@@ -98,6 +98,31 @@ class YouTubeItemParserTest {
     }
 
     @Test
+    fun doesNotTreatCommunityPlaylistViewsAsTrackCount() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "title": {"runs": [{"text": "Community playlist"}]},
+                  "subtitle": {"runs": [
+                    {"text": "Owner", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_owner"}}},
+                    {"text": " • "},
+                    {"text": "58K views"}
+                  ]},
+                  "navigationEndpoint": {"browseEndpoint": {
+                    "browseId": "VLPLcommunity",
+                    "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }}
+                  }}
+                }
+                """,
+            )
+
+        assertNull(assertIs<PlaylistItem>(YouTubeItemParser.parseItem(renderer)).songCount)
+    }
+
+    @Test
     fun treatsFirstAmbiguousSongLinkAsArtistAndSecondAsAlbum() {
         val renderer =
             renderer(

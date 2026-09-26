@@ -8,6 +8,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.isLibrarySection
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
@@ -51,8 +52,10 @@ object HomeShelfBuilder {
 
             // Keep Listening / Listen Again
             val uniqueKeepListening =
-                state.keepListening
-                    .distinctBy(::canonicalHomeItemId)
+                (
+                    state.keepListening +
+                        state.sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items }
+                ).distinctBy(::canonicalHomeItemId)
                     .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
             if (uniqueKeepListening.isNotEmpty() && seenShelfTitles.add(text.keepListening.trim().lowercase())) {
                 add(
@@ -61,7 +64,8 @@ object HomeShelfBuilder {
                         title = text.keepListening,
                         items = uniqueKeepListening,
                         style = HomeShelfStyle.SONG_GRID,
-                        rows = 4,
+                        headerAction = HomeShelfHeaderAction.BROWSE,
+                        rows = 2,
                         browseId = "FEmusic_listen_again",
                     ),
                 )
@@ -79,6 +83,7 @@ object HomeShelfBuilder {
                         title = text.quickPicks,
                         items = uniqueQuickPicks,
                         style = HomeShelfStyle.SONG_GRID,
+                        headerAction = HomeShelfHeaderAction.SHUFFLE,
                         rows = 4,
                         browseId = "FEmusic_quickpicks",
                     ),
@@ -97,6 +102,7 @@ object HomeShelfBuilder {
                         title = text.forgottenFavorites,
                         items = uniqueForgottenFavorites,
                         style = HomeShelfStyle.SONG_GRID,
+                        headerAction = HomeShelfHeaderAction.SHUFFLE,
                         rows = 4,
                         browseId = "FEmusic_forgotten_favorites",
                     ),
@@ -115,6 +121,7 @@ object HomeShelfBuilder {
                         title = text.newReleases,
                         items = uniqueNewReleases,
                         style = HomeShelfStyle.CAROUSEL,
+                        headerAction = HomeShelfHeaderAction.BROWSE,
                         browseId = "FEmusic_new_releases",
                     ),
                 )
@@ -168,7 +175,13 @@ object HomeShelfBuilder {
                             title = title,
                             items = uniqueSimilar,
                             style = HomeShelfStyle.SIMILAR_TO,
-                            browseId = recommendation.artist.id,
+                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            browseId = recommendation.browseId ?: recommendation.artist.id.takeIf(String::isNotBlank),
+                            params = recommendation.params,
+                            label = recommendation.label ?: text.similarTo,
+                            headerTitle = recommendation.artist.title,
+                            thumbnail = recommendation.artist.thumbnail,
+                            headerArtistId = recommendation.artist.id.takeIf { it.startsWith("UC") },
                         ),
                     )
                 }
@@ -186,6 +199,7 @@ object HomeShelfBuilder {
                         title = text.editorialPlaylists,
                         items = uniqueCommunity,
                         style = HomeShelfStyle.CAROUSEL,
+                        headerAction = HomeShelfHeaderAction.BROWSE,
                         browseId = "FEmusic_community",
                     ),
                 )
@@ -220,6 +234,7 @@ object HomeShelfBuilder {
                         title = text.podcastsForYou,
                         items = uniquePodcasts,
                         style = HomeShelfStyle.SONG_GRID,
+                        headerAction = HomeShelfHeaderAction.BROWSE,
                         rows = 2,
                         browseId = "FEmusic_immersive",
                     ),
@@ -236,15 +251,63 @@ object HomeShelfBuilder {
                                 .distinctBy(::canonicalHomeItemId)
                                 .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
                         if (uniqueItems.isNotEmpty()) {
+                            val isShuffleShelf =
+                                section.title.equals(text.quickPicks, true) || section.title.equals(text.forgottenFavorites, true)
+                            val isSimilar =
+                                section.browseId?.startsWith("FEmusic_similar") == true ||
+                                    section.title.startsWith("${text.similarTo} ", true)
                             add(
                                 HomeShelf(
                                     key = "section_${section.browseId ?: section.title}_$index",
                                     title = section.title,
                                     items = uniqueItems,
-                                    style = if (section.isListStyle) HomeShelfStyle.SONG_LIST else HomeShelfStyle.CAROUSEL,
+                                    style =
+                                        when {
+                                            isShuffleShelf || section.isMultiRow -> HomeShelfStyle.SONG_GRID
+                                            isSimilar -> HomeShelfStyle.SIMILAR_TO
+                                            section.isListStyle -> HomeShelfStyle.SONG_LIST
+                                            else -> HomeShelfStyle.CAROUSEL
+                                        },
+                                    headerAction =
+                                        when {
+                                            section.isLibrarySection(userPlaylistIds) -> HomeShelfHeaderAction.LIBRARY
+
+                                            section.title.equals(text.quickPicks, ignoreCase = true) ||
+                                                section.title.equals(
+                                                    text.forgottenFavorites,
+                                                    ignoreCase = true,
+                                                ) -> HomeShelfHeaderAction.SHUFFLE
+
+                                            listOf(
+                                                text.keepListening,
+                                                text.newReleases,
+                                                text.podcastsForYou,
+                                                text.moodsAndGenres,
+                                                text.editorialPlaylists,
+                                            ).any { section.title.equals(it, ignoreCase = true) } ||
+                                                section.title.startsWith("${text.similarTo} ", ignoreCase = true) ||
+                                                // ponytail: Match the moment shelf by title until a complete home response provides a stable browse ID.
+                                                section.title.endsWith(
+                                                    " tube of the moment",
+                                                    ignoreCase = true,
+                                                ) -> HomeShelfHeaderAction.BROWSE
+
+                                            else -> HomeShelfHeaderAction.NONE
+                                        },
                                     browseId = section.browseId,
                                     params = section.params,
-                                    rows = if (section.isMultiRow) 2 else 1,
+                                    rows =
+                                        if (isShuffleShelf) {
+                                            4
+                                        } else if (section.isMultiRow) {
+                                            2
+                                        } else {
+                                            1
+                                        },
+                                    label = if (isSimilar) section.subtitle ?: text.similarTo else null,
+                                    headerTitle = if (isSimilar) section.title.removePrefix("${text.similarTo} ") else null,
+                                    thumbnail = if (isSimilar) section.thumbnail else null,
+                                    headerArtistId = section.headerBrowseId?.takeIf { it.startsWith("UC") },
                                 ),
                             )
                         }
@@ -272,6 +335,7 @@ object HomeShelfBuilder {
                                 title = text.moodsAndGenres,
                                 items = moodItems,
                                 style = HomeShelfStyle.MOOD_AND_GENRES,
+                                headerAction = HomeShelfHeaderAction.BROWSE,
                                 browseId = "FEmusic_moods_and_genres",
                             ),
                         )

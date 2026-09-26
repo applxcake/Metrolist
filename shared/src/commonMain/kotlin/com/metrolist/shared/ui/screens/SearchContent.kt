@@ -99,6 +99,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -108,6 +109,7 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.monthlyAudienceText
+import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
 import com.metrolist.shared.viewmodels.searchPresentation
@@ -593,11 +595,10 @@ private fun RecentSearchItemCard(
         )
         val subtitle = searchItemSubtitle(item, text)
         if (subtitle.isNotEmpty()) {
-            Text(
+            FittingText(
                 text = subtitle,
+                compactText = if (item is SongItem) subtitle.withoutPlaybackCountLabel() else subtitle,
                 style = if (isWide) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -783,7 +784,7 @@ private fun SearchRecommendationRow(
 ) {
     val artworkShape =
         when (item) {
-            is ArtistItem -> artistArtworkShape(index, item.title)
+            is ArtistItem -> artistArtworkShape(item.id)
             is PodcastItem -> RoundedCornerShape(100.dp)
             else -> ComponentShapes.ThumbnailShape
         }
@@ -833,12 +834,12 @@ private fun SearchRecommendationRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = quickSearchItemSubtitle(item, text),
+                val subtitle = quickSearchItemSubtitle(item, text)
+                FittingText(
+                    text = subtitle,
+                    compactText = if (item is SongItem) subtitle.withoutPlaybackCountLabel() else subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1413,12 +1414,11 @@ private fun TopResultCard(
                                                     mainItem.playCountText,
                                                 ).joinToString(" • ")
                                             if (suffix.isNotEmpty()) {
-                                                Text(
+                                                FittingText(
                                                     text = " • $suffix",
+                                                    compactText = " • ${suffix.withoutPlaybackCountLabel()}",
                                                     style = subtitleStyle,
                                                     color = subtitleColor,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
                                         } else {
@@ -1651,11 +1651,10 @@ private fun TopResultItem(
                         ).joinToString(" • ")
 
                     if (metadata.isNotEmpty()) {
-                        Text(
+                        FittingText(
                             text = " • $metadata",
+                            compactText = " • ${metadata.withoutPlaybackCountLabel()}",
                             style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

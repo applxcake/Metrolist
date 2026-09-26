@@ -101,6 +101,7 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -108,6 +109,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import org.jetbrains.compose.resources.stringResource
 
 /** Square list/card thumbnail size, or 16:9 for video songs. */
@@ -248,7 +250,7 @@ fun YTGridItem(
     onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else imageShape
+    val shape = if (item is ArtistItem) artistArtworkShape(item.id) else imageShape
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
@@ -600,7 +602,7 @@ fun YTListItem(
     onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = if (item is ArtistItem) artistArtworkShape(item.id.hashCode(), item.id) else RoundedCornerShape(ThumbnailCornerRadius)
+    val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(ThumbnailCornerRadius)
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
@@ -977,11 +979,11 @@ fun ArtistSongListItem(
             // 3. Plays
             Box(modifier = Modifier.weight(0.4f).padding(horizontal = 8.dp)) {
                 song.playCountText?.let {
-                    Text(
+                    FittingText(
                         text = it,
+                        compactText = it.withoutPlaybackCountLabel(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
                     )
                 }
             }

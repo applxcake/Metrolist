@@ -161,7 +161,7 @@ fun SectionTitle(
                         .size(28.dp)
                         .clip(
                             if (isArtistEndpoint) {
-                                artistArtworkShape(0, thumbnailUrl)
+                                artistArtworkShape(thumbnailUrl)
                             } else {
                                 RoundedCornerShape(
                                     ThumbnailCornerRadius,
@@ -381,7 +381,7 @@ fun YtGridItem(
     val shape =
         imageShape
             ?: when (item) {
-                is ArtistItem -> artistArtworkShape(item.id.hashCode(), item.id)
+                is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(ThumbnailCornerRadius)
             }

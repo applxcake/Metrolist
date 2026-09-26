@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,6 +74,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.delay
@@ -107,17 +112,20 @@ fun SpeedDialGrid(
 
     if (isLandscape) {
         val rows = 3
+        val flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start)
         val gridHeight = landscapeMaxItemSize * rows + itemGap * (rows - 1)
 
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
             state = gridState,
+            flingBehavior = flingBehavior,
             modifier =
                 modifier
                     .fillMaxWidth()
                     .height(gridHeight)
+                    .clipToBounds()
                     .focusGroup()
-                    .carouselScroll(gridState),
+                    .carouselScroll(gridState, flingBehavior),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(itemGap),
             verticalArrangement = Arrangement.spacedBy(itemGap),
@@ -152,11 +160,13 @@ fun SpeedDialGrid(
         }
     } else {
         val pagerState = rememberPagerState(pageCount = { (contentCount + 8) / 9 })
+        val flingBehavior = PagerDefaults.flingBehavior(pagerState)
         Column(modifier = modifier) {
             HorizontalPager(
                 state = pagerState,
                 pageSpacing = 16.dp,
-                modifier = Modifier.focusGroup(),
+                flingBehavior = flingBehavior,
+                modifier = Modifier.clipToBounds().focusGroup().carouselScroll(pagerState, flingBehavior),
             ) { page ->
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val itemSize = ((maxWidth - itemGap * 2) / 3).coerceAtLeast(0.dp)
@@ -272,7 +282,12 @@ fun SpeedDialGridItem(
     enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(12.dp)
-    val artworkShape = if (item is ArtistItem || item is PodcastItem) CircleShape else shape
+    val artworkShape =
+        when (item) {
+            is ArtistItem -> artistArtworkShape(item.id)
+            is PodcastItem -> CircleShape
+            else -> shape
+        }
     val profileContentDescription =
         when (item) {
             is ArtistItem -> Res.string.view_artist
@@ -332,8 +347,8 @@ fun SpeedDialGridItem(
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -350,7 +365,7 @@ fun SpeedDialGridItem(
         }
 
         if (isPinned) {
-            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+            SpeedDialPinBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
     }
 }
@@ -416,7 +431,7 @@ fun Dice(
         contentAlignment = Alignment.Center,
     ) {
         if (isPinned) {
-            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+            SpeedDialPinBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         AnimatedContent(
             targetState = showRollLoading,

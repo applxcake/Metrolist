@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.utils
 
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,10 +22,13 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 @Composable
-fun Modifier.carouselScroll(state: ScrollableState): Modifier {
+fun Modifier.carouselScroll(
+    state: ScrollableState,
+    flingBehavior: FlingBehavior? = null,
+): Modifier {
     val layoutDirection = LocalLayoutDirection.current
 
-    return pointerInput(state, layoutDirection) {
+    return pointerInput(state, layoutDirection, flingBehavior) {
         coroutineScope {
             val pointerScope: CoroutineScope = this
             awaitEachGesture {
@@ -34,7 +38,14 @@ fun Modifier.carouselScroll(state: ScrollableState): Modifier {
                 val deltas = Channel<Float>(Channel.UNLIMITED)
                 pointerScope.launch {
                     state.scroll(MutatePriority.UserInput) {
-                        for (delta in deltas) scrollBy(if (layoutDirection == LayoutDirection.Rtl) delta else -delta)
+                        var dragged = false
+                        for (delta in deltas) {
+                            dragged = true
+                            scrollBy(if (layoutDirection == LayoutDirection.Rtl) delta else -delta)
+                        }
+                        if (dragged && flingBehavior != null) {
+                            with(flingBehavior) { performFling(0f) }
+                        }
                     }
                 }
                 try {

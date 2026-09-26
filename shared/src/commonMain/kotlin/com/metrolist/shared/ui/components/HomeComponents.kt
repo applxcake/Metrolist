@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,11 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 
 @Composable
 fun GenreCard(
@@ -50,9 +51,9 @@ fun GenreCard(
         ) {
             Text(
                 text = title,
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 13.dp),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -67,6 +68,7 @@ fun SectionTitle(
     label: String? = null,
     thumbnailUrl: String? = null,
     isArtistEndpoint: Boolean = false,
+    artworkSeed: String = thumbnailUrl.orEmpty(),
     seeAllLabel: String? = null,
     showSeeAllLabel: Boolean = true,
     shuffleLabel: String? = null,
@@ -77,7 +79,7 @@ fun SectionTitle(
     isWide: Boolean = false,
 ) {
     val titleStyle = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
-    val rowHeight = if (isWide) 56.dp else 48.dp
+    val rowHeight = if (isWide || label != null) 60.dp else 50.dp
 
     Row(
         modifier =
@@ -99,27 +101,31 @@ fun SectionTitle(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(if (isWide) 40.dp else 28.dp)
+                        .size(48.dp)
                         .clip(
-                            if (isArtistEndpoint) CircleShape else RoundedCornerShape(4.dp),
+                            if (isArtistEndpoint) artistArtworkShape(artworkSeed) else RoundedCornerShape(4.dp),
                         ),
+                contentScale = ContentScale.Crop,
             )
-            Spacer(modifier = Modifier.width(if (isWide) 12.dp else 8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
         }
 
         Column(modifier = Modifier.weight(1f)) {
             if (label != null) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
 
             Text(
                 text = title,
                 style = titleStyle,
-                fontWeight = if (isWide) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.primary,
@@ -132,7 +138,7 @@ fun SectionTitle(
                     Text(
                         text = seeAllLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -172,8 +178,8 @@ private fun SectionActionButton(
     isWide: Boolean = false,
 ) {
     val boxSize = if (isWide) 56.dp else 48.dp
-    val surfaceSize = if (isWide) Modifier.size(40.dp, 30.dp) else Modifier.size(34.dp, 26.dp)
-    val iconSize = if (isWide) 22.dp else 18.dp
+    val surfaceSize = Modifier.size(40.dp, 32.dp)
+    val iconSize = 20.dp
 
     Box(
         modifier = Modifier.size(boxSize),

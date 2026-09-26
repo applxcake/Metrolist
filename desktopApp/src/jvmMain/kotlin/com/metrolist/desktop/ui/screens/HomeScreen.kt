@@ -96,7 +96,14 @@ fun HomeScreen() {
             uiState = uiState,
             text = homeContentText(),
             onItemClick = ::openHomeItem,
-            onItemLongClick = null,
+            onItemLongClick = { item ->
+                if (item !is BrowseItem) {
+                    selectedMenuItem = item
+                    showSurpriseMenu = false
+                    contextMenu.open()
+                }
+            },
+            onShuffleSongs = { songs -> songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
             onSpeedDialItemLongClick = null,
             onSpeedDialItemSecondaryClick = { item ->
                 if (item !is BrowseItem) {

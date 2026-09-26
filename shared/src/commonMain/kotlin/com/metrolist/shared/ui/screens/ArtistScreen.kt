@@ -124,6 +124,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
+import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.SectionTitle
@@ -136,6 +137,7 @@ import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import com.metrolist.shared.utils.monthlyAudienceText
+import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -1050,12 +1052,12 @@ private fun ArtistSongListItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        FittingText(
             text = song.playCountText.orEmpty(),
+            compactText = song.playCountText?.withoutPlaybackCountLabel().orEmpty(),
             modifier = Modifier.weight(0.4f).padding(horizontal = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
         )
         Text(
             text = song.album?.name.orEmpty(),

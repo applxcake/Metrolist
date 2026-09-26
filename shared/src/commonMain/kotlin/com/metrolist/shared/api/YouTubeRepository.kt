@@ -1195,7 +1195,7 @@ class YouTubeRepository(
             }
     }
 
-    private fun processShelfToSections(
+    internal fun processShelfToSections(
         shelfObj: JsonObject,
         sections: MutableList<HomeSection>,
         isPersonal: Boolean = false,
@@ -1217,6 +1217,7 @@ class YouTubeRepository(
                 ?: shelfObj["musicCategoryListRenderer"]?.jsonObject
 
         if (shelf != null) {
+            val header = shelf["header"]?.jsonObject?.get("musicCarouselShelfBasicHeaderRenderer")?.jsonObject
             val title =
                 shelf["title"]?.jsonObject.runText()
                     ?: shelf["header"]
@@ -1285,6 +1286,18 @@ class YouTubeRepository(
                         continuation = shelfContinuation,
                         hasTitle = title != null,
                         isPersonal = isPersonal && isListStyle,
+                        thumbnail = header?.thumbnailUrl(),
+                        headerBrowseId =
+                            header
+                                ?.get("title")
+                                ?.jsonObject
+                                ?.get("runs")
+                                ?.jsonArray
+                                ?.firstOrNull()
+                                ?.jsonObject
+                                ?.get("navigationEndpoint")
+                                ?.jsonObject
+                                .browseId(),
                     ),
                 )
             }

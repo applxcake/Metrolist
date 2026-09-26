@@ -191,6 +191,8 @@ data class HomeSection(
     val continuation: String? = null,
     val hasTitle: Boolean = true,
     val isPersonal: Boolean = false,
+    val thumbnail: String? = null,
+    val headerBrowseId: String? = null,
 )
 
 @Serializable

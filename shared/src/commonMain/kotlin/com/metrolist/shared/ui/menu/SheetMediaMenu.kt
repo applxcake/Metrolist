@@ -108,7 +108,7 @@ fun ExpressiveMediaMenuHeader(
                 modifier =
                     Modifier
                         .size(if (artistId != null) 80.dp else 64.dp)
-                        .clip(if (artistId != null) artistArtworkShape(0, artistId) else RoundedCornerShape(8.dp)),
+                        .clip(if (artistId != null) artistArtworkShape(artistId) else RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
         } else if (fallbackIcon != null) {

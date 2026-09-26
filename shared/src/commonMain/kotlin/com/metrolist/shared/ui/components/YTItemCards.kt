@@ -14,7 +14,9 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
@@ -65,6 +68,7 @@ import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.music_video_type
+import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.song_type
@@ -86,6 +90,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.monthlyAudienceText
+import com.metrolist.shared.utils.withoutPlaybackCountLabel
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -332,13 +338,21 @@ fun YTGridItem(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     fillWidth: Boolean = false,
+    squareArtwork: Boolean = false,
+    largeText: Boolean = false,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
 ) {
+    val subtitleStyle =
+        MaterialTheme.typography.labelSmall.copy(
+            fontSize = if (largeText) 12.sp else 10.sp,
+            lineHeight = if (largeText) 16.sp else 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
     val shape =
         imageShape
             ?: when (item) {
-                is ArtistItem -> artistArtworkShape(0, item.id)
+                is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(12.dp)
             }
@@ -354,7 +368,7 @@ fun YTGridItem(
                 ).padding(contentPadding),
     ) {
         Box {
-            val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
+            val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
             val imageModifier =
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
@@ -433,28 +447,50 @@ fun YTGridItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         Text(
             text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
+            textAlign = TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )
 
         val subtitle =
             subtitleOverride ?: when (item) {
-                is SongItem -> SongMetadataState.apply(item).artists.joinToString { it.name }
-                is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(Res.string.artist)
-                is PlaylistItem -> item.author ?: stringResource(Res.string.playlist)
-                is PodcastItem -> stringResource(Res.string.podcast)
-                is EpisodeItem -> stringResource(Res.string.episode)
-                is BrowseItem -> item.subtitle ?: stringResource(Res.string.browse)
+                is SongItem -> {
+                    SongMetadataState.apply(item).artists.joinToString { it.name }
+                }
+
+                is AlbumItem -> {
+                    item.artists.joinToString { it.name }
+                }
+
+                is ArtistItem -> {
+                    ""
+                }
+
+                is PlaylistItem -> {
+                    listOfNotNull(item.author, item.songCount)
+                        .joinToString(" • ")
+                        .ifEmpty { stringResource(Res.string.playlist) }
+                }
+
+                is PodcastItem -> {
+                    stringResource(Res.string.podcast)
+                }
+
+                is EpisodeItem -> {
+                    stringResource(Res.string.episode)
+                }
+
+                is BrowseItem -> {
+                    item.subtitle ?: stringResource(Res.string.browse)
+                }
             }
 
         if (subtitle.isNotEmpty()) {
@@ -467,73 +503,16 @@ fun YTGridItem(
                 if (subtitleOverride != null) {
                     Text(
                         text = subtitleOverride,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (item is SongItem || item is AlbumItem) {
-                    val subtitleStyle = MaterialTheme.typography.labelSmall
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        val effectiveSong = SongMetadataState.apply(item)
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            val artists = effectiveSong.artists
-                            if (artists.isNotEmpty()) {
-                                ArtistSubtitle(
-                                    artists = artists,
-                                    onArtistClick = onArtistClick,
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    clickable = clickableMetadata,
-                                )
-                            } else {
-                                val type =
-                                    when {
-                                        item.isOfficialMusicVideo -> stringResource(Res.string.music_video_type)
-                                        item.isVideoSong -> stringResource(Res.string.video_type)
-                                        else -> stringResource(Res.string.song_type)
-                                    }
-                                Text(
-                                    text = type,
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-
-                            val album = item.album
-                            if (album != null) {
-                                Text(text = " • ", style = subtitleStyle, color = subtitleColor)
-                                MetadataLink(
-                                    text = album.name,
-                                    id = album.id,
-                                    onClick = onAlbumClick,
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    enabled = clickableMetadata,
-                                )
-                            }
-
-                            val suffix =
-                                listOfNotNull(
-                                    item.duration?.let(::formatDuration),
-                                    item.playCountText,
-                                ).joinToString(" • ")
-                            if (suffix.isNotEmpty()) {
-                                Text(
-                                    text = " • $suffix",
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f))
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             val type = item.type ?: stringResource(Res.string.album_type)
@@ -552,9 +531,10 @@ fun YTGridItem(
                                 modifier = Modifier.weight(1f, fill = false),
                                 clickable = clickableMetadata,
                             )
-                            if (item.year != null) {
+                            val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
+                            if (detail != null) {
                                 Text(
-                                    text = " • ${item.year}",
+                                    text = " • $detail",
                                     style = subtitleStyle,
                                     color = subtitleColor,
                                     maxLines = 1,
@@ -566,7 +546,7 @@ fun YTGridItem(
                 } else {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -593,22 +573,23 @@ fun YTListItem(
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
     compactSongSubtitle: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 48.dp)
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .combinedClickable(
                     enabled = enabled,
                     onClick = onClick,
                     onLongClick = onLongClick ?: onShowMenu,
-                ).padding(horizontal = 8.dp, vertical = 4.dp),
+                ).padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shape = if (item is ArtistItem) artistArtworkShape(0, item.id) else RoundedCornerShape(8.dp)
+        val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)
 
         Box(
             modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
@@ -635,7 +616,7 @@ fun YTListItem(
             Text(
                 text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -651,46 +632,14 @@ fun YTListItem(
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        val effectiveSong = SongMetadataState.apply(item)
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            ArtistSubtitle(
-                                artists = effectiveSong.artists,
-                                onArtistClick = onArtistClick,
-                                style = subtitleStyle,
-                                color = subtitleColor,
-                                modifier = Modifier.weight(1f, fill = false),
-                                clickable = clickableMetadata,
-                            )
-
-                            val album = item.album.takeUnless { compactSongSubtitle }
-                            if (album != null) {
-                                Text(text = " • ", style = subtitleStyle, color = subtitleColor)
-                                MetadataLink(
-                                    text = album.name,
-                                    id = album.id,
-                                    onClick = onAlbumClick,
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    enabled = clickableMetadata,
-                                )
-                            }
-
-                            val suffix =
-                                listOfNotNull(
-                                    item.duration?.let(::formatDuration),
-                                    item.playCountText.takeUnless { compactSongSubtitle },
-                                ).joinToString(" • ")
-                            if (suffix.isNotEmpty()) {
-                                Text(
-                                    text = " • $suffix",
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        SongSubtitle(
+                            SongMetadataState.apply(item),
+                            onArtistClick,
+                            clickableMetadata,
+                            subtitleStyle,
+                            Modifier.weight(1f),
+                            !compactSongSubtitle,
+                        )
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             val type = item.type ?: stringResource(Res.string.album_type)
@@ -709,9 +658,11 @@ fun YTListItem(
                                 modifier = Modifier.weight(1f, fill = false),
                                 clickable = clickableMetadata,
                             )
-                            if (item.year != null) {
+                            val count = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) }
+                            val detail = count ?: item.year
+                            if (detail != null) {
                                 Text(
-                                    text = " • ${item.year}",
+                                    text = " • $detail",
                                     style = subtitleStyle,
                                     color = subtitleColor,
                                     maxLines = 1,
@@ -769,6 +720,65 @@ fun YTListItem(
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongSubtitle(
+    song: SongItem,
+    onArtistClick: ((String) -> Unit)?,
+    clickable: Boolean,
+    style: TextStyle,
+    modifier: Modifier,
+    showCount: Boolean = true,
+) {
+    val artistText =
+        song.artists.joinToString { it.name }.ifEmpty {
+            stringResource(
+                when {
+                    song.isOfficialMusicVideo -> Res.string.music_video_type
+                    song.isVideoSong -> Res.string.video_type
+                    else -> Res.string.song_type
+                },
+            )
+        }
+    val fullSuffix = song.duration?.let(::formatDuration) ?: song.playCountText.takeIf { showCount }.orEmpty()
+    BoxWithConstraints(modifier) {
+        val suffix =
+            if (textFitsWidth(
+                    "$artistText • $fullSuffix",
+                    style,
+                    constraints.maxWidth,
+                )
+            ) {
+                fullSuffix
+            } else {
+                fullSuffix.withoutPlaybackCountLabel()
+            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (song.artists.isNotEmpty()) {
+                ArtistSubtitle(song.artists, onArtistClick, Modifier.weight(1f, fill = false), style, clickable = clickable)
+            } else {
+                Text(
+                    artistText,
+                    Modifier.weight(1f, fill = false),
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (suffix.isNotEmpty()) {
+                Text(
+                    " • $suffix",
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
