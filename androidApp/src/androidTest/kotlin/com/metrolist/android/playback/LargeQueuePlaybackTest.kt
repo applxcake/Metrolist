@@ -82,7 +82,7 @@ class LargeQueuePlaybackTest {
 
                 val failure = async(start = CoroutineStart.UNDISPATCHED) { activePlayer.streamFailure.first() }
                 withContext(Dispatchers.Default) { activePlayer.invalidateActiveStreamForNetworkChange() }
-                assertEquals(PlaybackFailureCategory.NETWORK, withTimeout(5_000L.milliseconds) { failure.await() }.category)
+                assertEquals(PlaybackFailureCategory.NETWORK, withTimeout(5_000L.milliseconds) { failure.await() }.failure.category)
             } finally {
                 withContext(Dispatchers.Main) { player?.release() }
                 audioFile.delete()

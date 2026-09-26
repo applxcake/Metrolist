@@ -15,14 +15,6 @@ class PlayerPresentationPolicyTest {
     }
 
     @Test
-    fun canvasWithoutAnimatedCoverFallsBackToStaticArtwork() {
-        assertTrue(shouldShowStaticPlayerArtwork(false, false, null))
-        assertTrue(shouldShowStaticPlayerArtwork(false, true, null))
-        assertFalse(shouldShowStaticPlayerArtwork(false, true, "canvas"))
-        assertFalse(shouldShowStaticPlayerArtwork(true, false, null))
-    }
-
-    @Test
     fun fullScreenLoadingYieldsToVisibleVideoTransitionIndicator() {
         assertTrue(shouldShowPlayerLoadingScreen(true, false))
         assertFalse(shouldShowPlayerLoadingScreen(true, true))

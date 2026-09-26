@@ -2,7 +2,10 @@ package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
+import kotlinx.coroutines.delay
 import kotlin.random.Random
+
+private const val YOUTUBE_CANVAS_CLIP_LENGTH_MS = 3_000L
 
 enum class CanvasArtworkState {
     NOT_REQUESTED,
@@ -50,11 +53,47 @@ fun youtubeCanvasClips(
     randomStart: (Long) -> Long = Random::nextLong,
 ): List<YouTubeCanvasClip> {
     val duration = durationMs?.takeIf { it > 0L } ?: return emptyList()
-    val clipLength = 3_000L.coerceAtMost(duration)
+    val clipLength = YOUTUBE_CANVAS_CLIP_LENGTH_MS.coerceAtMost(duration)
     val latestStart = (duration - clipLength).coerceAtLeast(0L)
     return List(4) {
         val start = if (latestStart > 0L) randomStart(latestStart + 1L).coerceIn(0L, latestStart) else 0L
         YouTubeCanvasClip(start, start + clipLength)
+    }
+}
+
+fun youtubeCanvasSeekPrerollMs(
+    clips: List<YouTubeCanvasClip>,
+    useActualDurationForClips: Boolean,
+): Long? = clips.firstOrNull()?.let { it.endMs - it.startMs } ?: YOUTUBE_CANVAS_CLIP_LENGTH_MS.takeIf { useActualDurationForClips }
+
+suspend fun runYouTubeCanvasPlaybackClock(
+    clips: List<YouTubeCanvasClip>,
+    currentPositionMs: () -> Long,
+    isPlaying: () -> Boolean,
+    playWhenReady: () -> Boolean,
+    isEnded: () -> Boolean,
+    updatePlaybackPosition: (Long) -> Unit,
+    seekTo: (Long) -> Unit,
+) {
+    var clipIndex = 0
+
+    fun seekToClip() {
+        val start = clips[clipIndex].startMs
+        updatePlaybackPosition(start)
+        seekTo(start)
+    }
+    if (clips.isNotEmpty()) seekToClip()
+    while (true) {
+        delay(100L)
+        val position = currentPositionMs()
+        val playing = isPlaying()
+        val ended = isEnded()
+        if (clips.isNotEmpty() && playWhenReady() && (ended || (playing && position >= clips[clipIndex].endMs))) {
+            clipIndex = (clipIndex + 1) % clips.size
+            seekToClip()
+        } else if (playing && !ended && (clips.isEmpty() || position >= clips[clipIndex].startMs)) {
+            updatePlaybackPosition(position)
+        }
     }
 }
 

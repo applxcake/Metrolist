@@ -203,26 +203,38 @@ class SabrInputStreamTest {
         val input =
             SabrInputStream(
                 mediaSize = 12,
+                seekPrerollMs = 3_000L,
                 streamFactory = { initialPlayerTimeMs, _ ->
                     starts += initialPlayerTimeMs
-                    if (initialPlayerTimeMs == 0L) {
-                        flow {
-                            emit(chunk("abc", 0))
-                            firstProducer.countDown()
-                            awaitCancellation()
+                    flow {
+                        when (initialPlayerTimeMs) {
+                            0L -> {
+                                emit(chunk("abc", 0))
+                                firstProducer.countDown()
+                            }
+
+                            67_000L -> {
+                                emit(chunk("XYZ", 6, startMs = 67_000L))
+                            }
+
+                            137_000L -> {
+                                emit(chunk("123", 9, startMs = 137_000L))
+                            }
                         }
-                    } else {
-                        flowOf(chunk("XYZ", 6, startMs = 60_000L))
+                        awaitCancellation()
                     }
                 },
             )
         try {
             assertTrue(firstProducer.await(1, TimeUnit.SECONDS))
             assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
-            input.beginPlaybackSeek(70_000L)
+            input.updatePlaybackPosition(70_000L)
             assertEquals(6, input.seekToMediaPosition(6))
             assertContentEquals("XYZ".encodeToByteArray(), input.readNBytes(3))
-            assertEquals(listOf(0L, 60_000L), starts)
+            input.updatePlaybackPosition(140_000L)
+            assertEquals(9, input.seekToMediaPosition(9))
+            assertContentEquals("123".encodeToByteArray(), input.readNBytes(3))
+            assertEquals(listOf(0L, 67_000L, 137_000L), starts)
         } finally {
             input.close()
         }

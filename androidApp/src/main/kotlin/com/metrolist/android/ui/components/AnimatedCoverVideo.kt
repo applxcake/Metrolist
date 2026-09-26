@@ -6,10 +6,15 @@ import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -28,14 +33,17 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
-import com.metrolist.android.playback.buildDirectVideoMediaSource
+import com.metrolist.android.playback.buildVideoMediaSource
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.artwork.runYouTubeCanvasPlaybackClock
 import com.metrolist.shared.api.artwork.youtubeCanvasClips
+import com.metrolist.shared.api.artwork.youtubeCanvasSeekPrerollMs
+import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import java.util.concurrent.atomic.AtomicReference
-import android.R as AndroidR
 
 private const val TAG = "ArtworkVideo"
 
@@ -46,14 +54,26 @@ private fun buildCanvasMediaSource(
     playbackResource: PlaybackResource?,
     mediaSourceFactory: DefaultMediaSourceFactory,
     clips: List<YouTubeCanvasClip>,
+    useActualDurationForClips: Boolean,
+    openSources: MutableList<SeekableMediaSource>,
 ): MediaSource {
     fun source(): MediaSource =
         if (playbackResource != null) {
-            buildDirectVideoMediaSource(context, playbackResource)
+            checkNotNull(
+                buildVideoMediaSource(
+                    context,
+                    playbackResource,
+                    GlobalYouTube.client,
+                    onVideoSourceOpened = { openSources += it },
+                    sabrSeekPrerollMs =
+                        youtubeCanvasSeekPrerollMs(clips, useActualDurationForClips)
+                            ?: SabrInputStream.DEFAULT_SEEK_PREROLL_MS,
+                ),
+            )
         } else {
             mediaSourceFactory.createMediaSource(MediaItem.fromUri(url))
         }
-    return if (clips.isEmpty()) {
+    return if (clips.isEmpty() || playbackResource?.hasSabrVideo == true) {
         source()
     } else {
         ConcatenatingMediaSource(
@@ -75,11 +95,13 @@ fun AnimatedCoverVideo(
     clips: List<YouTubeCanvasClip> = emptyList(),
     useActualDurationForClips: Boolean = false,
     onError: (() -> Unit)? = null,
+    onReadyChanged: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val currentOnError = rememberUpdatedState(onError)
-    val playerView =
-        remember(url, headers, playbackResource, clips, useActualDurationForClips) { AtomicReference<PlayerView>() }
+    val currentOnReadyChanged = rememberUpdatedState(onReadyChanged)
+    var sabrClips by remember(url, playbackResource, clips, useActualDurationForClips) { mutableStateOf(clips) }
+    val openSources = remember(url, headers, playbackResource, clips, useActualDurationForClips) { mutableListOf<SeekableMediaSource>() }
     val videoPlayer =
         remember(url, headers, playbackResource, clips, useActualDurationForClips) {
             val trackSelector =
@@ -107,27 +129,55 @@ fun AnimatedCoverVideo(
                     .setTrackSelector(trackSelector)
                     .setLoadControl(loadControl)
             builder.setMediaSourceFactory(mediaSourceFactory)
-            builder.build().apply {
-                volume = 0f
-                repeatMode = Player.REPEAT_MODE_ALL
-                setMediaSource(
-                    buildCanvasMediaSource(context, url, playbackResource, mediaSourceFactory, clips),
-                )
-                prepare()
-                YtLogger.d(TAG, "Prepared artwork video player")
+            val player = builder.build()
+            try {
+                player.apply {
+                    volume = 0f
+                    repeatMode =
+                        if (playbackResource?.hasSabrVideo == true && clips.isNotEmpty()) {
+                            Player.REPEAT_MODE_OFF
+                        } else {
+                            Player.REPEAT_MODE_ALL
+                        }
+                    setMediaSource(
+                        buildCanvasMediaSource(
+                            context,
+                            url,
+                            playbackResource,
+                            mediaSourceFactory,
+                            clips,
+                            useActualDurationForClips,
+                            openSources,
+                        ),
+                    )
+                    prepare()
+                    YtLogger.d(TAG, "Prepared artwork video player")
+                }
+            } catch (error: Exception) {
+                YtLogger.e(TAG, "Artwork video preparation failed", error)
+                player.release()
+                openSources.forEach(SeekableMediaSource::close)
+                null
             }
         }
 
+    if (videoPlayer == null) {
+        LaunchedEffect(url, playbackResource, clips, useActualDurationForClips) {
+            currentOnReadyChanged.value?.invoke(false)
+            currentOnError.value?.invoke()
+        }
+        return
+    }
+
+    var hasRenderedFrame by remember(videoPlayer) { mutableStateOf(false) }
     DisposableEffect(videoPlayer) {
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     YtLogger.d(TAG, "Rendered first artwork video frame")
-                    playerView.get()?.videoSurfaceView?.run {
-                        animate()
-                            .alpha(1f)
-                            .setDuration(resources.getInteger(AndroidR.integer.config_longAnimTime).toLong())
-                            .start()
+                    if (!hasRenderedFrame) {
+                        hasRenderedFrame = true
+                        currentOnReadyChanged.value?.invoke(true)
                     }
                 }
 
@@ -143,31 +193,63 @@ fun AnimatedCoverVideo(
                     val actualClips = youtubeCanvasClips(duration)
                     if (actualClips.isEmpty()) return
                     actualClipsApplied = true
+                    if (playbackResource?.hasSabrVideo == true) {
+                        videoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+                        sabrClips = actualClips
+                        return
+                    }
                     val mediaSourceFactory =
                         DefaultMediaSourceFactory(context).setDataSourceFactory(
                             AnimatedCoverCache.createDataSourceFactory(context, headers),
                         )
-                    videoPlayer.setMediaSource(
-                        buildCanvasMediaSource(context, url, playbackResource, mediaSourceFactory, actualClips),
-                    )
-                    videoPlayer.prepare()
+                    try {
+                        videoPlayer.setMediaSource(
+                            buildCanvasMediaSource(
+                                context,
+                                url,
+                                playbackResource,
+                                mediaSourceFactory,
+                                actualClips,
+                                useActualDurationForClips,
+                                openSources,
+                            ),
+                        )
+                        videoPlayer.prepare()
+                    } catch (error: Exception) {
+                        YtLogger.e(TAG, "Artwork video preparation failed", error)
+                        hasRenderedFrame = false
+                        currentOnReadyChanged.value?.invoke(false)
+                        currentOnError.value?.invoke()
+                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
+                    hasRenderedFrame = false
+                    currentOnReadyChanged.value?.invoke(false)
                     currentOnError.value?.invoke()
                 }
             }
         videoPlayer.addListener(listener)
         onDispose {
-            playerView
-                .get()
-                ?.videoSurfaceView
-                ?.animate()
-                ?.cancel()
+            currentOnReadyChanged.value?.invoke(false)
             videoPlayer.removeListener(listener)
             videoPlayer.release()
+            openSources.forEach(SeekableMediaSource::close)
             YtLogger.d(TAG, "Released artwork video player")
+        }
+    }
+    LaunchedEffect(videoPlayer, sabrClips) {
+        if (playbackResource?.hasSabrVideo == true) {
+            runYouTubeCanvasPlaybackClock(
+                clips = sabrClips,
+                currentPositionMs = { videoPlayer.currentPosition },
+                isPlaying = { videoPlayer.isPlaying },
+                playWhenReady = { videoPlayer.playWhenReady },
+                isEnded = { videoPlayer.playbackState == Player.STATE_ENDED },
+                updatePlaybackPosition = { position -> openSources.forEach { it.updatePlaybackPosition(position) } },
+                seekTo = videoPlayer::seekTo,
+            )
         }
     }
     LifecycleStartEffect(videoPlayer) {
@@ -181,18 +263,12 @@ fun AnimatedCoverVideo(
                 (LayoutInflater.from(it).inflate(R.layout.music_video_player_view, null, false) as PlayerView).apply {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShutterBackgroundColor(Color.TRANSPARENT)
-                    videoSurfaceView?.alpha = 0f
                     player = videoPlayer
-                    playerView.set(this)
                 }
             },
             update = { it.player = videoPlayer },
-            onRelease = {
-                it.videoSurfaceView?.animate()?.cancel()
-                playerView.compareAndSet(it, null)
-                it.player = null
-            },
-            modifier = modifier,
+            onRelease = { it.player = null },
+            modifier = modifier.graphicsLayer { alpha = if (hasRenderedFrame) 1f else 0f },
         )
     }
 }

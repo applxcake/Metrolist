@@ -1,6 +1,13 @@
 package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.YouTubeCanvasMode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -20,5 +27,151 @@ class YouTubeCanvasClipTest {
         assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, null).isEmpty())
         assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, 0L).isEmpty())
         assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.FULL_VIDEO, 10_000L).isEmpty())
+        assertEquals(null, youtubeCanvasSeekPrerollMs(emptyList(), false))
+        assertEquals(3_000L, youtubeCanvasSeekPrerollMs(emptyList(), true))
+        assertEquals(2_000L, youtubeCanvasSeekPrerollMs(listOf(YouTubeCanvasClip(0L, 2_000L)), false))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun fullVideoClockPumpsOnlyActivePlaybackAndStopsOnCancellation() =
+        runTest {
+            val playback = CanvasClockSnapshot()
+            val clock = playback.start(this, emptyList())
+            runCurrent()
+            playback.position = 7_000L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertTrue(playback.updates.isEmpty())
+
+            playback.playing = true
+            playback.playWhenReady = true
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(7_000L), playback.updates)
+
+            playback.playing = false
+            playback.position = 0L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(7_000L), playback.updates)
+
+            playback.playing = true
+            playback.position = 7_500L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(7_000L, 7_500L), playback.updates)
+
+            clock.cancelAndJoin()
+            playback.position = 8_000L
+            advanceTimeBy(300L)
+            runCurrent()
+            assertEquals(listOf(7_000L, 7_500L), playback.updates)
+            assertTrue(playback.seeks.isEmpty())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun shortClipsAdvanceAtBoundaryAndEofButNotWhilePausedOrBuffering() =
+        runTest {
+            val playback = CanvasClockSnapshot()
+            val clips = listOf(YouTubeCanvasClip(5_000L, 8_000L), YouTubeCanvasClip(10_000L, 13_000L))
+            val clock = playback.start(this, clips)
+            runCurrent()
+            assertEquals(listOf(5_000L), playback.seeks)
+            assertEquals(listOf(5_000L), playback.updates)
+
+            playback.playWhenReady = true
+            playback.position = 8_000L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(5_000L), playback.seeks)
+
+            playback.playing = true
+            playback.position = 5_300L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(5_000L, 5_300L), playback.updates)
+
+            playback.position = 8_000L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(5_000L, 10_000L), playback.seeks)
+
+            playback.playing = false
+            playback.ended = true
+            playback.position = 13_000L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(5_000L, 10_000L, 5_000L), playback.seeks)
+
+            playback.playWhenReady = false
+            playback.ended = true
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(3, playback.seeks.size)
+            playback.playWhenReady = true
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(5_000L, 10_000L, 5_000L, 10_000L), playback.seeks)
+            clock.cancelAndJoin()
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lateClipsRetargetClockWithoutReplacingItWithStaleBufferingPosition() =
+        runTest {
+            val playback = CanvasClockSnapshot(position = 24_000L)
+            val fullClock = playback.start(this, emptyList())
+            runCurrent()
+            fullClock.cancelAndJoin()
+
+            val clips = youtubeCanvasClips(30_000L) { 18_000L }
+            val clipClock = playback.start(this, clips)
+            runCurrent()
+            assertEquals(listOf(18_000L), playback.updates)
+            assertEquals(listOf(18_000L), playback.seeks)
+
+            playback.position = 0L
+            playback.playWhenReady = true
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(18_000L), playback.updates)
+
+            playback.playing = true
+            playback.position = 18_200L
+            advanceTimeBy(100L)
+            runCurrent()
+            assertEquals(listOf(18_000L, 18_200L), playback.updates)
+            clipClock.cancelAndJoin()
+        }
+}
+
+private class CanvasClockSnapshot(
+    var position: Long = 0L,
+    var playing: Boolean = false,
+    var playWhenReady: Boolean = false,
+    var ended: Boolean = false,
+) {
+    val updates = mutableListOf<Long>()
+    val seeks = mutableListOf<Long>()
+
+    fun start(
+        scope: TestScope,
+        clips: List<YouTubeCanvasClip>,
+    ) = scope.backgroundScope.launch {
+        runYouTubeCanvasPlaybackClock(
+            clips = clips,
+            currentPositionMs = { position },
+            isPlaying = { playing },
+            playWhenReady = { playWhenReady },
+            isEnded = { ended },
+            updatePlaybackPosition = updates::add,
+            seekTo = { target ->
+                seeks += target
+                position = target
+                ended = false
+            },
+        )
     }
 }

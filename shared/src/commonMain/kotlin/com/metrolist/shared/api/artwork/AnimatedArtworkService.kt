@@ -129,7 +129,7 @@ class AnimatedArtworkService(
         private const val ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS = 7L * 24 * 60 * 60
         private const val MAX_ARTIST_CACHE_ENTRIES = 500
         private const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
-        private const val MAX_HTML_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_HTML_RESPONSE_BYTES = 4 * 1024 * 1024
         private const val MAX_SCRIPT_RESPONSE_BYTES = 16 * 1024 * 1024
         private const val MAX_PLAYLIST_RESPONSE_BYTES = 1024 * 1024
 

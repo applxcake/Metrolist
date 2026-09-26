@@ -102,6 +102,26 @@ https://untrusted.example/video.m3u8
         }
 
     @Test
+    fun largeAppleBrowsePageStillResolvesAnimatedCover(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val client =
+                    buildClient(
+                        songSearch(singleTrack),
+                        mapOf(SINGLE_ID to SINGLE_MP4),
+                        browseHtml = BROWSE_HTML + " ".repeat(2 * 1024 * 1024 + 1),
+                    )
+                val service = AnimatedArtworkService(client)
+                try {
+                    assertEquals(SINGLE_MP4, service.fetchAnimatedCover("Sharks", "Imagine Dragons")?.url)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun soleTrustedVideoVariantPlaysAboveSelectedCap(): Unit =
         runBlocking {
             withFreshSettings {
@@ -1266,6 +1286,7 @@ $ARTIST_VIDEO_1080
         artistSearchJson: String = EMPTY_ITUNES_RESULTS,
         artistLookupJson: String = EMPTY_ITUNES_RESULTS,
         playlistResponses: Map<String, String> = emptyMap(),
+        browseHtml: String = BROWSE_HTML,
     ): HttpClient =
         HttpClient(
             MockEngine { request ->
@@ -1290,7 +1311,7 @@ $ARTIST_VIDEO_1080
                     }
 
                     host == "music.apple.com" && path == "/us/browse" -> {
-                        respond(BROWSE_HTML, HttpStatusCode.OK)
+                        respond(browseHtml, HttpStatusCode.OK)
                     }
 
                     host == "music.apple.com" && path == "/assets/index.js" -> {

@@ -2111,14 +2111,15 @@ private fun buildAudioMediaSource(
 }
 
 @OptIn(ExperimentalSabrApi::class)
-private fun buildVideoMediaSource(
+internal fun buildVideoMediaSource(
     context: Context,
     resource: PlaybackResource,
     httpClient: HttpClient,
     onResponseStatus: (Int) -> Unit = {},
     onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+    sabrSeekPrerollMs: Long = SabrInputStream.DEFAULT_SEEK_PREROLL_MS,
 ): MediaSource? {
-    if (!resource.hasVideo || resource.videoUrl == resource.url) return null
+    if (!resource.hasVideo) return null
 
     val factory: DataSource.Factory =
         if (resource.hasSabrVideo) {
@@ -2136,6 +2137,7 @@ private fun buildVideoMediaSource(
                         ).chunks()
                     },
                     tempDirectory = context.cacheDir,
+                    seekPrerollMs = sabrSeekPrerollMs,
                 ).also(onVideoSourceOpened)
             DataSource.Factory { SeekableMediaDataSource(source) }
         } else if (resource.hasDirectVideo) {
@@ -2145,7 +2147,8 @@ private fun buildVideoMediaSource(
         }
 
     val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
-    return buildStreamingMediaSource(factory, videoUri, resource.videoMimeType)
+    val mimeType = resource.videoMimeType ?: resource.mimeType.takeIf { resource.videoUrl == resource.url }
+    return buildStreamingMediaSource(factory, videoUri, mimeType)
 }
 
 internal fun buildStreamingMediaSource(
@@ -2200,14 +2203,6 @@ private fun buildDirectDataSourceFactory(
     )
 }
 
-internal fun buildDirectVideoMediaSource(
-    context: Context,
-    resource: PlaybackResource,
-): MediaSource {
-    val factory = buildDirectDataSourceFactory(context, resource, true, {}, {})
-    return buildStreamingMediaSource(factory, checkNotNull(resource.videoUrl), resource.videoMimeType)
-}
-
 internal fun buildMediaSource(
     context: Context,
     resource: PlaybackResource,
@@ -2217,7 +2212,12 @@ internal fun buildMediaSource(
     onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
 ): MediaSource {
     val audioSource = buildAudioMediaSource(context, resource, httpClient, onResponseStatus, onAudioSourceOpened)
-    val videoSource = buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onVideoSourceOpened)
+    val videoSource =
+        if (resource.videoUrl == resource.url) {
+            null
+        } else {
+            buildVideoMediaSource(context, resource, httpClient, onResponseStatus, onVideoSourceOpened)
+        }
     Timber.tag(MUSIC_VIDEO_TAG).d(
         "media source built videoId=%s merged=%s audioMime=%s videoMime=%s videoItag=%s size=%sx%s",
         resource.videoId,

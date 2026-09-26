@@ -18,12 +18,6 @@ internal fun shouldShowMusicVideoSurface(
     presentationAllowed: Boolean = true,
 ): Boolean = presentationAllowed && isVideoModeActive && isVideoViewerVisible && hasVideo
 
-internal fun shouldShowStaticPlayerArtwork(
-    usesFullscreenThumbnail: Boolean,
-    usesCanvasThumbnail: Boolean,
-    animatedCoverUrl: String?,
-): Boolean = !usesFullscreenThumbnail && (!usesCanvasThumbnail || animatedCoverUrl == null)
-
 internal fun shouldShowPlayerLoadingScreen(
     isPlaybackLoading: Boolean,
     hasVisibleVideoTransitionIndicator: Boolean,

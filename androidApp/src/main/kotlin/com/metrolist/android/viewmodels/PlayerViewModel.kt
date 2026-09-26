@@ -482,7 +482,7 @@ class PlayerViewModel(
                         throw error
                     } catch (_: Exception) {
                         null
-                    }?.takeIf { it.hasDirectVideo } ?: return@launch
+                    }?.takeIf { it.hasVideo } ?: return@launch
                 if (_uiState.value.currentSong?.id == songId) {
                     val durationMs =
                         target.duration.toDurationMillis()?.takeIf { it > 0L }

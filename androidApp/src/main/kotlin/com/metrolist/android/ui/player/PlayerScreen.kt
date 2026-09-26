@@ -641,6 +641,8 @@ fun PlayerScreen(
         }
     val selectedMusicVideoCanvas = currentSong?.musicVideoCanvas?.takeIf { it.url == selectedAnimatedCover }
     val fullscreenCanvasUrl = selectedAnimatedCover.takeIf { usesCanvasThumbnail }
+    var canvasReady by remember(fullscreenCanvasUrl, selectedMusicVideoCanvas) { mutableStateOf(false) }
+    val showCanvas = fullscreenCanvasUrl != null && canvasReady
     val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
         if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
@@ -728,7 +730,7 @@ fun PlayerScreen(
             !uiState.isLyricsVisible
 
     val isCanvasBackdropVisible =
-        fullscreenCanvasUrl != null &&
+        showCanvas &&
             !bottomSheetState.isCollapsed &&
             !showVideoSurface &&
             !uiState.isLyricsVisible
@@ -858,7 +860,7 @@ fun PlayerScreen(
         val maxHeight = this.maxHeight
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
-        val showFullscreenThumbnailBackground = (usesFullscreenThumbnail && !useLandscapeLayout) || fullscreenCanvasUrl != null
+        val showFullscreenThumbnailBackground = usesFullscreenThumbnail && !useLandscapeLayout
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val displayCutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
@@ -894,8 +896,8 @@ fun PlayerScreen(
             shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                 fadeOut(animationSpec = tween(canvasFadeDuration))
 
-        LaunchedEffect(usesCanvasThumbnail, uiState.isLyricsVisible, showVideoSurface) {
-            if (!usesCanvasThumbnail || uiState.isLyricsVisible || showVideoSurface) {
+        LaunchedEffect(showCanvas, uiState.isLyricsVisible, showVideoSurface) {
+            if (!showCanvas || uiState.isLyricsVisible || showVideoSurface) {
                 canvasMinimalUi = false
             }
         }
@@ -952,56 +954,25 @@ fun PlayerScreen(
             // Sheet motion is already animated; read it in the layer, not the player composition.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = bottomSheetState.progress.coerceIn(0f, 1f) }) {
                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
-                    val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed }
-                    if (canvasBackgroundUrl != null) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha),
-                        ) {
-                            AnimatedCoverVideo(
-                                url = canvasBackgroundUrl,
-                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                                playbackResource = selectedMusicVideoCanvas?.resource,
-                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                                onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0f to Color.Black.copy(alpha = 0.65f),
-                                                0.12f to Color.Black.copy(alpha = 0.45f),
-                                                0.3f to Color.Black.copy(alpha = 0.2f),
-                                                0.48f to Color.Black.copy(alpha = 0.2f),
-                                                0.64f to Color.Black.copy(alpha = 0.65f),
-                                                1f to Color.Black.copy(alpha = 0.8f),
-                                            ),
-                                        ),
-                            )
-                        }
-                    } else {
-                        FullscreenThumbnailBackground(
-                            thumbnailUrl = currentSong.displayThumbnail!!,
-                            playerBackground = playerBackground,
-                            backgroundColor = backgroundColor,
-                            gradientColorStops = gradientColorStops,
-                            alpha = 1f - lyricsBackgroundAlpha,
-                            transitionBounds = fullscreenTransitionBounds,
-                            reduceVisualEffects = reduceVisualEffects,
-                            isLandscape = useLandscapeLayout,
-                            animatedCoverUrl =
-                                selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
-                            animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                            animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
-                            animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                            useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                            onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
-                        )
-                    }
+                    FullscreenThumbnailBackground(
+                        thumbnailUrl = currentSong.displayThumbnail!!,
+                        playerBackground = playerBackground,
+                        backgroundColor = backgroundColor,
+                        gradientColorStops = gradientColorStops,
+                        alpha = 1f - lyricsBackgroundAlpha,
+                        transitionBounds = fullscreenTransitionBounds,
+                        reduceVisualEffects = reduceVisualEffects,
+                        isLandscape = useLandscapeLayout,
+                        animatedCoverUrl =
+                            selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                        animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                        animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
+                        animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                        useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                        onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                    )
                 } else if (
+                    !showCanvas &&
                     (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK || (usesFullscreenThumbnail && showVideoSurface)) &&
                     currentSong?.displayThumbnail != null
                 ) {
@@ -1028,7 +999,7 @@ fun PlayerScreen(
                                     ),
                                 ),
                     )
-                } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
+                } else if (!showCanvas && playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
                     LiquidBackground(
                         artworkUrl = currentSong.displayThumbnail,
                         modifier = Modifier.fillMaxSize(),
@@ -1038,7 +1009,7 @@ fun PlayerScreen(
                 }
 
                 if (
-                    !showFullscreenThumbnailBackground &&
+                    !showCanvas && !showFullscreenThumbnailBackground &&
                     gradientColorStops.isNotEmpty() &&
                     (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
                 ) {
@@ -1053,6 +1024,38 @@ fun PlayerScreen(
                             .background(Brush.verticalGradient(colorStops = stops))
                             .background(Color.Black.copy(alpha = 0.2f)),
                     )
+                }
+
+                val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || showVideoSurface }
+                if (canvasBackgroundUrl != null && currentSong?.displayThumbnail != null) {
+                    Box(Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha)) {
+                        AnimatedCoverVideo(
+                            url = canvasBackgroundUrl,
+                            headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                            playbackResource = selectedMusicVideoCanvas?.resource,
+                            clips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                            useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                            onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
+                            onReadyChanged = { ready -> canvasReady = ready },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (showCanvas) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0f to Color.Black.copy(alpha = 0.65f),
+                                            0.12f to Color.Black.copy(alpha = 0.45f),
+                                            0.3f to Color.Black.copy(alpha = 0.2f),
+                                            0.48f to Color.Black.copy(alpha = 0.2f),
+                                            0.64f to Color.Black.copy(alpha = 0.65f),
+                                            1f to Color.Black.copy(alpha = 0.8f),
+                                        ),
+                                    ),
+                            )
+                        }
+                    }
                 }
 
                 LyricsPlayerBackground(
@@ -1531,11 +1534,8 @@ fun PlayerScreen(
                                                             },
                                                 )
                                             } else if (
-                                                shouldShowStaticPlayerArtwork(
-                                                    usesFullscreenThumbnail = usesFullscreenThumbnail,
-                                                    usesCanvasThumbnail = usesCanvasThumbnail,
-                                                    animatedCoverUrl = fullscreenCanvasUrl,
-                                                ) &&
+                                                !usesFullscreenThumbnail &&
+                                                (!usesCanvasThumbnail || !showCanvas) &&
                                                 currentSong?.displayThumbnail != null &&
                                                 !(
                                                     isVideoModeActive &&
@@ -1572,7 +1572,7 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                if (!uiState.isLyricsVisible) {
+                                                if (!uiState.isLyricsVisible && !usesCanvasThumbnail) {
                                                     selectedAnimatedCover
                                                         .takeUnless { bottomSheetState.isCollapsed }
                                                         ?.let { coverUrl ->
@@ -1666,7 +1666,7 @@ fun PlayerScreen(
                             ) {
                                 AnimatedVisibility(
                                     visible =
-                                        (usesCanvasThumbnail || (!isImmersive && uiState.isLyricsVisible)) &&
+                                        (if (usesCanvasThumbnail) showCanvas else !isImmersive && uiState.isLyricsVisible) &&
                                             currentSong?.displayThumbnail != null,
                                     enter = expandHorizontally(),
                                     exit = shrinkHorizontally(),

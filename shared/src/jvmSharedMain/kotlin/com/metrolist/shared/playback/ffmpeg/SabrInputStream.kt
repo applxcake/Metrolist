@@ -43,6 +43,7 @@ class SabrInputStream(
     private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
     private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,
     private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,
+    private val seekPrerollMs: Long = DEFAULT_SEEK_PREROLL_MS,
     tempDirectory: File = File(checkNotNull(System.getProperty("java.io.tmpdir")) { "JVM temporary directory is unavailable" }),
 ) : InputStream(),
     SeekableMediaInput,
@@ -77,6 +78,7 @@ class SabrInputStream(
     init {
         require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
         require(readTimeoutMs > 0L) { "SABR read timeout must be positive" }
+        require(seekPrerollMs >= 0L) { "SABR seek preroll must not be negative" }
         startProducer(0L)
     }
 
@@ -172,7 +174,7 @@ class SabrInputStream(
                 if (shouldRestart && !isFullyCached()) {
                     val targetTimeMs =
                         synchronized(playbackPositionLock) {
-                            (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                            (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L)
                         }
                     startProducer(targetTimeMs)
                 }
@@ -243,7 +245,7 @@ class SabrInputStream(
             if (position < (mediaSize ?: Long.MAX_VALUE) && cachedEndAt(position) == null) {
                 val targetTimeMs =
                     synchronized(playbackPositionLock) {
-                        (playbackPositionMs - SEEK_PREROLL_MS).coerceAtLeast(0L)
+                        (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L)
                     }
                 val shouldRestart =
                     producer?.isActive != true ||
@@ -374,11 +376,11 @@ class SabrInputStream(
         }
     }
 
-    private companion object {
-        const val SEEK_PREROLL_MS = 10_000L
-        const val SEEK_RESTART_THRESHOLD_MS = 15_000L
-        const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
-        const val DEFAULT_READ_TIMEOUT_MS = 30_000L
+    companion object {
+        const val DEFAULT_SEEK_PREROLL_MS = 10_000L
+        private const val SEEK_RESTART_THRESHOLD_MS = 15_000L
+        private const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
+        private const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 
         fun createCache(
             tempDirectory: File,
