@@ -187,7 +187,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualitat del vídeo musical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolució per defecte utilitzada per als vídeos musicals</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Intel·ligent</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automàtic (Recomanat)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automàtic</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolució de vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Canvia la resolució d\u0027aquest vídeo musical</string>
@@ -227,10 +227,10 @@
     <string name="animated_cover_resolution_high">Alta (1080p)</string>
     <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Activa portades animades</string>
-    <string name="enable_animated_covers_desc">Mostra portades d\u0027àlbum animades d\u0027Apple Music quan estiguin disponibles. Utilitza més espai d\u0027emmagatzematge i dades mòbils.</string>
+    <string name="enable_animated_covers_desc">Mostra les cobertes animades de Spotify i Apple Music a través de Lyprio quan estiguin disponibles. Usa més emmagatzematge i dades mòbils.</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
     <string name="queue_youtube_history_when_offline">Empeu l\u0027historial de YouTube sense connexió</string>
-    <string name="queue_youtube_history_when_offline_desc">Quan està activat, les cançons que es poden sincronitzar amb l\u0027historial es reintentaran quan tornis a estar connectat. La pausa de l\u0027historial de reproducció i la durada de l\u0027historial seguiran aplicant-se.</string>
+    <string name="queue_youtube_history_when_offline_desc">Desa els informes d\u0027escolta en aquest dispositiu i reintenta després de tornar a connectar mentre l\u0027aplicació està en execució. L\u0027historial en pausa no es registra.</string>
     <string name="search_history">Historial de cerques</string>
     <string name="pause_search_history">Pausa l’historial de cerques</string>
     <string name="clear_search_history">Neteja l’historial de cerques</string>
@@ -2405,4 +2405,11 @@
     <string name="canvas_content_order">Ordre del contingut de Canvas</string>
     <string name="canvas_content_order_desc">Tria quina font d’art animat es prova primer.</string>
     <string name="canvas_source_youtube_music_video">Vídeo musical de YouTube</string>
+    <string name="seek_duration_description_android">Segons a saltar amb doble toc a la portada o mitjançant els controls de salt</string>
+    <string name="seek_duration_description_skip_controls">Segons a saltar amb els controls de salt</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Mantén la pantalla encesa</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="canvas">Canvas</string>
 </resources>

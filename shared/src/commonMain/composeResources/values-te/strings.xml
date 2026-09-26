@@ -476,4 +476,7 @@
     <string name="canvas_content_order">కాన్వాస్ కంటెంట్ ఆర్డర్</string>
     <string name="canvas_content_order_desc">ముందుగా ఏ యానిమేటెడ్ ఆర్ట్‌వర్క్ సోర్స్‌ని ప్రయత్నించాలో ఎంచుకోండి.</string>
     <string name="canvas_source_youtube_music_video">యూట్యూబ్ మ్యూజిక్ వీడియో</string>
+    <string name="lyrics_change_on_tap">నొక్కితే, పాట సాహిత్యాలను మారుసుంది</string>
+    <string name="lyrics_change_on_tap_desc">ఆన్ ఉన్నప్పుడు,‌ ఒక గీతను నొక్కితె ఆ గీత మొదటికే వెళ్తుంది. ఆఫ్ ఉంటె, నొక్కితె ఏమి అవ్వదు.</string>
+    <string name="lyrics_auto_scroll">స్వయంగా పాట సాహిత్యాలను స్క్రోల్ చెయ్యండి.</string>
 </resources>

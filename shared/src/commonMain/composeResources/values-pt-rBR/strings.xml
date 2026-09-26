@@ -177,9 +177,9 @@
     <string name="audio_quality_low">Baixa</string>
     <string name="queue">Fila</string>
     <string name="persistent_queue">Fila persistente</string>
-    <string name="persistent_queue_desc">Restaurar sua última fila ao iniciar o app</string>
+    <string name="persistent_queue_desc">Restaura sua última fila ao iniciar o app</string>
     <string name="auto_load_more">Carregar mais músicas automaticamente</string>
-    <string name="auto_load_more_desc">Automaticamente adicione músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
+    <string name="auto_load_more_desc">Automaticamente adiciona músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
     <string name="skip_silence">Pular silêncio</string>
     <string name="audio_normalization">Normalização de áudio</string>
     <string name="auto_skip_next_on_error">Pular automaticamente para a próxima música quando um erro ocorre</string>
@@ -189,10 +189,10 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade do videoclipe</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada em videoclipes</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para esse videoclipe</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Muda a resolução para esse videoclipe</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Reproduzindo</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache do videoclipe</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Limpar cache de videoclipe</string>
@@ -232,7 +232,7 @@
     <string name="enable_animated_covers_desc">Exibir arte animada de álbum do Apple Music quando disponível. Usa mais armazenamento e dados móveis.</string>
     <string name="pause_listen_history">Pausar o histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline">Salvar histórico do YouTube enquanto estiver offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Quando habilitado, músicas que qualificam para a sincronização do histórico são sincronizadas quando você fica online. A pausa do histórico de reprodução e a duração do histórico ainda se aplicam.</string>
+    <string name="queue_youtube_history_when_offline_desc">Salva registros de escuta neste dispositivo e tenta novamente após reconectar enquanto o aplicativo estiver em execução. Histórico pausado não é registrado.</string>
     <string name="search_history">Histórico de pesquisa</string>
     <string name="pause_search_history">Pausar o histórico de pesquisa</string>
     <string name="clear_search_history">Limpar o histórico de pesquisa</string>
@@ -251,7 +251,7 @@
     <string name="hide_explicit">Ocultar conteúdo explícito</string>
     <string name="hide_explicit_desc">Oculta músicas explícitas da navegação, pesquisa, e reprodução.</string>
     <string name="explicit_only">Mostrar apenas músicas explícitas</string>
-    <string name="explicit_only_desc">Oculte músicas que não estão marcadas como explícitas.</string>
+    <string name="explicit_only_desc">Oculta músicas que não estão marcadas como explícitas.</string>
     <string name="action_backup">Fazer backup</string>
     <string name="action_restore">Restaurar</string>
     <string name="backup_create_success">O backup foi criado com sucesso</string>
@@ -341,7 +341,7 @@
     <string name="settings_backup_restore_description">Backup e restauração, importar playlists</string>
     <string name="settings_application_about">Aplicativo e Sobre</string>
     <string name="settings_open_supported_links_title">Abrir links suportados</string>
-    <string name="settings_open_supported_links_description">Permitir o aplicativo de abrir links suportados</string>
+    <string name="settings_open_supported_links_description">Permite que o aplicativo abra links suportados</string>
     <string name="settings_updates_title">Atualizações</string>
     <string name="settings_updates_available_description">Uma nova atualização do Metrolist está disponível</string>
     <string name="settings_about_title">Sobre o Metrolist</string>
@@ -408,7 +408,7 @@
     <string name="song_gestures">Gestos de músicas</string>
     <string name="appearance_enable_swipe_to_change_track">Deslizar as capas para mudar as músicas</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Reproduzir vídeos no mini reprodutor</string>
-    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Mostre videoclipes enquanto o mini-reprodutor estiver minimizado</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Mostra videoclipes enquanto o mini-reprodutor estiver minimizado</string>
     <string name="appearance_mini_player_swipe_sensitivity">Sensibilidade do deslize</string>
     <string name="appearance_misc">Outros</string>
     <string name="appearance_default_open_tab">Aba padrão ao abrir o app</string>
@@ -456,9 +456,9 @@
     <string name="lyrics_hide_status_bar_fullscreen">Esconder controle de mídia em tela cheia</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Esconde o controle de mídia enquanto o modo de tela cheia com letras está ativo.</string>
     <string name="lyrics_change_on_tap">Mudar as letras no toque</string>
-    <string name="lyrics_change_on_tap_desc">Quando ligado, tocando na linha procura o começo daquela linha. Quando desligado, tocar não faz nada.</string>
-    <string name="lyrics_auto_scroll">Letras com deslocamento atuomático</string>
-    <string name="lyrics_auto_scroll_desc">Letras com deslocamento sincronizado automaticamente com a reprodução.</string>
+    <string name="lyrics_change_on_tap_desc">Quando ligado, tocar na linha leva ao início dela. Quando desligado, os toques não realizam nenhuma ação.</string>
+    <string name="lyrics_auto_scroll">Letras com deslocamento automático</string>
+    <string name="lyrics_auto_scroll_desc">Rola as letras sincronizadas automaticamente com a reprodução.</string>
     <string name="lyrics_show_on_player">Mostrar as letras no reprodutor</string>
     <string name="lyrics_show_on_player_desc">Mostra a linha da letra ativa abaixo da capa do álbum.</string>
     <string name="lyrics_display">Exibição</string>
@@ -497,7 +497,7 @@
     <string name="my_top_100">Meu top 100</string>
     <string name="uploaded_playlist_name">Enviados</string>
     <string name="prompt_continue_playback">Pergunte antes de continuar a reprodução</string>
-    <string name="prompt_continue_playback_desc">Restaurar a reprodução anterior e perguntrar antes da reprodução continuar quando o aplicativo abrir.</string>
+    <string name="prompt_continue_playback_desc">Restaura a reprodução anterior e pergunta antes da reprodução continuar quando o aplicativo abrir.</string>
     <string name="continue_playback_title">Continuar a reprodução?</string>
     <string name="continue_playback_message">Continuar a reprodução de \"%1$s\"?</string>
     <string name="yes">Sim</string>
@@ -541,9 +541,9 @@
         <item quantity="other">%1$d faixas</item>
     </plurals>
     <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">Foi pulado uma %1$d playlist porque suas músicas não poderam ser carregadas.</item>
-        <item quantity="many">"Foi pulado  %1$d playlists porque suas músicas não poderam ser carregadas."</item>
-        <item quantity="other">Foi pulado %1$d playlists porque suas músicas não poderam ser carregadas.</item>
+        <item quantity="one">Foi pulado %1$d playlist porque suas músicas não puderam ser carregadas.</item>
+        <item quantity="many">Foi pulado %1$d de playlists porque suas músicas não puderam ser carregadas.</item>
+        <item quantity="other">Foi pulado %1$d playlists porque suas músicas não puderam ser carregadas.</item>
     </plurals>
     <string name="spotify_import_skipped_details">Não foi possível carregar as seguintes playlists:\n%1$s</string>
     <string name="spotify_login_failed">Falha no login do Spotify: %1$s</string>
@@ -588,7 +588,7 @@
     <string name="scrobble_max_delay_description">Máximo de segundos antes de forçar um scrobble</string>
     <string name="lastfm_connect_account">Conectar sua conta Last.fm</string>
     <string name="lastfm_enable_description">Scroblar faixas reproduzidas para sua conta Last.fm</string>
-    <string name="lastfm_now_playing_description">Mostre a faixa tocando atualmente no Last.fm</string>
+    <string name="lastfm_now_playing_description">Mostra a faixa tocando atualmente no Last.fm</string>
     <string name="lastfm_connect_title">Conectar Last.fm</string>
     <string name="lastfm_connect_description">Insira suas credenciais do Last.fm para habilitar o scrobbling</string>
     <string name="lastfm_home_title">Seus scrobbles do Last.fm</string>
@@ -599,10 +599,10 @@
     <string name="lastfm_show_on_home">Mostrar no Início</string>
     <string name="lastfm_show_on_home_description">Exibe seus maiores artistas e obsessões na tela de Início</string>
     <string name="lastfm_friends_title">Atividade dos amigos</string>
-    <string name="lastfm_friends_description">Mostre o que seus amigos estão ouvindo no menu lateral</string>
+    <string name="lastfm_friends_description">Mostra o que seus amigos estão ouvindo no menu lateral</string>
     <string name="listenbrainz_connect_token">Conectar com um token de usuário do ListenBrainz</string>
     <string name="listenbrainz_enable_description">Envie faixas reproduzidas ao ListenBrainz</string>
-    <string name="listenbrainz_now_playing_description">Mostre a faixa tocando atualmente no ListenBrainz</string>
+    <string name="listenbrainz_now_playing_description">Mostra a faixa tocando atualmente no ListenBrainz</string>
     <string name="listenbrainz_connect_title">Conectar ListenBrainz</string>
     <string name="listenbrainz_user_token">Token de usuário</string>
     <string name="restore_database_incompatible">Esse backup usa a versão %1$d do banco de dados, mas esse aplicativo suporta até a versão %2$d. Atualize o Metrolist e tente novamente.</string>
@@ -622,7 +622,7 @@
     <string name="content_filters_title">Filtros de Conteúdo</string>
     <string name="content_filters_filtering">Filtragem</string>
     <string name="hide_video_songs">Ocultar videoclipes</string>
-    <string name="hide_video_songs_desc">Oculte versões em vídeo das músicas na pesquisa e playlists</string>
+    <string name="hide_video_songs_desc">Oculta versões em vídeo das músicas na pesquisa e playlists</string>
     <string name="hide_non_musical_videos">Esconder vídeos não-musicais</string>
     <string name="hide_non_musical_videos_desc">Mantém videoclipes oficiais porém esconde outros vídeos como vlogs e trailers</string>
     <string name="hide_podcasts">Ocultar podcasts</string>
@@ -653,8 +653,8 @@
     <string name="listen_together_pending_suggestions">Sugestões pendentes</string>
     <string name="listen_together_end_session">Finalizar sessão</string>
     <string name="listen_together_leave">Sair</string>
-    <string name="listen_together_guest_choice_title">Ouvir em Conjunto</string>
-    <string name="listen_together_guest_choice_message">Adicionar essa música à fila da sala ou sair do Ouvir em Conjunto e ouvir sozinho?</string>
+    <string name="listen_together_guest_choice_title">Ouvir Juntos</string>
+    <string name="listen_together_guest_choice_message">Adicionar essa música à fila da sala ou sair do Ouvir Juntos e ouvir sozinho?</string>
     <string name="listen_together_guest_queue">Adicionar à fila da sala</string>
     <string name="listen_together_guest_solo">Sair e ouvir sozinho</string>
     <string name="listen_together_waiting_for_approval">Aguardando que o anfitrião aprove sua solicitação…</string>
@@ -932,7 +932,7 @@
     <string name="listen_together_pair_this_room">Emparelhar esta sala</string>
     <string name="listen_together_server">Servidor</string>
     <string name="listen_together_servers">Servidores</string>
-    <string name="listen_together_share_logs">Compartilhar registros do Ouvir em Conjunto</string>
+    <string name="listen_together_share_logs">Compartilhar registros do Ouvir Juntos</string>
     <string name="listen_together_users">Usuários</string>
     <string name="listen_together_android_user">Usuário Android</string>
     <string name="listen_together_blocked_by_host">Bloqueado pelo anfitrião</string>
@@ -1065,7 +1065,7 @@
     <string name="unselect">Deselecionar</string>
     <string name="queue_selected">Selecionado</string>
     <string name="select_track_by_artist">Selecionar %1$s por %2$s</string>
-    <string name="settings_integrations_description">Discord, scrobbling e Ouvir em Conjunto</string>
+    <string name="settings_integrations_description">Discord, scrobbling e Ouvir Juntos</string>
     <string name="settings_storage_used">%1$s usados</string>
     <string name="share_album">Compartilhar o álbum</string>
     <string name="share_artist">Compartilhar o artista</string>
@@ -1112,7 +1112,7 @@
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_lifetime">Todo o tempo</string>
-    <string name="statistics_listening_habits">Hábitos de escutar</string>
+    <string name="statistics_listening_habits">Hábitos de escuta</string>
     <string name="statistics_overview">Visão geral</string>
     <string name="statistics_period_summary">Em %1$s você escutou %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
@@ -1299,21 +1299,21 @@
     <string name="no_bio_hint">Este artista ainda não tem uma biografia, mas você pode ajudar editando seu perfil no Last.fm.</string>
     <string name="lastfm_link_text">Perfil do Last.fm</string>
     <string name="link_copied">Link copiado para a área de transferência</string>
-    <string name="now_playing">Agora Reproduzindo</string>
+    <string name="now_playing">Reproduzindo agora</string>
     <string name="close">Fechar</string>
     <plurals name="n_time">
         <item quantity="one">%1$d vez</item>
         <item quantity="many">%1$d vezes</item>
         <item quantity="other">%1$d vezes</item>
     </plurals>
-    <string name="seek_duration">Procurar duração</string>
+    <string name="seek_duration">Duração da busca</string>
     <string name="seek_duration_description">Segundos para pular com as setas</string>
     <string name="gradient">Gradiente</string>
     <string name="shuffle_playlist_first">Aleatorizar playlist/álbum primeiro</string>
     <string name="shuffle_playlist_first_desc">Quando reproduzindo de forma aleatória, toque todas as músicas da playlist original/álbum primeiro, depois conteúdo similar</string>
     <string name="prevent_duplicate_tracks_in_queue">Prevenir duplicações de faixas na fila</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Quando adicionando uma faixa á fila, remova-o de sua posição anterior se estiver presente</string>
-    <string name="skip_silence_desc">Avançe rapidamente as partes silenciosas das músicas</string>
+    <string name="skip_silence_desc">Avança rapidamente as partes silenciosas das músicas</string>
     <string name="skip_silence_instant">Pular o silêncio instantaneamente</string>
     <string name="skip_silence_instant_desc">Pular adiante durante momentos de silêncios ao invés de avançar a reprodução</string>
     <string name="token_login_title">Inicio de Sessão Avançada</string>
@@ -1335,7 +1335,7 @@
     <string name="persistent_shuffle_title">Aleatório persistente</string>
     <string name="persistent_shuffle_desc">Mantém o aleatório ativo ao iniciar novas músicas ou playlists</string>
     <string name="remember_shuffle_and_repeat">Lembrar o aleatório e repetir</string>
-    <string name="remember_shuffle_and_repeat_desc">Lembrar o modo aleatório e repetir ao reiniciar o app</string>
+    <string name="remember_shuffle_and_repeat_desc">Lembra o modo aleatório e repetir ao reiniciar o app</string>
     <string name="export_playlist">Exportar playlist</string>
     <string name="export_failed">A playlist falhou em exportar</string>
     <string name="auto_download_on_like">Baixar automaticamente no favoritar</string>
@@ -1362,7 +1362,7 @@
     <string name="sleep_timer_custom">Personalizado</string>
     <string name="player_settings_category">Categoria</string>
     <string name="disable_load_more_when_repeat_all">Desativar o carregamento automático no modo de repetição de tudo</string>
-    <string name="disable_load_more_when_repeat_all_desc">Não carregue automaticamente mais músicas ou conteúdo similar quando o modo de repitir tudo estiver ativado</string>
+    <string name="disable_load_more_when_repeat_all_desc">Não carrega automaticamente mais músicas ou conteúdo similar quando o modo de repetir tudo estiver ativado</string>
     <string name="pause_music_when_media_is_muted">Pausar música quando a media estiver mutada</string>
     <string name="keep_screen_on_when_player_is_expanded">Mantenha a tela ligada quando o reprodutor estiver expandido</string>
     <string name="beta_tag">[BETA]</string>
@@ -1389,7 +1389,7 @@
     <string name="google_cast_description">Ative a transmissão de áudio para os dispositivos ativados Chromecast ou outros</string>
     <string name="lyrics_romanize_as_main">Mostrar letras romanizadas como principal</string>
     <string name="lyrics_romanization_syllable_title">Sílabas romanizadas em baixo das palavras</string>
-    <string name="lyrics_romanization_syllable_description">Mostre a romanização diretamente em baixo de cada palavra em letras sincronizadas (Estilo Apple Music)</string>
+    <string name="lyrics_romanization_syllable_description">Mostra a romanização diretamente em baixo de cada palavra em letras sincronizadas (Estilo Apple Music)</string>
     <string name="username">Nome de usuário</string>
     <string name="password">Senha</string>
     <string name="details_desc">Ver informações da música</string>
@@ -1418,7 +1418,7 @@
     <string name="turntable_widget_description">Capa circular com controles de reprodução</string>
     <string name="widget_music_player">Tocador de música</string>
     <string name="widget_turntable">Toca-discos</string>
-    <string name="listen_together">Ouvir em Conjunto</string>
+    <string name="listen_together">Ouvir Juntos</string>
     <string name="listen_together_server_url">URL do Server</string>
     <string name="listen_together_custom_server">Servidor customizado</string>
     <string name="listen_together_connected">Conectado</string>
@@ -1433,10 +1433,10 @@
     <string name="listen_together_auto_approval_joins">Aprovar automaticamente solicitações de entrada</string>
     <string name="listen_together_auto_approval_joins_desc">Aceite automaticamente solicitações de entrada ao invés de revisar manualmente</string>
     <string name="listen_together_auto_approval_suggestions">Aprovar automaticamente sugestões de músicas</string>
-    <string name="listen_together_auto_approval_suggestions_desc">Aprove e adicione a fila automaticamente sugestões de músicas dos convidados</string>
+    <string name="listen_together_auto_approval_suggestions_desc">Aprova e adiciona à fila as sugestões de músicas dos convidados automaticamente</string>
     <string name="listen_together_sync_volume">Sincronizar o volume do anfitrião</string>
     <string name="listen_together_sync_volume_desc">Os convidados seguirão o volume do anfitrião</string>
-    <string name="listen_together_not_configured">Ouvir em Conjunto não está configurado. Por favor, configure a URL do servidor em Configurações → Integrações → Ouvir em Conjunto.</string>
+    <string name="listen_together_not_configured">Ouvir Juntos não está configurado. Por favor, configure a URL do servidor em Configurações → Integrações → Ouvir Juntos.</string>
     <string name="listen_together_room_created">Sala criada: %1$s</string>
     <string name="invalid_room_code">Código de sala inválido</string>
     <string name="leave_room">Sair da sala</string>
@@ -1635,9 +1635,9 @@
     <string name="detail_explicit">Explícito</string>
     <string name="detail_none">Nenhum</string>
     <string name="detail_title">Título</string>
-    <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027 no YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027</string>
     <string name="unknown_error">Desconhecido</string>
-    <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
+    <string name="listen_together_how_it_works_body">Ouvir Juntos permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="selected">Selecionado</string>
     <string name="discord_connected">Conectado</string>
@@ -1785,7 +1785,7 @@
     <string name="spotify_import_song_count">%1$d música</string>
     <string name="spotify_import_song_count_plural">%1$d músicas</string>
     <string name="spotify_import_import_playlists">Importe playlists</string>
-    <string name="spotify_import_destination_description">Crie uma playlist sincronizada do YouTube Music ou adicione essas músicas para o que você pode editar.</string>
+    <string name="spotify_import_destination_description">Cria uma playlist sincronizada do YouTube Music ou adiciona essas músicas para uma que você possa editar.</string>
     <string name="spotify_import_create_new_playlist">Crie uma nova playlist do YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existentes</string>
     <string name="spotify_import_playlist_progress">Playlist %1$d de %2$d</string>
@@ -1833,18 +1833,18 @@
     <string name="settings_floating_search">Pesquisa flutuante</string>
     <string name="settings_floating_search_description">Abrir a pesquisa no pop-up de destaque</string>
     <string name="settings_system_window_frame">Frame da janela do sistema</string>
-    <string name="settings_system_window_frame_description">Usar o frame da janela do sistema ao invés de decorações customizadas. Requer uma reinicialização.</string>
-    <string name="settings_disable_wayland_fix">Dessativar a correção de escala do Wayland</string>
-    <string name="settings_disable_wayland_fix_description">Desative a detecção de escala automática para sessões do Wayland. Requer uma reinicialização.</string>
+    <string name="settings_system_window_frame_description">Usa o frame da janela do sistema ao invés de decorações customizadas. Requer uma reinicialização.</string>
+    <string name="settings_disable_wayland_fix">Desativar a correção de escala do Wayland</string>
+    <string name="settings_disable_wayland_fix_description">Desativa a detecção de escala automática para sessões do Wayland. Requer uma reinicialização.</string>
     <string name="settings_crop_album_art">Cortar a arte do álbum</string>
-    <string name="settings_crop_album_art_description">Corte a imagem do álbum para encaixar na interface do reprodutor</string>
+    <string name="settings_crop_album_art_description">Corta a imagem do álbum para encaixar na interface do reprodutor</string>
     <string name="settings_content_language">Idioma do conteúdo padrão</string>
     <string name="settings_content_country">País do conteúdo padrão</string>
     <string name="settings_swap_player_controls">Troque os botões do reprodutor e as informações da músicca</string>
-    <string name="settings_swap_player_controls_description">Coloque os botões do reprodutor no meio e as informações da música na direita</string>
+    <string name="settings_swap_player_controls_description">Coloca os botões do reprodutor no meio e as informações da música na direita</string>
     <string name="settings_player_interface">Interface do reprodutor</string>
-    <string name="settings_rounded_play_button_description">Use um retângulo redondo para o reprodutor principal e o botão de pausa</string>
-    <string name="settings_show_artist_photos_description">Mostre as fotos dos artista em todo o aplicativo</string>
+    <string name="settings_rounded_play_button_description">Usa um retângulo redondo para o reprodutor principal e o botão de pausa</string>
+    <string name="settings_show_artist_photos_description">Mostra as fotos dos artista em todo o aplicativo</string>
     <string name="settings_artist_sources">Fontes das imagens do artista</string>
     <string name="settings_artist_icon_source">Fontes dos ícones do artista</string>
     <string name="settings_artist_icon_source_description">Escolha a fonte usada para o ícone do artista</string>
@@ -1855,9 +1855,9 @@
     <string name="discord_logged_in">Conectado</string>
     <string name="discord_app_id_help">Determina o nome da atividade mostrado no Discord. Crie o seu própio aplicativo no discord.com/developers/aplications.</string>
     <string name="discord_available_variables">Variantes disponíveis:</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Rotacionar automaticamente entre as fotos do artista disponíveis</string>
+    <string name="settings_lastfm_photo_auto_cycle_description">Rotaciona automaticamente entre as fotos do artista disponíveis</string>
     <string name="settings_seconds_value">%1$d segundos</string>
-    <string name="settings_playback_speed_locked_listen_together">Velocidade da reprodução está corrigido no Ouvir em Conjunto</string>
+    <string name="settings_playback_speed_locked_listen_together">Velocidade da reprodução está corrigido no Ouvir Juntos</string>
     <string name="listen_together_how_it_works">Como funciona</string>
     <string name="server_logs">Registros do servidor</string>
     <string name="server_logs_desc">Registros de conexões e depuração</string>
@@ -1934,4 +1934,83 @@
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
     <string name="canvas_content_order_desc">Escolha qual fonte de arte animada tentar primeiro.</string>
     <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
+    <string name="recap_playlists">Playlists de Recap</string>
+    <string name="menu_seek_forward">Avançar</string>
+    <string name="menu_seek_backward">Retroceder</string>
+    <string name="menu_remove_download">Remover Download</string>
+    <string name="sleep_timer_end_of_song">Fim da música atual</string>
+    <string name="fade_out_audio">Desvanecer áudio</string>
+    <string name="loading_details">Carregando detalhes…</string>
+    <string name="stats_for_nerds">Estatísticas para nerds</string>
+    <string name="copy_debug_info">Copiar informações de depuração</string>
+    <string name="copy_url_at_current_time">Copiar URL no momento atual</string>
+    <string name="offset_ms">%1$d ms</string>
+    <string name="positive_values_delay_lyrics">Valores positivos atrasam as letras</string>
+    <string name="loading_provider_results">Carregando resultados do provedor…</string>
+    <string name="retry_cleanup">Tentar a limpeza novamente</string>
+    <string name="windows_login_helper">Auxiliar de Login do Windows</string>
+    <string name="start_login_process">Iniciar Processo de Login</string>
+    <string name="youtube_login_webview_unwritable">O login do YouTube não pode iniciar porque o diretório de dados do WebView não é gravável.</string>
+    <string name="discord_login_webview_unwritable">O login do Discord não pode ser iniciado porque seu diretório de dados do WebView não é gravável.</string>
+    <string name="confirm_delete_stored_audio">Os arquivos de áudio armazenados selecionados serão excluídos.</string>
+    <string name="clear_collection_confirm">Limpar %1$s?</string>
+    <string name="confirm_clear_collection">Todos os arquivos de áudio armazenados nesta coleção serão excluídos.</string>
+    <string name="enable_rich_presence">Ativar Presença Rica</string>
+    <string name="share_music_discord">Compartilhe sua música atual no Discord</string>
+    <string name="app_id">ID do App</string>
+    <string name="discord_application_id">ID da aplicação do Discord</string>
+    <string name="discord_app_id_placeholder">Deixe vazio para o padrão (Metrolist)</string>
+    <string name="activity_type">Tipo de Atividade</string>
+    <string name="show_when_paused">Mostrar quando em pausa</string>
+    <string name="show_when_paused_desc">Mantenha seu status visível mesmo quando a música não estiver tocando</string>
+    <string name="show_details">Mostrar Detalhes</string>
+    <string name="show_details_desc">Mostrar título da música como status principal</string>
+    <string name="show_buttons">Mostrar Botões</string>
+    <string name="show_buttons_desc">Mostrar botões clicáveis no seu perfil do Discord</string>
+    <string name="button_number">Botão %1$d</string>
+    <string name="enable_scrobbling">Habilitar Scrobbling</string>
+    <string name="scrobbling_desc">Scroblar músicas automaticamente</string>
+    <string name="send_now_playing">Enviar Reproduzindo Agora</string>
+    <string name="send_now_playing_desc">Atualiza seu status no Last.fm enquanto ouve</string>
+    <string name="min_track_duration">Duração mínima da faixa: %1$ds</string>
+    <string name="max_delay">Atraso máximo: %1$ds</string>
+    <string name="login_to_lastfm">Entrar no Last.fm</string>
+    <string name="deleting_history_item">Excluindo item do histórico</string>
+    <string name="deleting_history_wait">Por favor, aguarde enquanto a entrada do histórico é removida.</string>
+    <string name="edit_metadata">Editar metadados</string>
+    <plurals name="remove_songs_from_device_confirm">
+        <item quantity="one">Remover %1$d música deste dispositivo?</item>
+        <item quantity="many">Remover %1$d de músicas deste dispositivo?</item>
+        <item quantity="other">Remover %1$d músicas deste dispositivo?</item>
+    </plurals>
+    <plurals name="delete_history_items_confirm">
+        <item quantity="one">Deletar %1$d item do histórico?</item>
+        <item quantity="many">Deletar %1$d de itens do histórico?</item>
+        <item quantity="other">Deletar %1$d itens do histórico?</item>
+    </plurals>
+    <string name="show_artist_icons">Mostrar ícones de artista</string>
+    <string name="canvas">Canvas</string>
+    <string name="device_connect_handoff_failed">Ouvir Juntos não pôde retomar. A reprodução continua localmente.</string>
+    <string name="device_connect_handoff_pending">A transferência do Ouvir Juntos está pendente.</string>
+    <string name="device_connect_unshareable_queue">Esta fila contém arquivos locais e não pode ser compartilhada.</string>
+    <string name="device_connect_split_conflict">As filas foram alteradas em ambos os lados. Conecte-se novamente para escolher uma.</string>
+    <string name="device_connect_reconnecting">Reconectando…</string>
+    <string name="device_connect_final_output_required">Pelo menos um dispositivo deve reproduzir áudio.</string>
+    <string name="device_connect_this_device_label">Este dispositivo</string>
+    <string name="device_connect_audio_outputs_title">Reproduzir áudio em</string>
+    <string name="device_connect_sync_too_large">Esta fila é grande demais para sincronizar.</string>
+    <string name="device_connect_sync_stale_queue">A fila mudou. Tente novamente.</string>
+    <string name="device_connect_sync_conflict">Encerre a sessão atual antes de sincronizar.</string>
+    <string name="device_connect_sync_active">A sincronização de reprodução está ativa.</string>
+    <string name="video_stats_position_vol">Posição / Vol</string>
+    <string name="video_stats_media_stream">Stream de Mídia</string>
+    <string name="video_stats_stream_source">Fonte de Stream</string>
+    <string name="video_stats_color_space">Espaço de Cor</string>
+    <string name="video_stats_render_latency">Latência de Renderização</string>
+    <string name="video_stats_av_sync">Sincronização A/V (Deriva)</string>
+    <string name="video_stats_dropped_frames">Quadros Perdidos</string>
+    <string name="video_stats_current_fps">FPS Atual</string>
+    <string name="video_stats_container_format">Formato do Container</string>
+    <string name="video_stats_video_codec">Codec de Vídeo</string>
+    <string name="video_stats_mv_source">Fonte MV</string>
 </resources>

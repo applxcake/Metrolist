@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipului muzical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția implicită utilizată pentru videoclipurile muzicale</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligentă</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat (Recomandat)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezoluție video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Schimbă rezoluția acestui videoclip muzical</string>
@@ -232,7 +232,7 @@
     <string name="enable_animated_covers_desc">Afișează coperte de album animate de pe Apple Music atunci când sunt disponibile. Folosește mai multă stocare și date mobile.</string>
     <string name="pause_listen_history">Întrerupe istoricul ascultărilor</string>
     <string name="queue_youtube_history_when_offline">Pune în coadă istoricul YouTube atunci când ești offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Atunci când această opțiune este activată, se va încerca din nou adăugarea melodiilor care se califică pentru sincronizarea istoricul în istoric odată ce revii online. Întreruperea istoricului ascultărilor și durata acestuia se aplică în continuare.</string>
+    <string name="queue_youtube_history_when_offline_desc">Salvează rapoartele de ascultare pe acest dispozitiv și reîncearcă după reconectare în timp ce aplicația rulează. Istoricul întrerupt nu este înregistrat.</string>
     <string name="search_history">Istoric căutări</string>
     <string name="pause_search_history">Întrerupe istoricul căutărilor</string>
     <string name="clear_search_history">Șterge istoricul căutărilor</string>
@@ -648,8 +648,8 @@
     <string name="listen_together_pending_suggestions">Sugestii în așteptare</string>
     <string name="listen_together_end_session">Încheie sesiunea</string>
     <string name="listen_together_leave">Părăsește</string>
-    <string name="listen_together_guest_choice_title">Ascultă împreună</string>
-    <string name="listen_together_guest_choice_message">Adaugi această melodie în coada camerei sau părăsești Ascultă împreună și o asculți singur(ă)?</string>
+    <string name="listen_together_guest_choice_title">Ascultați împreună</string>
+    <string name="listen_together_guest_choice_message">Adaugi această melodie în coada camerei sau părăsești Ascultați împreună și o asculți singur(ă)?</string>
     <string name="listen_together_guest_queue">Adaugă la coada camerei</string>
     <string name="listen_together_guest_solo">Părăsește și ascultă singur(ă)</string>
     <string name="listen_together_waiting_for_approval">Se așteaptă aprobarea solicitării tale de către gazdă…</string>
@@ -1072,7 +1072,7 @@
     <string name="unselect">Deselectează</string>
     <string name="queue_selected">Selectată</string>
     <string name="select_track_by_artist">Selectează %1$s de %2$s</string>
-    <string name="settings_integrations_description">Discord, scrobbling și Ascultă împreună</string>
+    <string name="settings_integrations_description">Discord, scrobbling și Ascultați împreună</string>
     <string name="settings_storage_used">%1$s utilizat</string>
     <string name="share_album">Distribuie albumul</string>
     <string name="share_artist">Distribuie artistul</string>
@@ -1406,14 +1406,14 @@
     <string name="download_desc">Fă disponibil pentru redare offline</string>
     <string name="refetch_desc">Preia metadatele cele mai recente de la YouTube Music</string>
     <string name="cache_size_warning_title">Stai puțin!</string>
-    <string name="cache_size_warning_message">Ai ales o limită de mărime a cache-ului mai mică decât ceea ce utilizează aplicația în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din cache %2$spentru a se potrivi cu noua limită. Continui oricum?</string>
+    <string name="cache_size_warning_message">Ai ales o limită de dimensiune a cache-ului mai mică decât ceea ce utilizează aplicația în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din cache %2$spentru a se potrivi cu noua limită. Continui oricum?</string>
     <string name="lyrics_animation_style">Stil de animație pentru fiecare cuvânt</string>
     <string name="none">Niciuna</string>
     <string name="expressive_style">Expresiv</string>
     <string name="simple_style">Simplu</string>
-    <string name="lyrics_text_size">Mărime text versuri</string>
+    <string name="lyrics_text_size">Dimensiune text versuri</string>
     <string name="lyrics_line_spacing">Spațierea dintre versuri</string>
-    <string name="subtitle_text_size">Mărime text subtitrări video</string>
+    <string name="subtitle_text_size">Dimensiune text subtitrări video</string>
     <string name="error_title">Eroare</string>
     <string name="guest">Invitat</string>
     <string name="album_art">Coperta albumului</string>
@@ -1444,7 +1444,7 @@
     <string name="listen_together_auto_approval_suggestions_desc">Aprobă și adaugă la coadă automat sugestiile de melodii de la invitați</string>
     <string name="listen_together_sync_volume">Sincronizare volum gazdă</string>
     <string name="listen_together_sync_volume_desc">Invitații urmează nivelul de volum al gazdei</string>
-    <string name="listen_together_not_configured">Funcția Ascultă împreună nu este configurată. Te rugăm să setezi URL-ul serverului în Setări → Integrări → Ascultă împreună.</string>
+    <string name="listen_together_not_configured">Funcția Ascultă împreună nu este configurată. Te rugăm să setezi URL-ul serverului în Setări → Integrări → Ascultați împreună.</string>
     <string name="listen_together_room_created">Cameră creată: %1$s</string>
     <string name="invalid_room_code">Cod de cameră invalid</string>
     <string name="leave_room">Părăsește camera</string>
@@ -1671,7 +1671,7 @@
     <string name="settings_lastfm_photo_auto_cycle_description">Schimbă automat fotografiile disponibile ale artistului</string>
     <string name="settings_lastfm_photo_cycle_interval">Interval de rotație al pozelor</string>
     <string name="settings_seconds_value">%1$d (de) secunde</string>
-    <string name="settings_playback_speed_locked_listen_together">Viteza de redare este fixă în timpul folosirii funcției Ascultă împreună</string>
+    <string name="settings_playback_speed_locked_listen_together">Viteza de redare este fixă în timpul folosirii funcției Ascultați împreună</string>
     <string name="settings_diagnostic_logging">Jurnale pentru diagnosticare</string>
     <string name="settings_diagnostic_logging_description">Scrie diagnosticele aplicației în fișierul de jurnal logcat</string>
     <string name="settings_view_application_logs">Vezi jurnalele aplicației</string>
@@ -2043,16 +2043,16 @@
     <string name="backup_filename" translatable="false">backup-metrolist</string>
     <string name="create_backup_countdown">Creează backup (%1$d)</string>
     <string name="paired_devices">Dispozitive asociate</string>
-    <string name="listen_together_title">Ascultă împreună</string>
+    <string name="listen_together_title">Ascultați împreună</string>
     <string name="username_to_block_hint">Niciun utilizator blocat</string>
     <string name="blocked_user_count">%1$d blocați</string>
-    <string name="listen_together_log_title">Jurnale Ascultă împreună</string>
+    <string name="listen_together_log_title">Jurnale Ascultați împreună</string>
     <string name="logs_copied_to_clipboard">Jurnale copiate în clipboard</string>
     <string name="logs_cleared">Jurnale șterse</string>
     <string name="copy_all">Copiază tot</string>
     <string name="clear_logs">Șterge jurnalele</string>
     <string name="listen_together_how_it_works">Cum funcționează</string>
-    <string name="listen_together_how_it_works_body">Funcția Ascultă împreună îți permite să asculți muzică în sincronizare cu prietenii. Gazda controlează redarea, iar invitații o urmează automat.</string>
+    <string name="listen_together_how_it_works_body">Funcția Ascultați împreună îți permite să asculți muzică în sincronizare cu prietenii. Gazda controlează redarea, iar invitații o urmează automat.</string>
     <string name="listen_together_how_it_works_bullets">• Creează o cameră pentru a deveni gazda\n• Distribuie codul camerei prietenilor\n• Invitații se pot alătura folosind codul camerei\n• Doar gazda poate controla redarea</string>
     <string name="remove_server">Elimină serverul</string>
     <string name="selected">Selectat</string>
@@ -2414,7 +2414,7 @@
         <item quantity="other">S-au omis %1$d de playlisturi Spotify care nu au avut melodii importabile.</item>
     </plurals>
     <string name="device_connect_split_conflict">Cozile s-au modificat pe ambele dispozitive. Conectează-te din nou pentru a alege una.</string>
-    <string name="device_connect_handoff_pending">Transferul pentru Ascultă împreună este în așteptare.</string>
+    <string name="device_connect_handoff_pending">Transferul pentru Ascultați împreună este în așteptare.</string>
     <string name="device_connect_this_device_label">Acest dispozitiv</string>
     <string name="device_connect_reconnecting">Se reconectează…</string>
     <string name="settings_disable_wayland_fix_description">Dezactivează detecția scalării automate pentru sesiunile Wayland. Necesită o repornire.</string>
@@ -2451,7 +2451,7 @@
     <string name="device_connect_forget">Uită</string>
     <string name="device_connect_forget_title">Uiți de %1$s?</string>
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
-    <string name="device_connect_handoff_failed">Funcția Ascultă împreună nu a putut fi reluată. Redarea va continua local.</string>
+    <string name="device_connect_handoff_failed">Funcția Ascultați împreună nu a putut fi reluată. Redarea va continua local.</string>
     <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală.</string>
     <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>

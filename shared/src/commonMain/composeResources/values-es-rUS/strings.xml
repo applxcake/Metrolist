@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calidad del video musical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución por defecto de los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automática</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática (Recomendada)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución de video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambiar la resolución de este video musical</string>
@@ -232,7 +232,7 @@
     <string name="enable_animated_covers_desc">Muestra las portadas animadas de Apple Music cuando estén disponibles. Utiliza más almacenamiento y datos móviles.</string>
     <string name="pause_listen_history">Pausar historial de escucha</string>
     <string name="queue_youtube_history_when_offline">Guardar historial de YouTube sin conexión</string>
-    <string name="queue_youtube_history_when_offline_desc">Cuando está habilitado, las canciones que califican para sincronización de historial se reintentarán cuando vuelvas a estar en línea. La pausa del historial y su duración siguen aplicando.</string>
+    <string name="queue_youtube_history_when_offline_desc">Guarda los informes de reproducción en este dispositivo y reintenta tras reconectar mientras la aplicación esté activa. El historial pausado no se registra.</string>
     <string name="search_history">Historial de búsqueda</string>
     <string name="pause_search_history">Pausar el historial de búsqueda</string>
     <string name="clear_search_history">Borrar historial de búsqueda</string>
@@ -654,7 +654,7 @@
     <string name="listen_together_end_session">Terminar sesión</string>
     <string name="listen_together_leave">Salir</string>
     <string name="listen_together_guest_choice_title">Listen Together</string>
-    <string name="listen_together_guest_choice_message">¿Agregar esta música a la fila de la sala o salir de Escuchar juntos y escuchar por tu cuenta?</string>
+    <string name="listen_together_guest_choice_message">¿Agregar esta música a la fila de la sala o salir de Listen Together y escuchar por tu cuenta?</string>
     <string name="listen_together_guest_queue">Agregar a la fila de la sala</string>
     <string name="listen_together_guest_solo">Salir y escuchar solo</string>
     <string name="listen_together_waiting_for_approval">Esperando a que el anfitrión apruebe tu solicitud…</string>
@@ -941,7 +941,7 @@
     <string name="listen_together_pair_this_room">Emparejar esta sala</string>
     <string name="listen_together_server">Servidor</string>
     <string name="listen_together_servers">Servidores</string>
-    <string name="listen_together_share_logs">Compartir registros de Escuchar juntos</string>
+    <string name="listen_together_share_logs">Compartir registros de Listen Together</string>
     <string name="listen_together_users">Usuarios</string>
     <string name="listen_together_android_user">Usuario Android</string>
     <string name="listen_together_blocked_by_host">Bloqueado por el anfitrión</string>
@@ -1077,7 +1077,7 @@
     <string name="unselect">Deseleccionar</string>
     <string name="queue_selected">Seleccionado</string>
     <string name="select_track_by_artist">Seleccionar %1$s de %2$s</string>
-    <string name="settings_integrations_description">Discord, scrobbling y Escuchar juntos</string>
+    <string name="settings_integrations_description">Discord, scrobbling y Listen Together</string>
     <string name="settings_storage_used">%1$s utilizado</string>
     <string name="share_album">Compartir álbum</string>
     <string name="share_artist">Compartir artista</string>
@@ -1449,7 +1449,7 @@
     <string name="listen_together_auto_approval_suggestions_desc">Aprobar y poner en fila automáticamente las sugerencias de canciones de los invitados</string>
     <string name="listen_together_sync_volume">Sincronizar volumen del anfitrión</string>
     <string name="listen_together_sync_volume_desc">Los invitados siguen el nivel de volumen del anfitrión</string>
-    <string name="listen_together_not_configured">Listen Together no está configurado. Ve a Configuración → Integraciones → Escuchar juntos para configurar la URL del servidor.</string>
+    <string name="listen_together_not_configured">Listen Together no está configurado. Ve a Configuración → Integraciones → Listen Together para configurar la URL del servidor.</string>
     <string name="listen_together_room_created">Sala creada: %1$s</string>
     <string name="invalid_room_code">Código de sala no válido</string>
     <string name="leave_room">Salir de la sala</string>
@@ -1681,7 +1681,7 @@
     <string name="settings_lastfm_photo_auto_cycle_description">Alterna automáticamente entre las fotos disponibles del artista</string>
     <string name="settings_lastfm_photo_cycle_interval">Intervalo de rotación de fotos</string>
     <string name="settings_seconds_value">%1$d segundos</string>
-    <string name="settings_playback_speed_locked_listen_together">La velocidad de reproducción está fija mientras se usa Escuchar juntos</string>
+    <string name="settings_playback_speed_locked_listen_together">La velocidad de reproducción está fija mientras se usa Listen Together</string>
     <string name="settings_diagnostic_logging">Registro de diagnóstico</string>
     <string name="settings_diagnostic_logging_description">Escribe los diagnósticos de la aplicación en el archivo de registro local</string>
     <string name="settings_view_application_logs">Ver registros de la aplicación</string>
@@ -1885,7 +1885,7 @@
     <string name="hidden_library_items">Elementos ocultos de la biblioteca</string>
     <string name="delete_playlist_confirm">¿Eliminar lista de reproducción?</string>
     <string name="delete_playlist_desc">Esto elimina %1$s de YouTube Music.</string>
-    <string name="leave_room_confirm">¿Seguro que deseas salir de esta sesión de Escuchar juntos?</string>
+    <string name="leave_room_confirm">¿Seguro que deseas salir de esta sesión de Listen Together?</string>
     <string name="leave">Salir</string>
     <string name="room_code">Código de sala</string>
     <string name="room_code_hint">Los códigos de sala contienen 8 caracteres</string>
@@ -2053,7 +2053,7 @@
     <string name="backup_filename" translatable="false">metrolist-backup</string>
     <string name="create_backup_countdown">Crear copia de seguridad (%1$d)</string>
     <string name="paired_devices">Dispositivos vinculados</string>
-    <string name="listen_together_title">Escuchar juntos</string>
+    <string name="listen_together_title">Listen Together</string>
     <string name="username_to_block_hint">No hay usuarios bloqueados</string>
     <string name="blocked_user_count">%1$d bloqueados</string>
     <string name="listen_together_log_title">Registros de Listen Together</string>
@@ -2062,7 +2062,7 @@
     <string name="copy_all">Copiar todo</string>
     <string name="clear_logs">Borrar registros</string>
     <string name="listen_together_how_it_works">Cómo funciona</string>
-    <string name="listen_together_how_it_works_body">Escuchar juntos te permite escuchar música sincronizada con amigos. El anfitrión controla la reproducción y los invitados la siguen automáticamente.</string>
+    <string name="listen_together_how_it_works_body">Listen Together te permite escuchar música sincronizada con amigos. El anfitrión controla la reproducción y los invitados la siguen automáticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crea una sala para convertirte en anfitrión\n• Comparte tu código de sala con amigos\n• Los invitados pueden unirse con el código de sala\n• Solo el anfitrión puede controlar la reproducción</string>
     <string name="remove_server">Eliminar servidor</string>
     <string name="selected">Seleccionado</string>
@@ -2462,4 +2462,10 @@
     <string name="canvas_content_order">Orden de contenido de Canvas</string>
     <string name="canvas_content_order_desc">Selecciona qué fuente de arte animado se intenta primero.</string>
     <string name="canvas_source_youtube_music_video">video musical de YouTube</string>
+    <string name="seek_duration_description_android">Segundos para adelantar al tocar dos veces la portada o usando los controles de salto</string>
+    <string name="seek_duration_description_skip_controls">Segundos para adelantar con los controles de adelanto</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Mantener pantalla encendida</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>

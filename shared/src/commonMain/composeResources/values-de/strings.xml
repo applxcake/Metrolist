@@ -181,7 +181,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Musikvideoqualität</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standardauflösung für Musikvideos</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Empfohlen)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Videoauflösung</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ändere die Auflösung für dieses Musikvideo</string>
@@ -224,7 +224,7 @@
     <string name="enable_animated_covers_desc">Zeige animierte Album-Cover von Apple Music, wenn verfügbar. Höhere Speicher- und Datennutzung.</string>
     <string name="pause_listen_history">Hörverlauf pausieren</string>
     <string name="queue_youtube_history_when_offline">Speichern des YouTube-Verlaufs wenn Offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Verlauf synchronisiert werden können, erneut versucht zu synchronisieren, sobald du wieder online bist. Pausierter Verlauf und die Mindestspieldauer gelten weiterhin.</string>
+    <string name="queue_youtube_history_when_offline_desc">Speichere Höreinträge auf diesem Gerät und versuche es erneut, sobald du wieder verbunden bist und die App läuft. Der pausierte Verlauf wird nicht aufgezeichnet.</string>
     <string name="search_history">Verlauf durchsuchen</string>
     <string name="pause_search_history">Suchverlauf pausieren</string>
     <string name="clear_search_history">Suchverlauf löschen</string>
@@ -443,7 +443,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Lyrics basierend auf der Agenten-Rolle ausrichten (z. B. Hintergrundgesang).</string>
     <string name="lyrics_alignment">Lyrics-Ausrichtung</string>
     <string name="lyrics_behavior">Lyrics-Verhalten</string>
-    <string name="lyrics_source_preference">Manuelle Lyrics-Quelle</string>
+    <string name="lyrics_source_preference">Manuelle Lyrics-Quellen</string>
     <string name="lyrics_hide_status_bar_fullscreen">Mediensteuerung im Vollbild ausblenden</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Blendet die Mediensteuerung aus, wenn der Vollbildmodus aktiv ist.</string>
     <string name="lyrics_change_on_tap">Zeile beim Tippen wechseln</string>
@@ -2403,4 +2403,10 @@
     <string name="canvas_content_order">Reihenfolge der Canvas-Inhalte</string>
     <string name="canvas_content_order_desc">Wählen Sie, welche animierte Grafik zuerst verwendet wird.</string>
     <string name="canvas_source_youtube_music_video">YouTube-Musikvideo</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Bildschirm eingeschaltet lassen</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="seek_duration_description_android">Anzahl der Sekunden, die durch das doppelte Tippen auf das Cover oder die Schaltflächen übersprungen werden</string>
+    <string name="seek_duration_description_skip_controls">Anzahl der Sekunden, die mit den Sprung-Schaltflächen übersprungen werden</string>
+    <string name="seek_feedback_seconds">%1$d Sek.</string>
 </resources>

@@ -185,7 +185,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvalita hudobného videa</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Predvolené rozlíšenie používané pre hudobné videá</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Múdry</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (odporučane)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatická</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rozlíšenie videa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Zmeňte rozlíšenie tohto hudobného videa</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Aktuálne video</string>
@@ -681,8 +681,8 @@
     <string name="theme_palette_style_system_description">Ovládané systémom Android, keď sú aktívne systémové farby</string>
     <string name="theme_palette_rainbow">Dúha</string>
     <string name="theme_palette_fruit_salad">Ovocný šalát</string>
-    <string name="theme_palette_monochrome">Monochromatický</string>
-    <string name="theme_palette_neutral">Neutrálny</string>
+    <string name="theme_palette_monochrome">Monochromatická</string>
+    <string name="theme_palette_neutral">Neutrálna</string>
     <string name="app_icon_arctic_haze">Arktický opar</string>
     <string name="app_icon_lavender_leap">Levanduľový skok</string>
     <string name="app_icon_metromallow">Metromellow</string>
@@ -714,4 +714,83 @@
     <string name="canvas_content_order">Poradie obsahu plátna</string>
     <string name="canvas_content_order_desc">Vyberte, ktorý zdroj animovaného umeleckého diela sa vyskúša ako prvý.</string>
     <string name="canvas_source_youtube_music_video">Hudobné video na YouTube</string>
+    <string name="queue_youtube_history_when_offline_desc">Uložte si prehľady o počúvaní do tohto zariadenia a skúste to znova po opätovnom pripojení, keď je aplikácia spustená. Pozastavená história sa nezaznamenáva.</string>
+    <string name="theme_palette_style">Paletový štyl</string>
+    <string name="theme_palette_vibrant">Vibrant</string>
+    <string name="lyrics_provider_paxsenix_description">Vyhľadáva v Apple Music a získava texty synchronizované so slovami, sprievodné vokály a transliterácie.</string>
+    <string name="lyrics_provider_lrclib_description">Komunitná databáza textov piesní, synchronizovaných po riadkov alebo čiste.</string>
+    <string name="import_spotify_playlist_description">Prihláste sa do Spotify, vyberte jeden alebo viac playlistov, vypočujte si ukážky skladieb a priraďte ich k skladbám dostupným v YouTube Music</string>
+    <string name="spotify_batch_import_partial">Importovalo %1$d z %2$d playlistov s %3$s. %4$d zlyhalo.</string>
+    <string name="or_choose_existing_playlist">Alebo si vyberte existujúci playlist</string>
+    <string name="scrobble_min_duration_description">Minimálna dĺžka skladby v sekundách pre scrobblovanie</string>
+    <string name="restore_database_incompatible">Táto záloha používa verziu databázy %1$d, ale táto aplikácia podporuje verziu maximálne %2$d. Aktualizujte Metrolist a skúste to znova.</string>
+    <string name="widget_playlists_description">Skratky playlistu s ovládacími prvkami miniprehrávača</string>
+    <string name="listen_together_guest_choice_message">Pridať túto skladbu do radi v miestnosti, alebo ukončiť režim Spoločné počúvanie a počúvať samostatne?</string>
+    <string name="wavy">Vlnitý</string>
+    <string name="slim">Tenký</string>
+    <string name="playback_speed">Rýchlosť prehrávania</string>
+    <string name="playback_speed_action">Tempo a výška tónu</string>
+    <string name="playback_speed_description">Zmeňte tempo a výšku tónu skladby</string>
+    <string name="share_lyrics">Zdieľať text piesne</string>
+    <string name="adjust_audio_equalizer">Upravte zvukový ekvalizér</string>
+    <string name="equalizer_not_found">Aplikácia ekvalizéra sa nenašla</string>
+    <string name="queue_current_playing">Aktuálna skladba, prehráva sa</string>
+    <string name="queue_current_paused">Aktuálna skladba, pozastavená</string>
+    <string name="lyrics_providers_loading">Vyhľadaáanie poskytovateľov textov piesní…</string>
+    <string name="updates_title">Aktualizácia aplikácie</string>
+    <string name="updates_check">Skontrolovať aktualizácie</string>
+    <string name="updates_checking">Kontrola aktualizácií…</string>
+    <string name="updates_no_updates">Váš Metrolist je aktuálny</string>
+    <string name="updates_error">Nepodarilo sa skontrolovať aktualizácie</string>
+    <string name="updates_status_current">Aktualizované na Metrolist %1$s</string>
+    <string name="updates_auto_check">Automaticky kontrolovať aktualizácie</string>
+    <string name="updates_notifications">Povoliť upozornenia na aktualizácie</string>
+    <string name="updates_changelogs">Zoznamy zmien</string>
+    <string name="updates_last_check">Posledná úspešná kontrola aktualizácií</string>
+    <string name="updates_pending_title">Čaká sa na aktualizáciu</string>
+    <string name="updates_download_progress">Sťahovanie aktualizácie: %1$d%2$s</string>
+    <string name="updates_version">Verzia Metrolist</string>
+    <string name="updates_size">Veľkosť aktualizácie</string>
+    <string name="updates_date">Dátum</string>
+    <string name="updates_changelog">Zoznam zmien</string>
+    <string name="updates_install">Nainštalovať</string>
+    <string name="updates_retry">Skúste to znova</string>
+    <string name="updates_available_title">Metrolist %1$s je k dispozícii</string>
+    <string name="updates_changelog_preview">Čo je nové</string>
+    <string name="updates_pending_parenthetical">(čaká sa na aktualizáciu)</string>
+    <string name="update_pending">Čaká sa na aktualizáciu</string>
+    <string name="updates_notification_title">Metrolist %1$s je pripravený</string>
+    <string name="updates_notification_text">Kliknutím stiahnete a nainštalujete aktualizáciu</string>
+    <string name="updates_channel_name">Aktualizácie aplikácie</string>
+    <string name="updates_channel_description">Oznámenia o nových verziách Metrolistu</string>
+    <string name="updates_download_failed">Aktualizáciu sa nepodarilo stiahnuť.</string>
+    <string name="updates_release_unavailable">Toto vydanie neobsahuje kompatibilný súbor APK.</string>
+    <string name="updates_release_notes_title">Čo je nové v Metroliste %1$s</string>
+    <string name="device_connect_title">Pripojenie zariadenia</string>
+    <string name="device_connect_summary">Spárujte dôveryhodné zariadenia vo svojej lokálnej sieti. Pripojenia sú šifrované.</string>
+    <string name="device_connect_beta">Beta</string>
+    <string name="device_connect_enable">Zapnuť</string>
+    <string name="copy_logs">Kopírovať záznamy</string>
+    <string name="device_connect_signed_out_pairing">Odhlásené: pred schválením porovnajte párovací kód na oboch zariadeniach.</string>
+    <string name="device_connect_open_mode">Otvorený režim: nie ste prihlásení, takže sa s týmto zariadením môže spárovať akékoľvek zariadenie v blízkosti.</string>
+    <string name="device_connect_logs_copied">Záznamy skopírované do schránky</string>
+    <string name="device_connect_this_device">Toto zariadenie: %1$s</string>
+    <string name="device_connect_name_label">Názov zariadenia</string>
+    <string name="device_connect_name_placeholder">Moje zariadenie</string>
+    <string name="device_connect_name_hint">Ako sa toto zariadenie zobrazuje ostatným v vašej sieti</string>
+    <string name="device_connect_no_devices">V sieti zatiaľ neboli nájdené žiadne zariadenia.</string>
+    <string name="device_connect_disconnect">Odpojiť</string>
+    <string name="device_connect_rescan">Znovu naskenovať</string>
+    <string name="device_connect_permission_needed">Na vyhľadanie zariadení a pripojenie k nim sa vyžaduje povolenie na prístup k miestnej sieti.</string>
+    <string name="device_connect_grant_permission">Udeliť povolenie</string>
+    <string name="device_connect_log">Záznam pripojení</string>
+    <string name="device_connect_pair">Spárovať</string>
+    <string name="device_connect_paired">Spárované</string>
+    <string name="device_connect_pairing">Spárovanie…</string>
+    <string name="device_connect_waiting_approval">Čaká sa na schválenie…</string>
+    <string name="device_connect_pair_title">Spárovať s %1$s?</string>
+    <string name="device_connect_pair_same_account_message">%1$s používa rovnaký účet. Schváliť toto zariadenie?</string>
+    <string name="device_connect_pair_code_message">Skontrolujte, či sa tento kód zhoduje na %1$s, potom schváľťe na oboch zariadeni.</string>
+    <string name="device_connect_pair_code_accessibility">Párovací kód: %1$s</string>
+    <string name="device_connect_waiting_peer">Čaká sa na druhé zariadenie…</string>
 </resources>

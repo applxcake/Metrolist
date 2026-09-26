@@ -197,7 +197,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Качество клипа</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Качество, используемое для клипов по умолчанию</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Умное</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Авто (Рекомендуется)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Авто</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Качество видео</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Измените качество для этого клипа</string>
@@ -240,7 +240,7 @@
     <string name="enable_animated_covers_desc">Показать анмированные обложки альбома из Apple Music, если они доступны. Использует больше хранилища устройства и мобильного трафика.</string>
     <string name="pause_listen_history">Приостановить историю прослушивания</string>
     <string name="queue_youtube_history_when_offline">Добавлять историю YouTube в очередь в офлайн-режиме</string>
-    <string name="queue_youtube_history_when_offline_desc">Когда включено, песни, подлежащие синхронизации истории, будут повторены, когда вы вернетесь в онлайн. Пауза истории воспроизведения и ее продолжительность всё ещё применяются.</string>
+    <string name="queue_youtube_history_when_offline_desc">Сохраняет отчеты о прослушивании на этом устройстве и пробует снова при переподключении, пока приложение работает. Приостановленная история не записывается.</string>
     <string name="search_history">История поиска</string>
     <string name="pause_search_history">Приостановить историю поиска</string>
     <string name="clear_search_history">Очистить историю поиска</string>
@@ -2491,4 +2491,10 @@
     <string name="canvas_content_order">Порядок содержимого фона</string>
     <string name="canvas_content_order_desc">Выберите, какой источник анимированной обложки будет использоваться первым.</string>
     <string name="canvas_source_youtube_music_video">YouTube клип</string>
+    <string name="seek_duration_description_android">Количество секунд для скипа при двойном нажатии по обложке или использовании элементов управления скипом</string>
+    <string name="seek_duration_description_skip_controls">Количество секунд для скипа с элементами управления скипом</string>
+    <string name="seek_feedback_seconds">%1$d с</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Не гасить экран</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>

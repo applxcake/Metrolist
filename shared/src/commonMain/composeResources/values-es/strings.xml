@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calidad del video musical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución predeterminada para los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático(Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución del video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambia la resolución para este video musical</string>
@@ -232,7 +232,7 @@
     <string name="enable_animated_covers_desc">Mostrar arte animado del álbum por Apple Music cuando este disponible. Usa mucha memoria y datos móviles.</string>
     <string name="pause_listen_history">Pausar historial de reproducciones</string>
     <string name="queue_youtube_history_when_offline">Poner en cola el historial de YouTube cuando no haya conexión</string>
-    <string name="queue_youtube_history_when_offline_desc">Si se activa, las canciones que cumplan los requisitos para la sincronización del historial se volverán a intentar una vez que recuperes la conexión. Pausar el historial de reproducción y su duración aún se aplican.</string>
+    <string name="queue_youtube_history_when_offline_desc">Guarda los informes de escucha en este dispositivo y reintenta tras reconectar mientras la aplicación esté en ejecución. El historial en pausa no se registra.</string>
     <string name="search_history">Historial de búsqueda</string>
     <string name="pause_search_history">Pausar historial de búsquedas</string>
     <string name="clear_search_history">Borrar historial de búsquedas</string>
@@ -816,7 +816,7 @@
     <string name="clear_recent_searches_question">¿Borrar búsquedas recientes?</string>
     <string name="clear_recognition_history_description">Todas las canciones reconocidas se eliminarán de este dispositivo.</string>
     <string name="clear_recognition_history_question">¿Borrar historial de reconocimiento?</string>
-    <string name="clear_section">¿Borrar %1$s?</string>
+    <string name="clear_section">Borrar %1$s</string>
     <string name="clear_selection">Borrar selección</string>
     <string name="client">Cliente</string>
     <string name="collection_sort_newest">Más recientes</string>
@@ -2446,4 +2446,11 @@
     <string name="canvas_content_order">Orden del contenido de Canvas</string>
     <string name="canvas_content_order_desc">Elige qué fuente de arte animado se prueba primero.</string>
     <string name="canvas_source_youtube_music_video">Video musical de YouTube</string>
+    <string name="canvas">Lienzo</string>
+    <string name="seek_duration_description_android">Segundos a saltar al hacer doble toque en la carátula o usando los controles de salto</string>
+    <string name="seek_duration_description_skip_controls">Segundos a saltar con los controles de salto</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Mantener la pantalla encendida</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
