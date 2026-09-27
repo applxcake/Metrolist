@@ -588,11 +588,22 @@ private fun ArtistHeaderImage(
     modifier: Modifier,
 ) {
     val resolvedImageUrl = remember(imageUrl) { imageUrl?.let(::highResolutionArtworkUrl) }
+    var currentUrl by remember { mutableStateOf(resolvedImageUrl) }
+    var previousUrl by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(resolvedImageUrl) {
+        if (resolvedImageUrl != currentUrl) {
+            previousUrl = currentUrl
+            currentUrl = resolvedImageUrl
+        }
+    }
+
     val imageAlignment = BiasAlignment(0f, -0.65f)
     val surface = MaterialTheme.colorScheme.surface
     Box(modifier) {
         AsyncImage(
-            url = resolvedImageUrl,
+            url = currentUrl,
+            previewUrl = previousUrl,
             modifier = Modifier.fillMaxSize().blur(48.dp),
             contentScale = ContentScale.Crop,
             alignment = imageAlignment,
@@ -619,7 +630,8 @@ private fun ArtistHeaderImage(
                     },
         ) {
             AsyncImage(
-                url = resolvedImageUrl,
+                url = currentUrl,
+                previewUrl = previousUrl,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 alignment = imageAlignment,

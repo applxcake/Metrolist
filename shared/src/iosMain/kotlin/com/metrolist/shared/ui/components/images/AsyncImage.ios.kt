@@ -18,6 +18,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 
 @Composable
 actual fun AsyncImage(
@@ -38,6 +39,7 @@ actual fun AsyncImage(
                 .Builder(context)
                 .data(url)
                 .size(sizeResolver)
+                .crossfade(true)
                 .build()
         }
     val painter = rememberAsyncImagePainter(model = request)

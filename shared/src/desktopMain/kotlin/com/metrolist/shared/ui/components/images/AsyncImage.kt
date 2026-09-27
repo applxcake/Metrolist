@@ -19,6 +19,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import coil3.size.Scale
 import com.metrolist.shared.utils.canonicalArtworkUrl
 
@@ -44,6 +45,7 @@ actual fun AsyncImage(
                 .data(canonicalUrl)
                 .size(sizeResolver)
                 .scale(decodeScale)
+                .crossfade(true)
                 .build()
         }
     val painter = rememberAsyncImagePainter(model = request)
