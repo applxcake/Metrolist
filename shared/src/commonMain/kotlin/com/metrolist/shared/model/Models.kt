@@ -333,9 +333,6 @@ val SongItem.isNonMusicalVideo: Boolean
             musicVideoType != MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO &&
             !isOfficialMusicVideo
 
-/** Stable identity shared by an audio track and its music video (same title and artists). */
-fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
-
 val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isVideoSong &&
@@ -433,28 +430,7 @@ fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
         this.filter { it !is SongItem || !it.isVideoSong }
     }
 
-fun List<YTItem>.filterLocalizedAudioReleases(): List<YTItem> =
-    filter { item ->
-        when (item) {
-            is SongItem -> !item.isVideoSong
-            is AlbumItem -> true
-            else -> false
-        }
-    }
-
 fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
-
-fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
-    if (!hideYoutubeShorts) {
-        this
-    } else {
-        this.filter {
-            when (it) {
-                is SongItem -> it.endpointParams?.contains("shortsId") != true
-                else -> true
-            }
-        }
-    }
 
 enum class LyricsProvider {
     AUTO,

@@ -479,38 +479,6 @@ object LyricsState {
         return enriched
     }
 
-    fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
-        Settings.shared.lyricsProviderOrder = order.joinToString(",") { it.name }
-        if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
-    }
-
-    fun toggleLyricsProvider(
-        provider: LyricsProvider,
-        enabled: Boolean,
-    ) {
-        if (provider !in LyricsProvider.userConfigurable) return
-        val current = lyricsEnabledProviders
-        val updated = if (enabled) current + provider else current - provider
-        Settings.shared.lyricsEnabledProviders =
-            if (updated.isEmpty()) {
-                "NONE"
-            } else {
-                lyricsProviderOrder.filter { it in updated }.joinToString(",") { it.name }
-            }
-        if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
-    }
-
-    fun updateLyricsEnabledProviders(providers: List<LyricsProvider>) {
-        val filtered = providers.filter { it in LyricsProvider.userConfigurable }.toSet()
-        Settings.shared.lyricsEnabledProviders =
-            if (filtered.isEmpty()) {
-                "NONE"
-            } else {
-                lyricsProviderOrder.filter { it in filtered }.joinToString(",") { it.name }
-            }
-        if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
-    }
-
     fun retimeCurrentLyricsIfPossible() {
         val song =
             PlayerState.currentTrack ?: run {

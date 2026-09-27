@@ -9,7 +9,6 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -24,7 +23,6 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.toBitmap
-import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -281,7 +279,7 @@ class MetrolistWidgetManager(
         views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt ?: getCircularDefaultIcon())
         views.setImageViewResource(
             R.id.widget_turntable_play_pause,
-            if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary,
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
         views.setImageViewResource(
             R.id.widget_turntable_like_icon,
@@ -290,19 +288,19 @@ class MetrolistWidgetManager(
         views.setOnClickPendingIntent(R.id.widget_turntable_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(
             R.id.widget_turntable_play_container,
-            getTurntableIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_PLAY_PAUSE, 6),
+            getMusicWidgetIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_PLAY_PAUSE, 6),
         )
         views.setOnClickPendingIntent(
             R.id.widget_turntable_prev_button,
-            getTurntableIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_PREVIOUS, 7),
+            getMusicWidgetIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_PREVIOUS, 7),
         )
         views.setOnClickPendingIntent(
             R.id.widget_turntable_next_button,
-            getTurntableIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_NEXT, 8),
+            getMusicWidgetIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_NEXT, 8),
         )
         views.setOnClickPendingIntent(
             R.id.widget_turntable_like_button,
-            getTurntableIntent(MusicWidgetReceiver.ACTION_LIKE, 9),
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 9),
         )
         return views
     }
@@ -333,27 +331,6 @@ class MetrolistWidgetManager(
                 imageLoader.execute(request).image?.toBitmap()
             }.getOrNull()
         }
-
-    private fun getRoundedCornerBitmap(
-        bitmap: Bitmap,
-        cornerRadius: Float,
-    ): Bitmap {
-        val size = minOf(bitmap.width, bitmap.height)
-        val xOffset = (bitmap.width - size) / 2
-        val yOffset = (bitmap.height - size) / 2
-        val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
-        val output = createBitmap(size, size)
-        val canvas = Canvas(output)
-        val paint =
-            Paint().apply {
-                isAntiAlias = true
-                isFilterBitmap = true
-                shader = BitmapShader(squareBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            }
-        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), cornerRadius, cornerRadius, paint)
-        if (squareBitmap != bitmap) squareBitmap.recycle()
-        return output
-    }
 
     private fun getCircularBitmap(bitmap: Bitmap): Bitmap {
         val size = minOf(bitmap.width, bitmap.height)
@@ -392,48 +369,10 @@ class MetrolistWidgetManager(
         return getCircularBitmap(bitmap)
     }
 
-    private fun progressLevel(
-        duration: Long,
-        currentPosition: Long,
-    ): Int = if (duration > 0) ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt().coerceIn(0, 10000) else 0
-
-    private fun getOpenAppIntent(): PendingIntent =
-        PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun getOpenAppIntent(): PendingIntent = openAppPendingIntent(context, 0)
 
     private fun getMusicWidgetIntent(
         action: String,
         requestCode: Int,
-    ): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-    private fun getTurntableIntent(
-        action: String,
-        requestCode: Int,
-    ): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-    private data class WidgetState(
-        val title: String,
-        val artist: String,
-        val artworkUri: String?,
-        val isPlaying: Boolean,
-        val isLiked: Boolean,
-        val duration: Long,
-        val currentPosition: Long,
-    )
+    ): PendingIntent = widgetActionPendingIntent(context, action, requestCode)
 }

@@ -57,19 +57,6 @@ object MusicVideoMatcher {
         return findBestInPool(track, videos)
     }
 
-    fun findBestSongMatch(
-        video: SongItem,
-        candidates: List<YTItem>,
-    ): SongItem? {
-        val songs =
-            candidates
-                .filterIsInstance<SongItem>()
-                .filter { !it.isVideoSong }
-                .filter { it.id != video.id }
-
-        return findBestInPool(video, songs)
-    }
-
     private fun findBestInPool(
         track: SongItem,
         candidates: List<SongItem>,

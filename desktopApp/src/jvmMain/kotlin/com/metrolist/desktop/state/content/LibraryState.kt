@@ -10,9 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
-import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.settings.HiddenLibraryItem
-import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.NavItem
@@ -93,15 +90,6 @@ object LibraryState {
 
     // Sidebar Navigation items
     var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
-
-    var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
-        private set
-
-    fun refreshHiddenLibraryItems() {
-        hiddenLibraryItemKeys = HiddenLibraryItems.keys()
-    }
-
-    fun isHiddenLibraryItem(item: YTItem): Boolean = HiddenLibraryItem.from(item).key in hiddenLibraryItemKeys
 
     private fun loadSidebarNavItems(): List<NavItem> {
         val saved = Settings.shared.sidebarNavItems

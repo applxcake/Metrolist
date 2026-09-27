@@ -23,7 +23,7 @@
         android:layout_height="48dp"
         android:layout_gravity="top|end"
         android:orientation="horizontal"
-        android:background="@drawable/widget_turntable_nav_bg"
+        android:background="@drawable/widget_transport_button_bg"
         android:gravity="center_vertical">
 
         <!-- Previous Button -->
@@ -63,7 +63,7 @@
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_widget_play_secondary"
+            android:src="@drawable/ic_widget_play"
             android:contentDescription="@string/play_pause" />
     </FrameLayout>
 

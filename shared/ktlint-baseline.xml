@@ -6,9 +6,6 @@
     <file name="src/androidMain/kotlin/com/metrolist/shared/deviceconnect/getDeviceModelString.android.kt">
         <error line="1" column="1" source="standard:filename" />
     </file>
-    <file name="src/androidMain/kotlin/com/metrolist/shared/utils/Clock.android.kt">
-        <error line="1" column="1" source="standard:filename" />
-    </file>
     <file name="src/androidMain/kotlin/com/metrolist/shared/utils/PlatformUtils.android.kt">
         <error line="13" column="62" source="standard:chain-method-continuation" />
         <error line="13" column="73" source="standard:chain-method-continuation" />
@@ -62,32 +59,9 @@
         <error line="4" column="1" source="standard:no-wildcard-imports" />
         <error line="6" column="1" source="standard:no-wildcard-imports" />
     </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/Strings.kt">
-        <error line="4" column="15" source="standard:property-naming" />
-        <error line="5" column="15" source="standard:property-naming" />
-        <error line="6" column="15" source="standard:property-naming" />
-        <error line="7" column="15" source="standard:property-naming" />
-        <error line="8" column="15" source="standard:property-naming" />
-        <error line="9" column="15" source="standard:property-naming" />
-        <error line="10" column="15" source="standard:property-naming" />
-        <error line="11" column="15" source="standard:property-naming" />
-        <error line="13" column="15" source="standard:property-naming" />
-        <error line="14" column="15" source="standard:property-naming" />
-        <error line="15" column="15" source="standard:property-naming" />
-        <error line="16" column="15" source="standard:property-naming" />
-        <error line="17" column="15" source="standard:property-naming" />
-        <error line="18" column="15" source="standard:property-naming" />
-        <error line="19" column="15" source="standard:property-naming" />
-        <error line="21" column="15" source="standard:property-naming" />
-        <error line="22" column="15" source="standard:property-naming" />
-        <error line="23" column="15" source="standard:property-naming" />
-    </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistOrderControls.kt">
         <error line="138" column="141" source="standard:max-line-length" />
         <error line="139" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/ui/components/sliders/index.kt">
-        <error line="1" column="1" source="standard:filename" />
     </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/icons/MetrolistIconsBrand.kt">
         <error line="35" column="17" source="standard:backing-property-naming" />
@@ -116,9 +90,6 @@
         <error line="1" column="1" source="standard:filename" />
     </file>
     <file name="src/desktopMain/kotlin/com/metrolist/shared/deviceconnect/getDeviceModelString.desktop.kt">
-        <error line="1" column="1" source="standard:filename" />
-    </file>
-    <file name="src/desktopMain/kotlin/com/metrolist/shared/utils/Clock.desktop.kt">
         <error line="1" column="1" source="standard:filename" />
     </file>
     <file name="src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/PlatformTokenProvider.kt">

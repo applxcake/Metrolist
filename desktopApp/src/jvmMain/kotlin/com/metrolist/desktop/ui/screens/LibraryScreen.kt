@@ -268,7 +268,6 @@ fun LibraryScreen(
                     }
                     val hideFromLibrary = {
                         HiddenLibraryItems.hide(hiddenItem)
-                        LibraryState.refreshHiddenLibraryItems()
                         hiddenItemVersion++
                         Unit
                     }
@@ -413,7 +412,6 @@ fun LibraryScreen(
                             Text(item.title, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 HiddenLibraryItems.restore(item.key)
-                                LibraryState.refreshHiddenLibraryItems()
                                 hiddenItemVersion++
                                 if (hiddenItems.size == 1) showHiddenItems = false
                             }) { Text(stringResource(Res.string.restore)) }

@@ -163,18 +163,6 @@ fun AutoPlaylistScreen(
             },
         )
 
-    fun autoPlaylistIcon(type: String) =
-        when (type) {
-            "liked" -> MetrolistIcons.Rounded.FavoriteBorder
-            "downloaded" -> MetrolistIcons.Outlined.Download
-            "top100" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
-            "cached" -> MetrolistIcons.Outlined.Cached
-            "uploaded" -> MetrolistIcons.Outlined.CloudUpload
-            "podcasts" -> MetrolistIcons.Filled.Podcasts
-            "SE" -> MetrolistIcons.AutoMirrored.Outlined.QueueMusic
-            else -> MetrolistIcons.Outlined.LibraryMusic
-        }
-
     val galleryItems =
         listOf(
             DetailGalleryItem("liked", autoPlaylistTitle("liked"), null),

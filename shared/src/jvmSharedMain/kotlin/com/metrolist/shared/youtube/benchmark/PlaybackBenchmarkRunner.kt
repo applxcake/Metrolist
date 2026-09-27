@@ -40,7 +40,6 @@ data class PlaybackBenchmarkEnvironment(
 
 class PlaybackBenchmarkRunner(
     private val environmentFor: (anonymousSession: Boolean) -> PlaybackBenchmarkEnvironment,
-    private val watchtimeSink: LocalBenchmarkWatchtimeSink = NoOpLocalBenchmarkWatchtimeSink,
     private val onCaseCompleted: (PlaybackBenchmarkCaseResult) -> Unit = {},
 ) {
     private val _progress = MutableStateFlow(PlaybackBenchmarkProgress())
@@ -137,7 +136,7 @@ class PlaybackBenchmarkRunner(
         var timeToPlaybackStartMs: Long? = null
         val mediaStatuses = CopyOnWriteArrayList<Int>()
         val attemptedProfileIds = mutableListOf<String>()
-        val watchtimeRecorder = BenchmarkWatchtimeRecorder(watchtimeSink)
+        val watchtimeRecorder = BenchmarkWatchtimeRecorder()
         val playbackStatsRecorder = BenchmarkPlaybackStatsRecorder()
         val watchtimeSegments = WatchTimeSegments()
 
@@ -449,9 +448,7 @@ class PlaybackBenchmarkRunner(
     }
 }
 
-private class BenchmarkWatchtimeRecorder(
-    private val delegate: LocalBenchmarkWatchtimeSink,
-) : LocalBenchmarkWatchtimeSink {
+private class BenchmarkWatchtimeRecorder {
     val nonces = linkedSetOf<String>()
     var nonOverlapping = true
         private set
@@ -461,7 +458,7 @@ private class BenchmarkWatchtimeRecorder(
         private set
     private var previousEndMs = Long.MIN_VALUE
 
-    override fun recordNonOverlappingWatchtime(
+    fun recordNonOverlappingWatchtime(
         nonce: String,
         startMs: Long,
         endMs: Long,
@@ -470,13 +467,11 @@ private class BenchmarkWatchtimeRecorder(
         if (startMs < previousEndMs || endMs < startMs) nonOverlapping = false
         previousEndMs = maxOf(previousEndMs, endMs)
         totalRecordedMs += (endMs - startMs).coerceAtLeast(0L)
-        delegate.recordNonOverlappingWatchtime(nonce, startMs, endMs)
     }
 
-    override fun recordFinal(nonce: String) {
+    fun recordFinal(nonce: String) {
         nonces += nonce
         finalRecorded = true
-        delegate.recordFinal(nonce)
     }
 }
 

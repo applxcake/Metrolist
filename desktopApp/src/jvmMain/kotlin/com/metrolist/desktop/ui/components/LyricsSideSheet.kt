@@ -30,9 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -49,24 +46,15 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.utils.SkiaCacheCleaner
-import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.error_occurred
-import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_menu
-import com.metrolist.shared.generated.resources.lyrics_provided_by
-import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -211,84 +199,7 @@ fun LyricsDrawer(
                                 }
                             }
                         }
-                        val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
-                        val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
-                        val playerPos by PlayerState.playbackPosition.collectAsState(0L)
-                        val castState by PlayerState.castManager.state.collectAsState()
-                        val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                        val enrichedLyrics = if (isMatchingTrack) LyricsState.currentLyricsEntries else emptyList()
-                        val lyrics =
-                            remember(lyricsDoc, enrichedLyrics, isMatchingTrack) {
-                                if (!isMatchingTrack) {
-                                    emptyList()
-                                } else {
-                                    enrichedLyrics.ifEmpty {
-                                        lyricsDoc?.lines
-                                            ?: LyricsUtils.parseLyrics(lyricsRaw)
-                                    }
-                                }
-                            }
-                        var isSelectionMode by remember { mutableStateOf(false) }
-                        val selectedIndices = remember { mutableStateListOf<Int>() }
-
-                        val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
-                        LyricsView(
-                            noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
-                            translationErrorText =
-                                if (isMatchingTrack &&
-                                    LyricsState.translationFailed
-                                ) {
-                                    stringResource(Res.string.error_occurred)
-                                } else {
-                                    null
-                                },
-                            autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
-                            lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
-                            lyrics = lyrics,
-                            songwriters =
-                                if (isMatchingTrack) {
-                                    val writers = lyricsDoc?.song?.songwriters
-                                    if (!writers.isNullOrEmpty()) {
-                                        writers
-                                    } else {
-                                        LyricsState.currentLyricsSongwriters
-                                    }
-                                } else {
-                                    emptyList()
-                                },
-                            agents = if (isMatchingTrack) lyricsDoc?.agents ?: LyricsState.currentLyricsAgents else emptyMap(),
-                            provider =
-                                if (isMatchingTrack) {
-                                    if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
-                                        stringResource(Res.string.local)
-                                    } else {
-                                        LyricsState.currentLyricsProvider
-                                    }
-                                } else {
-                                    null
-                                },
-                            currentPosition = playerPos,
-                            timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
-                            isPlaying = PlayerState.isPlaying,
-                            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
-                            isLoading =
-                                LyricsState.isLyricsLoading ||
-                                    (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
-                            onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-                            songId = PlayerState.currentTrack?.id,
-                            isCasting = castState.isConnected,
-                            isSelectionMode = isSelectionMode,
-                            selectedIndices = selectedIndices.toSet(),
-                            onToggleSelection = { idx ->
-                                if (selectedIndices.contains(idx)) {
-                                    selectedIndices.remove(idx)
-                                    if (selectedIndices.isEmpty()) isSelectionMode = false
-                                } else {
-                                    selectedIndices.add(idx)
-                                }
-                            },
-                            textColor = textBackgroundColor,
-                        )
+                        DesktopLyricsContent(textColor = textBackgroundColor)
                         if (showLyricsMenu) {
                             Box(
                                 modifier =

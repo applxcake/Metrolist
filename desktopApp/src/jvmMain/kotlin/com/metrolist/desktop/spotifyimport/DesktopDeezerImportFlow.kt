@@ -1,299 +1,101 @@
 package com.metrolist.desktop.spotifyimport
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.import_error_load_failed
-import com.metrolist.shared.generated.resources.import_notification_matching
+import com.metrolist.shared.generated.resources.import_deezer_picker_description
+import com.metrolist.shared.generated.resources.import_deezer_picker_title
+import com.metrolist.shared.generated.resources.import_deezer_selected_count
 import com.metrolist.shared.generated.resources.import_provider_deezer
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
-import com.metrolist.shared.generated.resources.import_status_saving_tracks
 import com.metrolist.shared.generated.resources.liked_songs
-import com.metrolist.shared.generated.resources.ok
-import com.metrolist.shared.generated.resources.spotify_import_alert_title
-import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
-import com.metrolist.shared.generated.resources.spotify_import_canceled
-import com.metrolist.shared.generated.resources.spotify_import_error_import_failed
-import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_songs
 import com.metrolist.shared.generated.resources.spotify_import_error_no_playlists
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
-import com.metrolist.shared.generated.resources.spotify_import_imported_all
-import com.metrolist.shared.generated.resources.spotify_import_imported_none
-import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
-import com.metrolist.shared.generated.resources.spotify_imported_song
-import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
-import com.metrolist.shared.playlistimport.PlaylistImportManager
-import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.logging.Logger
 
 @Composable
+@Suppress("FunctionName")
 internal fun DesktopDeezerImportFlow(
     database: MusicDatabase,
     onDismissRequest: () -> Unit,
     onStatus: (String) -> Unit,
 ) {
-    val noPlaylists = stringResource(Res.string.spotify_import_error_no_playlists)
-    val importFailed = stringResource(Res.string.spotify_import_error_import_failed)
-    val noMatchedSongs = stringResource(Res.string.spotify_import_error_no_matched_songs)
-    val importedAll = stringResource(Res.string.spotify_import_imported_all)
-    val importedPartial = stringResource(Res.string.spotify_import_imported_partial)
-    val importedNone = stringResource(Res.string.spotify_import_imported_none)
-    val canceled = stringResource(Res.string.spotify_import_canceled)
-    val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
+    val providerName = stringResource(Res.string.import_provider_deezer)
     val fetchingMetadata = stringResource(Res.string.import_status_fetching_metadata)
     val fetchingTracks = stringResource(Res.string.import_status_fetching_tracks)
+    val noPlaylists = stringResource(Res.string.spotify_import_error_no_playlists)
     val signInFailed = stringResource(Res.string.spotify_import_error_sign_in_failed)
-    val providerName = stringResource(Res.string.import_provider_deezer)
-
-    val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("DeezerImport") }
-    val playlistManager = remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
-    val deezerManager = remember { DeezerImportManager() }
+    val manager = remember { DeezerImportManager() }
+    var deezerPlaylists by remember { mutableStateOf(emptyList<DeezerImportManager.LoadedPlaylist>()) }
 
-    val playlists by database.dao().allPlaylists().collectAsState(emptyList())
-    val editableSyncedPlaylists =
-        playlists.filter { playlist ->
-            playlist.isEditable && !playlist.isLocal && !playlist.browseId.isNullOrBlank()
-        }
-
-    var stage by remember { mutableStateOf(DeezerImportStage.LOGIN) }
-    var deezerPlaylists by remember { mutableStateOf<List<DeezerImportManager.LoadedPlaylist>>(emptyList()) }
-    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var previewPlaylists by remember { mutableStateOf<List<SpotifyImportManager.LoadedPlaylist>>(emptyList()) }
-    var previewedId by remember { mutableStateOf("") }
-    var destinationName by remember { mutableStateOf("") }
-    var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-    var operationJob by remember { mutableStateOf<Job?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    DisposableEffect(deezerManager) {
-        onDispose {
-            operationJob?.cancel()
-            deezerManager.close()
-        }
-    }
-
-    fun authenticate(arl: String) {
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingMetadata,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    deezerManager.authenticate(arl)
-                    PlaylistImportStatusManager.updateProgress(
-                        statusId,
-                        ImportProgressState.LoadingTracks(providerName, 0, 0),
-                    )
-                    deezerPlaylists = deezerManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
-                    check(deezerPlaylists.isNotEmpty()) { noPlaylists }
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
-                        ),
-                    )
-                    selectedIds = emptySet()
-                    stage = DeezerImportStage.PICKER
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = DeezerImportStage.LOGIN
-                } catch (error: Exception) {
-                    logger.warning("Deezer authentication failed: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: signInFailed),
-                    )
-                    stage = DeezerImportStage.LOGIN
-                    errorMessage = error.message ?: signInFailed
-                } finally {
-                    operationJob = null
-                }
+    DesktopAccountImportFlow(
+        database = database,
+        providerName = providerName,
+        provider = ImportSourceType.DEEZER,
+        logger = logger,
+        authenticationTitle = fetchingMetadata,
+        playlistLoadingTitle = fetchingTracks,
+        noPlaylists = noPlaylists,
+        signInFailed = signInFailed,
+        authenticationFailureLog = "Deezer authentication failed",
+        playlistFailureLog = "Failed to load selected Deezer playlists",
+        onDismissRequest = onDismissRequest,
+        onStatus = onStatus,
+        onClose = manager::close,
+        loginContent = { onCredentials ->
+            DeezerLoginDialog(onDismissRequest) { arl ->
+                onCredentials(
+                    { manager.authenticate(arl) },
+                    {
+                        deezerPlaylists = manager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
+                        deezerPlaylists.map { DesktopImportPlaylist(it.id, it.name, it.image, it.trackCount) }
+                    },
+                )
             }
-    }
-
-    fun loadSelectedPlaylists() {
-        val selected = selectedIds.mapNotNull { id -> deezerPlaylists.firstOrNull { it.id == id } }
-        if (selected.isEmpty()) return
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingTracks,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                    for ((index, playlist) in selected.withIndex()) {
-                        PlaylistImportStatusManager.updateProgress(
-                            statusId,
-                            ImportProgressState.LoadingTracks(providerName, index + 1, selected.size),
-                        )
-                        val importedData =
-                            deezerManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
-                                PlaylistImportStatusManager.updateProgress(
-                                    statusId,
-                                    ImportProgressState.LoadingTracks(providerName, loaded, total ?: 0),
-                                )
-                            }
-                        loadedList.add(
-                            SpotifyImportManager.LoadedPlaylist(
-                                uri = playlist.id,
-                                name = playlist.name,
-                                image = playlist.image,
-                                tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
-                                reachedTrackLimit = false,
-                            ),
-                        )
-                    }
-                    previewPlaylists = loadedList
-                    previewedId = loadedList.first().uri
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
-                        ),
-                    )
-                    stage = DeezerImportStage.PREVIEW
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = DeezerImportStage.PICKER
-                } catch (error: Exception) {
-                    logger.warning("Failed to load selected Deezer playlists: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
-                    )
-                    stage = DeezerImportStage.PICKER
-                    errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
-                } finally {
-                    operationJob = null
-                }
-            }
-    }
-
-    val importExecutor =
-        DesktopPlaylistImportExecutor(
-            playlistManager = playlistManager,
-            providerName = providerName,
-            provider = ImportSourceType.DEEZER,
-            logger = logger,
-            onDismissRequest = onDismissRequest,
-            onStatus = onStatus,
-            noMatchedSongs = noMatchedSongs,
-            importFailed = importFailed,
-            importedAll = importedAll,
-            importedPartial = importedPartial,
-            importedNone = importedNone,
-            canceled = canceled,
-            allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
-        )
-
-    when (stage) {
-        DeezerImportStage.LOGIN -> {
-            DeezerLoginDialog(
-                onDismissRequest = onDismissRequest,
-                onSessionToken = ::authenticate,
-            )
-        }
-
-        DeezerImportStage.PICKER -> {
-            DeezerPlaylistPickerDialog(
-                playlists = deezerPlaylists,
+        },
+        playlistPicker = { playlists, selectedIds, onSelectionChange, onReview, dismiss ->
+            DesktopAccountPlaylistPickerDialog(
+                title = Res.string.import_deezer_picker_title,
+                description = Res.string.import_deezer_picker_description,
+                selectedCount = Res.string.import_deezer_selected_count,
+                playlists = playlists,
                 selectedIds = selectedIds,
-                onSelectionChange = { selectedIds = it },
-                onReview = ::loadSelectedPlaylists,
-                onDismissRequest = onDismissRequest,
+                onSelectionChange = onSelectionChange,
+                onReview = onReview,
+                onDismissRequest = dismiss,
             )
-        }
-
-        DeezerImportStage.PREVIEW -> {
-            SpotifyPlaylistPreviewDialog(
-                playlists = previewPlaylists,
-                selectedUri = previewedId,
-                onPlaylistSelected = { previewedId = it },
-                onBack = { stage = DeezerImportStage.PICKER },
-                onContinue = {
-                    if (previewPlaylists.size == 1) {
-                        destinationName = previewPlaylists.single().name
-                        destinationPlaylist = null
-                        stage = DeezerImportStage.DESTINATION
-                    } else {
-                        importExecutor.importBatch(previewPlaylists)
-                    }
-                },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-
-        DeezerImportStage.DESTINATION -> {
-            SpotifyDestinationDialog(
-                playlistName = destinationName,
-                existingPlaylists = editableSyncedPlaylists,
-                selectedPlaylist = destinationPlaylist,
-                onNameChange = { destinationName = it },
-                onPlaylistSelected = { destinationPlaylist = it },
-                onImport = { importExecutor.importSingle(previewPlaylists, destinationPlaylist, destinationName) },
-                onBack = { stage = DeezerImportStage.PREVIEW },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-    }
-
-    errorMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { errorMessage = null },
-            title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
-        )
-    }
-}
-
-private enum class DeezerImportStage {
-    LOGIN,
-    PICKER,
-    PREVIEW,
-    DESTINATION,
+        },
+        loadSelectedPlaylists = { selected, onProgress ->
+            buildList {
+                for ((index, option) in selected.withIndex()) {
+                    val playlist = deezerPlaylists.firstOrNull { it.id == option.id } ?: continue
+                    onProgress(index + 1, selected.size)
+                    val importedData =
+                        manager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
+                            onProgress(loaded, total ?: 0)
+                        }
+                    add(
+                        SpotifyImportManager.LoadedPlaylist(
+                            uri = playlist.id,
+                            name = playlist.name,
+                            image = playlist.image,
+                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            reachedTrackLimit = false,
+                        ),
+                    )
+                }
+            }
+        },
+    )
 }

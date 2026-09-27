@@ -2985,16 +2985,6 @@ object PlayerState {
     internal fun isListenTogetherGuest(): Boolean =
         !deviceConnectCanControl || ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
 
-    fun playQueueItem(
-        index: Int,
-        expectedQueue: MusicQueueSnapshot = queue.snapshot(),
-    ) {
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SELECT, index = index), expectedQueue = expectedQueue)) return
-        if (isListenTogetherGuest()) return
-        val song = queue.skipTo(index) ?: return
-        playTrackInternal(song, emptyList())
-    }
-
     fun playQueueOccurrence(key: Long) {
         val entry =
             queue.state.value.entries
@@ -3913,16 +3903,6 @@ object PlayerState {
         }
         if (isListenTogetherGuest()) return
         queue.move(from, to)
-        queueChanged()
-    }
-
-    fun clearQueue() {
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.CLEAR))) return
-        if (isListenTogetherGuest()) return
-        beginPlaybackTransition()
-        queue.setQueue(emptyList(), -1)
-        player.stop()
-        updateCurrentTrack(null)
         queueChanged()
     }
 

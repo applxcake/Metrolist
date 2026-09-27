@@ -78,7 +78,6 @@ val appModule =
             AudioCacheManager(
                 context = androidContext(),
                 database = get(),
-                scope = get(),
             )
         }
 

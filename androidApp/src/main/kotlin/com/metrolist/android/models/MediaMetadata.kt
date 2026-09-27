@@ -7,11 +7,9 @@ package com.metrolist.android.models
 
 import androidx.compose.runtime.Immutable
 import com.metrolist.shared.db.entities.Song
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
-import com.metrolist.shared.model.isVideoType
 import kotlinx.datetime.LocalDateTime
 
 @Immutable
@@ -36,9 +34,6 @@ data class MediaMetadata(
     val isUploaded: Boolean = false,
     val uploadEntityId: String? = null,
 ) {
-    val isVideoSong: Boolean
-        get() = isVideoType(musicVideoType)
-
     data class Artist(
         val id: String?,
         val name: String,
@@ -48,27 +43,6 @@ data class MediaMetadata(
         val id: String?,
         val title: String,
     )
-
-    fun toSongEntity() =
-        SongEntity(
-            id = id,
-            title = title,
-            duration = duration,
-            thumbnailUrl = thumbnailUrl,
-            albumId = album?.id,
-            albumName = album?.title,
-            explicit = explicit,
-            explicitness = explicitness,
-            liked = liked,
-            likedDate = likedDate,
-            inLibrary = inLibrary,
-            libraryAddToken = libraryAddToken,
-            libraryRemoveToken = libraryRemoveToken,
-            isVideo = isVideoSong,
-            isEpisode = isEpisode,
-            isUploaded = isUploaded,
-            uploadEntityId = uploadEntityId,
-        )
 }
 
 fun Song.toMediaMetadata() =

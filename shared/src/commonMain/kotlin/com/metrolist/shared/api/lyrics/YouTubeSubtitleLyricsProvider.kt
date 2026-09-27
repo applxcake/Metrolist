@@ -262,16 +262,6 @@ class YouTubeSubtitleLyricsProvider(
         return builder.build().takeIf { hasLyrics }
     }
 
-    /**
-     * Search for lyrics by title and artist using YouTube search.
-     */
-    suspend fun searchAndFetch(
-        videoId: String,
-        title: String,
-        artist: String,
-        duration: Long? = null,
-    ): Result<String> = getLyrics(videoId)
-
     private inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
         runCatching(block).onFailure { error ->
             if (error is CancellationException) throw error

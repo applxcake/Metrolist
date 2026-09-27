@@ -7,7 +7,6 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrProtocolException
-import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
@@ -187,59 +186,6 @@ fun SabrBootstrap.toPlaybackLogDetails(): Map<String, String> =
         requestUserAgent?.takeIf { it.isNotBlank() }?.let { put("sabrUserAgent", it) }
         requestOrigin?.takeIf { it.isNotBlank() }?.let { put("sabrOrigin", it) }
         put("sabrUrl", PlaybackUrlRedaction.redact(serverAbrStreamingUrl))
-    }
-
-fun SabrResponseDiagnostics.toPlaybackLogDetails(): Map<String, String> =
-    buildMap {
-        put("requestNumber", requestNumber.toString())
-        put("playerTimeMs", requestPlayerTimeMs.toString())
-        observedPlaybackPositionMs?.let { put("playbackPositionMs", it.toString()) }
-        put("segments", selectedSegmentCount.toString())
-        put("cumulativeSegments", cumulativeSegmentCount.toString())
-        put("responseBytes", responseBytes.toString())
-        put("mediaBytes", selectedMediaBytes.toString())
-        put("cumulativeMediaBytes", cumulativeMediaBytes.toString())
-        put("initializationReceived", initializationReceived.toString())
-        put("playbackCookieSize", playbackCookieSize.toString())
-        put("targetAudioReadaheadMs", targetAudioReadaheadMs.toString())
-        put("minAudioReadaheadMs", minAudioReadaheadMs.toString())
-        put("maxTimeSinceLastRequestMs", maxTimeSinceLastRequestMs.toString())
-        put("backoffTimeMs", backoffTimeMs.toString())
-        put("transientRetryCount", transientRetryCount.toString())
-        put("noProgressRequestCount", noProgressRequestCount.toString())
-        httpStatus?.let { put("httpStatus", it.toString()) }
-        contentType?.let { put("contentType", it) }
-        failureCategory?.let { put("failureCategory", it) }
-        failureMessage?.let { put("failureMessage", it) }
-        protectionStatus?.let {
-            put("protectionStatus", it.toString())
-            put("protectionMeaning", PlaybackErrorMessages.sabrProtectionStatus(it))
-        }
-        protectionMaxRetries?.let { put("protectionMaxRetries", it.toString()) }
-        if (receivedSequences.isNotEmpty()) {
-            put("receivedSequences", receivedSequences.joinToString(","))
-        }
-        if (receivedStartRanges.isNotEmpty()) {
-            put("receivedStartRanges", receivedStartRanges.joinToString(","))
-        }
-        if (receivedContentLengths.isNotEmpty()) {
-            put("receivedContentLengths", receivedContentLengths.joinToString(","))
-        }
-        if (bufferedRanges.isNotEmpty()) {
-            put(
-                "bufferedRanges",
-                bufferedRanges.joinToString(";") { range ->
-                    "itag=${range.formatId.itag}:${range.startTimeMs}-${range.startTimeMs + range.durationMs}ms" +
-                        "/seg=${range.startSegmentIndex}-${range.endSegmentIndex}"
-                },
-            )
-        }
-        if (contextTypes.isNotEmpty()) {
-            put("contextTypes", contextTypes.sorted().joinToString(","))
-        }
-        if (activeContextTypes.isNotEmpty()) {
-            put("activeContextTypes", activeContextTypes.sorted().joinToString(","))
-        }
     }
 
 fun TokenProviderCapabilities.toPlaybackLogDetails(): Map<String, String> =

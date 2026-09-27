@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -111,10 +111,15 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun base64RejectsMalformedInput() {
+    fun base64RoundTripsAndRejectsMalformedInput() {
+        assertEquals("", ByteArray(0).toBase64())
+        assertContentEquals(byteArrayOf(), "".fromBase64())
+        assertEquals("aGVsbG8=", "hello".encodeToByteArray().toBase64())
         assertContentEquals("hello".encodeToByteArray(), "aGVsbG8=".fromBase64())
         assertFailsWith<IllegalArgumentException> { "aGV!sbG8=".fromBase64() }
         assertFailsWith<IllegalArgumentException> { "a===".fromBase64() }
+        assertFailsWith<IllegalArgumentException> { "aGVsbG8".fromBase64() }
+        assertFailsWith<IllegalArgumentException> { "Zh==".fromBase64() }
     }
 
     @Test

@@ -130,19 +130,6 @@ verify_pid() {
 }
 
 
-init_session() {
-    local ts
-    ts=$(date +%Y%m%d-%H%M%S)
-    SESSION_DIR="$OUTPUT_BASE/metromem-$ts"
-    mkdir -p "$SESSION_DIR"
-    CSV_FILE="$SESSION_DIR/metromem.csv"
-    LOG_FILE="$SESSION_DIR/metromem.log"
-
-    printf "snap,label,timestamp,vmrss_kb,heap_used_kb,heap_max_kb,young_used_kb,old_used_kb,metaspace_kb,gc_count_young,gc_count_full,gc_time_ms,nmt_total_kb,private_dirty_kb,native_est_kb,threads\n" > "$CSV_FILE"
-
-    info "Logging to: $SESSION_DIR"
-}
-
 write_session_meta() {
     {
         echo "=== Metromem Session ==="

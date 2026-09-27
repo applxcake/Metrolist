@@ -49,7 +49,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -342,20 +341,7 @@ class IosAudioDownloadManager(
         }
     }
 
-    fun downloadedAudioFlow(): Flow<List<CachedAudioEntity>> =
-        database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { entries -> entries.filter(::isAvailableDownload) }
-
     fun cachedAudioFlow(): Flow<List<CachedAudioEntity>> = database.dao().cachedAudioByKind(KIND_CACHE)
-
-    suspend fun isDownloadInProgress(songId: String): Boolean {
-        ready.await()
-        return queueMutex.withLock {
-            readQueue().any {
-                it.song.id == songId &&
-                    (it.state == IosDownloadQueueState.QUEUED || it.state == IosDownloadQueueState.RUNNING)
-            }
-        }
-    }
 
     suspend fun isDownloaded(songId: String): Boolean {
         ready.await()

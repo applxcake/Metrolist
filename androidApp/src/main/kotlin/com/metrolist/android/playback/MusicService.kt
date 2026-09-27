@@ -99,6 +99,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
@@ -1113,11 +1114,13 @@ class MusicService :
         scrobbleManager = ScrobbleManager(serviceScope)
         sleepTimerController =
             SleepTimerController(
-                serviceScope,
-                MusicSleepTimerPlayer(player) {
-                    cancelAndroidCrossfade()
-                    cancelNextTrackPreload()
-                },
+                scope = serviceScope,
+                player =
+                    MusicSleepTimerPlayer(player) {
+                        cancelAndroidCrossfade()
+                        cancelNextTrackPreload()
+                    },
+                elapsedRealtimeMs = SystemClock::elapsedRealtime,
             )
 
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)

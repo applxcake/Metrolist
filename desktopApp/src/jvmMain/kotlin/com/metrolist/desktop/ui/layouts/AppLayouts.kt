@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,12 +27,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.DesktopNavigation
@@ -64,7 +60,6 @@ import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_sidebar
@@ -253,31 +248,7 @@ fun WindowScope.ExpressLayout(
 }
 
 @Composable
-fun WindowScope.ComfortableLayout(
-    onMaximized: () -> Unit,
-    toggleWindowFullscreen: () -> Unit,
-) {
-    AdaptiveDesktopLayout(
-        onMaximized = onMaximized,
-        toggleWindowFullscreen = toggleWindowFullscreen,
-        playerInTopBar = false,
-    )
-}
-
-@Composable
 fun WindowScope.FocusedLayout(
-    onMaximized: () -> Unit,
-    toggleWindowFullscreen: () -> Unit,
-) {
-    AdaptiveDesktopLayout(
-        onMaximized = onMaximized,
-        toggleWindowFullscreen = toggleWindowFullscreen,
-        playerInTopBar = true,
-    )
-}
-
-@Composable
-fun WindowScope.DynamicLayout(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
 ) {

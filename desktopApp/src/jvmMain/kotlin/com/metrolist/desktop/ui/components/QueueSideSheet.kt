@@ -1,14 +1,7 @@
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
@@ -382,29 +374,5 @@ internal fun DesktopQueueContent(
 
     if (showSleepDialog) {
         SleepTimerDialog(onDismiss = { showSleepDialog = false })
-    }
-}
-
-@Composable
-internal fun QueueSideSheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    colorScheme: ColorScheme = MaterialTheme.colorScheme,
-    drawerWidth: Dp = 400.dp,
-) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val sheetWidth = minOf(drawerWidth, maxWidth * 0.85f)
-        AnimatedVisibility(
-            visible = visible,
-            modifier = Modifier.align(Alignment.CenterEnd),
-            enter = slideInHorizontally { it } + fadeIn(animationSpec = tween(300)),
-            exit = slideOutHorizontally { it } + fadeOut(animationSpec = tween(250)),
-        ) {
-            DesktopQueueContent(
-                onDismiss = onDismiss,
-                colorScheme = colorScheme,
-                modifier = Modifier.width(sheetWidth),
-            )
-        }
     }
 }

@@ -6,10 +6,6 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cache_cached
-import com.metrolist.shared.generated.resources.cache_downloading
-import com.metrolist.shared.generated.resources.cache_fetching_stream
-import com.metrolist.shared.generated.resources.error_with_message
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -77,8 +73,6 @@ data class CachedSongEntry(
         )
 }
 
-enum class CacheStatus { IDLE, FETCHING_URL, DOWNLOADING, DONE, ERROR }
-
 internal fun cacheEvictionCount(
     oldestEntrySizes: List<Long>,
     currentBytes: Long,
@@ -120,12 +114,6 @@ object SongCacheManager {
     private val _cachedSongs = MutableStateFlow<List<CachedSongEntry>>(emptyList())
     val cachedSongs: StateFlow<List<CachedSongEntry>> = _cachedSongs.asStateFlow()
     private val _cacheSizeBytes = MutableStateFlow(0L)
-    val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
-    private val _cacheStatus = MutableStateFlow(CacheStatus.IDLE)
-    val cacheStatus: StateFlow<CacheStatus> = _cacheStatus.asStateFlow()
-    private val _cacheStatusMessage = MutableStateFlow("")
-    val cacheStatusMessage: StateFlow<String> = _cacheStatusMessage.asStateFlow()
-
     private val settingsDir by lazy { File(XdgUtils.getXdgConfigHome(), "metrolist").also { check(it.mkdirs() || it.isDirectory) } }
     private val cacheSettingsFile by lazy { File(settingsDir, "cache.properties") }
     val cacheDir: File by lazy { File(XdgUtils.getXdgCacheHome(), "metrolist/cache").also { check(it.mkdirs() || it.isDirectory) } }
@@ -217,8 +205,6 @@ object SongCacheManager {
             .find { it.songId == songId }
             ?.takeIf { isSongCached(songId) }
             ?.filePath
-
-    fun getCachedSongIds(): Set<String> = _cachedSongIds.value
 
     fun getCacheSizeBytes(): Long = _cacheSizeBytes.value
 
@@ -320,8 +306,6 @@ object SongCacheManager {
                     var audio: File? = null
                     var thumbnail: File? = null
                     try {
-                        _cacheStatus.value = CacheStatus.FETCHING_URL
-                        _cacheStatusMessage.value = getString(Res.string.cache_fetching_stream, targetSong.title)
                         val cacheResource =
                             resource?.takeIf { candidate ->
                                 candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
@@ -338,11 +322,8 @@ object SongCacheManager {
                                 }.getOrNull()
                                 ?: throw IOException("Failed to get stream URL")
                         if (!cacheResource.isDirectFile) {
-                            clearCacheStatus()
                             return@withLock
                         }
-                        _cacheStatus.value = CacheStatus.DOWNLOADING
-                        _cacheStatusMessage.value = getString(Res.string.cache_downloading, targetSong.title)
                         val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
                         val cacheBudget = if (maximumCacheBytes < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
                         audio =
@@ -384,8 +365,6 @@ object SongCacheManager {
                             }
                             evictIfNeeded()
                         }
-                        _cacheStatus.value = CacheStatus.DONE
-                        _cacheStatusMessage.value = getString(Res.string.cache_cached, targetSong.title, formatFileSize(audio.length()))
                     } catch (e: CancellationException) {
                         audio?.delete()
                         thumbnail?.delete()
@@ -393,19 +372,12 @@ object SongCacheManager {
                     } catch (e: Exception) {
                         audio?.delete()
                         thumbnail?.delete()
-                        _cacheStatus.value = CacheStatus.ERROR
-                        _cacheStatusMessage.value = getString(Res.string.error_with_message, e.message ?: "")
                     } finally {
                         jobs.remove(targetSong.id, coroutineContext[Job])
                     }
                 }
             }
         if (jobs.putIfAbsent(targetSong.id, job) == null) job.start() else job.cancel()
-    }
-
-    fun clearCacheStatus() {
-        _cacheStatus.value = CacheStatus.IDLE
-        _cacheStatusMessage.value = ""
     }
 
     fun removeSongFromCache(songId: String) {

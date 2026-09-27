@@ -124,7 +124,6 @@ import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.MiniPlayer
-import com.metrolist.android.ui.components.PinnableAppItem
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.player.PlayerScreen
@@ -194,6 +193,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
+import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -227,6 +227,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
+import org.jetbrains.compose.resources.stringResource as sharedStringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -1008,7 +1009,7 @@ fun MetrolistApp(
                                                             ) {
                                                                 Icon(
                                                                     item.icon,
-                                                                    contentDescription = stringResource(item.labelResId),
+                                                                    contentDescription = sharedStringResource(item.labelRes),
                                                                     modifier = Modifier.size(24.dp),
                                                                 )
                                                             }
@@ -1652,24 +1653,7 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
     }
 }
 
-fun String.firstUrlOrSelf(): String {
-    val startIndex = indexOf("http")
-    if (startIndex == -1) return this
-    val endIndex = indexOfAny(charArrayOf(' ', '\n', '\t'), startIndex)
-    return if (endIndex == -1) substring(startIndex) else substring(startIndex, endIndex)
-}
-
-fun String.looksLikeUrl(): Boolean =
-    startsWith("http://", ignoreCase = true) ||
-        startsWith("https://", ignoreCase = true) ||
-        contains("youtube.com", ignoreCase = true) ||
-        contains("youtu.be", ignoreCase = true)
-
 fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(6)
-
-fun String.isAlbumLikeId(): Boolean = startsValue("MPREb_") || startsValue("FEmusic_library_privately_owned_release_detail") || length >= 20
-
-private fun String.startsValue(prefix: String): Boolean = startsWith(prefix)
 
 fun resolveAndPersistStartupScreen(): Screen {
     val default =

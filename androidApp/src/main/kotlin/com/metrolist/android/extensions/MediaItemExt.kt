@@ -12,7 +12,6 @@ import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import com.metrolist.android.models.MediaMetadata
 import com.metrolist.android.models.toMediaMetadata
 import com.metrolist.shared.db.entities.Song
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.canonicalArtworkUrl
 
 val MediaItem.metadata: MediaMetadata?
@@ -44,31 +43,6 @@ fun Song.toMediaItem() =
                     },
                 ).build(),
         ).build()
-
-fun SongItem.toPlatformMediaMetadata(artworkUrl: String? = thumbnail): androidx.media3.common.MediaMetadata {
-    val artistText = artists.joinToString(", ") { it.name }
-    return androidx.media3.common.MediaMetadata
-        .Builder()
-        .setTitle(title)
-        .setDisplayTitle(title)
-        .setSubtitle(artistText)
-        .setArtist(artistText)
-        .setAlbumTitle(album?.name)
-        .setAlbumArtist(artists.firstOrNull()?.name)
-        .setArtworkUri(artworkUrl?.let(::canonicalArtworkUrl)?.toUri())
-        .setRecordingYear(year)
-        .setTrackNumber(trackNumber)
-        .setTotalTrackCount(totalTrackCount)
-        .setGenre(genre)
-        .setMediaType(MEDIA_TYPE_MUSIC)
-        .setIsBrowsable(false)
-        .setIsPlayable(true)
-        .setExtras(
-            Bundle().apply {
-                artworkUrl?.let(::canonicalArtworkUrl)?.let { putString("artwork_uri", it) }
-            },
-        ).build()
-}
 
 fun MediaMetadata.toMediaItem() =
     MediaItem

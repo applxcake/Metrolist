@@ -66,6 +66,27 @@ group = "com.metrolist"
 val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
+val desktopMemoryJvmArgs =
+    listOf(
+        "-XX:MaxDirectMemorySize=128m",
+        "-Xms32m",
+        "-Xmx384m",
+        "-XX:+UseG1GC",
+        "-XX:MinHeapFreeRatio=10",
+        "-XX:MaxHeapFreeRatio=20",
+        // Skiko requests GC periodically; keep those collections concurrent rather than stop-the-world.
+        "-XX:+ExplicitGCInvokesConcurrent",
+        // G1 otherwise allocates worker buffers for the host's entire CPU count, even with this small heap.
+        "-XX:ParallelGCThreads=2",
+        "-XX:ConcGCThreads=1",
+        // Avoid retaining the native allocation peak of many parallel JIT compiler workers.
+        "-XX:CICompilerCount=2",
+        // Bound retained artwork/video textures; Skiko's default GPU cache is 256 MiB.
+        "-Dskiko.gpu.resourceCacheLimit=64m",
+        "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
+        "-Dorg.bytedeco.javacpp.maxBytes=0",
+    )
+
 interface ArchiveOps {
     @get:Inject
     val archiveOperations: ArchiveOperations
@@ -489,25 +510,7 @@ tasks.withType<JavaExec>().configureEach {
         }
     }
 
-    jvmArgs(
-        "-XX:MaxDirectMemorySize=128m",
-        "-Xms32m",
-        "-Xmx384m",
-        "-XX:+UseG1GC",
-        "-XX:MinHeapFreeRatio=10",
-        "-XX:MaxHeapFreeRatio=20",
-        // Skiko requests GC periodically; keep those collections concurrent rather than stop-the-world.
-        "-XX:+ExplicitGCInvokesConcurrent",
-        // G1 otherwise allocates worker buffers for the host's entire CPU count, even with this small heap.
-        "-XX:ParallelGCThreads=2",
-        "-XX:ConcGCThreads=1",
-        // Avoid retaining the native allocation peak of many parallel JIT compiler workers.
-        "-XX:CICompilerCount=2",
-        // Bound retained artwork/video textures; Skiko's default GPU cache is 256 MiB.
-        "-Dskiko.gpu.resourceCacheLimit=64m",
-        "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
-        "-Dorg.bytedeco.javacpp.maxBytes=0",
-    )
+    jvmArgs(desktopMemoryJvmArgs)
     if (System.getProperty("os.name").contains("Mac")) {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
@@ -611,20 +614,7 @@ compose.desktop {
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
                 "-Dorg.slf4j.simpleLogger.log.org.freedesktop.dbus=warn",
-                "-XX:MaxDirectMemorySize=128m",
-                "-Xms32m",
-                "-Xmx384m",
-                "-XX:+UseG1GC",
-                "-XX:MinHeapFreeRatio=10",
-                "-XX:MaxHeapFreeRatio=20",
-                "-XX:+ExplicitGCInvokesConcurrent",
-                "-XX:ParallelGCThreads=2",
-                "-XX:ConcGCThreads=1",
-                "-XX:CICompilerCount=2",
-                "-Dskiko.gpu.resourceCacheLimit=64m",
-                "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
-                "-Dorg.bytedeco.javacpp.maxBytes=0",
-            )
+            ) + desktopMemoryJvmArgs
 
         // Keep enough headroom for Compose while bounding total process growth on memory-constrained systems.
 
@@ -688,20 +678,7 @@ compose.desktop {
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
-                    "-XX:MaxDirectMemorySize=128m",
-                    "-Xms32m",
-                    "-Xmx384m",
-                    "-XX:+UseG1GC",
-                    "-XX:MinHeapFreeRatio=10",
-                    "-XX:MaxHeapFreeRatio=20",
-                    "-XX:+ExplicitGCInvokesConcurrent",
-                    "-XX:ParallelGCThreads=2",
-                    "-XX:ConcGCThreads=1",
-                    "-XX:CICompilerCount=2",
-                    "-Dskiko.gpu.resourceCacheLimit=64m",
-                    "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
-                    "-Dorg.bytedeco.javacpp.maxBytes=0",
-                )
+                ) + desktopMemoryJvmArgs
             when (platform) {
                 "linux" -> {
                     jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"

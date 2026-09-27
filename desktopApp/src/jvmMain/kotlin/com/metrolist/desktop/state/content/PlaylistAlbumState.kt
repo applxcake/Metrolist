@@ -18,7 +18,6 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
-import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -248,27 +247,6 @@ object PlaylistAlbumState {
                     if (selectedAlbumId == id) isAlbumLoading = false
                 }
             }
-    }
-
-    fun renameSelectedPlaylist(
-        name: String,
-        onResult: (Result<Unit>) -> Unit,
-    ) {
-        val id =
-            selectedPlaylistId
-                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
-        AppState.scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name)
-                }
-            if (result.isSuccess) {
-                val thumbnail = pendingPlaylistThumbnail
-                fetchPlaylistData(id, thumbnail)
-                LibraryContentState.fetchLibraryData()
-            }
-            onResult(result)
-        }
     }
 
     fun updateSelectedPlaylist(

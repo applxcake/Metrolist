@@ -29,13 +29,11 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -63,7 +61,6 @@ internal fun downloadFileBaseName(song: SongItem): String {
 class AudioCacheManager(
     private val context: Context,
     private val database: MusicDatabase,
-    private val scope: CoroutineScope,
 ) {
     private val client =
         OkHttpClient
@@ -149,16 +146,6 @@ class AudioCacheManager(
             synchronized(activeDownloads) {
                 activeDownloads.remove(targetSong.id)
             }
-        }
-    }
-
-    fun cacheInBackground(
-        song: SongItem,
-        resource: PlaybackResource? = null,
-    ) {
-        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
-        scope.launch(Dispatchers.IO) {
-            cacheSong(song, resource)
         }
     }
 

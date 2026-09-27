@@ -38,15 +38,6 @@ object HiddenLibraryItems {
         _version.value++
     }
 
-    fun hideAuto(
-        type: String,
-        title: String,
-        subtitle: String,
-    ) {
-        store.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title, subtitle = subtitle))
-        _version.value++
-    }
-
     fun restore(key: HiddenLibraryItemKey) {
         store.restore(key)
         _version.value++

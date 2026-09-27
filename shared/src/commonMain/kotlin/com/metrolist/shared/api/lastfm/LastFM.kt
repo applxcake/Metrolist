@@ -754,26 +754,6 @@ object LastFM {
             )
         }
 
-    suspend fun getSimilarArtists(
-        httpClient: HttpClient,
-        artist: String,
-        limit: Int = 8,
-    ): Result<List<LastFmTopArtist>> =
-        runCatching {
-            val response =
-                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
-                    parameter("method", "artist.getSimilar")
-                    parameter("artist", artist)
-                    parameter("api_key", apiKey)
-                    parameter("limit", limit)
-                    parameter("format", "json")
-                }
-            val payload = validateResponse(response.status.value, response.bodyAsText())
-            json.decodeFromJsonElement<List<LastFmTopArtist>>(
-                payload.jsonObject["similarartists"]!!.jsonObject["artist"]!!,
-            )
-        }
-
     suspend fun getObsession(
         httpClient: HttpClient,
         user: String,

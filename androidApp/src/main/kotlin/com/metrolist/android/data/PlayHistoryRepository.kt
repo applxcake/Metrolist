@@ -479,11 +479,6 @@ class PlayHistoryRepository(
         return true
     }
 
-    private fun remoteFeedbackTokenForEvent(id: Long): String? =
-        query("SELECT remoteFeedbackToken FROM event WHERE id = ?", arrayOf<Any?>(id)) { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        }
-
     private fun estimatePlayedAtMs(
         playedText: String,
         index: Int,

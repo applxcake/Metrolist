@@ -1,308 +1,99 @@
 package com.metrolist.desktop.spotifyimport
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.apple_music_login_failed
 import com.metrolist.shared.generated.resources.import_error_empty_playlist
-import com.metrolist.shared.generated.resources.import_error_load_failed
-import com.metrolist.shared.generated.resources.import_notification_matching
 import com.metrolist.shared.generated.resources.import_provider_apple_music
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
-import com.metrolist.shared.generated.resources.import_status_fetching_tracks
-import com.metrolist.shared.generated.resources.import_status_saving_tracks
-import com.metrolist.shared.generated.resources.ok
-import com.metrolist.shared.generated.resources.spotify_import_alert_title
-import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
-import com.metrolist.shared.generated.resources.spotify_import_canceled
-import com.metrolist.shared.generated.resources.spotify_import_error_import_failed
-import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_songs
-import com.metrolist.shared.generated.resources.spotify_import_error_no_playlists
-import com.metrolist.shared.generated.resources.spotify_import_imported_all
-import com.metrolist.shared.generated.resources.spotify_import_imported_none
-import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
-import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.AppleMusicPlaylistImporter
-import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
-import com.metrolist.shared.playlistimport.PlaylistImportManager
-import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.launch
 import meow.nyx.spotlib.PlaylistMeta
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.logging.Logger
 
 @Composable
+@Suppress("FunctionName")
 internal fun DesktopAppleMusicImportFlow(
     database: MusicDatabase,
     onDismissRequest: () -> Unit,
     onStatus: (String) -> Unit,
 ) {
+    val providerName = stringResource(Res.string.import_provider_apple_music)
     val fetchingMetadata = stringResource(Res.string.import_status_fetching_metadata)
     val noPlaylists = stringResource(Res.string.import_error_empty_playlist)
     val signInFailed = stringResource(Res.string.apple_music_login_failed)
-    val providerName = stringResource(Res.string.import_provider_apple_music)
-    val noMatchedSongs = stringResource(Res.string.spotify_import_error_no_matched_songs)
-    val importFailed = stringResource(Res.string.spotify_import_error_import_failed)
-    val importedAll = stringResource(Res.string.spotify_import_imported_all)
-    val importedPartial = stringResource(Res.string.spotify_import_imported_partial)
-    val importedNone = stringResource(Res.string.spotify_import_imported_none)
-    val canceled = stringResource(Res.string.spotify_import_canceled)
-    val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
-
-    val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("AppleMusicImport") }
-    val playlistManager = remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
-
-    val playlists by database.dao().allPlaylists().collectAsState(emptyList())
-    val editableSyncedPlaylists =
-        playlists.filter { playlist ->
-            playlist.isEditable && !playlist.isLocal && !playlist.browseId.isNullOrBlank()
-        }
-
-    var stage by remember { mutableStateOf(AppleMusicImportStage.LOGIN) }
     var userToken by remember { mutableStateOf<String?>(null) }
-    var appleMusicPlaylists by remember { mutableStateOf<List<PlaylistMeta>>(emptyList()) }
-    var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var previewPlaylists by remember { mutableStateOf<List<SpotifyImportManager.LoadedPlaylist>>(emptyList()) }
-    var previewedUri by remember { mutableStateOf("") }
-    var destinationName by remember { mutableStateOf("") }
-    var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-    var operationJob by remember { mutableStateOf<Job?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var appleMusicPlaylists by remember { mutableStateOf(emptyList<PlaylistMeta>()) }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            operationJob?.cancel()
-        }
-    }
-
-    fun authenticate(token: String) {
-        userToken = token
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingMetadata,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    PlaylistImportStatusManager.updateProgress(
-                        statusId,
-                        ImportProgressState.LoadingTracks(providerName, 0, 0),
-                    )
-                    val result = AppleMusicPlaylistImporter.loadUserPlaylists(token)
-                    val loaded = result.getOrThrow()
-                    check(loaded.isNotEmpty()) { noPlaylists }
-                    appleMusicPlaylists = loaded
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
-                        ),
-                    )
-                    selectedUris = emptySet()
-                    stage = AppleMusicImportStage.PICKER
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = AppleMusicImportStage.LOGIN
-                } catch (error: Exception) {
-                    logger.warning("Apple Music authentication/load failed: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: signInFailed),
-                    )
-                    stage = AppleMusicImportStage.LOGIN
-                    errorMessage = error.message ?: signInFailed
-                } finally {
-                    operationJob = null
-                }
+    DesktopAccountImportFlow(
+        database = database,
+        providerName = providerName,
+        provider = ImportSourceType.APPLE_MUSIC,
+        logger = logger,
+        authenticationTitle = fetchingMetadata,
+        playlistLoadingTitle = fetchingMetadata,
+        noPlaylists = noPlaylists,
+        signInFailed = signInFailed,
+        authenticationFailureLog = "Apple Music authentication/load failed",
+        playlistFailureLog = "Failed to load selected Apple Music playlists",
+        onDismissRequest = onDismissRequest,
+        onStatus = onStatus,
+        loginContent = { onCredentials ->
+            AppleMusicLoginDialog(onDismissRequest) { token ->
+                userToken = token
+                onCredentials(
+                    {},
+                    {
+                        appleMusicPlaylists = AppleMusicPlaylistImporter.loadUserPlaylists(token).getOrThrow()
+                        appleMusicPlaylists.map { DesktopImportPlaylist(it.uri, it.name, it.image, it.trackCount) }
+                    },
+                )
             }
-    }
-
-    fun loadSelectedPlaylists() {
-        val token = userToken ?: return
-        val selected = selectedUris.mapNotNull { uri -> appleMusicPlaylists.firstOrNull { it.uri == uri } }
-        if (selected.isEmpty()) return
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingMetadata,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                    selected.forEachIndexed { index, meta ->
-                        PlaylistImportStatusManager.updateProgress(
-                            statusId,
-                            ImportProgressState.LoadingTracks(providerName, index + 1, selected.size),
-                        )
-                        val tracksResult =
-                            AppleMusicPlaylistImporter.loadUserPlaylistTracks(
+        },
+        playlistPicker = { _, selectedIds, onSelectionChange, onReview, dismiss ->
+            SpotifyPlaylistPickerDialog(
+                title = providerName,
+                playlists = appleMusicPlaylists,
+                selectedUris = selectedIds,
+                onSelectionChange = onSelectionChange,
+                onReview = onReview,
+                onDismissRequest = dismiss,
+            )
+        },
+        loadSelectedPlaylists = { selected, onProgress ->
+            val token = requireNotNull(userToken)
+            buildList {
+                selected.forEachIndexed { index, option ->
+                    val meta = appleMusicPlaylists.firstOrNull { it.uri == option.id } ?: return@forEachIndexed
+                    onProgress(index + 1, selected.size)
+                    val importedData =
+                        AppleMusicPlaylistImporter
+                            .loadUserPlaylistTracks(
                                 userToken = token,
                                 playlistUriOrId = meta.uri,
                                 playlistName = meta.name,
-                                onProgress = { loaded, total ->
-                                    PlaylistImportStatusManager.updateProgress(
-                                        statusId,
-                                        ImportProgressState.LoadingTracks(providerName, loaded, total ?: 0),
-                                    )
-                                },
-                            )
-                        val importedData = tracksResult.getOrThrow()
-                        loadedList.add(
-                            SpotifyImportManager.LoadedPlaylist(
-                                uri = meta.uri,
-                                name = meta.name,
-                                image = meta.image,
-                                tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
-                                reachedTrackLimit = false,
-                            ),
-                        )
-                    }
-                    previewPlaylists = loadedList
-                    previewedUri = loadedList.first().uri
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
+                                onProgress = { loaded, total -> onProgress(loaded, total ?: 0) },
+                            ).getOrThrow()
+                    add(
+                        SpotifyImportManager.LoadedPlaylist(
+                            uri = meta.uri,
+                            name = meta.name,
+                            image = meta.image,
+                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            reachedTrackLimit = false,
                         ),
                     )
-                    stage = AppleMusicImportStage.PREVIEW
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = AppleMusicImportStage.PICKER
-                } catch (error: Exception) {
-                    logger.warning("Failed to load selected Apple Music playlists: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
-                    )
-                    stage = AppleMusicImportStage.PICKER
-                    errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
-                } finally {
-                    operationJob = null
                 }
             }
-    }
-
-    val importExecutor =
-        DesktopPlaylistImportExecutor(
-            playlistManager = playlistManager,
-            providerName = providerName,
-            provider = ImportSourceType.APPLE_MUSIC,
-            logger = logger,
-            onDismissRequest = onDismissRequest,
-            onStatus = onStatus,
-            noMatchedSongs = noMatchedSongs,
-            importFailed = importFailed,
-            importedAll = importedAll,
-            importedPartial = importedPartial,
-            importedNone = importedNone,
-            canceled = canceled,
-            allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
-        )
-
-    when (stage) {
-        AppleMusicImportStage.LOGIN -> {
-            AppleMusicLoginDialog(
-                onDismissRequest = onDismissRequest,
-                onSessionToken = ::authenticate,
-            )
-        }
-
-        AppleMusicImportStage.PICKER -> {
-            SpotifyPlaylistPickerDialog(
-                title = stringResource(Res.string.import_provider_apple_music),
-                playlists = appleMusicPlaylists,
-                selectedUris = selectedUris,
-                onSelectionChange = { selectedUris = it },
-                onReview = ::loadSelectedPlaylists,
-                onDismissRequest = onDismissRequest,
-            )
-        }
-
-        AppleMusicImportStage.PREVIEW -> {
-            SpotifyPlaylistPreviewDialog(
-                playlists = previewPlaylists,
-                selectedUri = previewedUri,
-                onPlaylistSelected = { previewedUri = it },
-                onBack = { stage = AppleMusicImportStage.PICKER },
-                onContinue = {
-                    if (previewPlaylists.size == 1) {
-                        destinationName = previewPlaylists.single().name
-                        destinationPlaylist = null
-                        stage = AppleMusicImportStage.DESTINATION
-                    } else {
-                        importExecutor.importBatch(previewPlaylists)
-                    }
-                },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-
-        AppleMusicImportStage.DESTINATION -> {
-            SpotifyDestinationDialog(
-                playlistName = destinationName,
-                existingPlaylists = editableSyncedPlaylists,
-                selectedPlaylist = destinationPlaylist,
-                onNameChange = { destinationName = it },
-                onPlaylistSelected = { destinationPlaylist = it },
-                onImport = { importExecutor.importSingle(previewPlaylists, destinationPlaylist, destinationName) },
-                onBack = { stage = AppleMusicImportStage.PREVIEW },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-    }
-
-    errorMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { errorMessage = null },
-            title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
-        )
-    }
-}
-
-private enum class AppleMusicImportStage {
-    LOGIN,
-    PICKER,
-    PREVIEW,
-    DESTINATION,
+        },
+    )
 }

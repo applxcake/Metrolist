@@ -139,12 +139,6 @@ data class SongWatchInformation(
     val description: String? = null,
 )
 
-data class SongVoteInformation(
-    val likeCount: Long? = null,
-    val dislikeCount: Long? = null,
-    val viewCount: Long? = null,
-)
-
 internal data class SongVoteBatchResult(
     val authenticated: Boolean,
     val succeededIds: List<String>,
@@ -652,29 +646,6 @@ class YouTubeRepository(
             ?.get("continuation")
             ?.jsonPrimitive
             ?.contentOrNull
-
-    private fun BrowseResponse.firstMusicShelf(tabIndex: Int = 0): JsonObject? {
-        val sections = sectionListRenderer(tabIndex)?.get("contents").asArray() ?: return null
-        for (section in sections) {
-            val sectionObj = section.asObject() ?: continue
-            sectionObj["musicShelfRenderer"].asObject()?.let { return it }
-            sectionObj["musicPlaylistShelfRenderer"].asObject()?.let { return it }
-            val children =
-                sectionObj["itemSectionRenderer"]
-                    .asObject()
-                    ?.get("contents")
-                    .asArray()
-                    .orEmpty()
-            for (child in children) {
-                child
-                    .asObject()
-                    ?.get("musicShelfRenderer")
-                    .asObject()
-                    ?.let { return it }
-            }
-        }
-        return null
-    }
 
     private fun JsonObject.flexColumnTextObject(index: Int): JsonObject? =
         get("flexColumns")
@@ -1360,8 +1331,6 @@ class YouTubeRepository(
             unresolvedPlaylistEditabilityIds = unresolvedPlaylistEditabilityIds,
         )
     }
-
-    suspend fun getCompleteLibraryItems(): List<YTItem> = getCompleteLibraryItemsResult().items
 
     private suspend fun getAllBrowseItems(
         browseId: String,
@@ -2370,28 +2339,6 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun getEpisode(episodeId: String): EpisodeItem? =
-        try {
-            val browseId = if (episodeId.startsWith("MPED")) episodeId else "MPED$episodeId"
-            val response =
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = browseId,
-                        setLogin = true,
-                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            val parsedItem = parsedEpisodeFromBrowse(response, episodeId)
-            parsedItem ?: parseBrowseResponse(response)
-                .sections.values
-                .flatten()
-                .filterIsInstance<EpisodeItem>()
-                .firstOrNull()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-
     suspend fun getLibraryPodcasts(limit: Int? = 100): List<PodcastItem> =
         try {
             if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
@@ -2517,71 +2464,6 @@ class YouTubeRepository(
             podcastId = podcastId,
             playlistSetVideoId = playlistSetVideoId,
         )
-
-    private fun parsedEpisodeFromBrowse(
-        response: BrowseResponse,
-        fallbackId: String,
-    ): EpisodeItem? {
-        val header = response.header
-        val headerObj =
-            header?.musicDetailHeaderRenderer
-                ?: header?.musicVisualHeaderRenderer
-                ?: header?.musicImmersiveHeaderRenderer
-                ?: header?.musicHeaderRenderer
-        val title = headerObj?.get("title")?.jsonObject.runText() ?: response.pageTitle() ?: return null
-        val subtitleRuns =
-            headerObj
-                ?.get("subtitle")
-                ?.jsonObject
-                ?.get("runs")
-                ?.jsonArray
-        val authorName =
-            subtitleRuns
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("text")
-                ?.jsonPrimitive
-                ?.contentOrNull
-        val authorId =
-            subtitleRuns
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("navigationEndpoint")
-                ?.jsonObject
-                .browseId()
-        val thumbnail =
-            headerObj
-                ?.get("thumbnail")
-                ?.jsonObject
-                ?.let { thumb -> thumb["musicThumbnailRenderer"]?.jsonObject ?: thumb["croppedSquareThumbnailRenderer"]?.jsonObject }
-                ?.get("thumbnail")
-                ?.jsonObject
-                ?.get("thumbnails")
-                ?.jsonArray
-                ?.lastOrNull()
-                ?.jsonObject
-                ?.get("url")
-                ?.jsonPrimitive
-                ?.contentOrNull
-                ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
-        val description =
-            headerObj
-                ?.get("description")
-                ?.jsonObject
-                ?.get("musicDescriptionShelfRenderer")
-                ?.jsonObject
-                ?.get("description")
-                ?.jsonObject
-                .runText()
-                ?: headerObj?.get("description")?.jsonObject.runText()
-        return EpisodeItem(
-            id = fallbackId.removePrefix("MPED"),
-            title = title,
-            thumbnail = thumbnail,
-            author = authorName?.let { ArtistTiny(authorId, it) },
-            description = description,
-        )
-    }
 
     suspend fun getBrowseItems(
         browseId: String,
@@ -3959,25 +3841,6 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun getSongVoteInformation(videoId: String): SongVoteInformation? =
-        try {
-            val response =
-                innerTube.httpClient
-                    .get("https://returnyoutubedislikeapi.com/votes") {
-                        parameter("videoId", videoId)
-                    }.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
-            val json = Json.parseToJsonElement(response).jsonObject
-            SongVoteInformation(
-                likeCount = json.longValue("likes"),
-                dislikeCount = json.longValue("dislikes"),
-                viewCount = json.longValue("viewCount"),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-
     suspend fun likeVideo(videoId: String) {
         runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
     }
@@ -4617,14 +4480,6 @@ class YouTubeRepository(
         } catch (e: Exception) {
             Result.failure(e)
         }
-
-    suspend fun likeSong(videoId: String) {
-        likeVideo(videoId)
-    }
-
-    suspend fun unlikeSong(videoId: String) {
-        unlikeVideo(videoId)
-    }
 
     suspend fun startRadio(videoId: String): List<SongItem> = startRadioQueue(videoId).songs
 

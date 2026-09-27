@@ -5,8 +5,6 @@
 
 package com.metrolist.desktop.utils
 
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,12 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import java.awt.Component
-import java.awt.MouseInfo
 import java.awt.Point
 import java.awt.Window
 import java.awt.event.MouseAdapter
@@ -29,55 +25,6 @@ import java.awt.event.MouseMotionAdapter
 import kotlin.math.roundToInt
 
 object WindowRestore {
-    fun dragModifier(
-        window: Window,
-        isMaximized: Boolean,
-        onRestoreFromMaximized: () -> Unit,
-    ): Modifier {
-        if (!isMaximized) return Modifier
-
-        return Modifier.pointerInput(isMaximized) {
-            var dragStartX = 0
-            var dragStartY = 0
-            var restored = false
-
-            detectDragGestures(
-                onDragStart = {
-                    restored = false
-                    val mouseLocation = MouseInfo.getPointerInfo().location
-                    dragStartX = mouseLocation.x - window.x
-                    dragStartY = mouseLocation.y - window.y
-                },
-                onDrag = { change, _ ->
-                    change.consume()
-                    val mouseLocation = MouseInfo.getPointerInfo().location
-
-                    if (isMaximized && !restored) {
-                        restored = true
-                        onRestoreFromMaximized()
-                        dragStartX = window.width / 2
-                        dragStartY = 20
-                    }
-
-                    window.setLocation(mouseLocation.x - dragStartX, mouseLocation.y - dragStartY)
-                },
-            )
-        }
-    }
-
-    fun doubleClickModifier(onMaximize: () -> Unit): Modifier =
-        Modifier.pointerInput(Unit) {
-            detectTapGestures(
-                onDoubleTap = {
-                    onMaximize()
-                },
-                onPress = {
-                    // Pass through pointer press events to underlying WindowDraggableArea
-                    awaitRelease()
-                },
-            )
-        }
-
     @Composable
     fun WindowDragHandle(
         window: Window,

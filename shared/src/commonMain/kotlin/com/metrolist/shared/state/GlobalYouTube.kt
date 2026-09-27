@@ -44,15 +44,6 @@ object GlobalYouTube {
         playbackSessionGenerationCounter.incrementAndGet()
     }
 
-    fun updateLocale(locale: YouTubeLocale) {
-        innerTube.locale = locale
-        playbackSessionGenerationCounter.incrementAndGet()
-    }
-
-    fun updateRegionOverride(active: Boolean) {
-        innerTube.regionOverrideActive = active
-    }
-
     fun updateSession(
         cookie: String?,
         visitorData: String?,

@@ -28,22 +28,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
-import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
-import com.metrolist.shared.generated.resources.import_deezer_picker_description
-import com.metrolist.shared.generated.resources.import_deezer_picker_title
-import com.metrolist.shared.generated.resources.import_deezer_selected_count
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.spotify_import_import_playlists
 import com.metrolist.shared.generated.resources.spotify_import_song_count
 import com.metrolist.shared.ui.components.images.AsyncImage
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+internal data class DesktopImportPlaylist(
+    val id: String,
+    val name: String,
+    val image: String?,
+    val trackCount: Int,
+)
+
 @Composable
-internal fun DeezerPlaylistPickerDialog(
-    playlists: List<DeezerImportManager.LoadedPlaylist>,
+@Suppress("FunctionName")
+internal fun DesktopAccountPlaylistPickerDialog(
+    title: StringResource,
+    description: StringResource,
+    selectedCount: StringResource,
+    playlists: List<DesktopImportPlaylist>,
     selectedIds: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
     onReview: () -> Unit,
@@ -51,7 +59,7 @@ internal fun DeezerPlaylistPickerDialog(
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = stringResource(Res.string.import_deezer_picker_title),
+        title = stringResource(title),
         state = rememberDialogState(width = 760.dp, height = 720.dp),
         visible = true,
     ) {
@@ -62,12 +70,12 @@ internal fun DeezerPlaylistPickerDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        stringResource(Res.string.import_deezer_picker_title),
+                        stringResource(title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        stringResource(Res.string.import_deezer_picker_description),
+                        stringResource(description),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
@@ -75,7 +83,7 @@ internal fun DeezerPlaylistPickerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            stringResource(Res.string.import_deezer_selected_count, selectedIds.size),
+                            stringResource(selectedCount, selectedIds.size),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
@@ -109,7 +117,7 @@ internal fun DeezerPlaylistPickerDialog(
                     contentPadding = PaddingValues(20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(playlists, key = { it.id }) { playlist ->
+                    items(playlists, key = DesktopImportPlaylist::id) { playlist ->
                         val selected = playlist.id in selectedIds
                         val shape = RoundedCornerShape(14.dp)
                         Surface(

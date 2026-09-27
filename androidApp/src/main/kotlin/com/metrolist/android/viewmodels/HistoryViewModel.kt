@@ -105,10 +105,6 @@ class HistoryViewModel(
             )
     }
 
-    fun clearSelection() {
-        _uiState.value = _uiState.value.copy(selectedIds = emptySet())
-    }
-
     fun deleteEntry(
         id: Long,
         deleteRemote: Boolean,

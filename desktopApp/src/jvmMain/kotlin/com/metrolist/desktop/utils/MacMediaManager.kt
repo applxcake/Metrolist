@@ -18,32 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
-import java.net.HttpURLConnection
-import java.net.URI
-import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun isTrustedMacArtworkUrl(value: String): Boolean =
-    runCatching {
-        val uri = URI(value)
-        val host = uri.host?.lowercase()
-        uri.scheme.equals("https", ignoreCase = true) &&
-            host != null &&
-            TRUSTED_ARTWORK_DOMAINS.any { host == it || host.endsWith(".$it") }
-    }.getOrDefault(false)
-
-private val TRUSTED_ARTWORK_DOMAINS =
-    setOf("ytimg.com", "googleusercontent.com", "ggpht.com", "mzstatic.com", "lastfm.freetls.fastly.net")
-
 object MacMediaManager {
-    private const val MAX_ARTWORK_BYTES = 8 * 1_024 * 1_024
-    private const val MAX_ARTWORK_DIMENSION = 4_096
-    private const val MAX_ARTWORK_PIXELS = 16_000_000L
-    private const val ARTWORK_TIMEOUT_MS = 10_000
-
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     private var initialized = false
 
@@ -88,13 +66,6 @@ object MacMediaManager {
             selector: Pointer?,
             arg1: Pointer?,
             arg2: Pointer?,
-        ): Pointer?
-
-        fun objc_msgSend(
-            receiver: Pointer?,
-            selector: Pointer?,
-            arg1: ByteArray,
-            arg2: Int,
         ): Pointer?
 
         fun objc_allocateClassPair(
@@ -400,62 +371,6 @@ object MacMediaManager {
             }
         }
     }
-
-    private suspend fun fetchArtworkImage(
-        objc: LibObjC,
-        urlString: String,
-    ): Pointer? =
-        withContext(Dispatchers.IO) {
-            if (!isTrustedMacArtworkUrl(urlString)) return@withContext null
-            var connection: HttpURLConnection? = null
-            try {
-                connection = URI(urlString).toURL().openConnection() as? HttpURLConnection ?: return@withContext null
-                connection.connectTimeout = ARTWORK_TIMEOUT_MS
-                connection.readTimeout = ARTWORK_TIMEOUT_MS
-                connection.instanceFollowRedirects = false
-                if (connection.contentLengthLong > MAX_ARTWORK_BYTES) return@withContext null
-                val bytes = connection.inputStream.use { it.readNBytes(MAX_ARTWORK_BYTES + 1) }
-                if (bytes.isEmpty() || bytes.size > MAX_ARTWORK_BYTES || !hasSafeArtworkDimensions(bytes)) {
-                    return@withContext null
-                }
-
-                val nsDataClass = getClass("NSData") ?: return@withContext null
-                val dataWithBytesSel = sel("dataWithBytes:length:") ?: return@withContext null
-                val nsData = objc.objc_msgSend(nsDataClass, dataWithBytesSel, bytes, bytes.size) ?: return@withContext null
-
-                val nsImageClass = getClass("NSImage") ?: return@withContext null
-                val allocSel = sel("alloc") ?: return@withContext null
-                val initWithDataSel = sel("initWithData:") ?: return@withContext null
-                val nsImage =
-                    objc.objc_msgSend(objc.objc_msgSend(nsImageClass, allocSel), initWithDataSel, nsData) ?: return@withContext null
-
-                val artworkClass = getClass("MPMediaItemArtwork") ?: return@withContext nsImage
-                val initWithImageSel = sel("initWithImage:") ?: return@withContext nsImage
-                val artworkObj = objc.objc_msgSend(objc.objc_msgSend(artworkClass, allocSel), initWithImageSel, nsImage)
-                artworkObj ?: nsImage
-            } catch (_: Exception) {
-                null
-            } finally {
-                connection?.disconnect()
-            }
-        }
-
-    private fun hasSafeArtworkDimensions(bytes: ByteArray): Boolean =
-        runCatching {
-            ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
-                val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return@use false
-                try {
-                    reader.input = input
-                    val width = reader.getWidth(0)
-                    val height = reader.getHeight(0)
-                    width in 1..MAX_ARTWORK_DIMENSION &&
-                        height in 1..MAX_ARTWORK_DIMENSION &&
-                        width.toLong() * height <= MAX_ARTWORK_PIXELS
-                } finally {
-                    reader.dispose()
-                }
-            }
-        }.getOrDefault(false)
 
     private fun updateNowPlayingInfo(
         objc: LibObjC,

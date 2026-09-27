@@ -726,10 +726,6 @@ class PlayerViewModel(
         }
     }
 
-    fun clearError() {
-        _uiState.value = _uiState.value.copy(error = null)
-    }
-
     fun toggleLike() {
         val currentSong = playerConnection.currentSong.value ?: return
         val currentIsLiked = SongLikeState.isLiked(currentSong.id)
@@ -1537,12 +1533,6 @@ class PlayerViewModel(
 
     companion object {
         private const val QUEUE_PRELOAD_COUNT = 5
-
-        fun fromLyricsEntry(entry: LyricsEntry): LyricLineUiModel =
-            LyricLineUiModel(
-                timeMs = entry.time,
-                text = entry.text,
-            )
     }
 }
 

@@ -1,6 +1,5 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,46 +118,6 @@ object PlaybackEventLog {
             kind = kindForYtTag(tag),
             message = if (error == null) "[$tag] $message" else "[$tag] ${mergeMessage(message, error)}",
             details = throwableDiagnostics(error),
-        )
-    }
-
-    fun sabrResponse(
-        videoId: String,
-        clientName: String?,
-        diagnostics: SabrResponseDiagnostics,
-    ) {
-        val protection = PlaybackErrorMessages.sabrProtectionStatus(diagnostics.protectionStatus)
-        val notableProtection = (diagnostics.protectionStatus ?: 0) >= 2
-        val notable =
-            notableProtection ||
-                diagnostics.selectedSegmentCount == 0 ||
-                diagnostics.transientRetryCount > 0 ||
-                diagnostics.noProgressRequestCount > 0 ||
-                diagnostics.backoffTimeMs > 0L
-        val message =
-            buildString {
-                append("SABR UMP request #${diagnostics.requestNumber}")
-                append(": playerTime=${diagnostics.requestPlayerTimeMs}ms")
-                append(", segments=${diagnostics.selectedSegmentCount}")
-                append(" (total ${diagnostics.cumulativeSegmentCount})")
-                append(", mediaBytes=${diagnostics.selectedMediaBytes}")
-                append(", responseBytes=${diagnostics.responseBytes}")
-                if (diagnostics.receivedSequences.isNotEmpty()) {
-                    append(", sequences=${diagnostics.receivedSequences.joinToString()}")
-                }
-                append(", protection=$protection")
-                if (diagnostics.backoffTimeMs > 0L) append(", backoff=${diagnostics.backoffTimeMs}ms")
-                if (diagnostics.noProgressRequestCount > 0) {
-                    append(", noProgressRequests=${diagnostics.noProgressRequestCount}")
-                }
-            }
-        record(
-            level = if (notable) PlaybackEventLevel.WARN else PlaybackEventLevel.DEBUG,
-            kind = PlaybackEventKind.SABR,
-            message = message,
-            videoId = videoId,
-            clientName = clientName,
-            details = diagnostics.toPlaybackLogDetails(),
         )
     }
 

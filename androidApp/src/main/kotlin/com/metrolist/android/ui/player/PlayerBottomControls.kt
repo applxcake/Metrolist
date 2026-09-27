@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.constants.QueuePeekHeight
@@ -58,6 +57,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.icons.MetrolistIcons

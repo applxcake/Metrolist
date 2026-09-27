@@ -781,107 +781,25 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     if (showAppleMusicProviderDialog) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        AlertDialog(
-            onDismissRequest = { showAppleMusicProviderDialog = false },
-            title = { Text(stringResource(R.string.import_provider_apple_music)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        onClick = {
-                            showAppleMusicProviderDialog = false
-                            val token = appleMusicUserToken
-                            if (token != null) {
-                                loadAppleMusicLibrary(token)
-                            } else {
-                                showAppleMusicLogin = true
-                            }
-                        },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text =
-                                    stringResource(
-                                        if (appleMusicUserToken != null) {
-                                            R.string.import_apple_music_account_playlists
-                                        } else {
-                                            R.string.import_connect_apple_music_account
-                                        },
-                                    ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.import_provider_apple_music_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.or),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.import_paste_apple_music_link),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        OutlinedTextField(
-                            value = appleMusicInputUrl,
-                            onValueChange = { appleMusicInputUrl = it },
-                            placeholder = { Text(stringResource(R.string.import_paste_apple_music_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (clipboard?.hasPrimaryClip() == true) {
-                            TextButton(
-                                onClick = {
-                                    val item = clipboard.primaryClip?.getItemAt(0)
-                                    val text = item?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        appleMusicInputUrl = text
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(android.R.string.paste))
-                            }
-                        }
-                    }
-                }
+        ProviderChoiceDialog(
+            titleRes = R.string.import_provider_apple_music,
+            accountActionRes =
+                if (appleMusicUserToken != null) {
+                    R.string.import_apple_music_account_playlists
+                } else {
+                    R.string.import_connect_apple_music_account
+                },
+            descriptionRes = R.string.import_provider_apple_music_desc,
+            linkPromptRes = R.string.import_paste_apple_music_link,
+            linkHintRes = R.string.import_paste_apple_music_hint,
+            input = appleMusicInputUrl,
+            onInputChange = { appleMusicInputUrl = it },
+            onConnect = {
+                val token = appleMusicUserToken
+                if (token != null) loadAppleMusicLibrary(token) else showAppleMusicLogin = true
             },
-            confirmButton = {
-                Button(
-                    enabled = appleMusicInputUrl.isNotBlank(),
-                    onClick = {
-                        val url = appleMusicInputUrl
-                        showAppleMusicProviderDialog = false
-                        handleLinkOrTextSubmitted(url)
-                    },
-                ) {
-                    Text(stringResource(R.string.import_action_start))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAppleMusicProviderDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            onImportLink = ::handleLinkOrTextSubmitted,
+            onDismiss = { showAppleMusicProviderDialog = false },
         )
     }
 
@@ -1328,95 +1246,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     if (showDeezerProviderDialog) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        AlertDialog(
-            onDismissRequest = { showDeezerProviderDialog = false },
-            title = { Text(stringResource(R.string.import_provider_deezer)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        onClick = {
-                            showDeezerProviderDialog = false
-                            showDeezerLogin = true
-                        },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.import_connect_deezer_account),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.import_provider_deezer_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.or),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.import_paste_deezer_link),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        OutlinedTextField(
-                            value = deezerInputUrl,
-                            onValueChange = { deezerInputUrl = it },
-                            placeholder = { Text(stringResource(R.string.import_paste_deezer_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (clipboard?.hasPrimaryClip() == true) {
-                            TextButton(
-                                onClick = {
-                                    val item = clipboard.primaryClip?.getItemAt(0)
-                                    val text = item?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        deezerInputUrl = text
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(android.R.string.paste))
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = deezerInputUrl.isNotBlank(),
-                    onClick = {
-                        val url = deezerInputUrl
-                        showDeezerProviderDialog = false
-                        handleLinkOrTextSubmitted(url)
-                    },
-                ) {
-                    Text(stringResource(R.string.import_action_start))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeezerProviderDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+        ProviderChoiceDialog(
+            titleRes = R.string.import_provider_deezer,
+            accountActionRes = R.string.import_connect_deezer_account,
+            descriptionRes = R.string.import_provider_deezer_desc,
+            linkPromptRes = R.string.import_paste_deezer_link,
+            linkHintRes = R.string.import_paste_deezer_hint,
+            input = deezerInputUrl,
+            onInputChange = { deezerInputUrl = it },
+            onConnect = { showDeezerLogin = true },
+            onImportLink = ::handleLinkOrTextSubmitted,
+            onDismiss = { showDeezerProviderDialog = false },
         )
     }
 
@@ -1462,95 +1302,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     if (showTidalProviderDialog) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        AlertDialog(
-            onDismissRequest = { showTidalProviderDialog = false },
-            title = { Text(stringResource(R.string.import_provider_tidal)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        onClick = {
-                            showTidalProviderDialog = false
-                            showTidalLogin = true
-                        },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.import_connect_tidal_account),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.import_provider_tidal_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.or),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.import_paste_tidal_prompt),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        OutlinedTextField(
-                            value = tidalInputUrl,
-                            onValueChange = { tidalInputUrl = it },
-                            placeholder = { Text(stringResource(R.string.import_paste_tidal_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (clipboard?.hasPrimaryClip() == true) {
-                            TextButton(
-                                onClick = {
-                                    val item = clipboard.primaryClip?.getItemAt(0)
-                                    val text = item?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        tidalInputUrl = text
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(android.R.string.paste))
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = tidalInputUrl.isNotBlank(),
-                    onClick = {
-                        val url = tidalInputUrl
-                        showTidalProviderDialog = false
-                        handleLinkOrTextSubmitted(url)
-                    },
-                ) {
-                    Text(stringResource(R.string.import_action_start))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTidalProviderDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+        ProviderChoiceDialog(
+            titleRes = R.string.import_provider_tidal,
+            accountActionRes = R.string.import_connect_tidal_account,
+            descriptionRes = R.string.import_provider_tidal_desc,
+            linkPromptRes = R.string.import_paste_tidal_prompt,
+            linkHintRes = R.string.import_paste_tidal_hint,
+            input = tidalInputUrl,
+            onInputChange = { tidalInputUrl = it },
+            onConnect = { showTidalLogin = true },
+            onImportLink = ::handleLinkOrTextSubmitted,
+            onDismiss = { showTidalProviderDialog = false },
         )
     }
 
@@ -1597,95 +1359,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     if (showAmazonProviderDialog) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        AlertDialog(
-            onDismissRequest = { showAmazonProviderDialog = false },
-            title = { Text(stringResource(R.string.import_provider_amazon)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        onClick = {
-                            showAmazonProviderDialog = false
-                            showAmazonLogin = true
-                        },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.import_connect_amazon_music_account),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.import_provider_amazon_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.or),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.import_paste_amazon_prompt),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        OutlinedTextField(
-                            value = amazonInputUrl,
-                            onValueChange = { amazonInputUrl = it },
-                            placeholder = { Text(stringResource(R.string.import_paste_amazon_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (clipboard?.hasPrimaryClip() == true) {
-                            TextButton(
-                                onClick = {
-                                    val item = clipboard.primaryClip?.getItemAt(0)
-                                    val text = item?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        amazonInputUrl = text
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(android.R.string.paste))
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = amazonInputUrl.isNotBlank(),
-                    onClick = {
-                        val url = amazonInputUrl
-                        showAmazonProviderDialog = false
-                        handleLinkOrTextSubmitted(url)
-                    },
-                ) {
-                    Text(stringResource(R.string.import_action_start))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAmazonProviderDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+        ProviderChoiceDialog(
+            titleRes = R.string.import_provider_amazon,
+            accountActionRes = R.string.import_connect_amazon_music_account,
+            descriptionRes = R.string.import_provider_amazon_desc,
+            linkPromptRes = R.string.import_paste_amazon_prompt,
+            linkHintRes = R.string.import_paste_amazon_hint,
+            input = amazonInputUrl,
+            onInputChange = { amazonInputUrl = it },
+            onConnect = { showAmazonLogin = true },
+            onImportLink = ::handleLinkOrTextSubmitted,
+            onDismiss = { showAmazonProviderDialog = false },
         )
     }
 

@@ -148,30 +148,12 @@ object LibraryDeletionTracker {
         }
     }
 
-    fun trackDeletedKey(
-        key: String,
-        timestamp: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
-        ensureLoaded()
-        deletedKeysWithTimestamp[key] = timestamp
-        persist()
-    }
-
     fun trackDeletedPlaylist(
         id: String,
         timestamp: Long = Clock.System.now().toEpochMilliseconds(),
     ) {
         ensureLoaded()
         deletedKeysWithTimestamp["playlist:${id.removePrefix("VL")}"] = timestamp
-        persist()
-    }
-
-    fun trackDeletedItem(
-        item: YTItem,
-        timestamp: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
-        ensureLoaded()
-        deletedKeysWithTimestamp[libraryItemKey(item)] = timestamp
         persist()
     }
 

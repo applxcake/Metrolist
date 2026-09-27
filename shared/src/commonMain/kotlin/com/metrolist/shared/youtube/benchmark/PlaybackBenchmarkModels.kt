@@ -108,24 +108,3 @@ data class PlaybackBenchmarkReport(
     val cancelled: Boolean,
     val anonymousSession: Boolean = false,
 )
-
-/** Local protocol recorder used when a benchmark must not create view/history activity. */
-interface LocalBenchmarkWatchtimeSink {
-    fun recordNonOverlappingWatchtime(
-        nonce: String,
-        startMs: Long,
-        endMs: Long,
-    )
-
-    fun recordFinal(nonce: String)
-}
-
-object NoOpLocalBenchmarkWatchtimeSink : LocalBenchmarkWatchtimeSink {
-    override fun recordNonOverlappingWatchtime(
-        nonce: String,
-        startMs: Long,
-        endMs: Long,
-    ) = Unit
-
-    override fun recordFinal(nonce: String) = Unit
-}

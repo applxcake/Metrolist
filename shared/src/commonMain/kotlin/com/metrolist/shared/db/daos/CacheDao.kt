@@ -16,10 +16,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface CacheDao {
     @Transaction
-    @Query("SELECT * FROM set_video_id WHERE videoId = :videoId")
-    suspend fun getSetVideoId(videoId: String): SetVideoIdEntity?
-
-    @Transaction
     @Query("SELECT * FROM format WHERE id = :id")
     fun format(id: String?): Flow<FormatEntity?>
 

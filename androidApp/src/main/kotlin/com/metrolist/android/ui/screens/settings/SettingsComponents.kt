@@ -20,17 +20,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -99,166 +94,6 @@ internal fun ExpressiveSwitch(
         modifier = modifier.focusProperties { canFocus = !isTvRow },
         enabled = enabled,
     )
-}
-
-/**
- * Integer/Percentage chooser item that opens a slider dialog.
- *
- * @param title The main title text
- * @param description Optional description text
- * @param value Current value
- * @param valueRange Range of valid values (default 0f..100f)
- * @param steps Number of steps in the slider (default 99 for integer values)
- * @param isPercentage Whether to display value as percentage
- * @param enabled Whether the item is interactive
- * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
- * @param onValueChange Callback when value changes (called after dialog confirmation)
- */
-@Composable
-fun IntegerChooserSettingsItem(
-    title: String,
-    description: String? = null,
-    value: Int,
-    valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
-    steps: Int = 99,
-    isPercentage: Boolean = true,
-    enabled: Boolean = true,
-    isBeta: Boolean = false,
-    onValueChange: (Int) -> Unit,
-): SettingsSubScreenItem {
-    var showDialog by remember { mutableStateOf(false) }
-
-    val displayValue =
-        if (isPercentage) {
-            "$value%"
-        } else {
-            value.toString()
-        }
-
-    if (showDialog) {
-        IntegerChooserDialog(
-            title = title,
-            currentValue = value,
-            valueRange = valueRange,
-            steps = steps,
-            isPercentage = isPercentage,
-            onDismiss = { showDialog = false },
-            onConfirm = { newValue ->
-                onValueChange(newValue)
-                showDialog = false
-            },
-        )
-    }
-
-    return SettingsSubScreenItem(
-        title = title,
-        description = description ?: displayValue,
-        enabled = enabled,
-        isBeta = isBeta,
-        onClick =
-            if (enabled) {
-                { showDialog = true }
-            } else {
-                null
-            },
-    )
-}
-
-/**
- * Dialog for choosing an integer value with a slider.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun IntegerChooserDialog(
-    title: String,
-    currentValue: Int,
-    valueRange: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    isPercentage: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit,
-) {
-    var sliderValue by remember { mutableFloatStateOf(currentValue.toFloat()) }
-    val sliderFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(sliderFocusRequester)
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(24.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Value display
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text =
-                        if (isPercentage) {
-                            "${sliderValue.toInt()}%"
-                        } else {
-                            sliderValue.toInt().toString()
-                        },
-                    style =
-                        MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Slider
-            Slider(
-                value = sliderValue,
-                onValueChange = { sliderValue = it },
-                valueRange = valueRange,
-                steps = steps,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(sliderFocusRequester)
-                        .tvFocusHighlight(RoundedCornerShape(12.dp)),
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = { onConfirm(sliderValue.toInt()) },
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            }
-        }
-    }
 }
 
 /**

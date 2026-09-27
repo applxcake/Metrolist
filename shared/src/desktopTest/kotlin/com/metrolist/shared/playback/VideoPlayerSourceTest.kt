@@ -59,16 +59,6 @@ class VideoPlayerSourceTest {
     }
 
     @Test
-    fun `decode size fits viewport without upscaling`() {
-        assertEquals(1280 to 720, scaledVideoSize(3840, 2160, 1280, 720, 2160))
-        assertEquals(1920 to 1080, scaledVideoSize(3840, 2160, 0, 1080, 2160))
-        assertEquals(640 to 360, scaledVideoSize(640, 360, 1920, 1080, 2160))
-        assertEquals(3840 to 2160, scaledVideoSize(7680, 4320, 0, 0, 2160))
-        assertEquals(300 to 168, scaledVideoSize(1920, 1080, 300, 600, 2160))
-        assertEquals(1066 to 600, scaledVideoSize(1920, 1080, 300, 600, 2160, fillViewport = true))
-    }
-
-    @Test
     fun `load job identifiers advance and wrap without reusing zero`() {
         assertEquals(1L, nextLoadJobId(0L))
         assertEquals(1L, nextLoadJobId(Long.MAX_VALUE))

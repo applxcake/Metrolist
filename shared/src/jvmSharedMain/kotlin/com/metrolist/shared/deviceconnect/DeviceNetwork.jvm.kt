@@ -4,6 +4,8 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 
+internal actual fun getLocalIpV4Addresses(): List<String> = deviceConnectLanIpv4Addresses().mapNotNull { it.hostAddress }
+
 internal fun isDeviceConnectLanIpv4(address: Inet4Address): Boolean =
     !address.isLoopbackAddress && !address.isLinkLocalAddress && address.isSiteLocalAddress
 

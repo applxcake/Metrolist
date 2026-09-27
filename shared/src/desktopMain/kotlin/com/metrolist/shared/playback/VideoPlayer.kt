@@ -28,7 +28,6 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import java.io.InputStream
 import java.util.concurrent.locks.LockSupport
-import kotlin.math.roundToInt
 
 enum class VideoPixelFormat {
     NV12,
@@ -1125,46 +1124,6 @@ internal fun advancedClockPositionMs(
     elapsedNanos: Long,
     playbackSpeed: Float,
 ): Long = anchorPositionMs + scaledClockElapsedMs(elapsedNanos, playbackSpeed)
-
-internal fun scaledVideoSize(
-    nativeWidth: Int,
-    nativeHeight: Int,
-    viewportWidth: Int,
-    viewportHeight: Int,
-    maxDecodeHeight: Int,
-    fillViewport: Boolean = false,
-): Pair<Int, Int> {
-    require(nativeWidth > 0 && nativeHeight > 0)
-    val widthScale = if (viewportWidth > 0) viewportWidth.toDouble() / nativeWidth else null
-    val heightScale = if (viewportHeight > 0) viewportHeight.toDouble() / nativeHeight else null
-    val viewportScale =
-        when {
-            widthScale != null && heightScale != null -> {
-                if (fillViewport) maxOf(widthScale, heightScale) else minOf(widthScale, heightScale)
-            }
-
-            widthScale != null -> {
-                widthScale
-            }
-
-            heightScale != null -> {
-                heightScale
-            }
-
-            else -> {
-                1.0
-            }
-        }
-    val scale =
-        minOf(
-            1.0,
-            maxDecodeHeight.toDouble() / nativeHeight,
-            viewportScale,
-        )
-    val width = ((nativeWidth * scale).roundToInt().coerceAtLeast(2) / 2) * 2
-    val height = ((nativeHeight * scale).roundToInt().coerceAtLeast(2) / 2) * 2
-    return width to height
-}
 
 internal fun shouldUseRangeStreamForVideoUrl(url: String): Boolean = url.toHttpUrlOrNull()?.let(::isTrustedDirectMediaEndpoint) == true
 

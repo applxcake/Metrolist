@@ -22,11 +22,7 @@ object SearchState {
     var uiState by mutableStateOf(controller.uiState.value)
         private set
 
-    val searchSummaryPage get() = uiState.searchSummary
-    val searchResultPage get() = uiState.filteredResults
     val selectedSearchFilter get() = uiState.selectedFilter
-    val isSearchLoading get() = uiState.isSearching
-    val isLoadingMore get() = uiState.isLoadingMore
     val currentSearchQuery get() = uiState.query
     val searchHistory get() = uiState.searchHistory
     val searchSuggestions get() = uiState.searchSuggestions

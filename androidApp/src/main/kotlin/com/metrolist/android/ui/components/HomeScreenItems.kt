@@ -82,9 +82,7 @@ private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
         )
 }
 
-val ListItemHeight = 52.dp
 val ThumbnailCornerRadius = 4.dp
-val LargeItemCornerRadius = 12.dp
 
 fun handleItemClick(
     item: YTItem,
@@ -123,119 +121,6 @@ fun handleItemClick(
 
         is BrowseItem -> {
             onNavigateToBrowse(item.id, item.params, item.title)
-        }
-    }
-}
-
-@Composable
-fun SectionTitle(
-    title: String,
-    modifier: Modifier = Modifier,
-    label: String? = null,
-    thumbnailUrl: String? = null,
-    isArtistEndpoint: Boolean = false,
-    onClick: (() -> Unit)? = null,
-    onPlayAllClick: (() -> Unit)? = null,
-    onShuffleClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .then(
-                    if (onClick != null) {
-                        Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-                    } else {
-                        Modifier
-                    },
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (thumbnailUrl != null) {
-            AsyncImage(
-                url = thumbnailUrl,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .size(28.dp)
-                        .clip(
-                            if (isArtistEndpoint) {
-                                artistArtworkShape(thumbnailUrl)
-                            } else {
-                                RoundedCornerShape(
-                                    ThumbnailCornerRadius,
-                                )
-                            },
-                        ),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            if (label != null) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        if (onClick != null) {
-            Box(
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    modifier = Modifier.size(34.dp, 26.dp),
-                    shape = RoundedCornerShape(100.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.ChevronRight,
-                            contentDescription = stringResource(R.string.see_all),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        } else if (onShuffleClick != null) {
-            IconButton(onClick = onShuffleClick, modifier = Modifier.size(48.dp)) {
-                Surface(
-                    modifier = Modifier.size(34.dp, 26.dp),
-                    shape = RoundedCornerShape(100.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Shuffle,
-                            contentDescription = stringResource(R.string.shuffle),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                }
-            }
-        } else if (onPlayAllClick != null) {
-            IconButton(onClick = onPlayAllClick) {
-                Icon(
-                    MetrolistIcons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.play_all),
-                )
-            }
         }
     }
 }

@@ -222,6 +222,22 @@ fun FullscreenContentLayout(
 
 @Composable
 private fun LyricsSection() {
+    val colorScheme = MaterialTheme.colorScheme
+    val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
+    val lyricsTextColor by animateColorAsState(
+        targetValue = if (isSolid) colorScheme.onSurface else Color.White,
+        label = "LyricsSectionTextColor",
+    )
+    DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f, showSelectionActions = true)
+}
+
+@Suppress("ktlint:standard:function-naming")
+@Composable
+internal fun DesktopLyricsContent(
+    textColor: Color,
+    textSizeMultiplier: Float = 1.0f,
+    showSelectionActions: Boolean = false,
+) {
     val currentSongId = PlayerState.currentTrack?.id
     val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
     val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
@@ -235,30 +251,19 @@ private fun LyricsSection() {
                 emptyList()
             } else {
                 enrichedLyrics.ifEmpty {
-                    lyricsDoc?.lines
-                        ?: LyricsUtils.parseLyrics(lyricsRaw)
+                    lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw)
                 }
             }
         }
-    val colorScheme = MaterialTheme.colorScheme
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
-
-    val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
-    val lyricsTextColor by animateColorAsState(
-        targetValue = if (isSolid) colorScheme.onSurface else Color.White,
-        label = "LyricsSectionTextColor",
-    )
-
     val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
 
     Box(modifier = Modifier.fillMaxSize()) {
         LyricsView(
             noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
             translationErrorText =
-                if (isMatchingTrack &&
-                    LyricsState.translationFailed
-                ) {
+                if (isMatchingTrack && LyricsState.translationFailed) {
                     stringResource(Res.string.error_occurred)
                 } else {
                     null
@@ -268,12 +273,7 @@ private fun LyricsSection() {
             lyrics = lyrics,
             songwriters =
                 if (isMatchingTrack) {
-                    val writers = lyricsDoc?.song?.songwriters
-                    if (!writers.isNullOrEmpty()) {
-                        writers
-                    } else {
-                        LyricsState.currentLyricsSongwriters
-                    }
+                    lyricsDoc?.song?.songwriters?.takeIf { it.isNotEmpty() } ?: LyricsState.currentLyricsSongwriters
                 } else {
                     emptyList()
                 },
@@ -294,26 +294,23 @@ private fun LyricsSection() {
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
             isLoading = LyricsState.isLyricsLoading || (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-            textSizeMultiplier = 1.2f,
+            textSizeMultiplier = textSizeMultiplier,
             songId = PlayerState.currentTrack?.id,
             isCasting = castState.isConnected,
             isSelectionMode = isSelectionMode,
             selectedIndices = selectedIndices.toSet(),
-            onToggleSelection = { idx ->
-                if (selectedIndices.contains(idx)) {
-                    selectedIndices.remove(idx)
-                    if (selectedIndices.isEmpty()) {
-                        isSelectionMode =
-                            false
-                    }
+            onToggleSelection = { index ->
+                if (selectedIndices.remove(index)) {
+                    if (selectedIndices.isEmpty()) isSelectionMode = false
                 } else {
-                    selectedIndices.add(idx)
+                    selectedIndices.add(index)
                 }
             },
-            textColor = lyricsTextColor,
+            textColor = textColor,
         )
 
-        if (isSelectionMode) {
+        if (showSelectionActions && isSelectionMode) {
+            val colorScheme = MaterialTheme.colorScheme
             Row(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -335,9 +332,7 @@ private fun LyricsSection() {
                 }
                 Button(
                     onClick = {
-                        val text = selectedIndices.sorted().mapNotNull { lyrics.getOrNull(it)?.text }.joinToString("\n")
-                        AppState
-                            .copyToClipboard(text)
+                        AppState.copyToClipboard(selectedIndices.sorted().mapNotNull { lyrics.getOrNull(it)?.text }.joinToString("\n"))
                         isSelectionMode = false
                         selectedIndices.clear()
                     },

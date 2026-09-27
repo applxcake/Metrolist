@@ -29,6 +29,24 @@ def main():
     verify = (repository / ".github/workflows/build-ios.yml").read_text()
     assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}" in verify
 
+    xcode_project = (repository / "iosApp/iosApp.xcodeproj/project.pbxproj").read_text()
+    xcconfig_path = repository / "iosApp/Configuration/Config.xcconfig"
+    xcconfig = xcconfig_path.read_text()
+    inherited_settings = {
+        "PRODUCT_NAME": "Metrolist",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.metrolist.MetrolistApp",
+        "SWIFT_VERSION": "5.9",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+        "SDKROOT": "iphoneos",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+    }
+    assert xcode_project.count("baseConfigurationReference = 0418C23F19355BB18E625B53 /* Config.xcconfig */;") == 4
+    for setting, value in inherited_settings.items():
+        assert f"{setting} = {value}" in xcconfig, setting
+        assert f"{setting} =" not in xcode_project, setting
+    assert "iosApp.entitlements" not in xcode_project
+    assert not (repository / "iosApp/Configuration/iosApp.entitlements").exists()
+
     reusable = (repository / ".github/workflows/reusable-ios-build.yml").read_text()
     reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))
     assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged

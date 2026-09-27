@@ -1087,10 +1087,6 @@ class LyricsTranslationClient(
             }
         }
 
-    internal fun geminiRomanizationSchema(): JsonObject = geminiSchema(lyricsRomanizedLinesWithWordsSchema())
-
-    internal fun openAiRomanizationSchema(): JsonObject = lyricsRomanizedLinesWithWordsSchema()
-
     private fun JsonElement.toGeminiSchemaValue(): JsonElement =
         when (this) {
             is JsonObject -> {

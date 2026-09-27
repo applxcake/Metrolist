@@ -96,15 +96,6 @@ class DownloadStorageTest {
     }
 
     @Test
-    fun macArtworkAcceptsOnlyTrustedHttpsHosts() {
-        assertTrue(isTrustedMacArtworkUrl("https://i.ytimg.com/vi/id/default.jpg"))
-        assertTrue(isTrustedMacArtworkUrl("https://lh3.googleusercontent.com/image"))
-        assertFalse(isTrustedMacArtworkUrl("http://i.ytimg.com/image"))
-        assertFalse(isTrustedMacArtworkUrl("https://ytimg.com.attacker.invalid/image"))
-        assertFalse(isTrustedMacArtworkUrl("file:///tmp/image.png"))
-    }
-
-    @Test
     fun promotionReplacesDestinationAndRemovesTempFile() {
         val directory = Files.createTempDirectory("metrolist-download-test").toFile()
         try {

@@ -165,13 +165,6 @@ internal data class AutomotivePinnedPlaylistQueue(
     val title: String,
     val songs: List<SongItem>,
     val shuffle: Boolean,
-    val youtubePlaylistId: String? = null,
-    val hasMore: Boolean = false,
-)
-
-internal data class AutomotivePinnedPlaylistContinuation(
-    val songs: List<SongItem>,
-    val hasMore: Boolean,
 )
 
 internal data class AutomotiveSongQueue(
@@ -485,18 +478,6 @@ internal class AutomotiveMediaLibrary(
             title = pinned.title,
             songs = songs,
             shuffle = shuffle,
-            youtubePlaylistId = pinned.id.takeIf { pinned.source == AutomotivePlaylistSource.YOUTUBE },
-            hasMore = pinned.source == AutomotivePlaylistSource.YOUTUBE && remotePlaylists[pinned.id]?.complete == false,
-        )
-    }
-
-    suspend fun loadNextPinnedPlaylistBatch(queue: AutomotivePinnedPlaylistQueue): AutomotivePinnedPlaylistContinuation {
-        val playlistId = queue.youtubePlaylistId ?: return AutomotivePinnedPlaylistContinuation(emptyList(), false)
-        val previousSize = remotePlaylists[playlistId]?.songs?.size ?: 0
-        val songs = loadRemotePlaylistSongs(playlistId, previousSize + PINNED_PLAYLIST_CONTINUATION_BATCH_SIZE)
-        return AutomotivePinnedPlaylistContinuation(
-            songs = songs.drop(previousSize),
-            hasMore = remotePlaylists[playlistId]?.complete == false,
         )
     }
 
@@ -795,6 +776,5 @@ internal class AutomotiveMediaLibrary(
         const val MAX_REMOTE_PLAYLIST_PAGES = 100
         const val MAX_QUEUE_CONTEXT_SONGS = 2_000
         const val PINNED_PLAYLIST_INITIAL_SONGS = 50
-        const val PINNED_PLAYLIST_CONTINUATION_BATCH_SIZE = 50
     }
 }

@@ -288,19 +288,6 @@ class PlaylistViewModel(
         return true
     }
 
-    fun removeLocalSongAt(index: Int) {
-        val playlistId = _playlistId.value ?: return
-
-        viewModelScope.launch {
-            val localPlaylist = localPlaylistFor(playlistId) ?: return@launch
-            val playlistSongs = database.dao().playlistSongs(localPlaylist.id).first()
-            val map = playlistSongs.getOrNull(index)?.map ?: return@launch
-            database.dao().delete(map)
-            database.dao().decrementPositionsAfter(localPlaylist.id, map.position)
-            loadLocalPlaylist(playlistId, preferBrowseId = true)
-        }
-    }
-
     fun removeSong(song: SongItem) = removeSongs(listOf(song))
 
     fun removeSongs(songs: List<SongItem>) {

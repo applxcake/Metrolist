@@ -20,20 +20,8 @@ interface HistoryDao {
     @Query("SELECT * FROM event ORDER BY rowId DESC")
     fun events(): Flow<List<EventWithSong>>
 
-    @Transaction
-    @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
-    fun firstEvent(): Flow<EventWithSong?>
-
     @Query("SELECT COUNT(*) FROM event")
     fun eventCount(): Flow<Int>
-
-    @Transaction
-    @Query("DELETE FROM event")
-    suspend fun clearListenHistory()
-
-    @Transaction
-    @Query("SELECT * FROM search_history WHERE `query` LIKE :query || '%' ORDER BY id DESC")
-    fun searchHistory(query: String = ""): Flow<List<SearchHistory>>
 
     @Transaction
     @Query("DELETE FROM search_history")
@@ -44,10 +32,6 @@ interface HistoryDao {
     @Transaction
     @Query("SELECT * FROM recognition_history ORDER BY recognizedAt DESC")
     fun recognitionHistory(): Flow<List<RecognitionHistory>>
-
-    @Transaction
-    @Query("SELECT * FROM recognition_history WHERE id = :id")
-    fun recognitionHistoryById(id: Long): Flow<RecognitionHistory?>
 
     @Transaction
     @Query(
@@ -62,13 +46,6 @@ interface HistoryDao {
     @Transaction
     @Query("DELETE FROM recognition_history WHERE id = :id")
     suspend fun deleteRecognitionHistoryById(id: Long)
-
-    @Transaction
-    @Query("UPDATE recognition_history SET liked = :liked WHERE id = :id")
-    suspend fun updateRecognitionHistoryLiked(
-        id: Long,
-        liked: Boolean,
-    )
 
     @Transaction
     @Query(

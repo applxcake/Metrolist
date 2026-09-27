@@ -59,12 +59,6 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
-    )
-    fun editablePlaylistsByNameAsc(): Flow<List<Playlist>>
-
-    @Transaction
-    @Query(
         "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
     )
     fun playlistsBySongCountAsc(): Flow<List<Playlist>>
@@ -104,12 +98,6 @@ interface PlaylistDao {
         playlistId: String,
         songId: String,
     ): Int
-
-    @Query("SELECT songId from playlist_song_map WHERE playlistId = :playlistId AND songId IN (:songIds)")
-    suspend fun playlistDuplicates(
-        playlistId: String,
-        songIds: List<String>,
-    ): List<String>
 
     @Query("UPDATE playlist SET lastUpdateTime = :now WHERE id = :playlistId")
     suspend fun updatePlaylistLastUpdated(
@@ -210,15 +198,6 @@ interface PlaylistDao {
         normalizedId: String = id.removePrefix("VL"),
     ): PlaylistEntity?
 
-    @Transaction
-    @Query(
-        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
-    )
-    fun searchPlaylists(
-        query: String,
-        previewSize: Int = Int.MAX_VALUE,
-    ): Flow<List<Playlist>>
-
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(playlist: PlaylistEntity)
 
@@ -239,9 +218,6 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findPlaylistByName(name: String): PlaylistEntity?
-
-    @Query("SELECT COUNT(*) FROM playlist WHERE name = :name COLLATE NOCASE")
-    suspend fun countPlaylistsByName(name: String): Int
 
     @Query("SELECT * FROM playlist ORDER BY name")
     fun allPlaylists(): Flow<List<PlaylistEntity>>

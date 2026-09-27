@@ -53,25 +53,6 @@ object ArtistState {
             }.getOrDefault(emptyMap()).toMutableMap()
         }
 
-    fun setCustomArtistBanner(
-        artistId: String,
-        imageUrl: String,
-    ) {
-        customBanners[artistId] = imageUrl
-        Settings.shared.artistCustomBannersJson =
-            kotlinx.serialization.json.Json
-                .encodeToString(customBanners as Map<String, String>)
-        artistBannerCache[artistId] = imageUrl
-    }
-
-    fun removeCustomArtistBanner(artistId: String) {
-        customBanners.remove(artistId)
-        Settings.shared.artistCustomBannersJson =
-            kotlinx.serialization.json.Json
-                .encodeToString(customBanners as Map<String, String>)
-        artistBannerCache.remove(artistId)
-    }
-
     fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId]
 
     // Banner cache to prevent YouTube banner flash when using Last.fm

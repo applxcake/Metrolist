@@ -116,19 +116,6 @@ class SongDownloadManager(
         playlistId: String,
     ): Int = enqueueMissingTracked(songs, playlistId, synchronized(queueLock) { cancellationRevision })
 
-    suspend fun downloadAlbum(albumId: String): Int =
-        withContext(Dispatchers.IO) {
-            val songs = GlobalYouTubeRepository.instance.getAlbum(albumId)?.songs ?: emptyList()
-            downloadAll(songs)
-        }
-
-    suspend fun downloadPlaylist(playlistId: String): Int =
-        withContext(Dispatchers.IO) {
-            trackPlaylist(playlistId)
-            val data = GlobalYouTubeRepository.instance.getPlaylist(playlistId)
-            downloadAll(data.playlistSongs())
-        }
-
     fun trackPlaylist(playlistId: String) {
         val normalizedId = trackablePlaylistId(playlistId) ?: return
         synchronized(queueLock) {

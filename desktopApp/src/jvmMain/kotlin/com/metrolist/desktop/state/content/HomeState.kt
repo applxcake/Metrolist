@@ -6,7 +6,6 @@
 package com.metrolist.desktop.state
 
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +49,6 @@ object HomeState {
 
     // Scroll position cache stores only necessary instead of full state
     private val listScrollPositions = boundedStateCache<Pair<Int, Int>>()
-    private val gridScrollPositions = boundedStateCache<Pair<Int, Int>>()
 
     init {
         AppState.scope.launch {
@@ -78,17 +76,7 @@ object HomeState {
         listScrollPositions[key] = index to offset
     }
 
-    fun saveGridScroll(
-        key: String,
-        index: Int,
-        offset: Int,
-    ) {
-        gridScrollPositions[key] = index to offset
-    }
-
     fun restoreListScroll(key: String): Pair<Int, Int> = listScrollPositions.getOrPut(key) { 0 to 0 }
-
-    fun restoreGridScroll(key: String): Pair<Int, Int> = gridScrollPositions.getOrPut(key) { 0 to 0 }
 
     @Composable
     fun rememberListState(key: String): LazyListState {
@@ -105,27 +93,6 @@ object HomeState {
         DisposableEffect(key) {
             onDispose {
                 saveListScroll(key, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-            }
-        }
-
-        return state
-    }
-
-    @Composable
-    fun rememberGridState(key: String): LazyGridState {
-        val (savedIndex, savedOffset) = restoreGridScroll(key)
-        val state = remember(key) { LazyGridState(savedIndex, savedOffset) }
-
-        LaunchedEffect(state) {
-            snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-                .collect { (index, offset) ->
-                    saveGridScroll(key, index, offset)
-                }
-        }
-
-        DisposableEffect(key) {
-            onDispose {
-                saveGridScroll(key, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
             }
         }
 

@@ -10,7 +10,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import com.metrolist.android.MainActivity
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,20 +69,6 @@ class PlaylistWidgetReceiver :
     private fun requestServiceSnapshot(context: Context) {
         context.startService(
             Intent(context, MusicService::class.java).setAction(MusicWidgetReceiver.ACTION_UPDATE_WIDGET),
-        )
-    }
-
-    private fun openTargetInApp(
-        context: Context,
-        source: Intent,
-    ) {
-        context.startActivity(
-            Intent(context, MainActivity::class.java).apply {
-                action = MainActivity.ACTION_OPEN_WIDGET_TARGET
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE, source.getStringExtra(EXTRA_TARGET_TYPE))
-                putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, source.getStringExtra(EXTRA_TARGET_ID))
-            },
         )
     }
 

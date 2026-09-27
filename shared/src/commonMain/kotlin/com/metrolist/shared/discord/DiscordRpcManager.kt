@@ -108,14 +108,6 @@ object DiscordRpcManager {
         currentIsPlaying = false
     }
 
-    fun isReady(): Boolean = ready && !shuttingDown
-
-    fun isInitialized(): Boolean = initialized
-
-    fun isAuthorized(): Boolean = authorized
-
-    fun getAccessToken(): String? = accessToken
-
     fun init(httpClient: HttpClient) {
         if (initialized && scope.isActive) return
         if (!scope.isActive) scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -1,299 +1,102 @@
 package com.metrolist.desktop.spotifyimport
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.import_error_load_failed
-import com.metrolist.shared.generated.resources.import_notification_matching
+import com.metrolist.shared.generated.resources.import_amazon_picker_description
+import com.metrolist.shared.generated.resources.import_amazon_picker_title
+import com.metrolist.shared.generated.resources.import_amazon_selected_count
 import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
-import com.metrolist.shared.generated.resources.import_status_saving_tracks
 import com.metrolist.shared.generated.resources.liked_songs
-import com.metrolist.shared.generated.resources.ok
-import com.metrolist.shared.generated.resources.spotify_import_alert_title
-import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
-import com.metrolist.shared.generated.resources.spotify_import_canceled
-import com.metrolist.shared.generated.resources.spotify_import_error_import_failed
-import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_songs
 import com.metrolist.shared.generated.resources.spotify_import_error_no_playlists
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
-import com.metrolist.shared.generated.resources.spotify_import_imported_all
-import com.metrolist.shared.generated.resources.spotify_import_imported_none
-import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
-import com.metrolist.shared.generated.resources.spotify_imported_song
-import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
-import com.metrolist.shared.playlistimport.PlaylistImportManager
-import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.logging.Logger
 
 @Composable
+@Suppress("FunctionName")
 internal fun DesktopAmazonMusicImportFlow(
     database: MusicDatabase,
     onDismissRequest: () -> Unit,
     onStatus: (String) -> Unit,
 ) {
-    val noPlaylists = stringResource(Res.string.spotify_import_error_no_playlists)
-    val importFailed = stringResource(Res.string.spotify_import_error_import_failed)
-    val noMatchedSongs = stringResource(Res.string.spotify_import_error_no_matched_songs)
-    val importedAll = stringResource(Res.string.spotify_import_imported_all)
-    val importedPartial = stringResource(Res.string.spotify_import_imported_partial)
-    val importedNone = stringResource(Res.string.spotify_import_imported_none)
-    val canceled = stringResource(Res.string.spotify_import_canceled)
-    val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
+    val providerName = stringResource(Res.string.import_provider_amazon)
     val fetchingMetadata = stringResource(Res.string.import_status_fetching_metadata)
     val fetchingTracks = stringResource(Res.string.import_status_fetching_tracks)
+    val noPlaylists = stringResource(Res.string.spotify_import_error_no_playlists)
     val signInFailed = stringResource(Res.string.spotify_import_error_sign_in_failed)
-    val providerName = stringResource(Res.string.import_provider_amazon)
-
-    val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("AmazonMusicImport") }
-    val playlistManager = remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
-    val amazonManager = remember { AmazonMusicImportManager() }
+    val manager = remember { AmazonMusicImportManager() }
+    var amazonPlaylists by remember { mutableStateOf(emptyList<AmazonMusicImportManager.LoadedPlaylist>()) }
 
-    val playlists by database.dao().allPlaylists().collectAsState(emptyList())
-    val editableSyncedPlaylists =
-        playlists.filter { playlist ->
-            playlist.isEditable && !playlist.isLocal && !playlist.browseId.isNullOrBlank()
-        }
-
-    var stage by remember { mutableStateOf(AmazonMusicImportStage.LOGIN) }
-    var amazonPlaylists by remember { mutableStateOf<List<AmazonMusicImportManager.LoadedPlaylist>>(emptyList()) }
-    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var previewPlaylists by remember { mutableStateOf<List<SpotifyImportManager.LoadedPlaylist>>(emptyList()) }
-    var previewedId by remember { mutableStateOf("") }
-    var destinationName by remember { mutableStateOf("") }
-    var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-    var operationJob by remember { mutableStateOf<Job?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    DisposableEffect(amazonManager) {
-        onDispose {
-            operationJob?.cancel()
-            amazonManager.close()
-        }
-    }
-
-    fun authenticate(cookies: String) {
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingMetadata,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    amazonManager.authenticate(cookies)
-                    PlaylistImportStatusManager.updateProgress(
-                        statusId,
-                        ImportProgressState.LoadingTracks(providerName, 0, 0),
-                    )
-                    amazonPlaylists = amazonManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
-                    check(amazonPlaylists.isNotEmpty()) { noPlaylists }
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
-                        ),
-                    )
-                    selectedIds = emptySet()
-                    stage = AmazonMusicImportStage.PICKER
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = AmazonMusicImportStage.LOGIN
-                } catch (error: Exception) {
-                    logger.warning("Amazon Music authentication failed: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: signInFailed),
-                    )
-                    stage = AmazonMusicImportStage.LOGIN
-                    errorMessage = error.message ?: signInFailed
-                } finally {
-                    operationJob = null
-                }
+    DesktopAccountImportFlow(
+        database = database,
+        providerName = providerName,
+        provider = ImportSourceType.AMAZON,
+        logger = logger,
+        authenticationTitle = fetchingMetadata,
+        playlistLoadingTitle = fetchingTracks,
+        noPlaylists = noPlaylists,
+        signInFailed = signInFailed,
+        authenticationFailureLog = "Amazon Music authentication failed",
+        playlistFailureLog = "Failed to load selected Amazon Music playlists",
+        onDismissRequest = onDismissRequest,
+        onStatus = onStatus,
+        onClose = manager::close,
+        loginContent = { onCredentials ->
+            AmazonMusicLoginDialog(onDismissRequest) { cookie ->
+                onCredentials(
+                    { manager.authenticate(cookie) },
+                    {
+                        amazonPlaylists =
+                            manager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
+                        amazonPlaylists.map { DesktopImportPlaylist(it.id, it.name, it.image, it.trackCount) }
+                    },
+                )
             }
-    }
-
-    fun loadSelectedPlaylists() {
-        val selected = selectedIds.mapNotNull { id -> amazonPlaylists.firstOrNull { it.id == id } }
-        if (selected.isEmpty()) return
-        operationJob =
-            scope.launch {
-                val statusId =
-                    PlaylistImportStatusManager.startImport(
-                        playlistTitle = fetchingTracks,
-                        source = providerName,
-                        job = currentCoroutineContext()[Job],
-                    )
-                try {
-                    val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                    for ((index, playlist) in selected.withIndex()) {
-                        PlaylistImportStatusManager.updateProgress(
-                            statusId,
-                            ImportProgressState.LoadingTracks(providerName, index + 1, selected.size),
-                        )
-                        val importedData =
-                            amazonManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
-                                PlaylistImportStatusManager.updateProgress(
-                                    statusId,
-                                    ImportProgressState.LoadingTracks(providerName, loaded, total ?: 0),
-                                )
-                            }
-                        loadedList.add(
-                            SpotifyImportManager.LoadedPlaylist(
-                                uri = playlist.id,
-                                name = playlist.name,
-                                image = playlist.image,
-                                tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
-                                reachedTrackLimit = false,
-                            ),
-                        )
-                    }
-                    previewPlaylists = loadedList
-                    previewedId = loadedList.first().uri
-                    PlaylistImportStatusManager.complete(
-                        statusId,
-                        ImportProgressState.Completed(
-                            playlistTitle = "",
-                            totalSourceTracks = 0,
-                            resolvedTracks = 0,
-                            importedTracks = 0,
-                            destinationName = "",
-                            unresolvedTracks = emptyList(),
-                        ),
-                    )
-                    stage = AmazonMusicImportStage.PREVIEW
-                } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel(statusId)
-                    stage = AmazonMusicImportStage.PICKER
-                } catch (error: Exception) {
-                    logger.warning("Failed to load selected Amazon Music playlists: ${error.message}")
-                    PlaylistImportStatusManager.fail(
-                        statusId,
-                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
-                    )
-                    stage = AmazonMusicImportStage.PICKER
-                    errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
-                } finally {
-                    operationJob = null
-                }
-            }
-    }
-
-    val importExecutor =
-        DesktopPlaylistImportExecutor(
-            playlistManager = playlistManager,
-            providerName = providerName,
-            provider = ImportSourceType.AMAZON,
-            logger = logger,
-            onDismissRequest = onDismissRequest,
-            onStatus = onStatus,
-            noMatchedSongs = noMatchedSongs,
-            importFailed = importFailed,
-            importedAll = importedAll,
-            importedPartial = importedPartial,
-            importedNone = importedNone,
-            canceled = canceled,
-            allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
-        )
-
-    when (stage) {
-        AmazonMusicImportStage.LOGIN -> {
-            AmazonMusicLoginDialog(
-                onDismissRequest = onDismissRequest,
-                onSessionCookie = ::authenticate,
-            )
-        }
-
-        AmazonMusicImportStage.PICKER -> {
-            AmazonMusicPlaylistPickerDialog(
-                playlists = amazonPlaylists,
+        },
+        playlistPicker = { playlists, selectedIds, onSelectionChange, onReview, dismiss ->
+            DesktopAccountPlaylistPickerDialog(
+                title = Res.string.import_amazon_picker_title,
+                description = Res.string.import_amazon_picker_description,
+                selectedCount = Res.string.import_amazon_selected_count,
+                playlists = playlists,
                 selectedIds = selectedIds,
-                onSelectionChange = { selectedIds = it },
-                onReview = ::loadSelectedPlaylists,
-                onDismissRequest = onDismissRequest,
+                onSelectionChange = onSelectionChange,
+                onReview = onReview,
+                onDismissRequest = dismiss,
             )
-        }
-
-        AmazonMusicImportStage.PREVIEW -> {
-            SpotifyPlaylistPreviewDialog(
-                playlists = previewPlaylists,
-                selectedUri = previewedId,
-                onPlaylistSelected = { previewedId = it },
-                onBack = { stage = AmazonMusicImportStage.PICKER },
-                onContinue = {
-                    if (previewPlaylists.size == 1) {
-                        destinationName = previewPlaylists.single().name
-                        destinationPlaylist = null
-                        stage = AmazonMusicImportStage.DESTINATION
-                    } else {
-                        importExecutor.importBatch(previewPlaylists)
-                    }
-                },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-
-        AmazonMusicImportStage.DESTINATION -> {
-            SpotifyDestinationDialog(
-                playlistName = destinationName,
-                existingPlaylists = editableSyncedPlaylists,
-                selectedPlaylist = destinationPlaylist,
-                onNameChange = { destinationName = it },
-                onPlaylistSelected = { destinationPlaylist = it },
-                onImport = { importExecutor.importSingle(previewPlaylists, destinationPlaylist, destinationName) },
-                onBack = { stage = AmazonMusicImportStage.PREVIEW },
-                onDismissRequest = onDismissRequest,
-            )
-        }
-    }
-
-    errorMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { errorMessage = null },
-            title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
-        )
-    }
-}
-
-private enum class AmazonMusicImportStage {
-    LOGIN,
-    PICKER,
-    PREVIEW,
-    DESTINATION,
+        },
+        loadSelectedPlaylists = { selected, onProgress ->
+            buildList {
+                for ((index, option) in selected.withIndex()) {
+                    val playlist = amazonPlaylists.firstOrNull { it.id == option.id } ?: continue
+                    onProgress(index + 1, selected.size)
+                    val importedData =
+                        manager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
+                            onProgress(loaded, total ?: 0)
+                        }
+                    add(
+                        SpotifyImportManager.LoadedPlaylist(
+                            uri = playlist.id,
+                            name = playlist.name,
+                            image = playlist.image,
+                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            reachedTrackLimit = false,
+                        ),
+                    )
+                }
+            }
+        },
+    )
 }
