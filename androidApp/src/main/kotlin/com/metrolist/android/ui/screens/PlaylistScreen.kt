@@ -193,16 +193,16 @@ fun PlaylistScreen(
 
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(sourceIndices[song] ?: 0)
 
-    fun lazyItemKey(song: SongItem): String = playlistSongItemKey(song, sourceIndices[song] ?: 0)
     val displayedIndexByKey =
-        remember(displayedSongs, sourceIndices) {
-            displayedSongs.mapIndexed { index, song -> lazyItemKey(song) to index }.toMap()
+        remember(displayedSongs) {
+            displayedSongs.mapIndexed { index, song -> playlistSongItemKey(song, index) to index }.toMap()
         }
     LaunchedEffect(page, displayedIndexByKey, isLoading) {
         snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo
-                .mapNotNull { displayedIndexByKey[it.key] }
-                .maxOrNull() ?: -1
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val isPaginationVisible = visible.any { it.key == "pagination" }
+            val lastVisibleSong = visible.mapNotNull { displayedIndexByKey[it.key] }.maxOrNull() ?: -1
+            if (isPaginationVisible) Int.MAX_VALUE else lastVisibleSong
         }.distinctUntilChanged().collect { lastVisible ->
             if (errorMessage == null) viewModel.loadMore(lastVisible)
         }
@@ -1024,7 +1024,7 @@ private fun localizePlaylistFailure(
 
 private fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
 
-private fun playlistSongItemKey(
+internal fun playlistSongItemKey(
     song: SongItem,
     index: Int,
 ): String = "playlist_song:${song.playlistLazyItemKey(index)}"

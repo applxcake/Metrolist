@@ -62,6 +62,16 @@ class PlaylistSongSortingTest {
     }
 
     @Test
+    fun displayedPlaylistSongKeysIndexByRenderedPosition() {
+        val sorted = songs.sortedForPlaylist(PlaylistSongSort.TITLE, SortDirection.ASCENDING)
+        val keys = sorted.mapIndexed { index, song -> song.playlistLazyItemKey(index) to index }.toMap()
+
+        sorted.forEachIndexed { index, song ->
+            assertEquals(index, keys[song.playlistLazyItemKey(index)])
+        }
+    }
+
+    @Test
     fun librarySearchMatchesTitleAuthorAndArtistsAcrossItemTypes() {
         val items =
             listOf(
