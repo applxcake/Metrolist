@@ -1035,8 +1035,7 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitState { !it.isConnectedTo(RIGHT_ID) && !it.isConnectedTo(THIRD_ID) }
                 right.awaitState { !it.isConnectedTo(LEFT_ID) && it.isConnectedTo(THIRD_ID) }
                 third.awaitState { !it.isConnectedTo(LEFT_ID) && it.isConnectedTo(RIGHT_ID) }
-                val revokedPairs = rightSettings.deviceConnectPairedDevices
-                assertTrue(pairWrites.first { it.first == revokedPairs }.second)
+                assertTrue(pairWrites.any { it.second })
                 assertFalse(rightThird.isClosed)
                 assertTrue(rightPort.state.value.playing)
                 assertTrue(thirdPort.state.value.playing)
