@@ -1,17 +1,20 @@
 package com.metrolist.shared.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -128,21 +132,19 @@ fun OnboardingContent(
             stateDescription = stepDescription
         },
     ) {
-        if (welcome) WelcomeBackdrop(paused)
+        AnimatedVisibility(visible = welcome, enter = fadeIn(tween(320)), exit = fadeOut(tween(320))) {
+            WelcomeBackdrop(paused)
+        }
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight
             val gutter = if (wide) 56.dp else 24.dp
-            val stageWidth by animateDpAsState(
-                targetValue = minOf(maxWidth, if (wide && welcome) 1100.dp else 600.dp),
-                animationSpec = tween(320),
-                label = "Onboarding page width",
-            )
+            val stageWidth = minOf(maxWidth, 600.dp)
             val availableHeight = maxHeight
             Column(Modifier.width(stageWidth).fillMaxHeight().align(Alignment.Center)) {
                 AnimatedContent(
                     targetState = content,
                     contentKey = { it.step },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
                     transitionSpec = {
                         val direction = if (targetState.step > initialState.step) 1 else -1
                         slideInHorizontally(tween(320)) { direction * it } togetherWith
@@ -152,7 +154,9 @@ fun OnboardingContent(
                 ) { pageContent ->
                     val pageWelcome = pageContent.page == OnboardingPage.WELCOME
                     val scrollState = rememberScrollState()
-                    Column(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.fillMaxSize().background(if (pageWelcome) Color.Transparent else MaterialTheme.colorScheme.surface),
+                    ) {
                         if (pageWelcome) {
                             Row(
                                 Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 12.dp),
@@ -191,11 +195,10 @@ fun OnboardingContent(
                                 }
                                 Text(
                                     pageContent.title,
-                                    style =
-                                        if (pageWelcome) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge,
+                                    style = MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.Normal,
-                                    fontSize = if (pageWelcome) 48.sp else 32.sp,
-                                    lineHeight = if (pageWelcome) 56.sp else 40.sp,
+                                    fontSize = 32.sp,
+                                    lineHeight = 40.sp,
                                     modifier = Modifier.widthIn(max = 540.dp).semantics { heading() },
                                 )
                                 Text(
