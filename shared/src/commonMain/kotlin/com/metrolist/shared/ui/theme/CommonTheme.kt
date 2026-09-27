@@ -97,8 +97,14 @@ fun ColorScheme.pureBlack() =
     copy(
         surface = Color.Black,
         background = Color.Black,
-        // Keep elevated surfaces distinct so grouped settings and menus remain visible.
+        surfaceDim = Color.Black,
+        surfaceBright = Color.Black,
         surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerHighest = Color.Black,
+        surfaceVariant = Color.Black,
     )
 
 // Unified ThemeColorExtractor that works on both platforms
