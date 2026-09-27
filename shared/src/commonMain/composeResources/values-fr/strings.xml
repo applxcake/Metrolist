@@ -1574,4 +1574,12 @@
     <string name="device_connect_audio_outputs_title">Lire l\'audio sur :</string>
     <string name="device_connect_final_output_required">Au moins un appareil doit être sélectionné.</string>
     <string name="device_connect_sync_active">Synchronisation de la lecture activée.</string>
+    <string name="clear_song_cache_dialog">Êtes-vous sûr de vouloir effacer tous les titres mis en cache ?</string>
+    <string name="clear_image_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les images mises en cache ?</string>
+    <string name="auto_download_on_like_desc">Télécharge automatiquement les titres ajoutés aux favoris</string>
+    <string name="clear_animated_cover_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les pochettes animées mises en cache ?</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Êtes-vous sûr de vouloir effacer tous les clips vidéos mis en cache ?</string>
+    <string name="disable">Désactiver</string>
+    <string name="current_version">Version actuelle</string>
+    <string name="description">Description</string>
 </resources>
