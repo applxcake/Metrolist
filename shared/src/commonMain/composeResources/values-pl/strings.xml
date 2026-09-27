@@ -1542,7 +1542,7 @@
     <string name="uploading">Przesyłanie…</string>
     <string name="upload_failed">Błąd przesyłania</string>
     <string name="onboarding_tagline">Muzyka bez hałasu</string>
-    <string name="onboarding_welcome_description">Ustaw uprawnienia prywatności i systemowe przed pierwszym odsłuchem.</string>
+    <string name="onboarding_welcome_description">Witamy w Metrolist. Dostosuj ustawienia prywatności oraz uprawnienia systemowe przed pierwszym odtworzeniem muzyki.</string>
     <string name="onboarding_migration_title">Twoja biblioteka v13 jest tutaj</string>
     <string name="onboarding_migration_description">Znaleziono niezależną bazę danych Metrolist. Przenieś playlisty, historię, polubienia oraz dane biblioteki w tym samym miejscu. Oryginał będzie można odzyskać w przypadku niepowodzenia migracji.</string>
     <string name="onboarding_migration_complete_title">Twoje konto zostało przeniesione</string>
@@ -1550,7 +1550,7 @@
     <string name="onboarding_crash_reports_title">Pomóż ulepszyć Metrolist</string>
     <string name="onboarding_crash_reports_description">Udostępnij opcjonalne dane diagnostyczne przez Sentry, aby pomóc nam szybciej znaleźć i naprawić problemy. Możesz to zmienić w dowolnym momencie w Ustawieniach.</string>
     <string name="onboarding_notifications_title">Zezwól na powiadomienia</string>
-    <string name="onboarding_notifications_description">Włącz powiadomienia o odtwarzaniu, pobieraniu i nowych premierach.</string>
+    <string name="onboarding_notifications_description">Włącz powiadomienia o odtwarzaniu, pobieraniu, nowych premierach od ulubionych wykonawców i nowych wersjach aplikacji.</string>
     <string name="onboarding_begin_setup">Rozpocznij konfigurację</string>
     <string name="onboarding_migrate_library">Przenieś moją bibliotekę</string>
     <string name="onboarding_finish_setup">Zakończ konfigurację</string>
@@ -1558,8 +1558,8 @@
     <string name="onboarding_sentry_opt_in">Raportowanie Sentry jest opcjonalne i włącza się tylko wtedy, gdy wybierzesz Tak.</string>
     <string name="onboarding_sentry_diagnostics">Raporty pomagają nam diagnozować awarie, błędy aplikacji i niepowodzenia odtwarzania.</string>
     <string name="onboarding_sentry_private">Dane uwierzytelniające, tokeny, pliki cookie oraz podpisane adresy URL są wyłączone z raportów.</string>
-    <string name="onboarding_privacy_policy">Zapoznaj się z naszą politykę prywatności</string>
-    <string name="onboarding_notification_new_releases">Powiadomienia o nowych wydaniach (już wkrótce)</string>
+    <string name="onboarding_privacy_policy">Zapoznaj się z naszą polityką prywatności</string>
+    <string name="onboarding_notification_new_releases">Powiadomienia o nowych wydaniach</string>
     <string name="onboarding_notification_downloads">Postęp pobierania</string>
     <string name="onboarding_notification_playback">Niezawodne odtwarzanie w tle</string>
     <string name="onboarding_step_number">Krok %1$d</string>
@@ -1935,7 +1935,7 @@
     <string name="wants_to_join">Prośba o dołączenie</string>
     <string name="track_title">Tytuł utworu</string>
     <string name="album_optional">Album (opcjonalnie)</string>
-    <string name="privacy_policy">Zapoznaj się z naszą politykę prywatności</string>
+    <string name="privacy_policy">Zapoznaj się z naszą polityką prywatności</string>
     <string name="log_in">Zaloguj</string>
     <string name="restore_from_backup">Przywróć z kopii zapasowej</string>
     <string name="onboarding_backup_picker_title">Przywróć kopię zapasową Metrolist</string>
