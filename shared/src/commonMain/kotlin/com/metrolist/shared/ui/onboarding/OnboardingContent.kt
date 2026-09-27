@@ -1,10 +1,16 @@
 package com.metrolist.shared.ui.onboarding
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +56,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -115,13 +120,7 @@ fun OnboardingContent(
 ) {
     val welcome = content.page == OnboardingPage.WELCOME
     var paused by rememberSaveable { mutableStateOf(false) }
-    val entrance = remember(content.page) { Animatable(0f) }
-    val scrollState = rememberScrollState()
     val stepDescription = stringResource(Res.string.onboarding_step_of, content.step, content.stepCount)
-    LaunchedEffect(content.page) {
-        scrollState.scrollTo(0)
-        entrance.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
-    }
 
     Box(
         modifier.fillMaxSize().clipToBounds().semantics {
@@ -133,113 +132,132 @@ fun OnboardingContent(
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight
             val gutter = if (wide) 56.dp else 24.dp
-            val stageWidth = minOf(maxWidth, if (wide && welcome) 1100.dp else 600.dp)
+            val stageWidth by animateDpAsState(
+                targetValue = minOf(maxWidth, if (wide && welcome) 1100.dp else 600.dp),
+                animationSpec = tween(320),
+                label = "Onboarding page width",
+            )
             val availableHeight = maxHeight
             Column(Modifier.width(stageWidth).fillMaxHeight().align(Alignment.Center)) {
-                if (welcome) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        welcomeContent(Modifier.size(24.dp))
-                        Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { paused = !paused }) {
-                            Icon(
-                                if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
-                                contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
-                            )
-                        }
-                    }
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val viewportHeight = maxHeight
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                            .heightIn(min = viewportHeight)
-                            .padding(horizontal = gutter, vertical = if (availableHeight < 500.dp) 16.dp else 32.dp)
-                            .graphicsLayer {
-                                alpha = entrance.value
-                                translationY = (1f - entrance.value) * 16.dp.toPx()
-                            },
-                        verticalArrangement = if (welcome) Arrangement.Bottom else Arrangement.Top,
-                    ) {
-                        if (!welcome) {
-                            Icon(
-                                content.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Spacer(Modifier.height(24.dp))
-                        }
-                        Text(
-                            content.title,
-                            style = if (welcome) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = if (welcome) 48.sp else 32.sp,
-                            lineHeight = if (welcome) 56.sp else 40.sp,
-                            modifier = Modifier.widthIn(max = 540.dp).semantics { heading() },
-                        )
-                        Text(
-                            content.description,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp).widthIn(max = 540.dp),
-                        )
-                        val details =
-                            when (content.page) {
-                                OnboardingPage.CRASH_REPORTS -> {
-                                    listOf(
-                                        MetrolistIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
-                                        MetrolistIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
-                                        MetrolistIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
+                AnimatedContent(
+                    targetState = content,
+                    contentKey = { it.step },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = {
+                        val direction = if (targetState.step > initialState.step) 1 else -1
+                        slideInHorizontally(tween(320)) { direction * it } togetherWith
+                            slideOutHorizontally(tween(320)) { -direction * it }
+                    },
+                    label = "Onboarding page",
+                ) { pageContent ->
+                    val pageWelcome = pageContent.page == OnboardingPage.WELCOME
+                    val scrollState = rememberScrollState()
+                    Column(Modifier.fillMaxSize()) {
+                        if (pageWelcome) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                welcomeContent(Modifier.size(24.dp))
+                                Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { paused = !paused }) {
+                                    Icon(
+                                        if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                                        contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
                                     )
-                                }
-
-                                OnboardingPage.NOTIFICATIONS -> {
-                                    listOf(
-                                        MetrolistIcons.Outlined.PlayArrow to stringResource(Res.string.onboarding_notification_playback),
-                                        MetrolistIcons.Outlined.Download to stringResource(Res.string.onboarding_notification_downloads),
-                                        MetrolistIcons.Outlined.NewReleases to
-                                            stringResource(Res.string.onboarding_notification_new_releases),
-                                    )
-                                }
-
-                                else -> {
-                                    emptyList()
                                 }
                             }
-                        if (details.isNotEmpty()) {
-                            Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
-                                details.forEachIndexed { index, (icon, label) ->
-                                    GroupedListItem(index = index, count = details.size) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        ) {
-                                            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        }
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val viewportHeight = maxHeight
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(scrollState)
+                                    .heightIn(min = viewportHeight)
+                                    .padding(horizontal = gutter, vertical = if (availableHeight < 500.dp) 16.dp else 32.dp),
+                                verticalArrangement = if (pageWelcome) Arrangement.Bottom else Arrangement.Top,
+                            ) {
+                                if (!pageWelcome) {
+                                    Icon(
+                                        pageContent.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                    Spacer(Modifier.height(24.dp))
+                                }
+                                Text(
+                                    pageContent.title,
+                                    style =
+                                        if (pageWelcome) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = if (pageWelcome) 48.sp else 32.sp,
+                                    lineHeight = if (pageWelcome) 56.sp else 40.sp,
+                                    modifier = Modifier.widthIn(max = 540.dp).semantics { heading() },
+                                )
+                                Text(
+                                    pageContent.description,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 16.dp).widthIn(max = 540.dp),
+                                )
+                                val details =
+                                    when (pageContent.page) {
+                                        OnboardingPage.CRASH_REPORTS -> {
+                                            listOf(
+                                                MetrolistIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
+                                                MetrolistIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
+                                                MetrolistIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
+                                            )
+                                        }
+
+                                        OnboardingPage.NOTIFICATIONS -> {
+                                            listOf(
+                                                MetrolistIcons.Outlined.PlayArrow to
+                                                    stringResource(Res.string.onboarding_notification_playback),
+                                                MetrolistIcons.Outlined.Download to
+                                                    stringResource(Res.string.onboarding_notification_downloads),
+                                                MetrolistIcons.Outlined.NewReleases to
+                                                    stringResource(Res.string.onboarding_notification_new_releases),
+                                            )
+                                        }
+
+                                        else -> {
+                                            emptyList()
+                                        }
+                                    }
+                                if (details.isNotEmpty()) {
+                                    Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
+                                        details.forEachIndexed { index, (icon, label) ->
+                                            GroupedListItem(index = index, count = details.size) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                ) {
+                                                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                                }
+                                            }
                                         }
                                     }
                                 }
+                                if (pageContent.page == OnboardingPage.CRASH_REPORTS || pageWelcome) {
+                                    Spacer(Modifier.height(16.dp))
+                                    PrivacyLink()
+                                }
+                                featureContent(pageContent.page)
+                                pageContent.error?.let {
+                                    Text(
+                                        it,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                    )
+                                }
                             }
-                        }
-                        if (content.page == OnboardingPage.CRASH_REPORTS || welcome) {
-                            Spacer(Modifier.height(16.dp))
-                            PrivacyLink()
-                        }
-                        featureContent(content.page)
-                        content.error?.let {
-                            Text(
-                                it,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                            )
                         }
                     }
                 }
@@ -271,26 +289,34 @@ private fun OnboardingBottomActions(
     preferredActionModifier: Modifier,
     modifier: Modifier,
 ) {
+    val secondaryWeight by animateFloatAsState(
+        targetValue = if (content.secondaryLabel == null) 0f else 1f,
+        animationSpec = tween(320),
+        label = "Onboarding primary button width",
+    )
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         content.onBack?.let { back ->
             IconButton(onClick = back, enabled = !content.isWorking) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
             }
         }
-        if (content.page != OnboardingPage.WELCOME) Spacer(Modifier.weight(1f))
-        content.secondaryLabel?.let { secondary ->
-            TextButton(
-                onClick = content.onSecondary ?: {},
-                enabled = !content.isWorking,
-                modifier = preferredActionModifier.weight(1f).heightIn(min = 56.dp),
-            ) { Text(secondary) }
+        if (content.page != OnboardingPage.WELCOME) {
+            content.secondaryLabel?.let { secondary ->
+                TextButton(
+                    onClick = content.onSecondary ?: {},
+                    enabled = !content.isWorking,
+                    modifier = preferredActionModifier.weight(secondaryWeight.coerceAtLeast(0.001f)).heightIn(min = 56.dp),
+                ) { Text(secondary) }
+            } ?: run {
+                if (secondaryWeight > 0f) Spacer(Modifier.weight(secondaryWeight))
+            }
         }
         Button(
             onClick = content.onPrimary,
             enabled = !content.isWorking,
             modifier =
                 (if (content.secondaryLabel == null) preferredActionModifier else Modifier)
-                    .weight(if (content.page == OnboardingPage.WELCOME) 1f else 2f)
+                    .weight(if (content.page == OnboardingPage.WELCOME) 1f else 3f - secondaryWeight)
                     .heightIn(min = if (content.page == OnboardingPage.WELCOME) 64.dp else 56.dp),
         ) {
             if (content.page == OnboardingPage.WELCOME) {

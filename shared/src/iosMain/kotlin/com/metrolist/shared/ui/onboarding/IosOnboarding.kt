@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -142,7 +142,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                             Modifier.fillMaxWidth().padding(top = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            OutlinedButton(
+                            FilledTonalButton(
                                 onClick = { onComplete(consent, true, false) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                             ) {
