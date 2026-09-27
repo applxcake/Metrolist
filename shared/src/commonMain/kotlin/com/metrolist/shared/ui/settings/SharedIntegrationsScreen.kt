@@ -397,7 +397,12 @@ private fun buildIntegrationsRegistry(
                         settings.discordButton1Text = it
                         notifyDiscordChanged()
                     }
-                    text("discordButton1Url", stringResource(Res.string.discord_button1_url), value = settings.discordButton1Url) {
+                    text(
+                        id = "discordButton1Url",
+                        title = stringResource(Res.string.discord_button1_url),
+                        description = stringResource(Res.string.discord_available_url_variables_body),
+                        value = settings.discordButton1Url,
+                    ) {
                         settings.discordButton1Url = it
                         notifyDiscordChanged()
                     }
@@ -417,7 +422,12 @@ private fun buildIntegrationsRegistry(
                         settings.discordButton2Text = it
                         notifyDiscordChanged()
                     }
-                    text("discordButton2Url", stringResource(Res.string.discord_button2_url), value = settings.discordButton2Url) {
+                    text(
+                        id = "discordButton2Url",
+                        title = stringResource(Res.string.discord_button2_url),
+                        description = stringResource(Res.string.discord_available_url_variables_body),
+                        value = settings.discordButton2Url,
+                    ) {
                         settings.discordButton2Url = it
                         notifyDiscordChanged()
                     }
