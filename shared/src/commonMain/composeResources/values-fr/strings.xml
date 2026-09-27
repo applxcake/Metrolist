@@ -1571,4 +1571,7 @@
     <string name="tracks">Titres</string>
     <string name="tv_sign_in_warning">La page de connexion à Google peut être compliquée à utiliser avec une télécommande. Connectez un clavier ou une souris si vous ne parvenez pas à naviguer correctement.</string>
     <string name="unable_to_load_podcast">Impossible de charger le podcast</string>
+    <string name="device_connect_audio_outputs_title">Lire l\'audio sur :</string>
+    <string name="device_connect_final_output_required">Au moins un appareil doit être sélectionné.</string>
+    <string name="device_connect_sync_active">Synchronisation de la lecture activée.</string>
 </resources>
