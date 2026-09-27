@@ -70,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -117,6 +118,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.lyrics.OpenRouterAuth
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -148,6 +150,14 @@ import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
+import com.metrolist.shared.utils.tryOpenUrl
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -2189,6 +2199,7 @@ fun rememberMetrolistSettingsRegistry(
     if (SettingsPageId.LYRICS_AI_TRANSLATION in host.availablePages) {
         val provider = settings.lyricsAiProvider.takeIf(lyricsAiBaseUrls::containsKey) ?: lyricsAiBaseUrls.keys.first()
         val directProvider = isDirectLyricsTranslationProvider(provider)
+        val oauthConnected = settings.lyricsOpenRouterOAuthKey.isNotBlank()
         val activationChoices =
             listOf(
                 SettingsChoice("Automatic", stringResource(Res.string.automatic)),
@@ -2263,6 +2274,7 @@ fun rememberMetrolistSettingsRegistry(
                     selectedChoiceId = provider,
                 ) { selected ->
                     settings.lyricsAiProvider = selected
+                    if (selected != "OpenRouter") settings.lyricsOpenRouterOAuthSession = ""
                     lyricsAiBaseUrls[selected]?.takeIf(String::isNotBlank)?.let { settings.lyricsAiBaseUrl = it }
                     lyricsAiDefaultModels[selected]?.let {
                         settings.lyricsAiModel = it
@@ -2274,9 +2286,18 @@ fun rememberMetrolistSettingsRegistry(
                 text(
                     id = "apiKey",
                     title = stringResource(if (provider == "DeepL") Res.string.deepl_api_key else Res.string.ai_api_key_label),
-                    description = stringResource(if (apiKey.isBlank()) Res.string.required else Res.string.configured),
+                    description =
+                        stringResource(
+                            if (apiKey.isBlank() &&
+                                !(provider == "OpenRouter" && oauthConnected)
+                            ) {
+                                Res.string.required
+                            } else {
+                                Res.string.configured
+                            },
+                        ),
                     value = apiKey,
-                    enabled = !directProvider,
+                    enabled = !directProvider && !(provider == "OpenRouter" && oauthConnected),
                     secret = true,
                 ) {
                     if (provider == "DeepL") settings.lyricsDeepLApiKey = it else settings.lyricsAiApiKey = it
@@ -2284,10 +2305,12 @@ fun rememberMetrolistSettingsRegistry(
                 text(
                     id = "baseUrl",
                     title = stringResource(Res.string.ai_base_url),
-                    description = settings.lyricsAiBaseUrl,
-                    value = settings.lyricsAiBaseUrl,
+                    description = settings.lyricsAiCredentials(provider).second,
+                    value = settings.lyricsAiCredentials(provider).second,
                     placeholder = lyricsAiBaseUrls[provider],
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled =
+                        provider != "DeepL" && !directProvider &&
+                            !(provider == "OpenRouter" && oauthConnected),
                 ) { settings.lyricsAiBaseUrl = it }
                 text(
                     id = "translationModel",
@@ -2310,6 +2333,11 @@ fun rememberMetrolistSettingsRegistry(
                     placeholder = lyricsAiDefaultModels[provider],
                     enabled = provider != "DeepL" && !directProvider,
                 ) { settings.lyricsAiDetectorModel = it }
+                if (provider == "OpenRouter") {
+                    custom(id = "openRouterAuth", title = stringResource(Res.string.brand_openrouter)) {
+                        OpenRouterAuthSetting()
+                    }
+                }
                 choice(
                     id = "deepLFormality",
                     title = stringResource(Res.string.ai_deepl_formality),
@@ -3827,6 +3855,123 @@ private fun lyricsAiProviderLabel(provider: String): String =
         "Custom" -> stringResource(Res.string.sleep_timer_custom)
         else -> provider
     }
+
+@Composable
+private fun OpenRouterAuthSetting() {
+    val settings = Settings.shared
+    val client =
+        remember {
+            HttpClient {
+                followRedirects = false
+                install(HttpTimeout) { requestTimeoutMillis = 15_000 }
+            }
+        }
+    val auth = remember(client) { OpenRouterAuth(client) }
+    val exchangeScope = remember(auth) { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+    var awaitingCode by remember(auth) {
+        mutableStateOf(settings.lyricsOpenRouterOAuthSession.takeIf(String::isNotBlank)?.let(auth::restore) == true)
+    }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val connected = settings.lyricsOpenRouterOAuthKey.isNotBlank()
+    var disposed by remember { mutableStateOf(false) }
+    LaunchedEffect(auth) {
+        if (!awaitingCode && settings.lyricsOpenRouterOAuthSession.isNotBlank()) settings.lyricsOpenRouterOAuthSession = ""
+    }
+    DisposableEffect(auth) {
+        onDispose {
+            disposed = true
+            if (!busy) {
+                auth.cancel()
+                exchangeScope.cancel()
+                client.close()
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(stringResource(if (connected) Res.string.configured else Res.string.discord_disconnected))
+        if (failed) Text(stringResource(Res.string.scrobble_connection_failed), color = MaterialTheme.colorScheme.error)
+        if (busy) Text(stringResource(Res.string.discord_authorizing))
+        if (awaitingCode) {
+            Text(stringResource(Res.string.openrouter_auth_instruction))
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = { Text(stringResource(Res.string.openrouter_auth_code)) },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row {
+                TextButton(onClick = {
+                    busy = true
+                    failed = false
+                    exchangeScope.launch {
+                        try {
+                            settings.lyricsOpenRouterOAuthSession = "" // Consume before sending the code.
+                            val key = auth.exchange(code.trim())
+                            settings.lyricsOpenRouterOAuthKey = key
+                            if (!disposed) {
+                                awaitingCode = false
+                                code = ""
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            if (!disposed) {
+                                awaitingCode = false
+                                code = ""
+                                failed = true
+                            }
+                        } finally {
+                            busy = false
+                            if (disposed) {
+                                auth.cancel()
+                                exchangeScope.cancel()
+                                client.close()
+                            }
+                        }
+                    }
+                }, enabled = !busy && code.isNotBlank()) { Text(stringResource(Res.string.complete_sign_in)) }
+                TextButton(onClick = {
+                    auth.cancel()
+                    settings.lyricsOpenRouterOAuthSession = ""
+                    code = ""
+                    awaitingCode = false
+                    failed = false
+                }, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+            }
+        } else {
+            TextButton(onClick = {
+                if (connected) {
+                    auth.cancel()
+                    settings.lyricsOpenRouterOAuthSession = ""
+                    settings.lyricsOpenRouterOAuthKey = ""
+                    failed = false
+                } else {
+                    try {
+                        val url = auth.start()
+                        settings.lyricsOpenRouterOAuthSession = checkNotNull(auth.pendingSession())
+                        if (tryOpenUrl(url)) {
+                            awaitingCode = true
+                            failed = false
+                        } else {
+                            auth.cancel()
+                            settings.lyricsOpenRouterOAuthSession = ""
+                            failed = true
+                        }
+                    } catch (_: Exception) {
+                        auth.cancel()
+                        settings.lyricsOpenRouterOAuthSession = ""
+                        failed = true
+                    }
+                }
+            }) { Text(stringResource(if (connected) Res.string.disconnect_cast else Res.string.sign_in)) }
+        }
+    }
+}
 
 private fun parseRomanizationLanguages(value: String): Map<String, Boolean> =
     value

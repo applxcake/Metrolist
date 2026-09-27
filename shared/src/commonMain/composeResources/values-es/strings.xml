@@ -2453,4 +2453,6 @@
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Mantener la pantalla encendida</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="openrouter_auth_instruction">Pega el código de autorización que muestra OpenRouter en tu navegador.</string>
+    <string name="openrouter_auth_code">Código de autorización</string>
 </resources>

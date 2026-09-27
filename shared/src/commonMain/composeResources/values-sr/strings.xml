@@ -1094,4 +1094,6 @@
     <string name="canvas_content_order">Редослед садржаја платна</string>
     <string name="canvas_content_order_desc">Изаберите који извор анимираних уметничких дела ће се прво испробати.</string>
     <string name="canvas_source_youtube_music_video">ИоуТубе музички видео</string>
+    <string name="openrouter_auth_instruction">Налепите ауторизациони код који OpenRouter приказује у прегледачу.</string>
+    <string name="openrouter_auth_code">Ауторизациони код</string>
 </resources>

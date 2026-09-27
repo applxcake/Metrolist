@@ -41,4 +41,6 @@
     <string name="canvas_content_order">කැන්වස් අන්තර්ගත අනුපිළිවෙල</string>
     <string name="canvas_content_order_desc">පළමුව උත්සාහ කරන්නේ කුමන සජීවිකරණ කලා කෘති මූලාශ්‍රයද යන්න තෝරන්න.</string>
     <string name="canvas_source_youtube_music_video">YouTube සංගීත වීඩියෝව</string>
+    <string name="openrouter_auth_instruction">ඔබේ බ්‍රවුසරයේ OpenRouter පෙන්වන අවසර කේතය අලවන්න.</string>
+    <string name="openrouter_auth_code">අවසර කේතය</string>
 </resources>

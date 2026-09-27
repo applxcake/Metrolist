@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,10 +48,10 @@ import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
 import com.metrolist.shared.generated.resources.onboarding_settings_hint
-import com.metrolist.shared.generated.resources.onboarding_tagline
 import com.metrolist.shared.generated.resources.onboarding_welcome_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
+import com.metrolist.shared.generated.resources.side_menu_welcome
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -62,6 +63,7 @@ import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,8 +74,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean) -> Unit) {
     val pages = remember { listOf(OnboardingPage.WELCOME, OnboardingPage.CRASH_REPORTS, OnboardingPage.FINISH) }
-    var pageIndex by remember { mutableStateOf(0) }
-    var sendCrashReports by remember { mutableStateOf(false) }
+    var pageIndex by rememberSaveable { mutableStateOf(0) }
+    var sendCrashReports by rememberSaveable { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -91,32 +93,36 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     }
 
     fun restoreBackup() {
+        if (isWorking) return
+        isWorking = true
         scope.launch {
-            error = null
-            val selected =
-                runCatching {
-                    FileKit.openFilePicker(
-                        type = FileKitType.File(listOf("zip")),
-                        dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
-                    )
-                }.getOrElse {
-                    error = getString(Res.string.onboarding_backup_picker_error, it.message ?: "")
-                    return@launch
-                } ?: return@launch
+            try {
+                error = null
+                val selected =
+                    runCatching {
+                        FileKit.openFilePicker(
+                            type = FileKitType.File(listOf("zip")),
+                            dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
+                        )
+                    }.getOrElse {
+                        if (it is CancellationException) throw it
+                        error = getString(Res.string.onboarding_backup_picker_error, it.message ?: "")
+                        return@launch
+                    } ?: return@launch
 
-            isWorking = true
-            withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(selected.file) }
-                .onSuccess {
-                    Settings.shared.desktopOnboardingComplete = true
-                    Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
-                    DesktopBackupRestoreManager.restart().exceptionOrNull()?.let {
-                        error = getString(Res.string.onboarding_backup_restart_failed, it.message ?: "")
-                        isWorking = false
+                withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(selected.file) }
+                    .onSuccess {
+                        Settings.shared.desktopOnboardingComplete = true
+                        Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
+                        DesktopBackupRestoreManager.restart().exceptionOrNull()?.let {
+                            error = getString(Res.string.onboarding_backup_restart_failed, it.message ?: "")
+                        }
+                    }.onFailure {
+                        error = getString(Res.string.onboarding_backup_restore_failed, it.message ?: "")
                     }
-                }.onFailure {
-                    error = getString(Res.string.onboarding_backup_restore_failed, it.message ?: "")
-                    isWorking = false
-                }
+            } finally {
+                isWorking = false
+            }
         }
     }
 
@@ -125,7 +131,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             page = page,
             title =
                 when (page) {
-                    OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_tagline)
+                    OnboardingPage.WELCOME -> stringResource(Res.string.side_menu_welcome)
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
                     OnboardingPage.FINISH -> stringResource(Res.string.onboarding_finish_title)
                     else -> error("Unsupported desktop onboarding page")
@@ -192,18 +198,17 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             welcomeContent = { modifier ->
                 Image(
                     painter = painterResource(Res.drawable.logo),
-                    contentDescription = stringResource(Res.string.app_name),
+                    contentDescription = null,
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                     modifier = modifier,
                 )
             },
             featureContent = { targetPage ->
-                if (targetPage == OnboardingPage.CRASH_REPORTS) {
-                    DiagnosticsFeatures()
-                } else if (targetPage == OnboardingPage.FINISH) {
+                if (targetPage == OnboardingPage.FINISH) {
                     FinishActions(
                         onLogin = { onComplete(sendCrashReports, true) },
                         onRestore = ::restoreBackup,
+                        enabled = !isWorking,
                     )
                 }
                 if (isWorking) {
@@ -220,61 +225,27 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
 }
 
 @Composable
-private fun DiagnosticsFeatures() {
-    val uriHandler = LocalUriHandler.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        InfoCard(MetrolistIcons.Filled.Check, stringResource(Res.string.onboarding_sentry_opt_in))
-        InfoCard(MetrolistIcons.Outlined.Info, stringResource(Res.string.onboarding_sentry_diagnostics))
-        InfoCard(MetrolistIcons.Outlined.Security, stringResource(Res.string.onboarding_sentry_private))
-        TextButton(onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } }) {
-            Text(stringResource(Res.string.privacy_policy))
-        }
-    }
-}
-
-@Composable
 private fun FinishActions(
     onLogin: () -> Unit,
     onRestore: () -> Unit,
+    enabled: Boolean,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Button(onClick = onLogin, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        OutlinedButton(onClick = onLogin, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
             Text(stringResource(Res.string.log_in), modifier = Modifier.padding(start = 10.dp))
         }
-        OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        OutlinedButton(onClick = onRestore, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.restore_from_backup), modifier = Modifier.padding(start = 10.dp))
         }
-        InfoCard(MetrolistIcons.Outlined.Settings, stringResource(Res.string.onboarding_settings_hint))
+        Text(
+            stringResource(Res.string.onboarding_settings_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
-
-@Composable
-private fun InfoCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Icon(icon, contentDescription = null)
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
-private const val PRIVACY_POLICY_URL = "https://metrolist.cc/privacy"

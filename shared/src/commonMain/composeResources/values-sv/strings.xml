@@ -1844,4 +1844,6 @@
     <string name="canvas_content_order">Beställning av canvasinnehåll</string>
     <string name="canvas_content_order_desc">Välj vilken animerad bildkälla som testas först.</string>
     <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
+    <string name="openrouter_auth_instruction">Klistra in auktoriseringskoden som OpenRouter visar i webbläsaren.</string>
+    <string name="openrouter_auth_code">Auktoriseringskod</string>
 </resources>

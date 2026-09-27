@@ -41,4 +41,6 @@
     <string name="canvas_content_order">Canvas content order</string>
     <string name="canvas_content_order_desc">Choose which animated artwork source is tried first.</string>
     <string name="canvas_source_youtube_music_video">YouTube music video</string>
+    <string name="openrouter_auth_instruction">Paste the authorization code shown by OpenRouter in your browser.</string>
+    <string name="openrouter_auth_code">Authorization code</string>
 </resources>

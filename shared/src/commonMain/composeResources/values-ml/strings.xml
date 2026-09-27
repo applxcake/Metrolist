@@ -214,4 +214,6 @@
     <string name="canvas_content_order">ക്യാൻവാസ് ഉള്ളടക്ക ക്രമം</string>
     <string name="canvas_content_order_desc">ഏത് ആനിമേറ്റഡ് ആർട്ട് വർക്ക് ഉറവിടമാണ് ആദ്യം പരീക്ഷിച്ചതെന്ന് തിരഞ്ഞെടുക്കുക.</string>
     <string name="canvas_source_youtube_music_video">YouTube സംഗീത വീഡിയോ</string>
+    <string name="openrouter_auth_instruction">നിങ്ങളുടെ ബ്രൗസറിൽ OpenRouter കാണിക്കുന്ന അംഗീകാര കോഡ് ഒട്ടിക്കുക.</string>
+    <string name="openrouter_auth_code">അംഗീകാര കോഡ്</string>
 </resources>

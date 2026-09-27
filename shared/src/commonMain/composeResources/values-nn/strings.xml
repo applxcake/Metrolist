@@ -214,4 +214,6 @@
     <string name="canvas_content_order">Rekkjefølgje på Canvas-innhald</string>
     <string name="canvas_content_order_desc">Vel kva kjelde for animert grafikk som skal prøvast først.</string>
     <string name="canvas_source_youtube_music_video">YouTube-musikkvideo</string>
+    <string name="openrouter_auth_instruction">Lim inn autorisasjonskoden som OpenRouter viser i nettlesaren.</string>
+    <string name="openrouter_auth_code">Autorisasjonskode</string>
 </resources>

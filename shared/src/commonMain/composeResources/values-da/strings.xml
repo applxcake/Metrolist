@@ -46,4 +46,6 @@
     <string name="canvas_content_order">Bestilling af lærredsindhold</string>
     <string name="canvas_content_order_desc">Vælg, hvilken animeret kunstkilde, der prøves først.</string>
     <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
+    <string name="openrouter_auth_instruction">Indsæt godkendelseskoden, som OpenRouter viser i din browser.</string>
+    <string name="openrouter_auth_code">Godkendelseskode</string>
 </resources>

@@ -2490,4 +2490,6 @@
     <string name="seek_feedback_description">%2$s, %1$s</string>
     <string name="keep_screen_on">Nechat zapnutý displej</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="openrouter_auth_instruction">Vložte autorizační kód zobrazený službou OpenRouter ve vašem prohlížeči.</string>
+    <string name="openrouter_auth_code">Autorizační kód</string>
 </resources>

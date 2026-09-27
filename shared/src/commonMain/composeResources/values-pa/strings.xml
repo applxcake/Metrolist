@@ -191,4 +191,6 @@
     <string name="canvas_content_order">ਕੈਨਵਸ ਸਮੱਗਰੀ ਆਰਡਰ</string>
     <string name="canvas_content_order_desc">ਚੁਣੋ ਕਿ ਕਿਹੜਾ ਐਨੀਮੇਟਡ ਆਰਟਵਰਕ ਸਰੋਤ ਪਹਿਲਾਂ ਅਜ਼ਮਾਇਆ ਜਾਵੇ।</string>
     <string name="canvas_source_youtube_music_video">ਯੂਟਿਊਬ ਸੰਗੀਤ ਵੀਡੀਓ</string>
+    <string name="openrouter_auth_instruction">ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ OpenRouter ਵੱਲੋਂ ਦਿਖਾਇਆ ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ ਪੇਸਟ ਕਰੋ।</string>
+    <string name="openrouter_auth_code">ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ</string>
 </resources>

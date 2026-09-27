@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.platform.win32.Crypt32
@@ -50,6 +52,8 @@ private val secretKeys =
         "spotifySession",
         "listenBrainzToken",
         "lyricsAiApiKey",
+        LyricsOpenRouterOAuthKey,
+        LyricsOpenRouterOAuthSessionKey,
         "lyricsDeepLApiKey",
         "accountName",
         "accountEmail",

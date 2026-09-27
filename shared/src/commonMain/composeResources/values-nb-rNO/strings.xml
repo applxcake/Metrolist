@@ -213,4 +213,6 @@
     <string name="canvas_content_order">Innholdsrekkefølge på lerret</string>
     <string name="canvas_content_order_desc">Velg hvilken animert kunstkilde som skal prøves først.</string>
     <string name="canvas_source_youtube_music_video">YouTube musikkvideo</string>
+    <string name="openrouter_auth_instruction">Lim inn autorisasjonskoden som OpenRouter viser i nettleseren.</string>
+    <string name="openrouter_auth_code">Autorisasjonskode</string>
 </resources>

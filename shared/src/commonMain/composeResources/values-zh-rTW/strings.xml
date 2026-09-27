@@ -418,4 +418,6 @@
     <string name="canvas_content_order">Canvas 內容順序</string>
     <string name="canvas_content_order_desc">選擇優先嘗試的動態美術來源。</string>
     <string name="canvas_source_youtube_music_video">YouTube 音樂影片</string>
+    <string name="openrouter_auth_instruction">貼上 OpenRouter 在瀏覽器中顯示的授權碼。</string>
+    <string name="openrouter_auth_code">授權碼</string>
 </resources>

@@ -207,4 +207,6 @@
     <string name="canvas_content_order">ลำดับเนื้อหาแคนวาส</string>
     <string name="canvas_content_order_desc">เลือกแหล่งที่มาของอาร์ตเวิร์กแบบเคลื่อนไหวที่จะลองใช้ก่อน</string>
     <string name="canvas_source_youtube_music_video">ยูทูปมิวสิกวิดีโอ</string>
+    <string name="openrouter_auth_instruction">วางรหัสอนุญาตที่ OpenRouter แสดงในเบราว์เซอร์ของคุณ</string>
+    <string name="openrouter_auth_code">รหัสอนุญาต</string>
 </resources>

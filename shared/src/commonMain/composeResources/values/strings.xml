@@ -1802,6 +1802,8 @@
     <string name="ai_provider_built_in_local">Built-in / Local</string>
     <!-- Translators: Option or section label for OpenRouter in the settings. -->
     <string name="brand_openrouter" translatable="false">OpenRouter</string>
+    <string name="openrouter_auth_instruction">Paste the authorization code shown by OpenRouter in your browser.</string>
+    <string name="openrouter_auth_code">Authorization code</string>
     <!-- Translators: Option or section label for OpenAI in the settings. -->
     <string name="brand_openai" translatable="false">OpenAI</string>
     <!-- Translators: Option or section label for Anthropic in the settings. -->

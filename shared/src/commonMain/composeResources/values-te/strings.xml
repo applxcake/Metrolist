@@ -479,4 +479,6 @@
     <string name="lyrics_change_on_tap">నొక్కితే, పాట సాహిత్యాలను మారుసుంది</string>
     <string name="lyrics_change_on_tap_desc">ఆన్ ఉన్నప్పుడు,‌ ఒక గీతను నొక్కితె ఆ గీత మొదటికే వెళ్తుంది. ఆఫ్ ఉంటె, నొక్కితె ఏమి అవ్వదు.</string>
     <string name="lyrics_auto_scroll">స్వయంగా పాట సాహిత్యాలను స్క్రోల్ చెయ్యండి.</string>
+    <string name="openrouter_auth_instruction">మీ బ్రౌజర్‌లో OpenRouter చూపిన అనుమతి కోడ్‌ను అతికించండి.</string>
+    <string name="openrouter_auth_code">అనుమతి కోడ్</string>
 </resources>

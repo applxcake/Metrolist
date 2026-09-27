@@ -1103,4 +1103,6 @@
     <string name="canvas_content_order">क्यानभास सामग्री क्रम</string>
     <string name="canvas_content_order_desc">कुन एनिमेटेड कलाकृति स्रोत पहिले प्रयास गरिएको छ छनौट गर्नुहोस्।</string>
     <string name="canvas_source_youtube_music_video">YouTube संगीत भिडियो</string>
+    <string name="openrouter_auth_instruction">तपाईंको ब्राउजरमा OpenRouter ले देखाएको अनुमति कोड टाँस्नुहोस्।</string>
+    <string name="openrouter_auth_code">अनुमति कोड</string>
 </resources>

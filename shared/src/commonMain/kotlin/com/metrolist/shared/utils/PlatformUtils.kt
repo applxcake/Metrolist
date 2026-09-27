@@ -10,4 +10,7 @@ expect val isPullToRefreshSupported: Boolean
 
 expect fun openUrl(url: String)
 
+/** Returns false if the platform cannot hand the URL to a browser. */
+expect fun tryOpenUrl(url: String): Boolean
+
 expect fun getSystemLanguage(): String

@@ -57,11 +57,16 @@ private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
 actual val isPullToRefreshSupported: Boolean = true
 
 actual fun openUrl(url: String) {
-    val context = runCatching { AndroidContextProvider.applicationContext }.getOrNull() ?: return
-    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
+    tryOpenUrl(url)
 }
+
+actual fun tryOpenUrl(url: String): Boolean =
+    runCatching {
+        val context = AndroidContextProvider.applicationContext
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
 
 actual fun getSystemLanguage(): String =
     java.util.Locale

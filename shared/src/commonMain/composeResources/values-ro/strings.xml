@@ -2462,4 +2462,6 @@
     <string name="canvas_content_order">Ordinea conținutului Canvas</string>
     <string name="canvas_content_order_desc">Alege ce sursă de imagini animate este încercată mai întâi.</string>
     <string name="canvas_source_youtube_music_video">Videoclip muzical YouTube</string>
+    <string name="openrouter_auth_instruction">Lipește codul de autorizare afișat de OpenRouter în browser.</string>
+    <string name="openrouter_auth_code">Cod de autorizare</string>
 </resources>

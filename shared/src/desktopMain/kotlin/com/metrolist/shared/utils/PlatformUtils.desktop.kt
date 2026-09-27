@@ -1,5 +1,6 @@
 package com.metrolist.shared.utils
 
+import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.net.URI
 import kotlin.system.exitProcess
@@ -11,14 +12,28 @@ actual fun restartApp() {
 actual fun getUrlHost(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
 actual fun openUrl(url: String) {
+    if (OsUtil.isWindows) {
+        Desktop.getDesktop().browse(URI(url))
+        return
+    }
     val command =
         when {
             OsUtil.isLinux -> arrayOf("xdg-open", url)
             OsUtil.isMac -> arrayOf("open", url)
-            OsUtil.isWindows -> arrayOf("cmd", "/c", "start", "", url)
             else -> return
         }
     ProcessBuilder(*command).start()
+}
+
+actual fun tryOpenUrl(url: String): Boolean {
+    if (runCatching {
+            check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+            Desktop.getDesktop().browse(URI(url))
+        }.isSuccess
+    ) {
+        return true
+    }
+    return (OsUtil.isLinux || OsUtil.isMac) && runCatching { openUrl(url) }.isSuccess
 }
 
 actual fun getDeviceDisplayMaxVideoHeight(): Int =

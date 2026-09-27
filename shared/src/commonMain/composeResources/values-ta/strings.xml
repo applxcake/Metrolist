@@ -214,4 +214,6 @@
     <string name="canvas_content_order">கேன்வாஸ் உள்ளடக்க வரிசை</string>
     <string name="canvas_content_order_desc">எந்த அனிமேஷன் கலைப்படைப்பு மூலத்தை முதலில் முயற்சிக்க வேண்டும் என்பதைத் தேர்வுசெய்யவும்.</string>
     <string name="canvas_source_youtube_music_video">YouTube இசை வீடியோ</string>
+    <string name="openrouter_auth_instruction">உங்கள் உலாவியில் OpenRouter காட்டும் அங்கீகாரக் குறியீட்டை ஒட்டவும்.</string>
+    <string name="openrouter_auth_code">அங்கீகாரக் குறியீடு</string>
 </resources>

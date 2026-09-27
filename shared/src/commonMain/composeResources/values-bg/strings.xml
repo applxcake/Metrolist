@@ -214,4 +214,6 @@
     <string name="canvas_content_order">Ред на съдържанието на платното</string>
     <string name="canvas_content_order_desc">Изберете кой източник на анимирани произведения на изкуството да се изпробва първи.</string>
     <string name="canvas_source_youtube_music_video">Музикален видеоклип в YouTube</string>
+    <string name="openrouter_auth_instruction">Поставете кода за упълномощаване, показан от OpenRouter в браузъра ви.</string>
+    <string name="openrouter_auth_code">Код за упълномощаване</string>
 </resources>

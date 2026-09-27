@@ -207,4 +207,6 @@
     <string name="canvas_content_order">Thứ tự nội dung canvas</string>
     <string name="canvas_content_order_desc">Chọn nguồn tác phẩm nghệ thuật hoạt hình nào được thử đầu tiên.</string>
     <string name="canvas_source_youtube_music_video">Video âm nhạc trên YouTube</string>
+    <string name="openrouter_auth_instruction">Dán mã ủy quyền mà OpenRouter hiển thị trong trình duyệt của bạn.</string>
+    <string name="openrouter_auth_code">Mã ủy quyền</string>
 </resources>

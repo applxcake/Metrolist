@@ -1327,4 +1327,6 @@
     <string name="canvas_content_order">Volgorde canvasinhoud</string>
     <string name="canvas_content_order_desc">Kies welke bron van geanimeerde illustraties als eerste wordt geprobeerd.</string>
     <string name="canvas_source_youtube_music_video">YouTube-muziekvideo</string>
+    <string name="openrouter_auth_instruction">Plak de autorisatiecode die OpenRouter in je browser toont.</string>
+    <string name="openrouter_auth_code">Autorisatiecode</string>
 </resources>

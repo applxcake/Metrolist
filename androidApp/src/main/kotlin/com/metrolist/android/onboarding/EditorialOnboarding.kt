@@ -81,7 +81,7 @@ internal fun OnboardingContent(
                 }
             Image(
                 painter = painterResource(iconRes),
-                contentDescription = stringResource(R.string.app_name),
+                contentDescription = null,
                 modifier = modifier,
             )
         },
@@ -108,77 +108,15 @@ private fun EditorialFeature(
             MigratedAccountsCard(accounts, migrated = page == OnboardingPage.MIGRATION_COMPLETE)
         }
 
-        OnboardingPage.CRASH_REPORTS -> {
-            SentryFeatureCards()
-        }
-
-        OnboardingPage.NOTIFICATIONS -> {
-            NotificationsFeatureCards()
-        }
-
         OnboardingPage.FINISH -> {
             FinishActions(onLogin, onRestore)
         }
 
-        OnboardingPage.WELCOME -> {
-            return
-        }
-    }
-}
-
-@Composable
-private fun NotificationsFeatureCards() {
-    Box(Modifier.fillMaxWidth().padding(top = 32.dp)) {
-        Material3SettingsGroup(
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.NewReleases,
-                        title = { Text(stringResource(R.string.onboarding_notification_new_releases)) },
-                    ),
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.Download,
-                        title = { Text(stringResource(R.string.onboarding_notification_downloads)) },
-                    ),
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.PlayArrow,
-                        title = { Text(stringResource(R.string.onboarding_notification_playback)) },
-                    ),
-                ),
-            horizontalPadding = 0.dp,
-        )
-    }
-}
-
-@Composable
-private fun SentryFeatureCards() {
-    val uriHandler = LocalUriHandler.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-    ) {
-        Material3SettingsGroup(
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Filled.Check,
-                        title = { Text(stringResource(R.string.onboarding_sentry_opt_in)) },
-                    ),
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.Info,
-                        title = { Text(stringResource(R.string.onboarding_sentry_diagnostics)) },
-                    ),
-                    Material3SettingsItem(
-                        icon = MetrolistIcons.Outlined.Security,
-                        title = { Text(stringResource(R.string.onboarding_sentry_private)) },
-                    ),
-                ),
-            horizontalPadding = 0.dp,
-        )
-        TextButton(
-            onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } },
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(stringResource(R.string.onboarding_privacy_policy))
+        OnboardingPage.WELCOME,
+        OnboardingPage.CRASH_REPORTS,
+        OnboardingPage.NOTIFICATIONS,
+        -> {
+            Unit
         }
     }
 }
@@ -192,7 +130,7 @@ private fun FinishActions(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Button(
+        OutlinedButton(
             onClick = onLogin,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
@@ -206,35 +144,10 @@ private fun FinishActions(
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(R.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
         }
-        OnboardingInfoList(
-            icon = MetrolistIcons.Outlined.Settings,
-            label = stringResource(R.string.onboarding_settings_hint),
-            addTopPadding = false,
-        )
-    }
-}
-
-@Composable
-private fun OnboardingInfoList(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    addTopPadding: Boolean = true,
-) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(if (addTopPadding) Modifier.padding(top = 32.dp) else Modifier),
-    ) {
-        Material3SettingsGroup(
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        icon = icon,
-                        title = { Text(label) },
-                    ),
-                ),
-            horizontalPadding = 0.dp,
+        Text(
+            stringResource(R.string.onboarding_settings_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
         )
     }
 }
@@ -323,5 +236,3 @@ private fun OnboardingAccountAvatar(
         }
     }
 }
-
-private const val PRIVACY_POLICY_URL = "https://metrolist.cc/privacy"

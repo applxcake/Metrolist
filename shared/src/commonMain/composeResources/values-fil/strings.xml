@@ -2193,4 +2193,6 @@
     <string name="clear_search_cd">I-clear ang paghahanap</string>
     <string name="back_to_categories_cd">Balik sa mga kategorya</string>
     <string name="searching_for">Naghahanap: \"%1$s\"</string>
+    <string name="openrouter_auth_instruction">Idikit ang kodigo ng pahintulot na ipinapakita ng OpenRouter sa iyong browser.</string>
+    <string name="openrouter_auth_code">Kodigo ng pahintulot</string>
 </resources>

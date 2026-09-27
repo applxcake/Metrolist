@@ -342,4 +342,6 @@
     <string name="block_screenshots">منع التقاط الشاشة</string>
     <string name="block_screenshots_desc">يحظر لقطات الشاشة وتسجيلها. كما يتم إخفاء محتوى التطبيق من شاشة التطبيقات الأخيرة والشاشات الأخرى غير الآمنة.</string>
     <string name="hidden_playlists">العناصر المخفية في المكتبة</string>
+    <string name="openrouter_auth_instruction">ألصق رمز التفويض الذي يعرضه OpenRouter في متصفحك.</string>
+    <string name="openrouter_auth_code">رمز التفويض</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
+
 internal val secureSettingsKeys =
     setOf(
         "innerTubeCookie",
@@ -9,6 +12,8 @@ internal val secureSettingsKeys =
         "lastFmSession",
         "listenBrainzToken",
         "lyricsAiApiKey",
+        LyricsOpenRouterOAuthKey,
+        LyricsOpenRouterOAuthSessionKey,
         "lyricsDeepLApiKey",
         "accountName",
         "accountEmail",

@@ -824,15 +824,17 @@ class LyricsRepository(
         skipLanguageDetection: Boolean,
         onTranslationFailure: suspend () -> Unit,
     ): LyricsAiResult? {
+        val provider = Settings.shared.lyricsAiProvider
+        val (apiKey, baseUrl) = Settings.shared.lyricsAiCredentials(provider)
         val shouldTranslate =
             skipLanguageDetection ||
                 lyricsTranslationClient
                     .shouldTranslateLyrics(
                         lines = sourceLines,
-                        provider = Settings.shared.lyricsAiProvider,
+                        provider = provider,
                         targetLanguage = targetLanguage,
-                        apiKey = Settings.shared.lyricsAiApiKey,
-                        baseUrl = Settings.shared.lyricsAiBaseUrl,
+                        apiKey = apiKey,
+                        baseUrl = baseUrl,
                         model = Settings.shared.lyricsAiDetectorModel,
                         systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     ).getOrElse { error ->
@@ -850,11 +852,11 @@ class LyricsRepository(
             lyricsTranslationClient
                 .translateLyricsLines(
                     lines = sourceLines,
-                    provider = Settings.shared.lyricsAiProvider,
+                    provider = provider,
                     targetLanguage = targetLanguage,
                     mode = translationStyle,
-                    apiKey = Settings.shared.lyricsAiApiKey,
-                    baseUrl = Settings.shared.lyricsAiBaseUrl,
+                    apiKey = apiKey,
+                    baseUrl = baseUrl,
                     model = Settings.shared.lyricsAiModel,
                     systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     deepLApiKey = Settings.shared.lyricsDeepLApiKey,
@@ -920,11 +922,11 @@ class LyricsRepository(
             "$LEGACY_AI_TRANSLATION_CACHE_VERSION|",
         )
 
-    private fun buildTranslationConfigKey(): String =
+    internal fun buildTranslationConfigKey(): String =
         listOf(
             AI_TRANSLATION_CACHE_VERSION,
             Settings.shared.lyricsAiProvider,
-            Settings.shared.lyricsAiBaseUrl,
+            Settings.shared.lyricsAiCredentials(Settings.shared.lyricsAiProvider).second,
             Settings.shared.lyricsAiModel,
             Settings.shared.lyricsAiDetectorModel,
             Settings.shared.lyricsAiSystemPrompt

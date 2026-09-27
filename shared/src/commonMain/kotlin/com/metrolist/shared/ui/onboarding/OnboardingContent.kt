@@ -1,16 +1,11 @@
 package com.metrolist.shared.ui.onboarding
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,29 +26,58 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.onboarding_notification_downloads
+import com.metrolist.shared.generated.resources.onboarding_notification_new_releases
+import com.metrolist.shared.generated.resources.onboarding_notification_playback
+import com.metrolist.shared.generated.resources.onboarding_privacy_policy
+import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
+import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
+import com.metrolist.shared.generated.resources.onboarding_sentry_private
+import com.metrolist.shared.generated.resources.onboarding_step_of
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.ui.components.GroupedListItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
     WELCOME,
@@ -81,7 +105,6 @@ data class OnboardingPageContent(
     val onBack: (() -> Unit)?,
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingContent(
     content: OnboardingPageContent,
@@ -90,265 +113,229 @@ fun OnboardingContent(
     modifier: Modifier = Modifier,
     preferredActionModifier: Modifier = Modifier,
 ) {
+    val welcome = content.page == OnboardingPage.WELCOME
+    var paused by rememberSaveable { mutableStateOf(false) }
+    val entrance = remember(content.page) { Animatable(0f) }
     val scrollState = rememberScrollState()
-    LaunchedEffect(content.page) { scrollState.scrollTo(0) }
+    val stepDescription = stringResource(Res.string.onboarding_step_of, content.step, content.stepCount)
+    LaunchedEffect(content.page) {
+        scrollState.scrollTo(0)
+        entrance.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
 
-    BoxWithConstraints(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+    Box(
+        modifier.fillMaxSize().clipToBounds().semantics {
+            paneTitle = content.title
+            stateDescription = stepDescription
+        },
     ) {
-        val useWideLayout = maxWidth > maxHeight && maxWidth >= 600.dp
-        val useBoundedStage = maxWidth >= 840.dp && maxHeight >= 600.dp
-        val stageWidth =
-            when {
-                !useBoundedStage -> maxWidth
-                useWideLayout -> minOf(maxWidth, 1200.dp)
-                else -> minOf(maxWidth, 720.dp)
-            }
-        val stageHeight = if (useBoundedStage) minOf(maxHeight, 760.dp) else maxHeight
-        Column(
-            modifier =
-                Modifier
-                    .width(stageWidth)
-                    .height(stageHeight)
-                    .align(Alignment.Center),
-        ) {
-            if (useWideLayout) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(0.42f)
-                                .fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
+        if (welcome) WelcomeBackdrop(paused)
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            val wide = maxWidth >= 840.dp && maxWidth > maxHeight
+            val gutter = if (wide) 56.dp else 24.dp
+            val stageWidth = minOf(maxWidth, if (wide && welcome) 1100.dp else 600.dp)
+            val availableHeight = maxHeight
+            Column(Modifier.width(stageWidth).fillMaxHeight().align(Alignment.Center)) {
+                if (welcome) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        HeroMark(content, size = 104, welcomeContent = welcomeContent)
-                    }
-                    Column(
-                        modifier =
-                            Modifier
-                                .weight(0.58f)
-                                .fillMaxHeight()
-                                .verticalScroll(scrollState)
-                                .padding(horizontal = 40.dp, vertical = 28.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        AnimatedPageCopy(content, 0.dp, featureContent)
-                        content.error?.let { ErrorText(it) }
+                        welcomeContent(Modifier.size(24.dp))
+                        Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { paused = !paused }) {
+                            Icon(
+                                if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                                contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
+                            )
+                        }
                     }
                 }
-            } else {
-                Column(
-                    modifier =
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val viewportHeight = maxHeight
+                    Column(
                         Modifier
-                            .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 28.dp, vertical = 20.dp),
-                    verticalArrangement = if (useBoundedStage) Arrangement.Center else Arrangement.Top,
-                ) {
-                    HeroMark(content, size = 72, welcomeContent = welcomeContent)
-                    AnimatedPageCopy(content, 20.dp, featureContent)
-                    content.error?.let { ErrorText(it) }
+                            .heightIn(min = viewportHeight)
+                            .padding(horizontal = gutter, vertical = if (availableHeight < 500.dp) 16.dp else 32.dp)
+                            .graphicsLayer {
+                                alpha = entrance.value
+                                translationY = (1f - entrance.value) * 16.dp.toPx()
+                            },
+                        verticalArrangement = if (welcome) Arrangement.Bottom else Arrangement.Top,
+                    ) {
+                        if (!welcome) {
+                            Icon(
+                                content.icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.height(24.dp))
+                        }
+                        Text(
+                            content.title,
+                            style = if (welcome) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = if (welcome) 48.sp else 32.sp,
+                            lineHeight = if (welcome) 56.sp else 40.sp,
+                            modifier = Modifier.widthIn(max = 540.dp).semantics { heading() },
+                        )
+                        Text(
+                            content.description,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp).widthIn(max = 540.dp),
+                        )
+                        val details =
+                            when (content.page) {
+                                OnboardingPage.CRASH_REPORTS -> {
+                                    listOf(
+                                        MetrolistIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
+                                        MetrolistIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
+                                        MetrolistIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
+                                    )
+                                }
+
+                                OnboardingPage.NOTIFICATIONS -> {
+                                    listOf(
+                                        MetrolistIcons.Outlined.PlayArrow to stringResource(Res.string.onboarding_notification_playback),
+                                        MetrolistIcons.Outlined.Download to stringResource(Res.string.onboarding_notification_downloads),
+                                        MetrolistIcons.Outlined.NewReleases to
+                                            stringResource(Res.string.onboarding_notification_new_releases),
+                                    )
+                                }
+
+                                else -> {
+                                    emptyList()
+                                }
+                            }
+                        if (details.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
+                                details.forEachIndexed { index, (icon, label) ->
+                                    GroupedListItem(index = index, count = details.size) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (content.page == OnboardingPage.CRASH_REPORTS || welcome) {
+                            Spacer(Modifier.height(16.dp))
+                            PrivacyLink()
+                        }
+                        featureContent(content.page)
+                        content.error?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    }
                 }
+                OnboardingBottomActions(
+                    content,
+                    preferredActionModifier,
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = availableHeight * 0.45f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = gutter, vertical = 16.dp),
+                )
             }
-            OnboardingBottomActions(
-                content = content,
-                preferredActionModifier = preferredActionModifier,
-                modifier =
-                    Modifier.padding(
-                        start = if (useWideLayout) stageWidth * 0.42f + 40.dp else 24.dp,
-                        end = if (useWideLayout) 40.dp else 24.dp,
-                        top = 18.dp,
-                        bottom = 18.dp,
-                    ),
-            )
         }
     }
 }
-
-private data class OnboardingCopy(
-    val page: OnboardingPage,
-    val title: String,
-    val description: String,
-)
 
 @Composable
-private fun AnimatedPageCopy(
-    content: OnboardingPageContent,
-    titleTopPadding: Dp,
-    featureContent: @Composable (OnboardingPage) -> Unit,
-) {
-    val copy = OnboardingCopy(content.page, content.title, content.description)
-    AnimatedContent(
-        targetState = copy,
-        transitionSpec = {
-            val forward = targetState.page.ordinal > initialState.page.ordinal
-            val enter = slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { if (forward) it / 8 else -it / 8 }
-            val exit = slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { if (forward) -it / 10 else it / 10 }
-            (enter + fadeIn()) togetherWith (exit + fadeOut())
-        },
-        label = "onboarding-page-copy",
-    ) { target ->
-        Column {
-            Text(
-                target.title,
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(top = titleTopPadding),
-            )
-            Text(
-                target.description,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 16.dp).widthIn(max = 680.dp),
-            )
-            featureContent(target.page)
-        }
+private fun PrivacyLink() {
+    val uriHandler = LocalUriHandler.current
+    TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }) {
+        Text(stringResource(Res.string.onboarding_privacy_policy))
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OnboardingBottomActions(
     content: OnboardingPageContent,
-    modifier: Modifier = Modifier,
-    preferredActionModifier: Modifier = Modifier,
+    preferredActionModifier: Modifier,
+    modifier: Modifier,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val secondaryLabel = content.secondaryLabel
-        val stackedActionWidth = 360.dp * LocalDensity.current.fontScale
-        if (maxWidth <= stackedActionWidth) {
-            Column(Modifier.fillMaxWidth()) {
-                content.onBack?.let { onBack ->
-                    TextButton(onClick = onBack, enabled = !content.isWorking) { Text(content.backLabel) }
-                }
-                if (secondaryLabel == null) {
-                    Button(
-                        onClick = content.onPrimary,
-                        enabled = !content.isWorking,
-                        modifier = preferredActionModifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) { Text(content.primaryLabel) }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = content.onSecondary ?: {},
-                            enabled = !content.isWorking,
-                            modifier = preferredActionModifier.weight(1f).heightIn(min = 56.dp),
-                        ) { Text(secondaryLabel) }
-                        Button(
-                            onClick = content.onPrimary,
-                            enabled = !content.isWorking,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        ) { Text(content.primaryLabel) }
-                    }
-                }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        content.onBack?.let { back ->
+            IconButton(onClick = back, enabled = !content.isWorking) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
             }
-        } else {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                content.onBack?.let { onBack ->
-                    TextButton(onClick = onBack, enabled = !content.isWorking) { Text(content.backLabel) }
-                }
-                Spacer(Modifier.weight(1f))
-                if (secondaryLabel == null) {
-                    Button(
-                        onClick = content.onPrimary,
-                        enabled = !content.isWorking,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = preferredActionModifier.heightIn(min = 60.dp).widthIn(min = 168.dp),
-                    ) { Text(content.primaryLabel) }
-                } else {
-                    val buttonHeight = 60.dp
-                    @Suppress("DEPRECATION")
-                    SplitButtonLayout(
-                        leadingButton = {
-                            SplitButtonDefaults.LeadingButton(
-                                onClick = content.onSecondary ?: {},
-                                enabled = !content.isWorking,
-                                colors = ButtonDefaults.outlinedButtonColors(),
-                                elevation = null,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                shapes = SplitButtonDefaults.leadingButtonShapesFor(buttonHeight),
-                                contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(buttonHeight),
-                                modifier = preferredActionModifier.widthIn(min = 104.dp).height(buttonHeight),
-                            ) { Text(secondaryLabel) }
-                        },
-                        trailingButton = {
-                            SplitButtonDefaults.TrailingButton(
-                                onClick = content.onPrimary,
-                                enabled = !content.isWorking,
-                                shapes = SplitButtonDefaults.trailingButtonShapesFor(buttonHeight),
-                                contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(buttonHeight),
-                                modifier = Modifier.widthIn(min = 104.dp).height(buttonHeight),
-                            ) { Text(content.primaryLabel) }
-                        },
-                    )
-                }
+        }
+        if (content.page != OnboardingPage.WELCOME) Spacer(Modifier.weight(1f))
+        content.secondaryLabel?.let { secondary ->
+            TextButton(
+                onClick = content.onSecondary ?: {},
+                enabled = !content.isWorking,
+                modifier = preferredActionModifier.weight(1f).heightIn(min = 56.dp),
+            ) { Text(secondary) }
+        }
+        Button(
+            onClick = content.onPrimary,
+            enabled = !content.isWorking,
+            modifier =
+                (if (content.secondaryLabel == null) preferredActionModifier else Modifier)
+                    .weight(if (content.page == OnboardingPage.WELCOME) 1f else 2f)
+                    .heightIn(min = if (content.page == OnboardingPage.WELCOME) 64.dp else 56.dp),
+        ) {
+            if (content.page == OnboardingPage.WELCOME) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = content.primaryLabel)
+            } else {
+                Text(content.primaryLabel)
             }
         }
     }
 }
-
-private data class OnboardingHero(
-    val page: OnboardingPage,
-    val icon: ImageVector,
-)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HeroMark(
-    content: OnboardingPageContent,
-    size: Int,
-    welcomeContent: @Composable (Modifier) -> Unit,
-) {
-    AnimatedContent(
-        targetState = OnboardingHero(content.page, content.icon),
-        transitionSpec = {
-            (fadeIn() + scaleIn(initialScale = 0.86f)) togetherWith (fadeOut() + scaleOut(targetScale = 1.08f))
-        },
-        label = "onboarding-mark",
-    ) { hero ->
-        val page = hero.page
-        val shape =
-            when (page) {
-                OnboardingPage.WELCOME -> MaterialShapes.Cookie9Sided
-                OnboardingPage.MIGRATION -> MaterialShapes.Cookie6Sided
-                OnboardingPage.MIGRATION_COMPLETE -> MaterialShapes.Burst
-                OnboardingPage.CRASH_REPORTS -> MaterialShapes.PuffyDiamond
-                OnboardingPage.NOTIFICATIONS -> MaterialShapes.Sunny
-                OnboardingPage.FINISH -> MaterialShapes.Gem
-            }.toShape()
-        Surface(
-            color =
-                if (page == OnboardingPage.WELCOME) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                },
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = shape,
-            modifier = Modifier.size(size.dp),
-        ) {
-            if (page == OnboardingPage.WELCOME) {
-                welcomeContent(Modifier.fillMaxSize().padding((size / 5).dp))
-            } else {
-                Icon(hero.icon, contentDescription = null, modifier = Modifier.padding((size / 4).dp))
-            }
+private fun WelcomeBackdrop(paused: Boolean) {
+    val motion = remember { Animatable(0f) }
+    val morph = remember { Morph(MaterialShapes.Cookie7Sided, MaterialShapes.Cookie9Sided) }
+    val path = remember { Path() }
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    LaunchedEffect(paused) {
+        if (!paused) {
+            // Resume from the retained position without shrinking the next loop's range.
+            motion.animateTo(0f, tween((9000 * motion.value).toInt(), easing = FastOutSlowInEasing))
+            motion.animateTo(1f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
         }
     }
-}
-
-@Composable
-private fun ErrorText(message: String) {
-    Text(
-        message,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    Canvas(Modifier.fillMaxSize()) {
+        val progress = motion.value
+        val diameter = minOf(size.width * 1.15f, size.height * 0.9f)
+        morph.toPath(progress, path)
+        withTransform({
+            translate(size.width * 0.8f - diameter / 2, -diameter * (0.48f - progress * 0.12f))
+            scale(diameter, diameter, pivot = Offset.Zero)
+            rotate(progress * 45f, pivot = Offset(0.5f, 0.5f))
+        }) {
+            drawPath(path, accent.copy(alpha = 0.06f))
+            drawPath(path, outline, style = Stroke(1.5.dp.toPx() / diameter))
+        }
+        rotate(-24f + progress * 8f, pivot = Offset(size.width * 0.2f, size.height * 0.85f)) {
+            drawOval(
+                outline,
+                topLeft = Offset(-size.width * 0.7f, size.height * (0.43f + progress * 0.04f)),
+                size = Size(size.width * 2.3f, size.height * 1.3f),
+                style = Stroke(1.5.dp.toPx()),
+            )
+        }
+    }
 }

@@ -2,6 +2,7 @@
 
 package com.metrolist.shared
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,10 +37,12 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.import_playlist
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
+import com.metrolist.shared.ui.onboarding.IosOnboarding
 import com.metrolist.shared.ui.settings.BackupRestorePage
 import com.metrolist.shared.ui.settings.BackupRestoreStatus
 import com.metrolist.shared.ui.settings.IosNativeFiles
@@ -48,6 +51,8 @@ import com.metrolist.shared.ui.settings.IosStorageSettingsPage
 import com.metrolist.shared.ui.settings.PlaylistImportFile
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.theme.MetrolistTheme
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatHistoryMonth
 import com.metrolist.shared.youtube.playback.IosPageBoundTokenHost
 import com.metrolist.shared.youtube.playback.IosPlaybackNetworkMonitor
@@ -107,6 +112,8 @@ fun MetrolistIOSApp() {
     var databaseGeneration by remember { mutableIntStateOf(0) }
     var appGeneration by remember { mutableIntStateOf(0) }
     var showMobileApp by remember { mutableStateOf(true) }
+    var showOnboarding by remember { mutableStateOf(!Settings.shared.iosOnboardingComplete) }
+    var initialSettingsPage by remember { mutableStateOf<SettingsPageId?>(null) }
     var pendingMobileDispose by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
     var sessionClosed by remember { mutableStateOf(false) }
     val latestPendingDispose by rememberUpdatedState(pendingMobileDispose)
@@ -272,13 +279,29 @@ fun MetrolistIOSApp() {
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (showMobileApp) {
+        if (showOnboarding) {
+            Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
+            MetrolistTheme(
+                seedColor = parseThemeSeedColor(Settings.shared.selectedThemeColor),
+                darkTheme = Settings.shared.getCurrentThemeIsDark(),
+                pureBlack = Settings.shared.isPureBlackTheme(),
+            ) {
+                IosOnboarding { consent, login, restore ->
+                    Settings.shared.sentryEnabled = consent
+                    Settings.shared.iosOnboardingComplete = true
+                    showOnboarding = false
+                    if (login) handleOpenUrl("metrolist://login")
+                    if (restore) initialSettingsPage = SettingsPageId.BACKUP_RESTORE
+                }
+            }
+        } else if (showMobileApp) {
             DisposableEffect(Unit) {
                 onDispose { latestPendingDispose?.complete(Unit) }
             }
             key(appGeneration) {
                 MobileApp(
                     database = database,
+                    initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,

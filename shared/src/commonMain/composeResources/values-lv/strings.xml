@@ -41,4 +41,6 @@
     <string name="canvas_content_order">Kanvas satura secība</string>
     <string name="canvas_content_order_desc">Izvēlieties, kuru animēto mākslas darbu avotu izmēģināt vispirms.</string>
     <string name="canvas_source_youtube_music_video">YouTube mūzikas video</string>
+    <string name="openrouter_auth_instruction">Ielīmējiet autorizācijas kodu, ko OpenRouter parāda pārlūkprogrammā.</string>
+    <string name="openrouter_auth_code">Autorizācijas kods</string>
 </resources>

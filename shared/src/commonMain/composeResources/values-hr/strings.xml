@@ -391,4 +391,6 @@
     <string name="canvas_content_order">Redoslijed sadržaja platna</string>
     <string name="canvas_content_order_desc">Odaberite koji će se izvor animiranog umjetničkog djela prvi isprobati.</string>
     <string name="canvas_source_youtube_music_video">YouTube glazbeni video</string>
+    <string name="openrouter_auth_instruction">Zalijepite autorizacijski kod koji OpenRouter prikazuje u pregledniku.</string>
+    <string name="openrouter_auth_code">Autorizacijski kod</string>
 </resources>

@@ -40,6 +40,7 @@ import com.metrolist.shared.constants.HideShortSongsKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
 import com.metrolist.shared.constants.IosCustomFontRevisionKey
+import com.metrolist.shared.constants.IosOnboardingCompleteKey
 import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
@@ -49,6 +50,8 @@ import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
+import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
@@ -243,6 +246,17 @@ class Settings(
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
     var lyricsAiApiKey by preference("")
+    var lyricsOpenRouterOAuthKey by preference(LyricsOpenRouterOAuthKey, "")
+    var lyricsOpenRouterOAuthSession by preference(LyricsOpenRouterOAuthSessionKey, "")
+
+    fun lyricsAiCredentials(provider: String): Pair<String, String> =
+        if (provider == "OpenRouter") {
+            lyricsOpenRouterOAuthKey.takeIf(String::isNotBlank)?.let { it to "https://openrouter.ai/api/v1/chat/completions" }
+                ?: (lyricsAiApiKey to lyricsAiBaseUrl)
+        } else {
+            lyricsAiApiKey to lyricsAiBaseUrl
+        }
+
     var lyricsAiBaseUrl by preference("https://openrouter.ai/api/v1/chat/completions")
     var lyricsAiModel by preference("google/gemini-flash-latest")
     var lyricsAiDetectorModel by preference("google/gemini-flash-latest")
@@ -483,6 +497,7 @@ class Settings(
     var desktopOnboardingComplete by preference(false)
     var desktopOnboardingInitialized by preference(false)
     var desktopPendingOnboardingSentryConsent by preference("")
+    var iosOnboardingComplete by preference(IosOnboardingCompleteKey, false)
     var sidebarNavItems by preference(
         listOf(
             NavItem(NavigationId.HOME),
@@ -784,7 +799,8 @@ class Settings(
 
     companion object {
         private val backupCredentialKeys =
-            secureSettingsKeys - setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices", "spotifySession")
+            secureSettingsKeys -
+                setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices", "spotifySession", LyricsOpenRouterOAuthSessionKey)
         private val nonPortableKeys =
             secureSettingsKeys +
                 setOf(
@@ -795,6 +811,7 @@ class Settings(
                     "desktopOnboardingComplete",
                     "desktopOnboardingInitialized",
                     "desktopPendingOnboardingSentryConsent",
+                    IosOnboardingCompleteKey,
                     SentryEnabledKey,
                     IosCustomFontFileKey,
                     IosCustomFontNameKey,

@@ -2379,4 +2379,6 @@
     <string name="canvas_content_order">Kanvas içerik sırası</string>
     <string name="canvas_content_order_desc">Hangi animasyonlu resim kaynağının ilk önce deneneceğini seçin.</string>
     <string name="canvas_source_youtube_music_video">YouTube müzik videosu</string>
+    <string name="openrouter_auth_instruction">OpenRouter’ın tarayıcınızda gösterdiği yetkilendirme kodunu yapıştırın.</string>
+    <string name="openrouter_auth_code">Yetkilendirme kodu</string>
 </resources>

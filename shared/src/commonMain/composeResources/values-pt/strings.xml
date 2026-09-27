@@ -729,4 +729,6 @@
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
     <string name="canvas_content_order_desc">Escolha que fonte de arte animada experimentar primeiro.</string>
     <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
+    <string name="openrouter_auth_instruction">Cole o código de autorização apresentado pelo OpenRouter no navegador.</string>
+    <string name="openrouter_auth_code">Código de autorização</string>
 </resources>

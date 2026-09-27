@@ -198,4 +198,6 @@
     <string name="canvas_content_order">Парадак змесціва Canvas</string>
     <string name="canvas_content_order_desc">Выберыце, якая крыніца аніміраванага мастацтва будзе апрабавана першай.</string>
     <string name="canvas_source_youtube_music_video">Музычнае відэа з ютуба</string>
+    <string name="openrouter_auth_instruction">Устаўце код аўтарызацыі, паказаны OpenRouter у вашым браўзеры.</string>
+    <string name="openrouter_auth_code">Код аўтарызацыі</string>
 </resources>

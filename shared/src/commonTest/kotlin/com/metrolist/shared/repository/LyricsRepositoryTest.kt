@@ -19,6 +19,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
@@ -59,6 +60,62 @@ class LyricsRepositoryTest {
                 Settings.replaceSharedForTest(null)
             }
         }
+
+    @Test
+    fun oauthTranslationUsesOfficialEndpointAndNeverSendsManualKey() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsAiTranslationEnabled = true
+                Settings.shared.lyricsAiActivationMode = "Manual"
+                Settings.shared.lyricsAiProvider = "OpenRouter"
+                Settings.shared.lyricsAiTargetLanguage = "fr"
+                Settings.shared.lyricsAiApiKey = "manual-key"
+                Settings.shared.lyricsAiBaseUrl = "https://untrusted.example/chat"
+                Settings.shared.lyricsOpenRouterOAuthKey = "oauth-key"
+                HttpClient(
+                    MockEngine { request ->
+                        assertEquals("openrouter.ai", request.url.host)
+                        assertEquals("/api/v1/chat/completions", request.url.encodedPath)
+                        assertEquals("Bearer oauth-key", request.headers[HttpHeaders.Authorization])
+                        respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Bonjour\"]}"}}]}""")
+                    },
+                ).use { client ->
+                    val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                    val original = listOf(LyricsEntry(time = 0, text = "Hello"))
+                    assertEquals(
+                        "Bonjour",
+                        repository.enrichLyricsEntries("song", original, forceAiTranslation = true) {}.single().translatedText,
+                    )
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun oauthTranslationCacheTracksEffectiveEndpoint() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            val settings = Settings.shared
+            settings.lyricsAiProvider = "OpenRouter"
+            settings.lyricsAiBaseUrl = "https://custom.example/chat"
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            client.use {
+                val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                val customKey = repository.buildTranslationConfigKey()
+                settings.lyricsOpenRouterOAuthKey = "oauth-key"
+                val oauthKey = repository.buildTranslationConfigKey()
+                assertTrue(oauthKey.contains("https://openrouter.ai/api/v1/chat/completions"))
+                assertFalse(oauthKey.contains("custom.example"))
+                assertTrue(oauthKey != customKey)
+                settings.lyricsOpenRouterOAuthKey = ""
+                assertEquals(customKey, repository.buildTranslationConfigKey())
+            }
+        } finally {
+            Settings.replaceSharedForTest(null)
+        }
+    }
 
     @Test
     fun failedTranslationCanSucceedOnRetry() =

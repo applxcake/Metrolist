@@ -2409,4 +2409,6 @@
     <string name="seek_duration_description_android">Anzahl der Sekunden, die durch das doppelte Tippen auf das Cover oder die Schaltflächen übersprungen werden</string>
     <string name="seek_duration_description_skip_controls">Anzahl der Sekunden, die mit den Sprung-Schaltflächen übersprungen werden</string>
     <string name="seek_feedback_seconds">%1$d Sek.</string>
+    <string name="openrouter_auth_instruction">Füge den Autorisierungscode ein, den OpenRouter in deinem Browser anzeigt.</string>
+    <string name="openrouter_auth_code">Autorisierungscode</string>
 </resources>

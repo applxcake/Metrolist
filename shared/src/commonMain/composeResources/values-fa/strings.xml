@@ -341,4 +341,6 @@
     <string name="settings_backup_restore_description">پشتیبان‌گیری و بازیابی، وارد کردن لیست‌های پخش</string>
     <string name="settings_application_about">درباره برنامه</string>
     <string name="settings_open_supported_links_title">باز کردن لینک‌های پشتیبانی شده</string>
+    <string name="openrouter_auth_instruction">کد مجوزی را که OpenRouter در مرورگر شما نشان می‌دهد، جای‌گذاری کنید.</string>
+    <string name="openrouter_auth_code">کد مجوز</string>
 </resources>

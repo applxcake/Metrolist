@@ -2013,4 +2013,6 @@
     <string name="video_stats_container_format">Formato do Container</string>
     <string name="video_stats_video_codec">Codec de Vídeo</string>
     <string name="video_stats_mv_source">Fonte MV</string>
+    <string name="openrouter_auth_instruction">Cole o código de autorização exibido pelo OpenRouter no navegador.</string>
+    <string name="openrouter_auth_code">Código de autorização</string>
 </resources>

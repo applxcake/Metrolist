@@ -793,4 +793,6 @@
     <string name="device_connect_pair_code_message">Skontrolujte, či sa tento kód zhoduje na %1$s, potom schváľťe na oboch zariadeni.</string>
     <string name="device_connect_pair_code_accessibility">Párovací kód: %1$s</string>
     <string name="device_connect_waiting_peer">Čaká sa na druhé zariadenie…</string>
+    <string name="openrouter_auth_instruction">Vložte autorizačný kód, ktorý OpenRouter zobrazuje v prehliadači.</string>
+    <string name="openrouter_auth_code">Autorizačný kód</string>
 </resources>

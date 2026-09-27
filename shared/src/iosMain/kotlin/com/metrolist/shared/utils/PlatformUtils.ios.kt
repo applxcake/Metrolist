@@ -71,8 +71,12 @@ private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
 actual val isPullToRefreshSupported: Boolean = true
 
 actual fun openUrl(url: String) {
-    val nsUrl = NSURL.URLWithString(url) ?: return
-    UIApplication.sharedApplication.openURL(nsUrl)
+    tryOpenUrl(url)
+}
+
+actual fun tryOpenUrl(url: String): Boolean {
+    val nsUrl = NSURL.URLWithString(url) ?: return false
+    return UIApplication.sharedApplication.openURL(nsUrl)
 }
 
 actual fun getSystemLanguage(): String =

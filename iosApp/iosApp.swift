@@ -13,6 +13,12 @@ import SwiftUI
 struct MetrolistApp: App {
     init() {
         configureAppAudioSession()
+        if UserDefaults.standard.object(forKey: "iosOnboardingComplete") == nil {
+            let existingDatabase = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+                .first?.appendingPathComponent("metrolist/metrolist.db")
+            let isUpgrade = existingDatabase.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            UserDefaults.standard.set(isUpgrade, forKey: "iosOnboardingComplete")
+        }
         MetrolistPlatform.shared.initialize()
         if UserDefaults.standard.bool(forKey: "sentryEnabled") {
             startSentryReporting()

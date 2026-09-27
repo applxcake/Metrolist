@@ -1471,4 +1471,6 @@
     <string name="music_video_unavailable">Impossible de lire le clip vidéo.</string>
     <string name="song_liked">Vous avez aimé ce titre</string>
     <string name="refetch_desc">Actualise avec les dernières métadonnées de YouTube Music</string>
+    <string name="openrouter_auth_instruction">Collez le code d’autorisation affiché par OpenRouter dans votre navigateur.</string>
+    <string name="openrouter_auth_code">Code d’autorisation</string>
 </resources>

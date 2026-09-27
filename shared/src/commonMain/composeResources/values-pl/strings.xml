@@ -2494,4 +2494,6 @@
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="openrouter_auth_instruction">Wklej kod autoryzacyjny wyświetlony przez OpenRouter w przeglądarce.</string>
+    <string name="openrouter_auth_code">Kod autoryzacyjny</string>
 </resources>

@@ -1657,4 +1657,6 @@
     <string name="tray_settings">Pengaturan</string>
     <string name="tray_quit_metrolist">Keluar Metrolist</string>
     <string name="sign_in_discord">Masuk ‐ Discord</string>
+    <string name="openrouter_auth_instruction">Tempel kode otorisasi yang ditampilkan OpenRouter di peramban Anda.</string>
+    <string name="openrouter_auth_code">Kode otorisasi</string>
 </resources>

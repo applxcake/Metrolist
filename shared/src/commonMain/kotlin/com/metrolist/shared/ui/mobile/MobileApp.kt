@@ -449,6 +449,7 @@ fun MobileApp(
     iosSettingsPageContent: @Composable (SettingsPageId) -> Unit,
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
+    initialSettingsPage: SettingsPageId? = null,
     loginContent: @Composable (
         isSwitchingChannel: Boolean,
         onBack: () -> Unit,
@@ -493,7 +494,12 @@ fun MobileApp(
             else -> MobileRoute.Home
         }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
     var selectedTab by remember { mutableStateOf(defaultTab) }
-    val routeStack = remember { mutableStateListOf<MobileRoute>() }
+    val routeStack =
+        remember {
+            mutableStateListOf<MobileRoute>().apply {
+                initialSettingsPage?.let { add(MobileRoute.Settings(initialPage = it)) }
+            }
+        }
     val currentRoute = routeStack.lastOrNull() ?: selectedTab
     var showPlayer by remember { mutableStateOf(false) }
     var failedVideoId by remember { mutableStateOf<String?>(null) }

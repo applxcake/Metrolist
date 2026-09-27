@@ -2,7 +2,6 @@ package com.metrolist.shared.ui.listentogether
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,12 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,24 +23,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,12 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -179,10 +173,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val ButtonRadius = RoundedCornerShape(100.dp)
-private val RoomCodeCardRadius = RoundedCornerShape(20.dp)
-private val TextFieldRadius = RoundedCornerShape(4.dp)
-private val PendingButtonInnerRadius = 5.dp
-private val PendingButtonOuterRadius = 20.dp
+private val GroupShape = RoundedCornerShape(20.dp)
 private val ListenTogetherScreenPadding = 16.dp
 
 @Composable
@@ -247,6 +238,7 @@ fun ListenTogetherScreen(
             manager = manager,
             roomState = roomState!!,
             role = role,
+            connectionState = connectionState,
             pendingJoinRequests = pendingJoinRequests,
             pendingSuggestions = pendingSuggestions,
             onNavigateBack = onNavigateBack,
@@ -371,27 +363,22 @@ private fun DeviceConnectListenTogetherScreen(
                 PaddingValues(
                     start = ListenTogetherScreenPadding,
                     end = ListenTogetherScreenPadding,
-                    top = 88.dp,
+                    top = 16.dp,
                     bottom = 24.dp + bottomInset,
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                ListenTogetherHero(
-                    title = stringResource(Res.string.listen_together),
-                    subtitle = stringResource(Res.string.device_connect_title),
-                )
-            }
-            item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoomCodeCardRadius,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = GroupShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Text(stringResource(Res.string.device_connect_title), style = MaterialTheme.typography.labelLarge)
                         Text(stringResource(Res.string.device_connect_sync_active), style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = status,
@@ -594,18 +581,26 @@ fun ListenTogetherServerScreen(
         },
     ) {
         SettingsSubScreenGroup(title = stringResource(Res.string.listen_together_servers)) {
-            servers.forEach { server ->
-                ServerRow(
-                    server = server,
-                    selected = server.url == selectedServerUrl,
-                    onClick = { manager.setServerUrl(server.url) },
-                    onRemove =
-                        if (server.isCustom) {
-                            { manager.removeCustomServer(server.url) }
-                        } else {
-                            null
-                        },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                servers.forEach { server ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        shape = GroupShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        ServerRow(
+                            server = server,
+                            selected = server.url == selectedServerUrl,
+                            onClick = { manager.setServerUrl(server.url) },
+                            onRemove =
+                                if (server.isCustom) {
+                                    { manager.removeCustomServer(server.url) }
+                                } else {
+                                    null
+                                },
+                        )
+                    }
+                }
             }
         }
     }
@@ -653,28 +648,12 @@ fun ListenTogetherBlockedUsersScreen(
         },
     ) {
         if (blockedUsers.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 96.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                Box(
-                    modifier = Modifier.size(136.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.Block,
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.listen_together_no_blocked_users),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            Text(
+                text = stringResource(Res.string.listen_together_no_blocked_users),
+                modifier = Modifier.padding(24.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             SettingsSubScreenGroup(
                 title = stringResource(Res.string.listen_together_users),
@@ -746,8 +725,7 @@ fun ListenTogetherLogsScreen(
             onShareText?.let { shareText ->
                 Button(
                     onClick = { shareText(logText) },
-                    modifier = Modifier.weight(1f).height(64.dp),
-                    shape = ButtonRadius,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                     Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -757,16 +735,15 @@ fun ListenTogetherLogsScreen(
             val logsLabel = stringResource(Res.string.listen_together_logs)
             IconButton(
                 onClick = { onCopyText(logsLabel, logText) },
-                modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
         }
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-            shape = RoundedCornerShape(4.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
+            shape = GroupShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Text(
                 text = logText.ifBlank { stringResource(Res.string.listen_together_no_logs) },
@@ -809,19 +786,20 @@ private fun ListenTogetherCreateJoinScreen(
                 PaddingValues(
                     start = ListenTogetherScreenPadding,
                     end = ListenTogetherScreenPadding,
-                    top = 88.dp,
+                    top = 16.dp,
                     bottom = 24.dp + bottomInset,
                 ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             item {
-                ListenTogetherHero(
-                    title = stringResource(Res.string.listen_together),
-                    subtitle = stringResource(Res.string.listen_together_entry_subtitle),
+                Text(
+                    stringResource(Res.string.listen_together_entry_subtitle),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ListenTogetherTextField(
                         value = username,
                         onValueChange = onUsernameChange,
@@ -829,6 +807,18 @@ private fun ListenTogetherCreateJoinScreen(
                         error = usernameError,
                         onClear = { onUsernameChange("") },
                     )
+                    Button(
+                        onClick = onCreateRoom,
+                        enabled = !isConnecting && !joinRequestPending,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(Res.string.listen_together_create_room_title))
+                    }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionTitle(stringResource(Res.string.listen_together_join_room_title))
                     ListenTogetherTextField(
                         value = roomCode,
                         onValueChange = onRoomCodeChange,
@@ -836,37 +826,12 @@ private fun ListenTogetherCreateJoinScreen(
                         error = roomCodeError,
                         onClear = { onRoomCodeChange("") },
                     )
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    OutlinedButton(
+                        onClick = onJoinRoom,
+                        enabled = !isConnecting && !joinRequestPending,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Button(
-                            onClick = onJoinRoom,
-                            enabled = !isConnecting && !joinRequestPending,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                            shape = ButtonRadius,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.listen_together_join_room_title),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Button(
-                            onClick = onCreateRoom,
-                            enabled = !isConnecting && !joinRequestPending,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                            shape = ButtonRadius,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.listen_together_create_room_title),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(stringResource(Res.string.listen_together_join_room_title))
                     }
                     val statusText =
                         when {
@@ -920,30 +885,13 @@ private fun ListenTogetherCreateJoinScreen(
 }
 
 @Composable
-private fun ListenTogetherHero(
-    title: String,
-    subtitle: String,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Icon(
-            imageVector = MetrolistIcons.Outlined.Info,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+private fun SectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp),
+    )
 }
 
 @Composable
@@ -970,12 +918,6 @@ private fun ListenTogetherTextField(
             },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        shape = TextFieldRadius,
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            ),
         trailingIcon = {
             if (value.isNotBlank()) {
                 IconButton(onClick = onClear) {
@@ -991,6 +933,7 @@ private fun ListenTogetherRoomScreen(
     manager: ListenTogetherManager,
     roomState: RoomState,
     role: ListenTogetherRoomRole,
+    connectionState: ListenTogetherConnectionState,
     pendingJoinRequests: List<ListenTogetherJoinRequest>,
     pendingSuggestions: List<ListenTogetherSuggestion>,
     onNavigateBack: (() -> Unit)?,
@@ -1010,16 +953,25 @@ private fun ListenTogetherRoomScreen(
                 PaddingValues(
                     start = ListenTogetherScreenPadding,
                     end = ListenTogetherScreenPadding,
-                    top = 88.dp,
+                    top = 16.dp,
                     bottom = 24.dp + bottomInset,
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
+                val status =
+                    when (connectionState) {
+                        ListenTogetherConnectionState.CONNECTING -> stringResource(Res.string.scrobble_connecting)
+                        ListenTogetherConnectionState.RECONNECTING -> stringResource(Res.string.listen_together_reconnecting)
+                        ListenTogetherConnectionState.ERROR -> stringResource(Res.string.listen_together_error)
+                        ListenTogetherConnectionState.DISCONNECTED -> stringResource(Res.string.listen_together_disconnected)
+                        else -> stringResource(Res.string.listen_together_connected)
+                    }
                 Text(
-                    text = stringResource(Res.string.listen_together),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.SemiBold,
+                    status,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             item {
@@ -1030,11 +982,7 @@ private fun ListenTogetherRoomScreen(
                 )
             }
             item {
-                Text(
-                    text = stringResource(Res.string.listen_together_connected_users),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                SectionTitle(stringResource(Res.string.listen_together_connected_users))
             }
             item {
                 ConnectedUsersCard(
@@ -1051,11 +999,7 @@ private fun ListenTogetherRoomScreen(
             }
             if (isHost && pendingJoinRequests.isNotEmpty()) {
                 item {
-                    Text(
-                        text = stringResource(Res.string.listen_together_pending_users),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    SectionTitle(stringResource(Res.string.listen_together_pending_users))
                 }
                 items(pendingJoinRequests, key = { it.userId }) { request ->
                     PendingJoinRequestRow(
@@ -1067,11 +1011,7 @@ private fun ListenTogetherRoomScreen(
             }
             if (isHost && pendingSuggestions.isNotEmpty()) {
                 item {
-                    Text(
-                        text = stringResource(Res.string.listen_together_pending_suggestions),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    SectionTitle(stringResource(Res.string.listen_together_pending_suggestions))
                 }
                 items(pendingSuggestions, key = { it.id }) { suggestion ->
                     PendingSuggestionRow(
@@ -1099,16 +1039,11 @@ private fun LeaveRoomButton(
     isHost: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Button(
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        OutlinedButton(
             onClick = onClick,
-            modifier = Modifier.widthIn(max = 320.dp).height(56.dp).padding(top = 8.dp),
-            shape = ButtonRadius,
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
@@ -1127,10 +1062,12 @@ private fun ListenTogetherScaffold(
     onNavigateBack: (() -> Unit)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {},
+            LargeTopAppBar(
+                title = { Text(stringResource(Res.string.listen_together)) },
                 navigationIcon = {
                     if (onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack) {
@@ -1143,6 +1080,7 @@ private fun ListenTogetherScaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
+                scrollBehavior = scrollBehavior,
             )
         },
         content = content,
@@ -1151,17 +1089,17 @@ private fun ListenTogetherScaffold(
 
 @Composable
 private fun SettingsNavigationCard(onClick: () -> Unit) {
-    ElevatedCard(
+    Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoomCodeCardRadius,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = GroupShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(stringResource(Res.string.settings), style = MaterialTheme.typography.titleLarge)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(Res.string.settings), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(Res.string.listen_together_settings_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1176,47 +1114,31 @@ private fun RoomCodeCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoomCodeCardRadius,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = GroupShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.listen_together_room_code), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    roomCode.chunked(2).joinToString(""),
-                    style = MaterialTheme.typography.headlineMedium,
-                    letterSpacing = MaterialTheme.typography.headlineMedium.letterSpacing,
-                )
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Text(
+                stringResource(Res.string.listen_together_room_code),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(roomCode, style = MaterialTheme.typography.headlineMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 onCopyLink?.let {
-                    Button(
-                        onClick = it,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ButtonRadius,
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
+                    Button(onClick = it, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Icon(MetrolistIcons.Default.Link, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(Res.string.listen_together_copy_link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(Res.string.listen_together_copy_link))
                     }
                 }
-                Button(
-                    onClick = onCopyCode,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = ButtonRadius,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
+                OutlinedButton(onClick = onCopyCode, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.listen_together_copy_code), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(Res.string.listen_together_copy_code))
                 }
             }
         }
@@ -1234,13 +1156,10 @@ private fun ConnectedUsersCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoomCodeCardRadius,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = GroupShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
             users.forEach { user ->
                 ConnectedUserAvatar(
                     user = user,
@@ -1263,35 +1182,42 @@ private fun ConnectedUserAvatar(
     onBlock: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.width(72.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { menuExpanded = true }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(65.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    ).clickable { menuExpanded = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                user.username
-                    .firstOrNull()
-                    ?.uppercaseChar()
-                    ?.toString()
-                    .orEmpty(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+        Box {
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    user.username,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    user.username
+                        .firstOrNull()
+                        ?.uppercaseChar()
+                        ?.toString()
+                        .orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
+                    color =
+                        if (user.isConnected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                 if (showKick) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.kick_user)) },
@@ -1312,7 +1238,7 @@ private fun ConnectedUserAvatar(
                 )
             }
         }
-        Text(user.username, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+        Text(user.username, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (isHost) {
             Text(
                 stringResource(Res.string.listen_together_host),
@@ -1361,27 +1287,15 @@ private fun PendingActionRow(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 63.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = GroupShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
-            modifier =
-                Modifier
-                    .weight(
-                        1f,
-                    ).fillMaxSize()
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 20.dp,
-                            bottomStart = 20.dp,
-                            topEnd = PendingButtonInnerRadius,
-                            bottomEnd = PendingButtonInnerRadius,
-                        ),
-                    ).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             leading()
             Column(modifier = Modifier.weight(1f)) {
@@ -1389,56 +1303,20 @@ private fun PendingActionRow(
                 subtitle?.let {
                     Text(
                         it,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            IconButton(onClick = onApprove) {
+                Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.approve))
+            }
+            IconButton(onClick = onReject) {
+                Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.reject))
+            }
         }
-        PendingButton(
-            onClick = onApprove,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            shape = RoundedCornerShape(PendingButtonInnerRadius),
-        ) {
-            Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.approve))
-        }
-        Spacer(modifier = Modifier.width(4.dp))
-        PendingButton(
-            onClick = onReject,
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-            shape =
-                RoundedCornerShape(
-                    topStart = PendingButtonInnerRadius,
-                    bottomStart = PendingButtonInnerRadius,
-                    topEnd = PendingButtonOuterRadius,
-                    bottomEnd = PendingButtonOuterRadius,
-                ),
-        ) {
-            Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.reject))
-        }
-    }
-}
-
-@Composable
-private fun PendingButton(
-    onClick: () -> Unit,
-    containerColor: Color,
-    contentColor: Color,
-    shape: RoundedCornerShape,
-    content: @Composable () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.size(52.dp),
-        shape = shape,
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),
-    ) {
-        content()
     }
 }
 
@@ -1562,14 +1440,12 @@ private fun ListenTogetherTextDialog(
                         },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = TextFieldRadius,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.End,
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss, shape = ButtonRadius) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     Button(
                         onClick = {
                             if (text.isBlank()) {
@@ -1578,7 +1454,6 @@ private fun ListenTogetherTextDialog(
                                 onConfirm(text.trim())
                             }
                         },
-                        shape = ButtonRadius,
                     ) { Text(confirmText) }
                 }
             }

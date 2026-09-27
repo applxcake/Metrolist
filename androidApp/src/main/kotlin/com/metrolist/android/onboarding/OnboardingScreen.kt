@@ -248,7 +248,7 @@ internal fun OnboardingScreen(
 private fun OnboardingPage.title(): String =
     stringResource(
         when (this) {
-            OnboardingPage.WELCOME -> R.string.onboarding_tagline
+            OnboardingPage.WELCOME -> R.string.side_menu_welcome
             OnboardingPage.MIGRATION -> R.string.onboarding_migration_title
             OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_title
             OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_title

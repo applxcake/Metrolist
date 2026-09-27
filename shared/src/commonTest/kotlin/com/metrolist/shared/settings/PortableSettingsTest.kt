@@ -48,6 +48,7 @@ class PortableSettingsTest {
         settings.lastFmSession = "lastfm-secret"
         settings.listenBrainzToken = "listenbrainz-secret"
         settings.lyricsAiApiKey = "api-secret"
+        settings.lyricsOpenRouterOAuthSession = "pending-verifier"
         settings.discordUsername = "private-discord-name"
         settings.listenTogetherDesktopSession = "room-secret"
         settings.listenTogetherUsername = "room-user"
@@ -65,6 +66,7 @@ class PortableSettingsTest {
         assertFalse(backup.entries.any { it.key == "lastFmSession" })
         assertFalse(backup.entries.any { it.key == "listenBrainzToken" })
         assertFalse(backup.entries.any { it.key == "lyricsAiApiKey" })
+        assertFalse(backup.entries.any { it.key == "lyricsOpenRouterOAuthSession" })
         assertTrue(backup.entries.any { it.key == "discordUsername" && it.value == "private-discord-name" })
         assertFalse(backup.entries.any { it.key == "listenTogetherDesktopSession" })
         assertFalse(backup.entries.any { it.key == "deviceConnectEnabled" })
@@ -87,6 +89,7 @@ class PortableSettingsTest {
                 lastFmSession = "lastfm-session"
                 listenBrainzToken = "listenbrainz-token"
                 lyricsAiApiKey = "ai-key"
+                lyricsOpenRouterOAuthSession = "pending-verifier"
                 lyricsDeepLApiKey = "deepl-key"
                 discordAccessToken = "discord-access"
                 discordRefreshToken = "discord-refresh"
@@ -94,6 +97,7 @@ class PortableSettingsTest {
             }
         val backup = source.exportBackupSettings()
         val exportedKeys = backup.entries.mapTo(mutableSetOf()) { it.key }
+        assertFalse("lyricsOpenRouterOAuthSession" in exportedKeys)
 
         assertTrue(
             setOf(
@@ -290,17 +294,20 @@ class PortableSettingsTest {
     }
 
     @Test
-    fun desktopOnboardingCompletionIsInstallLocal() {
+    fun onboardingCompletionIsInstallLocal() {
         val settings =
             Settings(FakeSettings()).apply {
                 desktopOnboardingComplete = true
                 desktopOnboardingInitialized = true
                 desktopPendingOnboardingSentryConsent = "false"
+                iosOnboardingComplete = true
             }
 
         assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingComplete" })
         assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingInitialized" })
         assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopPendingOnboardingSentryConsent" })
+        assertFalse(settings.exportPortableSettings().entries.any { it.key == "iosOnboardingComplete" })
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "iosOnboardingComplete" })
     }
 
     @Test
