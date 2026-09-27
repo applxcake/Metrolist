@@ -7,7 +7,7 @@
 
 package com.metrolist.desktop.utils
 
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Callback

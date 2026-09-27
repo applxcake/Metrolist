@@ -5,7 +5,7 @@
 
 package com.metrolist.desktop.utils
 
-import com.metrolist.desktop.state.AuthState
+import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.settings.Settings

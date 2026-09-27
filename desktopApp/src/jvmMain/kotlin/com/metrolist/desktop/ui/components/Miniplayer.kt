@@ -71,9 +71,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.shared.generated.resources.Res

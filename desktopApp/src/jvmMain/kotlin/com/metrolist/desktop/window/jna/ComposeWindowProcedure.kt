@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.window.findSkiaLayer
 import com.metrolist.desktop.window.jna.structure.MENUITEMINFO
 import com.metrolist.desktop.window.jna.structure.WinUserConst

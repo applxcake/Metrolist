@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.desktop.state.playback.PersistedPlaybackState
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot

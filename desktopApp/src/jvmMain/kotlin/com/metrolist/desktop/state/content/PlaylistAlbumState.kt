@@ -3,15 +3,19 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.content
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.content.LibraryContentState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -22,7 +26,6 @@ import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop

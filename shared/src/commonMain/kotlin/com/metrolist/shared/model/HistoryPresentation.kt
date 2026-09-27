@@ -16,7 +16,7 @@ data class HistoryEntryUi(
     val thumbnailUrl: String?,
     val playedAt: Long,
     val remoteFeedbackToken: String?,
-    val playTimeMs: Long = 0L,
+    val playTimeMs: Long? = null,
 )
 
 enum class HistoryDateBucket {
@@ -48,7 +48,7 @@ inline fun historyEntryTimeText(
     sortMode: HistorySortMode,
     formatRelativeTime: () -> String,
 ): String =
-    if (sortMode == HistorySortMode.PLAY_TIME) {
+    if (sortMode == HistorySortMode.PLAY_TIME && entry.playTimeMs != null) {
         formatDuration(entry.playTimeMs)
     } else {
         formatRelativeTime()

@@ -45,6 +45,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.historySongStats
 import com.metrolist.shared.db.visibleHistoryEvents
 import com.metrolist.shared.generated.resources.Res
@@ -92,7 +93,6 @@ import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.viewmodels.LibraryViewModel
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first

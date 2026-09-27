@@ -1,18 +1,17 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.playback
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
-import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
-import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
@@ -32,9 +31,6 @@ import org.koin.core.context.GlobalContext
 
 object LyricsState {
     private val lyricsRepository: LyricsRepository by lazy {
-        GlobalContext.get().get()
-    }
-    private val musicVideoResolver: MusicVideoResolver by lazy {
         GlobalContext.get().get()
     }
     var currentLyrics by mutableStateOf<String?>(null)
@@ -68,38 +64,6 @@ object LyricsState {
 
     val lyricsEnabledProviders: Set<LyricsProvider>
         get() = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
-
-    private suspend fun resolveMusicVideoIdAndPositionMap(song: SongItem): Pair<String?, CounterpartPositionMap?> {
-        val currentMvId = PlayerState.mvVideoId
-        val currentPosMap = PlayerState.mvPositionMap
-        if (currentMvId != null || currentPosMap != null) {
-            return Pair(currentMvId ?: (if (song.isVideoSong) song.id else null), currentPosMap)
-        }
-        if (song.isVideoSong) {
-            return Pair(song.id, null)
-        }
-        if (PlayerState.mvResolutionFailedForSong == song.id) {
-            return Pair(null, null)
-        }
-        Logger.i("LyricsRetimer", "Resolving counterpart music video for songId=${song.id}")
-        val resolved =
-            runCatching { musicVideoResolver.resolveMusicVideo(song) }
-                .onFailure {
-                    Logger.w("LyricsRetimer", "Music video resolution failed for songId=${song.id}: ${it::class.simpleName}")
-                }.getOrNull()
-        if (resolved is MusicVideoResult.Found && resolved.videoId != song.id) {
-            Logger.i(
-                "LyricsRetimer",
-                "Resolved counterpart music video: mvId=${resolved.videoId}, hasPositionMap=${resolved.positionMap != null}, source=${resolved.source}",
-            )
-            PlayerState.mvVideoId = resolved.videoId
-            PlayerState.mvPositionMap = resolved.positionMap
-            return Pair(resolved.videoId, resolved.positionMap)
-        } else {
-            PlayerState.mvResolutionFailedForSong = song.id
-            return Pair(null, null)
-        }
-    }
 
     fun isMvActive(song: SongItem? = PlayerState.currentTrack): Boolean {
         if (song == null) return false
@@ -146,9 +110,6 @@ object LyricsState {
         providerResults = emptyList()
         isProviderResultsLoading = false
         mvLyricsRetimed = false
-        PlayerState.mvResolutionFailedForSong = null
-        PlayerState.mvVideoId = null
-        PlayerState.mvPositionMap = null
     }
 
     fun toggleLyricsDrawer() {
@@ -256,7 +217,7 @@ object LyricsState {
                     )
 
                     if (isVideoContext && document != null) {
-                        val (mvId, positionMap) = resolveMusicVideoIdAndPositionMap(song)
+                        val (mvId, positionMap) = PlayerState.resolveVideoCounterpartForLyrics(song)
                         Logger.i(
                             "LyricsRetimer",
                             "fetchLyrics: Initiating retiming for songId=${song.id}, mvId=$mvId, hasPositionMap=${positionMap != null}",
@@ -501,7 +462,7 @@ object LyricsState {
         lyricsRetimingJob =
             AppState.scope.launch {
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(rawLyricsText) } ?: return@launch
-                val (mvId, positionMap) = resolveMusicVideoIdAndPositionMap(song)
+                val (mvId, positionMap) = PlayerState.resolveVideoCounterpartForLyrics(song)
                 val retimedDoc =
                     if (positionMap != null) {
                         withContext(Dispatchers.Default) {

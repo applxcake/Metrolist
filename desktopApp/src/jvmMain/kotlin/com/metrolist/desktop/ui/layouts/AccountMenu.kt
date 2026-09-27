@@ -28,10 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.AuthState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.auth.AuthState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_downloading_update
 import com.metrolist.shared.generated.resources.account_logout_webview_failed

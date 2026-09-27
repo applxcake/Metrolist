@@ -35,9 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AuthState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.auth.AuthState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.already_in_playlist_name

@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.state
 
+import com.metrolist.desktop.state.playback.nextDesktopCrossfadeProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

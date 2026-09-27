@@ -1,6 +1,7 @@
 package com.metrolist.desktop.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
@@ -18,12 +19,12 @@ import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
 import com.metrolist.shared.db.DATABASE_VERSION
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +63,7 @@ object DesktopBackupRestoreManager {
     fun backup(destination: File): Result<Unit> =
         runCatching {
             ensureCurrentDatabaseExists()
+            if (databaseFileOverride == null) HistoryRepository.initialize()
             check(
                 destination.absoluteFile.parentFile?.let { it.mkdirs() || it.isDirectory } != false,
             ) { "Could not create backup directory" }
@@ -167,6 +169,12 @@ object DesktopBackupRestoreManager {
                         currentIdentityHash = databaseIdentityHash(databaseFile),
                     )
                 if (requiresConversion) convertLegacyDatabase(staged)
+                // A restored archive is authoritative, even if recovery files at this device's paths differ.
+                DriverManager.getConnection("jdbc:sqlite:${staged.absolutePath}").use { connection ->
+                    connection.createStatement().use {
+                        it.execute("INSERT OR REPLACE INTO history_import_policy (id, enabled) VALUES (1, 0)")
+                    }
+                }
             }
             File(restoreDir, MARKER).writeText("1")
             restrictToOwner(File(restoreDir, MARKER), directory = false)

@@ -100,6 +100,11 @@ class NextTrackPreloadTest {
         guard.arm(43L)
         guard.clear()
         assertFalse(guard.consume(43L))
+
+        guard.arm(44L)
+        guard.arm(45L)
+        assertFalse(guard.consume(44L))
+        assertTrue(guard.consume(45L))
     }
 
     @Test

@@ -35,8 +35,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.PlayerState
 
 /**
  * Compact picture-in-picture style player pinned to the bottom-right corner.

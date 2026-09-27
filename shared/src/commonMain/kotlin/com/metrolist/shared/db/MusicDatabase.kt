@@ -19,6 +19,9 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.FormatEntity
+import com.metrolist.shared.db.entities.HistoryImportPolicy
+import com.metrolist.shared.db.entities.HistoryProvenance
+import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.db.entities.ImportTrackMatch
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.PlayCountEntity
@@ -37,7 +40,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 50
+const val DATABASE_VERSION = 52
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -134,6 +137,23 @@ internal val MIGRATION_49_50_SQL =
         "CREATE INDEX IF NOT EXISTS `index_import_track_match_songId` ON `import_track_match` (`songId`)",
     )
 
+internal val MIGRATION_50_51_SQL =
+    listOf(
+        "ALTER TABLE event ADD COLUMN playTimeKnown INTEGER NOT NULL DEFAULT 1",
+        "UPDATE event SET playTimeKnown = 0 WHERE source = 'YOUTUBE'",
+        """CREATE TABLE IF NOT EXISTS `history_snapshot` (`eventId` INTEGER NOT NULL, `title` TEXT NOT NULL, `artists` TEXT NOT NULL, `album` TEXT, `duration` INTEGER, `thumbnailUrl` TEXT, `remoteFeedbackToken` TEXT, PRIMARY KEY(`eventId`), FOREIGN KEY(`eventId`) REFERENCES `event`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)""",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_history_snapshot_eventId` ON `history_snapshot` (`eventId`)",
+        """CREATE TABLE IF NOT EXISTS `history_provenance` (`source` TEXT NOT NULL, `legacyId` INTEGER NOT NULL, `songId` TEXT NOT NULL, `playedAt` INTEGER NOT NULL, `remoteFeedbackToken` TEXT, `eventId` INTEGER, PRIMARY KEY(`source`, `legacyId`), FOREIGN KEY(`eventId`) REFERENCES `event`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)""",
+        "CREATE INDEX IF NOT EXISTS `index_history_provenance_eventId` ON `history_provenance` (`eventId`)",
+        "CREATE TABLE IF NOT EXISTS `history_import_policy` (`id` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+    )
+
+internal val MIGRATION_51_52_SQL =
+    listOf(
+        "ALTER TABLE history_snapshot ADD COLUMN artistNamesJson TEXT",
+        "ALTER TABLE history_snapshot ADD COLUMN albumId TEXT",
+    )
+
 @Database(
     entities = [
         SongEntity::class,
@@ -149,6 +169,9 @@ internal val MIGRATION_49_50_SQL =
         FormatEntity::class,
         LyricsEntity::class,
         Event::class,
+        HistorySnapshot::class,
+        HistoryProvenance::class,
+        HistoryImportPolicy::class,
         RelatedSongMap::class,
         SetVideoIdEntity::class,
         PlayCountEntity::class,

@@ -3,7 +3,7 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.ui.components.CastDeviceDialog
 
 @Composable

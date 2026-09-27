@@ -18,7 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AuthState
+import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_sign_in

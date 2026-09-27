@@ -75,18 +75,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.state.LibraryState
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PodcastState
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadState
-import com.metrolist.desktop.utils.playlistDownloadProgress
-import com.metrolist.desktop.utils.playlistDownloadState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.content.PodcastState
+import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
+import com.metrolist.desktop.storage.playlistDownloadProgress
+import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
@@ -170,7 +170,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
-import com.metrolist.shared.viewmodels.toSongItem as localSongItem
+import com.metrolist.shared.db.entities.toSongItem as localSongItem
 
 @Composable
 fun SongContextMenu(
@@ -243,8 +243,6 @@ fun SongContextMenu(
             onDownload = {
                 if (downloadState == MediaDownloadState.DOWNLOADED) {
                     DownloadManager.deleteDownload(song.id)
-                    LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
-                    LibraryState.downloadStates = DownloadManager.downloadStates.value
                 } else {
                     DownloadManager.download(song)
                 }
@@ -729,8 +727,6 @@ internal fun songDownloadAction(
                 stringResource(Res.string.delete_downloaded_audio),
             ) {
                 DownloadManager.deleteDownload(song.id)
-                LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
-                LibraryState.downloadStates = DownloadManager.downloadStates.value
                 onDismiss()
             }
         }

@@ -52,9 +52,9 @@ import com.metrolist.desktop.spotifyimport.DesktopAppleMusicImportFlow
 import com.metrolist.desktop.spotifyimport.DesktopDeezerImportFlow
 import com.metrolist.desktop.spotifyimport.DesktopSpotifyImportFlow
 import com.metrolist.desktop.spotifyimport.DesktopTidalImportFlow
-import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
-import com.metrolist.desktop.state.validatedLocalMediaUrl
+import com.metrolist.desktop.state.playback.validatedLocalMediaUrl
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res

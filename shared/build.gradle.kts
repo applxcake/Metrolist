@@ -292,7 +292,6 @@ kotlin {
                     implementation(libs.ktor.client.logging)
                     implementation(libs.ktor.client.cio)
                     implementation(libs.okhttp)
-                    compileOnly("org.bytedeco:ffmpeg:8.0.1-1.5.13")
                 }
             }
         getByName("androidMain") {

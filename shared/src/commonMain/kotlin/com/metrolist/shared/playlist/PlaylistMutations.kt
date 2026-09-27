@@ -8,7 +8,7 @@ import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.viewmodels.LibraryDeletionTracker
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex

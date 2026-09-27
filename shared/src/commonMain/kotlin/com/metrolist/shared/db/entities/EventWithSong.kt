@@ -17,4 +17,6 @@ data class EventWithSong(
         entityColumn = "id",
     )
     val song: Song,
+    @Relation(parentColumn = "id", entityColumn = "eventId")
+    val snapshot: HistorySnapshot? = null,
 )

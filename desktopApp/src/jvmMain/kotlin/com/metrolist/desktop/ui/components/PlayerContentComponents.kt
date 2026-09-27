@@ -49,11 +49,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.LyricsState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.more

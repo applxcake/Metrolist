@@ -1,5 +1,21 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.desktop.state.playback.AttestationRecoveryScope
+import com.metrolist.desktop.state.playback.DesktopAttestationRecoveryTracker
+import com.metrolist.desktop.state.playback.canUseDesktopVideoResource
+import com.metrolist.desktop.state.playback.counterpartPlaybackPosition
+import com.metrolist.desktop.state.playback.directPlaybackQueue
+import com.metrolist.desktop.state.playback.directPlaybackRecoveryHints
+import com.metrolist.desktop.state.playback.hasFreshVideoResource
+import com.metrolist.desktop.state.playback.isCurrentDesktopVideoLoad
+import com.metrolist.desktop.state.playback.originalAudioResource
+import com.metrolist.desktop.state.playback.shouldCommitVideoCounterpartResolution
+import com.metrolist.desktop.state.playback.shouldDisableSabrForRecovery
+import com.metrolist.desktop.state.playback.shouldRecoverStalledVideo
+import com.metrolist.desktop.state.playback.shouldRefreshVideoForManualRequest
+import com.metrolist.desktop.state.playback.shouldRequestDesktopVideo
+import com.metrolist.desktop.state.playback.shouldResolveOriginalAudio
+import com.metrolist.desktop.state.playback.shouldSwitchToCounterpartAudio
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
@@ -62,6 +78,39 @@ class DesktopVideoPlaybackPolicyTest {
         assertEquals(42_000L, counterpartPlaybackPosition(30_000L, map, switchToVideo = true))
         assertEquals(30_000L, counterpartPlaybackPosition(42_000L, map, switchToVideo = false))
         assertEquals(30_000L, counterpartPlaybackPosition(30_000L, null, switchToVideo = true))
+    }
+
+    @Test
+    fun cancelledOrReplacedVideoLoadCannotStartItsDecoder() {
+        fun canStart(
+            generation: Long = 5L,
+            instanceId: Long = 10L,
+            songId: String? = "song",
+            jobActive: Boolean = true,
+            viewerOpen: Boolean = true,
+        ) = isCurrentDesktopVideoLoad(5L, generation, 10L, instanceId, "song", songId, jobActive, viewerOpen)
+
+        assertTrue(canStart())
+        assertFalse(canStart(generation = 6L))
+        assertFalse(canStart(instanceId = 11L))
+        assertFalse(canStart(songId = "next"))
+        assertFalse(canStart(songId = null))
+        assertFalse(canStart(jobActive = false))
+        assertFalse(canStart(viewerOpen = false))
+    }
+
+    @Test
+    fun lateLyricsCounterpartCannotOverwriteANewPlayback() {
+        fun canCommit(
+            song: String?,
+            generation: Long,
+            instance: Long,
+        ) = shouldCommitVideoCounterpartResolution("old", song, 5L, generation, 10L, instance)
+
+        assertTrue(canCommit("old", 5L, 10L))
+        assertFalse(canCommit("next", 5L, 10L))
+        assertFalse(canCommit("old", 6L, 10L))
+        assertFalse(canCommit("old", 5L, 11L))
     }
 
     @Test

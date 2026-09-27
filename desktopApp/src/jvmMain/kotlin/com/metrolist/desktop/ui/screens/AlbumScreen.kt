@@ -46,10 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res

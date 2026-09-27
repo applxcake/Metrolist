@@ -12,14 +12,14 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.utils.AlbumStat
-import com.metrolist.desktop.utils.ArtistStat
-import com.metrolist.desktop.utils.HistoryRepository
-import com.metrolist.desktop.utils.HistoryStat
+import com.metrolist.desktop.history.AlbumStat
+import com.metrolist.desktop.history.ArtistStat
+import com.metrolist.desktop.history.HistoryRepository
+import com.metrolist.desktop.history.HistoryStat
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.model.AlbumItem
@@ -60,12 +60,12 @@ fun StatsScreen() {
         val songs = withContext(Dispatchers.IO) { HistoryRepository.getMostPlayed(500, sinceMs, untilMs) }
         val artists = withContext(Dispatchers.IO) { HistoryRepository.getArtistStats(500, sinceMs, untilMs) }
         val albums = withContext(Dispatchers.IO) { HistoryRepository.getAlbumStats(500, sinceMs, untilMs) }
-        val events = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistorySince(sinceMs, untilMs, 10_000) }
+        val totals = withContext(Dispatchers.IO) { HistoryRepository.getHistoryTotals(sinceMs, untilMs) }
         topSongs = songs
         topArtists = artists
         topAlbums = albums
-        totalScrobbles = events.size
-        totalTimeMs = events.sumOf { (it.duration ?: 0L) * 1000L }
+        totalScrobbles = totals.playCount
+        totalTimeMs = totals.playTimeMs
         dailyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerDay(sinceMs, untilMs) }
         hourlyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerHour(sinceMs, untilMs) }
         isLoading = false

@@ -1,4 +1,4 @@
-package com.metrolist.android.ui
+package com.metrolist.android.ui.screens
 
 import android.annotation.SuppressLint
 import android.content.Intent

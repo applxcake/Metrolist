@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.deleteHistoryEvents
 import com.metrolist.shared.db.entities.EventWithSong
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.updateHistorySong
 import com.metrolist.shared.db.visibleHistoryEvents
 import com.metrolist.shared.generated.resources.Res
@@ -25,7 +26,6 @@ import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.HistoryContent
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -157,5 +157,5 @@ private fun EventWithSong.toHistoryEntry() =
         thumbnailUrl = song.thumbnailUrl,
         playedAt = event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
         remoteFeedbackToken = event.remoteFeedbackToken,
-        playTimeMs = event.playTime,
+        playTimeMs = event.playTime.takeIf { event.playTimeKnown },
     )

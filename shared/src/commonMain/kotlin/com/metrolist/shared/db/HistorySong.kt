@@ -6,6 +6,7 @@ import com.metrolist.shared.db.entities.EventWithSong
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.knownPlayTimeMs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
@@ -13,6 +14,8 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private const val LEGACY_UNKNOWN_ARTIST_ID = "unknown"
 
@@ -29,14 +32,50 @@ internal fun Flow<List<EventWithSong>>.visibleHistoryEvents(): Flow<List<EventWi
     combine(this, BlockedContent.version) { events, _ ->
         val songIds = BlockedContent.songIds()
         val artistIds = BlockedContent.artistIds()
-        events.filterNot { row -> row.event.songId in songIds || row.song.artists.any { it.id in artistIds } }
+        val artistNames = BlockedContent.artists().map { it.name.trim() }.toSet()
+        events.map(EventWithSong::withHistoricalMetadata).filterNot { row ->
+            row.event.songId in songIds ||
+                row.song.artists.any { artist ->
+                    artist.id in artistIds || (row.snapshot != null && artistNames.any { it.equals(artist.name.trim(), ignoreCase = true) })
+                }
+        }
     }
+
+internal fun EventWithSong.withHistoricalMetadata(): EventWithSong {
+    val snapshot = snapshot ?: return this
+    val names =
+        snapshot.artistNamesJson?.let { Json.decodeFromString<List<String>>(it) }
+            ?: listOf(snapshot.artists).filter(String::isNotBlank)
+    val artists =
+        names.map { name ->
+            song.artists.firstOrNull { it.name == name }
+                ?: ArtistEntity(id = "history-artist:$name", name = name, isLocal = true)
+        }
+    return copy(
+        song =
+            song.copy(
+                song =
+                    song.song.copy(
+                        title = snapshot.title,
+                        customTitle = null,
+                        customArtist = null,
+                        albumId = snapshot.albumId,
+                        albumName = snapshot.album,
+                        duration = snapshot.duration?.toInt() ?: -1,
+                        thumbnailUrl = snapshot.thumbnailUrl,
+                    ),
+                artists = artists,
+                artistMaps = artists.mapIndexed { index, artist -> SongArtistMap(event.songId, artist.id, index) },
+                album = song.album?.takeIf { it.id == snapshot.albumId },
+            ),
+    )
+}
 
 internal fun historySongStats(events: List<EventWithSong>): List<Pair<Song, Int>> =
     events
         .groupBy { it.song.id }
         .values
-        .sortedByDescending { rows -> rows.sumOf { it.event.playTime } }
+        .sortedByDescending { rows -> rows.sumOf { it.event.knownPlayTimeMs } }
         .map { rows -> rows.first().song to rows.size }
 
 internal fun historyArtistStats(events: List<EventWithSong>): List<Pair<ArtistEntity, Int>> =
@@ -47,13 +86,15 @@ internal fun historyArtistStats(events: List<EventWithSong>): List<Pair<ArtistEn
                 .map { it to row.event }
         }.groupBy { it.first.id }
         .values
-        .sortedByDescending { rows -> rows.sumOf { it.second.playTime } }
+        .sortedByDescending { rows -> rows.sumOf { it.second.knownPlayTimeMs } }
         .map { rows -> rows.first().first to rows.size }
 
 internal fun historyAlbumStats(events: List<EventWithSong>): List<HistoryAlbumStat> =
     events
-        .groupBy { it.song.song.albumId ?: it.song.album?.id }
-        .mapNotNull { (id, rows) ->
+        .groupBy {
+            it.song.song.albumId ?: it.song.album?.id ?: it.song.song.albumName
+                ?.takeIf(String::isNotBlank)
+        }.mapNotNull { (id, rows) ->
             if (id == null) return@mapNotNull null
             val title =
                 rows.firstNotNullOfOrNull {
@@ -66,7 +107,7 @@ internal fun historyAlbumStats(events: List<EventWithSong>): List<HistoryAlbumSt
                 thumbnailUrl = rows.firstNotNullOfOrNull { it.song.album?.thumbnailUrl ?: it.song.song.thumbnailUrl },
                 artists = rows.flatMap { it.song.orderedArtists }.distinctBy { it.id },
                 playCount = rows.size,
-                playTime = rows.sumOf { it.event.playTime },
+                playTime = rows.sumOf { it.event.knownPlayTimeMs },
             )
         }.sortedByDescending { it.playTime }
 
@@ -135,6 +176,19 @@ internal fun obsoleteHistoryArtistMaps(
     return existingMaps.filter { map ->
         map.artistId == LEGACY_UNKNOWN_ARTIST_ID ||
             (map.artistId.startsWith(syntheticPrefix) && map.artistId !in replacementIds)
+    }
+}
+
+suspend fun MusicDatabase.updateHistoryEntry(
+    id: Long,
+    title: String,
+    artists: String,
+    album: String?,
+) {
+    if (dao().updateHistorySnapshot(id, title, artists, album, Json.encodeToString(listOf(artists.trim()).filter(String::isNotBlank))) ==
+        0
+    ) {
+        dao().historySongId(id)?.let { updateHistorySong(it, title, artists, album) }
     }
 }
 

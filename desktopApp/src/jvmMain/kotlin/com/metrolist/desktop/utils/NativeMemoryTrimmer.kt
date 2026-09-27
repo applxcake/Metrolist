@@ -2,8 +2,8 @@
 
 package com.metrolist.desktop.utils
 
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.NativeLong

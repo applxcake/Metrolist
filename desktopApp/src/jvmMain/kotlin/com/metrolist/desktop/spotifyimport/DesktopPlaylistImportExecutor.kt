@@ -1,6 +1,6 @@
 package com.metrolist.desktop.spotifyimport
 
-import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.playlistimport.ImportProgressState

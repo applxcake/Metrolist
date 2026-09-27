@@ -3,11 +3,12 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.parseThemeSeedColor

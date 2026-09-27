@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
@@ -61,6 +62,10 @@ class ArtistDetailsTest {
                   }
                 }]}}}}]}}
             }"""
+                val parsed = YouTubeArtistParser.parseArtist(repositoryJson.decodeFromString<BrowseResponse>(body), "UC50cent")
+                val parsedHeader = assertIs<ArtistItem>(parsed.sections["header"]?.single())
+                assertEquals(if (hasPortrait) "https://example.com/50-cent.jpg" else null, parsedHeader.thumbnail)
+                assertEquals("Eminem", assertIs<ArtistItem>(parsed.sections["Related artists"]?.single()).title)
                 var requests = 0
                 val client =
                     client { path ->

@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.playback.VideoColorRange
 import com.metrolist.shared.playback.VideoColorSpace
 import com.metrolist.shared.playback.VideoFrame

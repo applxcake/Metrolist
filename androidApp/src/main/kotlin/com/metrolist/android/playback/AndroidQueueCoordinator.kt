@@ -1,0 +1,884 @@
+package com.metrolist.android.playback
+
+import android.content.Context
+import androidx.media3.common.Player
+import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.models.PersistPlayerState
+import com.metrolist.android.models.PersistRadioQueueChip
+import com.metrolist.shared.api.PlaylistPage
+import com.metrolist.shared.api.shouldLoadPlaylistPage
+import com.metrolist.shared.deviceconnect.DcPlaybackAction
+import com.metrolist.shared.deviceconnect.DcPlaybackCommand
+import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.RadioQueuePage
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.model.selectRadioQueueChip
+import com.metrolist.shared.model.varyRadioRecommendations
+import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import timber.log.Timber
+import java.util.concurrent.atomic.AtomicInteger
+
+internal class AndroidQueueCoordinator(
+    private val context: Context,
+    private val player: AndroidPlaybackPlayer,
+    private val scope: CoroutineScope,
+    private val _repeatMode: MutableStateFlow<Int>,
+    private val _shuffleModeEnabled: MutableStateFlow<Boolean>,
+    private val onSave: () -> Unit,
+    private val onSessionReset: () -> Unit,
+) {
+    companion object {
+        private const val TAG = "MusicService"
+        private const val MAX_RADIO_CONTINUATION_PAGES = 10
+    }
+
+    lateinit var transitions: AndroidQueueTransitions
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+    private val _isQueueLoading = MutableStateFlow(false)
+    val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
+    private val queueLoadingOperations = AtomicInteger()
+    private val _isPlaybackLoading = MutableStateFlow(false)
+    val isPlaybackLoading: StateFlow<Boolean> = _isPlaybackLoading.asStateFlow()
+    private val playbackLoadingOperations = AtomicInteger()
+
+    private val queueTitleState = MutableStateFlow<String?>(null)
+    val queueTitle: StateFlow<String?> = queueTitleState.asStateFlow()
+
+    private val queueChipsState = MutableStateFlow<List<RadioQueueChip>>(emptyList())
+    val queueChips: StateFlow<List<RadioQueueChip>> = queueChipsState.asStateFlow()
+
+    var recommendationSeedSongId: String? = null
+        private set
+    private var radioQueueContinuation: String? = null
+    private var radioQueuePlaylistId: String? = null
+    private var radioQueueParams: String? = null
+    private var isRadioQueue = false
+    private val queuedSongIds = linkedSetOf<String>()
+    private val queueSessionLock = Any()
+    var isFiniteQueue = false
+        private set
+    private var recommendationRequestGeneration = 0L
+    var recommendationBootstrapJob: Job? = null
+        private set
+    private var autoLoadMoreJob: Job? = null
+    var playlistPage: PlaylistPage? = null
+        private set
+    private var playlistPageJob: Job? = null
+    private var lastAutoLoadedSongId: String? = null
+
+    @Volatile
+    var queueSessionId = 0L
+        private set
+    private var pendingRestorePositionMs: Long? = null
+    private var restoredSongId: String? = null
+
+    fun buildPersistPlayerState(): PersistPlayerState? {
+        if (!Settings.shared.persistentQueue) return null
+        val queue = player.queueSnapshot()
+        if (queue.displayedItems.isEmpty()) return null
+        val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
+        val persistedQueue = queue.copy(currentIndex = currentIndex)
+
+        return PersistPlayerState(
+            playWhenReady = player.isPlaying.value,
+            currentMediaItemIndex = currentIndex,
+            currentPosition = player.currentPosition.value,
+            queueSongs = persistedQueue.displayedItems,
+            queueSnapshot = persistedQueue,
+            playbackState = if (player.isPlaying.value) 3 else 1,
+            repeatMode = repeatMode.value,
+            shuffleModeEnabled = persistedQueue.isShuffled,
+            volume = 1.0f,
+            queueTitle = queueTitleState.value,
+            radioQueueSeedSongId = recommendationSeedSongId,
+            radioQueueFinite = isFiniteQueue,
+            radioQueue = isRadioQueue,
+            queueSessionId = queueSessionId.takeIf { isRadioQueue },
+            radioQueueChips =
+                queueChipsState.value.map { chip ->
+                    PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
+                },
+            radioQueueSelectedChipId =
+                queueChipsState.value
+                    .firstOrNull { it.isSelected }
+                    ?.id,
+            radioQueueContinuation = radioQueueContinuation,
+            radioQueuePlaylistId = radioQueuePlaylistId,
+            radioQueueParams = radioQueueParams,
+        )
+    }
+
+    fun restorePersistedQueue(
+        state: PersistPlayerState,
+        restoredQueue: MusicQueueSnapshot,
+        expectedQueueSessionId: Long,
+        restoreModes: Boolean,
+    ): Boolean =
+        synchronized(queueSessionLock) {
+            if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized false
+            val restoredSongs = restoredQueue.displayedItems
+            val restoredSeed =
+                restoredQueue.originalItems.firstOrNull { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+                    ?: restoredSongs.getOrNull(restoredQueue.currentIndex)
+            val restoredMix = restoredQueue.originalItems.any { it.queueSourceTitle.isAutoMixQueueSource() }
+            resetQueueSession(
+                seedSongId = state.radioQueueSeedSongId ?: restoredSeed?.id,
+                queueTitle =
+                    state.queueTitle
+                        ?: restoredSeed?.title?.takeIf { restoredMix }?.let { context.getString(R.string.song_mix_title, it) },
+                finite = state.radioQueueFinite ?: !restoredMix,
+                sessionId = state.queueSessionId,
+            )
+            val restoredPosition = state.currentPosition
+            pendingRestorePositionMs = restoredPosition.takeIf { it > 0L }
+            restoredSongId = restoredSongs.getOrNull(restoredQueue.currentIndex)?.id
+            isRadioQueue = state.radioQueue || restoredMix
+            radioQueueContinuation = state.radioQueueContinuation
+            radioQueuePlaylistId = state.radioQueuePlaylistId
+            radioQueueParams = state.radioQueueParams
+            queueChipsState.value =
+                state.radioQueueChips.map { chip ->
+                    RadioQueueChip(
+                        chip.id,
+                        chip.title,
+                        chip.playlistId,
+                        chip.params,
+                        state.radioQueueSelectedChipId?.let { it == chip.id } ?: chip.isSelected,
+                    )
+                }
+            queuedSongIds.addAll(restoredSongs.map(SongItem::id))
+            Settings.shared.androidMiniPlayerVisible = true
+            player.setQueue(
+                songs = restoredSongs,
+                startIndex = restoredQueue.currentIndex,
+                startPlaying = false,
+            )
+            player.restoreQueue(restoredQueue)
+            _shuffleModeEnabled.value = player.isShuffleEnabled
+            _repeatMode.value = if (restoreModes) state.repeatMode else Player.REPEAT_MODE_OFF
+            player.seekTo(restoredPosition)
+            true
+        }
+
+    fun takeRestorePosition(
+        song: SongItem,
+        requestedPositionMs: Long,
+    ): Long {
+        val position = (pendingRestorePositionMs?.takeIf { song.id == restoredSongId } ?: requestedPositionMs).coerceAtLeast(0L)
+        pendingRestorePositionMs = null
+        restoredSongId = null
+        return position
+    }
+
+    fun setTitle(title: String?) {
+        queueTitleState.value = title
+    }
+
+    fun resetQueueSession(
+        seedSongId: String? = null,
+        queueTitle: String? = null,
+        finite: Boolean = false,
+        sessionId: Long? = null,
+    ) {
+        if (sessionId == null) {
+            pendingRestorePositionMs = null
+            restoredSongId = null
+            Settings.shared.pendingContinuePlayback = false
+        }
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob = null
+        playlistPageJob?.cancel()
+        playlistPageJob = null
+        playlistPage = null
+        autoLoadMoreJob?.cancel()
+        autoLoadMoreJob = null
+        lastAutoLoadedSongId = null
+        transitions.cancelAndroidCrossfade()
+        transitions.cancelNextTrackPreload()
+        transitions.cancelSongCache()
+        queueSessionId = sessionId ?: (queueSessionId + 1)
+        recommendationRequestGeneration++
+        recommendationSeedSongId = seedSongId
+        queueTitleState.value = queueTitle
+        queueChipsState.value = emptyList()
+        isFiniteQueue = finite
+        isRadioQueue = false
+        radioQueueContinuation = null
+        radioQueuePlaylistId = null
+        radioQueueParams = null
+        queuedSongIds.clear()
+        seedSongId?.let { queuedSongIds.add(it) }
+        onSessionReset()
+    }
+
+    fun synchronizeMediaSessionQueue(replacesQueue: Boolean) {
+        val songs = player.songQueue.value
+        synchronized(queueSessionLock) {
+            if (replacesQueue || songs.isEmpty()) {
+                resetQueueSession(
+                    seedSongId = songs.getOrNull(player.currentMediaItemIndex.value)?.id,
+                    finite = true,
+                )
+            }
+            queuedSongIds.clear()
+            queuedSongIds.addAll(songs.map(SongItem::id))
+        }
+        if (songs.isNotEmpty()) Settings.shared.androidMiniPlayerVisible = true
+        onSave()
+    }
+
+    fun replaceQueueSession(
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        finite: Boolean,
+        replacement: () -> Unit,
+    ) {
+        val seed = songs.getOrNull(startIndex) ?: return
+        Settings.shared.androidMiniPlayerVisible = true
+        synchronized(queueSessionLock) {
+            resetQueueSession(seed.id, queueTitle, finite)
+            queuedSongIds.addAll(songs.map(SongItem::id))
+            replacement()
+        }
+        onSave()
+    }
+
+    fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+        finite: Boolean? = null,
+        fromRemote: Boolean = false,
+        shuffleModeEnabled: Boolean? = null,
+        playlistPage: PlaylistPage? = null,
+    ) {
+        val (playableSongs, adjustedStartIndex) =
+            filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
+        val shuffleEnabled =
+            newQueueShuffleEnabled(
+                requestedShuffle = shuffleModeEnabled,
+                currentShuffle = player.isShuffleEnabled,
+                persistentShuffle = Settings.shared.persistentShuffleAcrossQueues,
+            )
+        if (!fromRemote &&
+            AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(
+                    DcPlaybackAction.REPLACE_QUEUE,
+                    songs = playableSongs,
+                    index = adjustedStartIndex,
+                    title = queueTitle,
+                    finite = finite ?: true,
+                    enabled = shuffleEnabled,
+                ),
+            )
+        ) {
+            return
+        }
+        replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true) {
+            this.playlistPage = playlistPage
+            player.setQueue(
+                songs = playableSongs,
+                startIndex = adjustedStartIndex,
+                startPlaying = true,
+            )
+            if (shuffleEnabled) player.toggleShuffle()
+            _shuffleModeEnabled.value = player.isShuffleEnabled
+        }
+    }
+
+    fun extendPlaylistBeforeSkip(): Boolean {
+        if (playlistPage?.hasMore != true || player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return false
+        val sessionId = queueSessionId
+        schedulePlaylistPage()
+        scope.launch {
+            playlistPageJob?.join()
+            if (sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) player.skipToNext()
+        }
+        return true
+    }
+
+    fun schedulePlaylistPage() {
+        if (playlistPageJob?.isActive == true || playlistPage?.hasMore != true) return
+        val sessionId = queueSessionId
+        playlistPageJob =
+            scope.launch {
+                try {
+                    do {
+                        val previous = playlistPage ?: break
+                        val next =
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continuePlaylistPage(previous, applyContentFilters = false)
+                            }
+                        if (sessionId != queueSessionId || AndroidListenTogetherManager.isGuestPlaybackLocked ||
+                            AndroidDeviceConnect.manager.playbackSync.isFollowing
+                        ) {
+                            return@launch
+                        }
+                        playlistPage = next
+                        val additions = BlockedContent.filterSongs(next.songs.drop(previous.songs.size))
+                        player.insertQueueItems(
+                            player.songQueue.value.size,
+                            if (player.isShuffleEnabled) additions.shuffled() else additions,
+                        )
+                        queuedSongIds.addAll(additions.map(SongItem::id))
+                        onSave()
+                    } while (playlistPage?.hasMore == true &&
+                        shouldLoadPlaylistPage(player.currentMediaItemIndex.value, player.songQueue.value.size)
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w("Playlist page failed type=%s", e::class.simpleName)
+                }
+            }
+    }
+
+    fun playMix(seed: SongItem) {
+        val title = context.getString(R.string.song_mix_title, seed.title)
+        if (AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(seed), index = 0, title = title, finite = false),
+            )
+        ) {
+            return
+        }
+        playQueue(
+            songs = listOf(seed),
+            queueTitle = context.getString(R.string.song_mix_title, seed.title),
+            finite = false,
+        )
+        isRadioQueue = true
+        radioQueuePlaylistId = "RDAMVM${seed.id}"
+        radioQueueParams = null
+        onSave()
+    }
+
+    fun updatePendingRestorePosition(position: Long) {
+        if (restoredSongId != null) {
+            pendingRestorePositionMs = position.coerceAtLeast(0L)
+        }
+    }
+
+    fun bootstrapRecommendations(seedSongId: String) {
+        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val sessionId = queueSessionId
+        val requestGeneration = ++recommendationRequestGeneration
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob =
+            scope.launch {
+                try {
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+                            }
+                        }
+                    val applied =
+                        applyMixPage(
+                            page = page,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                            generatedQueueSourceTitle = QUEUE_SOURCE_AUTO_MIX,
+                            playlistId = "RDAMVM$seedSongId",
+                            params = null,
+                        )
+                    val continuation = page.continuation
+                    if (applied && continuation != null) {
+                        val suggestions =
+                            withQueueLoading {
+                                withContext(Dispatchers.IO) {
+                                    GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                }
+                            }
+                        applyMixPage(
+                            page = suggestions,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e("Failed to load Mix recommendations type=%s", e::class.simpleName)
+                }
+            }
+    }
+
+    fun selectQueueChip(chipId: String) {
+        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val chip = queueChipsState.value.firstOrNull { it.id == chipId } ?: return
+        if (chip.isSelected) return
+        val currentSong = player.currentSong.value ?: return
+        val sessionId = queueSessionId
+        val requestGeneration = ++recommendationRequestGeneration
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob =
+            scope.launch {
+                try {
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(
+                                    videoId = recommendationSeedSongId ?: currentSong.id,
+                                    playlistId = chip.playlistId,
+                                    params = chip.params,
+                                )
+                            }
+                        }
+                    applyMixPage(
+                        page = page,
+                        expectedSessionId = sessionId,
+                        expectedRequestGeneration = requestGeneration,
+                        replaceGeneratedSongs = true,
+                        generatedQueueSourceTitle = QUEUE_SOURCE_AUTO_MIX,
+                        selectedChipId = chip.id,
+                        playlistId = chip.playlistId,
+                        params = chip.params,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e("Failed to switch Mix recommendations type=%s", e::class.simpleName)
+                }
+            }
+    }
+
+    private fun applyMixPage(
+        page: RadioQueuePage,
+        expectedSessionId: Long,
+        expectedRequestGeneration: Long,
+        replaceGeneratedSongs: Boolean,
+        generatedQueueSourceTitle: String = QUEUE_SOURCE_RECOMMENDED,
+        selectedChipId: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+        limit: Int? = null,
+    ): Boolean {
+        if (
+            AndroidDeviceConnect.manager.playbackSync.isFollowing ||
+            AndroidListenTogetherManager.isGuestPlaybackLocked ||
+            !isCurrentRecommendationRequest(
+                expectedSessionId,
+                expectedRequestGeneration,
+                queueSessionId,
+                recommendationRequestGeneration,
+            ) || (isFiniteQueue && !Settings.shared.autoLoadMore)
+        ) {
+            return false
+        }
+
+        val currentIndex = player.currentMediaItemIndex.value
+        val currentQueue = player.songQueue.value
+        val generatedIndices =
+            if (replaceGeneratedSongs) {
+                currentQueue.indices.filter { index ->
+                    index != currentIndex && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                }
+            } else {
+                emptyList()
+            }
+        val generatedIndexSet = generatedIndices.toSet()
+        val retainedIds =
+            currentQueue
+                .filterIndexed { index, _ -> index !in generatedIndexSet }
+                .mapTo(linkedSetOf(), SongItem::id)
+        val rawAdditions =
+            buildRadioQueueRecommendations(
+                songs = varyRadioRecommendations(page.songs),
+                queuedSongIds = retainedIds,
+                generatedQueueSourceTitle = generatedQueueSourceTitle,
+                isBlocked = { song -> isSongBlocked(song.id) },
+            )
+        val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
+
+        val chips = page.chips.ifEmpty { queueChipsState.value }
+        queueChipsState.value = selectedChipId?.let(chips::selectRadioQueueChip) ?: chips
+        radioQueueContinuation = page.continuation
+        radioQueuePlaylistId = playlistId ?: radioQueuePlaylistId
+        radioQueueParams = if (playlistId != null) params else radioQueueParams
+        if (additions.isEmpty()) {
+            onSave()
+            return false
+        }
+
+        transitions.cancelNextTrackPreload()
+        generatedIndices.asReversed().forEach(player::removeQueueItem)
+        additions.forEach { song -> player.addToQueue(song) }
+        queuedSongIds.clear()
+        queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+        isFiniteQueue = false
+        onSave()
+
+        return additions.isNotEmpty()
+    }
+
+    fun observeAutoLoadMore() {
+        scope.launch {
+            combine(
+                player.currentMediaItemIndex,
+                player.songQueue,
+                repeatMode,
+            ) { currentIndex, queue, repeatMode ->
+                AutoLoadMoreTrigger(
+                    sessionId = queueSessionId,
+                    currentIndex = currentIndex,
+                    queueSize = queue.size,
+                    currentSongId = queue.getOrNull(currentIndex)?.id,
+                    shouldLoadMore =
+                        shouldAutoLoadMore(
+                            currentIndex = currentIndex,
+                            queue = queue,
+                            autoLoadMore = Settings.shared.autoLoadMore,
+                            repeatMode = repeatMode,
+                            disableLoadMoreWhenRepeatAll = Settings.shared.disableLoadMoreWhenRepeatAll,
+                        ),
+                )
+            }.distinctUntilChanged()
+                .collectLatest { trigger ->
+                    if (playlistPage?.hasMore == true) {
+                        if (shouldLoadPlaylistPage(trigger.currentIndex, trigger.queueSize)) schedulePlaylistPage()
+                    } else if (trigger.shouldLoadMore && trigger.currentSongId != null) {
+                        scheduleAutoLoadMore(trigger)
+                    }
+                }
+        }
+    }
+
+    fun scheduleAutoLoadMore(trigger: AutoLoadMoreTrigger) {
+        if (!trigger.shouldLoadMore) return
+        val currentSongId = trigger.currentSongId ?: return
+        if (lastAutoLoadedSongId == currentSongId) return
+        if (autoLoadMoreJob?.isActive == true) return
+        val sessionId = trigger.sessionId
+        if (sessionId != queueSessionId) return
+
+        autoLoadMoreJob =
+            scope.launch {
+                try {
+                    lastAutoLoadedSongId = currentSongId
+                    performAutoLoadMore(sessionId, currentSongId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "Failed to auto-load recommendations")
+                }
+            }
+    }
+
+    private suspend fun performAutoLoadMore(
+        sessionId: Long,
+        seedSongId: String?,
+    ): Boolean {
+        recommendationBootstrapJob?.join()
+        if (sessionId != queueSessionId) return false
+        if (!Settings.shared.autoLoadMore) return false
+
+        val currentQueue = player.songQueue.value
+        val currentIndex = player.currentMediaItemIndex.value
+        if (currentIndex !in currentQueue.indices) return false
+
+        // Check for existing suggested tracks in the queue after currentIndex
+        val suggestedIndices =
+            currentQueue.indices.filter { index ->
+                index > currentIndex && currentQueue[index].queueSourceTitle.isRecommendedQueueSource()
+            }
+
+        if (suggestedIndices.isNotEmpty()) {
+            val indicesToPromote = suggestedIndices.take(QUEUE_AUTO_LOAD_LIMIT)
+            val updates =
+                indicesToPromote.associateWith { index ->
+                    currentQueue[index].copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+                }
+            player.updateQueueItems(updates)
+            queuedSongIds.addAll(updates.values.map(SongItem::id))
+            isFiniteQueue = false
+            onSave()
+
+            // If remaining suggestions are low, fetch more in background
+            val remainingSuggested = suggestedIndices.size - indicesToPromote.size
+            if (remainingSuggested < 10) {
+                fetchMoreSuggestions(sessionId, seedSongId ?: player.currentSong.value?.id)
+            }
+            return true
+        }
+
+        // If no suggested tracks were present, fetch from InnerTube
+        val seedId = seedSongId ?: player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
+        return fetchInitialOrMoreRecommendations(sessionId, seedId, promoteFirst = true)
+    }
+
+    private fun fetchMoreSuggestions(
+        sessionId: Long,
+        seedSongId: String?,
+    ) {
+        val continuation = radioQueueContinuation
+        val seedId = seedSongId ?: recommendationSeedSongId ?: return
+        scope.launch {
+            try {
+                val requestGeneration = ++recommendationRequestGeneration
+                val page =
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            if (continuation != null) {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                            } else {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                            }
+                        }
+                    }
+                applyMixPage(
+                    page = page,
+                    expectedSessionId = sessionId,
+                    expectedRequestGeneration = requestGeneration,
+                    replaceGeneratedSongs = false,
+                    playlistId = radioQueuePlaylistId ?: "RDAMVM$seedId",
+                    params = radioQueueParams,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w("Failed to fetch more suggestions type=%s", e::class.simpleName)
+            }
+        }
+    }
+
+    private suspend fun fetchInitialOrMoreRecommendations(
+        sessionId: Long,
+        seedSongId: String,
+        promoteFirst: Boolean,
+    ): Boolean {
+        val continuation = radioQueueContinuation
+
+        var page: RadioQueuePage? = null
+        if (continuation != null) {
+            val seenContinuations = mutableSetOf<String>()
+            var currentContinuation: String = continuation
+            while (
+                seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
+                seenContinuations.add(currentContinuation) &&
+                sessionId == queueSessionId
+            ) {
+                val token = currentContinuation
+                val fetched =
+                    try {
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(token)
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                if (fetched != null && fetched.songs.isNotEmpty()) {
+                    page = fetched
+                    break
+                }
+                currentContinuation = fetched?.continuation ?: break
+            }
+        }
+
+        if (page == null && sessionId == queueSessionId) {
+            page =
+                try {
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+        }
+
+        if (page == null || sessionId != queueSessionId) return false
+
+        val currentQueue = player.songQueue.value
+        val retainedIds = currentQueue.mapTo(linkedSetOf(), SongItem::id)
+        val rawAdditions =
+            buildRadioQueueRecommendations(
+                songs = varyRadioRecommendations(page.songs),
+                queuedSongIds = retainedIds,
+                generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
+                isBlocked = { song -> isSongBlocked(song.id) },
+            )
+
+        if (rawAdditions.isEmpty()) return false
+
+        radioQueueContinuation = page.continuation
+        radioQueuePlaylistId = radioQueuePlaylistId ?: "RDAMVM$seedSongId"
+
+        val (toQueue, toSuggest) =
+            if (promoteFirst) {
+                rawAdditions.take(QUEUE_AUTO_LOAD_LIMIT).map { it.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY) } to
+                    rawAdditions.drop(QUEUE_AUTO_LOAD_LIMIT)
+            } else {
+                emptyList<SongItem>() to rawAdditions
+            }
+
+        transitions.cancelNextTrackPreload()
+        toQueue.forEach { player.addToQueue(it) }
+        toSuggest.forEach { player.addToQueue(it) }
+        queuedSongIds.clear()
+        queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+        isFiniteQueue = false
+        onSave()
+
+        return true
+    }
+
+    suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
+        if (transitions.consumeCrossfadeCompletion(completedPlaybackInstanceId) || transitions.isCrossfading) return
+        if (AndroidDeviceConnect.manager.playbackSync.isActive) {
+            AndroidDeviceConnect.manager.playbackSync.playbackEnded()
+            return
+        }
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        repeatedQueueIndex(
+            repeatMode = repeatMode.value,
+            currentIndex = player.currentMediaItemIndex.value,
+            lastIndex = player.songQueue.value.lastIndex,
+            hasMore = playlistPage?.hasMore == true,
+        )?.let { index ->
+            transitions.cancelNextTrackPreload()
+            player.skipToQueueItem(index)
+            return
+        }
+        if (completedPlaybackInstanceId != null && transitions.consumePreloadedNext(completedPlaybackInstanceId)) return
+
+        if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+            player.skipToNext()
+            return
+        }
+
+        if (playlistPage?.hasMore == true) {
+            val sessionId = queueSessionId
+            schedulePlaylistPage()
+            playlistPageJob?.join()
+            if (sessionId != queueSessionId) return
+            if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                player.skipToNext()
+                return
+            }
+        }
+
+        if (isFiniteQueue && !Settings.shared.autoLoadMore) {
+            player.skipToNext()
+            return
+        }
+
+        autoLoadMoreJob?.join()
+        if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+            player.skipToNext()
+            return
+        }
+
+        if (Settings.shared.autoLoadMore) {
+            val sessionId = queueSessionId
+            val loaded = performAutoLoadMore(sessionId, player.currentSong.value?.id)
+            if (loaded && sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                player.skipToNext()
+                return
+            }
+        }
+
+        player.skipToNext()
+    }
+
+    suspend fun extendRadioQueue(shouldCommit: () -> Boolean): Boolean {
+        val sessionId = queueSessionId
+        if (playlistPage?.hasMore == true && shouldCommit()) {
+            schedulePlaylistPage()
+            playlistPageJob?.join()
+            return shouldCommit() && sessionId == queueSessionId &&
+                player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
+        }
+
+        fun isCurrent(): Boolean =
+            shouldCommit() && sessionId == queueSessionId && !isFiniteQueue &&
+                !AndroidDeviceConnect.manager.playbackSync.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
+        recommendationBootstrapJob?.join()
+        if (!isCurrent()) return false
+        if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return true
+        if (!Settings.shared.autoLoadMore) return false
+        val requestGeneration = ++recommendationRequestGeneration
+        val seenContinuations = mutableSetOf<String>()
+        var continuation = radioQueueContinuation
+        while (isCurrent() && seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES) {
+            val nextContinuation = continuation
+            if (nextContinuation != null && !seenContinuations.add(nextContinuation)) break
+            val seedId = recommendationSeedSongId ?: player.currentSong.value?.id ?: return false
+            val page =
+                withQueueLoading {
+                    withContext(Dispatchers.IO) {
+                        if (nextContinuation == null) {
+                            GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                        } else {
+                            GlobalYouTubeRepository.instance.continueRadioQueue(nextContinuation)
+                        }
+                    }
+                }
+            if (!isCurrent()) return false
+            val appended =
+                applyMixPage(
+                    page = page,
+                    expectedSessionId = sessionId,
+                    expectedRequestGeneration = requestGeneration,
+                    replaceGeneratedSongs = false,
+                    playlistId = radioQueuePlaylistId ?: "RDAMVM$seedId",
+                    params = radioQueueParams,
+                )
+            if (appended) return player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
+            continuation = page.continuation ?: break
+        }
+        return false
+    }
+
+    private fun isSongBlocked(id: String): Boolean = BlockedContent.isSongBlocked(id)
+
+    suspend fun <T> withQueueLoading(
+        isPlaybackLoading: Boolean = false,
+        block: suspend () -> T,
+    ): T {
+        queueLoadingOperations.incrementAndGet()
+        _isQueueLoading.value = true
+        if (isPlaybackLoading) {
+            playbackLoadingOperations.incrementAndGet()
+            _isPlaybackLoading.value = true
+        }
+        return try {
+            block()
+        } finally {
+            if (queueLoadingOperations.decrementAndGet() == 0) _isQueueLoading.value = false
+            if (isPlaybackLoading && playbackLoadingOperations.decrementAndGet() == 0) {
+                _isPlaybackLoading.value = false
+            }
+        }
+    }
+}

@@ -1,11 +1,13 @@
 package com.metrolist.shared.discord
 
 import com.metrolist.shared.utils.Logger
-import io.ktor.client.*
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -112,7 +114,7 @@ object DiscordExternalAssets {
     @Serializable
     private data class ExternalAssetResponse(
         val url: String? = null,
-        @kotlinx.serialization.SerialName("external_asset_path")
+        @SerialName("external_asset_path")
         val externalAssetPath: String? = null,
     )
 }

@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -16,7 +17,6 @@ import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toEntity
 import com.metrolist.shared.state.SongDisplayMetadata
 import com.metrolist.shared.state.withCustomMetadata
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime

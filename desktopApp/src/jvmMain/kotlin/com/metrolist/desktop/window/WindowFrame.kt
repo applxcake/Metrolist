@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil

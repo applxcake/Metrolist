@@ -3,11 +3,15 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.content
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.DesktopNavigation
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.ui.navigation.Screen

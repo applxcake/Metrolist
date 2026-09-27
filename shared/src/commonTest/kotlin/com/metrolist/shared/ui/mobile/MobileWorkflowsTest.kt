@@ -1,0 +1,108 @@
+package com.metrolist.shared.ui.mobile
+
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.discord.DiscordAuthResult
+import com.metrolist.shared.discord.DiscordAuthSession
+import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MobileWorkflowsTest {
+    @Test
+    fun discordRejectsWrongStateAndStaleExchange() =
+        runTest {
+            val pending = CompletableDeferred<DiscordAuthResult>()
+            val connected = mutableListOf<String>()
+            val errors = mutableListOf<String>()
+            val login =
+                MobileAccountWorkflow(
+                    exchange = { _, _ -> pending.await() },
+                    connect = { connected += it.accessToken },
+                    error = { errors += it },
+                )
+            val first = DiscordAuthSession("", "metrolist://discord", "verifier", "first")
+            val second = first.copy(state = "second")
+            login.startDiscordLogin(first)
+            assertTrue(login.handleDiscordCallback("metrolist://discord?code=secret&state=wrong"))
+            assertEquals(listOf("discord_error_token_exchange_failed"), errors)
+            assertEquals(first, login.pendingSession)
+            login.startDiscordLogin(first)
+            val callback = backgroundScope.launch { login.handleDiscordCallback("metrolist://discord?code=secret&state=first") }
+            runCurrent()
+            login.startDiscordLogin(second)
+            assertTrue(login.handleDiscordCallback("metrolist://discord?code=old&state=first"))
+            assertEquals(second, login.pendingSession)
+            pending.complete(DiscordAuthResult("token", "refresh", 1L, ""))
+            callback.join()
+            assertTrue(connected.isEmpty())
+            assertTrue(login.loginInProgress)
+            login.expire(first)
+            assertTrue(login.loginInProgress)
+            login.expire(second)
+            assertFalse(login.loginInProgress)
+            assertEquals("discord_error_timeout", errors.last())
+        }
+
+    @Test
+    fun cancelledVideoLookupCannotOpenPlayerOrShowFailure() =
+        runTest {
+            val result = CompletableDeferred<Boolean>()
+            var opened = false
+            val lookup = MobileVideoLookup(backgroundScope, { withContext(NonCancellable) { result.await() } }, { opened = true })
+            lookup.play("video")
+            runCurrent()
+            lookup.cancel()
+            result.complete(true)
+            runCurrent()
+            assertFalse(opened)
+            assertNull(lookup.failedVideoId)
+        }
+
+    @Test
+    fun playlistDuplicateFailureAndRetryStayWithSelectedSong() =
+        runTest {
+            val playlist = PlaylistEntity(id = "LPtest", name = "Mine")
+            val song = SongItem("song", "Song", null, emptyList(), null)
+            val attempts = mutableListOf<Boolean>()
+            val workflow =
+                MobilePlaylistWorkflow(
+                    backgroundScope,
+                    create = { Result.success(playlist) },
+                    add = { _, _, allowDuplicate ->
+                        attempts += allowDuplicate
+                        if (!allowDuplicate) {
+                            Result.failure(
+                                PlaylistSongAlreadyPresentException(),
+                            )
+                        } else {
+                            Result.failure(IllegalStateException())
+                        }
+                    },
+                )
+            workflow.select(song)
+            workflow.addTo(playlist)
+            assertTrue(workflow.busy)
+            workflow.dismissSong()
+            assertEquals(song, workflow.song)
+            runCurrent()
+            assertEquals(playlist, workflow.duplicate)
+            workflow.addTo(playlist, allowDuplicate = true)
+            runCurrent()
+            assertNull(workflow.duplicate)
+            assertTrue(workflow.failed)
+            assertEquals(song, workflow.song)
+            assertEquals(listOf(false, true), attempts)
+        }
+}

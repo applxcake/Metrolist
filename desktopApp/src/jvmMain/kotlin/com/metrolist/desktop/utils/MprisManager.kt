@@ -8,8 +8,8 @@
 package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem

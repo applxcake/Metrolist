@@ -7,11 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.BrowseState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.content.PodcastState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem

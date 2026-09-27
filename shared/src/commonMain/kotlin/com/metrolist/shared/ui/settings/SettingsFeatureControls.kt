@@ -1,0 +1,501 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+@file:OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
+@file:Suppress("FunctionName", "ktlint:standard:no-wildcard-imports")
+
+package com.metrolist.shared.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
+import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import kotlin.math.roundToInt
+
+@Composable
+internal fun CanvasContentOrderSetting() {
+    val settings = Settings.shared
+    val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        contentOrder.forEachIndexed { index, source ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(canvasContentSourceLabel(source), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index > 0,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
+                }
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index < contentOrder.lastIndex,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
+                }
+            }
+            if (index < contentOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun canvasContentSourceLabel(source: CanvasContentSource): String =
+    when (source) {
+        CanvasContentSource.SPOTIFY_CANVAS -> stringResource(Res.string.canvas_source_spotify)
+        CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> stringResource(Res.string.canvas_source_youtube_music_video)
+        CanvasContentSource.APPLE_MUSIC -> stringResource(Res.string.canvas_source_apple_music)
+    }
+
+@Composable
+internal fun LyricsProviderOrderSetting() {
+    val settings = Settings.shared
+    val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
+    val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        providerOrder.forEachIndexed { index, provider ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(lyricsProviderLabel(provider), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        lyricsProviderDescription(provider),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val updated = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
+                    },
+                    enabled = index > 0,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
+                }
+                IconButton(
+                    onClick = {
+                        val updated = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
+                    },
+                    enabled = index < providerOrder.lastIndex,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
+                }
+                ExpressiveSwitch(
+                    checked = provider in enabledProviders,
+                    onCheckedChange = { enabled ->
+                        val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
+                        settings.lyricsEnabledProviders =
+                            if (updated.isEmpty()) {
+                                "NONE"
+                            } else {
+                                providerOrder.filter { it in updated }.joinToString(",") { it.name }
+                            }
+                    },
+                )
+            }
+            if (index < providerOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun lyricsProviderLabel(provider: LyricsProvider): String =
+    when (provider) {
+        LyricsProvider.LYPRIO -> stringResource(Res.string.brand_lyprio)
+        LyricsProvider.BETTERLYRICS -> stringResource(Res.string.brand_better_lyrics)
+        LyricsProvider.UNISON -> stringResource(Res.string.brand_unison)
+        LyricsProvider.LRCLIB -> stringResource(Res.string.brand_lrclib)
+        LyricsProvider.KUGOU -> stringResource(Res.string.brand_kugou)
+        LyricsProvider.PAXSENIX -> stringResource(Res.string.brand_paxsenix)
+        LyricsProvider.LYRICSPLUS -> stringResource(Res.string.brand_lyrics_plus)
+        LyricsProvider.ZEMER -> stringResource(Res.string.brand_zemer)
+        else -> provider.name
+    }
+
+@Composable
+private fun lyricsProviderDescription(provider: LyricsProvider): String =
+    stringResource(
+        when (provider) {
+            LyricsProvider.LYPRIO -> Res.string.lyrics_provider_lyrics_plus_description
+            LyricsProvider.BETTERLYRICS -> Res.string.lyrics_provider_better_lyrics_description
+            LyricsProvider.UNISON -> Res.string.lyrics_provider_unison_description
+            LyricsProvider.LRCLIB -> Res.string.lyrics_provider_lrclib_description
+            LyricsProvider.KUGOU -> Res.string.lyrics_provider_kugou_description
+            LyricsProvider.PAXSENIX -> Res.string.lyrics_provider_paxsenix_description
+            LyricsProvider.LYRICSPLUS -> Res.string.lyrics_provider_lyrics_plus_description
+            LyricsProvider.ZEMER -> Res.string.lyrics_provider_zemer_description
+            else -> Res.string.lyrics_provider_unknown_description
+        },
+    )
+
+@Composable
+internal fun lyricsAiProviderLabel(provider: String): String =
+    when (provider) {
+        "OpenRouter" -> stringResource(Res.string.brand_openrouter)
+        "OpenAI" -> stringResource(Res.string.brand_openai)
+        "OpenAI-compatible" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_openai))
+        "Anthropic" -> stringResource(Res.string.brand_anthropic)
+        "Anthropic-compatible" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_anthropic))
+        "Gemini" -> stringResource(Res.string.brand_gemini)
+        "Gemini-compatible" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_gemini))
+        "Perplexity" -> stringResource(Res.string.brand_perplexity)
+        "Mistral" -> stringResource(Res.string.brand_mistral)
+        "XAi" -> stringResource(Res.string.brand_xai)
+        "DeepL" -> stringResource(Res.string.brand_deepl)
+        "DeepL (keyless)" -> stringResource(Res.string.ai_provider_keyless, stringResource(Res.string.brand_deepl))
+        "Google Translate" -> stringResource(Res.string.brand_google_translate)
+        "Custom" -> stringResource(Res.string.sleep_timer_custom)
+        else -> provider
+    }
+
+internal fun parseRomanizationLanguages(value: String): Map<String, Boolean> =
+    value
+        .split(',')
+        .mapNotNull { part ->
+            val pieces = part.split(':', limit = 2)
+            val language = pieces.firstOrNull()?.trim()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            language to (pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: true)
+        }.toMap(LinkedHashMap())
+
+@Composable
+internal fun romanizationLanguageLabel(language: String): String =
+    when (language) {
+        "Japanese" -> stringResource(Res.string.language_japanese)
+        "Korean" -> stringResource(Res.string.language_korean)
+        "Chinese" -> stringResource(Res.string.language_chinese)
+        "Arabic" -> stringResource(Res.string.language_arabic)
+        "Hindi" -> stringResource(Res.string.language_hindi)
+        "Punjabi" -> stringResource(Res.string.language_punjabi)
+        "Thai" -> stringResource(Res.string.language_thai)
+        "Russian" -> stringResource(Res.string.language_russian)
+        "Ukrainian" -> stringResource(Res.string.language_ukrainian)
+        "Serbian" -> stringResource(Res.string.language_serbian)
+        "Bulgarian" -> stringResource(Res.string.language_bulgarian)
+        "Belarusian" -> stringResource(Res.string.language_belarusian)
+        "Kyrgyz" -> stringResource(Res.string.language_kyrgyz)
+        "Macedonian" -> stringResource(Res.string.language_macedonian)
+        else -> language
+    }
+
+@Composable
+internal fun ThemeModePreview(
+    mode: ThemeMode,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val light = Color(0xFFF4F1EC)
+    val dark = Color(0xFF292725)
+    Row(modifier.width(72.dp).height(32.dp).clip(shape)) {
+        when (mode) {
+            ThemeMode.AUTO -> {
+                Box(Modifier.weight(1f).fillMaxHeight().background(light))
+                Box(Modifier.weight(1f).fillMaxHeight().background(dark))
+            }
+
+            ThemeMode.LIGHT -> {
+                Box(Modifier.fillMaxSize().background(light))
+            }
+
+            ThemeMode.DARK -> {
+                Box(Modifier.fillMaxSize().background(dark))
+            }
+
+            ThemeMode.PURE_BLACK -> {
+                Box(Modifier.fillMaxSize().background(Color.Black))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun sliderStyleChoices(): List<SettingsChoice> =
+    listOf(
+        SettingsChoice(
+            SliderStyle.DEFAULT.name,
+            stringResource(Res.string.settings_default),
+            preview = { SliderStylePreview(SliderStyle.DEFAULT) },
+        ),
+        SettingsChoice(
+            SliderStyle.WAVY.name,
+            stringResource(Res.string.wavy),
+            preview = { SliderStylePreview(SliderStyle.WAVY) },
+        ),
+        SettingsChoice(
+            SliderStyle.SLIM.name,
+            stringResource(Res.string.slim),
+            preview = { SliderStylePreview(SliderStyle.SLIM) },
+        ),
+        SettingsChoice(
+            SliderStyle.SQUIGGLY.name,
+            stringResource(Res.string.squiggly),
+            preview = { SliderStylePreview(SliderStyle.SQUIGGLY) },
+        ),
+    )
+
+@Composable
+internal fun SliderStylePreview(
+    style: SliderStyle,
+    modifier: Modifier = Modifier,
+) {
+    val defaultColors = SliderDefaults.colors()
+    val colors =
+        SliderDefaults.colors(
+            disabledThumbColor = defaultColors.thumbColor,
+            disabledActiveTrackColor = defaultColors.activeTrackColor,
+            disabledActiveTickColor = defaultColors.activeTickColor,
+            disabledInactiveTrackColor = defaultColors.inactiveTrackColor,
+            disabledInactiveTickColor = defaultColors.inactiveTickColor,
+        )
+    val thickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
+    val previewModifier = modifier.width(72.dp).height(36.dp).padding(horizontal = 4.dp, vertical = 4.dp)
+    when (style) {
+        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
+            WavySlider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                isPlaying = true,
+                enabled = false,
+                strokeWidth = thickness,
+            )
+        }
+
+        SliderStyle.SQUIGGLY -> {
+            SquigglySlider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                isPlaying = true,
+                enabled = false,
+                strokeWidth = thickness,
+            )
+        }
+
+        SliderStyle.LINEAR, SliderStyle.SLIM -> {
+            Slider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                enabled = false,
+                thumb = {},
+                track = { state ->
+                    PlayerSliderTrack(
+                        sliderState = state,
+                        colors = colors,
+                        trackHeight = thickness,
+                        enabled = false,
+                    )
+                },
+            )
+        }
+
+        SliderStyle.DEFAULT -> {
+            Slider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                enabled = false,
+                track = { state ->
+                    PlayerSliderTrack(
+                        sliderState = state,
+                        colors = colors,
+                        trackHeight = thickness,
+                        enabled = false,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ThemeSeedColorSetting(
+    title: String,
+    description: String,
+    selectedValue: Long,
+    onColorSelected: (Long) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val selectedColor = parseThemeSeedColor(selectedValue)
+    var hex by remember(selectedValue) { mutableStateOf(selectedColor.toHexRgb()) }
+    val presets =
+        remember {
+            listOf(
+                Color(0xFF6750A4),
+                Color(0xFF006A6A),
+                Color(0xFF386A20),
+                Color(0xFF8C4A60),
+                Color(0xFF9C4146),
+                Color(0xFF765A00),
+            )
+        }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            presets.forEach { color ->
+                val selected = color.toHexRgb() == selectedColor.toHexRgb()
+                Surface(
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                shape = CircleShape,
+                            ),
+                    shape = CircleShape,
+                    color = color,
+                    onClick = {
+                        hex = color.toHexRgb()
+                        onColorSelected(color.value.toLong())
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                ) {}
+            }
+        }
+        val isFullValidHex = hex.length == 6 && hex.toLongOrNull(16) != null
+
+        OutlinedTextField(
+            value = hex,
+            onValueChange = { input ->
+                val normalized =
+                    input
+                        .filter { character -> character in '0'..'9' || character.lowercaseChar() in 'a'..'f' }
+                        .take(6)
+                        .uppercase()
+                hex = normalized
+                normalized.toLongOrNull(16)?.takeIf { normalized.length == 6 }?.let { rgb ->
+                    val color = Color(color = 0xFF000000L or rgb)
+                    onColorSelected(color.value.toLong())
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(Res.string.settings_color_hex)) },
+            prefix = { Text("#") },
+            trailingIcon = {
+                if (isFullValidHex) {
+                    IconButton(
+                        onClick = {
+                            hex.toLongOrNull(16)?.let { rgb ->
+                                val color = Color(color = 0xFF000000L or rgb)
+                                onColorSelected(color.value.toLong())
+                            }
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Check,
+                            contentDescription = stringResource(Res.string.done),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions =
+                KeyboardActions(
+                    onDone = {
+                        hex.toLongOrNull(16)?.takeIf { hex.length == 6 }?.let { rgb ->
+                            val color = Color(color = 0xFF000000L or rgb)
+                            onColorSelected(color.value.toLong())
+                        }
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                ),
+        )
+    }
+}
+
+private fun Color.toHexRgb(): String {
+    if (red.isNaN() || green.isNaN() || blue.isNaN()) return "000000"
+    val redComponent = (red.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    val greenComponent = (green.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    val blueComponent = (blue.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    return "$redComponent$greenComponent$blueComponent".uppercase()
+}

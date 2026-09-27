@@ -3,14 +3,16 @@ package com.metrolist.shared.db
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.EventWithSong
+import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.knownPlayTimeMs
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.toSongItem
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -24,6 +26,82 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HistorySongTest {
+    @Test
+    fun snapshotPresentationDoesNotReuseEditedCatalogMetadata() {
+        val catalog =
+            Song(
+                SongEntity("song", "Catalog title", customTitle = "Edited title", customArtist = "Edited artist", albumId = "new-album"),
+                listOf(ArtistEntity("new-artist", "New artist")),
+            )
+        val row =
+            EventWithSong(
+                Event(1, catalog.id, LocalDateTime(2026, 9, 1, 12, 0), 0, playTimeKnown = false),
+                catalog,
+                HistorySnapshot(1, "Original title", "Earth, Wind & Fire", "Original album", 180, "old-art"),
+            )
+        val presented = row.withHistoricalMetadata().song.toSongItem()
+        assertEquals("Original title", presented.title)
+        assertEquals(listOf("Earth, Wind & Fire"), presented.artists.map { it.name })
+        assertEquals(AlbumTiny(null, "Original album"), presented.album)
+        assertEquals(180L, presented.duration)
+        assertEquals("old-art", presented.thumbnail)
+        assertEquals("Edited title", catalog.toSongItem().title)
+        assertEquals(catalog, row.copy(snapshot = null).withHistoricalMetadata().song)
+    }
+
+    @Test
+    fun artistIdentityAndAlbumIdKeepCreditsTogether() {
+        val timestamp = LocalDateTime(2026, 9, 1, 12, 0)
+        val lead = ArtistEntity("lead", "Earth, Wind & Fire")
+        val guest = ArtistEntity("guest", "Guest")
+        val original = Song(SongEntity("one", "Track one", albumId = "album-id", albumName = "An album"), listOf(lead))
+        val featured = Song(SongEntity("two", "Track two", albumId = "album-id", albumName = "An album"), listOf(lead, guest))
+        val events =
+            listOf(
+                EventWithSong(Event(1, original.id, timestamp, 30_000), original),
+                EventWithSong(Event(2, featured.id, timestamp, 20_000), featured),
+            )
+        assertEquals(listOf(lead to 2, guest to 1), historyArtistStats(events))
+        val album = historyAlbumStats(events).single()
+        assertEquals("album-id", album.id)
+        assertEquals(2, album.playCount)
+        assertEquals(50_000L, album.playTime)
+        assertEquals(setOf(lead.id, guest.id), album.artists.map { it.id }.toSet())
+
+        val legacyOne = original.copy(song = original.song.copy(id = "legacy-one", albumId = null))
+        val legacyTwo = featured.copy(song = featured.song.copy(id = "legacy-two", albumId = null))
+        val legacyEvents =
+            listOf(
+                EventWithSong(Event(3, legacyOne.id, timestamp, 1_000), legacyOne),
+                EventWithSong(Event(4, legacyTwo.id, timestamp, 2_000), legacyTwo),
+            )
+        assertEquals(2, historyAlbumStats(legacyEvents).single().playCount)
+    }
+
+    @Test
+    fun durationDerivedRemoteTimeDoesNotRankAboveKnownListening() {
+        val timestamp = LocalDateTime(2026, 9, 1, 12, 0)
+        val known =
+            Song(
+                SongEntity("known", "Known", albumId = "known-album", albumName = "Known album"),
+                listOf(ArtistEntity("known-artist", "Known artist")),
+            )
+        val unknown =
+            Song(
+                SongEntity("unknown", "Unknown", albumId = "unknown-album", albumName = "Unknown album"),
+                listOf(ArtistEntity("unknown-artist", "Unknown artist")),
+            )
+        val rows =
+            listOf(
+                EventWithSong(Event(1, unknown.id, timestamp, 240_000, playTimeKnown = false, source = "YOUTUBE"), unknown),
+                EventWithSong(Event(2, known.id, timestamp, 30_000), known),
+            )
+        assertEquals(30_000L, rows.sumOf { it.event.knownPlayTimeMs })
+        assertEquals(listOf(known to 1, unknown to 1), historySongStats(rows))
+        assertEquals(listOf("known-artist", "unknown-artist"), historyArtistStats(rows).map { it.first.id })
+        assertEquals(listOf(30_000L, 0L), historyAlbumStats(rows).map { it.playTime })
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun visibleHistoryReactsToBlocksAndDatabaseChangesBeforeAggregatingStatistics() =

@@ -3,12 +3,12 @@ package com.metrolist.shared.backup
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.metrolist.shared.db.DATABASE_VERSION
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getIosDatabaseBuilder
 import com.metrolist.shared.db.iosDatabaseFilePath
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf

@@ -14,7 +14,7 @@ import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.viewmodels.LibraryDeletionTracker
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope

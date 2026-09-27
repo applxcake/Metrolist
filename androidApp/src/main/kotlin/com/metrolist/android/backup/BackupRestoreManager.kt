@@ -30,11 +30,11 @@ import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -490,6 +490,10 @@ class BackupRestoreManager(
                         }
                     }
                     if (legacyVersion == 1) importVersionOne(this)
+                    if (legacyVersion < 51) {
+                        execSQL("UPDATE event SET playTimeKnown = 0 WHERE source = 'YOUTUBE'")
+                        execSQL("INSERT INTO history_import_policy (id, enabled) VALUES (1, 0)")
+                    }
                     check(rawQuery("PRAGMA foreign_key_check", null).use { !it.moveToFirst() }) {
                         "Legacy database contains invalid relationships"
                     }

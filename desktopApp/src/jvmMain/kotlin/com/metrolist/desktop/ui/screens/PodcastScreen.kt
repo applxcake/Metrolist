@@ -7,11 +7,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.content.PodcastState
+import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.PodcastContextMenu
-import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.PodcastContent

@@ -1,8 +1,11 @@
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.content
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.DesktopNavigation
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.unable_to_load_podcast

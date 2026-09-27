@@ -1,9 +1,9 @@
 package com.metrolist.desktop.input
 
 import androidx.compose.ui.input.key.Key
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.state.performNavigationBack
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.app.performNavigationBack
+import com.metrolist.desktop.state.playback.PlayerState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

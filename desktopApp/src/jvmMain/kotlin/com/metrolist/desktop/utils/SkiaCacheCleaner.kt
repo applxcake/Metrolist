@@ -1,7 +1,7 @@
 package com.metrolist.desktop.utils
 
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.playback.PlayerState
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Graphics

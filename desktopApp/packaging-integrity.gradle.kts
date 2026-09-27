@@ -1,0 +1,239 @@
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import java.io.File
+import java.io.OutputStream
+import java.net.URLClassLoader
+import java.nio.file.Files
+import java.util.Properties
+import java.util.zip.ZipFile
+
+// Packaging and integrity tasks stay in applied scripts, not buildSrc: its ephemeral
+// CI outputs otherwise invalidate the configuration cache between builds.
+val currentOperatingSystem =
+    org.gradle.internal.os.OperatingSystem
+        .current()
+val isArm64 = System.getProperty("os.arch").lowercase().let { it.contains("aarch64") || it.contains("arm64") }
+val platform =
+    when {
+        currentOperatingSystem.isWindows -> "win"
+        currentOperatingSystem.isMacOsX -> "mac"
+        currentOperatingSystem.isLinux -> "linux"
+        else -> error("Unknown OS")
+    }
+val sqliteNativePath =
+    when (platform) {
+        "win" -> "Windows/${if (isArm64) "aarch64" else "x86_64"}"
+        "mac" -> "Mac/${if (isArm64) "aarch64" else "x86_64"}"
+        else -> "Linux/${if (isArm64) "aarch64" else "x86_64"}"
+    }
+
+abstract class PatchDmgVolumeIconTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val iconFile: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dmgDirectory: DirectoryProperty
+
+    @TaskAction
+    fun patch() {
+        val os =
+            org.gradle.internal.os.OperatingSystem
+                .current()
+        if (!os.isMacOsX) return
+
+        val icon = iconFile.get().asFile
+        val dmgDir = dmgDirectory.get().asFile
+        if (!icon.isFile || !dmgDir.isDirectory) return
+
+        dmgDir
+            .walkTopDown()
+            .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
+            .forEach { dmgFile ->
+                patchDmg(dmgFile, icon)
+            }
+    }
+
+    private fun patchDmg(
+        dmgFile: File,
+        iconFile: File,
+    ) {
+        val rwDmg = File(dmgFile.parentFile, "${dmgFile.nameWithoutExtension}-patch-rw.dmg")
+        if (rwDmg.exists()) rwDmg.delete()
+
+        val convertToRw =
+            ProcessBuilder("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+        if (convertToRw.waitFor() != 0) return
+
+        val mountDir = Files.createTempDirectory("metrolist-dmg-mount").toFile()
+        val attach =
+            ProcessBuilder("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+                .redirectErrorStream(true)
+                .start()
+        if (attach.waitFor() != 0) {
+            rwDmg.delete()
+            mountDir.delete()
+            return
+        }
+
+        try {
+            val volumeIcon = File(mountDir, ".VolumeIcon.icns")
+            volumeIcon.setWritable(true)
+            iconFile.copyTo(volumeIcon, overwrite = true)
+            val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
+            ProcessBuilder(setFileBin, "-c", "icnC", volumeIcon.absolutePath).start().waitFor()
+            ProcessBuilder(setFileBin, "-a", "C", mountDir.absolutePath).start().waitFor()
+            volumeIcon.setWritable(false)
+        } finally {
+            for (attempt in 1..5) {
+                val detach = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").start()
+                if (detach.waitFor() == 0) break
+                Thread.sleep(1000)
+            }
+            mountDir.delete()
+        }
+
+        val convertToRo =
+            ProcessBuilder(
+                "hdiutil",
+                "convert",
+                rwDmg.absolutePath,
+                "-format",
+                "ULMO",
+                "-o",
+                dmgFile.absolutePath,
+                "-ov",
+            ).redirectErrorStream(true).start()
+        convertToRo.waitFor()
+        rwDmg.delete()
+
+        val script =
+            """
+            import Cocoa
+            if let image = NSImage(contentsOfFile: "${iconFile.absolutePath}") {
+                NSWorkspace.shared.setIcon(image, forFile: "${dmgFile.absolutePath}")
+            }
+            """.trimIndent()
+        runCatching {
+            ProcessBuilder("swift", "-e", script)
+                .redirectErrorStream(true)
+                .start()
+                .waitFor()
+        }
+    }
+}
+
+if (platform == "mac") {
+    val patchPackageDmgVolumeIcon =
+        tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
+            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+        }
+    tasks.matching { it.name == "packageDmg" }.configureEach {
+        finalizedBy(patchPackageDmgVolumeIcon)
+    }
+
+    val patchPackageReleaseDmgVolumeIcon =
+        tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
+            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+        }
+    tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
+        finalizedBy(patchPackageReleaseDmgVolumeIcon)
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn("syncExternalResources")
+}
+
+tasks
+    .matching {
+        it.name == "build" ||
+            it.name == "createReleaseDistributable" ||
+            it.name.startsWith("packageRelease")
+    }.configureEach {
+        dependsOn(":shared:verifyDesktopJarIntegrity")
+    }
+
+val verifyReleaseDistributableJars =
+    tasks.register("verifyReleaseDistributableJars") {
+        group = "verification"
+        description = "Verifies the Java 25 runtime, packaged JAR entries, and compiled application classes."
+        dependsOn("createReleaseDistributable")
+        val appDirectory = layout.buildDirectory.dir("compose/binaries/main-release/app")
+        val desktopClasses = layout.buildDirectory.dir("classes/kotlin/jvm/main")
+        val sharedClasses = project(":shared").layout.buildDirectory.dir("classes/kotlin/desktop/main")
+        inputs.dir(appDirectory)
+        inputs.dir(desktopClasses)
+        inputs.dir(sharedClasses)
+
+        val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
+        val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
+
+        doLast {
+            val root = appDirectory.get().asFile
+            val runtimeRelease =
+                root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
+            val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
+            check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
+                "Release distributable must bundle Java 25"
+            }
+            val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
+            if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
+
+            URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
+                listOf(
+                    "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
+                    "javax.jmdns.ServiceInfo\$Fields",
+                ).forEach { className ->
+                    check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
+                        "Release enum $className must retain values() for EnumMap reflection"
+                    }
+                }
+            }
+
+            val packagedEntries = mutableSetOf<String>()
+            jars.forEach { jar ->
+                ZipFile(jar).use { archive ->
+                    val entries = archive.entries().asSequence().toList()
+                    entries.forEach { packagedEntries += it.name }
+                    entries.filterNot { it.isDirectory }.forEach { entry ->
+                        archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
+                    }
+                }
+            }
+            if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
+                throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
+            }
+            val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
+            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
+                throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
+            }
+            val compiledClasses =
+                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
+                    .flatMap { classesDirectory ->
+                        classesDirectory
+                            .walkTopDown()
+                            .filter { it.isFile && it.extension == "class" }
+                            .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
+                            .toList()
+                    }.toSet()
+            if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
+            val missingClasses = compiledClasses - packagedEntries
+            if (missingClasses.isNotEmpty()) {
+                throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
+            }
+        }
+    }
+
+tasks
+    .matching { it.name in setOf("assembleWindowsRelease", "packageReleaseDmg", "packageReleaseAppImage") }
+    .configureEach { dependsOn(verifyReleaseDistributableJars) }

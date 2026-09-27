@@ -3,6 +3,7 @@ package com.metrolist.shared.viewmodels
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.HomeSection
@@ -121,6 +122,35 @@ class HomeSongMetadataTest {
         assertTrue(item.isVideoSong)
         assertTrue(item.canSwitchToAudioTrack)
         assertFalse(item.isNonMusicalVideo)
+    }
+
+    @Test
+    fun storedSongMapperPreservesUploadAndLibraryMetadata() {
+        val item =
+            Song(
+                song =
+                    SongEntity(
+                        id = "file:track",
+                        title = "Track",
+                        isLocal = true,
+                        albumId = "album",
+                        albumName = "Album",
+                        year = 2024,
+                        libraryAddToken = "add",
+                        libraryRemoveToken = "remove",
+                        uploadEntityId = "upload",
+                        explicitness = false,
+                    ),
+                artists = emptyList(),
+            ).toSongItem()
+
+        assertEquals("file:track", item.endpointParams)
+        assertEquals(AlbumTiny("album", "Album"), item.album)
+        assertEquals(2024, item.year)
+        assertEquals("add", item.libraryAddToken)
+        assertEquals("remove", item.libraryRemoveToken)
+        assertEquals("upload", item.uploadEntityId)
+        assertEquals(false, item.explicitness)
     }
 
     @Test

@@ -60,14 +60,14 @@ import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.scrobble.ScrobbleProvider
+import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.utils.MetrolistClock
-import com.metrolist.shared.utils.ScrobbleProvider
-import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource

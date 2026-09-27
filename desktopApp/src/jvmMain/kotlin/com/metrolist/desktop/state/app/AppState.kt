@@ -3,10 +3,10 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.app
 
+import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
-import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
@@ -71,7 +71,6 @@ object AppState {
         MprisManager.shutdown()
         DiscordRpcManager
             .destroy()
-        HistoryRepository.close()
         runCatching { GlobalYouTube.close() }
     }
 }

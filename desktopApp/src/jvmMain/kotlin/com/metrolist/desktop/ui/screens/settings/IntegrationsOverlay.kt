@@ -24,10 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.DiscordRpcState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.DiscordRpcState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.screens.DiscordLoginDialog
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.openDiscordUrl

@@ -162,7 +162,7 @@ interface SongDao {
         SELECT s.*
         FROM song s
         JOIN (
-            SELECT e.songId, SUM(e.playTime) as totalPlayTime
+            SELECT e.songId, SUM(CASE WHEN e.playTimeKnown = 1 THEN e.playTime ELSE 0 END) as totalPlayTime
             FROM event e
             JOIN song_artist_map sam ON e.songId = sam.songId
             WHERE sam.artistId = :artistId AND e.timestamp >= :fromTimeStamp AND e.timestamp <= :toTimeStamp
@@ -196,7 +196,7 @@ interface SongDao {
                                FROM event
                                WHERE timestamp > :now - 86400000 * 7
                                GROUP BY songId
-                               ORDER BY SUM(playTime) DESC
+                               ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
                                LIMIT 5)
                          UNION
                          SELECT id
@@ -218,7 +218,7 @@ interface SongDao {
                 FROM event
                 WHERE songId = song.id
                   AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT SUM(event.playTime)
+               (SELECT SUM(CASE WHEN event.playTimeKnown = 1 THEN event.playTime ELSE 0 END)
                 FROM event
                 WHERE songId = song.id
                   AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
@@ -228,7 +228,7 @@ interface SongDao {
                       WHERE timestamp > :fromTimeStamp
                       AND timestamp <= :toTimeStamp
                       GROUP BY songId
-                      ORDER BY SUM(playTime) DESC
+                      ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
                       LIMIT :limit
                       OFFSET :offset)
         ON song.id = songId
@@ -247,11 +247,11 @@ interface SongDao {
         """
         SELECT song.*
         FROM (SELECT n.songId      AS eid,
-                     SUM(playTime) AS oldPlayTime,
+                     SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS oldPlayTime,
                      newPlayTime
               FROM event
                        JOIN
-                   (SELECT songId, SUM(playTime) AS newPlayTime
+                   (SELECT songId, SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS newPlayTime
                     FROM event
                     WHERE timestamp > (:now - 86400000 * 30 * 1)
                     GROUP BY songId
@@ -374,6 +374,14 @@ interface SongDao {
 
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
+
+    @Query(
+        "SELECT a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = :songId AND a.name = :name AND a.thumbnailUrl IS NOT NULL LIMIT 1",
+    )
+    suspend fun historyArtistThumbnail(
+        name: String,
+        songId: String,
+    ): String?
 
     // ==================== ALBUM QUERIES ====================
 

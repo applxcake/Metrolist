@@ -4,11 +4,6 @@ package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -17,37 +12,21 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -55,27 +34,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -83,71 +47,44 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import coil3.BitmapImage
-import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
 import com.metrolist.innertubex.utils.YouTubeUrlParser
-import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
-import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
-import com.metrolist.shared.discord.DiscordAuthSession
-import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account
-import com.metrolist.shared.generated.resources.account_login_with_token
-import com.metrolist.shared.generated.resources.account_logout_confirm
-import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.action_login
-import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.action_not_now
-import com.metrolist.shared.generated.resources.add_anyway
-import com.metrolist.shared.generated.resources.add_to_playlist
-import com.metrolist.shared.generated.resources.add_to_queue
-import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.app_font_import_custom
 import com.metrolist.shared.generated.resources.app_font_picker_desc
 import com.metrolist.shared.generated.resources.app_font_reset
@@ -156,17 +93,11 @@ import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.choose_lyrics
 import com.metrolist.shared.generated.resources.clear
-import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.continue_playback_message
 import com.metrolist.shared.generated.resources.continue_playback_title
-import com.metrolist.shared.generated.resources.copied
-import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.devtools_title
-import com.metrolist.shared.generated.resources.dismiss
-import com.metrolist.shared.generated.resources.duplicates
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.filter_library
@@ -174,48 +105,25 @@ import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.logo
-import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
-import com.metrolist.shared.generated.resources.lyrics_not_found
-import com.metrolist.shared.generated.resources.lyrics_provided_by
-import com.metrolist.shared.generated.resources.lyrics_written_by
-import com.metrolist.shared.generated.resources.more_lyrics_options
-import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
-import com.metrolist.shared.generated.resources.new_playlist
-import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.open_website
-import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.platform_ios
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
-import com.metrolist.shared.generated.resources.playlist_name
-import com.metrolist.shared.generated.resources.playlist_update_failed
-import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
-import com.metrolist.shared.generated.resources.repeat
-import com.metrolist.shared.generated.resources.repeat_mode_all
-import com.metrolist.shared.generated.resources.repeat_mode_off
-import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_diagnostic_logging_description
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sign_in
-import com.metrolist.shared.generated.resources.song_already_in_named_playlist
-import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.storage_in_total
-import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.generated.resources.token_adv_login_description
 import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
 import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
@@ -227,31 +135,17 @@ import com.metrolist.shared.generated.resources.token_login_show_token
 import com.metrolist.shared.generated.resources.token_login_title
 import com.metrolist.shared.generated.resources.token_login_token_label
 import com.metrolist.shared.generated.resources.token_login_token_placeholder
-import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.yes
-import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
-import com.metrolist.shared.playlist.addSongToStoredPlaylist
-import com.metrolist.shared.playlist.createStoredLocalPlaylist
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.AiSlopBlocklist
-import com.metrolist.shared.settings.MiniPlayerType
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.PlayerThumbnailStyle
-import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -266,27 +160,9 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
 import com.metrolist.shared.ui.components.PinnableAppItem
-import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
-import com.metrolist.shared.ui.components.PlayerLikeShareButtons
-import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.SwipeBackLayout
-import com.metrolist.shared.ui.components.VintagePlayerControls
-import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.MediaDownloadState
-import com.metrolist.shared.ui.menu.MediaMenuSheetContent
-import com.metrolist.shared.ui.menu.albumMediaMenuModel
-import com.metrolist.shared.ui.menu.artistMediaMenuModel
-import com.metrolist.shared.ui.menu.loadMediaItemSongs
-import com.metrolist.shared.ui.menu.playlistMediaMenuModel
-import com.metrolist.shared.ui.menu.podcastMediaMenuModel
-import com.metrolist.shared.ui.menu.rememberSpeedDialToggle
-import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
@@ -296,7 +172,6 @@ import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
-import com.metrolist.shared.ui.playback.playbackPositionReachedSeekTarget
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.screens.AboutScreen
 import com.metrolist.shared.ui.screens.HomeContent
@@ -317,14 +192,11 @@ import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.settings.applyIosAppLanguage
 import com.metrolist.shared.ui.settings.rememberIosFontActions
 import com.metrolist.shared.ui.settings.rememberIosLogExportAction
-import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.MetrolistTheme
-import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
-import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatFileSize
 import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
@@ -334,9 +206,6 @@ import com.metrolist.shared.viewmodels.LyricsViewModel
 import com.metrolist.shared.viewmodels.SearchViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-import io.ktor.http.Url
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -346,88 +215,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
-import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import com.metrolist.shared.viewmodels.toSongItem as storedSongToSongItem
-
-private sealed interface MobileRoute {
-    data object Home : MobileRoute
-
-    data object Search : MobileRoute
-
-    data object Library : MobileRoute
-
-    data object EasterEgg : MobileRoute
-
-    data class Settings(
-        val initialPage: SettingsPageId? = null,
-    ) : MobileRoute
-
-    data object History : MobileRoute
-
-    data object Statistics : MobileRoute
-
-    data object Integrations : MobileRoute
-
-    data class Login(
-        val isSwitchingChannel: Boolean,
-    ) : MobileRoute
-
-    data object TokenLogin : MobileRoute
-
-    data object About : MobileRoute
-
-    data class Album(
-        val id: String,
-        val title: String,
-    ) : MobileRoute
-
-    data class Artist(
-        val id: String,
-        val name: String,
-    ) : MobileRoute
-
-    data class Playlist(
-        val id: String,
-        val title: String,
-    ) : MobileRoute
-
-    data class Podcast(
-        val id: String,
-        val title: String = "",
-    ) : MobileRoute
-
-    data class Browse(
-        val destination: MobileBrowseDestination,
-    ) : MobileRoute
-
-    data class SongCollection(
-        val type: String,
-        val title: String,
-        val localPlaylistId: String? = null,
-    ) : MobileRoute
-}
-
-private val youtubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
-
-private suspend fun loadPlaylistSongsForDownload(
-    item: PlaylistItem,
-    database: MusicDatabase,
-): List<SongItem> {
-    val songs =
-        if (item.isLocal) {
-            database
-                .dao()
-                .playlistSongs(item.id)
-                .first()
-                .map { it.song.storedSongToSongItem() }
-        } else {
-            loadMediaItemSongs(item)
-        }
-    return songs.filterNot(SongItem::isLocal)
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -462,7 +251,8 @@ fun MobileApp(
     val keyboardController = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
     val likedSongsName = stringResource(Res.string.liked_songs)
-    val authManager = remember { AuthManager().also(AuthManager::restorePersistedSession) }
+    val account = remember { MobileAccountWorkflow() }
+    val authManager = account.authManager
     remember(systemCountry, systemLanguage) {
         GlobalYouTube.applyContentRegion(
             contentCountry = Settings.shared.contentCountry,
@@ -502,73 +292,21 @@ fun MobileApp(
         }
     val currentRoute = routeStack.lastOrNull() ?: selectedTab
     var showPlayer by remember { mutableStateOf(false) }
-    var failedVideoId by remember { mutableStateOf<String?>(null) }
-    var videoLookupJob by remember { mutableStateOf<Job?>(null) }
+    val latestVideoResolver = rememberUpdatedState(resolveAndPlayVideo)
+    val videoLookup = remember(scope) { MobileVideoLookup(scope, { latestVideoResolver.value(it) }) { showPlayer = true } }
 
-    fun cancelVideoLookup() {
-        videoLookupJob?.cancel()
-        videoLookupJob = null
-        failedVideoId = null
-    }
+    fun cancelVideoLookup() = videoLookup.cancel()
 
     fun setPlayerVisible(visible: Boolean) {
         cancelVideoLookup()
         showPlayer = visible
     }
 
-    fun playVideo(videoId: String) {
-        cancelVideoLookup()
-        videoLookupJob =
-            scope.launch {
-                if (resolveAndPlayVideo(videoId)) {
-                    showPlayer = true
-                } else {
-                    failedVideoId = videoId
-                }
-            }
-    }
+    fun playVideo(videoId: String) = videoLookup.play(videoId)
     var showAccountMenu by remember { mutableStateOf(false) }
-    var pendingDiscordSession by remember { mutableStateOf<DiscordAuthSession?>(null) }
-    var discordLoginInProgress by remember { mutableStateOf(false) }
+
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
-    var addToPlaylistSong by remember { mutableStateOf<SongItem?>(null) }
-    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var newPlaylistName by remember { mutableStateOf("") }
-    var playlistMutationInProgress by remember { mutableStateOf(false) }
-    var playlistMutationFailed by remember { mutableStateOf(false) }
-    var duplicatePlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-
-    suspend fun finishPlaylistAdd(
-        playlist: PlaylistEntity,
-        song: SongItem,
-        allowDuplicate: Boolean = false,
-    ) {
-        val result = addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id, song, allowDuplicate)
-        when {
-            result.isSuccess -> addToPlaylistSong = null
-            result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> duplicatePlaylist = playlist
-            else -> playlistMutationFailed = true
-        }
-    }
-
-    LaunchedEffect(addToPlaylistSong) {
-        playlistMutationFailed = false
-        duplicatePlaylist = null
-    }
-    LaunchedEffect(showCreatePlaylistDialog) {
-        if (showCreatePlaylistDialog) playlistMutationFailed = false
-    }
-    val userPlaylists by database.dao().allPlaylists().collectAsState(emptyList())
-    val editablePlaylists =
-        remember(userPlaylists) {
-            userPlaylists.filter {
-                it.isEditable &&
-                    it.id != "LP_LIKED" &&
-                    it.id != "LP_DOWNLOADED" &&
-                    it.id != "LP_WEEKLY_MOST" &&
-                    it.id != "LP_MONTHLY_MOST"
-            }
-        }
+    val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
     var appRevision by remember { mutableIntStateOf(0) }
     val systemDark = isSystemInDarkTheme()
 
@@ -646,140 +384,32 @@ fun MobileApp(
 
     LaunchedEffect(oauthCallbackUrls) {
         oauthCallbackUrls.collect { callback ->
-            val session = pendingDiscordSession
-            if (session != null && callback.substringBefore('?').substringBefore('#') == session.redirectUri) {
-                pendingDiscordSession = null
-                try {
-                    val parameters = Url(callback).parameters
-                    val code = parameters["code"]
-                    val receivedState = parameters["state"]
-                    when {
-                        receivedState != session.state -> {
-                            DiscordRpcManager.setError("discord_error_token_exchange_failed")
-                        }
-
-                        parameters["error"] != null -> {
-                            DiscordRpcManager.setError("discord_error_denied")
-                        }
-
-                        code == null -> {
-                            DiscordRpcManager.setError("discord_error_token_exchange_failed")
-                        }
-
-                        else -> {
-                            val result =
-                                DiscordRpcManager.auth.exchangeCode(
-                                    code = code,
-                                    verifier = session.pkceVerifier,
-                                    state = receivedState,
-                                    expectedState = session.state,
-                                )
-                            DiscordRpcManager.storeAndConnect(
-                                accessToken = result.accessToken,
-                                refreshToken = result.refreshToken,
-                                expiresInSec = result.expiresInSec,
-                            )
-                        }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    DiscordRpcManager.setError("discord_error_token_exchange_failed")
-                } finally {
-                    discordLoginInProgress = false
-                }
+            if (account.handleDiscordCallback(callback)) {
+                Unit
             } else if (callback.startsWith("metrolist://")) {
-                val parsedUri =
-                    runCatching {
-                        Url(callback.replace("metrolist://", "https://app.metrolist/"))
-                    }.getOrNull()
-                val path = parsedUri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')
-                when (path) {
-                    "home" -> {
-                        selectTab(MobileRoute.Home)
-                    }
-
-                    "library" -> {
-                        selectTab(MobileRoute.Library)
-                    }
-
-                    "search" -> {
-                        selectTab(MobileRoute.Search)
-                        val q = parsedUri?.parameters?.get("q")?.trim()
-                        if (!q.isNullOrBlank()) {
-                            searchViewModel.onQueryChange(q)
-                            searchViewModel.searchQuery(q)
+                when (val link = resolveMobileDeepLink(callback)) {
+                    is MobileDeepLink.Tab -> {
+                        selectTab(link.route)
+                        link.query?.let { query ->
+                            searchViewModel.onQueryChange(query)
+                            searchViewModel.searchQuery(query)
                         }
                     }
 
-                    "player" -> {
+                    is MobileDeepLink.Destination -> {
+                        open(link.route)
+                    }
+
+                    is MobileDeepLink.Video -> {
+                        playVideo(link.id)
+                    }
+
+                    MobileDeepLink.Player -> {
                         setPlayerVisible(true)
                     }
 
-                    "history" -> {
-                        open(MobileRoute.History)
-                    }
-
-                    "statistics" -> {
-                        open(MobileRoute.Statistics)
-                    }
-
-                    "integrations" -> {
-                        open(MobileRoute.Integrations)
-                    }
-
-                    "settings" -> {
-                        open(MobileRoute.Settings())
-                    }
-
-                    "about" -> {
-                        open(MobileRoute.About)
-                    }
-
-                    "login" -> {
-                        open(MobileRoute.Login(isSwitchingChannel = false))
-                    }
-
-                    "token-login" -> {
-                        open(MobileRoute.TokenLogin)
-                    }
-
-                    else -> {
-                        when {
-                            path.startsWith("playlist/") || path == "playlist" -> {
-                                val id = parsedUri?.parameters?.get("id") ?: path.removePrefix("playlist/").substringBefore('/')
-                                if (id.isNotBlank()) open(MobileRoute.Playlist(id = id, title = ""))
-                            }
-
-                            path.startsWith("album/") || path == "album" -> {
-                                val id = parsedUri?.parameters?.get("id") ?: path.removePrefix("album/").substringBefore('/')
-                                if (id.isNotBlank()) open(MobileRoute.Album(id = id, title = ""))
-                            }
-
-                            path.startsWith("artist/") || path == "artist" -> {
-                                val id = parsedUri?.parameters?.get("id") ?: path.removePrefix("artist/").substringBefore('/')
-                                if (id.isNotBlank()) open(MobileRoute.Artist(id = id, name = ""))
-                            }
-
-                            path.startsWith("podcast/") || path == "podcast" -> {
-                                val id = parsedUri?.parameters?.get("id") ?: path.removePrefix("podcast/").substringBefore('/')
-                                if (id.isNotBlank()) open(MobileRoute.Podcast(id = id, title = ""))
-                            }
-
-                            path.startsWith("auto-playlist/") || path == "auto-playlist" -> {
-                                val type = parsedUri?.parameters?.get("type") ?: path.removePrefix("auto-playlist/").substringBefore('/')
-                                if (type.isNotBlank()) open(MobileRoute.SongCollection(type = type, title = ""))
-                            }
-
-                            path.startsWith("browse/") || path == "browse" -> {
-                                val id = parsedUri?.parameters?.get("id") ?: path.removePrefix("browse/").substringBefore('/')
-                                if (id.isNotBlank()) open(MobileRoute.Browse(MobileBrowseDestination(id = id, params = null, title = "")))
-                            }
-
-                            youtubeVideoId.matches(path) -> {
-                                playVideo(path)
-                            }
-                        }
+                    null -> {
+                        Unit
                     }
                 }
             } else {
@@ -817,13 +447,11 @@ fun MobileApp(
         }
     }
 
-    LaunchedEffect(discordLoginInProgress) {
-        if (!discordLoginInProgress) return@LaunchedEffect
-        delay(120_000L.milliseconds)
-        if (pendingDiscordSession != null) {
-            pendingDiscordSession = null
-            discordLoginInProgress = false
-            DiscordRpcManager.setError("discord_error_timeout")
+    val discordSession = account.pendingSession
+    LaunchedEffect(discordSession) {
+        if (discordSession != null) {
+            delay(120_000L.milliseconds)
+            account.expire(discordSession)
         }
     }
 
@@ -835,69 +463,14 @@ fun MobileApp(
 
     fun openItem(item: YTItem) {
         when (item) {
-            is SongItem -> {
-                playbackController.play(item)
-            }
-
-            is EpisodeItem -> {
-                playbackController.play(item.toSongItem())
-            }
-
-            is PodcastItem -> {
-                open(MobileRoute.Podcast(id = item.id, title = item.title))
-            }
-
-            is PlaylistItem -> {
-                if (item.id.startsWith("MPSP")) {
-                    open(MobileRoute.Podcast(id = item.id, title = item.title))
-                } else if (item.isLocal) {
-                    open(MobileRoute.SongCollection(type = "local", title = item.title, localPlaylistId = item.id))
-                } else if (item.id.isLikedMusicPlaylistId()) {
-                    open(MobileRoute.SongCollection(type = "liked", title = item.title))
-                } else {
-                    open(MobileRoute.Playlist(id = item.id, title = item.title))
-                }
-            }
-
-            is AlbumItem -> {
-                open(MobileRoute.Album(id = item.id, title = item.title))
-            }
-
-            is ArtistItem -> {
-                open(MobileRoute.Artist(id = item.id, name = item.title))
-            }
-
-            else -> {
-                val dest = item.mobileBrowseDestination()
-                if (dest != null) {
-                    when {
-                        dest.id.startsWith("MPREb_") -> {
-                            open(MobileRoute.Album(id = dest.id, title = dest.title))
-                        }
-
-                        dest.id.startsWith("UC") || dest.id.startsWith("FEmusic_library_privately_owned_artist") -> {
-                            open(MobileRoute.Artist(id = dest.id, name = dest.title))
-                        }
-
-                        dest.id.startsWith("MPSP") -> {
-                            open(MobileRoute.Podcast(id = dest.id, title = dest.title))
-                        }
-
-                        dest.id.startsWith("VL") || dest.id.startsWith("PL") -> {
-                            open(MobileRoute.Playlist(id = dest.id, title = dest.title))
-                        }
-
-                        else -> {
-                            open(MobileRoute.Browse(dest))
-                        }
-                    }
-                }
-            }
+            is SongItem -> playbackController.play(item)
+            is EpisodeItem -> playbackController.play(item.toSongItem())
+            else -> routeForMobileItem(item)?.let(::open)
         }
     }
 
     LaunchedEffect(Unit) {
-        authManager.restoreSession()
+        account.restoreSession()
         GlobalYouTube.applyContentRegion(
             contentCountry = Settings.shared.contentCountry,
             contentLanguage = Settings.shared.contentLanguage,
@@ -1106,7 +679,7 @@ fun MobileApp(
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->
-                                                    authManager.clearAllCredentials()
+                                                    account.logout()
                                                     appRevision++
                                                     homeViewModel.refresh {}
                                                     libraryViewModel.refresh()
@@ -1390,7 +963,7 @@ fun MobileApp(
                                     onItemClick = ::openItem,
                                     onItemLongClick = { menuItem = it to null },
                                     onAutoPlaylistClick = { type, title -> open(MobileRoute.SongCollection(type, title)) },
-                                    onCreatePlaylist = { showCreatePlaylistDialog = true },
+                                    onCreatePlaylist = playlistWorkflow::showCreate,
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
@@ -1437,10 +1010,9 @@ fun MobileApp(
                                             platform = SettingsPlatform.IOS,
                                             onClose = ::back,
                                             bottomContentPadding = padding.calculateBottomPadding(),
-                                            discordLoginInProgress = discordLoginInProgress,
+                                            discordLoginInProgress = account.loginInProgress,
                                             onStartDiscordLogin = { session ->
-                                                pendingDiscordSession = session
-                                                discordLoginInProgress = true
+                                                account.startDiscordLogin(session)
                                                 openUrl(session.authorizeUrl)
                                             },
                                             onOpenUrl = ::openUrl,
@@ -1804,591 +1376,42 @@ fun MobileApp(
             }
 
             menuItem?.let { (item, removeFromPlaylist) ->
-                when (item) {
-                    is SongItem, is EpisodeItem -> {
-                        val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
-                        val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
-                        val pin = rememberSpeedDialToggle(song, database)
-                        ModalBottomSheet(
-                            onDismissRequest = { menuItem = null },
-                            shape = ComponentShapes.BottomSheetShape,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(bottom = 16.dp),
-                            ) {
-                                MediaMenuSheetContent(
-                                    songMediaMenuModel(
-                                        song = song,
-                                        onDismiss = { menuItem = null },
-                                        isLiked = likedSongs.any { it.id == song.id },
-                                        isDisliked = SongLikeState.isDisliked(song.id),
-                                        isPinned = pin.isPinned,
-                                        downloadState =
-                                            if (song.id in
-                                                downloadedSongIds
-                                            ) {
-                                                MediaDownloadState.DOWNLOADED
-                                            } else {
-                                                MediaDownloadState.NOT_DOWNLOADED
-                                            },
-                                        onDownload =
-                                            if (song.isLocal) {
-                                                null
-                                            } else {
-                                                {
-                                                    if (song.id in
-                                                        downloadedSongIds
-                                                    ) {
-                                                        onRemoveDownloads(listOf(song.id))
-                                                    } else {
-                                                        onDownloadSong(song)
-                                                    }
-                                                }
-                                            },
-                                        onPlay = { playbackController.play(song) },
-                                        onLike = { SongLikeState.toggleLike(song) },
-                                        onDislike = { SongLikeState.toggleDislike(song) },
-                                        onStartRadio = { playbackController.startRadio(song) },
-                                        onShare = {
-                                            scope.launch {
-                                                clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
-                                            }
-                                        },
-                                        onPlayNext = { playbackController.playNext(listOf(song)) },
-                                        onAddToQueue = { playbackController.addToQueue(listOf(song)) },
-                                        onTogglePin = pin.toggle,
-                                        onAddToPlaylist = {
-                                            addToPlaylistSong = song
-                                            menuItem = null
-                                        },
-                                        onGoToArtist = { artistId ->
-                                            menuItem = null
-                                            open(MobileRoute.Artist(artistId, ""))
-                                        },
-                                        onGoToAlbum =
-                                            song.album?.id?.let { albumId ->
-                                                {
-                                                    menuItem = null
-                                                    open(MobileRoute.Album(albumId, song.album.name))
-                                                }
-                                            },
-                                        onRemove =
-                                            removeFromPlaylist?.let { remove ->
-                                                {
-                                                    menuItem = null
-                                                    remove()
-                                                }
-                                            },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    is PlaylistItem -> {
-                        val pin = rememberSpeedDialToggle(item, database)
-                        var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
-                        LaunchedEffect(item, database) {
-                            playlistSongs =
-                                try {
-                                    loadPlaylistSongsForDownload(item, database)
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    null
-                                }
-                        }
-                        val playlistId = item.id.removePrefix("VL")
-                        val availableSongs = playlistSongs.orEmpty()
-                        val playlistIsDownloaded =
-                            availableSongs.isNotEmpty() && availableSongs.all { it.id in downloadedSongIds }
-                        val playlistDownloadState =
-                            if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
-                        val downloadPlaylistAction: (() -> Unit)? =
-                            playlistSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
-                                {
-                                    menuItem = null
-                                    scope.launch {
-                                        if (playlistIsDownloaded) {
-                                            onRemovePlaylistDownloads(item.id, songs.map(SongItem::id))
-                                        } else if (!item.isLocal && (playlistId.startsWith("PL") || playlistId == "LM")) {
-                                            onDownloadPlaylist(item.id)
-                                        } else {
-                                            onDownloadSongs(songs)
-                                        }
-                                    }
-                                }
-                            }
-                        ModalBottomSheet(
-                            onDismissRequest = { menuItem = null },
-                            shape = ComponentShapes.BottomSheetShape,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(bottom = 16.dp),
-                            ) {
-                                MediaMenuSheetContent(
-                                    playlistMediaMenuModel(
-                                        playlist = item,
-                                        onDismiss = { menuItem = null },
-                                        isPinned = pin.isPinned,
-                                        downloadState = playlistDownloadState,
-                                        onDownload = downloadPlaylistAction,
-                                        onPlay = {
-                                            menuItem = null
-                                            openItem(item)
-                                        },
-                                        onShuffle = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) {
-                                                    val shuffled = songs.shuffled()
-                                                    playbackController.play(shuffled.first(), shuffled)
-                                                }
-                                            }
-                                        },
-                                        onPlayNext = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                            }
-                                        },
-                                        onAddToQueue = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                            }
-                                        },
-                                        onTogglePin = pin.toggle,
-                                        onShare = {
-                                            menuItem = null
-                                            scope.launch {
-                                                clipboard.setText("https://music.youtube.com/playlist?list=${item.id}")
-                                            }
-                                        },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    is AlbumItem -> {
-                        val pin = rememberSpeedDialToggle(item, database)
-                        ModalBottomSheet(
-                            onDismissRequest = { menuItem = null },
-                            shape = ComponentShapes.BottomSheetShape,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(bottom = 16.dp),
-                            ) {
-                                MediaMenuSheetContent(
-                                    albumMediaMenuModel(
-                                        album = item,
-                                        onDismiss = { menuItem = null },
-                                        isPinned = pin.isPinned,
-                                        onPlay = {
-                                            menuItem = null
-                                            openItem(item)
-                                        },
-                                        onShuffle = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) {
-                                                    val shuffled = songs.shuffled()
-                                                    playbackController.play(shuffled.first(), shuffled)
-                                                }
-                                            }
-                                        },
-                                        onPlayNext = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                            }
-                                        },
-                                        onAddToQueue = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                            }
-                                        },
-                                        onTogglePin = pin.toggle,
-                                        onShare = {
-                                            menuItem = null
-                                            scope.launch {
-                                                clipboard.setText("https://music.youtube.com/browse/${item.id}")
-                                            }
-                                        },
-                                        onGoToArtist = { artistId ->
-                                            menuItem = null
-                                            open(MobileRoute.Artist(artistId, ""))
-                                        },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    is ArtistItem -> {
-                        val pin = rememberSpeedDialToggle(item, database)
-                        ModalBottomSheet(
-                            onDismissRequest = { menuItem = null },
-                            shape = ComponentShapes.BottomSheetShape,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(bottom = 16.dp),
-                            ) {
-                                MediaMenuSheetContent(
-                                    artistMediaMenuModel(
-                                        artist = item,
-                                        onDismiss = { menuItem = null },
-                                        isPinned = pin.isPinned,
-                                        onPlay = {
-                                            menuItem = null
-                                            openItem(item)
-                                        },
-                                        onShuffle = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) {
-                                                    val shuffled = songs.shuffled()
-                                                    playbackController.play(shuffled.first(), shuffled)
-                                                }
-                                            }
-                                        },
-                                        onPlayNext = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                            }
-                                        },
-                                        onAddToQueue = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                            }
-                                        },
-                                        onTogglePin = pin.toggle,
-                                        onShare = {
-                                            menuItem = null
-                                            scope.launch {
-                                                clipboard.setText("https://music.youtube.com/channel/${item.id}")
-                                            }
-                                        },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    is PodcastItem -> {
-                        val pin = rememberSpeedDialToggle(item, database)
-                        ModalBottomSheet(
-                            onDismissRequest = { menuItem = null },
-                            shape = ComponentShapes.BottomSheetShape,
-                        ) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(bottom = 16.dp),
-                            ) {
-                                MediaMenuSheetContent(
-                                    podcastMediaMenuModel(
-                                        podcast = item,
-                                        onDismiss = { menuItem = null },
-                                        isPinned = pin.isPinned,
-                                        onPlay = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) {
-                                                    playbackController.play(songs.first(), songs)
-                                                }
-                                            }
-                                        },
-                                        onShuffle = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) {
-                                                    val shuffled = songs.shuffled()
-                                                    playbackController.play(shuffled.first(), shuffled)
-                                                }
-                                            }
-                                        },
-                                        onPlayNext = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                            }
-                                        },
-                                        onAddToQueue = {
-                                            menuItem = null
-                                            scope.launch {
-                                                val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                                if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                            }
-                                        },
-                                        onTogglePin = pin.toggle,
-                                        onShare = {
-                                            menuItem = null
-                                            scope.launch {
-                                                clipboard.setText("https://music.youtube.com/browse/${item.id}")
-                                            }
-                                        },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        AlertDialog(
-                            onDismissRequest = { menuItem = null },
-                            title = { Text(item.title) },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    menuItem = null
-                                    openItem(item)
-                                }) { Text(stringResource(Res.string.play)) }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { menuItem = null }) { Text(stringResource(Res.string.dismiss)) }
-                            },
-                        )
-                    }
-                }
+                MobileItemMenu(
+                    item = item,
+                    removeFromPlaylist = removeFromPlaylist,
+                    database = database,
+                    playbackController = playbackController,
+                    downloadedSongIds = downloadedSongIds,
+                    onDownloadSong = onDownloadSong,
+                    onRemoveDownloads = onRemoveDownloads,
+                    onDownloadSongs = onDownloadSongs,
+                    onDownloadPlaylist = onDownloadPlaylist,
+                    onRemovePlaylistDownloads = onRemovePlaylistDownloads,
+                    onDismiss = { menuItem = null },
+                    onAddToPlaylist = playlistWorkflow::select,
+                    onOpenItem = ::openItem,
+                    onOpenArtist = { open(MobileRoute.Artist(it, "")) },
+                    onOpenAlbum = { id, title -> open(MobileRoute.Album(id, title)) },
+                    onCopyText = { text -> scope.launch { clipboard.setText(text) } },
+                    scope = scope,
+                )
             }
 
-            addToPlaylistSong?.let { targetSong ->
-                ModalBottomSheet(
-                    onDismissRequest = { if (!playlistMutationInProgress) addToPlaylistSong = null },
-                    sheetState =
-                        rememberModalBottomSheetState(
-                            confirmValueChange = { !playlistMutationInProgress || it != SheetValue.Hidden },
-                        ),
-                    shape = ComponentShapes.BottomSheetShape,
-                ) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                    ) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.add_to_playlist),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            TextButton(
-                                onClick = { addToPlaylistSong = null },
-                                enabled = !playlistMutationInProgress,
-                            ) {
-                                Text(stringResource(Res.string.cancel))
-                            }
-                        }
-                        if (playlistMutationInProgress) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (playlistMutationFailed) {
-                            Text(
-                                stringResource(Res.string.playlist_update_failed),
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-
-                        ListItem(
-                            headlineContent = { Text(stringResource(Res.string.create_playlist)) },
-                            leadingContent = {
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                    contentDescription = null,
-                                )
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !playlistMutationInProgress) {
-                                        showCreatePlaylistDialog = true
-                                    },
-                        )
-
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                        ) {
-                            itemsIndexed(editablePlaylists) { _, playlist ->
-                                ListItem(
-                                    headlineContent = { Text(playlist.name) },
-                                    leadingContent = {
-                                        Icon(
-                                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable(enabled = !playlistMutationInProgress) {
-                                                playlistMutationInProgress = true
-                                                playlistMutationFailed = false
-                                                scope.launch {
-                                                    try {
-                                                        finishPlaylistAdd(playlist, targetSong)
-                                                    } finally {
-                                                        playlistMutationInProgress = false
-                                                    }
-                                                }
-                                            },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            duplicatePlaylist?.let { playlist ->
-                addToPlaylistSong?.let { song ->
-                    AlertDialog(
-                        onDismissRequest = { duplicatePlaylist = null },
-                        title = { Text(stringResource(Res.string.duplicates)) },
-                        text = { Text(stringResource(Res.string.song_already_in_named_playlist, song.title, playlist.name)) },
-                        confirmButton = {
-                            TextButton(
-                                enabled = !playlistMutationInProgress,
-                                onClick = {
-                                    duplicatePlaylist = null
-                                    playlistMutationInProgress = true
-                                    playlistMutationFailed = false
-                                    scope.launch {
-                                        try {
-                                            finishPlaylistAdd(playlist, song, allowDuplicate = true)
-                                        } finally {
-                                            playlistMutationInProgress = false
-                                        }
-                                    }
-                                },
-                            ) { Text(stringResource(Res.string.add_anyway)) }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(Res.string.cancel)) }
-                        },
-                    )
-                }
-            }
-
-            failedVideoId?.let { videoId ->
+            videoLookup.failedVideoId?.let { videoId ->
                 AlertDialog(
-                    onDismissRequest = { failedVideoId = null },
+                    onDismissRequest = videoLookup::dismissFailure,
                     title = { Text(stringResource(Res.string.error)) },
                     text = { Text(stringResource(Res.string.playback_error_unable_to_play_link)) },
                     confirmButton = {
                         TextButton(onClick = { playVideo(videoId) }) { Text(stringResource(Res.string.retry)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { failedVideoId = null }) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(onClick = videoLookup::dismissFailure) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
 
-            if (showCreatePlaylistDialog) {
-                AlertDialog(
-                    onDismissRequest = {
-                        if (!playlistMutationInProgress) {
-                            showCreatePlaylistDialog = false
-                            newPlaylistName = ""
-                        }
-                    },
-                    title = { Text(stringResource(Res.string.create_playlist)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = newPlaylistName,
-                                onValueChange = { newPlaylistName = it },
-                                label = { Text(stringResource(Res.string.playlist_name)) },
-                                singleLine = true,
-                                enabled = !playlistMutationInProgress,
-                            )
-                            if (playlistMutationInProgress) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            if (playlistMutationFailed) {
-                                Text(stringResource(Res.string.playlist_update_failed), color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = newPlaylistName.isNotBlank() && !playlistMutationInProgress,
-                            onClick = {
-                                val name = newPlaylistName.trim()
-                                val targetSong = addToPlaylistSong
-                                playlistMutationInProgress = true
-                                playlistMutationFailed = false
-                                scope.launch {
-                                    try {
-                                        val playlist = createStoredLocalPlaylist(database, name).getOrNull()
-                                        if (playlist == null) {
-                                            playlistMutationFailed = true
-                                            return@launch
-                                        }
-                                        showCreatePlaylistDialog = false
-                                        newPlaylistName = ""
-                                        if (targetSong != null) {
-                                            finishPlaylistAdd(playlist, targetSong)
-                                        }
-                                    } finally {
-                                        playlistMutationInProgress = false
-                                    }
-                                }
-                            },
-                        ) {
-                            Text(stringResource(Res.string.save))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                showCreatePlaylistDialog = false
-                                newPlaylistName = ""
-                            },
-                            enabled = !playlistMutationInProgress,
-                        ) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                    },
-                )
-            }
+            MobilePlaylistActions(playlistWorkflow, database)
 
             if (YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(
@@ -2479,9 +1502,7 @@ fun MobileApp(
                         showPlayer = false
                         open(MobileRoute.Album(albumId, playerState.currentSong?.album?.name ?: (playerState.currentSong?.title ?: "")))
                     },
-                    onAddToPlaylist = { song ->
-                        addToPlaylistSong = song
-                    },
+                    onAddToPlaylist = playlistWorkflow::select,
                 )
             }
         }
@@ -2507,8 +1528,3 @@ private fun mobileTokenLoginText(): TokenLoginText =
         signIn = stringResource(Res.string.sign_in),
         saveChanges = stringResource(Res.string.save_changes),
     )
-
-private fun String.isLikedMusicPlaylistId(): Boolean =
-    this == "LM" ||
-        this == "VLLM" ||
-        startsWith("LM:")

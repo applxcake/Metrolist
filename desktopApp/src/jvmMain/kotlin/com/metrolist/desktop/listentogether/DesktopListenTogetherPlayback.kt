@@ -6,8 +6,8 @@
 package com.metrolist.desktop.listentogether
 
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.listentogether.ListenTogetherPlayback
 import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem

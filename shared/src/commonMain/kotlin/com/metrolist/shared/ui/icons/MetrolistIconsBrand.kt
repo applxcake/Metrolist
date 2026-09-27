@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 object MetrolistIconsBrand {
     val Discord: ImageVector
         get() =
-            _Discord ?: ImageVector
+            cachedDiscord ?: ImageVector
                 .Builder(
                     name = "Discord",
                     defaultWidth = 24.dp,
@@ -31,12 +31,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Discord = it }
-    private var _Discord: ImageVector? = null
+                .also { cachedDiscord = it }
+    private var cachedDiscord: ImageVector? = null
 
     val LastFm: ImageVector
         get() =
-            _LastFm ?: ImageVector
+            cachedLastFm ?: ImageVector
                 .Builder(
                     name = "LastFm",
                     defaultWidth = 24.dp,
@@ -53,12 +53,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _LastFm = it }
-    private var _LastFm: ImageVector? = null
+                .also { cachedLastFm = it }
+    private var cachedLastFm: ImageVector? = null
 
     val Token: ImageVector
         get() =
-            _Token ?: ImageVector
+            cachedToken ?: ImageVector
                 .Builder(
                     name = "Token",
                     defaultWidth = 24.dp,
@@ -75,12 +75,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Token = it }
-    private var _Token: ImageVector? = null
+                .also { cachedToken = it }
+    private var cachedToken: ImageVector? = null
 
     val Github: ImageVector
         get() =
-            _Github ?: ImageVector
+            cachedGithub ?: ImageVector
                 .Builder(
                     name = "Github",
                     defaultWidth = 24.dp,
@@ -97,12 +97,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Github = it }
-    private var _Github: ImageVector? = null
+                .also { cachedGithub = it }
+    private var cachedGithub: ImageVector? = null
 
     val Telegram: ImageVector
         get() =
-            _Telegram ?: ImageVector
+            cachedTelegram ?: ImageVector
                 .Builder(
                     name = "Telegram",
                     defaultWidth = 24.dp,
@@ -119,12 +119,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Telegram = it }
-    private var _Telegram: ImageVector? = null
+                .also { cachedTelegram = it }
+    private var cachedTelegram: ImageVector? = null
 
     val Instagram: ImageVector
         get() =
-            _Instagram ?: ImageVector
+            cachedInstagram ?: ImageVector
                 .Builder(
                     name = "Instagram",
                     defaultWidth = 24.dp,
@@ -141,12 +141,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Instagram = it }
-    private var _Instagram: ImageVector? = null
+                .also { cachedInstagram = it }
+    private var cachedInstagram: ImageVector? = null
 
     val BuyMeACoffee: ImageVector
         get() =
-            _BuyMeACoffee ?: ImageVector
+            cachedBuyMeACoffee ?: ImageVector
                 .Builder(
                     name = "BuyMeACoffee",
                     defaultWidth = 24.dp,
@@ -163,12 +163,12 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _BuyMeACoffee = it }
-    private var _BuyMeACoffee: ImageVector? = null
+                .also { cachedBuyMeACoffee = it }
+    private var cachedBuyMeACoffee: ImageVector? = null
 
     val Youtube: ImageVector
         get() =
-            _Youtube ?: ImageVector
+            cachedYoutube ?: ImageVector
                 .Builder(
                     name = "Youtube",
                     defaultWidth = 24.dp,
@@ -185,6 +185,6 @@ object MetrolistIconsBrand {
                         fill = SolidColor(Color.Black),
                     )
                 }.build()
-                .also { _Youtube = it }
-    private var _Youtube: ImageVector? = null
+                .also { cachedYoutube = it }
+    private var cachedYoutube: ImageVector? = null
 }

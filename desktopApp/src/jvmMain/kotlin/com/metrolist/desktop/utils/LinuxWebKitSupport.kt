@@ -85,7 +85,8 @@ internal fun linuxWebKitInstallHint(
         } else {
             ""
         }
-    return "Metrolist needs WebKitGTK 4.1 ($LINUX_WEBKIT_SONAME) for embedded sign-in windows.\n\nInstall it with:\n$packageHint$appImageNote"
+    return "Metrolist needs WebKitGTK 4.1 ($LINUX_WEBKIT_SONAME) for embedded sign-in windows.\n\n" +
+        "Install it with:\n$packageHint$appImageNote"
 }
 
 internal fun osReleaseMatches(

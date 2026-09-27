@@ -1,4 +1,4 @@
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.app
 
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen

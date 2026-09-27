@@ -45,7 +45,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.deviceconnect.DeviceConnectPicker
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close

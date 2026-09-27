@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.knownPlayTimeMs
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.historyAlbumStats
 import com.metrolist.shared.db.historyArtistStats
 import com.metrolist.shared.db.historySongStats
@@ -22,7 +24,6 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
-import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -65,7 +66,7 @@ internal fun MobileStatisticsScreen(
             StatisticsUiState(
                 period = period,
                 totalTracks = rows.size,
-                totalTimeMs = rows.sumOf { it.event.playTime },
+                totalTimeMs = rows.sumOf { it.event.knownPlayTimeMs },
                 artistCount = rows.flatMap { it.song.artists }.distinctBy { it.id }.size,
                 albumCount = topAlbums.size,
                 dailyStats =

@@ -3,13 +3,14 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.playback
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.deviceconnect.bindListenTogether

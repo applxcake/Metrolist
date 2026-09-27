@@ -3,9 +3,9 @@ package com.metrolist.desktop.state.history
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.utils.HistoryEntry
-import com.metrolist.desktop.utils.HistoryRepository
+import com.metrolist.desktop.history.HistoryEntry
+import com.metrolist.desktop.history.HistoryRepository
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope

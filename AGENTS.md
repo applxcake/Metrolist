@@ -3,9 +3,9 @@
 | Module                | Purpose                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------- |
 | `androidApp`          | Android app                                                                         |
-| `desktopApp`          | Desktop app (`desktopMain` source set)                                              |
+| `desktopApp`          | Desktop app (`jvmMain` Kotlin; `src/desktopMain/resources/` for native resources)   |
 | `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
-| `shared`              | Shared KMP code (`commonMain`)                                                      |
+| `shared`              | Shared KMP (`commonMain`; `jvmSharedMain` HTTP/SABR; `desktopMain` FFmpeg)           |
 | `metroproto`          | Protobuf definitions - **do not modify**                                            |
 
 InnerTubeX is maintained in a separate GitHub repository and consumed as an external dependency.

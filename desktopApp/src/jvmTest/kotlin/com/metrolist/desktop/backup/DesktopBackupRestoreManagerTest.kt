@@ -5,11 +5,21 @@ import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
+import com.metrolist.shared.db.StoredHistoryPlay
+import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.db.history
+import com.metrolist.shared.db.historyArtistPlays
+import com.metrolist.shared.db.importHistory
+import com.metrolist.shared.db.recordHistoryPlay
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -92,6 +102,24 @@ class DesktopBackupRestoreManagerTest {
             val initial = getDatabaseBuilder(database).build()
             try {
                 initial.dao().upsert(SongEntity(id = "backed-up", title = "Backed-up song"))
+                initial.importHistory(
+                    "old",
+                    listOf(
+                        StoredHistoryPlay(
+                            9,
+                            "backed-up",
+                            "Past title",
+                            "Past artist",
+                            "Past album",
+                            182,
+                            "art",
+                            1_765_000_000_000,
+                            "LOCAL",
+                            null,
+                            false,
+                        ),
+                    ),
+                )
             } finally {
                 initial.close()
             }
@@ -107,6 +135,43 @@ class DesktopBackupRestoreManagerTest {
             DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
             DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { emptyList() }
 
+            val restored = getDatabaseBuilder(database).build()
+            try {
+                assertEquals("Past title", restored.history().single().title)
+                assertEquals("Past artist", restored.history().single().artists)
+                assertEquals(182L, restored.history().single().duration)
+                restored.dao().delete(
+                    restored
+                        .dao()
+                        .historyRows()
+                        .single()
+                        .event,
+                )
+                assertEquals(false, restored.dao().historyImportEnabled())
+                assertFailsWith<IllegalStateException> {
+                    restored.importHistory(
+                        "other-device",
+                        listOf(
+                            StoredHistoryPlay(
+                                9,
+                                "backed-up",
+                                "Past title",
+                                "Past artist",
+                                "Past album",
+                                182,
+                                "art",
+                                1_765_000_000_000,
+                                "LOCAL",
+                                null,
+                                false,
+                            ),
+                        ),
+                    )
+                }
+                assertTrue(restored.history().isEmpty())
+            } finally {
+                restored.close()
+            }
             DriverManager.getConnection("jdbc:sqlite:${database.absolutePath}").use { connection ->
                 connection.createStatement().use { statement ->
                     statement.executeQuery("SELECT title FROM song WHERE id='backed-up'").use { result ->
@@ -193,6 +258,152 @@ class DesktopBackupRestoreManagerTest {
             },
         )
         assertTrue(archive.isFile)
+        DriverManager.getConnection("jdbc:sqlite:${database.absolutePath}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT enabled FROM history_import_policy WHERE id = 1").use { result ->
+                    assertTrue(result.next())
+                    assertEquals(0, result.getInt(1))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun version51BackupPreservesDisplayOnlySnapshotWithoutInventingArtistBoundaries() =
+        runBlocking {
+            val old = File(root, "version51.db")
+            val source = getDatabaseBuilder(old).build()
+            try {
+                source.importHistory(
+                    "old",
+                    listOf(
+                        StoredHistoryPlay(
+                            1,
+                            "song",
+                            "Title",
+                            "Tyler, The Creator",
+                            "Album",
+                            180,
+                            "art",
+                            1_765_000_000_000,
+                            "LOCAL",
+                            null,
+                            false,
+                        ),
+                    ),
+                )
+            } finally {
+                source.close()
+            }
+            DriverManager.getConnection("jdbc:sqlite:${old.absolutePath}").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("ALTER TABLE history_snapshot DROP COLUMN artistNamesJson")
+                    sql.execute("ALTER TABLE history_snapshot DROP COLUMN albumId")
+                    sql.execute("PRAGMA user_version = 51")
+                }
+            }
+            val archive = File(root, "version51.zip")
+            writeArchive(archive, old, databaseVersion = 51)
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { emptyList() }
+            val restored = getDatabaseBuilder(database).build()
+            try {
+                assertEquals("Tyler, The Creator", restored.history().single().artists)
+                assertEquals(listOf("Tyler, The Creator"), restored.history().single().artistNames)
+                assertEquals(setOf("Tyler, The Creator"), restored.history().historyArtistPlays().keys)
+                assertEquals(false, restored.dao().historyImportEnabled())
+            } finally {
+                restored.close()
+            }
+        }
+
+    @Test
+    fun newBackupPreservesStructuredCreditsAndAlbumId() =
+        runBlocking {
+            val initial = getDatabaseBuilder(database).build()
+            try {
+                initial.recordHistoryPlay(
+                    SongItem(
+                        "song",
+                        "Title",
+                        "art",
+                        listOf(ArtistTiny("lead", "Earth, Wind & Fire"), ArtistTiny("guest", "Guest")),
+                        AlbumTiny("album-id", "Album"),
+                    ),
+                    1_765_000_000_000,
+                )
+            } finally {
+                initial.close()
+            }
+            val archive = File(root, "structured.zip")
+            DesktopBackupRestoreManager.backup(archive).getOrThrow()
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { emptyList() }
+            val restored = getDatabaseBuilder(database).build()
+            try {
+                assertEquals(listOf("Earth, Wind & Fire", "Guest"), restored.history().single().artistNames)
+                assertEquals("album-id", restored.history().single().albumId)
+            } finally {
+                restored.close()
+            }
+        }
+
+    @Test
+    fun version50BackupRestoresEventsWithoutReplayingUnbackedLegacyHistory() {
+        runBlocking {
+            val old = File(root, "version50.db")
+            val source = getDatabaseBuilder(old).build()
+            try {
+                source.dao().upsert(SongEntity(id = "kept", title = "Original song"))
+                source.dao().insert(
+                    Event(
+                        songId = "kept",
+                        timestamp = LocalDateTime(2025, 1, 1, 0, 0),
+                        playTime = 12_000,
+                    ),
+                )
+                source.dao().insert(
+                    Event(
+                        songId = "kept",
+                        timestamp = LocalDateTime(2025, 1, 2, 0, 0),
+                        playTime = 240_000,
+                        source = "YOUTUBE",
+                        remoteFeedbackToken = "old-remote-token",
+                    ),
+                )
+            } finally {
+                source.close()
+            }
+            DriverManager.getConnection("jdbc:sqlite:${old.absolutePath}").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("DROP TABLE history_provenance")
+                    sql.execute("DROP TABLE history_snapshot")
+                    sql.execute("DROP TABLE history_import_policy")
+                    sql.execute("ALTER TABLE event DROP COLUMN playTimeKnown")
+                    sql.execute("PRAGMA user_version = 50")
+                }
+            }
+            val archive = File(root, "version50.zip")
+            writeArchive(archive, old, databaseVersion = 50)
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { emptyList() }
+            val restored = getDatabaseBuilder(database).build()
+            try {
+                assertEquals(2, restored.history().size)
+                assertEquals(12_000L, restored.history().first { it.source == "LOCAL" }.playTimeMs)
+                assertEquals(null, restored.history().first { it.source == "YOUTUBE" }.playTimeMs)
+                assertEquals("old-remote-token", restored.history().first { it.source == "YOUTUBE" }.remoteFeedbackToken)
+                assertEquals(false, restored.dao().historyImportEnabled())
+                assertFailsWith<IllegalStateException> {
+                    restored.importHistory(
+                        "old",
+                        listOf(StoredHistoryPlay(1, "kept", "Deleted", "Artist", null, null, null, 0, "LOCAL", null, false)),
+                    )
+                }
+            } finally {
+                restored.close()
+            }
+        }
     }
 
     @Test

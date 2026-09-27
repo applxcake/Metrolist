@@ -53,9 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.LibraryState
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.desktop.state.content.LibraryState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cached_images_count
@@ -394,7 +394,6 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     OutlinedButton(
                                         onClick = {
                                             DownloadManager.clearAllDownloads()
-                                            LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(10.dp),

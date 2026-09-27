@@ -95,7 +95,7 @@ class StatsViewModel(
                     topArtists = artists,
                     topAlbums = albums,
                     totalScrobbles = allRecent.size,
-                    totalTimeMs = allRecent.sumOf { it.playTimeMs },
+                    totalTimeMs = allRecent.sumOf { it.playTimeMs ?: 0L },
                     dailyStats = daily,
                     hourlyStats = hourly,
                     recentScrobbles = recent,

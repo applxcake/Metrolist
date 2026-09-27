@@ -27,15 +27,6 @@ subprojects {
 
     configure<KtlintExtension> {
         version.set("1.8.0")
-        if (name in setOf("androidApp", "desktopApp", "shared")) {
-            baseline.set(layout.projectDirectory.file("ktlint-baseline.xml"))
-        }
-        additionalEditorconfig.set(
-            mapOf(
-                "ktlint_function_naming_ignore_when_annotated_with" to "Composable",
-                "ktlint_standard_kdoc" to "disabled",
-            ),
-        )
         filter {
             exclude { element -> element.file.invariantSeparatorsPath.contains("/build/generated/") }
         }

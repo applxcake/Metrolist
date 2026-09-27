@@ -6,12 +6,12 @@ import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.innertubex.utils.parseCookieString
 import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
-import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

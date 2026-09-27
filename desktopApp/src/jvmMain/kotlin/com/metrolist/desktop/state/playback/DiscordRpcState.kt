@@ -1,13 +1,14 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.playback
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -18,7 +19,13 @@ import com.metrolist.shared.generated.resources.discord_button1_text_default
 import com.metrolist.shared.generated.resources.discord_button2_text_default
 import com.metrolist.shared.generated.resources.discord_unknown_album
 import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import java.util.LinkedHashMap
@@ -35,13 +42,63 @@ object DiscordRpcState {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean = size > 30
         }
 
+    private var artistIconJob: Job? = null
+
+    internal fun onTrackChanged(
+        song: SongItem?,
+        scope: CoroutineScope,
+    ) {
+        artistIconJob?.cancel()
+        cachedArtistIcon = null
+        if (song == null || !discordRpcEnabled || !discordRpcShowArtistIcon) return
+        val artist = song.artists.firstOrNull() ?: return
+        artistIconJob =
+            scope.launch {
+                val artistId = artist.id
+                val cacheKey = artistId ?: artist.name
+                val icon =
+                    artistIconCache[cacheKey] ?: when (ArtistState.artistIconSource) {
+                        ArtistSource.YOUTUBE -> {
+                            artist.thumbnail ?: artistId?.takeIf(String::isNotEmpty)?.let {
+                                GlobalYouTubeRepository.instance.fetchArtistThumbnail(it)
+                            }
+                        }
+
+                        ArtistSource.ITUNES -> {
+                            ArtistState.fetchArtistBannerOnDemand(
+                                artistId ?: artist.name,
+                                artist.name,
+                                ArtistSource.ITUNES,
+                            )
+                        }
+
+                        ArtistSource.LASTFM -> {
+                            ArtistState.fetchLastFmIcon(artist.name)
+                        }
+
+                        ArtistSource.CUSTOM -> {
+                            ArtistState.getCustomArtistBanner(artistId ?: artist.name)
+                                ?: ArtistState.fetchLastFmIcon(artist.name)
+                        }
+                    }
+                if (PlayerState.currentTrack?.id != song.id) return@launch
+                cachedArtistIcon = (icon ?: artist.thumbnail)?.substringBefore("=w")
+                cachedArtistIcon?.let { artistIconCache[cacheKey] = it }
+                updateDiscordRpc()
+            }
+    }
+
     internal fun updateDiscordRpc() {
         if (!PlayerState.externalReportingEnabled || !discordRpcEnabled) {
             DiscordRpcManager.clear()
             return
         }
 
-        val song = PlayerState.currentTrack ?: return
+        val song =
+            PlayerState.currentTrack ?: run {
+                DiscordRpcManager.clear()
+                return
+            }
         val isPlaying = PlayerState.isPlaying
 
         val now = System.currentTimeMillis()

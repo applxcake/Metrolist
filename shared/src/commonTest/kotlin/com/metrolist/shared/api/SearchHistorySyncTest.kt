@@ -1,7 +1,6 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
-import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -29,7 +28,7 @@ class SearchHistorySyncTest {
             val engine = MockEngine { respondJson("{}") }
             val innerTube = authenticatedInnerTube(engine)
 
-            innerTube.search(YouTubeClient.WEB_REMIX, query = "private lookup", setLogin = false)
+            YouTubeRepository(innerTube).search("private lookup", recordSearchHistory = false)
 
             val request = engine.requestHistory.single()
             assertNull(request.headers[HttpHeaders.Authorization])
@@ -43,7 +42,7 @@ class SearchHistorySyncTest {
             val engine = MockEngine { respondJson("{}") }
             val innerTube = authenticatedInnerTube(engine)
 
-            innerTube.search(YouTubeClient.WEB_REMIX, query = "submitted search", setLogin = true)
+            YouTubeRepository(innerTube).search("submitted search")
 
             val request = engine.requestHistory.single()
             assertNotNull(request.headers[HttpHeaders.Authorization])

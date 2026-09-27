@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -103,6 +104,21 @@ class AlbumPaginationTest {
                 client.close()
             }
         }
+
+    @Test
+    fun albumHeaderParserRetainsCanonicalPlaylistAndReportedCount() {
+        val parsed =
+            assertNotNull(YouTubeAlbumParser.parseAlbumHeader(repositoryJson.decodeFromString<BrowseResponse>(initial), "MPREb_test"))
+        assertEquals("OLAK5uy_test", parsed.item.playlistId)
+        assertEquals(2, parsed.item.songCount)
+        assertEquals(
+            "Artist",
+            parsed.item.artists
+                .single()
+                .name,
+        )
+        assertNull(YouTubeAlbumParser.parseAlbumHeader(repositoryJson.decodeFromString<BrowseResponse>("{}"), "missing"))
+    }
 
     private val initial = """{
       "microformat":{"microformatDataRenderer":{"urlCanonical":"https://www.youtube.com/playlist?list=OLAK5uy_test"}},

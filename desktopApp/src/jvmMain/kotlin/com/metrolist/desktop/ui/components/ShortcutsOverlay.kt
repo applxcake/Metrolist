@@ -67,7 +67,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.close

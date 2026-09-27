@@ -6,9 +6,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.state.history.HistoryScreenState
-import com.metrolist.desktop.utils.HistoryEntry
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.ui.screens.HistoryContent
@@ -39,7 +39,7 @@ fun HistoryScreen() {
                 extractArtists = HistoryEntry::artists,
                 extractAlbum = HistoryEntry::album,
                 extractPlayedAt = HistoryEntry::playedAt,
-                extractPlayTimeMs = { it.duration?.times(1000L) },
+                extractPlayTimeMs = HistoryEntry::playTimeMs,
             )
         }
 
@@ -93,7 +93,7 @@ private fun HistoryEntry.toUi() =
         thumbnailUrl = thumbnailUrl,
         playedAt = playedAt,
         remoteFeedbackToken = remoteFeedbackToken,
-        playTimeMs = duration?.times(1000L) ?: 0L,
+        playTimeMs = playTimeMs,
     )
 
 private fun formatHistoryMonth(playedAt: Long): String =

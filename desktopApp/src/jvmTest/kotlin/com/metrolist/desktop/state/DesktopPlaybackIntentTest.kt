@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.desktop.state.playback.setPlaying
 import com.metrolist.shared.playback.MusicPlayer
 import kotlin.test.Test
 import kotlin.test.assertFalse

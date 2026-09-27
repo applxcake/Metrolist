@@ -22,19 +22,19 @@ import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.input.triggerSearchShortcut
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.AuthState
-import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.LibraryState
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PodcastState
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.auth.AuthState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.BrowseState
+import com.metrolist.desktop.state.content.LibraryState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.content.PodcastState
+import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.LyricsState
+import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.utils.MacMenuBarTemplateHelper
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.shared.generated.resources.Res
@@ -410,8 +410,6 @@ fun FrameWindowScope.DesktopMenuBar(
                     currentTrack?.let {
                         if (isDownloaded) {
                             DownloadManager.deleteDownload(it.id)
-                            LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
-                            LibraryState.downloadStates = DownloadManager.downloadStates.value
                         } else {
                             DownloadManager.download(it)
                         }

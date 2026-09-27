@@ -10,19 +10,20 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
-import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
@@ -71,9 +72,6 @@ private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
 private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
 private const val HOME_LOG_TAG = "HomeViewModel"
 
-private fun String?.withoutHistoryArtistPlaceholder(): String? =
-    this?.takeIf { it.isNotBlank() && it != "unknown" && !it.startsWith("LH:") }
-
 internal val homeCacheJson =
     Json {
         ignoreUnknownKeys = true
@@ -99,48 +97,6 @@ internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
                     url.isNotBlank() && url.length <= MAX_LASTFM_AVATAR_URL_CHARS
             }
     }
-}
-
-fun Song.toSongItem(): SongItem {
-    val canonicalArtists =
-        orderedArtists.map { artist ->
-            ArtistTiny(
-                id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
-                name = artist.name,
-                thumbnail = artist.thumbnailUrl,
-            )
-        }
-    return SongItem(
-        id = song.id,
-        title = song.customTitle ?: song.title,
-        customTitle = song.customTitle,
-        customArtist = song.customArtist,
-        canonicalTitle = song.title,
-        canonicalArtists = canonicalArtists,
-        thumbnail = song.thumbnailUrl,
-        artists =
-            song.customArtist?.takeIf(String::isNotBlank)?.let { name ->
-                listOf(canonicalArtists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
-            } ?: canonicalArtists,
-        album = song.albumId?.let { AlbumTiny(it, song.albumName ?: "") },
-        duration = song.duration.takeIf { it > 0 }?.toLong(),
-        isExplicit = song.explicit,
-        endpointParams = song.id.takeIf { song.isLocal && it.startsWith("file:") },
-        libraryAddToken = song.libraryAddToken,
-        libraryRemoveToken = song.libraryRemoveToken,
-        isUploaded = song.isUploaded,
-        isLocal = song.isLocal,
-        year = song.year ?: album?.year,
-        uploadEntityId = song.uploadEntityId,
-        musicVideoType =
-            when {
-                song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
-                song.isVideo -> MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
-                else -> null
-            },
-        podcastId = song.albumId.takeIf { song.isEpisode },
-        explicitness = song.explicitness ?: song.explicit.takeIf { it },
-    )
 }
 
 internal fun List<ArtistTiny>.withFallbackMetadata(fallback: List<ArtistTiny>): List<ArtistTiny> {
@@ -190,17 +146,6 @@ internal fun SongItem.withFallbackMetadata(fallback: SongItem?): SongItem {
         explicitness = if (isExplicit || fallback.isExplicit) true else artworkExplicitness ?: fallback.artworkExplicitness,
     )
 }
-
-@Stable
-@Serializable
-data class UserPlaylist(
-    val id: String,
-    val name: String,
-    val thumbnailUrl: String?,
-    val songCount: Int?,
-    val author: String? = null,
-    val isAutoPlaylist: Boolean = false,
-)
 
 internal suspend fun <T> homeRequestResult(request: suspend () -> T): Result<T> =
     withContext(Dispatchers.Default) {

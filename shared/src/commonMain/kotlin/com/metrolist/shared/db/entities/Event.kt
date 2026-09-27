@@ -31,7 +31,10 @@ data class Event(
     @ColumnInfo(index = true) val songId: String,
     val timestamp: LocalDateTime,
     val playTime: Long,
+    @ColumnInfo(defaultValue = "1") val playTimeKnown: Boolean = true,
     @ColumnInfo(defaultValue = "'LOCAL'") val source: String = "LOCAL",
     val remoteFeedbackToken: String? = null,
     @ColumnInfo(defaultValue = false.toString()) val remoteSynced: Boolean = false,
 )
+
+val Event.knownPlayTimeMs: Long get() = if (playTimeKnown) playTime else 0L

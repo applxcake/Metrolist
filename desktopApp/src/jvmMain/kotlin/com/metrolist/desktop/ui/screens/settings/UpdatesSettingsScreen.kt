@@ -18,8 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.check_for_updates
 import com.metrolist.shared.generated.resources.check_for_updates_desc

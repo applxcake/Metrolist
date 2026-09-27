@@ -184,7 +184,7 @@ data class SpeedDialItem(
     }
 }
 
-private fun String?.withoutHistoryArtistPlaceholder(): String? =
+internal fun String?.withoutHistoryArtistPlaceholder(): String? =
     this?.takeIf { it.isNotBlank() && it != "unknown" && !it.startsWith("LH:") }
 
 private fun String?.decodeStringList(): List<String> =

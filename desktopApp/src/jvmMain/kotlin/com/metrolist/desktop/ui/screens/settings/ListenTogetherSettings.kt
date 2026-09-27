@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackCoordinator
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.ui.listentogether.ListenTogetherBlockedUsersScreen

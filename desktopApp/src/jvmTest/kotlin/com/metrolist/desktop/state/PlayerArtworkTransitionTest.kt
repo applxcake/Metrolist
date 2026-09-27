@@ -1,5 +1,7 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.desktop.state.playback.resolvedAnimatedCoverUrl
+import com.metrolist.desktop.state.playback.retainedAnimatedCoverUrl
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test

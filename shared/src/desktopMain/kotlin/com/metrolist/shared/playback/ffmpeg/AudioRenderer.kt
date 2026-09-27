@@ -7,12 +7,12 @@ import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.log10
 
-actual class AudioRenderer private constructor(
+class AudioRenderer private constructor(
     private val sampleRate: Int,
     private val channelCount: Int,
     lineFactory: (AudioFormat, Int) -> SourceDataLine,
 ) {
-    actual constructor(sampleRate: Int, channelCount: Int) : this(sampleRate, channelCount, ::openAudioLine)
+    constructor(sampleRate: Int, channelCount: Int) : this(sampleRate, channelCount, ::openAudioLine)
 
     internal constructor(sampleRate: Int, channelCount: Int, line: SourceDataLine) :
         this(sampleRate, channelCount, { _, _ -> line })
@@ -60,7 +60,7 @@ actual class AudioRenderer private constructor(
             }
     }
 
-    actual fun writePcmData(data: ByteArray?) {
+    fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
@@ -160,7 +160,7 @@ actual class AudioRenderer private constructor(
         return result
     }
 
-    actual fun resetPosition(mediaMs: Long) {
+    fun resetPosition(mediaMs: Long) {
         synchronized(safeLock) {
             outputGeneration++
             safeLock.notifyAll()
@@ -175,7 +175,7 @@ actual class AudioRenderer private constructor(
     /**
      * Milliseconds of audio actually played through the line since [mediaMs] was anchored.
      */
-    actual fun getPlayedPositionMs(): Long =
+    fun getPlayedPositionMs(): Long =
         if (line.isOpen) {
             // PCM writes may block on a full device buffer; clock reads must not wait for them.
             positionClock.position(line.longFramePosition)
@@ -183,7 +183,7 @@ actual class AudioRenderer private constructor(
             0L
         }
 
-    actual fun pause() {
+    fun pause() {
         synchronized(safeLock) {
             isPlaying = false
             if (line.isOpen && line.isActive) {
@@ -195,7 +195,7 @@ actual class AudioRenderer private constructor(
         }
     }
 
-    actual fun resume() {
+    fun resume() {
         synchronized(safeLock) {
             isPlaying = true
             if (line.isOpen && !line.isActive) {
@@ -208,7 +208,7 @@ actual class AudioRenderer private constructor(
         }
     }
 
-    actual fun flush() {
+    fun flush() {
         synchronized(safeLock) {
             outputGeneration++
             safeLock.notifyAll()
@@ -220,7 +220,7 @@ actual class AudioRenderer private constructor(
         }
     }
 
-    actual fun setPlaybackSpeed(speed: Float) {
+    fun setPlaybackSpeed(speed: Float) {
         require(speed.isFinite() && speed in 0.5f..2f)
         synchronized(safeLock) {
             if (speed != playbackSpeed) {
@@ -230,7 +230,7 @@ actual class AudioRenderer private constructor(
         }
     }
 
-    actual fun drain(shouldContinue: () -> Boolean): Boolean {
+    fun drain(shouldContinue: () -> Boolean): Boolean {
         val (pending, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!shouldContinue()) return false
@@ -246,7 +246,7 @@ actual class AudioRenderer private constructor(
         )
     }
 
-    actual fun setVolume(volume: Float) {
+    fun setVolume(volume: Float) {
         val clampedVol = volume.coerceIn(0.0f, 1.0f)
         this.volume = clampedVol
         masterGainControl?.let { control ->
@@ -263,17 +263,17 @@ actual class AudioRenderer private constructor(
         }
     }
 
-    actual fun getVolume(): Float = this.volume
+    fun getVolume(): Float = this.volume
 
-    actual fun isPlaying(): Boolean = isPlaying && hasWrittenAudio
+    fun isPlaying(): Boolean = isPlaying && hasWrittenAudio
 
-    actual fun getAudioSessionId(): Int = 0
+    fun getAudioSessionId(): Int = 0
 
-    actual fun setPreferredDevice(device: Any?) {
+    fun setPreferredDevice(device: Any?) {
         // Not implemented on desktop yet
     }
 
-    actual fun close() {
+    fun close() {
         synchronized(safeLock) {
             outputGeneration++
             safeLock.notifyAll()

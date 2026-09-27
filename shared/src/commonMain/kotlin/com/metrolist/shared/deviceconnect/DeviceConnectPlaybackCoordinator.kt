@@ -2367,29 +2367,21 @@ class DeviceConnectPlaybackCoordinator(
         val local = canonical ?: return
         val remote = pending.remote
         val sameQueue = sameDcQueue(local.playback.queue, remote.playback.queue)
-        val common = pending.commonQueueStateId
-        val localChanged = common != null && local.queueStateId != common
-        val remoteChanged = common != null && remote.queueStateId != common
-        if (!pending.explicit && !sameQueue && (common == null || (localChanged && remoteChanged))) {
+        val chooseLocal =
+            selectLocalMergePlayback(
+                local = local,
+                remote = remote,
+                explicit = pending.explicit,
+                commonQueueStateId = pending.commonQueueStateId,
+                elected = pending.elected,
+                initiatorId = pending.initiatorId,
+            )
+        if (chooseLocal == null) {
             _state.value = _state.value.copy(error = DcSyncError.SPLIT_CONFLICT)
             sendMergeError(pending, DcSyncError.SPLIT_CONFLICT)
             clearPendingMerge(keepConflict = true, abort = true)
             return
         }
-        val chooseLocal =
-            if (pending.explicit) {
-                when {
-                    local.playback.playing != remote.playback.playing -> local.playback.playing
-                    else -> pending.initiatorId in local.members
-                }
-            } else {
-                when {
-                    sameQueue -> pending.elected in local.members
-                    localChanged -> true
-                    remoteChanged -> false
-                    else -> pending.elected in local.members
-                }
-            }
         val selected = if (chooseLocal) local else remote
         if (!selected.playback.isShareableDeviceConnectState()) {
             sendMergeError(pending, DcSyncError.UNSHAREABLE_QUEUE)

@@ -83,6 +83,17 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun videoModeTargetRejectsStalePlaybackAndQueueRequests() {
+        val target = AndroidVideoModeController.PlaybackTarget("source", playbackInstanceId = 7L, queueRequestId = 19L)
+
+        assertTrue(target.isCurrent(3L, 3L, 7L, 19L, "source"))
+        assertFalse(target.isCurrent(3L, 4L, 7L, 19L, "source"))
+        assertFalse(target.isCurrent(3L, 3L, 8L, 19L, "source"))
+        assertFalse(target.isCurrent(3L, 3L, 7L, 20L, "source"))
+        assertFalse(target.isCurrent(3L, 3L, 7L, 19L, "counterpart"))
+    }
+
+    @Test
     fun warmedReplacementCatchesUpWithCurrentPlayback() {
         assertEquals(
             14_500L,

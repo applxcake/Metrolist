@@ -3,29 +3,30 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.content
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadedFile
+import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.DesktopNavigation
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.navigation.Screen
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 object LibraryState {
     // Download manager state
     var downloadStates by mutableStateOf(DownloadManager.downloadStates.value)
     var downloadProgress by mutableStateOf(DownloadManager.downloadProgress.value)
-    var downloadedFiles by mutableStateOf<List<DownloadedFile>>(emptyList())
+    var downloadedFiles by mutableStateOf<List<DownloadedFile>>(DownloadManager.downloadedFiles.value)
+        private set
     var isDownloadManagerLoaded by mutableStateOf(false)
     var sessionCompletedCount by mutableStateOf(DownloadManager.sessionCompletedCount.value)
     var sessionTotalCount by mutableStateOf(DownloadManager.sessionTotalCount.value)
@@ -59,8 +60,10 @@ object LibraryState {
             }
         }
         AppState.scope.launch {
-            downloadedFiles = withContext(Dispatchers.IO) { DownloadManager.getDownloadedFiles() }
-            isDownloadManagerLoaded = true
+            DownloadManager.downloadedFiles.collectLatest { files ->
+                downloadedFiles = files
+                isDownloadManagerLoaded = true
+            }
         }
     }
 

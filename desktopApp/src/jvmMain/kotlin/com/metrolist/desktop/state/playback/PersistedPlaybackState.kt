@@ -1,4 +1,4 @@
-package com.metrolist.desktop.state
+package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.MusicQueueSnapshot

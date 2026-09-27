@@ -18,6 +18,10 @@ class LegacyBackupDataMigrationTest {
                     "CREATE TABLE speed_dial (id TEXT PRIMARY KEY, type TEXT NOT NULL)",
                     "CREATE TABLE playlist (id TEXT PRIMARY KEY, name TEXT NOT NULL, browseId TEXT, isEditable INTEGER NOT NULL, isLocal INTEGER NOT NULL, remoteSongCount INTEGER NOT NULL, thumbnailUrl TEXT)",
                     "CREATE TABLE playlist_song_map (playlistId TEXT NOT NULL)",
+                    "CREATE TABLE history_import_policy (id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL)",
+                    "CREATE TABLE event (id INTEGER PRIMARY KEY, source TEXT NOT NULL, playTime INTEGER NOT NULL, playTimeKnown INTEGER NOT NULL)",
+                    "INSERT INTO event VALUES (1, 'LOCAL', 30000, 1)",
+                    "INSERT INTO event VALUES (2, 'YOUTUBE', 240000, 1)",
                     "INSERT INTO song VALUES ('song', 425)",
                     "INSERT INTO lyrics VALUES ('song', ${if (version < 45) 0 else 425})",
                     "INSERT INTO speed_dial VALUES ('MPSPpodcast', '${if (version < 45) "PLAYLIST" else "PODCAST"}')",
@@ -26,6 +30,19 @@ class LegacyBackupDataMigrationTest {
 
                 legacyBackupDataMigrations(version).forEach { sql -> connection.prepare(sql).use { it.step() } }
 
+                connection.prepare("SELECT playTime, playTimeKnown FROM event WHERE id = 2").use {
+                    assertEquals(true, it.step())
+                    assertEquals(240_000L, it.getLong(0))
+                    assertEquals(if (version < 51) 0L else 1L, it.getLong(1), "remote listening time for version $version")
+                }
+                connection.prepare("SELECT playTimeKnown FROM event WHERE id = 1").use {
+                    assertEquals(true, it.step())
+                    assertEquals(1L, it.getLong(0))
+                }
+                connection.prepare("SELECT enabled FROM history_import_policy WHERE id = 1").use {
+                    assertEquals(version < 51, it.step(), "old backups suppress legacy import")
+                    if (version < 51) assertEquals(0L, it.getLong(0))
+                }
                 connection.prepare("SELECT offsetMs FROM lyrics WHERE id = 'song'").use {
                     assertEquals(true, it.step())
                     assertEquals(425L, it.getLong(0), "lyrics offset for version $version")
@@ -71,6 +88,11 @@ class LegacyBackupDataMigrationTest {
         requireSupportedBackupDatabaseTables(39, tables)
         requireSupportedBackupDatabaseTables(40, tables + "cached_audio")
         requireSupportedBackupDatabaseTables(50, tables + "import_track_match")
+        requireSupportedBackupDatabaseTables(
+            51,
+            tables + setOf("import_track_match", "history_snapshot", "history_provenance", "history_import_policy"),
+        )
+        assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(51, tables + "import_track_match") }
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(50, tables) }
         requireSupportedBackupDatabaseTables(1, setOf("song", "artist", "playlist", "playlist_song"))
         requireSupportedBackupDatabaseTables(
