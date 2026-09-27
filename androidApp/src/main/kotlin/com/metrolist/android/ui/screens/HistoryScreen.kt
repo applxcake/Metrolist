@@ -80,6 +80,7 @@ private fun HistoryEntry.toUi() =
         thumbnailUrl = thumbnailUrl,
         playedAt = playedAt,
         remoteFeedbackToken = remoteFeedbackToken,
+        playTimeMs = playTimeMs,
     )
 
 private fun formatHistoryMonth(playedAt: Long): String =

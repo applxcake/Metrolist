@@ -18,5 +18,25 @@ class HistoryPresentationTest {
         assertEquals(HistoryDateBucket.MONTH, bucket("2026-08-06T12:00:00Z"))
     }
 
+    @Test
+    fun formatsTimeTextBasedOnSortMode() {
+        val entry =
+            HistoryEntryUi(
+                id = "1",
+                songId = "song-1",
+                title = "Song",
+                artists = "Artist",
+                album = null,
+                thumbnailUrl = null,
+                playedAt = now,
+                remoteFeedbackToken = null,
+                playTimeMs = 123_000L,
+            )
+
+        assertEquals("2:03", historyEntryTimeText(entry, HistorySortMode.PLAY_TIME) { "5 minutes ago" })
+        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.NEWEST) { "5 minutes ago" })
+        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.TITLE) { "5 minutes ago" })
+    }
+
     private fun bucket(timestamp: String) = historyDateBucket(Instant.parse(timestamp).toEpochMilliseconds(), now, utc)
 }

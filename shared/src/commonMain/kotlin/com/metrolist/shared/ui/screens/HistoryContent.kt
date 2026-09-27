@@ -89,6 +89,7 @@ import com.metrolist.shared.model.HistoryDateBucket
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.historyDateBucket
+import com.metrolist.shared.model.historyEntryTimeText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
 import com.metrolist.shared.ui.components.HistoryEntryRow
@@ -300,7 +301,12 @@ fun HistoryContent(
                                         artists = entry.artists,
                                         album = entry.album,
                                         thumbnailUrl = entry.thumbnailUrl,
-                                        relativeTimeText = historyRelativeTime(entry.playedAt, nowMs),
+                                        relativeTimeText =
+                                            historyEntryTimeText(
+                                                entry = entry,
+                                                sortMode = sortMode,
+                                                formatRelativeTime = { historyRelativeTime(entry.playedAt, nowMs) },
+                                            ),
                                         isSelected = entry.id in selectedIds,
                                         isSelectMode = isSelectMode,
                                         groupPosition = groupPosition,

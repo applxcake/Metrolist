@@ -1,5 +1,6 @@
 package com.metrolist.shared.model
 
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -41,3 +42,14 @@ fun historyDateBucket(
         else -> HistoryDateBucket.MONTH
     }
 }
+
+inline fun historyEntryTimeText(
+    entry: HistoryEntryUi,
+    sortMode: HistorySortMode,
+    formatRelativeTime: () -> String,
+): String =
+    if (sortMode == HistorySortMode.PLAY_TIME) {
+        formatDuration(entry.playTimeMs)
+    } else {
+        formatRelativeTime()
+    }

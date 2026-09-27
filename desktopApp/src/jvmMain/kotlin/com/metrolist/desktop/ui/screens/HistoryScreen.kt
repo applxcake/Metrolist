@@ -39,7 +39,7 @@ fun HistoryScreen() {
                 extractArtists = HistoryEntry::artists,
                 extractAlbum = HistoryEntry::album,
                 extractPlayedAt = HistoryEntry::playedAt,
-                extractPlayTimeMs = { null },
+                extractPlayTimeMs = { it.duration?.times(1000L) },
             )
         }
 
@@ -93,6 +93,7 @@ private fun HistoryEntry.toUi() =
         thumbnailUrl = thumbnailUrl,
         playedAt = playedAt,
         remoteFeedbackToken = remoteFeedbackToken,
+        playTimeMs = duration?.times(1000L) ?: 0L,
     )
 
 private fun formatHistoryMonth(playedAt: Long): String =
