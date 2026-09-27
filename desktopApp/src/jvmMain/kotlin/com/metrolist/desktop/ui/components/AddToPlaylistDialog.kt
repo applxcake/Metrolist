@@ -62,7 +62,7 @@ fun AddToPlaylistDialog() {
     }
 
     fun dismiss() {
-        PlayerState.showAddToPlaylistSong = null
+        PlayerState.dismissAddToPlaylist()
     }
 
     AlertDialog(

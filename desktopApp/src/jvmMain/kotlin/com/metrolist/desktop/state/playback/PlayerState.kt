@@ -110,6 +110,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -4022,33 +4023,63 @@ object PlayerState {
             }
     }
 
+    private var fetchUserPlaylistsJob: Job? = null
+
+    fun dismissAddToPlaylist() {
+        fetchUserPlaylistsJob?.cancel()
+        showAddToPlaylistSong = null
+        isUserPlaylistsLoading = false
+    }
+
     fun fetchUserPlaylists(song: SongItem) {
+        fetchUserPlaylistsJob?.cancel()
         isUserPlaylistsLoading = true
         userPlaylistMembership = emptySet()
-        scope.launch {
-            val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
-            val playlists =
-                database
-                    .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
-                    .filterIsInstance<PlaylistItem>()
-                    .filter(PlaylistItem::isEditable)
-            val membership =
-                playlists
-                    .filter { playlist ->
-                        try {
-                            GlobalYouTubeRepository.instance.playlistContainsSong(playlist.id, song.id)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
-            if (showAddToPlaylistSong?.id == song.id) {
-                userPlaylists = playlists
-                userPlaylistMembership = membership
-                isUserPlaylistsLoading = false
+        fetchUserPlaylistsJob =
+            scope.launch {
+                try {
+                    val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
+                    val playlists =
+                        database
+                            .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
+                            .filterIsInstance<PlaylistItem>()
+                            .filter(PlaylistItem::isEditable)
+                    if (showAddToPlaylistSong?.id == song.id) {
+                        userPlaylists = playlists
+                    }
+                    val membership =
+                        playlists
+                            .map { playlist ->
+                                async {
+                                    val contains =
+                                        try {
+                                            GlobalYouTubeRepository.instance.playlistContainsSong(playlist.id, song.id)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            false
+                                        }
+                                    if (contains) playlist.id.removePrefix("VL") else null
+                                }
+                            }.awaitAll()
+                            .filterNotNull()
+                            .toSet()
+                    if (showAddToPlaylistSong?.id == song.id) {
+                        userPlaylistMembership = membership
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (showAddToPlaylistSong?.id == song.id) {
+                        userPlaylists = emptyList()
+                        userPlaylistMembership = emptySet()
+                    }
+                } finally {
+                    if (showAddToPlaylistSong?.id == song.id) {
+                        isUserPlaylistsLoading = false
+                    }
+                }
             }
-        }
     }
 
     fun addToPlaylist(
