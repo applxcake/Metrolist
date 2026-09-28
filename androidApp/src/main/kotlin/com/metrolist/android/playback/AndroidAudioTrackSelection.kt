@@ -9,7 +9,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal const val ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS = 2_000L
+internal const val ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS = 10_000L
 
 internal data class AndroidAudioTrackSelection(
     val song: SongItem,

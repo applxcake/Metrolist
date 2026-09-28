@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +51,7 @@ class AndroidAudioTrackSelectionTest {
 
             val selection =
                 resolveAndroidAudioTrackSelection(source, 35_000L, wantVideo = false) {
+                    delay(3_000L)
                     MusicTrackResult.Found(target, map)
                 }
 
@@ -245,7 +247,7 @@ class AndroidAudioTrackSelectionTest {
             assertEquals(
                 source.id,
                 resolveAndroidAudioTrackSelection(source, 500L, false, lookupTimeoutMs = 1L) {
-                    kotlinx.coroutines.delay(10L)
+                    delay(10L)
                     MusicTrackResult.Found(audioSong())
                 }.song.id,
             )
