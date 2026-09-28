@@ -73,15 +73,17 @@ private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily 
 }
 
 actual class ThemeColorExtractor {
-    actual fun extractSeedColor(image: Any): Color = (image as? Bitmap)?.argbPixels()?.let(::selectArtworkSeedColor) ?: DefaultThemeColor
+    actual fun extractSeedColor(image: Any): Color = (image as? Bitmap)?.artworkSeedColor() ?: DefaultThemeColor
 
     actual fun extractGradientColors(
         image: Any,
         fallback: Color,
-    ): List<Color> = getGradientColors((image as? Bitmap)?.argbPixels()?.let(::selectArtworkSeedColor) ?: fallback)
+    ): List<Color> = getGradientColors((image as? Bitmap)?.artworkSeedColor() ?: fallback)
 
     actual fun isArtworkBright(image: Any): Boolean = (image as? Bitmap)?.argbPixels()?.let(::isArtworkBright) ?: false
 }
+
+private fun Bitmap.artworkSeedColor(): Color = selectArtworkSeedColor(width, height, ::getColor)
 
 private fun Bitmap.argbPixels(): List<Int> =
     List(width * height) { index ->
