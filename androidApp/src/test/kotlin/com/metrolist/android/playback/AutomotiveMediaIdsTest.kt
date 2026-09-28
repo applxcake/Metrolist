@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -67,6 +68,24 @@ class AutomotiveMediaIdsTest {
         queue.removeAt(setOf(0))
         assertNull(automotiveQueueIndex(mediaId, queue.state.value.entries))
     }
+
+    @Test
+    fun likedSongsPreferAccountSnapshotAndUseRoomOnlyForSignedOutLegacyLibrary() =
+        runBlocking {
+            val remote = listOf(song("account-song"))
+            val local = listOf(song("local-song"), song("older-local-song"))
+            var roomReads = 0
+            val loadRoom: suspend () -> List<SongItem> = {
+                roomReads++
+                local
+            }
+
+            assertEquals(remote, automotiveLikedSongs(remote, signedOut = false, loadLegacy = loadRoom))
+            assertEquals(remote, automotiveLikedSongs(remote, signedOut = true, loadLegacy = loadRoom))
+            assertEquals(emptyList<SongItem>(), automotiveLikedSongs(emptyList(), signedOut = false, loadLegacy = loadRoom))
+            assertEquals(local, automotiveLikedSongs(emptyList(), signedOut = true, loadLegacy = loadRoom))
+            assertEquals(1, roomReads)
+        }
 
     @Test
     fun likeRefreshInvalidatesOnlyActiveLikedQueueContexts() {

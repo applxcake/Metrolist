@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
 import com.metrolist.android.R
 import com.metrolist.innertubex.models.YouTubeDataPage
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
@@ -172,6 +173,12 @@ internal data class AutomotiveSongQueue(
     val songs: List<SongItem>,
     val startIndex: Int,
 )
+
+internal suspend fun automotiveLikedSongs(
+    liked: List<SongItem>,
+    signedOut: Boolean,
+    loadLegacy: suspend () -> List<SongItem>,
+): List<SongItem> = liked.ifEmpty { if (signedOut) loadLegacy() else emptyList() }
 
 internal fun invalidateLikedQueueContexts(
     queues: MutableMap<String, AutomotiveSongQueue>,
@@ -562,7 +569,19 @@ internal class AutomotiveMediaLibrary(
     private suspend fun autoPlaylistSongs(type: AutomotiveAutoPlaylist): List<SongItem> =
         when (type) {
             AutomotiveAutoPlaylist.LIKED -> {
-                SongLikeState.likedSongsFlow.first()
+                // Room likes are device-local and cannot be attributed to a signed-in account.
+                automotiveLikedSongs(
+                    liked = SongLikeState.likedSongsFlow.first(),
+                    signedOut =
+                        Settings.shared.dataSyncId.isBlank() &&
+                            !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie),
+                ) {
+                    database
+                        .dao()
+                        .likedSongsByCreateDateAsc()
+                        .first()
+                        .map { it.toSongItem() }
+                }
             }
 
             AutomotiveAutoPlaylist.DOWNLOADED -> {
