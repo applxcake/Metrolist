@@ -21,14 +21,18 @@ class DesktopShortcutsTest {
     }
 
     @Test
-    fun rootFocusAllowsVolumeArrowsAndFocusedControlsStillAllowPlusMinus() {
+    fun returningToBackgroundFocusRestoresVolumeArrowsWithoutTakingThemFromControls() {
         val volume = PlayerState.volume
         try {
             for ((up, down) in listOf(Key.DirectionUp to Key.DirectionDown, KeyEvent.VK_UP to KeyEvent.VK_DOWN)) {
                 PlayerState.setVolumeLevel(0.5f)
+                assertFalse(handleShortcut(false, false, false, up, false, {}, {}))
+                assertEquals(0.5f, PlayerState.volume, 0.001f)
                 assertTrue(handleShortcut(false, false, false, up, false, {}, {}, allowVolumeArrowShortcuts = true))
                 assertEquals(0.6f, PlayerState.volume, 0.001f)
                 assertTrue(handleShortcut(false, false, false, down, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertEquals(0.5f, PlayerState.volume, 0.001f)
+                assertFalse(handleShortcut(false, false, false, down, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
             }
             assertTrue(handleShortcut(false, false, false, Key.Equals, false, {}, {}))

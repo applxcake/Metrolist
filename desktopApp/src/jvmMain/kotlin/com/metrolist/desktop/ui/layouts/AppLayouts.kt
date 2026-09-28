@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.app.DesktopNavigation
@@ -239,10 +238,12 @@ private fun DesktopNavigationScaffold(
 fun WindowScope.ExpressLayout(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    requestBackgroundFocus: () -> Unit,
 ) {
     AdaptiveDesktopLayout(
         onMaximized = onMaximized,
         toggleWindowFullscreen = toggleWindowFullscreen,
+        requestBackgroundFocus = requestBackgroundFocus,
         playerInTopBar = false,
     )
 }
@@ -251,10 +252,12 @@ fun WindowScope.ExpressLayout(
 fun WindowScope.FocusedLayout(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    requestBackgroundFocus: () -> Unit,
 ) {
     AdaptiveDesktopLayout(
         onMaximized = onMaximized,
         toggleWindowFullscreen = toggleWindowFullscreen,
+        requestBackgroundFocus = requestBackgroundFocus,
         playerInTopBar = true,
     )
 }
@@ -263,10 +266,10 @@ fun WindowScope.FocusedLayout(
 private fun WindowScope.AdaptiveDesktopLayout(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    requestBackgroundFocus: () -> Unit,
     playerInTopBar: Boolean,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val focusManager = LocalFocusManager.current
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val navigator = LocalNavigator.current
     val route = navigator.state.currentRoute
@@ -301,7 +304,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 val destination = screenForNavigationId(item.id) ?: return@onNavSelect
                 selectedNavId = item.id
                 searchText = ""
-                focusManager.clearFocus()
+                requestBackgroundFocus()
                 navigator.navigate(destination)
             },
         )

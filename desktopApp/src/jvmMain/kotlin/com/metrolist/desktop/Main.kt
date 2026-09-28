@@ -426,11 +426,11 @@ private fun WindowScope.AppContent(
                                 when (Settings.shared.appLayout) {
                                     AppLayout.COMFORTABLE,
                                     AppLayout.EXPRESS,
-                                    -> ExpressLayout(onMaximized, toggleWindowFullscreen)
+                                    -> ExpressLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
 
                                     AppLayout.DYNAMIC,
                                     AppLayout.FOCUSED,
-                                    -> FocusedLayout(onMaximized, toggleWindowFullscreen)
+                                    -> FocusedLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
                                 }
                             }
                         }

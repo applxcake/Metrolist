@@ -916,9 +916,6 @@ fun M3ExpressiveSearchBar(
             if (searchText.isEmpty()) SearchState.refreshSearchHistory()
         } else {
             selectedIndex = -1
-            if (!UiState.showFloatingSearch) {
-                focusManager.clearFocus()
-            }
         }
     }
 
