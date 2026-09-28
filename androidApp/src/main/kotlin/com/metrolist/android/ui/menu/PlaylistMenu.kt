@@ -54,5 +54,5 @@ fun PlaylistMenu(
     MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
-    download.confirmationDialog()
+    download.confirmationDialog(onDismiss)
 }

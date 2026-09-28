@@ -37,7 +37,7 @@ internal class MediaDownloadAction(
     val isDownloaded: Boolean,
     val invoke: () -> Unit,
     val isConfirming: () -> Boolean,
-    val confirmationDialog: @Composable () -> Unit,
+    val confirmationDialog: @Composable (onConfirmed: () -> Unit) -> Unit,
 )
 
 @Composable
@@ -123,7 +123,7 @@ internal fun rememberMediaDownloadAction(
             }
         },
         isConfirming = { pendingRemovalIds != null },
-        confirmationDialog = {
+        confirmationDialog = { onConfirmed ->
             pendingRemovalIds?.let { ids ->
                 AlertDialog(
                     onDismissRequest = { pendingRemovalIds = null },
@@ -133,6 +133,7 @@ internal fun rememberMediaDownloadAction(
                         TextButton(onClick = {
                             pendingRemovalIds = null
                             remove(ids)
+                            onConfirmed()
                         }) { Text(stringResource(R.string.remove)) }
                     },
                     dismissButton = {
