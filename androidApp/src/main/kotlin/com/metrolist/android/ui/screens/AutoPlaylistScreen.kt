@@ -102,6 +102,9 @@ import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -163,16 +166,47 @@ fun AutoPlaylistScreen(
             },
         )
 
+    val hiddenVersion by HiddenLibraryItems.version.collectAsState()
+    val hiddenItemKeys = remember(hiddenVersion) { HiddenLibraryItems.keys() }
     val galleryItems =
-        listOf(
-            DetailGalleryItem("liked", autoPlaylistTitle("liked"), null),
-            DetailGalleryItem("downloaded", autoPlaylistTitle("downloaded"), null),
-            DetailGalleryItem("top100", autoPlaylistTitle("top100"), null),
-            DetailGalleryItem("cached", autoPlaylistTitle("cached"), null),
-            DetailGalleryItem("uploaded", autoPlaylistTitle("uploaded"), null),
-            DetailGalleryItem("podcasts", autoPlaylistTitle("podcasts"), null),
-            DetailGalleryItem("SE", autoPlaylistTitle("SE"), null),
-        )
+        remember(
+            currentType,
+            hiddenItemKeys,
+            Settings.shared.showLikedPlaylist,
+            Settings.shared.showDownloadedPlaylist,
+            Settings.shared.showTopPlaylist,
+            Settings.shared.showCachedPlaylist,
+            Settings.shared.showUploadedPlaylist,
+            Settings.shared.hidePodcasts,
+        ) {
+            listOfNotNull(
+                DetailGalleryItem("liked", autoPlaylistTitle("liked"), null).takeIf {
+                    Settings.shared.showLikedPlaylist ||
+                        currentType == "liked"
+                },
+                DetailGalleryItem("downloaded", autoPlaylistTitle("downloaded"), null).takeIf {
+                    Settings.shared.showDownloadedPlaylist ||
+                        currentType == "downloaded"
+                },
+                DetailGalleryItem("top100", autoPlaylistTitle("top100"), null).takeIf {
+                    Settings.shared.showTopPlaylist ||
+                        currentType == "top100"
+                },
+                DetailGalleryItem("cached", autoPlaylistTitle("cached"), null).takeIf {
+                    Settings.shared.showCachedPlaylist ||
+                        currentType == "cached"
+                },
+                DetailGalleryItem("uploaded", autoPlaylistTitle("uploaded"), null).takeIf {
+                    Settings.shared.showUploadedPlaylist ||
+                        currentType == "uploaded"
+                },
+                DetailGalleryItem("podcasts", autoPlaylistTitle("podcasts"), null).takeIf {
+                    !Settings.shared.hidePodcasts ||
+                        currentType == "podcasts"
+                },
+                DetailGalleryItem("SE", autoPlaylistTitle("SE"), null).takeIf { !Settings.shared.hidePodcasts || currentType == "SE" },
+            ).filterNot { it.id != currentType && HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.id) in hiddenItemKeys }
+        }
 
     // Load songs based on type
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
