@@ -16,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -85,6 +86,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.annotation.OptIn as AndroidXOptIn
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
@@ -282,6 +284,7 @@ class ExoPlaybackPlayer(
     private var preferredAudioDevice: AudioDeviceInfo? = null
     private var audioOutputEnabled = true
 
+    @AndroidXOptIn(ExperimentalApi::class)
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
