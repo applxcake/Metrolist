@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 import coil3.compose.AsyncImage as CoilAsyncImage
 import org.jetbrains.skia.Image as SkiaImage
 
-private const val THEME_SAMPLE_WIDTH = 256
+private const val THEME_SAMPLE_WIDTH = 128
 
 /** Scale a SkiaImage down to fit within [maxWidth], preserving aspect ratio. */
 private fun SkiaImage.scaledTo(maxWidth: Int): SkiaImage {

@@ -16,6 +16,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,7 +93,7 @@ class PlaybackViewModel(
                     val request =
                         ImageRequest
                             .Builder(getApplication())
-                            .data(url)
+                            .data(canonicalArtworkUrl(url))
                             .size(128, 128)
                             .allowHardware(false)
                             .build()

@@ -19,13 +19,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import coil3.BitmapImage
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.materialkolor.ktx.animateColorScheme
+import com.materialkolor.quantize.QuantizerCelebi
+import com.materialkolor.score.Score
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -140,25 +145,21 @@ fun Color.toHsv(): FloatArray {
     return floatArrayOf(normalizedH, s, max)
 }
 
-internal fun selectArtworkSeedColor(
-    argbPixels: List<Int>,
-    fallback: Color = DefaultThemeColor,
+// Sample the same normalized grid regardless of the decoded image's dimensions or row stride.
+fun selectArtworkSeedColor(
+    width: Int,
+    height: Int,
+    pixelAt: (x: Int, y: Int) -> Int,
 ): Color {
-    val buckets = mutableMapOf<Int, ArtworkColorBucket>()
-    argbPixels.forEach { pixel ->
-        val alpha = pixel ushr 24 and 0xFF
-        val red = pixel ushr 16 and 0xFF
-        val green = pixel ushr 8 and 0xFF
-        val blue = pixel and 0xFF
-        val max = maxOf(red, green, blue)
-        val min = minOf(red, green, blue)
-        val brightness = (red * 299 + green * 587 + blue * 114) / 1_000
-        if (alpha < 128 || max - min < 24 || brightness !in 24..232) return@forEach
-        val key = (red / 32 shl 6) or (green / 32 shl 3) or (blue / 32)
-        buckets.getOrPut(key) { ArtworkColorBucket() }.add(red, green, blue)
-    }
-    val best = buckets.values.maxByOrNull { bucket -> bucket.count * (bucket.max - bucket.min + 32) } ?: return fallback
-    return Color(best.red / best.count, best.green / best.count, best.blue / best.count)
+    if (width <= 0 || height <= 0) return DefaultThemeColor
+    val pixels =
+        IntArray(64 * 64) { index ->
+            pixelAt((index % 64) * width / 64, (index / 64) * height / 64)
+        }.filter { it ushr 24 >= 128 }
+    if (pixels.isEmpty()) return DefaultThemeColor
+    val opaque = pixels.map { it or 0xFF000000.toInt() }.toIntArray()
+    val colors = QuantizerCelebi.quantize(opaque, 8)
+    return Color(Score.score(colors, fallbackColorArgb = DefaultThemeColor.toArgb()).first())
 }
 
 internal fun isArtworkBright(argbPixels: List<Int>): Boolean {
@@ -172,28 +173,6 @@ internal fun isArtworkBright(argbPixels: List<Int>): Boolean {
             val blue = pixel and 0xFF
             (red * 299 + green * 587 + blue * 114) / 1_000
         }.average() >= 160.0
-}
-
-private class ArtworkColorBucket {
-    var count = 0
-    var red = 0
-    var green = 0
-    var blue = 0
-    var max = 0
-    var min = 255
-
-    fun add(
-        red: Int,
-        green: Int,
-        blue: Int,
-    ) {
-        count++
-        this.red += red
-        this.green += green
-        this.blue += blue
-        max = maxOf(max, red, green, blue)
-        min = minOf(min, red, green, blue)
-    }
 }
 
 fun getGradientColors(accentColor: Color): List<Color> {
@@ -220,7 +199,7 @@ fun rememberArtworkSeedColor(url: String?): Color? {
                             .build()
                     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
                     val bitmap = (result?.image as? BitmapImage)?.bitmap
-                    bitmap?.let(ThemeColorExtractor()::extractSeedColor)
+                    withContext(Dispatchers.Default) { bitmap?.let(ThemeColorExtractor()::extractSeedColor) }
                 }.getOrNull()
             }
     }

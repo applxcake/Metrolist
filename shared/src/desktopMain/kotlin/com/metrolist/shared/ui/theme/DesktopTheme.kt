@@ -83,35 +83,18 @@ actual class ThemeColorExtractor {
             Bitmap().use { bitmap ->
                 val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
                 bitmap.allocPixels(imageInfo)
+                bitmap.erase(0)
                 Canvas(bitmap).use { it.drawImage(skiaImage, 0f, 0f) }
 
-                val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return@withImage DefaultThemeColor
-
-                val colorsToPopulation = mutableMapOf<Int, Int>()
-                val step = (skiaImage.width * skiaImage.height / 2000).coerceAtLeast(1)
-                for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
-                    val offset = i * 4
-                    if (offset + 3 >= pixels.size) break
-                    val r = pixels[offset].toInt() and 0xFF
-                    val g = pixels[offset + 1].toInt() and 0xFF
-                    val b = pixels[offset + 2].toInt() and 0xFF
-                    val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-
-                    val hsv = Color(argb).toHsv()
-                    if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
-
-                    colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
+                val straightAlphaInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+                val pixels = bitmap.readPixels(straightAlphaInfo, bitmap.rowBytes, 0, 0) ?: return@withImage DefaultThemeColor
+                selectArtworkSeedColor(skiaImage.width, skiaImage.height) { x, y ->
+                    val offset = y * bitmap.rowBytes + x * 4
+                    ((pixels[offset + 3].toInt() and 0xFF) shl 24) or
+                        ((pixels[offset].toInt() and 0xFF) shl 16) or
+                        ((pixels[offset + 1].toInt() and 0xFF) shl 8) or
+                        (pixels[offset + 2].toInt() and 0xFF)
                 }
-
-                val bestColorArgb =
-                    colorsToPopulation
-                        .maxByOrNull { entry ->
-                            val hsv = Color(entry.key).toHsv()
-                            val score = entry.value.toFloat() * (hsv[1] + 0.1f)
-                            score
-                        }?.key ?: DefaultThemeColor.toArgb()
-
-                Color(bestColorArgb)
             }
         }
 

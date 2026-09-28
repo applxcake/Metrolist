@@ -21,11 +21,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.palette.graphics.Palette
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.score.Score
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
@@ -33,6 +31,7 @@ import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.pureBlack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,16 +113,4 @@ private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =
         ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
     }
 
-fun Bitmap.extractThemeColor(): Color {
-    val swatches =
-        Palette
-            .from(this)
-            .maximumColorCount(8)
-            .generate()
-            .swatches
-    if (swatches.isEmpty()) return DefaultThemeColor
-
-    val colorsToPopulation = swatches.associate { it.rgb to it.population }
-    val rankedColors = Score.score(colorsToPopulation)
-    return if (rankedColors.isNotEmpty()) Color(rankedColors.first()) else DefaultThemeColor
-}
+fun Bitmap.extractThemeColor(): Color = ThemeColorExtractor().extractSeedColor(this)
