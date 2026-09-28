@@ -972,6 +972,13 @@ class ExoPlaybackPlayer(
         return true
     }
 
+    override fun setPendingPlaybackIntent(
+        requestId: Long,
+        resumePlayback: Boolean,
+    ) {
+        if (queueTrackChangePending) setPendingPlaybackIntent(exo, requestId, requestCounter, resumePlayback)
+    }
+
     override fun finishPlaybackTransition(requestId: Long) {
         if (requestCounter == requestId) playbackTransitions.finishQueue()
     }
@@ -2261,6 +2268,15 @@ internal fun stopForPlaybackRequest(
 ) {
     player.stop()
     player.playWhenReady = resumePlayback
+}
+
+internal fun setPendingPlaybackIntent(
+    player: Player,
+    requestId: Long,
+    currentRequestId: Long,
+    resumePlayback: Boolean,
+) {
+    if (requestId == currentRequestId) player.playWhenReady = resumePlayback
 }
 
 internal fun playbackIntentForPreparation(

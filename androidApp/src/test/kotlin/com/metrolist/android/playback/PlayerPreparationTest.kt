@@ -105,6 +105,11 @@ class PlayerPreparationTest {
                         IntentScenario(true, listOf(false), listOf(true), true),
                         IntentScenario(false, emptyList(), emptyList(), false),
                         IntentScenario(false, emptyList(), listOf(true), true),
+                        IntentScenario(true, emptyList(), emptyList(), false, castAutoplay = false),
+                        IntentScenario(false, emptyList(), emptyList(), true, castAutoplay = true),
+                        IntentScenario(false, listOf(false), emptyList(), false, castAutoplay = true),
+                        IntentScenario(false, emptyList(), listOf(false), false, castAutoplay = true),
+                        IntentScenario(true, emptyList(), listOf(true), true, castAutoplay = false),
                     )
                 for (scenario in scenarios) {
                     val player = withContext(dispatcher) { ThreadBoundPlayer() }
@@ -114,6 +119,23 @@ class PlayerPreparationTest {
                         player.api.playWhenReady = !scenario.requested
                         stopForPlaybackRequest(player.api, scenario.requested)
                         assertEquals(scenario.requested, player.api.playWhenReady)
+                        scenario.castAutoplay?.let { remoteAutoplay ->
+                            var connected = true
+                            val route =
+                                routeCastQueueReplacement(
+                                    suppression = CastDisconnectSuppression(),
+                                    isCurrentRequest = { true },
+                                    isConnected = { connected },
+                                    replace = { false },
+                                    disconnect = { connected = false },
+                                )
+                            assertEquals(CastQueueReplacementResult.LOCAL, route)
+                            setPendingPlaybackIntent(player.api, requestId = 2L, currentRequestId = 2L, remoteAutoplay)
+                            assertEquals(remoteAutoplay, player.api.playWhenReady)
+                            // A late fallback from the previous selection must not change the new intent.
+                            setPendingPlaybackIntent(player.api, requestId = 1L, currentRequestId = 2L, !remoteAutoplay)
+                            assertEquals(remoteAutoplay, player.api.playWhenReady)
+                        }
                     }
                     val load =
                         async(dispatcher) {
@@ -175,6 +197,7 @@ class PlayerPreparationTest {
         val duringDiscovery: List<Boolean>,
         val duringReadiness: List<Boolean>,
         val expected: Boolean,
+        val castAutoplay: Boolean? = null,
     )
 
     private class TestPlaybackException :

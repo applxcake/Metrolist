@@ -168,6 +168,11 @@ interface AndroidPlaybackPlayer {
         resumePlayback: Boolean = true,
     ): Boolean
 
+    fun setPendingPlaybackIntent(
+        requestId: Long,
+        resumePlayback: Boolean,
+    )
+
     fun finishPlaybackTransition(requestId: Long)
 
     fun finishPlaybackRecovery(transitionId: Long)

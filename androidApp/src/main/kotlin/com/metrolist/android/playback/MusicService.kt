@@ -899,7 +899,6 @@ class MusicService :
         val remoteState = castManager.state.value.takeIf { it.isConnected }
         videoMode.clearVideoMode(resetViewerPreference = false)
         val sessionId = queueCoordinator.queueSessionId
-        var resumePlayback = request.resumePlayback
         if (remoteState != null) {
             val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song) }
             if (!isCurrentQueueRequest(sessionId, request)) return
@@ -947,7 +946,8 @@ class MusicService :
                 }
 
                 CastQueueReplacementResult.LOCAL -> {
-                    resumePlayback = remoteAutoplay
+                    // Adopt Cast intent once; later local commands must survive discovery and readiness.
+                    player.setPendingPlaybackIntent(request.requestId, remoteAutoplay)
                 }
             }
         }
@@ -1050,7 +1050,7 @@ class MusicService :
                             song = playbackSong,
                             resource = resource,
                             positionMs = playbackPosition,
-                            resumePlayback = resumePlayback,
+                            resumePlayback = request.resumePlayback,
                             shouldCommit = ::canCommitSelection,
                             onPrepareFailure = { prepareFailure = it },
                             replaceCurrentQueueItem = playbackSong.id != request.song.id,
