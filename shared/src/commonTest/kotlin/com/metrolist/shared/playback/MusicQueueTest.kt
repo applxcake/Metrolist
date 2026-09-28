@@ -48,6 +48,16 @@ class MusicQueueTest {
     }
 
     @Test
+    fun playNextWithDuplicatePreventionRemovesDuplicates() {
+        val queue = MusicQueue()
+        val song = song("same")
+        queue.setQueue(listOf(song("current"), song), startIndex = 0)
+        queue.playNext(song, preventDuplicates = true)
+        assertEquals(2, queue.items.value.size)
+        assertEquals(listOf("current", "same"), queue.items.value.map { it.id })
+    }
+
+    @Test
     fun accumulatedMovesMatchEveryHopAndPreserveTheCurrentTrack() {
         val original = listOf(song("a"), song("b"), song("c"), song("d"))
         val drags =

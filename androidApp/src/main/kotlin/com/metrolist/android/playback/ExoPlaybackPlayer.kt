@@ -646,7 +646,11 @@ class ExoPlaybackPlayer(
         index: Int,
         songs: List<SongItem>,
     ) {
-        queue.addToQueue(songs.map(SongItem::asManuallyAddedQueueItem), insertIndex = index)
+        queue.addToQueue(
+            songs.map(SongItem::asManuallyAddedQueueItem),
+            preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
+            insertIndex = index,
+        )
         cancelNextIfQueueTargetChanged()
     }
 
@@ -661,7 +665,7 @@ class ExoPlaybackPlayer(
                 } else {
                     song
                 }
-            queue.playNext(prepared)
+            queue.playNext(prepared, preventDuplicates = Settings.shared.preventDuplicateTracksInQueue)
         } else {
             val isRecommended = song.queueSourceTitle.isRecommendationGeneratedQueueSource()
             val prepared =
@@ -680,7 +684,11 @@ class ExoPlaybackPlayer(
                         index > curIdx && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
                     }
                 }
-            queue.addToQueue(listOf(prepared), insertIndex = insertIndex)
+            queue.addToQueue(
+                listOf(prepared),
+                preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
+                insertIndex = insertIndex,
+            )
         }
         cancelNextIfQueueTargetChanged()
     }
