@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
@@ -17,6 +18,29 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class AndroidAudioTrackSelectionTest {
+    @Test
+    fun incomingVideoKeepsRichMetadataAndFallbackVideoType() =
+        runTest {
+            val video = videoSong().copy(title = "Official recording", duration = 214L)
+            val resolved = resolveIncomingPlaybackSong(video.id, "Service", { video }, { error("Metadata already available") })
+            assertEquals(video, resolved)
+            val selection = resolveAndroidAudioTrackSelection(resolved, 0L, wantVideo = false) { MusicTrackResult.Found(audioSong()) }
+            assertEquals("track", selection.song.id)
+
+            val fallback =
+                resolveIncomingPlaybackSong(video.id, "Service", { null }) {
+                    SongPlayerInformation(title = video.title, musicVideoType = video.musicVideoType)
+                }
+            assertEquals(video.musicVideoType, fallback.musicVideoType)
+            assertEquals(video.title, fallback.title)
+            assertEquals("Service", fallback.artists.single().name)
+            try {
+                resolveIncomingPlaybackSong(video.id, "Service", { throw CancellationException() }, { error("Must not continue") })
+                fail("Expected cancellation")
+            } catch (_: CancellationException) {
+            }
+        }
+
     @Test
     fun mapsDifferentLengthRecordingsAndPreservesQueueMetadata() =
         runTest {

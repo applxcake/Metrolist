@@ -116,6 +116,7 @@ import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.DISMISSED_ANCHOR
@@ -815,18 +816,12 @@ fun MetrolistApp(
                                 if (!playerConnection.isConnected.value) {
                                     playerConnection.isConnected.first { it }
                                 }
-                                val info =
-                                    runCatching {
-                                        GlobalYouTubeRepository.instance.getSongPlayerInformation(destination.videoId)
-                                    }.getOrNull()
                                 val song =
-                                    SongItem(
-                                        id = destination.videoId,
-                                        title = info?.title ?: destination.videoId,
-                                        thumbnail = info?.thumbnail,
-                                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: youtubeMusicLabel)),
-                                        album = null,
-                                        duration = info?.durationSeconds,
+                                    resolveIncomingPlaybackSong(
+                                        videoId = destination.videoId,
+                                        fallbackArtist = youtubeMusicLabel,
+                                        loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
+                                        loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
                                     )
                                 playerConnection.playSong(song, "")
                             }

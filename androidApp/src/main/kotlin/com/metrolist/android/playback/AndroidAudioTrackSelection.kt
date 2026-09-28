@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -14,6 +15,25 @@ internal data class AndroidAudioTrackSelection(
     val song: SongItem,
     val positionMs: Long,
 )
+
+internal suspend fun resolveIncomingPlaybackSong(
+    videoId: String,
+    fallbackArtist: String,
+    loadMetadata: suspend (String) -> SongItem?,
+    loadPlayerInformation: suspend (String) -> SongPlayerInformation?,
+): SongItem {
+    loadMetadata(videoId)?.let { return it }
+    val info = loadPlayerInformation(videoId)
+    return SongItem(
+        id = videoId,
+        title = info?.title ?: videoId,
+        thumbnail = info?.thumbnail,
+        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: fallbackArtist)),
+        album = null,
+        duration = info?.durationSeconds,
+        musicVideoType = info?.musicVideoType,
+    )
+}
 
 internal fun shouldAwaitQueueReplacementReadiness(
     prepareInBackground: Boolean,
