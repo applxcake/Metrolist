@@ -147,10 +147,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         }
     val contentCountryChoices =
         listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-            Locale
-                .getAvailableLocales()
-                .asSequence()
-                .map(Locale::getCountry)
+            (Locale.getISOCountries().asSequence() + Locale.getAvailableLocales().asSequence().map(Locale::getCountry))
                 .filter(String::isNotBlank)
                 .distinct()
                 .map { code ->

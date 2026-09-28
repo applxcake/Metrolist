@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.shared.BuildConfig
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +27,10 @@ class DesktopLocaleManagerTest {
 
         assertTrue(bundledLanguages.isNotEmpty())
         assertTrue(bundledLanguages.any { '-' in it.tag })
+
+        val buildConfigTags = BuildConfig.BUNDLED_LANGUAGE_TAGS.split(',').filter(String::isNotBlank)
+        val tags = bundledLanguages.map(DesktopLanguage::tag).toSet()
+        assertTrue(tags.containsAll(buildConfigTags))
     }
 
     @Test

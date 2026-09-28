@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.shared.BuildConfig
 import java.io.File
 import java.net.JarURLConnection
 import java.util.Locale
@@ -13,7 +14,10 @@ data class DesktopLanguage(
 
 object DesktopLocaleManager {
     const val SYSTEM = "SYSTEM"
-    private val bundledTags: List<String> by lazy { discoverBundledLanguages() }
+    private val bundledTags: List<String> by lazy {
+        val staticTags = BuildConfig.BUNDLED_LANGUAGE_TAGS.split(',').filter(String::isNotBlank)
+        (staticTags + discoverBundledLanguages()).distinct().sorted()
+    }
     val systemLocale: Locale = Locale.getDefault()
 
     fun normalize(value: String?): String {

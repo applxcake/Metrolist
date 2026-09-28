@@ -662,6 +662,7 @@ compose.desktop {
                 "java.xml",
                 "jdk.unsupported",
                 "jdk.security.auth",
+                "jdk.localedata",
             )
 
             jvmArgs +=
