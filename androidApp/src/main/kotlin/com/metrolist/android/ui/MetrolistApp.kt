@@ -1112,12 +1112,6 @@ fun MetrolistApp(
                                                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     ),
-                                                windowInsets =
-                                                    if (isLandscape) {
-                                                        WindowInsets(0)
-                                                    } else {
-                                                        TopAppBarDefaults.windowInsets
-                                                    },
                                             )
                                         }
                                     },
