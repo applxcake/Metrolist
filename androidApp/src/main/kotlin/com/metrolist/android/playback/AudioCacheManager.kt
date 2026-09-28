@@ -15,7 +15,6 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.net.toUri
 import com.metrolist.android.R
-import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -25,8 +24,6 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +43,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 internal fun downloadFileBaseName(song: SongItem): String {
     val artist = song.artists.joinToString(", ") { it.name }.trim()
@@ -57,6 +55,15 @@ internal fun downloadFileBaseName(song: SongItem): String {
         .take(120)
         .ifBlank { song.id }
 }
+
+internal fun cacheableAudioResource(
+    resource: PlaybackResource?,
+    now: Instant = Clock.System.now(),
+): PlaybackResource? =
+    resource?.takeIf {
+        it.isDirectFile && it.profileId != "cached-audio" && !it.url.startsWith("file:") &&
+            (it.expiresAt?.let { expiry -> expiry > now + 60.seconds } != false)
+    }
 
 class AudioCacheManager(
     private val context: Context,
@@ -116,8 +123,8 @@ class AudioCacheManager(
         resource: PlaybackResource? = null,
     ) = withContext(Dispatchers.IO) {
         if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
-        if (resource?.url?.startsWith("file:") == true || resource?.profileId == "cached-audio") return@withContext
-        val mvId = resource?.musicVideoId
+        val directResource = cacheableAudioResource(resource) ?: return@withContext
+        val mvId = directResource.musicVideoId
         val targetSong =
             if (mvId != null && mvId != song.id) {
                 song.copy(id = mvId)
@@ -132,12 +139,6 @@ class AudioCacheManager(
         }
 
         try {
-            val directResource =
-                resource?.takeIf { candidate ->
-                    candidate.isDirectFile && (candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false)
-                } ?: resolveDirectPlaybackResource(targetSong) ?: return@withContext
-
-            if (!directResource.isDirectFile || directResource.url.startsWith("file:")) return@withContext
             storeAudioFile(targetSong, directResource, KIND_CACHE)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -147,18 +148,6 @@ class AudioCacheManager(
                 activeDownloads.remove(targetSong.id)
             }
         }
-    }
-
-    private suspend fun resolveDirectPlaybackResource(song: SongItem): PlaybackResource? {
-        val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-        val quality =
-            try {
-                AudioQuality.valueOf(Settings.shared.audioQuality)
-            } catch (_: Exception) {
-                AudioQuality.AUTO
-            }
-        return resolver.resolve(song.id, hints, quality, sourceSong = song)
     }
 
     suspend fun getCacheSizeBytes(): Long = withContext(Dispatchers.IO) { database.dao().cachedAudioSize(KIND_CACHE) }

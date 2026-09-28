@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ class SabrInputStream(
     private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,
     private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,
     private val seekPrerollMs: Long = DEFAULT_SEEK_PREROLL_MS,
+    startImmediately: Boolean = true,
     tempDirectory: File = File(checkNotNull(System.getProperty("java.io.tmpdir")) { "JVM temporary directory is unavailable" }),
 ) : InputStream(),
     SeekableMediaInput,
@@ -66,6 +69,7 @@ class SabrInputStream(
     private var failure: Throwable? = null
 
     private val cachedRanges = mutableListOf<LongRange>()
+    private val cachedChunkEndTimes = mutableMapOf<Long, Long>()
     private var readPosition = 0L
     private var completed = false
     private var failureReported = false
@@ -79,7 +83,55 @@ class SabrInputStream(
         require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
         require(readTimeoutMs > 0L) { "SABR read timeout must be positive" }
         require(seekPrerollMs >= 0L) { "SABR seek preroll must not be negative" }
-        startProducer(0L)
+        if (startImmediately) startProducer(0L)
+    }
+
+    /** Seed an unopened replacement with verified same-format bytes, without sharing stream ownership. */
+    suspend fun copyCachedDataFrom(source: SabrInputStream) {
+        check(synchronized(stateLock) { producer == null && !closed && cachedRanges.isEmpty() })
+        if (mediaSize != source.mediaSize) return
+        val (ranges, times, sourceComplete) =
+            synchronized(source.stateLock) {
+                if (source.closed || source.failure != null) return
+                Triple(source.cachedRanges.toList(), source.cachedChunkEndTimes.toMap(), source.completed)
+            }
+        val context = currentCoroutineContext()
+        for (range in ranges) {
+            var position = range.first
+            while (position <= range.last) {
+                context.ensureActive()
+                // Release the source lock between chunks so stopping playback does not wait for a full-file copy.
+                val copied =
+                    try {
+                        synchronized(source.cacheLock) {
+                            synchronized(cacheLock) {
+                                if (closed || source.closed) return
+                                cacheChannel.position(position)
+                                source.cacheChannel.transferTo(position, minOf(range.last - position + 1, 1_048_576L), cacheChannel)
+                            }
+                        }
+                    } catch (_: ClosedChannelException) {
+                        return
+                    }
+                if (copied <= 0L) throw IOException("SABR cache copy made no progress")
+                position += copied
+            }
+            synchronized(stateLock) {
+                addCachedRange(range)
+                receivedMedia = true
+            }
+        }
+        synchronized(stateLock) {
+            cachedChunkEndTimes.putAll(times)
+            completed = isFullyCached() || (sourceComplete && ranges.singleOrNull()?.first == 0L)
+        }
+    }
+
+    private fun startIfNeeded(position: Long) {
+        if (producer != null || completed || closed) return
+        val target = synchronized(playbackPositionLock) { (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L) }
+        val prefixEnd = cachedEndAt(0L)
+        startProducer(if (position == 0L && prefixEnd == null) 0L else maxOf(target, cachedChunkEndTimes[prefixEnd] ?: 0L))
     }
 
     private fun startProducer(initialPlayerTimeMs: Long) {
@@ -88,6 +140,7 @@ class SabrInputStream(
                 producerGeneration++
                 failure = null
                 failureReported = false
+                completed = false
                 producerInitialPlayerTimeMs = initialPlayerTimeMs
                 if (!receivedMedia) {
                     startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
@@ -102,9 +155,7 @@ class SabrInputStream(
                         .collect { append(generation, it) }
                     synchronized(stateLock) {
                         if (closed || producerGeneration != generation) return@launch
-                        if (isFullyCached()) {
-                            completed = true
-                        }
+                        completed = true
                         stateLock.notifyAll()
                     }
                 } catch (cancelled: CancellationException) {
@@ -162,6 +213,7 @@ class SabrInputStream(
 
         val count: Int
         synchronized(stateLock) {
+            startIfNeeded(position)
             var availableEnd = cachedEndAt(position)
             val readDeadlineNanos =
                 if (receivedMedia) {
@@ -170,14 +222,6 @@ class SabrInputStream(
                     startupDeadlineNanos
                 }
             while (!closed && failure == null && !completed && availableEnd == null) {
-                val shouldRestart = producer?.isActive != true
-                if (shouldRestart && !isFullyCached()) {
-                    val targetTimeMs =
-                        synchronized(playbackPositionLock) {
-                            (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L)
-                        }
-                    startProducer(targetTimeMs)
-                }
                 try {
                     val remainingNanos = readDeadlineNanos - System.nanoTime()
                     if (remainingNanos <= 0L) {
@@ -204,6 +248,10 @@ class SabrInputStream(
                 availableEnd = cachedEndAt(position)
             }
             if (availableEnd == null) {
+                // A finished sparse stream cannot fill this gap by replaying the same time range.
+                if (!closed && completed && failure == null && mediaSize != null) {
+                    failure = IOException("SABR stream ended before media byte $position")
+                }
                 failure?.let { error ->
                     if (!failureReported) {
                         failureReported = true
@@ -242,16 +290,30 @@ class SabrInputStream(
         synchronized(stateLock) {
             check(!closed) { "SABR stream is closed" }
             readPosition = position
-            if (position < (mediaSize ?: Long.MAX_VALUE) && cachedEndAt(position) == null) {
+            if (producer == null) {
+                if (position < (mediaSize ?: Long.MAX_VALUE)) startIfNeeded(position)
+                return position
+            }
+            if (position < (mediaSize ?: Long.MAX_VALUE) && !isFullyCached()) {
+                val uncached = cachedEndAt(position) == null
                 val targetTimeMs =
                     synchronized(playbackPositionLock) {
-                        (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L)
+                        // An uncached container open needs startup media, even when resuming near the end.
+                        if (position == 0L && uncached) 0L else (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L)
                     }
+                // A cached backward seek can still lead into a gap before the current producer's range.
                 val shouldRestart =
-                    producer?.isActive != true ||
-                        targetTimeMs < producerInitialPlayerTimeMs ||
-                        (producerInitialPlayerTimeMs == 0L && targetTimeMs > 0L) ||
-                        (targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                    (
+                        targetTimeMs < producerInitialPlayerTimeMs &&
+                            (cachedChunkEndTimes[cachedEndAt(position)] ?: Long.MIN_VALUE) < producerInitialPlayerTimeMs
+                    ) ||
+                        (
+                            uncached && (
+                                completed || producer?.isActive != true ||
+                                    (producerInitialPlayerTimeMs == 0L && targetTimeMs > 0L) ||
+                                    (targetTimeMs - producerInitialPlayerTimeMs) >= SEEK_RESTART_THRESHOLD_MS
+                            )
+                        )
                 if (shouldRestart) {
                     startProducer(targetTimeMs)
                 }
@@ -327,6 +389,14 @@ class SabrInputStream(
             if (closed || producerGeneration != generation) return
             receivedMedia = true
             addCachedRange(chunk.startRange until endRangeExclusive)
+            val startMs = chunk.startMs
+            val durationMs = chunk.durationMs
+            if (!chunk.isInitialization && startMs != null && durationMs != null &&
+                startMs >= 0L && durationMs > 0L && startMs <= Long.MAX_VALUE - durationMs
+            ) {
+                cachedChunkEndTimes[endRangeExclusive] = startMs + durationMs
+            }
+            cachedChunkEndTimes.keys.retainAll(cachedRanges.map { it.last + 1L }.toSet())
             if (mediaSize != null && isFullyCached()) {
                 completed = true
             }
@@ -335,7 +405,7 @@ class SabrInputStream(
     }
 
     private fun isFullyCached(): Boolean {
-        val size = mediaSize ?: return receivedMedia
+        val size = mediaSize ?: return false
         return (cachedEndAt(0L) ?: 0L) >= size
     }
 
@@ -380,7 +450,9 @@ class SabrInputStream(
         const val DEFAULT_SEEK_PREROLL_MS = 10_000L
         private const val SEEK_RESTART_THRESHOLD_MS = 15_000L
         private const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
-        private const val DEFAULT_READ_TIMEOUT_MS = 30_000L
+
+        // InnerTubeX permits 60s of intentional SABR readahead idle time; allow another 30s for transport.
+        private const val DEFAULT_READ_TIMEOUT_MS = 90_000L
 
         fun createCache(
             tempDirectory: File,

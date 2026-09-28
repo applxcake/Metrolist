@@ -234,6 +234,8 @@ internal class AndroidQueueTransitions(
                 nextTrackPreloadToken = token
                 nextTrackPreloadResource = resource
                 nextTrackPreloadExpectedInstanceId = trigger.currentPlaybackInstanceId
+                queuePreCacheJob?.join()
+                scheduleQueuePreCache(sessionId)
             }
     }
 

@@ -90,6 +90,53 @@ class LargeQueuePlaybackTest {
         }
 
     @Test
+    fun realtimePositionDoesNotStallBetweenLyricsSamples() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val audioFile = context.cacheDir.resolve("android-player-position.wav")
+            audioFile.writeBytes(silentWav(durationSeconds = 30))
+            val song = song(0)
+            var player: ExoPlaybackPlayer? = null
+
+            try {
+                withContext(Dispatchers.Main) {
+                    val active = ExoPlaybackPlayer(context).also { player = it }
+                    assertTrue(
+                        active.prepareAndPlay(
+                            song,
+                            PlaybackResource(song.id, audioFile.toURI().toString(), emptyMap(), null, null),
+                        ),
+                    )
+                    withTimeout(5_000L.milliseconds) {
+                        while (!active.isPlaying.value || active.getRealtimePositionMs() < 500L) {
+                            delay(25L.milliseconds)
+                        }
+                    }
+
+                    var previousPosition = active.getRealtimePositionMs()
+                    var advancingSamples = 0
+                    var largestPublishedPositionLagMs = 0L
+                    repeat(40) {
+                        delay(25L.milliseconds)
+                        val position = active.getRealtimePositionMs()
+                        if (position > previousPosition) advancingSamples++
+                        largestPublishedPositionLagMs = maxOf(largestPublishedPositionLagMs, position - active.currentPosition.value)
+                        previousPosition = position
+                    }
+                    // Dynamic scheduling leaves most reads stale despite audio continuing to play.
+                    assertTrue("Only $advancingSamples of 40 position samples advanced", advancingSamples >= 30)
+                    assertTrue(
+                        "Published lyrics position lagged the player by ${largestPublishedPositionLagMs}ms",
+                        largestPublishedPositionLagMs < 50L,
+                    )
+                }
+            } finally {
+                withContext(Dispatchers.Main) { player?.release() }
+                audioFile.delete()
+            }
+        }
+
+    @Test
     fun pausedPreloadKeepsLatestSpeedAndPromotesWithoutResuming() =
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext

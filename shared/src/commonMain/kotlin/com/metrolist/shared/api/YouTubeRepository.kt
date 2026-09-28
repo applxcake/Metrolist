@@ -70,8 +70,13 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.cancel
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -347,7 +352,15 @@ class YouTubeRepository(
                 "FEmusic_liked_playlists",
             ).map { browseId ->
                 try {
-                    Result.success(getAllBrowseItems(browseId, requestSession = requestSession))
+                    Result.success(
+                        if (browseId == "FEmusic_liked_playlists") {
+                            getPlaylistLibraryResult(requestSession)
+                        } else {
+                            getAllBrowseItems(browseId, requestSession = requestSession).let {
+                                LibraryItemsResult(it.items, it.complete)
+                            }
+                        },
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -355,14 +368,21 @@ class YouTubeRepository(
                 }
             }
         requireCurrentSession(requestSession)
-        val unresolvedPlaylistEditabilityIds = mutableSetOf<String>()
+        val unresolvedPlaylistEditabilityIds = results.flatMap { it.getOrNull()?.unresolvedPlaylistEditabilityIds.orEmpty() }.toMutableSet()
+        val resolvedPlaylists =
+            results
+                .last()
+                .getOrNull()
+                ?.items
+                .orEmpty()
+                .associateBy { it.id }
         val items =
             results.flatMap { it.getOrNull()?.items.orEmpty() }.distinctBy { it.id }.map { item ->
-                if (item is PlaylistItem && item.isUserPlaylist()) {
+                resolvedPlaylists[item.id] ?: if (item is PlaylistItem && item.isUserPlaylist()) {
                     item
                         .withResolvedEditability(requestSession)
-                        .also { resolution ->
-                            if (!resolution.resolved) unresolvedPlaylistEditabilityIds += item.id
+                        .also {
+                            if (!it.resolved) unresolvedPlaylistEditabilityIds += item.id
                         }.playlist
                 } else {
                     item
@@ -1280,31 +1300,46 @@ class YouTubeRepository(
 
     suspend fun getUserPlaylistsResult(): LibraryItemsResult =
         try {
-            val requestSession = innerTube.sessionSnapshot()
-            val result = getAllBrowseItems("FEmusic_liked_playlists", requestSession = requestSession)
-            check(result.complete) { "Playlist library pagination ended before the final page" }
-            val unresolvedPlaylistEditabilityIds = mutableSetOf<String>()
-            val playlists =
-                result.items
-                    .filterIsInstance<PlaylistItem>()
-                    .filter(PlaylistItem::isUserPlaylist)
-                    .map { playlist ->
-                        playlist
-                            .withResolvedEditability(requestSession)
-                            .also { resolution ->
-                                if (!resolution.resolved) unresolvedPlaylistEditabilityIds += playlist.id
-                            }.playlist
-                    }.also { requireCurrentSession(requestSession) }
-            LibraryItemsResult(
-                items = playlists,
-                complete = unresolvedPlaylistEditabilityIds.isEmpty(),
-                unresolvedPlaylistEditabilityIds = unresolvedPlaylistEditabilityIds,
-            )
+            val result = getPlaylistLibraryResult(innerTube.sessionSnapshot())
+            result.copy(items = result.items.filterIsInstance<PlaylistItem>().filter(PlaylistItem::isUserPlaylist))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             LibraryItemsResult(emptyList(), complete = false)
         }
+
+    private val playlistLibraryLock = SynchronizedObject()
+    private val playlistLibraryRequests = mutableMapOf<InnerTube.SessionSnapshot, CompletableDeferred<LibraryItemsResult>>()
+
+    private suspend fun getPlaylistLibraryResult(requestSession: InnerTube.SessionSnapshot): LibraryItemsResult {
+        requireCurrentSession(requestSession)
+        val request = CompletableDeferred<LibraryItemsResult>()
+        val pending = synchronized(playlistLibraryLock) { playlistLibraryRequests.getOrPut(requestSession) { request } }
+        if (pending !== request) return pending.await().also { requireCurrentSession(requestSession) }
+        try {
+            val result = getAllBrowseItems("FEmusic_liked_playlists", requestSession = requestSession)
+            val unresolvedIds = mutableSetOf<String>()
+            val items =
+                result.items.map { item ->
+                    if (item is PlaylistItem && item.isUserPlaylist()) {
+                        item
+                            .withResolvedEditability(requestSession)
+                            .also {
+                                if (!it.resolved) unresolvedIds += item.id
+                            }.playlist
+                    } else {
+                        item
+                    }
+                }
+            requireCurrentSession(requestSession)
+            return LibraryItemsResult(items, result.complete && unresolvedIds.isEmpty(), unresolvedIds).also(request::complete)
+        } catch (error: Throwable) {
+            request.completeExceptionally(error)
+            throw error
+        } finally {
+            synchronized(playlistLibraryLock) { playlistLibraryRequests.remove(requestSession) }
+        }
+    }
 
     private data class PlaylistEditabilityResolution(
         val playlist: PlaylistItem,
@@ -1412,6 +1447,55 @@ class YouTubeRepository(
         songs: List<Pair<String, String>>,
     ): Result<Unit> = playlistEdits.removePlaylistSongs(playlistId, songs)
 
+    private data class NextRequestKey(
+        val session: InnerTube.SessionSnapshot,
+        val videoId: String?,
+        val playlistId: String?,
+        val params: String?,
+        val continuation: String?,
+    )
+
+    private val nextRequestsLock = SynchronizedObject()
+    private val nextRequests = mutableMapOf<NextRequestKey, CompletableDeferred<JsonObject>>()
+
+    private suspend fun nextResponse(
+        videoId: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+        continuation: String? = null,
+    ): JsonObject {
+        val session = innerTube.sessionSnapshot()
+        val key = NextRequestKey(session, videoId, playlistId, params, continuation)
+        while (true) {
+            val request = CompletableDeferred<JsonObject>()
+            val pending = synchronized(nextRequestsLock) { nextRequests.getOrPut(key) { request } }
+            if (pending !== request) {
+                try {
+                    return pending.await().also { requireCurrentSession(session) }
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    requireCurrentSession(session)
+                    // A cancelled owner must not cancel independent consumers of the same response.
+                    synchronized(nextRequestsLock) { if (nextRequests[key] === pending) nextRequests.remove(key) }
+                    continue
+                }
+            }
+            try {
+                requireCurrentSession(session)
+                val response = innerTube.next(YouTubeClient.WEB_REMIX, videoId, playlistId, params = params, continuation = continuation)
+                check(response.status.isSuccess()) { "Next request failed with HTTP ${response.status.value}" }
+                val body = response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
+                requireCurrentSession(session)
+                return body.also(request::complete)
+            } catch (error: Throwable) {
+                request.completeExceptionally(error)
+                throw error
+            } finally {
+                synchronized(nextRequestsLock) { if (nextRequests[key] === request) nextRequests.remove(key) }
+            }
+        }
+    }
+
     suspend fun startRadio(videoId: String): List<SongItem> = startRadioQueue(videoId).songs
 
     suspend fun startRadioQueue(
@@ -1419,22 +1503,12 @@ class YouTubeRepository(
         playlistId: String = "RDAMVM$videoId",
         params: String? = null,
     ): RadioQueuePage {
-        val response =
-            innerTube.next(
-                YouTubeClient.WEB_REMIX,
-                videoId = videoId,
-                playlistId = playlistId,
-                params = params,
-            )
-        check(response.status.isSuccess()) { "Radio request failed with HTTP ${response.status.value}" }
-        val page = parseRadioQueueResponse(response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT))
+        val page = parseRadioQueueResponse(nextResponse(videoId, playlistId, params))
         return page.copy(songs = BlockedContent.filterSongs(page.songs))
     }
 
     suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
-        val response = innerTube.next(YouTubeClient.WEB_REMIX, continuation = continuation)
-        check(response.status.isSuccess()) { "Radio continuation failed with HTTP ${response.status.value}" }
-        val page = parseRadioQueueResponse(response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT))
+        val page = parseRadioQueueResponse(nextResponse(continuation = continuation))
         return page.copy(songs = BlockedContent.filterSongs(page.songs))
     }
 
@@ -1442,13 +1516,7 @@ class YouTubeRepository(
         videoId: String,
         params: String? = null,
     ): MusicVideoCounterpart? {
-        val response =
-            innerTube
-                .next(
-                    YouTubeClient.WEB_REMIX,
-                    videoId = videoId,
-                    params = params,
-                ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
+        val response = nextResponse(videoId = videoId, params = params)
         return parseMusicVideoCounterpart(response, videoId).also { counterpart ->
             if (counterpart == null) {
                 YtLogger.d(TAG, "No authoritative music video counterpart in /next response")
@@ -1458,12 +1526,7 @@ class YouTubeRepository(
 
     suspend fun startArtistRadio(channelId: String): List<SongItem> =
         try {
-            val response =
-                innerTube
-                    .next(
-                        YouTubeClient.WEB_REMIX,
-                        playlistId = "RDAMCH$channelId",
-                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
+            val response = nextResponse(playlistId = "RDAMCH$channelId")
             BlockedContent.filterSongs(parseRadioResponse(response))
         } catch (e: CancellationException) {
             throw e
@@ -1502,12 +1565,7 @@ class YouTubeRepository(
      *  this call fills it in without requiring a full album page browse. */
     suspend fun getSongAlbum(videoId: String): AlbumTiny? {
         return try {
-            val response =
-                innerTube
-                    .next(
-                        YouTubeClient.WEB_REMIX,
-                        videoId = videoId,
-                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
+            val response = nextResponse(videoId = videoId)
 
             val contents =
                 response["contents"]

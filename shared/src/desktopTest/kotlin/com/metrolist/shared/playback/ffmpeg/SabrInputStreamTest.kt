@@ -1,15 +1,20 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.innertubex.sabr.SabrChunk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -54,6 +59,30 @@ class SabrInputStreamTest {
             assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
             val error = assertFailsWith<IOException> { input.read() }
             assertTrue(error.cause is SocketTimeoutException)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun pausedReadAllowsTheServerScheduledReadaheadWait() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = 6L,
+                streamFactory = { initial, _ ->
+                    starts += initial
+                    flow {
+                        emit(chunk("abc", 0))
+                        // SABR may deliberately wait up to 60s when a paused preload has enough audio.
+                        delay(31_000L)
+                        emit(chunk("def", 3))
+                    }
+                },
+            )
+        try {
+            assertContentEquals("abcdef".encodeToByteArray(), input.readNBytes(6))
+            assertEquals(listOf(0L), starts)
         } finally {
             input.close()
         }
@@ -241,6 +270,57 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun cachedBackwardSeekRestartsSparseProducerBeforeTheReaderReachesTheGap() {
+        for ((mediaSize, finishTail) in listOf(12L to false, 12L to true, null to false, null to true)) {
+            val starts = CopyOnWriteArrayList<Long>()
+            val input =
+                SabrInputStream(
+                    mediaSize = mediaSize,
+                    readTimeoutMs = 250L,
+                    streamFactory = { initial, _ ->
+                        starts += initial
+                        val restartedFromBeginning = starts.count { it == 0L } > 1
+                        flow {
+                            if (initial == 0L) {
+                                emit(chunk(if (restartedFromBeginning) "abcdefghi" else "abc", 0))
+                            } else {
+                                emit(chunk("XYZ", 9, startMs = initial))
+                            }
+                            if (initial == 0L || !finishTail) awaitCancellation()
+                        }
+                    },
+                )
+            try {
+                assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+                input.updatePlaybackPosition(70_000L)
+                input.seekToMediaPosition(9L)
+                assertContentEquals("XYZ".encodeToByteArray(), input.readNBytes(3))
+
+                // A container-header probe without a playback seek must keep the tail producer.
+                input.seekToMediaPosition(0L)
+                assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+                assertEquals(listOf(0L, 60_000L), starts)
+
+                input.updatePlaybackPosition(1_000L)
+                input.seekToMediaPosition(1L)
+                assertContentEquals("bcdefghiXYZ".encodeToByteArray(), input.readNBytes(11))
+                assertEquals(listOf(0L, 60_000L, 0L), starts)
+
+                // Once all bytes are cached, seeking must not fetch another stream.
+                input.updatePlaybackPosition(70_000L)
+                input.seekToMediaPosition(9L)
+                assertEquals('X'.code, input.read())
+                input.updatePlaybackPosition(1_000L)
+                input.seekToMediaPosition(1L)
+                assertEquals('b'.code, input.read())
+                assertEquals(listOf(0L, 60_000L, 0L), starts)
+            } finally {
+                input.close()
+            }
+        }
+    }
+
+    @Test
     fun equivalentUncachedSeeksReuseTheInFlightProducer() {
         val starts = CopyOnWriteArrayList<Long>()
         val initialProducer = java.util.concurrent.CountDownLatch(1)
@@ -306,6 +386,95 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun openingAtByteZeroKeepsDecoderStartupDataWhenResumingNearTheEnd() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val initialStarted = CountDownLatch(1)
+        val releaseInitial = CompletableDeferred<Unit>()
+        val input =
+            SabrInputStream(
+                mediaSize = 12L,
+                readTimeoutMs = 250L,
+                streamFactory = { initial, _ ->
+                    starts += initial
+                    flow {
+                        if (initial == 0L) {
+                            initialStarted.countDown()
+                            releaseInitial.await()
+                            emit(chunk("abcdef", 0))
+                        } else {
+                            emit(chunk("abc", 0))
+                            emit(chunk("XYZ", 9))
+                        }
+                        awaitCancellation()
+                    }
+                },
+            )
+        try {
+            assertTrue(initialStarted.await(1, TimeUnit.SECONDS))
+            input.updatePlaybackPosition(201_418L)
+            input.seekToMediaPosition(0L)
+            releaseInitial.complete(Unit)
+            assertContentEquals("abcdef".encodeToByteArray(), input.readNBytes(6))
+            assertEquals(listOf(0L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun completedSparseStreamDoesNotRefetchTheSameTailForAMissingByte() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = 12L,
+                readTimeoutMs = 250L,
+                streamFactory = { initial, _ ->
+                    starts += initial
+                    flowOf(chunk("abc", 0), chunk("XYZ", 9))
+                },
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            val error = assertFailsWith<IOException> { input.read() }
+            assertFalse(error.cause is SocketTimeoutException)
+            assertEquals(listOf(0L), starts)
+            val tail = ByteArray(3)
+            assertEquals(3, input.readAtMediaPosition(9L, tail, 0, tail.size))
+            assertContentEquals("XYZ".encodeToByteArray(), tail)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun uncachedSeekCanRestartACompletedSparseStream() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = 12L,
+                readTimeoutMs = 250L,
+                streamFactory = { initial, _ ->
+                    starts += initial
+                    if (initial == 0L) {
+                        flowOf(chunk("abc", 0), chunk("XYZ", 9))
+                    } else {
+                        flowOf(chunk("defghi", 3))
+                    }
+                },
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            assertFailsWith<IOException> { input.read() }
+            input.updatePlaybackPosition(70_000L)
+            input.seekToMediaPosition(3L)
+            assertContentEquals("defghiXYZ".encodeToByteArray(), input.readNBytes(9))
+            assertEquals(listOf(0L, 60_000L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun bufferedBytePositionTracksContiguousDownloadedChunks() {
         val input =
             SabrInputStream(
@@ -327,6 +496,101 @@ class SabrInputStreamTest {
             input.close()
         }
     }
+
+    @Test
+    fun replacementCopiesBufferedAudioAndStartsAfterItsCachedPrefix() =
+        runBlocking {
+            val original =
+                SabrInputStream(12L, { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        emit(chunk("def", 3, 0).copy(durationMs = 10_000L))
+                        emit(chunk("ghi", 6, 10_000L).copy(durationMs = 10_000L))
+                        awaitCancellation()
+                    }
+                })
+            val started = CompletableDeferred<Long>()
+            val release = CompletableDeferred<Unit>()
+            val starts = CopyOnWriteArrayList<Long>()
+            val replacement =
+                SabrInputStream(12L, { initial, _ ->
+                    starts += initial
+                    check(initial == 20_000L)
+                    started.complete(initial)
+                    flow {
+                        release.await()
+                        emit(chunk("jkl", 9, initial))
+                    }
+                }, startImmediately = false)
+            try {
+                assertContentEquals("abcdefghi".encodeToByteArray(), original.readNBytes(9))
+                replacement.copyCachedDataFrom(original)
+                original.close()
+                replacement.updatePlaybackPosition(15_000L)
+                replacement.seekToMediaPosition(0L)
+                assertEquals(20_000L, withTimeout(5_000L) { started.await() })
+                assertContentEquals("abc".encodeToByteArray(), replacement.readNBytes(3))
+                replacement.seekToMediaPosition(3L)
+                assertContentEquals("defghi".encodeToByteArray(), replacement.readNBytes(6))
+                release.complete(Unit)
+                assertContentEquals("jkl".encodeToByteArray(), replacement.readNBytes(3))
+                assertEquals(listOf(20_000L), starts)
+            } finally {
+                original.close()
+                replacement.close()
+            }
+        }
+
+    @Test
+    fun replacementKeepsSparseHolesAndFillsThemFromItsOwnStream() =
+        runBlocking {
+            val original =
+                SabrInputStream(12L, { _, _ ->
+                    flow {
+                        emit(chunk("abc", 0))
+                        emit(chunk("XYZ", 9, 90_000L))
+                    }
+                })
+            val starts = CopyOnWriteArrayList<Long>()
+            val replacement =
+                SabrInputStream(12L, { initial, _ ->
+                    starts += initial
+                    flow { emit(chunk("defghi", 3)) }
+                }, startImmediately = false)
+            try {
+                assertContentEquals("abc".encodeToByteArray(), original.readNBytes(3))
+                val tail = ByteArray(3)
+                assertEquals(3, original.readAtMediaPosition(9L, tail, 0, 3))
+                replacement.copyCachedDataFrom(original)
+                original.close()
+                assertContentEquals("abcdefghiXYZ".encodeToByteArray(), replacement.readNBytes(12))
+                assertEquals(listOf(0L), starts)
+            } finally {
+                original.close()
+                replacement.close()
+            }
+        }
+
+    @Test
+    fun completedCacheReplacementNeedsNoNetworkEvenWithoutKnownLength() =
+        runBlocking {
+            for (size in listOf(3L, null)) {
+                val original = SabrInputStream(size, { _, _ -> flow { emit(chunk("abc", 0)) } })
+                val replacement =
+                    SabrInputStream(size, { _, _ -> error("Completed audio must not be downloaded again") }, startImmediately = false)
+                try {
+                    assertContentEquals("abc".encodeToByteArray(), original.readNBytes(3))
+                    assertEquals(-1, original.read())
+                    replacement.copyCachedDataFrom(original)
+                    original.close()
+                    assertContentEquals("abc".encodeToByteArray(), replacement.readNBytes(3))
+                    assertEquals(-1, replacement.read())
+                } finally {
+                    original.close()
+                    replacement.close()
+                }
+            }
+        }
 
     private fun chunk(
         value: String,

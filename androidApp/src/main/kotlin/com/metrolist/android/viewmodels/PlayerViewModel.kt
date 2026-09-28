@@ -48,6 +48,7 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
@@ -203,13 +204,20 @@ class PlayerViewModel(
                     mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
                     mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
                     counterpartTrackId = if (isNewSong) null else _uiState.value.counterpartTrackId,
-                    isVideoAvailable = if (isNewSong) song?.isVideoSong == true else _uiState.value.isVideoAvailable,
+                    isVideoAvailable =
+                        if (isNewSong) {
+                            song?.let {
+                                it.isVideoSong || it.canSwitchToMusicVideo
+                            } == true
+                        } else {
+                            _uiState.value.isVideoAvailable
+                        },
                 )
             if (isNewSong) {
                 song?.let { extractColors(it.id, it.thumbnail) }
                 song?.let { fetchAnimatedCover(it) }
                 song?.let { fetchMusicVideoCanvas(it) }
-                song?.let { fetchCounterpart(it) }
+                song?.takeIf { it.isVideoSong }?.let { fetchCounterpart(it) }
                 song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
                 preloadUpcomingThumbnails()
             } else if (
@@ -398,29 +406,6 @@ class PlayerViewModel(
                         }
                     }
                     retimeLyricsIfVideoModeActive(song.id)
-                } else {
-                    // Pre-resolve music video counterpart so it's ready for toggleVideoMode
-                    val result = musicVideoResolver.resolveMusicVideo(song)
-                    if (result is MusicVideoResult.Found && _uiState.value.currentSong?.id == song.id) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                isVideoAvailable = true,
-                                // Store MV ID and position map for lyrics retiming
-                                mvVideoId = result.videoId,
-                                mvPositionMap = result.positionMap,
-                            )
-                        if (_uiState.value.isVideoModeActive) {
-                            syncLyricsOffsetForVideoMode(song.id, true)
-                        }
-                        retimeLyricsIfVideoModeActive(song.id)
-                    } else if (_uiState.value.currentSong?.id == song.id) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                isVideoAvailable = false,
-                                mvVideoId = null,
-                                mvPositionMap = null,
-                            )
-                    }
                 }
             }
     }

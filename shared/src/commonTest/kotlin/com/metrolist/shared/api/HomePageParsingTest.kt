@@ -16,7 +16,11 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -161,6 +165,60 @@ class HomePageParsingTest {
             assertTrue(result.complete)
             val playlist = result.items.single { it.id == "VLPL_user" }
             assertTrue(assertIs<PlaylistItem>(playlist).isEditable)
+        }
+
+    @Test
+    fun homeAndLibrarySharePlaylistBrowseAndOwnershipRequestsWithoutCachingRefreshes() =
+        runBlocking {
+            val playlistStarted = CompletableDeferred<Unit>()
+            val releasePlaylist = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine { request ->
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val browseId = body["browseId"]?.jsonPrimitive?.content
+                    if (browseId == "FEmusic_liked_playlists") {
+                        playlistStarted.complete(Unit)
+                        releasePlaylist.await()
+                    }
+                    respond(
+                        content = if (browseId in setOf("FEmusic_liked_playlists", "VLPL_user")) PLAYLIST_LIBRARY_RESPONSE else "{}",
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val repository = YouTubeRepository(innerTube)
+                withTimeout(5_000L) {
+                    val library = async { repository.getCompleteLibraryItemsResult() }
+                    playlistStarted.await()
+                    val home = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
+                    releasePlaylist.complete(Unit)
+                    assertTrue(library.await().complete)
+                    val playlists = home.await()
+                    assertTrue(playlists.complete)
+                    assertTrue(assertIs<PlaylistItem>(playlists.items.single()).isEditable)
+                }
+
+                fun requestsFor(browseId: String) =
+                    engine.requestHistory.count {
+                        Json
+                            .parseToJsonElement((it.body as TextContent).text)
+                            .jsonObject["browseId"]
+                            ?.jsonPrimitive
+                            ?.content == browseId
+                    }
+                assertEquals(1, requestsFor("FEmusic_liked_playlists"))
+                assertEquals(1, requestsFor("VLPL_user"))
+                assertTrue(repository.getUserPlaylistsResult().complete)
+                assertEquals(2, requestsFor("FEmusic_liked_playlists"))
+                assertEquals(2, requestsFor("VLPL_user"))
+            } finally {
+                client.close()
+            }
         }
 
     @Test

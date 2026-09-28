@@ -414,7 +414,7 @@ class LyricsPersistenceTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun outerQualitySearchDeadlineDoesNotCacheMissingLyricsAndRetries() =
+    fun providerTimeoutDoesNotCacheMissingLyricsAndRetries() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val path = Files.createTempFile("metrolist-lyrics-quality-timeout", ".db")

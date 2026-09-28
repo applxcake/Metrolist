@@ -178,14 +178,14 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
         page(
             id = SettingsPageId.LYRICS_SOURCES,
             title = stringResource(Res.string.lyrics_source_preference),
-            subtitle = stringResource(Res.string.lyrics_upstream_providers_desc),
+            subtitle = stringResource(Res.string.drag_to_reorder),
             icon = MetrolistIcons.Outlined.Lyrics,
             tone = SettingsTone.ROSE,
         ) {
             group(
                 id = "providers",
                 title = stringResource(Res.string.lyrics_source_preference),
-                description = stringResource(Res.string.lyrics_upstream_providers_desc),
+                description = stringResource(Res.string.drag_to_reorder),
             ) {
                 custom(
                     id = "providerOrder",

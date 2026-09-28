@@ -59,4 +59,13 @@ data class PlaybackResource(
 
     val hasVideo: Boolean
         get() = hasDirectVideo || hasSabrVideo
+
+    fun hasSameSabrAudio(other: PlaybackResource): Boolean {
+        val first = sabrBootstrap ?: return false
+        val second = other.sabrBootstrap ?: return false
+        return first.videoId == second.videoId && first.audioFormat.lastModified > 0L &&
+            first.audioFormat == second.audioFormat && first.audioTrackId == second.audioTrackId &&
+            first.isDrc == second.isDrc && first.mimeType == second.mimeType && first.durationMs == second.durationMs &&
+            (first.contentLengthBytes ?: contentLengthBytes) == (second.contentLengthBytes ?: other.contentLengthBytes)
+    }
 }

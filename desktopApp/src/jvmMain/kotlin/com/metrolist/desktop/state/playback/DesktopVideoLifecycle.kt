@@ -192,6 +192,7 @@ internal class DesktopVideoLifecycle(
         song: SongItem,
         generation: Long,
     ) {
+        if (!UiState.showVideoViewer && !UiState.showVideoFullscreen && !isVideoActive) return
         if (song.id.startsWith("local_") || (status().canonicalMedia() && !song.isVideoSong)) return
         val instanceId = player.currentPlaybackInstanceId
 

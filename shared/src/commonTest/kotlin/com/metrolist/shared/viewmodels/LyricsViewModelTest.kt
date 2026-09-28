@@ -95,18 +95,18 @@ class LyricsViewModelTest {
             runCurrent()
 
             assertEquals(
-                setOf(LyricsProvider.LRCLIB) + LyricsProvider.afterUserLyricsFallbacks,
-                requestedProviders.toSet(),
+                listOf(LyricsProvider.LRCLIB),
+                requestedProviders,
             )
             assertEquals(LyricsProvider.LRCLIB.name, viewModel.uiState.value.provider)
         }
 
     @Test
-    fun prefetchLyricsUsesEnabledProviderSettings() =
+    fun prefetchLyricsFollowsChangedPriorityAndStopsAtFirstResult() =
         runTest {
             val requestedProviders = mutableListOf<LyricsProvider>()
             Settings.shared.lyricsProviderOrder = "PAXSENIX,LYPRIO"
-            Settings.shared.lyricsEnabledProviders = "PAXSENIX"
+            Settings.shared.lyricsEnabledProviders = "PAXSENIX,LYPRIO"
             val viewModel =
                 LyricsViewModel(
                     createRepository(onProvider = requestedProviders::add),
@@ -117,9 +117,13 @@ class LyricsViewModelTest {
             viewModel.prefetchLyrics(testSong)
 
             assertEquals(
-                setOf(LyricsProvider.PAXSENIX) + LyricsProvider.afterUserLyricsFallbacks,
-                requestedProviders.toSet(),
+                listOf(LyricsProvider.PAXSENIX),
+                requestedProviders,
             )
+
+            Settings.shared.lyricsProviderOrder = "LYPRIO,PAXSENIX"
+            viewModel.prefetchLyrics(testSong)
+            assertEquals(listOf(LyricsProvider.PAXSENIX, LyricsProvider.LYPRIO), requestedProviders)
         }
 
     @Test

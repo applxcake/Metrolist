@@ -262,6 +262,8 @@ class ExoPlaybackPlayer(
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
     ) = ExoPlayer
         .Builder(this.context)
+        // Keep position reads fresh for lyrics until Media3 includes androidx/media#3286's fix.
+        .experimentalSetDynamicSchedulingEnabled(false)
         .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
         .setAudioAttributes(playbackAudioAttributes, role.handlesAudioFocus)
         .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -468,6 +470,8 @@ class ExoPlaybackPlayer(
                         if (now - lastStateEmitTimeMs >= STATE_UPDATE_INTERVAL_MS) {
                             lastStateEmitTimeMs = now
                             updateProgressState(reportSample = true)
+                        } else {
+                            _currentPosition.value = getRealtimePositionMs()
                         }
                     }
                 }
@@ -1471,15 +1475,36 @@ class ExoPlaybackPlayer(
                 preparedResource.hasSabrVideo,
                 prepareInBackground,
             )
+            val cachedAudioSource =
+                (previousAudioSource as? SabrInputStream)?.takeIf {
+                    recoveryPlaybackInstanceId == null && currentResource?.hasSameSabrAudio(preparedResource) == true
+                }
             val mediaSource =
                 buildSource(
                     resource = preparedResource,
                     onAudioSourceOpened = { source -> nextAudioSource = source },
                     onVideoSourceOpened = { source -> nextVideoSource = source },
+                    deferAudioStart = cachedAudioSource != null,
                 )
             nextAudioSource?.updatePlaybackPosition(initialTargetPosition)
             nextVideoSource?.updatePlaybackPosition(initialTargetPosition)
+            try {
+                if (cachedAudioSource != null) {
+                    withContext(Dispatchers.IO) {
+                        (nextAudioSource as? SabrInputStream)?.copyCachedDataFrom(cachedAudioSource)
+                    }
+                }
+            } catch (error: Throwable) {
+                nextAudioSource?.close()
+                nextVideoSource?.close()
+                throw error
+            }
 
+            if (!shouldCommit() || exo !== previousPlayer || currentInstance != previousInstance) {
+                nextAudioSource?.close()
+                nextVideoSource?.close()
+                return@withContext false
+            }
             val candidate =
                 if (prepareInBackground) {
                     createPlayer(
@@ -1731,12 +1756,14 @@ class ExoPlaybackPlayer(
         resource: PlaybackResource,
         onAudioSourceOpened: (SeekableMediaSource) -> Unit = {},
         onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+        deferAudioStart: Boolean = false,
     ) = buildMediaSource(
         context = context,
         resource = resource,
         httpClient = GlobalYouTube.client,
         onAudioSourceOpened = onAudioSourceOpened,
         onVideoSourceOpened = onVideoSourceOpened,
+        deferAudioStart = deferAudioStart,
     )
 
     private fun request(
@@ -2080,6 +2107,7 @@ private fun buildAudioMediaSource(
     httpClient: HttpClient,
     onResponseStatus: (Int) -> Unit = {},
     onAudioSourceOpened: (SeekableMediaSource) -> Unit = {},
+    deferStart: Boolean = false,
 ): MediaSource {
     val factory: DataSource.Factory =
         if (resource.isSabr) {
@@ -2098,6 +2126,7 @@ private fun buildAudioMediaSource(
                         ).chunks()
                     },
                     tempDirectory = context.cacheDir,
+                    startImmediately = !deferStart,
                 ).also(onAudioSourceOpened)
             DataSource.Factory { SeekableMediaDataSource(source) }
         } else {
@@ -2210,8 +2239,9 @@ internal fun buildMediaSource(
     onResponseStatus: (Int) -> Unit = {},
     onAudioSourceOpened: (SeekableMediaSource) -> Unit = {},
     onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+    deferAudioStart: Boolean = false,
 ): MediaSource {
-    val audioSource = buildAudioMediaSource(context, resource, httpClient, onResponseStatus, onAudioSourceOpened)
+    val audioSource = buildAudioMediaSource(context, resource, httpClient, onResponseStatus, onAudioSourceOpened, deferAudioStart)
     val videoSource =
         if (resource.videoUrl == resource.url) {
             null

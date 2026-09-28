@@ -65,7 +65,6 @@ import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -103,7 +102,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -578,13 +576,6 @@ class MusicService :
                 updateWidgetsSnapshot()
                 if (song != null && Settings.shared.enableDiscordIntegration) {
                     syncDiscordState()
-                }
-                if (song?.canSwitchToMusicVideo == true) {
-                    player.isPlaying.first { it }
-                    if (player.currentSong.value?.id == song.id) {
-                        Timber.tag(MUSIC_VIDEO_TAG).d("resource prefetch start videoId=%s", song.id)
-                        fetchPlaybackResource(song, wantVideo = true)
-                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -455,7 +456,7 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun automaticSelectionRanksAllSuccessfulProvidersByTiming() =
+    fun automaticSelectionStopsAtFirstUsableProviderInPriorityOrder() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line").build()
@@ -496,13 +497,13 @@ class LyricsRepositoryTest {
                         preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
                     )
 
-                assertEquals("LYRICSPLUS", result?.provider)
-                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
+                assertEquals("YOUTUBE", result?.provider)
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
             }
         }
 
     @Test
-    fun explicitProviderSearchStartsFallbackWhileEarlierProviderHangs() =
+    fun explicitProviderSearchWaitsForEarlierProviderTimeout() =
         runTest {
             val lyrics = MlxBuilder().meta("Fallback").line(1_000, "Fallback").build()
             val calls = mutableListOf<LyricsProvider>()
@@ -521,6 +522,7 @@ class LyricsRepositoryTest {
                             delay(20_000.milliseconds)
                             return null
                         }
+                        assertEquals(10_000L, testScheduler.currentTime)
                         return LyricsWithProvider(lyrics, "Fallback")
                     }
                 }
@@ -537,13 +539,13 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("Fallback", result?.provider)
-                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
-                assertTrue(testScheduler.currentTime <= 10_000L)
+                assertEquals(listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls)
+                assertEquals(10_000L, testScheduler.currentTime)
             }
         }
 
     @Test
-    fun explicitProviderSearchDoesNotStarveLaterProvidersBehindSeveralHangs() =
+    fun explicitProviderSearchTimesOutEachProviderBeforeTryingTheNext() =
         runTest {
             val lyrics = MlxBuilder().meta("Later").line(1_000, "Later").build()
             val leadingProviders =
@@ -587,8 +589,8 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("Later", result?.provider)
-                assertEquals(providers.toSet(), calls.toSet())
-                assertTrue(testScheduler.currentTime <= 10_000L)
+                assertEquals(providers, calls)
+                assertEquals(10_000L * leadingProviders.size, testScheduler.currentTime)
             }
         }
 
@@ -638,7 +640,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("Alternate", result?.provider)
-                assertEquals(10_000L, testScheduler.currentTime)
+                assertEquals(LyprioLyricsProvider.SEARCH_TIMEOUT_MS, testScheduler.currentTime)
                 assertTrue(lyprioCancelled.isCompleted)
             }
         }
@@ -682,7 +684,7 @@ class LyricsRepositoryTest {
                         title = "Title",
                         artist = "Artist",
                         duration = 180_000,
-                        preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS),
+                        preferredProviders = listOf(LyricsProvider.LYRICSPLUS, LyricsProvider.LYPRIO),
                     )
 
                 assertEquals("Lyprio", result?.provider)
@@ -691,7 +693,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun qualityUpgradeSearchIsBoundedAndKeepsBestTiming() =
+    fun providerPriorityStopsAtUsableUnsyncedLyricsWithoutSearchingForUpgrades() =
         runTest {
             val calls = mutableListOf<LyricsProvider>()
             val initial = MlxBuilder().meta("Initial").unsyncedLine("Initial").build()
@@ -758,23 +760,14 @@ class LyricsRepositoryTest {
                             ),
                     )
 
-                assertEquals("Word", result?.provider)
-                assertEquals(
-                    setOf(
-                        LyricsProvider.YOUTUBE,
-                        LyricsProvider.BETTERLYRICS,
-                        LyricsProvider.UNISON,
-                        LyricsProvider.LYRICSPLUS,
-                        LyricsProvider.KUGOU,
-                    ),
-                    calls.toSet(),
-                )
-                assertTrue(testScheduler.currentTime <= 10_000L)
+                assertEquals("Initial", result?.provider)
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
+                assertEquals(0L, testScheduler.currentTime)
             }
         }
 
     @Test
-    fun qualityUpgradeSearchUsesProviderOrderForEqualTiming() =
+    fun providerPriorityDoesNotRaceLaterResults() =
         runTest {
             val firstLine = MlxBuilder().meta("First").line(1_000, "First").build()
             val fasterLine = MlxBuilder().meta("Faster").line(1_000, "Faster").build()
@@ -832,14 +825,16 @@ class LyricsRepositoryTest {
                             ),
                     )
 
-                assertEquals("First", result?.provider)
+                assertEquals("Initial", result?.provider)
+                assertEquals(0L, testScheduler.currentTime)
             }
         }
 
     @Test
-    fun qualityUpgradeSearchPropagatesCallerCancellation() =
+    fun sequentialSearchPropagatesCallerCancellationWithoutStartingFallbacks() =
         runTest {
             val started = CompletableDeferred<Unit>()
+            val calls = mutableListOf<LyricsProvider>()
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -850,12 +845,7 @@ class LyricsRepositoryTest {
                         videoId: String?,
                         provider: LyricsProvider,
                     ): LyricsWithProvider {
-                        if (provider == LyricsProvider.YOUTUBE) {
-                            return LyricsWithProvider(
-                                MlxBuilder().meta("Initial").line(1_000, "Initial").build(),
-                                "Initial",
-                            )
-                        }
+                        calls += provider
                         started.complete(Unit)
                         awaitCancellation()
                     }
@@ -878,6 +868,7 @@ class LyricsRepositoryTest {
                 job.cancel()
                 job.join()
                 assertTrue(job.isCancelled)
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
             }
         }
 
@@ -913,7 +904,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("LyricsPlus", result?.provider)
-                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
+                assertEquals(listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls)
             }
         }
 
@@ -953,8 +944,8 @@ class LyricsRepositoryTest {
 
                     assertEquals("Paxsenix", result?.provider)
                     assertEquals(
-                        setOf(LyricsProvider.PAXSENIX) + LyricsProvider.afterUserLyricsFallbacks,
-                        calls.toSet(),
+                        listOf(LyricsProvider.PAXSENIX),
+                        calls,
                     )
                     assertTrue(LyricsProvider.LYPRIO !in calls)
                 }
@@ -964,7 +955,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSelectionPrefersBetterTimingOverProviderPriority() =
+    fun automaticSelectionKeepsProviderPriorityOverTimingQuality() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line synced").build()
@@ -988,7 +979,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertNotNull(result)
-                assertEquals("LyricsPlus", result.provider)
+                assertEquals("YouTube", result.provider)
             }
         }
 
