@@ -26,10 +26,15 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.util.EventLogger
 import com.metrolist.android.BuildConfig
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
@@ -69,8 +74,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,6 +86,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -1003,6 +1011,7 @@ class ExoPlaybackPlayer(
         startPaused: Boolean,
         queueSongId: String,
         positionMs: Long,
+        onFailure: (Throwable) -> Unit,
     ): AndroidPlaybackPlayer.PlaybackPreloadToken? =
         withContext(Dispatchers.Main.immediate) {
             if (
@@ -1020,7 +1029,30 @@ class ExoPlaybackPlayer(
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
             val generation = ++nextGeneration
+            val loadFailure = CompletableDeferred<Throwable>()
+            var preparing = true
+
+            fun reportFailure(error: Throwable) {
+                if (generation != nextGeneration || (!preparing && nextPlayer !== candidate)) return
+                if (!loadFailure.complete(error)) return
+                onFailure(error)
+                if (nextPlayer === candidate) cancelNextInternal()
+            }
             try {
+                candidate.addAnalyticsListener(
+                    object : AnalyticsListener {
+                        override fun onLoadError(
+                            eventTime: AnalyticsListener.EventTime,
+                            loadEventInfo: LoadEventInfo,
+                            mediaLoadData: MediaLoadData,
+                            error: IOException,
+                            wasCanceled: Boolean,
+                        ) {
+                            // A paused preload may never drain its buffer and surface onPlayerError.
+                            if (wasCanceled) reportFailure(error)
+                        }
+                    },
+                )
                 candidate.volume = 0f
                 candidate.setPlaybackSpeed(_playbackSpeed.value)
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
@@ -1042,12 +1074,25 @@ class ExoPlaybackPlayer(
                     withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                         when (
                             val ready =
-                                awaitPlayerReady(candidate) {
-                                    val initialPositionMs = positionMs.coerceAtLeast(0L)
-                                    candidateAudioSource?.updatePlaybackPosition(initialPositionMs)
-                                    candidateVideoSource?.updatePlaybackPosition(initialPositionMs)
-                                    candidate.setMediaSource(mediaSource, initialPositionMs)
-                                    candidate.prepare()
+                                coroutineScope {
+                                    val preparation =
+                                        async {
+                                            awaitPlayerReady(candidate) {
+                                                val initialPositionMs = positionMs.coerceAtLeast(0L)
+                                                candidateAudioSource?.updatePlaybackPosition(initialPositionMs)
+                                                candidateVideoSource?.updatePlaybackPosition(initialPositionMs)
+                                                candidate.setMediaSource(mediaSource, initialPositionMs)
+                                                candidate.prepare()
+                                            }
+                                        }
+                                    try {
+                                        select {
+                                            preparation.onAwait { it }
+                                            loadFailure.onAwait { MediaPreparationResult.Failed(it) }
+                                        }
+                                    } finally {
+                                        preparation.cancel()
+                                    }
                                 }
                         ) {
                             is MediaPreparationResult.Failed -> {
@@ -1056,12 +1101,14 @@ class ExoPlaybackPlayer(
 
                             MediaPreparationResult.Ready -> {
                                 while (
-                                    candidate.playbackState == Player.STATE_READY &&
+                                    candidate.playbackState == Player.STATE_READY && !loadFailure.isCompleted &&
                                     !hasSwitchBuffer(candidate.bufferedPosition, candidate.currentPosition, candidate.duration)
                                 ) {
                                     delay(50L.milliseconds)
                                 }
-                                if (candidate.playerError != null) {
+                                if (loadFailure.isCompleted) {
+                                    MediaPreparationResult.Failed(loadFailure.await())
+                                } else if (candidate.playerError != null) {
                                     MediaPreparationResult.Failed(candidate.playerError!!)
                                 } else {
                                     MediaPreparationResult.Ready
@@ -1070,6 +1117,7 @@ class ExoPlaybackPlayer(
                         }
                     } ?: MediaPreparationResult.Failed(IOException("Media3 next-track preparation timed out"))
                 if (preparation is MediaPreparationResult.Failed) {
+                    reportFailure(preparation.error)
                     candidateAudioSource?.close()
                     candidateVideoSource?.close()
                     candidate.release()
@@ -1126,6 +1174,7 @@ class ExoPlaybackPlayer(
                                 error.errorCode,
                                 error::class.simpleName,
                             )
+                            reportFailure(error)
                         }
                     }
                 playbackReporters += reporter
@@ -1143,6 +1192,7 @@ class ExoPlaybackPlayer(
                 nextFailed = false
                 nextPlaybackReporter = reporter
                 nextPlayerListener = listener
+                preparing = false
                 candidate.addListener(listener)
                 candidate.playWhenReady = !startPaused
                 nextStarted = !startPaused
@@ -1153,6 +1203,7 @@ class ExoPlaybackPlayer(
                 candidate.release()
                 throw error
             } catch (error: Exception) {
+                reportFailure(error)
                 candidateAudioSource?.close()
                 candidateVideoSource?.close()
                 candidate.release()
@@ -2400,6 +2451,20 @@ internal fun buildVideoMediaSource(
     return buildStreamingMediaSource(factory, videoUri, mimeType)
 }
 
+internal fun shouldRetryPlaybackLoad(
+    error: IOException,
+    errorCount: Int,
+): Boolean = error.findSabrProtocolException() == null && errorCount <= 3
+
+internal class PlaybackLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+        if (shouldRetryPlaybackLoad(loadErrorInfo.exception, loadErrorInfo.errorCount)) {
+            super.getRetryDelayMsFor(loadErrorInfo)
+        } else {
+            C.TIME_UNSET
+        }
+}
+
 internal fun buildStreamingMediaSource(
     dataSourceFactory: DataSource.Factory,
     uri: String,
@@ -2415,9 +2480,12 @@ internal fun buildStreamingMediaSource(
     val factory =
         if (type == C.CONTENT_TYPE_OTHER) {
             // The default 1 MiB check interval can parse a minute of audio before applying backpressure.
-            ProgressiveMediaSource.Factory(dataSourceFactory).setContinueLoadingCheckIntervalBytes(65_536)
+            ProgressiveMediaSource
+                .Factory(dataSourceFactory)
+                .setContinueLoadingCheckIntervalBytes(65_536)
+                .setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy())
         } else {
-            DefaultMediaSourceFactory(dataSourceFactory)
+            DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy())
         }
     return factory.createMediaSource(item)
 }

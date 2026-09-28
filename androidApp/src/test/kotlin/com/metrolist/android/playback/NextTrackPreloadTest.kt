@@ -1,12 +1,28 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.Player
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 class NextTrackPreloadTest {
+    @Test
+    fun terminalSabrErrorsNeverRetryAndTransientLoadsHaveAFiniteBudget() {
+        for (kind in SabrFailureKind.entries) {
+            val error = IOException("source failed", IOException(SabrProtocolException("terminal", kind)))
+            assertFalse(shouldRetryPlaybackLoad(error, errorCount = 1))
+        }
+        for (attempt in 1..3) {
+            assertTrue(shouldRetryPlaybackLoad(SocketTimeoutException(), errorCount = attempt))
+        }
+        assertFalse(shouldRetryPlaybackLoad(SocketTimeoutException(), errorCount = 4))
+    }
+
     @Test
     fun secondaryPlayerReceivesFocusOnlyAfterPrimaryRetires() {
         assertTrue(AndroidPlaybackPlayerRole.PRIMARY.handlesAudioFocus)

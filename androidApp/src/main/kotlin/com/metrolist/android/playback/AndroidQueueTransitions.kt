@@ -40,6 +40,7 @@ internal class AndroidQueueTransitions(
     private val musicVideoResolver: MusicVideoResolver,
     private val queue: AndroidQueueCoordinator,
     private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
+    private val onPreloadFailure: suspend (PlaybackResource, SongItem, Boolean, Throwable) -> Unit,
     private val onAdvance: suspend () -> Unit,
 ) {
     companion object {
@@ -98,7 +99,7 @@ internal class AndroidQueueTransitions(
                 .collectLatest { trigger ->
                     if (trigger.shouldPreload && trigger.nextVideoId != null) {
                         if (!trigger.hasValidPreload) {
-                            if (nextTrackPreloadToken != null) cancelNextTrackPreload()
+                            if (nextTrackPreloadToken != null) cancelNextTrackPreload(resetAttempt = false)
                             delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS.milliseconds)
                             scheduleNextTrackPreload(trigger)
                         }
@@ -255,6 +256,7 @@ internal class AndroidQueueTransitions(
                             startPaused = true,
                             queueSongId = nextSong.id,
                             positionMs = playbackPositionMs,
+                            onFailure = preloadFailureHandler(resource, playbackSong, wantNextVideo),
                         )
                     }
                 if (token == null && playbackSong.id != nextSong.id) {
@@ -270,6 +272,7 @@ internal class AndroidQueueTransitions(
                                 startPaused = true,
                                 queueSongId = nextSong.id,
                                 positionMs = playbackPositionMs,
+                                onFailure = preloadFailureHandler(resource, playbackSong, wantNextVideo),
                             )
                         }
                 }
@@ -287,6 +290,15 @@ internal class AndroidQueueTransitions(
                 scheduleQueuePreCache(sessionId)
             }
     }
+
+    private fun preloadFailureHandler(
+        resource: PlaybackResource,
+        song: SongItem,
+        wantVideo: Boolean,
+    ): (Throwable) -> Unit =
+        { error ->
+            scope.launch(Dispatchers.IO) { onPreloadFailure(resource, song, wantVideo, error) }
+        }
 
     fun cancelNextTrackPreload(resetAttempt: Boolean = true) {
         nextTrackPreloadJob?.cancel()

@@ -26,8 +26,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 
 class LargeQueuePlaybackTest {
@@ -86,6 +93,138 @@ class LargeQueuePlaybackTest {
             } finally {
                 withContext(Dispatchers.Main) { player?.release() }
                 audioFile.delete()
+            }
+        }
+
+    @Test
+    fun failedPreloadReportsOnceWithoutStoppingForegroundPlayback() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val audioFile = context.cacheDir.resolve("preload-failure-primary.wav")
+            audioFile.writeBytes(silentWav(durationSeconds = 30))
+            val player = withContext(Dispatchers.Main) { ExoPlaybackPlayer(context) }
+            val failures = mutableListOf<Throwable>()
+            try {
+                withContext(Dispatchers.Main) {
+                    assertTrue(
+                        player.prepareAndPlay(
+                            song(0),
+                            PlaybackResource(song(0).id, audioFile.toURI().toString(), emptyMap(), null, null),
+                        ),
+                    )
+                    val instance = player.currentPlaybackInstanceId
+                    val missing = context.cacheDir.resolve("missing-preload-${System.nanoTime()}.wav")
+                    val resource = PlaybackResource(song(1).id, missing.toURI().toString(), emptyMap(), null, null)
+                    assertNull(
+                        withTimeout(5_000L.milliseconds) {
+                            player.prepareNextTrack(resource, startPaused = true, onFailure = { failures += it })
+                        },
+                    )
+                    delay(1_000L.milliseconds)
+                    assertEquals(1, failures.size)
+                    assertEquals(instance, player.currentPlaybackInstanceId)
+                    assertTrue(player.isPlaying.value)
+                    assertNull(player.loadError.value)
+                }
+            } finally {
+                withContext(Dispatchers.Main) { player.release() }
+                audioFile.delete()
+            }
+        }
+
+    @Test
+    fun preloadRetriesTransientErrorsButReleasesTerminalErrorsAfterPreparation() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val wav = silentWav(durationSeconds = 30)
+            val primary = context.cacheDir.resolve("preload-retry-primary.wav")
+            primary.writeBytes(wav)
+            try {
+                for (failAfterPreparation in listOf(false, true)) {
+                    val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+                    val attempts = AtomicInteger()
+                    val releaseResponse = CountDownLatch(1)
+                    val serving =
+                        thread(isDaemon = true) {
+                            try {
+                                while (!server.isClosed) {
+                                    server.accept().use { socket ->
+                                        socket.soTimeout = 5_000
+                                        val reader = socket.getInputStream().bufferedReader()
+                                        while (!reader.readLine().isNullOrEmpty()) Unit
+                                        val attempt = attempts.incrementAndGet()
+                                        val output = socket.getOutputStream()
+                                        if ((attempt == 1) == failAfterPreparation) {
+                                            output.write(
+                                                "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: ${wav.size}\r\nConnection: close\r\n\r\n"
+                                                    .toByteArray(),
+                                            )
+                                            output.write(wav, 0, if (failAfterPreparation) 65_536 else wav.size)
+                                            output.flush()
+                                            if (failAfterPreparation) releaseResponse.await(15L, TimeUnit.SECONDS)
+                                        } else {
+                                            output.write(
+                                                "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(),
+                                            )
+                                        }
+                                    }
+                                }
+                            } catch (_: IOException) {
+                                // Closing the player/server ends the test's loopback connection.
+                            }
+                        }
+                    val failures = mutableListOf<Throwable>()
+                    val player = withContext(Dispatchers.Main) { ExoPlaybackPlayer(context) }
+                    try {
+                        withContext(Dispatchers.Main) {
+                            assertTrue(
+                                player.prepareAndPlay(
+                                    song(0),
+                                    PlaybackResource(song(0).id, primary.toURI().toString(), emptyMap(), null, null),
+                                ),
+                            )
+                            val instance = player.currentPlaybackInstanceId
+                            val resource =
+                                PlaybackResource(
+                                    song(1).id,
+                                    "http://127.0.0.1:${server.localPort}/audio.wav",
+                                    emptyMap(),
+                                    null,
+                                    null,
+                                    mimeType = "audio/wav",
+                                )
+                            val token =
+                                requireNotNull(
+                                    player.prepareNextTrack(resource, startPaused = true, onFailure = { failures += it }),
+                                )
+                            assertTrue(failures.isEmpty())
+                            releaseResponse.countDown()
+                            if (failAfterPreparation) {
+                                withTimeout(10_000L.milliseconds) {
+                                    while (failures.isEmpty()) delay(25L.milliseconds)
+                                }
+                                assertEquals(1, failures.size)
+                                assertFalse(player.isPreloadedPlaybackActive(token))
+                                val stoppedAt = attempts.get()
+                                delay(1_000L.milliseconds)
+                                assertEquals(stoppedAt, attempts.get())
+                                assertTrue(attempts.get() <= 5)
+                            } else {
+                                assertEquals(2, attempts.get())
+                                assertTrue(player.isPreloadedPlaybackActive(token))
+                            }
+                            assertEquals(instance, player.currentPlaybackInstanceId)
+                            assertTrue(player.isPlaying.value)
+                        }
+                    } finally {
+                        releaseResponse.countDown()
+                        withContext(Dispatchers.Main) { player.release() }
+                        server.close()
+                        serving.join(1_000L)
+                    }
+                }
+            } finally {
+                primary.delete()
             }
         }
 

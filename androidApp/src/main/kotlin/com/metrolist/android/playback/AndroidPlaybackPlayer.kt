@@ -202,6 +202,7 @@ interface AndroidPlaybackPlayer {
         startPaused: Boolean = false,
         queueSongId: String = resource.videoId,
         positionMs: Long = 0L,
+        onFailure: (Throwable) -> Unit = {},
     ): PlaybackPreloadToken?
 
     fun swapToPreloadedQueueNext(

@@ -2,6 +2,10 @@ package com.metrolist.android.playback
 
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -10,16 +14,58 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.test.platform.app.InstrumentationRegistry
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.playback.SeekableMediaSource
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 class PlaybackMediaSourceTest {
+    @Test
+    fun terminalSabrLoadFailureIsSurfacedWithoutReopening() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for (kind in SabrFailureKind.entries) {
+                val attempts = AtomicInteger()
+                val factory =
+                    DataSource.Factory {
+                        object : DataSource by ByteArrayDataSource(ByteArray(1)) {
+                            override fun open(dataSpec: DataSpec): Long {
+                                attempts.incrementAndGet()
+                                throw IOException("source failed", SabrProtocolException("terminal", kind))
+                            }
+                        }
+                    }
+                withContext(Dispatchers.Main) {
+                    val player = ExoPlayer.Builder(context).build()
+                    try {
+                        val result =
+                            withTimeout(5_000L) {
+                                awaitPlayerReady(player) {
+                                    player.setMediaSource(buildStreamingMediaSource(factory, "metrolist://sabr/test", "audio/webm"))
+                                    player.prepare()
+                                }
+                            }
+                        assertTrue(result is MediaPreparationResult.Failed)
+                        assertEquals(1, attempts.get())
+                    } finally {
+                        player.release()
+                    }
+                }
+            }
+        }
+
     @Test
     fun knownLengthAudioAndVideoUseBoundedRangesEvenForUnrestrictedClients() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

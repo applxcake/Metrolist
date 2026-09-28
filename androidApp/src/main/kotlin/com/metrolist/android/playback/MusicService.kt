@@ -315,6 +315,16 @@ class MusicService :
                 musicVideoResolver = musicVideoResolver,
                 queue = queueCoordinator,
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
+                onPreloadFailure = { resource, song, wantVideo, error ->
+                    streamResolver.reportPlaybackFailure(
+                        videoId = resource.videoId,
+                        clientName = resource.clientName,
+                        responseCode = error.findPlaybackHttpStatusCode(),
+                        profileId = resource.profileId,
+                        hints = song.toAndroidContentHints(wantVideo),
+                        category = PlaybackFailureClassifier.fromThrowable(error),
+                    )
+                },
                 onAdvance = { advanceQueueAfterCurrent() },
             )
         queueCoordinator.transitions = transitions

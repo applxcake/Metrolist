@@ -1,6 +1,8 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.innertubex.sabr.SabrChunk
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -170,6 +172,39 @@ class SabrInputStreamTest {
             assertEquals(-1, input.read())
         } finally {
             input.close()
+        }
+    }
+
+    @Test
+    fun terminalSabrFailureSurvivesReopenAndCachedSeekWithoutRestarting() {
+        for (kind in SabrFailureKind.entries) {
+            var starts = 0
+            val failure = SabrProtocolException("terminal", kind)
+            val input =
+                SabrInputStream(
+                    mediaSize = 6L,
+                    streamFactory = { _, _ ->
+                        starts++
+                        flow {
+                            emit(chunk("abc", 0))
+                            throw failure
+                        }
+                    },
+                )
+            try {
+                assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+                assertEquals(failure, assertFailsWith<IOException> { input.read() }.cause)
+                repeat(3) {
+                    input.seekToMediaPosition(3L)
+                    assertEquals(failure, assertFailsWith<IOException> { input.read() }.cause)
+                    input.seekToMediaPosition(0L)
+                    assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+                }
+                assertEquals(1, starts)
+                assertEquals(failure, input.streamFailure)
+            } finally {
+                input.close()
+            }
         }
     }
 

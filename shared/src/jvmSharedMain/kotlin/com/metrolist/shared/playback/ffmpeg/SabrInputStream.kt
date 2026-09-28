@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.innertubex.sabr.SabrChunk
+import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.playback.SeekableMediaSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -253,7 +254,7 @@ class SabrInputStream(
                     failure = IOException("SABR stream ended before media byte $position")
                 }
                 failure?.let { error ->
-                    if (!failureReported) {
+                    if (!failureReported || error.findSabrProtocolException() != null) {
                         failureReported = true
                         throw IOException("SABR stream failed", error)
                     }
@@ -290,6 +291,8 @@ class SabrInputStream(
         synchronized(stateLock) {
             check(!closed) { "SABR stream is closed" }
             readPosition = position
+            // A new bootstrap/client is required; reopening this source must not reset terminal protocol failures.
+            if (failure?.findSabrProtocolException() != null) return position
             if (producer == null) {
                 if (position < (mediaSize ?: Long.MAX_VALUE)) startIfNeeded(position)
                 return position
