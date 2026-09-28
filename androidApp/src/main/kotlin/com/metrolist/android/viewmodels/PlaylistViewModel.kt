@@ -213,7 +213,10 @@ class PlaylistViewModel(
                             break
                         }
                         searchPageJob = loadMore(Int.MAX_VALUE, retry = true) ?: break
-                        searchPageJob.join()
+                        if (!searchPageJob.joinSuccessfully()) {
+                            _errorMessage.value = resources.getString(R.string.error_unknown)
+                            break
+                        }
                     }
                 } finally {
                     searchPageJob?.cancel()
@@ -767,6 +770,11 @@ class PlaylistViewModel(
 }
 
 internal fun deduplicatePlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> = playlists.distinctBy { it.id.removePrefix("VL") }
+
+internal suspend fun Job.joinSuccessfully(): Boolean {
+    join()
+    return !isCancelled
+}
 
 data class PlaylistOperationState(
     val inProgressSongIds: Set<String> = emptySet(),
