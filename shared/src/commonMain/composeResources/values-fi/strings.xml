@@ -9,7 +9,7 @@
     <string name="playlists">Soittolistat</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d valittu</item>
-        <item quantity="other">%1$d kappaletta valittu</item>
+        <item quantity="other">%1$d valittu</item>
     </plurals>
     <string name="history">Kuunteluhistoria</string>
     <string name="mood_and_genres">Mielialat ja genret</string>
@@ -1207,12 +1207,12 @@
         <item quantity="other">%1$d kappaletta</item>
     </plurals>
     <plurals name="queued_downloads">
-        <item quantity="one">Laitettu %1$d lataus jonoon</item>
-        <item quantity="other">Laitettu %1$d latausta jonoon</item>
+        <item quantity="one">Laitettiin %1$d lataus jonoon</item>
+        <item quantity="other">Laitettiin %1$d latausta jonoon</item>
     </plurals>
     <plurals name="queued_songs">
-        <item quantity="one">Laitettu %1$d/%2$d kappale jonoon</item>
-        <item quantity="other">Laitettu %1$d/%2$d kappaletta jonoon</item>
+        <item quantity="one">Laitettiin %1$d/%2$d kappale jonoon</item>
+        <item quantity="other">Laitettiin %1$d/%2$d kappaletta jonoon</item>
     </plurals>
     <plurals name="removed_downloads">
         <item quantity="one">Poistettu %1$d lataus</item>
