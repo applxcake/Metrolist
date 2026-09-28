@@ -36,13 +36,14 @@ internal fun triggerSearchShortcut() {
 
 @Composable
 fun DesktopShortcutLayer(
+    isPlaybackBackgroundFocused: () -> Boolean,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
     toggleWindowFullscreen: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    DisposableEffect(onRefresh, toggleWindowFullscreen) {
-        val dispatcher = installGlobalShortcutDispatcher(onRefresh, toggleWindowFullscreen)
+    DisposableEffect(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen) {
+        val dispatcher = installGlobalShortcutDispatcher(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen)
         onDispose { dispatcher.close() }
     }
 
@@ -52,13 +53,14 @@ fun DesktopShortcutLayer(
 }
 
 private fun installGlobalShortcutDispatcher(
+    isPlaybackBackgroundFocused: () -> Boolean,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
 ): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val dispatcher =
         java.awt.KeyEventDispatcher { event ->
-            handleAwtKeyEvent(event, onRefresh, toggleWindowFullscreen)
+            handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), onRefresh, toggleWindowFullscreen)
         }
 
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
@@ -70,6 +72,7 @@ private fun installGlobalShortcutDispatcher(
 
 private fun handleAwtKeyEvent(
     event: AwtKeyEvent,
+    isPlaybackBackgroundFocused: Boolean,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
 ): Boolean {
@@ -95,6 +98,8 @@ private fun handleAwtKeyEvent(
         onRefresh = onRefresh,
         toggleWindowFullscreen = toggleWindowFullscreen,
         pairingApprovalPending = pairingApprovalPending,
+        allowVolumeArrowShortcuts = isPlaybackBackgroundFocused,
+        alt = event.isAltDown,
     )
 }
 
@@ -112,6 +117,8 @@ internal fun handleShortcut(
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     pairingApprovalPending: Boolean = false,
+    allowVolumeArrowShortcuts: Boolean = false,
+    alt: Boolean = false,
 ): Boolean {
     if (pairingApprovalPending) return false
     val primary = isPrimaryModifier(ctrl, meta)
@@ -209,6 +216,13 @@ internal fun handleShortcut(
     }
 
     if (suppressUnmodified) return false
+
+    // AWT dispatch precedes Compose focus navigation. Leave arrows to focused controls,
+    // including at list boundaries; +/- remain available for volume outside text inputs.
+    val isVolumeArrow =
+        keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
+            keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN)
+    if (isVolumeArrow && (!allowVolumeArrowShortcuts || ctrl || meta || shift || alt)) return false
 
     return when {
         !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {

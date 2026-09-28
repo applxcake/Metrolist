@@ -36,13 +36,13 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 28.dp),
     ) {
         Text(
             stringResource(Res.string.updates),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         )
 
         Material3SettingsGroup(

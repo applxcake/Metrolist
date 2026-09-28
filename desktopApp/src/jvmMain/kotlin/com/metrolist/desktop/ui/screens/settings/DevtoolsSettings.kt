@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -77,13 +78,16 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                 }
         }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(32.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 28.dp),
+    ) {
         item {
             Text(
                 stringResource(Res.string.devtools_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 24.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             )
         }
         item {

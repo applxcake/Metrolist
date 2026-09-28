@@ -729,12 +729,6 @@ fun PlayerMenuPanel(
                     },
                 ),
                 listOfNotNull(
-                    currentTrack?.let {
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
-                            onShowAddToPlaylistDialog()
-                            onDismiss()
-                        }
-                    },
                     onShowDetailsDialog?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Info,

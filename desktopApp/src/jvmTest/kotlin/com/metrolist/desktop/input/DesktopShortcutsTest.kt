@@ -4,12 +4,68 @@ import androidx.compose.ui.input.key.Key
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.app.performNavigationBack
 import com.metrolist.desktop.state.playback.PlayerState
+import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DesktopShortcutsTest {
+    @Test
+    fun focusedControlsKeepVolumeArrowsIncludingAtNavigationBoundaries() {
+        val volume = PlayerState.volume
+        for (key in listOf(Key.DirectionUp, Key.DirectionDown, KeyEvent.VK_UP, KeyEvent.VK_DOWN)) {
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
+            assertEquals(volume, PlayerState.volume)
+        }
+    }
+
+    @Test
+    fun rootFocusAllowsVolumeArrowsAndFocusedControlsStillAllowPlusMinus() {
+        val volume = PlayerState.volume
+        try {
+            for ((up, down) in listOf(Key.DirectionUp to Key.DirectionDown, KeyEvent.VK_UP to KeyEvent.VK_DOWN)) {
+                PlayerState.setVolumeLevel(0.5f)
+                assertTrue(handleShortcut(false, false, false, up, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertEquals(0.6f, PlayerState.volume, 0.001f)
+                assertTrue(handleShortcut(false, false, false, down, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertEquals(0.5f, PlayerState.volume, 0.001f)
+            }
+            assertTrue(handleShortcut(false, false, false, Key.Equals, false, {}, {}))
+            assertEquals(0.6f, PlayerState.volume, 0.001f)
+            assertTrue(handleShortcut(false, false, false, Key.Minus, false, {}, {}))
+            assertEquals(0.5f, PlayerState.volume, 0.001f)
+        } finally {
+            PlayerState.setVolumeLevel(volume)
+        }
+    }
+
+    @Test
+    fun textInputModalsAndModifiedArrowsDoNotChangeVolumeEvenWithRootFocus() {
+        val volume = PlayerState.volume
+        for (key in listOf(Key.DirectionUp, Key.DirectionDown, KeyEvent.VK_UP, KeyEvent.VK_DOWN)) {
+            for (modifier in 0..3) {
+                assertFalse(
+                    handleShortcut(
+                        ctrl = modifier == 0,
+                        meta = modifier == 1,
+                        shift = modifier == 2,
+                        keyCode = key,
+                        suppressUnmodified = false,
+                        onRefresh = {},
+                        toggleWindowFullscreen = {},
+                        allowVolumeArrowShortcuts = true,
+                        alt = modifier == 3,
+                    ),
+                )
+            }
+        }
+        for (key in listOf(Key.DirectionUp, Key.DirectionDown, Key.Plus, Key.Equals, Key.Minus)) {
+            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, allowVolumeArrowShortcuts = true))
+        }
+        assertEquals(volume, PlayerState.volume)
+    }
+
     @Test
     fun deviceConnectPairingApprovalKeepsGlobalShortcutsOutOfTheDialog() {
         UiState.showDeviceConnectPanel = true

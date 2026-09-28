@@ -110,10 +110,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
     }
 
     LazyColumn(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {

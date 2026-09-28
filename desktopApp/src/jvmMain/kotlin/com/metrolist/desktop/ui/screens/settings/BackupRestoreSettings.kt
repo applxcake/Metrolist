@@ -571,13 +571,14 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(32.dp),
+                    .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 stringResource(Res.string.backup_restore_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
 
             Material3SettingsGroup(
@@ -711,7 +712,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             status?.let {
                 Text(
                     it,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     color = colorScheme.onSurfaceVariant,
                 )
             }

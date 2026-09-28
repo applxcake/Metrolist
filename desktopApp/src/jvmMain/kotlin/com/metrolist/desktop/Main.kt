@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -259,6 +260,8 @@ private fun WindowScope.AppContent(
         }
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
+        var isRootFocused by remember { mutableStateOf(false) }
+        var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
         setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
@@ -310,6 +313,7 @@ private fun WindowScope.AppContent(
                             else -> Unit
                         }
                     }.focusRequester(rootFocusRequester)
+                    .onFocusChanged { isRootFocused = it.isFocused }
                     .focusable()
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
@@ -399,6 +403,9 @@ private fun WindowScope.AppContent(
             ) {
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
+                    isPlaybackBackgroundFocused = {
+                        isRootFocused || (PlayerState.isExpanded && isPlayerBackgroundFocused)
+                    },
                     onRefresh = { LayoutUtils.refreshCurrentPage(navigator.state.currentRoute) },
                     toggleWindowFullscreen = toggleWindowFullscreen,
                 ) {
@@ -447,6 +454,7 @@ private fun WindowScope.AppContent(
                     FullscreenPlayerView(
                         seedColor = UiState.seedColor,
                         toggleFullscreen = { toggleWindowFullscreen() },
+                        onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
                         onFocus = {
                             window.requestFocus()
                         },

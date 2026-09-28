@@ -16,7 +16,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +57,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,6 +108,7 @@ fun FullscreenPlayerView(
     seedColor: Color,
     toggleFullscreen: () -> Unit,
     onFocus: (() -> Unit)? = null,
+    onBackgroundFocusChanged: (Boolean) -> Unit = {},
 ) {
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
     val currentTrack = PlayerState.currentTrack
@@ -132,12 +133,13 @@ fun FullscreenPlayerView(
             Modifier
                 .fillMaxSize()
                 .background(baseBackgroundColor)
+                .focusRequester(fullscreenFocusRequester)
+                .onFocusChanged { onBackgroundFocusChanged(it.isFocused) }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                ).focusRequester(fullscreenFocusRequester)
-                .focusable(),
+                ),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val availableWidth = maxWidth
