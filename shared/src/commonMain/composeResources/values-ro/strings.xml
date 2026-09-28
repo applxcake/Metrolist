@@ -335,7 +335,7 @@
     <string name="settings_updates_title">Actualizări</string>
     <string name="settings_updates_available_description">Este disponibilă o nouă actualizare pentru Metrolist</string>
     <string name="settings_about_title">Despre Metrolist</string>
-    <string name="settings_search_placeholder">Setări pentru căutare</string>
+    <string name="settings_search_placeholder">Caută prin setări</string>
     <string name="settings_search_results">Rezultatele căutării</string>
     <string name="settings_search_no_results">Nicio setare găsită</string>
     <string name="settings_search_no_results_desc">Nicio potrivire pentru %1$s</string>
