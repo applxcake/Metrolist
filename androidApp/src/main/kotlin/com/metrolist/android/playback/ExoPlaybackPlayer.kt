@@ -521,6 +521,7 @@ class ExoPlaybackPlayer(
     ) {
         requestCounter++
         playbackTransitions.clear()
+        queueTrackChangePending = false
         val token = requestCounter
         scope.launch {
             prepareAndPlay(
@@ -1510,7 +1511,13 @@ class ExoPlaybackPlayer(
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
             val videoSurfaceRevisionAtPrepare = videoSurfaceRevision
 
-            fun targetPlaying(): Boolean = playWhenReadyProvider?.invoke() ?: previousPlayer.playWhenReady
+            val targetPlaying =
+                playbackIntentForPreparation(
+                    player = previousPlayer,
+                    resumePlayback = resumePlayback,
+                    preserveCurrentIntent = prepareInBackground || queueTrackChangePending || recoveryPlaybackInstanceId != null,
+                    playWhenReadyProvider = playWhenReadyProvider,
+                )
 
             fun currentTargetPosition(): Long =
                 positionMsProvider?.invoke()?.coerceAtLeast(0L)
@@ -1747,7 +1754,7 @@ class ExoPlaybackPlayer(
                     } else {
                         initialTargetPosition
                     }
-                val continuePlaying = if (prepareInBackground) targetPlaying() else resumePlayback
+                val continuePlaying = targetPlaying()
                 if (
                     prepareInBackground &&
                     shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, continuePlaying)
@@ -1871,7 +1878,8 @@ class ExoPlaybackPlayer(
                     }
                 previousAudioSource?.close()
                 previousVideoSource?.close()
-                if (!prepareInBackground) candidate.playWhenReady = continuePlaying
+                // Cold counterpart readiness can suspend; never restore the intent captured before it.
+                if (!prepareInBackground) candidate.playWhenReady = targetPlaying()
                 _wantsPlayback.value = candidate.playWhenReady
                 currentSongValue = committedSong
                 _currentSong.value = committedSong
@@ -1907,7 +1915,7 @@ class ExoPlaybackPlayer(
                     currentInstance,
                     preparedResource.videoId,
                     committedPosition,
-                    continuePlaying,
+                    candidate.playWhenReady,
                     prepareInBackground,
                     if (preparedResource.isSabr) "sabr" else "direct",
                     when {
@@ -1954,7 +1962,7 @@ class ExoPlaybackPlayer(
         playbackTransitions.beginQueue()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
-        exo.stop()
+        stopForPlaybackRequest(exo, resumePlayback)
         closeActiveVideoSource()
         activeAudioSource?.close()
         activeAudioSource = null
@@ -2245,6 +2253,25 @@ internal class ExoPlaybackBenchmarkPlayer(
             activeSources.clear()
             exo.release()
         }
+}
+
+internal fun stopForPlaybackRequest(
+    player: Player,
+    resumePlayback: Boolean,
+) {
+    player.stop()
+    player.playWhenReady = resumePlayback
+}
+
+internal fun playbackIntentForPreparation(
+    player: Player,
+    resumePlayback: Boolean,
+    preserveCurrentIntent: Boolean,
+    playWhenReadyProvider: (() -> Boolean)? = null,
+): () -> Boolean {
+    // Queue requests establish intent before discovery; only standalone cold loads initialize it here.
+    if (!preserveCurrentIntent) player.playWhenReady = playWhenReadyProvider?.invoke() ?: resumePlayback
+    return playWhenReadyProvider ?: { player.playWhenReady }
 }
 
 internal fun shouldReportActivePlaybackError(isSpeculativeQueueReplacement: Boolean): Boolean = !isSpeculativeQueueReplacement

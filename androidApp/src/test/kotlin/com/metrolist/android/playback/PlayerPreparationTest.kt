@@ -92,6 +92,91 @@ class PlayerPreparationTest {
         }
     }
 
+    @Test(timeout = 5_000)
+    fun pendingQueuePreparationKeepsIntentAcrossDiscoveryAndReadiness() {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+            runBlocking {
+                // requested intent, discovery commands, readiness commands, expected committed intent
+                val scenarios =
+                    listOf(
+                        IntentScenario(true, emptyList(), emptyList(), true),
+                        IntentScenario(true, listOf(false), emptyList(), false),
+                        IntentScenario(true, emptyList(), listOf(false), false),
+                        IntentScenario(true, listOf(false), listOf(true), true),
+                        IntentScenario(false, emptyList(), emptyList(), false),
+                        IntentScenario(false, emptyList(), listOf(true), true),
+                    )
+                for (scenario in scenarios) {
+                    val player = withContext(dispatcher) { ThreadBoundPlayer() }
+                    val discovered = CompletableDeferred<Unit>()
+                    val preparing = CompletableDeferred<Unit>()
+                    withContext(dispatcher) {
+                        player.api.playWhenReady = !scenario.requested
+                        stopForPlaybackRequest(player.api, scenario.requested)
+                        assertEquals(scenario.requested, player.api.playWhenReady)
+                    }
+                    val load =
+                        async(dispatcher) {
+                            discovered.await()
+                            val targetPlaying =
+                                playbackIntentForPreparation(player.api, scenario.requested, preserveCurrentIntent = true)
+                            awaitPlayerReady(player.api) { preparing.complete(Unit) }
+                            player.api.playWhenReady = targetPlaying()
+                            player.api.playWhenReady
+                        }
+                    withContext(dispatcher) {
+                        scenario.duringDiscovery.forEach { player.api.playWhenReady = it }
+                        discovered.complete(Unit)
+                    }
+                    preparing.await()
+                    withContext(dispatcher) {
+                        scenario.duringReadiness.forEach { player.api.playWhenReady = it }
+                        player.listener!!.onPlaybackStateChanged(Player.STATE_READY)
+                    }
+                    assertEquals(scenario.toString(), scenario.expected, load.await())
+                    assertEquals(1, player.stops)
+                    assertNull(player.listener)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun standaloneColdLoadsInitializeIntentButRecoveryPreservesLiveIntent() {
+        val player = ThreadBoundPlayer()
+        val coldIntent = playbackIntentForPreparation(player.api, resumePlayback = true, preserveCurrentIntent = false)
+        assertTrue(coldIntent())
+        player.api.playWhenReady = false
+        assertFalse(coldIntent())
+        val recoveryIntent = playbackIntentForPreparation(player.api, resumePlayback = true, preserveCurrentIntent = true)
+        assertFalse(recoveryIntent())
+        player.api.playWhenReady = true
+        assertTrue(recoveryIntent())
+        val restoredIntent = playbackIntentForPreparation(player.api, resumePlayback = false, preserveCurrentIntent = false)
+        assertFalse(restoredIntent())
+    }
+
+    @Test
+    fun synchronizedIntentProviderRemainsAuthoritativeForColdAndWarmLoads() {
+        for (preserveCurrentIntent in listOf(false, true)) {
+            val player = ThreadBoundPlayer()
+            var desiredPlaying = true
+            val targetPlaying =
+                playbackIntentForPreparation(player.api, resumePlayback = false, preserveCurrentIntent) { desiredPlaying }
+            assertTrue(targetPlaying())
+            desiredPlaying = false
+            player.api.playWhenReady = true
+            assertFalse(targetPlaying())
+        }
+    }
+
+    private data class IntentScenario(
+        val requested: Boolean,
+        val duringDiscovery: List<Boolean>,
+        val duringReadiness: List<Boolean>,
+        val expected: Boolean,
+    )
+
     private class TestPlaybackException :
         PlaybackException("failure", null, PlaybackException.ERROR_CODE_UNSPECIFIED, Bundle.EMPTY, 0L)
 
@@ -100,10 +185,19 @@ class PlayerPreparationTest {
         var listener: Player.Listener? = null
         var stops = 0
         var removals = 0
+        private var playWhenReady = false
         val api =
             Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
                 check(Thread.currentThread() === owner) { "Player accessed from the wrong thread" }
                 when (method.name) {
+                    "getPlayWhenReady" -> {
+                        return@newProxyInstance playWhenReady
+                    }
+
+                    "setPlayWhenReady" -> {
+                        playWhenReady = args!![0] as Boolean
+                    }
+
                     "addListener" -> {
                         listener = args!![0] as Player.Listener
                     }
