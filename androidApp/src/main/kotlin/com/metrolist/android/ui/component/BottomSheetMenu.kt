@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.component
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -46,39 +44,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.android.LocalIsTv
 import com.metrolist.shared.ui.theme.ComponentShapes
 
 val LocalMenuState = compositionLocalOf { MenuState() }
-
-@Composable
-private fun KeepLandscapeSystemBarsHidden() {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val view = LocalView.current
-
-    DisposableEffect(view, isLandscape) {
-        if (!isLandscape) return@DisposableEffect onDispose {}
-
-        val hideSystemBars =
-            Runnable {
-                ViewCompat.getWindowInsetsController(view)?.apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
-                }
-            }
-        hideSystemBars.run()
-        view.post(hideSystemBars)
-        onDispose { view.removeCallbacks(hideSystemBars) }
-    }
-}
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,10 +120,7 @@ fun AdaptiveModalBottomSheet(
             dragHandle = dragHandle,
             contentWindowInsets = contentWindowInsets,
             properties = properties,
-            content = {
-                KeepLandscapeSystemBarsHidden()
-                content()
-            },
+            content = content,
         )
     }
 }
@@ -235,10 +204,7 @@ fun AnimatedBottomSheet(
         dragHandle = dragHandle,
         contentWindowInsets = contentWindowInsets,
         properties = properties,
-        content = {
-            KeepLandscapeSystemBarsHidden()
-            lastContent()
-        },
+        content = lastContent,
     )
 }
 

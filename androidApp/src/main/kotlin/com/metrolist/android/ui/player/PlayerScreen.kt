@@ -525,8 +525,11 @@ fun PlayerScreen(
         )
     val isImmersive = Settings.shared.immersivePlayer
     val shouldHideSystemBars =
-        isLandscape ||
-            (!uiState.isFullscreen && bottomSheetState.isExpanded && (isImmersive || uiState.isLyricsExpanded))
+        !isInPipMode &&
+            (
+                (uiState.isFullscreen && isPlayerContentVisible) ||
+                    (bottomSheetState.isExpanded && (isImmersive || uiState.isLyricsExpanded))
+            )
     DisposableEffect(activity, hostView, shouldHideSystemBars) {
         val window = activity?.window ?: return@DisposableEffect onDispose {}
         val insetsController = WindowCompat.getInsetsController(window, hostView)
@@ -537,7 +540,7 @@ fun PlayerScreen(
             insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
-            if (shouldHideSystemBars && !isLandscape) insetsController.show(WindowInsetsCompat.Type.systemBars())
+            if (shouldHideSystemBars) insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 

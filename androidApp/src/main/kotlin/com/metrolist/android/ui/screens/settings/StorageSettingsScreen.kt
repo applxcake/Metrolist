@@ -797,8 +797,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 description =
                                     when (downloadLocation) {
                                         AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            stringResource(
-                                                R.string.song_cache_location_shared_media_desc,
+                                            audioCacheManager.downloadDirectoryLabel(
+                                                stringResource(R.string.song_cache_location_internal),
                                             )
                                         }
 
