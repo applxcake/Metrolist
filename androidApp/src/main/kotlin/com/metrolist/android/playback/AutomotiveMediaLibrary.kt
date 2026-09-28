@@ -27,6 +27,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -187,6 +188,15 @@ internal class AutomotiveMediaLibrary(
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
+    private var cachedLikes = SongLikeState.likedSongsFlow.value
+
+    private fun invalidateChangedLikeQueues() {
+        val likes = SongLikeState.likedSongsFlow.value
+        if (likes !== cachedLikes) {
+            songQueuesByMediaId.clear()
+            cachedLikes = likes
+        }
+    }
 
     private data class CachedSearch(
         val songs: List<SongItem>,
@@ -250,6 +260,7 @@ internal class AutomotiveMediaLibrary(
         pageSize: Int,
         rootBrowsableOnly: Boolean = false,
     ): List<MediaItem> {
+        invalidateChangedLikeQueues()
         if (parentId == AutomotiveMediaIds.ROOT) {
             return AutomotivePaging.page(rootChildren(rootBrowsableOnly), page, pageSize)
         }
@@ -483,7 +494,10 @@ internal class AutomotiveMediaLibrary(
 
     fun playableItem(song: SongItem): MediaItem = song(song)
 
-    fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? = songQueuesByMediaId[mediaItem.mediaId]
+    fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
+        invalidateChangedLikeQueues()
+        return songQueuesByMediaId[mediaItem.mediaId]
+    }
 
     fun resolveCachedSong(mediaItem: MediaItem): SongItem? =
         songsByMediaId[mediaItem.mediaId]
@@ -539,11 +553,7 @@ internal class AutomotiveMediaLibrary(
     private suspend fun autoPlaylistSongs(type: AutomotiveAutoPlaylist): List<SongItem> =
         when (type) {
             AutomotiveAutoPlaylist.LIKED -> {
-                database
-                    .dao()
-                    .likedSongsByCreateDateAsc()
-                    .first()
-                    .map { it.toSongItem() }
+                SongLikeState.likedSongsFlow.first()
             }
 
             AutomotiveAutoPlaylist.DOWNLOADED -> {

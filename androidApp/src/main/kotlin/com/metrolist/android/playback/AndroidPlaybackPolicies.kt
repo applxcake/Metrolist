@@ -592,6 +592,7 @@ internal val automotiveExtraPlayerCommands =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SHUFFLE_MODE,
         Player.COMMAND_CHANGE_MEDIA_ITEMS,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
 
 internal val externalTransportPlayerCommandCodes =
@@ -671,6 +672,7 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
         Player.COMMAND_STOP,
         Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
         Player.COMMAND_SEEK_TO_NEXT,
         Player.COMMAND_SEEK_TO_PREVIOUS,
         Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,

@@ -33,6 +33,7 @@ import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -321,11 +322,21 @@ class MediaSessionPlayer(
                 }
         }
         scope.launch {
-            musicPlayer.currentSong.collectLatest { song ->
+            musicPlayer.currentSong.collectLatest {
                 listeners.forEach {
                     it.onMediaItemTransition(getCurrentMediaItem(), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
                     it.onMediaMetadataChanged(getMediaMetadata())
                     it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+                }
+            }
+        }
+        scope.launch {
+            SongMetadataState.revision.collectLatest {
+                if (musicPlayer.currentSong.value != null) {
+                    listeners.forEach {
+                        it.onMediaMetadataChanged(getMediaMetadata())
+                        it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+                    }
                 }
             }
         }
@@ -446,6 +457,7 @@ class MediaSessionPlayer(
             return
         }
         if (action == DcPlaybackAction.SELECT) {
+            if (remotePlaybackState?.value?.isConnected == true) return
             if (mediaItemIndex in musicPlayer.songQueue.value.indices) {
                 musicPlayer.skipToQueueItem(mediaItemIndex, positionMs)
             }
@@ -530,7 +542,7 @@ class MediaSessionPlayer(
             }
         val currentIndex = queueState.currentIndex.takeIf { it in entries.indices } ?: 0
         return timelineCache.get(
-            entries = entries,
+            entries = entries.map { it.copy(song = SongMetadataState.apply(it.song)) },
             currentIndex = currentIndex,
             currentDurationMs = duration,
             isSeekable = !isPlaybackLockedProvider(),
@@ -554,20 +566,23 @@ class MediaSessionPlayer(
     override fun getMediaItemAt(index: Int): MediaItem =
         musicPlayer.queueState.value.entries
             .getOrNull(index)
-            ?.let { it.song.toMediaItem(it.key) }
+            ?.let { SongMetadataState.apply(it.song).toMediaItem(it.key) }
             ?: musicPlayer.currentSong.value
                 ?.takeIf { index == 0 }
+                ?.let(SongMetadataState::apply)
                 ?.toMediaItem()
             ?: MediaItem.EMPTY
 
     override fun getCurrentMediaItem(): MediaItem? =
         musicPlayer.queueState.value.entries
             .getOrNull(getCurrentMediaItemIndex())
-            ?.let { it.song.toMediaItem(it.key) }
-            ?: musicPlayer.currentSong.value?.toMediaItem()
+            ?.let { SongMetadataState.apply(it.song).toMediaItem(it.key) }
+            ?: musicPlayer.currentSong.value
+                ?.let(SongMetadataState::apply)
+                ?.toMediaItem()
 
     override fun getMediaMetadata(): MediaMetadata {
-        val song = musicPlayer.currentSong.value ?: return MediaMetadata.EMPTY
+        val song = musicPlayer.currentSong.value?.let(SongMetadataState::apply) ?: return MediaMetadata.EMPTY
         return MediaMetadata
             .Builder()
             .setTitle(song.title)
@@ -758,6 +773,7 @@ class MediaSessionPlayer(
             )
         }
         if (!isPlaybackLockedProvider()) {
+            if (remotePlaybackState?.value?.isConnected != true) builder.add(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
             builder.addAll(
                 Player.COMMAND_PLAY_PAUSE,
                 Player.COMMAND_STOP,

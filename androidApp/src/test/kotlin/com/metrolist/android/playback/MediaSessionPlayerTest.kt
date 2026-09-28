@@ -27,8 +27,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,6 +40,110 @@ import java.lang.reflect.Proxy
 
 @UnstableApi
 class MediaSessionPlayerTest {
+    @Test
+    fun `reporting metadata applies edits without changing queue identity`() {
+        val raw =
+            song("track").copy(
+                title = "Original",
+                artists = listOf(ArtistTiny(null, "Original artist")),
+                customTitle = "Edited",
+                customArtist = "Edited artist",
+            )
+        val backend = RecordingPlaybackPlayer(listOf(raw))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+
+        assertEquals("Edited", adapter.mediaMetadata.title)
+        assertEquals("Edited artist", adapter.currentMediaItem?.mediaMetadata?.artist)
+        assertEquals(
+            "Edited",
+            adapter.currentTimeline
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertEquals("Original", backend.currentSong.value?.title)
+        assertEquals(
+            "track",
+            adapter.currentMediaItem
+                ?.mediaId
+                ?.let(AutomotiveMediaIds::queueSong)
+                ?.songId,
+        )
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `indexed seek is offered only for local unlocked playback`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
+        val locked = MutableStateFlow(false)
+        val remote =
+            MutableStateFlow(castState(generation = 1, durationMs = 10_000).copy(status = CastConnectionStatus.DISCONNECTED, device = null))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { locked.value },
+                isPlaybackLockedFlow = locked,
+                remotePlaybackState = remote,
+                scope = scope,
+            )
+
+        assertTrue(adapter.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        locked.value = true
+        assertFalse(adapter.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        locked.value = false
+        remote.value = castState(generation = 2, durationMs = 10_000)
+        assertFalse(adapter.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        adapter.seekTo(1, 0)
+        assertEquals(0, backend.currentMediaItemIndex.value)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `scrobble observation follows gapless and repeated playback instances without position churn`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val events = mutableListOf<Triple<String?, Boolean, Boolean>>()
+        scope.launch {
+            observeAndroidScrobbles(backend.player) { song, playing, changed ->
+                events += Triple(song?.id, playing, changed)
+            }
+        }
+
+        backend.currentPlaybackInstanceId = 1L
+        backend.isPlaying.value = true
+        backend.currentSong.value = song("second")
+        backend.currentPosition.value = 1L
+        backend.isPlaying.value = false
+        backend.currentPlaybackInstanceId = 2L
+        backend.currentPosition.value = 2L
+        backend.isPlaying.value = true
+        backend.currentPosition.value = 3L
+
+        assertEquals(
+            listOf(
+                Triple("first", false, false),
+                Triple("first", true, true),
+                Triple("second", true, false),
+                Triple("second", false, false),
+                Triple("second", false, true),
+                Triple("second", true, false),
+            ),
+            events,
+        )
+        scope.cancel()
+    }
+
     @Test
     fun `cast duration waits for the replacement media generation`() {
         val first = song("first")
@@ -1196,6 +1302,7 @@ private class RecordingPlaybackPlayer(
     var lastSetQueueStartPlaying: Boolean? = null
     var lastSetQueuePreparePlayback: Boolean? = null
     var latestQueuePlaybackRequestId = 0L
+    var currentPlaybackInstanceId = 0L
 
     val coreCurrentMediaItemIndex: Int get() = coreQueue.currentIndex.value
     val coreCurrentSong: SongItem? get() = coreQueue.currentSong()
@@ -1284,6 +1391,10 @@ private class RecordingPlaybackPlayer(
 
             "getLatestQueuePlaybackRequestId" -> {
                 latestQueuePlaybackRequestId
+            }
+
+            "getCurrentPlaybackInstanceId" -> {
+                currentPlaybackInstanceId
             }
 
             "getOnEOFPlaybackInstance" -> {

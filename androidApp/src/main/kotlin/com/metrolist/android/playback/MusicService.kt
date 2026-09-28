@@ -83,6 +83,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -119,6 +120,19 @@ import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
+
+internal suspend fun observeAndroidScrobbles(
+    player: AndroidPlaybackPlayer,
+    onState: (SongItem?, Boolean, Boolean) -> Unit,
+) {
+    var previousInstance = player.currentPlaybackInstanceId
+    combine(player.currentSong, player.isPlaying, player.currentPosition) { song, playing, _ ->
+        Triple(song?.id, playing, player.currentPlaybackInstanceId)
+    }.distinctUntilChanged().collect { (songId, playing, instance) ->
+        onState(player.currentSong.value?.takeIf { it.id == songId }, playing, instance != previousInstance)
+        previousInstance = instance
+    }
+}
 
 class MusicService :
     MediaLibraryService(),
@@ -297,6 +311,7 @@ class MusicService :
                 mediaItemResolver = automotiveLibrary::resolveCachedSong,
                 automotivePlaybackRequestGate = automotivePlaybackRequestGate,
                 deviceConnectInterceptor = AndroidDeviceConnect::intercept,
+                scope = serviceScope,
             )
         scrobbleManager = ScrobbleManager(serviceScope)
         listeningHistory = AndroidListeningHistory(player, serviceScope, getKoin().get())
@@ -558,25 +573,27 @@ class MusicService :
             releaseIdleTokenProvider(player.wantsPlaybackState, isPlaybackLoading, tokenProvider)
         }
         serviceScope.launch {
+            observeAndroidScrobbles(player) { song, playing, instanceChanged ->
+                if (instanceChanged && song != null && scrobbleManager.session()?.songId == song.id) scrobbleManager.onSongStop()
+                scrobbleManager.onPlayerStateChanged(playing, song)
+            }
+        }
+        serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
-                if (isPlaying) {
-                    Settings.shared.pendingContinuePlayback = false
-                }
-                scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
-                updateWidgetsSnapshot()
-                if (Settings.shared.enableDiscordIntegration) {
-                    syncDiscordState()
-                }
+                if (isPlaying) Settings.shared.pendingContinuePlayback = false
+                if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
         }
 
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
                 videoMode.onSongChanged(song)
-                updateWidgetsSnapshot()
-                if (song != null && Settings.shared.enableDiscordIntegration) {
-                    syncDiscordState()
-                }
+                if (Settings.shared.enableDiscordIntegration) syncDiscordState()
+            }
+        }
+        serviceScope.launch {
+            SongMetadataState.revision.collectLatest {
+                if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
         }
 
@@ -1111,7 +1128,7 @@ class MusicService :
 
     private fun startWidgetUpdates() {
         serviceScope.launch {
-            combine(player.currentSong, player.isPlaying, player.duration) { _, _, _ -> }
+            combine(player.currentSong, player.isPlaying, player.duration, SongMetadataState.revision) { _, _, _, _ -> }
                 .collectLatest { updateWidgetsSnapshot() }
         }
     }
@@ -1121,7 +1138,7 @@ class MusicService :
     }
 
     private suspend fun updateWidgetsSnapshot() {
-        val song = player.currentSong.value ?: return
+        val song = player.currentSong.value?.let(SongMetadataState::apply) ?: return
         widgetManager.updateWidgets(
             title = song.title,
             artist = song.artists.joinToString { it.name },
@@ -1679,7 +1696,7 @@ class MusicService :
         }
 
         val song =
-            player.currentSong.value ?: run {
+            player.currentSong.value?.let(SongMetadataState::apply) ?: run {
                 DiscordRpcManager.clear()
                 return
             }

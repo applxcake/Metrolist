@@ -11,10 +11,12 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -142,6 +144,46 @@ class ScrobbleManagerTest {
         assertEquals(12_000L, manager.playedMsForTest)
         scope.cancel()
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun changingSongWhilePlayingStartsNextScrobbleWithoutCountingPausedTime() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            val sends = mutableListOf<String>()
+            var now = 1_000L
+            val manager =
+                ScrobbleManager(
+                    scope = this,
+                    clock = { now },
+                    startRetryLoop = false,
+                    accountsOverride = { nowPlaying -> if (nowPlaying) emptyList() else listOf(account) },
+                    submitOverride = { _, _, track, _, _, _, _ ->
+                        sends += track
+                        Result.success(Unit)
+                    },
+                ).apply {
+                    minSongDuration = 0
+                    scrobbleDelayPercent = 1f
+                    scrobbleDelaySeconds = 10
+                }
+            val first = song("first")
+            val second = song("second").copy(title = "Next track")
+
+            manager.onPlayerStateChanged(true, first)
+            now += 11_000L
+            manager.onPlayerStateChanged(true, second)
+            runCurrent()
+            now += 11_000L
+            manager.onPlayerStateChanged(false, second)
+            runCurrent()
+            now += 120_000L
+            manager.onPlayerStateChanged(false, second)
+            runCurrent()
+
+            assertEquals(listOf(first.title, second.title), sends)
+            assertEquals(11_000L, manager.playedMsForTest)
+        }
 
     @Test
     fun playbackWithoutScrobbleAccountStartsNoTicker() {

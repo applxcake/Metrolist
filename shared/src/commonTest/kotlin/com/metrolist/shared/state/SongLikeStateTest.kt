@@ -5,6 +5,7 @@ import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
@@ -257,7 +258,7 @@ class SongLikeStateTest {
 
         SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
 
-        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongsFlow.value.map(SongItem::id))
     }
 
     @Test
@@ -339,12 +340,16 @@ class SongLikeStateTest {
 
         Settings.shared.dataSyncId = "account-b"
         SongLikeState.activateCurrentAccount()
-        assertTrue(SongLikeState.likedSongs.isEmpty())
+        assertTrue(SongLikeState.likedSongsFlow.value.isEmpty())
         assertEquals("[]", Settings.shared.likedSongsJson)
         assertEquals("", Settings.shared.likedSongIds)
 
         SongLikeState.toggleLike(current)
-        assertEquals(listOf(current), SongLikeState.likedSongs)
+        assertEquals(listOf(current), SongLikeState.likedSongsFlow.value)
+        val blocked = testSong.copy(id = "blocked")
+        SongLikeState.replaceLikesLocally(listOf(blocked, current))
+        Settings.shared.blockedSongIds = blocked.id
+        assertEquals(listOf(current), BlockedContent.filterSongs(SongLikeState.likedSongsFlow.value))
     }
 
     @Test
