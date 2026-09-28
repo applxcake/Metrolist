@@ -56,7 +56,6 @@ import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
-import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.targetHeight
@@ -316,12 +315,12 @@ class PlayerViewModel(
 
         snapshotFlow {
             Triple(
-                Settings.shared.playerThumbnailStyle,
+                Settings.shared.isPlayerCanvasEnabled,
                 Settings.shared.enableAnimatedCovers,
                 Settings.shared.animatedCoverResolution,
             )
         }.distinctUntilChanged()
-            .onEach { (style, enabled, _) ->
+            .onEach { (canvasEnabled, enabled, _) ->
                 val current = _uiState.value.currentSong ?: return@onEach
                 animatedCoverFetchJob?.cancel()
                 animatedCoverRequestKey = null
@@ -338,7 +337,7 @@ class PlayerViewModel(
                     )
                 if (enabled) {
                     playerConnection.currentSong.value?.let(::fetchAnimatedCover)
-                    if (style == PlayerThumbnailStyle.CANVAS) playerConnection.currentSong.value?.let(::fetchMusicVideoCanvas)
+                    if (canvasEnabled) playerConnection.currentSong.value?.let(::fetchMusicVideoCanvas)
                 }
             }.launchIn(viewModelScope)
 
@@ -441,7 +440,7 @@ class PlayerViewModel(
     }
 
     private fun fetchMusicVideoCanvas(song: SongItem) {
-        if (Settings.shared.playerThumbnailStyle != PlayerThumbnailStyle.CANVAS || !Settings.shared.enableAnimatedCovers) {
+        if (!Settings.shared.isPlayerCanvasEnabled || !Settings.shared.enableAnimatedCovers) {
             return
         }
         val songId = song.id
@@ -527,7 +526,7 @@ class PlayerViewModel(
                             coroutineScope {
                                 val spotify =
                                     async {
-                                        if (Settings.shared.playerThumbnailStyle != PlayerThumbnailStyle.CANVAS) return@async null
+                                        if (!Settings.shared.isPlayerCanvasEnabled) return@async null
                                         directCanvasProvider.getSpotifyCanvas(
                                             title = song.title,
                                             artist = artist,

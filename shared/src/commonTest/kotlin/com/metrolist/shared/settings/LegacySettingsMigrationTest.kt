@@ -22,14 +22,38 @@ class LegacySettingsMigrationTest {
         assertEquals(LibraryContentSort.MANUAL, settings.libraryContentSort)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
-        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
+        assertFalse(settings.playerCanvasEnabled)
+        assertEquals(6, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
-    fun acceptsCanvasThumbnailStyle() {
-        val settings = Settings(MapSettings("playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.ordinal))
+    fun migratesCanvasThumbnailStyleToToggle() {
+        val backing =
+            MapSettings(
+                "settingsMigrationVersion" to 5,
+                "playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.ordinal,
+            )
+        val settings = Settings(backing)
 
-        assertEquals(PlayerThumbnailStyle.CANVAS, settings.playerThumbnailStyle)
+        assertTrue(settings.playerCanvasEnabled)
+        assertTrue(settings.isPlayerCanvasEnabled)
+        assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
+        assertEquals(6, backing.getInt("settingsMigrationVersion", 0))
+    }
+
+    @Test
+    fun restoredCanvasStyleRemainsEnabledUntilCleared() {
+        val settings = Settings(MapSettings())
+        settings.importPortableSettings(
+            settings.portableSettingsFromLegacy(mapOf("playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.name)),
+        )
+
+        assertFalse(settings.playerCanvasEnabled)
+        assertTrue(settings.isPlayerCanvasEnabled)
+        settings.playerThumbnailStyle = PlayerThumbnailStyle.FULLSCREEN
+        assertFalse(settings.isPlayerCanvasEnabled)
+        settings.playerCanvasEnabled = true
+        assertTrue(settings.isPlayerCanvasEnabled)
     }
 
     @Test
@@ -56,7 +80,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(6, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -238,7 +262,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(6, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",

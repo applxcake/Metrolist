@@ -555,7 +555,12 @@ fun PlayerScreen(
     // Preserve sheet state without running off-screen artwork, lyrics, and slider animations.
     if (!isPlayerContentVisible || isInPipMode) return
 
-    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
+    val playerThumbnailStyle =
+        if (Settings.shared.isPlayerCanvasEnabled) {
+            PlayerThumbnailStyle.CANVAS
+        } else {
+            Settings.shared.playerThumbnailStyle
+        }
     val playerType = Settings.shared.playerType
     val usesCanvasThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN

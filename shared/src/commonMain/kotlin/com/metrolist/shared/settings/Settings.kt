@@ -181,6 +181,7 @@ class Settings(
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
+    var playerCanvasEnabled by preference(false)
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
     var sliderStyle by preference(SliderStyle.SQUIGGLY)
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
@@ -195,6 +196,9 @@ class Settings(
     var slimNavBar by preference(SlimNavBarKey, false)
     var floatingSearch by preference(false)
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
+
+    val isPlayerCanvasEnabled: Boolean
+        get() = playerCanvasEnabled || playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
 
     // --- Playback ---
     var audioQuality by preference("AUTO")

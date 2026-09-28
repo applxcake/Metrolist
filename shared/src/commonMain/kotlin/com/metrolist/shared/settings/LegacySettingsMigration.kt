@@ -11,7 +11,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 5
+private const val LEGACY_MIGRATION_VERSION = 6
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -143,6 +143,7 @@ private val booleanKeys =
         "cropAlbumArt",
         "swapPlayerControls",
         "immersivePlayer",
+        "playerCanvasEnabled",
         "isExpanded",
         "slimNavBar",
         "floatingSearch",
@@ -271,6 +272,7 @@ private val floatKeys =
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion >= LEGACY_MIGRATION_VERSION) return
+    migrateCanvasThumbnailStyle(settings)
     if (settings.readBooleanOrNull("pureBlack") == true) {
         settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
     }
@@ -451,6 +453,15 @@ internal fun convertLegacyValue(
             value as? String
         }
     }
+
+private fun migrateCanvasThumbnailStyle(settings: KmpSettings) {
+    val isCanvasStyle =
+        settings.readIntOrNull("playerThumbnailStyle") == PlayerThumbnailStyle.CANVAS.ordinal ||
+            settings.readStringOrNull("playerThumbnailStyle") == PlayerThumbnailStyle.CANVAS.name
+    if (!isCanvasStyle) return
+    if (!settings.hasKey("playerCanvasEnabled")) settings.putBoolean("playerCanvasEnabled", true)
+    settings.putInt("playerThumbnailStyle", PlayerThumbnailStyle.COMPACT.ordinal)
+}
 
 private fun writeValue(
     settings: KmpSettings,

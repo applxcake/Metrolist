@@ -475,13 +475,10 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
 
     if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
         val thumbnailChoices =
-            buildList {
-                add(SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)))
-                add(SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)))
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    add(SettingsChoice(PlayerThumbnailStyle.CANVAS.name, stringResource(Res.string.canvas)))
-                }
-            }
+            listOf(
+                SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)),
+                SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)),
+            )
         val selectedThumbnailStyle =
             settings.playerThumbnailStyle.takeIf { style -> thumbnailChoices.any { it.id == style.name } }
                 ?: PlayerThumbnailStyle.COMPACT
@@ -533,6 +530,19 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         settings.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
                     ) {
                         settings.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
+                    }
+                }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "playerCanvasEnabled",
+                        title = stringResource(Res.string.canvas),
+                        description = stringResource(Res.string.player_canvas_desc),
+                        checked = settings.isPlayerCanvasEnabled,
+                    ) {
+                        settings.playerCanvasEnabled = it
+                        if (!it && settings.playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
+                            settings.playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
+                        }
                     }
                 }
                 choice(
