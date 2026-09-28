@@ -5,8 +5,10 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomotiveMediaIdsTest {
@@ -100,12 +102,23 @@ class AutomotiveMediaIdsTest {
 
         val newer = AutomotiveSongQueue(liked.songs, 0) // An equal, newer non-liked context must survive.
         queues[sharedId] = newer
-        invalidateLikedQueueContexts(queues, likedContexts)
+        val emptySnapshot = emptyList<SongItem>()
+        val signedOut = AutomotiveLikedQueueSource(emptySnapshot, "signed-out", signedOut = true)
+        val signedIn = AutomotiveLikedQueueSource(emptySnapshot, "account-a", signedOut = false)
+        assertFalse(invalidateLikedQueueContexts(queues, likedContexts, signedOut, signedOut))
+        assertSame(likedOnly, queues[likedOnlyId])
+        assertTrue(invalidateLikedQueueContexts(queues, likedContexts, signedOut, signedIn))
 
         assertSame(newer, queues[sharedId])
         assertEquals(album, queues[albumId])
         assertNull(queues[likedOnlyId])
         assertEquals(emptyMap<String, AutomotiveSongQueue>(), likedContexts)
+
+        queues[likedOnlyId] = likedOnly
+        likedContexts[likedOnlyId] = likedOnly
+        assertTrue(invalidateLikedQueueContexts(queues, likedContexts, signedIn, signedIn.copy(account = "account-b")))
+        assertNull(queues[likedOnlyId])
+        assertEquals(album, queues[albumId])
     }
 
     @Test

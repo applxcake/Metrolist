@@ -180,12 +180,22 @@ internal suspend fun automotiveLikedSongs(
     loadLegacy: suspend () -> List<SongItem>,
 ): List<SongItem> = liked.ifEmpty { if (signedOut) loadLegacy() else emptyList() }
 
+internal data class AutomotiveLikedQueueSource(
+    val likes: List<SongItem>,
+    val account: String,
+    val signedOut: Boolean,
+)
+
 internal fun invalidateLikedQueueContexts(
     queues: MutableMap<String, AutomotiveSongQueue>,
     likedContexts: MutableMap<String, AutomotiveSongQueue>,
-) {
+    previousSource: AutomotiveLikedQueueSource,
+    source: AutomotiveLikedQueueSource,
+): Boolean {
+    if (previousSource == source) return false
     likedContexts.forEach { (id, queue) -> if (queues[id] === queue) queues.remove(id) }
     likedContexts.clear()
+    return true
 }
 
 internal class AutomotiveMediaLibrary(
@@ -204,13 +214,21 @@ internal class AutomotiveMediaLibrary(
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
-    private var cachedLikes = SongLikeState.likedSongsFlow.value
+    private val signedOutLocalLibrary: Boolean
+        get() = Settings.shared.dataSyncId.isBlank() && !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
+    private var cachedLikeSource = likedQueueSource()
+
+    private fun likedQueueSource() =
+        AutomotiveLikedQueueSource(
+            SongLikeState.likedSongsFlow.value,
+            Settings.shared.likedSongsOrderAccount,
+            signedOutLocalLibrary,
+        )
 
     private fun invalidateChangedLikeQueues() {
-        val likes = SongLikeState.likedSongsFlow.value
-        if (likes !== cachedLikes) {
-            invalidateLikedQueueContexts(songQueuesByMediaId, likedQueueContexts)
-            cachedLikes = likes
+        val source = likedQueueSource()
+        if (invalidateLikedQueueContexts(songQueuesByMediaId, likedQueueContexts, cachedLikeSource, source)) {
+            cachedLikeSource = source
         }
     }
 
@@ -572,9 +590,7 @@ internal class AutomotiveMediaLibrary(
                 // Room likes are device-local and cannot be attributed to a signed-in account.
                 automotiveLikedSongs(
                     liked = SongLikeState.likedSongsFlow.first(),
-                    signedOut =
-                        Settings.shared.dataSyncId.isBlank() &&
-                            !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie),
+                    signedOut = signedOutLocalLibrary,
                 ) {
                     database
                         .dao()
