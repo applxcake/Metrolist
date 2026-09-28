@@ -1302,11 +1302,11 @@ internal fun ActiveLyricsLine(
     songId: String?,
     timingOffsetMs: Int,
     isPlaying: Boolean,
+    showLyrics: Boolean,
     textColor: Color,
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val showLyrics = Settings.shared.showLyricsOnPlayer
     val currentPosition by viewModel.currentPosition.collectAsState()
     val lyricsPosition =
         rememberSmoothLyricsPosition(

@@ -127,7 +127,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -235,29 +234,19 @@ internal fun Modifier.artworkSeekGestures(
     tapLabel: String?,
     onSeek: (Long) -> Unit,
 ): Modifier {
-    val currentOnTap by rememberUpdatedState(onTap)
+    if (onTap != null) {
+        return this.clickable(
+            interactionSource = null,
+            indication = null,
+            onClickLabel = tapLabel,
+            onClick = onTap,
+        )
+    }
+    if (!seekEnabled) return this
     val currentOnSeek by rememberUpdatedState(onSeek)
-    if (!seekEnabled && onTap == null) return this
-    val tapModifier =
-        if (onTap != null) {
-            Modifier.semantics {
-                onClick(label = tapLabel.orEmpty()) {
-                    currentOnTap?.invoke()
-                    true
-                }
-            }
-        } else {
-            Modifier
-        }
-    return this.then(tapModifier).pointerInput(seekEnabled, stepMs, onTap != null) {
+    return this.pointerInput(stepMs) {
         detectTapGestures(
-            onTap = if (onTap == null) null else { _ -> currentOnTap?.invoke() },
-            onDoubleTap =
-                if (seekEnabled) {
-                    { offset -> currentOnSeek(if (offset.x < size.width / 2f) -stepMs else stepMs) }
-                } else {
-                    null
-                },
+            onDoubleTap = { offset -> currentOnSeek(if (offset.x < size.width / 2f) -stepMs else stepMs) },
         )
     }
 }
@@ -704,7 +693,8 @@ fun PlayerScreen(
     )
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
-    val shouldLoadLyrics = uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer
+    var canvasMinimalUi by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
+    val shouldLoadLyrics = uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
         if (shouldLoadLyrics && currentSong != null && lastFetchedSongId != currentSong.id) {
@@ -835,7 +825,6 @@ fun PlayerScreen(
         }
 
         var showQueue by rememberSaveable { mutableStateOf(false) }
-        var canvasMinimalUi by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
         val canvasMotionDuration = if (reduceVisualEffects) 0 else 320
         val canvasFadeDuration = if (reduceVisualEffects) 0 else 180
         val canvasControlsEnter =
@@ -1443,13 +1432,13 @@ fun PlayerScreen(
                                                         seekEnabled = !isListenTogetherGuest,
                                                         stepMs = artworkSeekStepMs,
                                                         onTap =
-                                                            if (usesCanvasThumbnail && !showVideoSurface) {
+                                                            if (showCanvas && !showVideoSurface) {
                                                                 { canvasMinimalUi = !canvasMinimalUi }
                                                             } else {
                                                                 null
                                                             },
                                                         tapLabel =
-                                                            if (usesCanvasThumbnail && !showVideoSurface) {
+                                                            if (showCanvas && !showVideoSurface) {
                                                                 stringResource(
                                                                     if (canvasMinimalUi) R.string.expand else R.string.collapse,
                                                                 )
@@ -1554,36 +1543,31 @@ fun PlayerScreen(
                                             )
                                         }
 
-                                        AnimatedVisibility(
-                                            visible = !canvasMinimalUi,
-                                            enter = canvasControlsEnter,
-                                            exit = canvasControlsExit,
-                                        ) {
-                                            ActiveLyricsLine(
-                                                viewModel = viewModel,
-                                                lyrics = uiState.lyrics,
-                                                songId = currentSong?.id,
-                                                timingOffsetMs = uiState.lyricsOffsetMs,
-                                                isPlaying = isPlaying,
-                                                textColor =
-                                                    if (usesFullscreenThumbnail) {
-                                                        Color.White
-                                                    } else {
-                                                        textBackgroundColor
-                                                    },
-                                                isCasting = castState.isConnected,
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .then(
-                                                            if (usesFullscreenThumbnail) {
-                                                                Modifier.background(Color.Black.copy(alpha = 0.65f))
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ),
-                                            )
-                                        }
+                                        ActiveLyricsLine(
+                                            viewModel = viewModel,
+                                            lyrics = uiState.lyrics,
+                                            songId = currentSong?.id,
+                                            timingOffsetMs = uiState.lyricsOffsetMs,
+                                            isPlaying = isPlaying,
+                                            showLyrics = Settings.shared.showLyricsOnPlayer || canvasMinimalUi,
+                                            textColor =
+                                                if (usesFullscreenThumbnail) {
+                                                    Color.White
+                                                } else {
+                                                    textBackgroundColor
+                                                },
+                                            isCasting = castState.isConnected,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .then(
+                                                        if (usesFullscreenThumbnail) {
+                                                            Modifier.background(Color.Black.copy(alpha = 0.65f))
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    ),
+                                        )
                                     }
                                 }
                             }
