@@ -422,7 +422,7 @@ fun PlaylistContent(
                         }
                     }
 
-                    if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank()) {
+                    if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank() && paginationContent == null) {
                         item(key = "search_no_results") {
                             Box(itemModifier.padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                                 Text(
