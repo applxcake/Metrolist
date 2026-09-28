@@ -30,5 +30,14 @@ class MediaDownloadActionTest {
 
             assertEquals(2, removed)
             assertEquals(setOf("one", "two"), removedIds)
+            removedIds.clear()
+            assertEquals(
+                1,
+                removeMediaDownloads(setOf("one", "two"), setOf("two", "unrelated")) { id ->
+                    removedIds += id
+                    true
+                },
+            )
+            assertEquals(setOf("two"), removedIds)
         }
 }

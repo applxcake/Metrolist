@@ -33,7 +33,7 @@ fun PlaylistMenu(
     val model =
         playlistMediaMenuModel(
             playlist = playlist,
-            onDismiss = onDismiss,
+            onDismiss = { if (!download.isConfirming()) onDismiss() },
             fallbackIcon = fallbackIcon,
             isPinned = pin.isPinned,
             showPinAction = showSpeedDialAction,
@@ -51,7 +51,8 @@ fun PlaylistMenu(
             onRename = onRename,
             onDelete = onDelete,
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
+    download.confirmationDialog()
 }

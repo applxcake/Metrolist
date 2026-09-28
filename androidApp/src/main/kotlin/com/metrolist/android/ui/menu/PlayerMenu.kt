@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -83,6 +85,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -788,11 +791,20 @@ internal fun PlaylistChooser(
                     playlists.map { playlist ->
                         Material3MenuItemData(
                             icon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                )
+                                if (!playlist.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        url = playlist.thumbnailUrl,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
                             },
                             title = { Text(playlist.title) },
                             description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },

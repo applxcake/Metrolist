@@ -26,7 +26,7 @@ fun AlbumMenu(
     val model =
         albumMediaMenuModel(
             album = album,
-            onDismiss = onDismiss,
+            onDismiss = { if (!download.isConfirming()) onDismiss() },
             isPinned = pin.isPinned,
             downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
             onPlay = onPlay,
@@ -41,7 +41,8 @@ fun AlbumMenu(
             onExport = onExport,
             onGoToArtist = onGoToArtist?.let { action -> { _ -> action() } },
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
+    download.confirmationDialog()
 }

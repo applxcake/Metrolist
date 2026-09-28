@@ -90,6 +90,7 @@ import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.historyDateBucket
 import com.metrolist.shared.model.historyEntryTimeText
+import com.metrolist.shared.model.toggleDisplayedHistorySelection
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
 import com.metrolist.shared.ui.components.HistoryEntryRow
@@ -261,11 +262,7 @@ fun HistoryContent(
                                     selectedCount = selectedIds.size,
                                     selectAllEnabled = displayedIds.isNotEmpty(),
                                     allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                                    onSelectAll = {
-                                        onSelectAll(
-                                            if (displayedIds.all(selectedIds::contains)) emptySet() else displayedIds,
-                                        )
-                                    },
+                                    onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
                                     onDeleteSelected = { showBulkDelete = true },
                                 )
                                 if (displayedEntries.isEmpty()) {

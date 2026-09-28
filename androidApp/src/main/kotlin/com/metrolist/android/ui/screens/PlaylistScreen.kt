@@ -112,10 +112,10 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -197,7 +197,24 @@ fun PlaylistScreen(
         remember(displayedSongs) {
             displayedSongs.mapIndexed { index, song -> playlistSongItemKey(song, index) to index }.toMap()
         }
-    LaunchedEffect(page, displayedIndexByKey, isLoading) {
+    LaunchedEffect(playlistId, searchQuery) {
+        viewModel.cancelSearchLoad()
+        if (searchQuery.isNotBlank()) {
+            try {
+                viewModel.loadForSearch()
+                awaitCancellation()
+            } finally {
+                viewModel.cancelSearchLoad()
+            }
+        }
+    }
+    LaunchedEffect(playlistId, searchQuery, page, isLoadingMore, errorMessage) {
+        if (searchQuery.isNotBlank() && page?.hasMore == true && !isLoadingMore && errorMessage == null) {
+            viewModel.loadForSearch()
+        }
+    }
+    LaunchedEffect(page, displayedIndexByKey, isLoading, searchQuery) {
+        if (searchQuery.isNotBlank()) return@LaunchedEffect
         snapshotFlow {
             val visible = listState.layoutInfo.visibleItemsInfo
             val isPaginationVisible = visible.any { it.key == "pagination" }
@@ -341,17 +358,22 @@ fun PlaylistScreen(
                 PlaylistContent(
                     playlist = playlistInfo,
                     previewThumbnail = thumbnailHint,
-                    paginationContent = {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            if (isLoadingMore) {
-                                ContainedLoadingIndicator()
-                            } else if (errorMessage != null) {
-                                TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) }) {
-                                    Text(stringResource(R.string.retry))
+                    paginationContent =
+                        if (page?.hasMore == true) {
+                            {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    if (isLoadingMore) {
+                                        ContainedLoadingIndicator()
+                                    } else if (errorMessage != null) {
+                                        TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) }) {
+                                            Text(stringResource(R.string.retry))
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    },
+                        } else {
+                            null
+                        },
                     songs = displayedSongs,
                     text = playlistContentText(),
                     onPlayAll = {
@@ -412,6 +434,7 @@ fun PlaylistScreen(
                     currentSongId = currentSong?.id,
                     isPlaying = isPlaying,
                     suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
+                    downloadedSongIds = downloadedSongIds,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     reorderMode = reorderMode,
@@ -526,23 +549,14 @@ fun PlaylistScreen(
                             }
                         } else {
                             { song, _ ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (song.id in downloadedSongIds) {
-                                        Icon(
-                                            SongStatusIcons.Downloaded,
-                                            contentDescription = stringResource(R.string.downloaded),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { if (!reorderMode) selectedSongForMenu = song },
-                                        enabled = !reorderMode,
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Default.MoreVert,
-                                            contentDescription = stringResource(R.string.more),
-                                        )
-                                    }
+                                IconButton(
+                                    onClick = { if (!reorderMode) selectedSongForMenu = song },
+                                    enabled = !reorderMode,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more),
+                                    )
                                 }
                             }
                         },
@@ -565,7 +579,7 @@ fun PlaylistScreen(
                 )
             }
 
-            if (isLoading && playlistInfo != null) {
+            if ((isLoading || (searchQuery.isNotBlank() && isLoadingMore)) && playlistInfo != null) {
                 Box(
                     modifier =
                         Modifier

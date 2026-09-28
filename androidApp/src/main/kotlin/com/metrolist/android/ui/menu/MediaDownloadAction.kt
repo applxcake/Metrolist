@@ -1,6 +1,9 @@
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -11,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.metrolist.android.R
@@ -31,6 +36,8 @@ import org.koin.compose.koinInject
 internal class MediaDownloadAction(
     val isDownloaded: Boolean,
     val invoke: () -> Unit,
+    val isConfirming: () -> Boolean,
+    val confirmationDialog: @Composable () -> Unit,
 )
 
 @Composable
@@ -65,6 +72,7 @@ internal fun rememberMediaDownloadAction(
     }.collectAsState(initial = emptySet())
 
     var songIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
+    var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
 
     LaunchedEffect(item.id, refreshKey) {
         val songs = runCatching { loadSongs() }.getOrDefault(emptyList())
@@ -73,39 +81,67 @@ internal fun rememberMediaDownloadAction(
 
     val effectiveSongIds = songIds.ifEmpty { cachedSongIds }
     val allDownloaded = areAllSongsDownloaded(effectiveSongIds, downloadedIds)
-    return MediaDownloadAction(allDownloaded) {
-        if (allDownloaded) {
-            if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
-            scope.launch {
-                val removed = removeMediaDownloads(effectiveSongIds, downloadedIds, audioCacheManager::removeDownload)
-                Toast
-                    .makeText(
-                        context,
-                        resources.getQuantityString(R.plurals.removed_downloads, removed, removed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                refreshKey++
-            }
-        } else {
-            requireDownloadNotifications {
-                if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
-                if (onDownload != null) {
-                    onDownload()
-                } else {
-                    scope.launch {
-                        val count = downloadManager.downloadAll(loadSongs())
-                        Toast
-                            .makeText(
-                                context,
-                                resources.getQuantityString(R.plurals.queued_downloads, count, count),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        refreshKey++
+
+    fun remove(ids: Set<String>) {
+        if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
+        scope.launch {
+            val removed = removeMediaDownloads(ids, downloadedIds, audioCacheManager::removeDownload)
+            Toast
+                .makeText(
+                    context,
+                    resources.getQuantityString(R.plurals.removed_downloads, removed, removed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            refreshKey++
+        }
+    }
+
+    return MediaDownloadAction(
+        isDownloaded = allDownloaded,
+        invoke = {
+            if (allDownloaded) {
+                val ids = effectiveSongIds intersect downloadedIds
+                if (item is SongItem) remove(ids) else pendingRemovalIds = ids
+            } else {
+                requireDownloadNotifications {
+                    if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
+                    if (onDownload != null) {
+                        onDownload()
+                    } else {
+                        scope.launch {
+                            val count = downloadManager.downloadAll(loadSongs())
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getQuantityString(R.plurals.queued_downloads, count, count),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            refreshKey++
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+        isConfirming = { pendingRemovalIds != null },
+        confirmationDialog = {
+            pendingRemovalIds?.let { ids ->
+                AlertDialog(
+                    onDismissRequest = { pendingRemovalIds = null },
+                    title = { Text(pluralStringResource(R.plurals.stored_remove_selected_title, ids.size, ids.size)) },
+                    text = { Text(stringResource(R.string.stored_remove_selected_message)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingRemovalIds = null
+                            remove(ids)
+                        }) { Text(stringResource(R.string.remove)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingRemovalIds = null }) { Text(stringResource(R.string.cancel)) }
+                    },
+                )
+            }
+        },
+    )
 }
 
 internal fun areAllSongsDownloaded(

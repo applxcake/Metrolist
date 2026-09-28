@@ -23,7 +23,7 @@ fun PodcastMenu(
     val model =
         podcastMediaMenuModel(
             podcast = podcast,
-            onDismiss = onDismiss,
+            onDismiss = { if (!download.isConfirming()) onDismiss() },
             isPinned = pin.isPinned,
             downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
             onPlay = onPlay,
@@ -35,7 +35,8 @@ fun PodcastMenu(
             onDownload = download.invoke,
             onRemoveFromLibrary = onRemoveFromLibrary,
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
+    download.confirmationDialog()
 }

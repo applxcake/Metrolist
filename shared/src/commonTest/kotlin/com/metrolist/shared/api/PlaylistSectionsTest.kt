@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -244,12 +245,14 @@ class PlaylistSectionsTest {
                 val first = repository.continuePlaylistPage(initial)
                 assertEquals(2, requests)
                 assertEquals(listOf("first"), first.songs.map { it.id })
+                assertTrue(first.songs.filterForPlaylistSearch("second").isEmpty())
                 assertFailsWith<IllegalStateException> { repository.continuePlaylistPage(first) }
                 assertTrue(first.hasMore)
                 failNext = false
                 val last = repository.continuePlaylistPage(first)
                 assertFalse(last.hasMore)
                 assertEquals(listOf("first", "second"), last.songs.map { it.id })
+                assertEquals(listOf("second"), last.songs.filterForPlaylistSearch("second").map { it.id })
                 assertTrue(initial.songs.isEmpty(), "Published pages must remain immutable")
             } finally {
                 client.close()

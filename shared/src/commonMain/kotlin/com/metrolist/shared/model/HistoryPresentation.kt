@@ -19,6 +19,11 @@ data class HistoryEntryUi(
     val playTimeMs: Long? = null,
 )
 
+fun <T> toggleDisplayedHistorySelection(
+    selected: Set<T>,
+    displayed: Set<T>,
+): Set<T> = if (displayed.isNotEmpty() && selected.containsAll(displayed)) selected - displayed else selected + displayed
+
 enum class HistoryDateBucket {
     TODAY,
     YESTERDAY,

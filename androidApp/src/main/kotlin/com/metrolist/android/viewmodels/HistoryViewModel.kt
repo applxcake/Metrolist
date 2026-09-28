@@ -98,11 +98,7 @@ class HistoryViewModel(
     }
 
     fun selectAll(ids: Set<Long>) {
-        val selected = _uiState.value.selectedIds
-        _uiState.value =
-            _uiState.value.copy(
-                selectedIds = if (ids.isNotEmpty() && ids.all(selected::contains)) selected - ids else selected + ids,
-            )
+        _uiState.value = _uiState.value.copy(selectedIds = ids)
     }
 
     fun deleteEntry(

@@ -224,6 +224,9 @@ fun AutoPlaylistScreen(
     var selectedSongIds by remember { mutableStateOf(emptySet<String>()) }
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+    val downloadedEntries by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }
+        .collectAsState(initial = emptyList())
+    val downloadedSongIds = remember(downloadedEntries) { downloadedEntries.mapTo(mutableSetOf()) { it.songId } }
 
     LaunchedEffect(currentType) {
         if (currentType == "liked") {
@@ -541,6 +544,7 @@ fun AutoPlaylistScreen(
                         thumbnail = null,
                     ),
                 songs = displayedSongs,
+                downloadedSongIds = downloadedSongIds,
                 text = playlistContentText(),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {

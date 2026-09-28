@@ -38,5 +38,15 @@ class HistoryPresentationTest {
         assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.TITLE) { "5 minutes ago" })
     }
 
+    @Test
+    fun selectingAndDeselectingDisplayedHistoryPreservesHiddenSelections() {
+        val selected = setOf("hidden", "first")
+        val displayed = setOf("first", "second")
+        val all = toggleDisplayedHistorySelection(selected, displayed)
+        assertEquals(setOf("hidden", "first", "second"), all)
+        assertEquals(setOf("hidden"), toggleDisplayedHistorySelection(all, displayed))
+        assertEquals(emptySet<String>(), toggleDisplayedHistorySelection(emptySet(), emptySet()))
+    }
+
     private fun bucket(timestamp: String) = historyDateBucket(Instant.parse(timestamp).toEpochMilliseconds(), now, utc)
 }

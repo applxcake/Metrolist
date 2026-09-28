@@ -36,6 +36,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -64,7 +65,8 @@ class PlaylistViewModel(
     val page: State<PlaylistPage?> = _page
     private val _isLoadingMore = mutableStateOf(false)
     val isLoadingMore: State<Boolean> = _isLoadingMore
-    private var pageLoadJob: kotlinx.coroutines.Job? = null
+    private var pageLoadJob: Job? = null
+    private var searchLoadJob: Job? = null
 
     private val _suggestions = mutableStateOf<List<SongItem>>(emptyList())
     val suggestions: State<List<SongItem>> = _suggestions
@@ -113,6 +115,7 @@ class PlaylistViewModel(
             _isFavorite.value = false
         }
         _playlistId.value = playlistId
+        cancelSearchLoad()
         pageLoadJob?.cancel()
         _page.value = null
         playlistLoadJob?.cancel()
@@ -195,13 +198,40 @@ class PlaylistViewModel(
             }
     }
 
+    fun loadForSearch() {
+        if (searchLoadJob?.isActive == true || _page.value?.hasMore != true) return
+        searchLoadJob =
+            viewModelScope.launch {
+                var searchPageJob: Job? = null
+                try {
+                    playlistLoadJob?.join()
+                    pageLoadJob?.join()
+                    var pagesLoaded = 0
+                    while (_page.value?.hasMore == true && _errorMessage.value == null) {
+                        if (pagesLoaded++ >= 50) {
+                            _errorMessage.value = resources.getString(R.string.error_unknown)
+                            break
+                        }
+                        searchPageJob = loadMore(Int.MAX_VALUE, retry = true) ?: break
+                        searchPageJob.join()
+                    }
+                } finally {
+                    searchPageJob?.cancel()
+                }
+            }
+    }
+
+    fun cancelSearchLoad() {
+        searchLoadJob?.cancel()
+    }
+
     fun loadMore(
         lastVisibleSongIndex: Int,
         retry: Boolean = false,
-    ) {
-        val page = _page.value ?: return
-        if (!page.hasMore || pageLoadJob?.isActive == true || playlistLoadJob?.isActive == true) return
-        if (!retry && !shouldLoadPlaylistPage(lastVisibleSongIndex, _songs.value.size) && _songs.value.isNotEmpty()) return
+    ): Job? {
+        val page = _page.value ?: return null
+        if (!page.hasMore || pageLoadJob?.isActive == true || playlistLoadJob?.isActive == true) return null
+        if (!retry && !shouldLoadPlaylistPage(lastVisibleSongIndex, _songs.value.size) && _songs.value.isNotEmpty()) return null
         pageLoadJob =
             viewModelScope.launch {
                 _isLoadingMore.value = true
@@ -228,6 +258,7 @@ class PlaylistViewModel(
                     _isLoadingMore.value = false
                 }
             }
+        return pageLoadJob
     }
 
     private suspend fun completePage(): List<SongItem> {
