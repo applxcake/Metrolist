@@ -53,6 +53,7 @@ import com.metrolist.shared.playback.playbackOutputGain
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -91,6 +92,7 @@ private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
+private const val MAX_SWITCH_RETARGETS = 3
 private const val FAST_POLL_INTERVAL_MS = 25L
 private const val STATE_UPDATE_INTERVAL_MS = 100L
 private const val PLAYBACK_TARGET_BUFFER_BYTES =
@@ -173,6 +175,29 @@ internal fun shouldRetargetWarmedReplacement(
     replacementPositionMs: Long,
     isPlaying: Boolean,
 ): Boolean = abs(targetPositionMs - replacementPositionMs) > if (isPlaying) SWITCH_RETARGET_THRESHOLD_MS else 0L
+
+internal enum class WarmReplacementAction { RETARGET, CATCH_UP, WAIT_FOR_SOURCE, WAIT, COMMIT, FAILED }
+
+internal fun warmReplacementAction(
+    targetPositionMs: Long,
+    replacementPositionMs: Long,
+    sourcePlaying: Boolean,
+    candidateReady: Boolean,
+    candidatePlaying: Boolean,
+    buffered: Boolean,
+    retargets: Int,
+    sourceSeekPending: Boolean = false,
+): WarmReplacementAction {
+    if (!candidateReady) return WarmReplacementAction.WAIT
+    if (shouldRetargetWarmedReplacement(targetPositionMs, replacementPositionMs, sourcePlaying)) {
+        if (!sourcePlaying || retargets == 0 || sourceSeekPending) {
+            return if (retargets < MAX_SWITCH_RETARGETS) WarmReplacementAction.RETARGET else WarmReplacementAction.FAILED
+        }
+        // A playing source advances during remote seek buffering; catch up muted rather than seeking in a loop.
+        return if (targetPositionMs > replacementPositionMs) WarmReplacementAction.CATCH_UP else WarmReplacementAction.WAIT_FOR_SOURCE
+    }
+    return if ((!sourcePlaying || candidatePlaying) && buffered) WarmReplacementAction.COMMIT else WarmReplacementAction.WAIT
+}
 
 internal fun shouldEnableVideoTrack(
     hasVideo: Boolean,
@@ -295,6 +320,7 @@ class ExoPlaybackPlayer(
     private var requestCounter = 0L
     private var playbackRecoveryCounter = 0L
     private var queueTrackChangePending = false
+    private var speculativeQueueReplacementPreparation = false
     private var progressJob: Job? = null
     private var sleepTimerGain = 1f
     private var normalizationGain = 1f
@@ -451,6 +477,9 @@ class ExoPlaybackPlayer(
                     exo.currentPosition.coerceAtLeast(0L),
                     currentResource?.hasVideo,
                 )
+                val isUncommittedQueueReplacement =
+                    speculativeQueueReplacementPreparation && currentResource == null && currentInstance == 0L
+                if (!shouldReportActivePlaybackError(isUncommittedQueueReplacement)) return
                 playbackReporter.onPlaybackInterrupted(currentInstance, exo.currentPosition.coerceAtLeast(0L))
                 reportPlaybackFailure(error)
             }
@@ -961,6 +990,8 @@ class ExoPlaybackPlayer(
         expectedCurrentPlaybackInstanceId: Long,
         expectedCurrentVideoId: String?,
         startPaused: Boolean,
+        queueSongId: String,
+        positionMs: Long,
     ): AndroidPlaybackPlayer.PlaybackPreloadToken? =
         withContext(Dispatchers.Main.immediate) {
             if (
@@ -1001,7 +1032,10 @@ class ExoPlaybackPlayer(
                         when (
                             val ready =
                                 awaitPlayerReady(candidate) {
-                                    candidate.setMediaSource(mediaSource)
+                                    val initialPositionMs = positionMs.coerceAtLeast(0L)
+                                    candidateAudioSource?.updatePlaybackPosition(initialPositionMs)
+                                    candidateVideoSource?.updatePlaybackPosition(initialPositionMs)
+                                    candidate.setMediaSource(mediaSource, initialPositionMs)
                                     candidate.prepare()
                                 }
                         ) {
@@ -1045,6 +1079,7 @@ class ExoPlaybackPlayer(
                         generation = generation,
                         playerInstanceId = instanceCounter.incrementAndGet(),
                         videoId = resource.videoId,
+                        queueSongId = queueSongId,
                     )
                 val reporter = YouTubePlaybackReporter.create(scope, GlobalYouTubeRepository.instance)
                 val listener =
@@ -1122,7 +1157,8 @@ class ExoPlaybackPlayer(
     override fun swapToPreloadedQueueNext(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
-    ): Boolean = swapToPreloaded(token, resource)
+        song: SongItem?,
+    ): Boolean = swapToPreloaded(token, resource, song)
 
     override fun cancelNext() {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -1208,8 +1244,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun cancelNextIfQueueTargetChanged() {
-        val preloadedVideoId = nextToken?.videoId ?: return
-        if (queue.peekNext()?.id != preloadedVideoId) cancelNextInternal()
+        if (isPreloadedQueueTargetChanged(nextToken, queue.peekNext()?.id)) cancelNextInternal()
     }
 
     private fun cancelNextInternal() {
@@ -1256,6 +1291,7 @@ class ExoPlaybackPlayer(
     private fun swapToPreloaded(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
+        playbackSong: SongItem?,
     ): Boolean {
         val candidate = nextPlayer ?: return false
         if (
@@ -1269,7 +1305,9 @@ class ExoPlaybackPlayer(
         ) {
             return false
         }
-        val song = queue.peekNext()?.takeIf { it.id == token.videoId } ?: return false
+        val queueSong = queue.peekNext()?.takeIf { it.id == token.queueSongId } ?: return false
+        val song = playbackSong ?: queueSong
+        if (song.id != resource.videoId) return false
         val incomingReporter = nextPlaybackReporter ?: return false
         val previous = exo
         val previousReporter = playbackReporter
@@ -1329,6 +1367,7 @@ class ExoPlaybackPlayer(
         )
         _isPlaying.value = candidate.isPlaying
         queue.next()
+        if (song.id != queueSong.id) queue.replaceCurrent(song)
         currentSongValue = song
         _currentSong.value = song
         _loadError.value = null
@@ -1411,6 +1450,7 @@ class ExoPlaybackPlayer(
         recoveryPlaybackInstanceId: Long?,
         replaceCurrentQueueItem: Boolean,
         positionMsProvider: (() -> Long)?,
+        playWhenReadyProvider: (() -> Boolean)?,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1458,6 +1498,7 @@ class ExoPlaybackPlayer(
             cancelNextInternal()
 
             val previousPlayer = exo
+            val queueSongAtPreparation = queue.currentSong()?.let(SongMetadataState::apply)
             val previousAudioSource = activeAudioSource
             val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
@@ -1465,6 +1506,8 @@ class ExoPlaybackPlayer(
             val prepareInBackground = previousInstance > 0L
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
             val videoSurfaceRevisionAtPrepare = videoSurfaceRevision
+
+            fun targetPlaying(): Boolean = playWhenReadyProvider?.invoke() ?: previousPlayer.playWhenReady
 
             fun currentTargetPosition(): Long =
                 positionMsProvider?.invoke()?.coerceAtLeast(0L)
@@ -1508,7 +1551,14 @@ class ExoPlaybackPlayer(
                 throw error
             }
 
-            if (!shouldCommit() || exo !== previousPlayer || currentInstance != previousInstance) {
+            if (
+                !isCurrentPreparedQueueReplacement(
+                    requestIsCurrent = shouldCommit(),
+                    playerIsCurrent = exo === previousPlayer,
+                    expectedPlaybackInstanceId = previousInstance,
+                    currentPlaybackInstanceId = currentInstance,
+                )
+            ) {
                 nextAudioSource?.close()
                 nextVideoSource?.close()
                 return@withContext false
@@ -1531,13 +1581,27 @@ class ExoPlaybackPlayer(
                 ),
             )
             var sourceCommitted = false
+            var sourceSeekPending = false
+            val sourceSeekListener =
+                object : Player.Listener {
+                    override fun onPositionDiscontinuity(
+                        oldPosition: Player.PositionInfo,
+                        newPosition: Player.PositionInfo,
+                        reason: Int,
+                    ) {
+                        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                            sourceSeekPending = true
+                        }
+                    }
+                }
+            if (prepareInBackground) previousPlayer.addListener(sourceSeekListener)
             try {
                 if (prepareInBackground) {
                     candidate.volume = 0f
                     candidate.setPlaybackSpeed(_playbackSpeed.value)
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
-                    candidate.playWhenReady = previousPlayer.playWhenReady
+                    candidate.playWhenReady = targetPlaying()
                     val preparation =
                         withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                             when (
@@ -1552,44 +1616,76 @@ class ExoPlaybackPlayer(
                                 }
 
                                 MediaPreparationResult.Ready -> {
-                                    var retargeted = false
+                                    var retargets = 0
                                     while (shouldCommit() && exo === previousPlayer) {
                                         val liveTargetPosition = currentTargetPosition()
-                                        val needsRetarget =
-                                            !retargeted &&
-                                                shouldRetargetWarmedReplacement(
-                                                    targetPositionMs = liveTargetPosition,
-                                                    replacementPositionMs = candidate.currentPosition,
-                                                    isPlaying = previousPlayer.playWhenReady,
-                                                )
-                                        // Let a pending seek settle before correcting against the live audio clock again.
-                                        if (needsRetarget && candidate.playbackState == Player.STATE_READY) {
-                                            retargeted = true
-                                            Timber.tag(MUSIC_VIDEO_TAG).d(
-                                                "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
-                                                preparedResource.videoId,
-                                                candidate.currentPosition,
-                                                liveTargetPosition,
-                                                candidate.bufferedPosition,
-                                            )
-                                            nextAudioSource?.updatePlaybackPosition(liveTargetPosition)
-                                            nextVideoSource?.updatePlaybackPosition(liveTargetPosition)
-                                            candidate.seekTo(liveTargetPosition)
-                                        }
-                                        candidate.playWhenReady = previousPlayer.playWhenReady
                                         candidate.playerError?.let {
                                             return@withTimeoutOrNull MediaPreparationResult.Failed(it)
                                         }
-                                        if (
-                                            candidate.playbackState == Player.STATE_READY &&
-                                            (!previousPlayer.playWhenReady || candidate.isPlaying) &&
-                                            hasSwitchBuffer(
-                                                bufferedPositionMs = candidate.bufferedPosition,
-                                                targetPositionMs = candidate.currentPosition,
-                                                durationMs = candidate.duration,
+                                        when (
+                                            warmReplacementAction(
+                                                targetPositionMs = liveTargetPosition,
+                                                replacementPositionMs = candidate.currentPosition,
+                                                sourcePlaying = targetPlaying(),
+                                                candidateReady = candidate.playbackState == Player.STATE_READY,
+                                                candidatePlaying = candidate.isPlaying,
+                                                buffered =
+                                                    hasSwitchBuffer(
+                                                        candidate.bufferedPosition,
+                                                        candidate.currentPosition,
+                                                        candidate.duration,
+                                                    ),
+                                                retargets = retargets,
+                                                sourceSeekPending = sourceSeekPending,
                                             )
                                         ) {
-                                            break
+                                            WarmReplacementAction.RETARGET -> {
+                                                candidate.playWhenReady = targetPlaying()
+                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                retargets++
+                                                sourceSeekPending = false
+                                                Timber.tag(MUSIC_VIDEO_TAG).d(
+                                                    "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
+                                                    preparedResource.videoId,
+                                                    candidate.currentPosition,
+                                                    liveTargetPosition,
+                                                    candidate.bufferedPosition,
+                                                )
+                                                nextAudioSource?.updatePlaybackPosition(liveTargetPosition)
+                                                nextVideoSource?.updatePlaybackPosition(liveTargetPosition)
+                                                candidate.seekTo(liveTargetPosition)
+                                            }
+
+                                            WarmReplacementAction.FAILED -> {
+                                                return@withTimeoutOrNull MediaPreparationResult.Failed(
+                                                    IOException("Media3 replacement did not converge"),
+                                                )
+                                            }
+
+                                            WarmReplacementAction.CATCH_UP -> {
+                                                candidate.playWhenReady = true
+                                                val catchUpSpeed = _playbackSpeed.value * 2f
+                                                if (candidate.playbackParameters.speed !=
+                                                    catchUpSpeed
+                                                ) {
+                                                    candidate.setPlaybackSpeed(catchUpSpeed)
+                                                }
+                                            }
+
+                                            WarmReplacementAction.WAIT_FOR_SOURCE -> {
+                                                candidate.playWhenReady = false
+                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                            }
+
+                                            WarmReplacementAction.COMMIT -> {
+                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                break
+                                            }
+
+                                            WarmReplacementAction.WAIT -> {
+                                                candidate.playWhenReady = targetPlaying()
+                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                            }
                                         }
                                         delay(50L.milliseconds)
                                     }
@@ -1648,7 +1744,14 @@ class ExoPlaybackPlayer(
                     } else {
                         initialTargetPosition
                     }
-                val continuePlaying = if (prepareInBackground) previousPlayer.playWhenReady else resumePlayback
+                val continuePlaying = if (prepareInBackground) targetPlaying() else resumePlayback
+                if (
+                    prepareInBackground &&
+                    shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, continuePlaying)
+                ) {
+                    onPrepareFailure(IOException("Media3 replacement lost position convergence"))
+                    return@withContext false
+                }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
                     if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
@@ -1697,18 +1800,78 @@ class ExoPlaybackPlayer(
                         },
                     )
                 } else {
-                    candidate.setMediaSource(mediaSource, targetPosition)
-                    candidate.prepare()
+                    if (shouldAwaitQueueReplacementReadiness(prepareInBackground, replaceCurrentQueueItem)) {
+                        val preparation =
+                            try {
+                                speculativeQueueReplacementPreparation = true
+                                withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
+                                    awaitPlayerReady(candidate) {
+                                        candidate.setMediaSource(mediaSource, targetPosition)
+                                        candidate.prepare()
+                                    }
+                                }
+                            } finally {
+                                speculativeQueueReplacementPreparation = false
+                            } ?: MediaPreparationResult.Failed(IOException("Media3 initial queue replacement preparation timed out"))
+                        if (
+                            !isCurrentPreparedQueueReplacement(
+                                requestIsCurrent = shouldCommit(),
+                                playerIsCurrent = exo === previousPlayer,
+                                expectedPlaybackInstanceId = previousInstance,
+                                currentPlaybackInstanceId = currentInstance,
+                            )
+                        ) {
+                            Timber.tag(MUSIC_VIDEO_TAG).d(
+                                "initial queue replacement discarded after readiness videoId=%s currentInstance=%d",
+                                preparedResource.videoId,
+                                currentInstance,
+                            )
+                            return@withContext false
+                        }
+                        if (preparation is MediaPreparationResult.Failed) {
+                            Timber.tag(MUSIC_VIDEO_TAG).w(
+                                "initial queue replacement prepare failed videoId=%s type=%s",
+                                preparedResource.videoId,
+                                preparation.error::class.simpleName,
+                            )
+                            val failure =
+                                createPlaybackFailure(
+                                    stage = "prepare",
+                                    error = preparation.error,
+                                    resource = preparedResource,
+                                    player = candidate,
+                                    playbackInstanceId = recoveryPlaybackInstanceId,
+                                )
+                            recordPlaybackFailure(
+                                message = "Android Media3 preparation failed.",
+                                failure = failure,
+                                resource = preparedResource,
+                                player = candidate,
+                            )
+                            onPrepareFailure(preparation.error)
+                            return@withContext false
+                        }
+                    } else {
+                        candidate.setMediaSource(mediaSource, targetPosition)
+                        candidate.prepare()
+                    }
                     activeAudioSource = nextAudioSource
                     activeVideoSource = nextVideoSource
                     sourceCommitted = true
                 }
+                val currentQueueSong = queue.currentSong()?.let(SongMetadataState::apply)
+                val committedSong =
+                    if (replaceCurrentQueueItem && queueSongAtPreparation != null && currentQueueSong?.id == queueSongAtPreparation.id) {
+                        mergeSelectedQueueSong(song, queueSongAtPreparation, currentQueueSong)
+                    } else {
+                        song
+                    }
                 previousAudioSource?.close()
                 previousVideoSource?.close()
                 if (!prepareInBackground) candidate.playWhenReady = continuePlaying
                 _wantsPlayback.value = candidate.playWhenReady
-                currentSongValue = song
-                _currentSong.value = song
+                currentSongValue = committedSong
+                _currentSong.value = committedSong
                 currentResource = preparedResource
                 normalizationGain = preparedResource.normalizationGain()
                 applyPlaybackGains()
@@ -1734,7 +1897,7 @@ class ExoPlaybackPlayer(
                 }
                 eofInstance = currentInstance
                 lastEofInstance = 0L
-                if (replaceCurrentQueueItem) queue.replaceCurrent(song)
+                if (replaceCurrentQueueItem) queue.replaceCurrent(committedSong)
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "prepare committed player=%s instance=%d videoId=%s positionMs=%d resume=%s background=%s audioSource=%s videoSource=%s",
                     playerId(),
@@ -1752,6 +1915,7 @@ class ExoPlaybackPlayer(
                 )
                 true
             } finally {
+                previousPlayer.removeListener(sourceSeekListener)
                 if (candidate !== exo) candidate.release()
                 if (!sourceCommitted) {
                     nextAudioSource?.close()
@@ -2079,6 +2243,8 @@ internal class ExoPlaybackBenchmarkPlayer(
             exo.release()
         }
 }
+
+internal fun shouldReportActivePlaybackError(isSpeculativeQueueReplacement: Boolean): Boolean = !isSpeculativeQueueReplacement
 
 internal suspend fun awaitPlayerReady(
     player: Player,

@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MusicVideoQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,6 +71,61 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun queuePreparationBecomesStaleWhenTheRequestedVideoModeChanges() {
+        val videoSong =
+            SongItem(
+                id = "video",
+                title = "Video",
+                thumbnail = null,
+                artists = listOf(ArtistTiny(null, "Artist")),
+                album = null,
+                musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+            )
+
+        assertFalse(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = false, currentVideoViewerVisible = true))
+        assertTrue(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = true, currentVideoViewerVisible = true))
+        assertTrue(
+            isQueuePlaybackModeCurrent(
+                videoSong.copy(isLocal = true),
+                requestedWantVideo = false,
+                currentVideoViewerVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun listenTogetherGuestLockBlocksCounterpartLookupWithoutDeviceConnect() {
+        assertFalse(
+            shouldAllowMusicTrackCounterpartLookup(
+                deviceConnectActive = false,
+                canControlDeviceConnect = false,
+                listenTogetherGuestPlaybackLocked = true,
+            ),
+        )
+        assertTrue(
+            shouldAllowMusicTrackCounterpartLookup(
+                deviceConnectActive = false,
+                canControlDeviceConnect = false,
+                listenTogetherGuestPlaybackLocked = false,
+            ),
+        )
+        assertTrue(
+            shouldAllowMusicTrackCounterpartLookup(
+                deviceConnectActive = true,
+                canControlDeviceConnect = true,
+                listenTogetherGuestPlaybackLocked = false,
+            ),
+        )
+        assertFalse(
+            shouldAllowMusicTrackCounterpartLookup(
+                deviceConnectActive = true,
+                canControlDeviceConnect = false,
+                listenTogetherGuestPlaybackLocked = false,
+            ),
+        )
+    }
+
+    @Test
     fun queueVideoModeRequiresResolvedVideoStream() {
         assertTrue(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = true))
         assertFalse(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = false))
@@ -114,6 +171,37 @@ class MusicVideoPlaybackPolicyTest {
         assertTrue(shouldRetargetWarmedReplacement(10_101L, 10_000L, isPlaying = true))
         assertTrue(shouldRetargetWarmedReplacement(10_001L, 10_000L, isPlaying = false))
         assertFalse(shouldRetargetWarmedReplacement(30_000L, 30_000L, isPlaying = false))
+    }
+
+    @Test
+    fun warmHandoffCatchesUpAfterSlowRemoteSeekWithoutSeekingAgain() {
+        fun action(
+            source: Long,
+            candidate: Long,
+            retargets: Int,
+            ready: Boolean = true,
+            buffered: Boolean = true,
+            candidatePlaying: Boolean = true,
+        ) = warmReplacementAction(source, candidate, true, ready, candidatePlaying, buffered, retargets)
+
+        assertEquals(WarmReplacementAction.RETARGET, action(12_000L, 10_000L, 0))
+        assertEquals(WarmReplacementAction.WAIT, action(12_500L, 12_000L, 1, ready = false))
+        // Rebuffering is slow: another seek would rebuffer forever. The muted candidate plays faster instead.
+        assertEquals(WarmReplacementAction.CATCH_UP, action(12_500L, 12_000L, 1))
+        assertEquals(WarmReplacementAction.CATCH_UP, action(13_000L, 12_750L, 1))
+        assertEquals(WarmReplacementAction.WAIT, action(13_050L, 13_000L, 1, buffered = false))
+        assertEquals(WarmReplacementAction.COMMIT, action(13_050L, 13_000L, 1))
+        // Check the live source again at promotion, not only at the first ready event.
+        assertEquals(WarmReplacementAction.CATCH_UP, action(13_400L, 13_000L, 1))
+        assertEquals(WarmReplacementAction.WAIT_FOR_SOURCE, action(13_000L, 13_400L, 1))
+        assertEquals(WarmReplacementAction.WAIT, action(13_400L, 13_400L, 1, candidatePlaying = false))
+        assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(500L, 499L, false, true, false, true, 0))
+        assertEquals(WarmReplacementAction.FAILED, warmReplacementAction(500L, 499L, false, true, false, true, 3))
+        // A source seek during buffering is a new target, not drift to close by speeding up or waiting.
+        assertEquals(WarmReplacementAction.WAIT, warmReplacementAction(120_000L, 12_000L, true, false, false, false, 1, true))
+        assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(120_000L, 12_000L, true, true, true, true, 1, true))
+        assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(12_000L, 120_000L, true, true, true, true, 2, true))
+        assertEquals(WarmReplacementAction.FAILED, warmReplacementAction(120_000L, 12_000L, true, true, true, true, 3, true))
     }
 
     @Test

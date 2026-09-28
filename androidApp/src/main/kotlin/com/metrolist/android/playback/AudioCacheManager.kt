@@ -65,6 +65,32 @@ internal fun cacheableAudioResource(
             (it.expiresAt?.let { expiry -> expiry > now + 60.seconds } != false)
     }
 
+internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
+    if (!resource.isDirectFile || resource.isSabr || !resource.url.startsWith("https://", ignoreCase = true)) {
+        throw DownloadTransferException(IllegalArgumentException("Resolved audio is not a downloadable file"))
+    }
+}
+
+internal suspend fun <T : Any> downloadWithRangeFallback(
+    control: AudioDownloadControl?,
+    range: suspend () -> T?,
+    single: suspend () -> T,
+    onRangeFailure: (Exception) -> Unit = {},
+): T {
+    val ranged =
+        try {
+            range()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (control?.isCancelled == true) throw e
+            onRangeFailure(e)
+            null
+        }
+    if (ranged == null && control?.isCancelled == true) error("Download cancelled")
+    return ranged ?: single()
+}
+
 class AudioCacheManager(
     private val context: Context,
     private val database: MusicDatabase,
@@ -318,6 +344,7 @@ class AudioCacheManager(
         control: AudioDownloadControl? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) = withContext(Dispatchers.IO) {
+        requireDownloadableAudioResource(resource)
         storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress)
     }
 
@@ -348,15 +375,19 @@ class AudioCacheManager(
         try {
             val mimeType =
                 try {
-                    val rangeMimeType =
-                        if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
-                            runCatching { downloadWithRanges(resource, tempFile, control, onProgress) }
-                                .onFailure { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") }
-                                .getOrNull()
-                        } else {
-                            null
-                        }
-                    val downloadedMimeType = rangeMimeType ?: downloadSingleStream(resource, tempFile, control, onProgress)
+                    val downloadedMimeType =
+                        downloadWithRangeFallback(
+                            control = control,
+                            range = {
+                                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
+                                    downloadWithRanges(resource, tempFile, control, onProgress)
+                                } else {
+                                    null
+                                }
+                            },
+                            single = { downloadSingleStream(resource, tempFile, control, onProgress) },
+                            onRangeFailure = { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") },
+                        )
 
                     if (tempFile.length() < MIN_AUDIO_BYTES) {
                         tempFile.delete()

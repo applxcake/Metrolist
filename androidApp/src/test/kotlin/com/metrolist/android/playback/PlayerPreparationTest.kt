@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import android.os.Bundle
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -8,13 +10,29 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 import java.util.concurrent.Executors
 
 class PlayerPreparationTest {
+    @Test
+    fun speculativeQueueReplacementErrorsDoNotEnterActivePlaybackRecovery() {
+        assertTrue(shouldReportActivePlaybackError(isSpeculativeQueueReplacement = false))
+        assertFalse(shouldReportActivePlaybackError(isSpeculativeQueueReplacement = true))
+    }
+
+    @Test
+    fun initialQueueReplacementRequiresCurrentRequestPlayerAndInstanceAfterReadiness() {
+        assertTrue(isCurrentPreparedQueueReplacement(true, true, 4L, 4L))
+        assertFalse(isCurrentPreparedQueueReplacement(false, true, 4L, 4L))
+        assertFalse(isCurrentPreparedQueueReplacement(true, false, 4L, 4L))
+        assertFalse(isCurrentPreparedQueueReplacement(true, true, 4L, 5L))
+    }
+
     @Test(timeout = 5_000)
     fun cancellationFromAnotherThreadCleansUpOnPlayerThread() {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
@@ -27,6 +45,28 @@ class PlayerPreparationTest {
                 load.cancelAndJoin()
 
                 assertEquals(1, player.stops)
+                assertEquals(1, player.removals)
+                assertNull(player.listener)
+            }
+        }
+    }
+
+    @Test(timeout = 5_000)
+    fun asynchronousPlayerErrorCompletesReadinessAsFailed() {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+            runBlocking {
+                val player = withContext(dispatcher) { ThreadBoundPlayer() }
+                val preparing = CompletableDeferred<Unit>()
+                val load = async(dispatcher) { awaitPlayerReady(player.api) { preparing.complete(Unit) } }
+                preparing.await()
+                val error = TestPlaybackException()
+
+                withContext(dispatcher) { player.listener!!.onPlayerError(error) }
+
+                val result = load.await()
+                assertTrue(result is MediaPreparationResult.Failed)
+                assertSame(error, (result as MediaPreparationResult.Failed).error)
+                assertEquals(0, player.stops)
                 assertEquals(1, player.removals)
                 assertNull(player.listener)
             }
@@ -51,6 +91,9 @@ class PlayerPreparationTest {
             }
         }
     }
+
+    private class TestPlaybackException :
+        PlaybackException("failure", null, PlaybackException.ERROR_CODE_UNSPECIFIED, Bundle.EMPTY, 0L)
 
     private class ThreadBoundPlayer {
         private val owner = Thread.currentThread()

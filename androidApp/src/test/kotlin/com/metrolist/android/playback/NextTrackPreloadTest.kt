@@ -73,6 +73,21 @@ class NextTrackPreloadTest {
     }
 
     @Test
+    fun preloadOwnershipUsesTheQueuedSongOccurrenceInsteadOfCanonicalVideoId() {
+        val token =
+            AndroidPlaybackPlayer.PlaybackPreloadToken(
+                generation = 2L,
+                playerInstanceId = 4L,
+                videoId = "canonical-track",
+                queueSongId = "queued-video",
+            )
+
+        assertFalse(isPreloadedQueueTargetChanged(token, "queued-video"))
+        assertTrue(isPreloadedQueueTargetChanged(token, "different-song"))
+        assertTrue(isPreloadedQueueTargetChanged(token, null))
+    }
+
+    @Test
     fun nextTrackPreloadsAfterFiveSecondsOfPlayback() {
         assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS - 1L, "next", Player.REPEAT_MODE_OFF, false))
         assertTrue(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_OFF, false))

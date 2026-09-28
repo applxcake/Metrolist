@@ -143,6 +143,7 @@ internal class AndroidDeviceConnectPlayback(
                                 resumePlayback = desired.playing,
                                 shouldCommit = { !playbackReleased && shouldCommit() },
                                 positionMsProvider = ::targetPosition,
+                                playWhenReadyProvider = { desired.playing },
                             )
                         }
                     if (playbackReleased || !shouldCommit()) return@withContext

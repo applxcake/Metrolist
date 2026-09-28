@@ -498,7 +498,9 @@ class SongDownloadManager(
     }
 }
 
-internal fun ContentHints.forAudioDownload(): ContentHints = copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
+internal fun ContentHints.forAudioDownload(): ContentHints =
+    copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
+        .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
     resolve: suspend (refresh: Boolean) -> T?,

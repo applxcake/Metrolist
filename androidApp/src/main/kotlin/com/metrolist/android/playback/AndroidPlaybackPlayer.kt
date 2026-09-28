@@ -187,6 +187,7 @@ interface AndroidPlaybackPlayer {
         recoveryPlaybackInstanceId: Long? = null,
         replaceCurrentQueueItem: Boolean = false,
         positionMsProvider: (() -> Long)? = null,
+        playWhenReadyProvider: (() -> Boolean)? = null,
     ): Boolean
 
     suspend fun prepareNextTrack(
@@ -194,11 +195,14 @@ interface AndroidPlaybackPlayer {
         expectedCurrentPlaybackInstanceId: Long = currentPlaybackInstanceId,
         expectedCurrentVideoId: String? = currentPlaybackResource.value?.videoId,
         startPaused: Boolean = false,
+        queueSongId: String = resource.videoId,
+        positionMs: Long = 0L,
     ): PlaybackPreloadToken?
 
     fun swapToPreloadedQueueNext(
         token: PlaybackPreloadToken,
         resource: PlaybackResource,
+        song: SongItem? = null,
     ): Boolean
 
     fun cancelNext()
@@ -213,5 +217,11 @@ interface AndroidPlaybackPlayer {
         val generation: Long,
         val playerInstanceId: Long,
         val videoId: String,
+        val queueSongId: String = videoId,
     )
 }
+
+internal fun isPreloadedQueueTargetChanged(
+    token: AndroidPlaybackPlayer.PlaybackPreloadToken?,
+    queueSongId: String?,
+): Boolean = token != null && token.queueSongId != queueSongId

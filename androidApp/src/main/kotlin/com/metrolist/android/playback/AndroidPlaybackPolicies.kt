@@ -312,12 +312,31 @@ internal fun shouldRequestQueueVideo(
     }
 }
 
+internal fun isQueuePlaybackModeCurrent(
+    song: SongItem,
+    requestedWantVideo: Boolean,
+    currentVideoViewerVisible: Boolean,
+): Boolean =
+    requestedWantVideo ==
+        shouldRequestQueueVideo(
+            isVideoSong = song.isVideoSong,
+            isVideoModeActive = currentVideoViewerVisible,
+            isLocal = song.isLocal || song.id.startsWith("local_"),
+            isPodcast = song.isPodcast,
+        )
+
 internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
 
 internal fun shouldResolveMusicTrackCounterpart(
     sourceIsVideoSong: Boolean,
     wantVideo: Boolean,
 ): Boolean = sourceIsVideoSong && !wantVideo
+
+internal fun shouldAllowMusicTrackCounterpartLookup(
+    deviceConnectActive: Boolean,
+    canControlDeviceConnect: Boolean,
+    listenTogetherGuestPlaybackLocked: Boolean,
+): Boolean = !listenTogetherGuestPlaybackLocked && (!deviceConnectActive || canControlDeviceConnect)
 
 internal enum class CastQueueReplacementResult {
     REMOTE,

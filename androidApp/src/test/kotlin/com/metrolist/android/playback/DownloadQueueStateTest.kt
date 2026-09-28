@@ -1,7 +1,11 @@
 package com.metrolist.android.playback
 
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -145,7 +149,50 @@ class DownloadQueueStateTest {
         assertFalse(hints.wantVideo)
         assertNull(hints.playbackClientOverrideId)
         assertFalse(hints.sabrFirst)
+        assertFalse(hints.allowHls)
+        assertFalse(hints.allowSabr)
+        assertTrue(hints.allowBoundedRange)
     }
+
+    @Test
+    fun incompatibleCachedStreamIsRefreshedBeforeAnyDownloadBytes() =
+        runTest {
+            val direct = PlaybackResource("video", "https://example.test/audio", emptyMap(), null, null, mimeType = "audio/webm")
+            val cachedSabr =
+                direct.copy(
+                    sabrBootstrap =
+                        SabrBootstrap(
+                            videoId = "video",
+                            serverAbrStreamingUrl = "https://example.test/sabr",
+                            videoPlaybackUstreamerConfig = byteArrayOf(1),
+                            clientName = 1,
+                            clientVersion = "test",
+                            audioFormat = SabrFormatId(251),
+                            discardVideoFormat = SabrFormatId(136),
+                            discardVideoHeight = 720,
+                            durationMs = 30_000L,
+                            contentLengthBytes = 1_000L,
+                            mimeType = "audio/webm",
+                        ),
+                )
+            val refreshes = mutableListOf<Boolean>()
+            val transferred = mutableListOf<PlaybackResource>()
+
+            downloadWithResourceRefresh(
+                resolve = { refresh ->
+                    refreshes += refresh
+                    if (refresh) direct else cachedSabr
+                },
+            ) { resource ->
+                requireDownloadableAudioResource(resource)
+                transferred += resource
+            }
+
+            assertEquals(listOf(false, true), refreshes)
+            assertEquals(listOf(direct), transferred)
+            // Bounded direct range downloads remain eligible; only the transport is restricted.
+            requireDownloadableAudioResource(direct.copy(useRangeChunks = true, requireBoundedRange = true))
+        }
 
     @Test
     fun failedDownloadRefreshesTheResourceOnce() =
@@ -182,6 +229,105 @@ class DownloadQueueStateTest {
             }
 
             assertEquals(2, attempts)
+        }
+
+    @Test
+    fun userCancelledRangeStopsOnlyItsTransferAndLeavesNextDownloadRunnable() =
+        runTest {
+            val control = AudioDownloadControl()
+            var singleCalls = 0
+            val failure = IllegalStateException("cancelled range")
+            var caught: Exception? = null
+
+            try {
+                downloadWithRangeFallback(
+                    control = control,
+                    range = {
+                        control.cancel()
+                        throw failure
+                    },
+                    single = {
+                        singleCalls++
+                        "unexpected fallback"
+                    },
+                )
+            } catch (e: Exception) {
+                caught = e
+            }
+            assertSame(failure, caught)
+            assertFalse(caught is CancellationException)
+            assertEquals(0, singleCalls)
+            var cancelledAfterProbe: Exception? = null
+            try {
+                downloadWithRangeFallback(
+                    control = control,
+                    range = { null },
+                    single = {
+                        singleCalls++
+                        "unexpected fallback"
+                    },
+                )
+            } catch (e: Exception) {
+                cancelledAfterProbe = e
+            }
+            assertTrue(cancelledAfterProbe is IllegalStateException)
+            assertEquals(0, singleCalls)
+            assertEquals(
+                "next song",
+                downloadWithRangeFallback(
+                    control = AudioDownloadControl(),
+                    range = { null },
+                    single = {
+                        singleCalls++
+                        "next song"
+                    },
+                ),
+            )
+            assertEquals(1, singleCalls)
+        }
+
+    @Test
+    fun coroutineCancellationFromRangeDoesNotFallBackToSingleStream() =
+        runTest {
+            val cancellation = CancellationException("worker stopped")
+            var caught: Exception? = null
+            var singleCalled = false
+            try {
+                downloadWithRangeFallback(
+                    control = null,
+                    range = { throw cancellation },
+                    single = {
+                        singleCalled = true
+                        "unexpected fallback"
+                    },
+                )
+            } catch (e: CancellationException) {
+                caught = e
+            }
+            assertSame(cancellation, caught)
+            assertFalse(singleCalled)
+        }
+
+    @Test
+    fun cancelledTransferDoesNotRetryOrRefresh() =
+        runTest {
+            val refreshes = mutableListOf<Boolean>()
+            val cancellation = CancellationException("cancelled")
+            var caught: Exception? = null
+
+            try {
+                downloadWithResourceRefresh(resolve = { refresh ->
+                    refreshes += refresh
+                    "direct"
+                }) {
+                    throw cancellation
+                }
+            } catch (e: CancellationException) {
+                caught = e
+            }
+
+            assertSame(cancellation, caught)
+            assertEquals(listOf(false), refreshes)
         }
 
     @Test
