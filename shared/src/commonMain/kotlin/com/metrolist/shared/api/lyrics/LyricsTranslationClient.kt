@@ -42,7 +42,10 @@ class LyricsTranslationClient(
     private val httpClient: HttpClient = HttpClient(),
 ) {
     private fun HttpRequestBuilder.aiTimeout() {
-        timeout { requestTimeoutMillis = AI_REQUEST_TIMEOUT_MS }
+        timeout {
+            requestTimeoutMillis = AI_REQUEST_TIMEOUT_MS
+            socketTimeoutMillis = AI_REQUEST_TIMEOUT_MS
+        }
     }
 
     private val deepLInstanceId =
