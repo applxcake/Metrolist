@@ -823,7 +823,7 @@
     <string name="done">Tapos</string>
     <string name="download_not_found">Hindi nahanap ang download</string>
     <string name="download_notifications_required">Kinakailangan ang mga abiso para sa mga pag-download</string>
-    <string name="drag_to_reorder">I-drag upang muling isaayos</string>
+    <string name="drag_to_reorder">I-drag para ma-reorder</string>
     <string name="duplicate_song">Duplikadong kanta</string>
     <string name="duration">Tagal</string>
     <string name="edit_song_description">I-edit ang pamagat ng kanta at ang artist</string>
@@ -1143,7 +1143,7 @@
     <string name="list_view">Listahan</string>
     <string name="playlist_direction_ascending">Direksyon: pataas</string>
     <string name="playlist_direction_descending">Direksyon: pababa</string>
-    <string name="playlist_reorder">Ayusin muli</string>
+    <string name="playlist_reorder">I-reorder</string>
     <string name="statistics_no_data">Walang data</string>
     <string name="statistics_weekday_monday_short">Lun</string>
     <string name="statistics_weekday_wednesday_short">Miy</string>
@@ -1927,7 +1927,7 @@
     <string name="expand_navigation_rail">I-expand ang nabigasyon rail</string>
     <string name="move_x_up">Itaas ang %1$s</string>
     <string name="move_x_down">Ibaba ang %1$s</string>
-    <string name="drag_to_reorder_x">I-drag para ayusin ang %1$s</string>
+    <string name="drag_to_reorder_x">I-drag para i-reorder ang %1$s</string>
     <string name="refresh_home">Refresh Home</string>
     <string name="search_ellipsis">Maghanap…</string>
     <string name="close_fullscreen_player">Isara ang fullscreen player</string>
