@@ -757,17 +757,26 @@ private fun ArtistHeaderDetails(
                     ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
                 }
             }
+            val actionButtonHeight = 40.dp
             SplitButtonLayout(
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(actionButtonHeight),
                 leadingButton = {
-                    SplitButtonDefaults.LeadingButton(onClick = onShuffleClick) {
+                    SplitButtonDefaults.LeadingButton(
+                        onClick = onShuffleClick,
+                        shapes = SplitButtonDefaults.leadingButtonShapesFor(actionButtonHeight),
+                        contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(actionButtonHeight),
+                    ) {
                         Icon(MetrolistIcons.Default.Shuffle, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(Res.string.shuffle), maxLines = 1)
                     }
                 },
                 trailingButton = {
-                    SplitButtonDefaults.TrailingButton(onClick = onMixClick) {
+                    SplitButtonDefaults.TrailingButton(
+                        onClick = onMixClick,
+                        shapes = SplitButtonDefaults.trailingButtonShapesFor(actionButtonHeight),
+                        contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(actionButtonHeight),
+                    ) {
                         Icon(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.radio), Modifier.size(20.dp))
                     }
                 },
