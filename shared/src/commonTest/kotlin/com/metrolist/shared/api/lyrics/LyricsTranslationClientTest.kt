@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lyrics
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -337,6 +338,63 @@ class LyricsTranslationClientTest {
             assertTrue(result.isFailure)
             assertTrue(result.exceptionOrNull()?.message?.contains("401") == true)
             assertEquals(1, requests)
+        }
+
+    @Test
+    fun slowAiCompletionOutlivesSharedHttpTimeoutWithoutRetrying(): Unit =
+        runBlocking {
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    delay(150.milliseconds)
+                    respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""", HttpStatusCode.OK, JSON_HEADERS)
+                },
+            ) {
+                install(HttpTimeout) { requestTimeoutMillis = 50 }
+            }.use { client ->
+                val result =
+                    LyricsTranslationClient(client).translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenRouter",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/chat/completions",
+                        model = "test-model",
+                    )
+                assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
+                assertEquals(1, requests)
+            }
+        }
+
+    @Test
+    fun reasoningOnlyCompletionFailsWithoutRepeatingPaidRequest(): Unit =
+        runBlocking {
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond(
+                        """{"choices":[{"message":{"content":null,"reasoning":"Thinking"},"finish_reason":null}]}""",
+                        HttpStatusCode.OK,
+                        JSON_HEADERS,
+                    )
+                },
+            ).use { client ->
+                val result =
+                    LyricsTranslationClient(client).translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenRouter",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/chat/completions",
+                        model = "test-model",
+                    )
+                assertTrue(result.isFailure)
+                assertEquals(1, requests)
+            }
         }
 
     @Test

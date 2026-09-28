@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.lyrics
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.header
@@ -40,6 +41,10 @@ data class LyricsAiResult(
 class LyricsTranslationClient(
     private val httpClient: HttpClient = HttpClient(),
 ) {
+    private fun HttpRequestBuilder.aiTimeout() {
+        timeout { requestTimeoutMillis = AI_REQUEST_TIMEOUT_MS }
+    }
+
     private val deepLInstanceId =
         Random.nextBytes(16).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.let {
             "${it.take(8)}-${it.substring(8, 12)}-${it.substring(12, 16)}-${it.substring(16, 20)}-${it.drop(20)}"
@@ -395,6 +400,7 @@ class LyricsTranslationClient(
         val response =
             httpClient.post(baseUrl.ifBlank { "https://api.anthropic.com/v1/messages" }) {
                 contentType(ContentType.Application.Json)
+                aiTimeout()
                 header("x-api-key", apiKey.trim())
                 header("anthropic-version", "2023-06-01")
                 setBody(body.toString())
@@ -475,6 +481,7 @@ class LyricsTranslationClient(
         val response =
             httpClient.post(url) {
                 contentType(ContentType.Application.Json)
+                aiTimeout()
                 if (!url.contains("key=")) header("x-goog-api-key", apiKey.trim())
                 setBody(body.toString())
             }
@@ -534,6 +541,7 @@ class LyricsTranslationClient(
                 val response =
                     httpClient.post(url) {
                         contentType(ContentType.Application.Json)
+                        aiTimeout()
                         applyHeaders()
                         setBody(body.toString())
                     }
@@ -549,7 +557,7 @@ class LyricsTranslationClient(
                 }
                 val content = parse(responseText)
                 if (content != null) return Result.success(content)
-                lastError = IllegalStateException("AI response did not contain content")
+                return Result.failure(IllegalStateException("AI response did not contain content"))
             }
         }
         return Result.failure(lastError ?: IllegalStateException("AI request failed"))
@@ -1216,6 +1224,8 @@ class LyricsTranslationClient(
         }
 
     private companion object {
+        // AI inference can spend the first 30 seconds reasoning before returning any content.
+        const val AI_REQUEST_TIMEOUT_MS = 120_000L
         const val MAX_DETECTION_SAMPLE_CHARS = 8_000
         const val MAX_DETECTION_SAMPLE_LINES = 64
     }
