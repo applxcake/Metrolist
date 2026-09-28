@@ -324,6 +324,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
             )
         } else {
             CustomTitleBar(
+                requestBackgroundFocus = requestBackgroundFocus,
                 title = currentTitle,
                 colorScheme = colorScheme,
                 searchText = layoutState.searchText,

@@ -94,7 +94,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -174,6 +173,7 @@ fun WindowScope.CustomTitleBar(
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
     onMaximize: () -> Unit,
+    requestBackgroundFocus: () -> Unit,
     selectedNavIndex: Int = 0,
     onNavSelect: (Int) -> Unit = {},
     hideSearch: Boolean = false,
@@ -255,6 +255,7 @@ fun WindowScope.CustomTitleBar(
                         searchText = searchText,
                         onSearchChange = onSearchChange,
                         onSearchFocusChange = onSearchFocusChange,
+                        requestBackgroundFocus = requestBackgroundFocus,
                         colorScheme = colorScheme,
                         searchWidth = searchWidth,
                     )
@@ -866,10 +867,10 @@ fun M3ExpressiveSearchBar(
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
     colorScheme: ColorScheme,
+    requestBackgroundFocus: () -> Unit,
     modifier: Modifier = Modifier,
     searchWidth: Dp = 420.dp,
 ) {
-    val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
     var selectedIndex by remember { mutableIntStateOf(-1) }
@@ -884,7 +885,7 @@ fun M3ExpressiveSearchBar(
         if (UiState.focusInlineSearchTrigger > 0) {
             if (isSearchFocused) {
                 isSearchFocused = false
-                focusManager.clearFocus()
+                requestBackgroundFocus()
             } else {
                 focusRequester.requestFocus()
             }
@@ -1009,7 +1010,7 @@ fun M3ExpressiveSearchBar(
                                             if (SearchState.search(targetQuery)) onSearchChange("")
                                         }
                                         isSearchFocused = false
-                                        focusManager.clearFocus()
+                                        requestBackgroundFocus()
                                         true
                                     } else {
                                         false
@@ -1019,7 +1020,7 @@ fun M3ExpressiveSearchBar(
                                 Key.Escape -> {
                                     if (isSearchFocused) {
                                         isSearchFocused = false
-                                        focusManager.clearFocus()
+                                        requestBackgroundFocus()
                                         true
                                     } else {
                                         false
@@ -1041,7 +1042,7 @@ fun M3ExpressiveSearchBar(
                 KeyboardActions(onSearch = {
                     PlayerState.exitExpanded()
                     if (SearchState.search(searchText)) onSearchChange("")
-                    focusManager.clearFocus()
+                    requestBackgroundFocus()
                 }),
             decorationBox = { innerTextField ->
                 Row(
@@ -1102,7 +1103,7 @@ fun M3ExpressiveSearchBar(
             expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
             onDismissRequest = {
                 isSearchFocused = false
-                focusManager.clearFocus()
+                requestBackgroundFocus()
             },
             offset = DpOffset(0.dp, 4.dp),
             properties =

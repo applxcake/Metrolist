@@ -262,7 +262,7 @@ private fun WindowScope.AppContent(
         val rootFocusRequester = remember { FocusRequester() }
         var isRootFocused by remember { mutableStateOf(false) }
         var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
+        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
         }
@@ -280,6 +280,9 @@ private fun WindowScope.AppContent(
             }
         }
         LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
+        LaunchedEffect(isExpandedPlayerVisible) {
+            if (!isExpandedPlayerVisible && !UiState.showFloatingSearch) rootFocusRequester.requestFocus()
+        }
         val windowCornerRadius =
             if (OsUtil.isMac && !UiState.isMaximized) {
                 10.dp
@@ -404,7 +407,7 @@ private fun WindowScope.AppContent(
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
                     isPlaybackBackgroundFocused = {
-                        isRootFocused || (PlayerState.isExpanded && isPlayerBackgroundFocused)
+                        isRootFocused || (isExpandedPlayerVisible && isPlayerBackgroundFocused)
                     },
                     onRefresh = { LayoutUtils.refreshCurrentPage(navigator.state.currentRoute) },
                     toggleWindowFullscreen = toggleWindowFullscreen,
@@ -438,7 +441,7 @@ private fun WindowScope.AppContent(
                 }
             }
             AnimatedVisibility(
-                visible = PlayerState.currentTrack != null && PlayerState.isExpanded,
+                visible = isExpandedPlayerVisible,
                 enter =
                     slideInVertically(
                         animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),

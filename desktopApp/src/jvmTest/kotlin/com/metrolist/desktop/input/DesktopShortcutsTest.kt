@@ -28,6 +28,9 @@ class DesktopShortcutsTest {
                 PlayerState.setVolumeLevel(0.5f)
                 assertFalse(handleShortcut(false, false, false, up, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
+                // Restoring background focus must still respect an active text/modal guard.
+                assertFalse(handleShortcut(false, false, false, up, true, {}, {}, allowVolumeArrowShortcuts = true))
+                assertEquals(0.5f, PlayerState.volume, 0.001f)
                 assertTrue(handleShortcut(false, false, false, up, false, {}, {}, allowVolumeArrowShortcuts = true))
                 assertEquals(0.6f, PlayerState.volume, 0.001f)
                 assertTrue(handleShortcut(false, false, false, down, false, {}, {}, allowVolumeArrowShortcuts = true))
