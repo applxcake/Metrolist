@@ -17,6 +17,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.QueuePlaybackRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -110,37 +111,43 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `scrobble observation follows gapless and repeated playback instances without position churn`() {
-        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
+    fun `scrobble observation keeps recovery and video replacements in one listen but detects replays`() {
+        val repeated = song("repeated")
+        val backend = RecordingPlaybackPlayer(listOf(repeated, repeated))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         val events = mutableListOf<Triple<String?, Boolean, Boolean>>()
         scope.launch {
-            observeAndroidScrobbles(backend.player) { song, playing, changed ->
-                events += Triple(song?.id, playing, changed)
+            observeAndroidScrobbles(backend.player) { song, playing, newPlayback ->
+                events += Triple(song?.id, playing, newPlayback)
             }
         }
 
         backend.currentPlaybackInstanceId = 1L
         backend.isPlaying.value = true
-        backend.currentSong.value = song("second")
+        backend.currentPlaybackInstanceId = 2L // Same-song stream recovery.
         backend.currentPosition.value = 1L
-        backend.isPlaying.value = false
-        backend.currentPlaybackInstanceId = 2L
+        assertEquals(false, events.last().third)
+        backend.currentPlaybackInstanceId = 3L // Audio/video mode replacement.
         backend.currentPosition.value = 2L
-        backend.isPlaying.value = true
-        backend.currentPosition.value = 3L
+        assertEquals(false, events.last().third)
 
-        assertEquals(
-            listOf(
-                Triple("first", false, false),
-                Triple("first", true, true),
-                Triple("second", true, false),
-                Triple("second", false, false),
-                Triple("second", false, true),
-                Triple("second", true, false),
-            ),
-            events,
-        )
+        backend.currentPlaybackInstanceId = 4L
+        backend.queueState.value =
+            backend.queueState.value.let { state ->
+                state.copy(entries = state.entries.map { it.copy(key = it.key + 100) })
+            } // Queue restoration alongside a player replacement is still the same listen.
+        assertEquals(false, events.last().third)
+        backend.currentPosition.value = 3L
+        assertEquals(false, events.last().third)
+
+        backend.queuePlaybackRequests.tryEmit(QueuePlaybackRequest(1, repeated, 0L, true))
+        assertEquals(true, events.last().third) // Replay the same occurrence.
+        backend.currentPlaybackInstanceId = 5L
+        backend.skipTo(1, 0L)
+        assertEquals(true, events.last().third) // Gapless duplicate occurrence.
+        val transitionEvents = events.size
+        backend.currentPosition.value = 4L
+        assertEquals(transitionEvents, events.size)
         scope.cancel()
     }
 
@@ -1285,7 +1292,7 @@ private class RecordingPlaybackPlayer(
     val songQueue = MutableStateFlow(coreQueue.items.value)
     val currentMediaItemIndex = MutableStateFlow(coreQueue.currentIndex.value)
     val queueState = MutableStateFlow(coreQueue.state.value)
-    val queuePlaybackRequests = MutableSharedFlow<com.metrolist.shared.playback.QueuePlaybackRequest>()
+    val queuePlaybackRequests = MutableSharedFlow<QueuePlaybackRequest>(replay = 1)
     val onEof = MutableSharedFlow<Long>()
     val streamFailure = MutableSharedFlow<AndroidPlaybackRecoveryRequest>()
     val shuffleEnabled = MutableStateFlow(false)

@@ -103,6 +103,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -126,12 +128,38 @@ internal suspend fun observeAndroidScrobbles(
     onState: (SongItem?, Boolean, Boolean) -> Unit,
 ) {
     var previousInstance = player.currentPlaybackInstanceId
-    combine(player.currentSong, player.isPlaying, player.currentPosition) { song, playing, _ ->
-        Triple(song?.id, playing, player.currentPlaybackInstanceId)
-    }.distinctUntilChanged().collect { (songId, playing, instance) ->
-        onState(player.currentSong.value?.takeIf { it.id == songId }, playing, instance != previousInstance)
-        previousInstance = instance
-    }
+    var previousQueueKey = player.queueState.value.let { it.entries.getOrNull(it.currentIndex)?.key }
+    var previousQueueIndex = player.queueState.value.currentIndex
+    var previousRequestId =
+        player.queuePlaybackRequests.replayCache
+            .lastOrNull()
+            ?.requestId
+    merge(
+        combine(player.currentSong, player.isPlaying, player.queueState, player.currentPosition) { _, _, _, _ -> Unit },
+        player.queuePlaybackRequests.map { Unit },
+    ).map {
+        val queue = player.queueState.value
+        val queueKey = queue.entries.getOrNull(queue.currentIndex)?.key
+        Triple(
+            player.currentSong.value?.id to player.isPlaying.value,
+            Triple(queueKey, queue.currentIndex, player.currentPlaybackInstanceId),
+            player.queuePlaybackRequests.replayCache
+                .lastOrNull()
+                ?.requestId,
+        )
+    }.distinctUntilChanged()
+        .collect { (songAndPlaying, queueAndInstance, requestId) ->
+            val (songId, playing) = songAndPlaying
+            val (queueKey, queueIndex, instance) = queueAndInstance
+            val newPlayback =
+                requestId != previousRequestId ||
+                    (queueIndex != previousQueueIndex && queueKey != previousQueueKey && instance != previousInstance)
+            onState(player.currentSong.value?.takeIf { it.id == songId }, playing, newPlayback)
+            previousInstance = instance
+            previousQueueKey = queueKey
+            previousQueueIndex = queueIndex
+            previousRequestId = requestId
+        }
 }
 
 class MusicService :
@@ -573,8 +601,8 @@ class MusicService :
             releaseIdleTokenProvider(player.wantsPlaybackState, isPlaybackLoading, tokenProvider)
         }
         serviceScope.launch {
-            observeAndroidScrobbles(player) { song, playing, instanceChanged ->
-                if (instanceChanged && song != null && scrobbleManager.session()?.songId == song.id) scrobbleManager.onSongStop()
+            observeAndroidScrobbles(player) { song, playing, newPlayback ->
+                if (newPlayback && song != null && scrobbleManager.session()?.songId == song.id) scrobbleManager.onSongStop()
                 scrobbleManager.onPlayerStateChanged(playing, song)
             }
         }

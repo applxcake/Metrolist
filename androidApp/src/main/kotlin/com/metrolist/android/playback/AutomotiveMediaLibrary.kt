@@ -173,6 +173,14 @@ internal data class AutomotiveSongQueue(
     val startIndex: Int,
 )
 
+internal fun invalidateLikedQueueContexts(
+    queues: MutableMap<String, AutomotiveSongQueue>,
+    likedContexts: MutableMap<String, AutomotiveSongQueue>,
+) {
+    likedContexts.forEach { (id, queue) -> if (queues[id] === queue) queues.remove(id) }
+    likedContexts.clear()
+}
+
 internal class AutomotiveMediaLibrary(
     private val context: Context,
     private val database: MusicDatabase,
@@ -188,12 +196,13 @@ internal class AutomotiveMediaLibrary(
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
+    private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
     private var cachedLikes = SongLikeState.likedSongsFlow.value
 
     private fun invalidateChangedLikeQueues() {
         val likes = SongLikeState.likedSongsFlow.value
         if (likes !== cachedLikes) {
-            songQueuesByMediaId.clear()
+            invalidateLikedQueueContexts(songQueuesByMediaId, likedQueueContexts)
             cachedLikes = likes
         }
     }
@@ -396,7 +405,7 @@ internal class AutomotiveMediaLibrary(
                     collectionChildren(parentId)
                 }
             }
-        return AutomotivePaging.page(items, page, pageSize).also(::cacheSongQueue)
+        return AutomotivePaging.page(items, page, pageSize).also { cacheSongQueue(it, liked = parentId == AutomotiveMediaIds.LIKED) }
     }
 
     suspend fun item(mediaId: String): MediaItem? {
@@ -668,12 +677,21 @@ internal class AutomotiveMediaLibrary(
         songsByVideoId[song.id] = song
     }
 
-    private fun cacheSongQueue(items: List<MediaItem>) {
+    private fun cacheSongQueue(
+        items: List<MediaItem>,
+        liked: Boolean = false,
+    ) {
         val songs = items.mapNotNull { songsByMediaId[it.mediaId] }
         if (songs.isEmpty()) return
-        if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) songQueuesByMediaId.clear()
+        if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) {
+            songQueuesByMediaId.clear()
+            likedQueueContexts.clear()
+        }
         songs.forEachIndexed { index, song ->
-            songQueuesByMediaId[AutomotiveMediaIds.song(song.id)] = AutomotiveSongQueue(songs, index)
+            val mediaId = AutomotiveMediaIds.song(song.id)
+            val context = AutomotiveSongQueue(songs, index)
+            songQueuesByMediaId[mediaId] = context
+            if (liked) likedQueueContexts[mediaId] = context else likedQueueContexts.remove(mediaId)
         }
     }
 

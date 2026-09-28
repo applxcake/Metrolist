@@ -5,6 +5,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class AutomotiveMediaIdsTest {
@@ -65,6 +66,27 @@ class AutomotiveMediaIdsTest {
         )
         queue.removeAt(setOf(0))
         assertNull(automotiveQueueIndex(mediaId, queue.state.value.entries))
+    }
+
+    @Test
+    fun likeRefreshInvalidatesOnlyActiveLikedQueueContexts() {
+        val sharedId = AutomotiveMediaIds.song("shared")
+        val likedOnlyId = AutomotiveMediaIds.song("liked-only")
+        val albumId = AutomotiveMediaIds.song("album")
+        val liked = AutomotiveSongQueue(listOf(song("shared"), song("liked-only")), 0)
+        val likedOnly = AutomotiveSongQueue(liked.songs, 1)
+        val album = AutomotiveSongQueue(listOf(song("album"), song("shared")), 0)
+        val queues = mutableMapOf(sharedId to liked, likedOnlyId to likedOnly, albumId to album)
+        val likedContexts = mutableMapOf(sharedId to liked, likedOnlyId to likedOnly)
+
+        val newer = AutomotiveSongQueue(liked.songs, 0) // An equal, newer non-liked context must survive.
+        queues[sharedId] = newer
+        invalidateLikedQueueContexts(queues, likedContexts)
+
+        assertSame(newer, queues[sharedId])
+        assertEquals(album, queues[albumId])
+        assertNull(queues[likedOnlyId])
+        assertEquals(emptyMap<String, AutomotiveSongQueue>(), likedContexts)
     }
 
     @Test
