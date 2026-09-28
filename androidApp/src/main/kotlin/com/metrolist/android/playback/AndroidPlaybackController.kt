@@ -42,8 +42,13 @@ class AndroidPlaybackController(
         }
 
     override val state: StateFlow<PlaybackUiState> =
-        combine(playbackState, connection.castState, connection.castDevices) { state, castState, castDevices ->
-            state.copy(castState = castState, castDevices = castDevices)
+        combine(playbackState, connection.castState, connection.castDevices, connection.isPlaybackLoading) {
+            state,
+            castState,
+            castDevices,
+            isLoading,
+            ->
+            state.copy(castState = castState, castDevices = castDevices, isLoading = isLoading)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     override fun play(

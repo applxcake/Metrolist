@@ -64,6 +64,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -136,6 +138,7 @@ import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.go_forward
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
@@ -299,6 +302,7 @@ fun WindowScope.CustomTitleBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WindowScope.TopBarWithPlayer(
     colorScheme: ColorScheme,
@@ -464,6 +468,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.togglePlay() },
+                                enabled = !PlayerState.isPlaybackLoading,
                                 shape = RoundedCornerShape(18.dp),
                                 interactionSource = playPauseInteractionSource,
                                 colors =
@@ -478,15 +483,32 @@ fun WindowScope.TopBarWithPlayer(
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(
-                                        if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                    val loadingText = stringResource(Res.string.loading)
+                                    if (PlayerState.isPlaybackLoading) {
+                                        LoadingIndicator(
+                                            modifier =
+                                                Modifier.size(18.dp).semantics {
+                                                    if (isWindowTight) contentDescription = loadingText
+                                                },
+                                            color = LocalContentColor.current,
+                                        )
+                                    } else {
+                                        Icon(
+                                            if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                            null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                     if (!isWindowTight) {
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
+                                            if (PlayerState.isPlaybackLoading) {
+                                                loadingText
+                                            } else if (isPlaying) {
+                                                stringResource(Res.string.pause)
+                                            } else {
+                                                stringResource(Res.string.play)
+                                            },
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,

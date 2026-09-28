@@ -35,10 +35,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,12 +62,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -82,6 +86,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MiniPlayer(
     song: SongItem,
@@ -228,7 +233,7 @@ fun MiniPlayer(
                                         size = arcSize,
                                         style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                                     )
-                                }.clickable(onClick = onTogglePlay),
+                                }.clickable(enabled = !isLoading, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
@@ -238,9 +243,9 @@ fun MiniPlayer(
                         )
 
                         if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp,
+                            val loadingText = stringResource(Res.string.loading)
+                            LoadingIndicator(
+                                modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else if (!isPlaying) {
@@ -309,16 +314,24 @@ fun MiniPlayer(
                         }
                     } else {
                         IconButton(onClick = onTogglePlay, enabled = !isLoading) {
-                            AnimatedContent(
-                                targetState = isPlaying,
-                                transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
-                                label = "miniPlayerPlayPause",
-                            ) { playing ->
-                                Icon(
-                                    imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
-                                    tint = contentColor,
+                            if (isLoading) {
+                                val loadingText = stringResource(Res.string.loading)
+                                LoadingIndicator(
+                                    modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
+                                    color = contentColor,
                                 )
+                            } else {
+                                AnimatedContent(
+                                    targetState = isPlaying,
+                                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
+                                    label = "miniPlayerPlayPause",
+                                ) { playing ->
+                                    Icon(
+                                        imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                        contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
+                                        tint = contentColor,
+                                    )
+                                }
                             }
                         }
                     }
@@ -372,11 +385,19 @@ fun MiniPlayer(
                             onClick = onTogglePlay,
                             enabled = !isLoading,
                         ) {
-                            Icon(
-                                imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                                tint = contentColor,
-                            )
+                            if (isLoading) {
+                                val loadingText = stringResource(Res.string.loading)
+                                LoadingIndicator(
+                                    modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
+                                    color = contentColor,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                                    tint = contentColor,
+                                )
+                            }
                         }
 
                         IconButton(

@@ -516,6 +516,7 @@ internal fun TabletPlayerContent(
                                                 next = stringResource(Res.string.next),
                                             ),
                                         isPlaying = state.isPlaying,
+                                        isLoading = state.isLoading,
                                         onSkipPrevious = playbackController::skipToPrevious.takeIf { playbackController.canSkipPrevious },
                                         onTogglePlay = playbackController::togglePlayPause,
                                         onSkipNext = playbackController::skipToNext.takeIf { playbackController.canSkipNext },
@@ -524,6 +525,7 @@ internal fun TabletPlayerContent(
                                 } else {
                                     PlayerPrimaryControls(
                                         isPlaying = state.isPlaying,
+                                        isLoading = state.isLoading,
                                         playText = stringResource(Res.string.play),
                                         pauseText = stringResource(Res.string.pause),
                                         previousText = stringResource(Res.string.previous),
@@ -894,6 +896,7 @@ internal fun LandscapePlayerContent(
                                         next = stringResource(Res.string.next),
                                     ),
                                 isPlaying = state.isPlaying,
+                                isLoading = state.isLoading,
                                 onSkipPrevious = playbackController::skipToPrevious.takeIf { playbackController.canSkipPrevious },
                                 onTogglePlay = playbackController::togglePlayPause,
                                 onSkipNext = playbackController::skipToNext.takeIf { playbackController.canSkipNext },
@@ -902,6 +905,7 @@ internal fun LandscapePlayerContent(
                         } else {
                             PlayerPrimaryControls(
                                 isPlaying = state.isPlaying,
+                                isLoading = state.isLoading,
                                 playText = stringResource(Res.string.play),
                                 pauseText = stringResource(Res.string.pause),
                                 previousText = stringResource(Res.string.previous),

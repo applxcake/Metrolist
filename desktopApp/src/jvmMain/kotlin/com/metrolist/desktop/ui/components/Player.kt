@@ -60,12 +60,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -131,6 +131,7 @@ import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.file_size
 import com.metrolist.shared.generated.resources.itag
 import com.metrolist.shared.generated.resources.library_status
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.media_details
 import com.metrolist.shared.generated.resources.mime_type
 import com.metrolist.shared.generated.resources.more
@@ -383,9 +384,11 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistPlayPauseButton(
     isPlaying: Boolean,
+    isLoading: Boolean,
     onClick: () -> Unit,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
@@ -418,6 +421,7 @@ fun MetrolistPlayPauseButton(
         shape = RoundedCornerShape(shapeRadius),
         color = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
         onClick = onClick,
+        enabled = !isLoading,
         interactionSource = interactionSource,
     ) {
         Row(
@@ -426,24 +430,40 @@ fun MetrolistPlayPauseButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(
-                targetState = isPlaying,
+                targetState = if (isLoading) null else isPlaying,
                 transitionSpec = {
                     (scaleIn(animationSpec = tween(250, easing = EaseOutBack)) + fadeIn()).togetherWith(
                         scaleOut(animationSpec = tween(250, easing = EaseInBack)) + fadeOut(),
                     )
                 },
             ) { playing ->
-                Icon(
-                    imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (isWide) 24.dp else 32.dp),
-                    tint = colorScheme.onPrimaryContainer,
-                )
+                if (playing == null) {
+                    LoadingIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(if (isWide) 24.dp else 32.dp),
+                        tint = colorScheme.onPrimaryContainer,
+                    )
+                }
             }
             if (isWide) {
                 Spacer(Modifier.width(8.dp))
                 AnimatedContent(
-                    targetState = if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
+                    targetState =
+                        stringResource(
+                            if (isLoading) {
+                                Res.string.loading
+                            } else if (isPlaying) {
+                                Res.string.pause
+                            } else {
+                                Res.string.play
+                            },
+                        ),
                     transitionSpec = {
                         (slideInVertically { it / 2 } + fadeIn()).togetherWith(
                             slideOutVertically { -it / 2 } + fadeOut(),
@@ -863,10 +883,9 @@ fun StandardBottomPlayer(
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     if (PlayerState.isPlaybackLoading) {
-                                        CircularProgressIndicator(
+                                        LoadingIndicator(
                                             modifier = Modifier.size(20.dp),
                                             color = colorScheme.onPrimaryContainer,
-                                            trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
                                         )
                                     } else {
                                         Icon(
@@ -1140,6 +1159,7 @@ fun StandardBottomPlayer(
                                                     next = stringResource(Res.string.next),
                                                 ),
                                             isPlaying = PlayerState.isPlaying,
+                                            isLoading = PlayerState.isPlaybackLoading,
                                             onSkipPrevious = { PlayerState.skipPrevious() },
                                             onTogglePlay = { PlayerState.togglePlay() },
                                             onSkipNext = { PlayerState.skipNext() },

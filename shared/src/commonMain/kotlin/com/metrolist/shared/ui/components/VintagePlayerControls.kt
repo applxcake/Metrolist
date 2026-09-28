@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,8 +34,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 data class VintagePlayerControlsText(
     val previous: String,
@@ -47,10 +54,12 @@ data class VintagePlayerControlsText(
  * Features a centered row of 3 icon buttons: Previous, Play/Pause (large), Next.
  * Shuffle and repeat live in the connected bottom button group to match the modern player.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VintagePlayerControls(
     text: VintagePlayerControlsText,
     isPlaying: Boolean,
+    isLoading: Boolean,
     onSkipPrevious: (() -> Unit)?,
     onTogglePlay: () -> Unit,
     onSkipNext: (() -> Unit)?,
@@ -128,15 +137,23 @@ fun VintagePlayerControls(
                     Modifier
                         .size(80.dp)
                         .scale(scale.value),
-                enabled = enabled,
+                enabled = enabled && !isLoading,
                 interactionSource = interactionSource,
             ) {
-                Icon(
-                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) text.pause else text.play,
-                    modifier = Modifier.size(64.dp),
-                    tint = sideButtonColor,
-                )
+                if (isLoading) {
+                    val loadingText = stringResource(Res.string.loading)
+                    LoadingIndicator(
+                        modifier = Modifier.size(40.dp).semantics { contentDescription = loadingText },
+                        color = sideButtonColor,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) text.pause else text.play,
+                        modifier = Modifier.size(64.dp),
+                        tint = sideButtonColor,
+                    )
+                }
             }
 
             // Next button

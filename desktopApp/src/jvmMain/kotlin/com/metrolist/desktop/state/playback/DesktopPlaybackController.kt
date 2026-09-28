@@ -43,6 +43,8 @@ class DesktopPlaybackController(
                 isVideoAvailable = videoState.second,
                 isVideoResolving = videoState.third,
             )
+        }.combine(snapshotFlow { PlayerState.isPlaybackLoading }) { state, isLoading ->
+            state.copy(isLoading = isLoading)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     override fun play(

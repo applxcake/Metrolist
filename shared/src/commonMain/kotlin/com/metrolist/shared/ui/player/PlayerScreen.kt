@@ -1155,6 +1155,7 @@ fun PlayerScreen(
                                                     next = stringResource(Res.string.next),
                                                 ),
                                             isPlaying = state.isPlaying,
+                                            isLoading = state.isLoading,
                                             onSkipPrevious =
                                                 playbackController::skipToPrevious.takeIf {
                                                     playbackController.canSkipPrevious
@@ -1166,6 +1167,7 @@ fun PlayerScreen(
                                     } else {
                                         PlayerPrimaryControls(
                                             isPlaying = state.isPlaying,
+                                            isLoading = state.isLoading,
                                             playText = stringResource(Res.string.play),
                                             pauseText = stringResource(Res.string.pause),
                                             previousText = stringResource(Res.string.previous),

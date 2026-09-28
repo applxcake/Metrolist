@@ -1808,6 +1808,7 @@ fun PlayerScreen(
                                             VintagePlayerControls(
                                                 text = vintagePlayerControlsText(),
                                                 isPlaying = isPlaying,
+                                                isLoading = isPlaybackLoading,
                                                 onSkipPrevious = {
                                                     Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1829,6 +1830,7 @@ fun PlayerScreen(
                                         } else {
                                             PlayerPrimaryControls(
                                                 isPlaying = isPlaying,
+                                                isLoading = isPlaybackLoading,
                                                 playText = stringResource(R.string.play),
                                                 pauseText = stringResource(R.string.pause),
                                                 onSkipPrevious = {

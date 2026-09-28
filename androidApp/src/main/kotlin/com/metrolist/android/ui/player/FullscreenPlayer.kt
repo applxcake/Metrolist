@@ -307,8 +307,9 @@ private fun FullscreenControlsOverlay(
     val playPauseFocusRequester = remember { FocusRequester() }
     var remoteInteractionVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(isPlaying, visible, remoteInteractionVersion) {
-        if (isPlaying && visible) {
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
+    LaunchedEffect(isPlaying, isPlaybackLoading, visible, remoteInteractionVersion) {
+        if (isPlaying && !isPlaybackLoading && visible) {
             delay(5000.milliseconds)
             onVisibilityChange(false)
         }
@@ -426,6 +427,7 @@ private fun FullscreenControlsOverlay(
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
+                        isLoading = isPlaybackLoading,
                         playText = stringResource(R.string.play),
                         pauseText = stringResource(R.string.pause),
                         onSkipPrevious = onSkipPrevious,

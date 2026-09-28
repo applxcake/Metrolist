@@ -34,10 +34,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,6 +83,7 @@ import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.close_miniplayer
 import com.metrolist.shared.generated.resources.enter_focus_mode
 import com.metrolist.shared.generated.resources.exit_focus_mode
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.miniplayer
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.no_track_playing
@@ -383,6 +386,7 @@ private fun StandardMiniplayer(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FocusModeMiniplayer(
     colorScheme: ColorScheme,
@@ -558,25 +562,38 @@ private fun FocusModeMiniplayer(
 
                                 Surface(
                                     onClick = { PlayerState.togglePlay() },
+                                    enabled = !PlayerState.isPlaybackLoading,
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = 0.2f),
                                     modifier = Modifier.size(56.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        val playPauseIcon =
-                                            if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow
-                                        val playPauseDesc =
-                                            if (PlayerState.isPlaying) {
-                                                stringResource(Res.string.pause)
-                                            } else {
-                                                stringResource(Res.string.play)
-                                            }
-                                        Icon(
-                                            imageVector = playPauseIcon,
-                                            contentDescription = playPauseDesc,
-                                            modifier = Modifier.size(32.dp),
-                                            tint = Color.White,
-                                        )
+                                        if (PlayerState.isPlaybackLoading) {
+                                            val loadingText = stringResource(Res.string.loading)
+                                            LoadingIndicator(
+                                                modifier = Modifier.size(28.dp).semantics { contentDescription = loadingText },
+                                                color = Color.White,
+                                            )
+                                        } else {
+                                            val playPauseIcon =
+                                                if (PlayerState.isPlaying) {
+                                                    MetrolistIcons.Rounded.Pause
+                                                } else {
+                                                    MetrolistIcons.Rounded.PlayArrow
+                                                }
+                                            val playPauseDesc =
+                                                if (PlayerState.isPlaying) {
+                                                    stringResource(Res.string.pause)
+                                                } else {
+                                                    stringResource(Res.string.play)
+                                                }
+                                            Icon(
+                                                imageVector = playPauseIcon,
+                                                contentDescription = playPauseDesc,
+                                                modifier = Modifier.size(32.dp),
+                                                tint = Color.White,
+                                            )
+                                        }
                                     }
                                 }
 
@@ -709,9 +726,11 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
 
         val playDesc = stringResource(Res.string.play)
         val pauseDesc = stringResource(Res.string.pause)
+        val loadingDesc = stringResource(Res.string.loading)
 
         MetrolistPlayPauseButton(
             isPlaying = PlayerState.isPlaying,
+            isLoading = PlayerState.isPlaybackLoading,
             onClick = { PlayerState.togglePlay() },
             colorScheme = colorScheme,
             isWide = false,
@@ -720,7 +739,16 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                 Modifier
                     .fillMaxHeight()
                     .weight(playPauseWeight)
-                    .semantics { contentDescription = if (PlayerState.isPlaying) pauseDesc else playDesc },
+                    .semantics {
+                        contentDescription =
+                            if (PlayerState.isPlaybackLoading) {
+                                loadingDesc
+                            } else if (PlayerState.isPlaying) {
+                                pauseDesc
+                            } else {
+                                playDesc
+                            }
+                    },
         )
 
         Spacer(Modifier.width(8.dp))

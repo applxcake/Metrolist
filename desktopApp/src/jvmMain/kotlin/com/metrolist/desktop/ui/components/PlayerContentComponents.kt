@@ -258,6 +258,7 @@ fun PlayerCoreContent(
                                     next = stringResource(Res.string.next),
                                 ),
                             isPlaying = isPlaying,
+                            isLoading = PlayerState.isPlaybackLoading,
                             onSkipPrevious = { PlayerState.skipPrevious() },
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },

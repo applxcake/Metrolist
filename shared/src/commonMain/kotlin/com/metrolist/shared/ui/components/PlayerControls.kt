@@ -20,10 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -54,6 +55,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.link_copied_to_clipboard
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
@@ -78,7 +80,7 @@ data class PlayerControlAction(
 @Composable
 fun PlayerPrimaryControls(
     isPlaying: Boolean,
-    isLoading: Boolean = false,
+    isLoading: Boolean,
     playText: String,
     pauseText: String,
     onSkipPrevious: (() -> Unit)?,
@@ -171,6 +173,7 @@ fun PlayerPrimaryControls(
             if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
         }
     val iconSize = if (isCompact) 20.dp else 24.dp
+    val loadingText = stringResource(Res.string.loading)
 
     Row(
         modifier = modifier.wrapContentWidth(Alignment.CenterHorizontally),
@@ -223,11 +226,23 @@ fun PlayerPrimaryControls(
                     ),
         ) {
             if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
-                    color = centerButtonContentColor,
-                    trackColor = centerButtonContentColor.copy(alpha = 0.24f),
+                LoadingIndicator(
+                    modifier =
+                        Modifier.size(if (isCompact) 20.dp else 28.dp).semantics {
+                            if (!showLabels) contentDescription = loadingText
+                        },
+                    color = LocalContentColor.current,
                 )
+                if (showLabels) {
+                    Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
+                    Text(
+                        loadingText,
+                        style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             } else {
                 Row(
                     horizontalArrangement = Arrangement.Center,

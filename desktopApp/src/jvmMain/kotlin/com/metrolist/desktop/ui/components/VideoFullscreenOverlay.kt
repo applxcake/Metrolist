@@ -721,6 +721,7 @@ private fun FullscreenVideoControls(
                                             next = stringResource(Res.string.next),
                                         ),
                                     isPlaying = PlayerState.isPlaying,
+                                    isLoading = PlayerState.isPlaybackLoading,
                                     onSkipPrevious = {
                                         onUserInteract()
                                         PlayerState.skipPrevious()
@@ -738,6 +739,7 @@ private fun FullscreenVideoControls(
                             } else {
                                 PlayerPrimaryControls(
                                     isPlaying = PlayerState.isPlaying,
+                                    isLoading = PlayerState.isPlaybackLoading,
                                     playText = stringResource(Res.string.play),
                                     pauseText = stringResource(Res.string.pause),
                                     onSkipPrevious = {

@@ -41,8 +41,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,6 +84,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -765,6 +768,7 @@ private fun MiniPlayerLikeButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VintageMiniPlayerContent(
     currentSong: SongItem,
@@ -814,9 +818,6 @@ private fun VintageMiniPlayerContent(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (isPlaybackLoading) {
-                ContainedLoadingIndicator(Modifier.size(32.dp))
-            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -849,26 +850,34 @@ private fun VintageMiniPlayerContent(
             enabled = !isPlaybackLoading,
             modifier = Modifier.testTag("mini_player_play"),
         ) {
-            Icon(
-                imageVector =
-                    when {
-                        isListenTogetherGuest && isMuted -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                        isListenTogetherGuest -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                        isPlaying -> MetrolistIcons.Rounded.Pause
-                        else -> MetrolistIcons.Rounded.PlayArrow
-                    },
-                contentDescription =
-                    stringResource(
+            if (isPlaybackLoading) {
+                val loadingText = stringResource(R.string.loading)
+                LoadingIndicator(
+                    modifier = Modifier.size(32.dp).semantics { contentDescription = loadingText },
+                    color = contentColor,
+                )
+            } else {
+                Icon(
+                    imageVector =
                         when {
-                            isListenTogetherGuest && isMuted -> R.string.unmute
-                            isListenTogetherGuest -> R.string.mute
-                            isPlaying -> R.string.pause
-                            else -> R.string.play
+                            isListenTogetherGuest && isMuted -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                            isListenTogetherGuest -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                            isPlaying -> MetrolistIcons.Rounded.Pause
+                            else -> MetrolistIcons.Rounded.PlayArrow
                         },
-                    ),
-                modifier = Modifier.size(28.dp),
-                tint = contentColor,
-            )
+                    contentDescription =
+                        stringResource(
+                            when {
+                                isListenTogetherGuest && isMuted -> R.string.unmute
+                                isListenTogetherGuest -> R.string.mute
+                                isPlaying -> R.string.pause
+                                else -> R.string.play
+                            },
+                        ),
+                    modifier = Modifier.size(28.dp),
+                    tint = contentColor,
+                )
+            }
         }
 
         IconButton(

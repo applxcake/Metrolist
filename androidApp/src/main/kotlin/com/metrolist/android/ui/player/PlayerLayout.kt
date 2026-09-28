@@ -171,6 +171,7 @@ internal fun TabletPlayerContent(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val playerConnection = LocalPlayerConnection.current
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
 
     BoxWithConstraints(
@@ -402,6 +403,7 @@ internal fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
+                                            isLoading = isPlaybackLoading,
                                             onSkipPrevious = {
                                                 Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -423,6 +425,7 @@ internal fun TabletPlayerContent(
                                     } else {
                                         PlayerPrimaryControls(
                                             isPlaying = isPlaying,
+                                            isLoading = isPlaybackLoading,
                                             playText = stringResource(R.string.play),
                                             pauseText = stringResource(R.string.pause),
                                             onSkipPrevious = {
@@ -692,6 +695,7 @@ internal fun LandscapePlayerContent(
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerConnection.current
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
 
     BoxWithConstraints(
@@ -941,6 +945,7 @@ internal fun LandscapePlayerContent(
                                 VintagePlayerControls(
                                     text = vintagePlayerControlsText(),
                                     isPlaying = isPlaying,
+                                    isLoading = isPlaybackLoading,
                                     onSkipPrevious = {
                                         Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -962,6 +967,7 @@ internal fun LandscapePlayerContent(
                             } else {
                                 PlayerPrimaryControls(
                                     isPlaying = isPlaying,
+                                    isLoading = isPlaybackLoading,
                                     playText = stringResource(R.string.play),
                                     pauseText = stringResource(R.string.pause),
                                     onSkipPrevious = {
