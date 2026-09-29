@@ -21,7 +21,7 @@ private inline fun <T> sqliteCall(block: () -> T): T =
         throwSQLiteException(error.errorCode, error.message)
     }
 
-internal class JdbcSQLiteDriver : SQLiteDriver {
+class JdbcSQLiteDriver : SQLiteDriver {
     override val hasConnectionPool: Boolean = false
 
     override fun open(fileName: String): SQLiteConnection =

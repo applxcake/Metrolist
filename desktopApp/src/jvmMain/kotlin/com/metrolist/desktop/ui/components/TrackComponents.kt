@@ -96,6 +96,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
 /** Square list/card thumbnail size, or 16:9 for video songs. */
@@ -154,7 +155,7 @@ fun SongMetadataRow(
                     append(effectiveSong.artists.joinToString { it.name })
                     effectiveSong.duration?.let {
                         if (isNotEmpty()) append(" · ")
-                        append(formatListDuration(it))
+                        append(formatDuration(it * 1000))
                     }
                 },
             style = MaterialTheme.typography.bodySmall,
@@ -514,10 +515,4 @@ fun YTListItem(
             else -> {}
         }
     }
-}
-
-private fun formatListDuration(seconds: Long): String {
-    val mins = seconds / 60
-    val secs = seconds % 60
-    return "%d:%02d".format(mins, secs)
 }

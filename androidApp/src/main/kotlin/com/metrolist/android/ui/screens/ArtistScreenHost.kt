@@ -68,7 +68,7 @@ fun ArtistScreenHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.shared.uiState.collectAsState()
     val info = uiState.artistInfo
     val sections = uiState.sections
     val sectionBrowseIds = uiState.sectionBrowseIds
@@ -106,10 +106,10 @@ fun ArtistScreenHost(
         Settings.shared.lastResolvedContentCountry,
         Settings.shared.lastResolvedContentLanguage,
     ) {
-        viewModel.refreshAppleMusicArtwork()
+        viewModel.shared.refreshAppleMusicArtwork()
     }
 
-    fun refresh() = viewModel.refresh {}
+    fun refresh() = viewModel.shared.refresh {}
 
     fun withAlbumSongs(
         album: AlbumItem,
@@ -127,7 +127,7 @@ fun ArtistScreenHost(
     BackHandler(onBack = onBackClick)
 
     ArtistScreen(
-        onItemsVisible = viewModel::loadItemMetadata,
+        onItemsVisible = viewModel.shared::loadItemMetadata,
         artist = displayArtist,
         currentSongId = currentSong?.id,
         isPlaying = isPlaying,
@@ -136,10 +136,10 @@ fun ArtistScreenHost(
         loadableSections = uiState.loadableSections,
         sectionContinuation = { title ->
             LaunchedEffect(title, uiState.sectionContinuations[title]) {
-                if (title !in uiState.failedSections) viewModel.loadSection(title)
+                if (title !in uiState.failedSections) viewModel.shared.loadSection(title)
             }
             if (title in uiState.failedSections) {
-                TextButton(onClick = { viewModel.loadSection(title) }) { Text(stringResource(R.string.retry)) }
+                TextButton(onClick = { viewModel.shared.loadSection(title) }) { Text(stringResource(R.string.retry)) }
             } else {
                 ContainedLoadingIndicator()
             }
@@ -199,7 +199,7 @@ fun ArtistScreenHost(
         onSubscribeClick = {
             displayArtist?.let { artist ->
                 isSubscribed = !isSubscribed
-                viewModel.subscribe(artist.id, isSubscribed)
+                viewModel.shared.subscribe(artist.id, isSubscribed)
             }
         },
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },

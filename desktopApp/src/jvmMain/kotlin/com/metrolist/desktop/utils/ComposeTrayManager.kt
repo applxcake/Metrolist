@@ -7,10 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import com.kdroid.composetray.tray.api.Tray
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -29,6 +28,9 @@ import com.metrolist.shared.generated.resources.tray_tooltip_paused
 import com.metrolist.shared.generated.resources.tray_tooltip_playing
 import com.metrolist.shared.generated.resources.tray_unknown
 import com.metrolist.shared.generated.resources.tray_unknown_title
+import com.metrolist.shared.utils.OsUtil
+import dev.nucleusframework.composenativetray.lib.mac.MacOSMenuBarThemeDetector
+import dev.nucleusframework.composenativetray.tray.api.Tray
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -123,50 +125,32 @@ object ComposeTrayManager {
     @Composable
     private fun rememberMacOsMenuBarIsDark(): Boolean {
         var isDark by remember {
-            mutableStateOf(
-                runCatching<Boolean> {
-                    com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
-                        .isDark()
-                }.getOrDefault(true),
-            )
+            mutableStateOf(runCatching { MacOSMenuBarThemeDetector.isDark() }.getOrDefault(true))
         }
         DisposableEffect(Unit) {
             val listener =
                 java.util.function.Consumer<Boolean> { dark ->
                     isDark = dark
                 }
-            runCatching {
-                com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
-                    .registerListener(listener)
-            }
+            runCatching { MacOSMenuBarThemeDetector.registerListener(listener) }
             onDispose {
-                runCatching {
-                    com.kdroid.composetray.lib.mac.MacOSMenuBarThemeDetector
-                        .removeListener(listener)
-                }
+                runCatching { MacOSMenuBarThemeDetector.removeListener(listener) }
             }
         }
         return isDark
     }
 
     @Composable
-    fun ApplicationScope.TrayIcon() {
+    fun TrayIcon() {
         if (!trayEnabled.value) return
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
         val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
-        // File icons bypass ComposeNativeTray's renderer, which is incompatible with the current Skia ABI.
-        val isMac = remember { System.getProperty("os.name").contains("Mac", ignoreCase = true) }
-        val isMacDarkMenu = if (isMac) rememberMacOsMenuBarIsDark() else true
+        val isMacDarkMenu = if (OsUtil.isMac) rememberMacOsMenuBarIsDark() else true
 
-        val iconPath =
-            remember(isMac, isMacDarkMenu) {
-                val resourceName = if (isMac && !isMacDarkMenu) "/logo_dark.png" else "/logo.png"
-                requireNotNull(ComposeTrayManager::class.java.getResource(resourceName)).toExternalForm()
-            }
-        val windowsIconPath =
-            remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.ico")).toExternalForm() }
+        @Suppress("DEPRECATION")
+        val icon = painterResource(if (isMacDarkMenu) "logo.png" else "logo_dark.png")
 
         val strUnknownTitle = stringResource(Res.string.tray_unknown_title)
         val strUnknown = stringResource(Res.string.tray_unknown)
@@ -193,10 +177,8 @@ object ComposeTrayManager {
                 }
             } ?: "Metrolist"
 
-        @Suppress("DEPRECATION")
         Tray(
-            iconPath = iconPath,
-            windowsIconPath = windowsIconPath,
+            icon = icon,
             tooltip = tooltip,
             menuContent = {
                 // Current track info (if playing)

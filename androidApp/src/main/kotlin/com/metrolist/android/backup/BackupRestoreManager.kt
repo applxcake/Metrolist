@@ -11,9 +11,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.Process
-import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
@@ -22,9 +22,7 @@ import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
-import com.metrolist.shared.backup.LEGACY_SPEED_DIAL_MAX_ROWS
-import com.metrolist.shared.backup.legacySpeedDialIndexExpression
-import com.metrolist.shared.backup.legacyTableSourceExpression
+import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
@@ -416,151 +414,11 @@ class BackupRestoreManager(
         val legacyVersion = readDatabaseVersion(legacy)
         val converted = File(context.cacheDir, "converted-$BACKUP_DATABASE_ENTRY")
         createDatabaseSnapshot(current, converted)
-        val db = SQLiteDatabase.openDatabase(converted.path, null, SQLiteDatabase.OPEN_READWRITE)
-        db.use { db ->
-            db.execSQL("PRAGMA foreign_keys = OFF")
-            db.execSQL("ATTACH DATABASE '${legacy.absolutePath.sqliteLiteral()}' AS legacy")
-            db.transaction {
-                try {
-                    val tables =
-                        rawQuery(
-                            "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')",
-                            null,
-                        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
-                    tables.forEach { table ->
-                        execSQL("DELETE FROM main.${table.sqlIdentifier()}")
-                        if (legacyVersion == 1 && table in VERSION_ONE_EXPLICIT_TABLES) return@forEach
-                        val sourceTable =
-                            when {
-                                legacyTableExists(this, table) -> table
-
-                                table == "speed_dial" &&
-                                    legacyTableExists(
-                                        this,
-                                        "speed_dial_item",
-                                    )
-                                -> "speed_dial_item"
-
-                                else -> null
-                            } ?: return@forEach
-                        val currentColumns = tableColumns(this, "main", table)
-                        val legacyColumns = tableColumns(this, "legacy", sourceTable)
-                        val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
-                        val needsSpeedDialIndex = table == "speed_dial" && "index" !in legacyColumns
-                        if (needsSpeedDialIndex) {
-                            val rowCount =
-                                rawQuery("SELECT COUNT(*) FROM legacy.${sourceTable.sqlIdentifier()}", null).use {
-                                    check(it.moveToFirst())
-                                    it.getLong(0)
-                                }
-                            check(rowCount <= LEGACY_SPEED_DIAL_MAX_ROWS) { "Legacy speed dial contains too many rows" }
-                        }
-                        val needsCachedAudioKind =
-                            table == "cached_audio" && "kind" !in legacyColumns
-                        if (needsSpeedDialIndex) sharedColumns.remove("index")
-                        val suppliedColumns =
-                            buildSet {
-                                if (needsSpeedDialIndex) add("index")
-                                if (needsCachedAudioKind) add("kind")
-                            }
-                        val missingRequired =
-                            requiredColumns(this, table) - legacyColumns - suppliedColumns
-                        check(missingRequired.isEmpty()) {
-                            "Legacy $table data is missing required columns: ${missingRequired.joinToString()}"
-                        }
-                        if (sharedColumns.isNotEmpty() || suppliedColumns.isNotEmpty()) {
-                            val columns = sharedColumns.joinToString(",") { it.sqlIdentifier() }
-                            val targetColumns =
-                                buildList {
-                                    if (columns.isNotEmpty()) add(columns)
-                                    if (needsSpeedDialIndex) add("\"index\"")
-                                    if (needsCachedAudioKind) add("\"kind\"")
-                                }.joinToString(",")
-                            val sourceColumns =
-                                buildList {
-                                    if (columns.isNotEmpty()) add(columns)
-                                    if (needsSpeedDialIndex) add(legacySpeedDialIndexExpression(sourceTable))
-                                    if (needsCachedAudioKind) add("'CACHE'")
-                                }.joinToString(",")
-                            val sourceTableSql = legacyTableSourceExpression(sourceTable, needsSpeedDialIndex)
-                            execSQL(
-                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) " +
-                                    "SELECT $sourceColumns FROM $sourceTableSql",
-                            )
-                        }
-                    }
-                    if (legacyVersion == 1) importVersionOne(this)
-                    if (legacyVersion < 51) {
-                        execSQL("UPDATE event SET playTimeKnown = 0 WHERE source = 'YOUTUBE'")
-                        execSQL("INSERT INTO history_import_policy (id, enabled) VALUES (1, 0)")
-                    }
-                    check(rawQuery("PRAGMA foreign_key_check", null).use { !it.moveToFirst() }) {
-                        "Legacy database contains invalid relationships"
-                    }
-                } finally {
-                }
-            }
-            db.execSQL("DETACH DATABASE legacy")
-        }
+        AndroidSQLiteDriver().open(converted.path).use { copyLegacyBackupTables(it, legacy.absolutePath, legacyVersion) }
         check(readDatabaseVersion(converted) == DATABASE_VERSION) { "Legacy database conversion failed" }
         converted.copyTo(legacy, overwrite = true)
         converted.delete()
     }
-
-    private fun importVersionOne(db: SQLiteDatabase) {
-        db.execSQL(
-            """
-            INSERT INTO main.song (id,title,duration,liked,totalPlayTime,inLibrary,isDownloaded)
-            SELECT id,title,duration,liked,0,create_date,CASE WHEN download_state != 0 THEN 1 ELSE 0 END FROM legacy.song
-            """.trimIndent(),
-        )
-        db.execSQL("INSERT INTO main.artist (id,name,lastUpdateTime) SELECT CAST(id AS TEXT),name,0 FROM legacy.artist")
-        db.execSQL("INSERT INTO main.playlist (id,name) SELECT CAST(playlistId AS TEXT),name FROM legacy.playlist")
-        db.execSQL(
-            "INSERT INTO main.song_artist_map (songId,artistId,position) SELECT id,CAST(artistId AS TEXT),0 FROM legacy.song WHERE artistId IS NOT NULL",
-        )
-        db.execSQL(
-            """
-            INSERT INTO main.playlist_song_map (id,playlistId,songId,position)
-            SELECT id,CAST(playlistId AS TEXT),songId,idInPlaylist FROM legacy.playlist_song
-            """.trimIndent(),
-        )
-    }
-
-    private fun legacyTableExists(
-        db: SQLiteDatabase,
-        table: String,
-    ): Boolean = db.rawQuery("SELECT 1 FROM legacy.sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
-
-    private fun tableColumns(
-        db: SQLiteDatabase,
-        schema: String,
-        table: String,
-    ): LinkedHashSet<String> =
-        db.rawQuery("PRAGMA $schema.table_info(${table.sqlIdentifier()})", null).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(
-                        cursor.getString(cursor.getColumnIndexOrThrow("name")),
-                    )
-                }
-            }.toCollection(linkedSetOf())
-        }
-
-    private fun requiredColumns(
-        db: SQLiteDatabase,
-        table: String,
-    ): Set<String> =
-        db.rawQuery("PRAGMA main.table_info(${table.sqlIdentifier()})", null).use { cursor ->
-            val name = cursor.getColumnIndexOrThrow("name")
-            val notNull = cursor.getColumnIndexOrThrow("notnull")
-            val defaultValue = cursor.getColumnIndexOrThrow("dflt_value")
-            buildSet {
-                while (cursor.moveToNext()) {
-                    if (cursor.getInt(notNull) != 0 && cursor.isNull(defaultValue)) add(cursor.getString(name))
-                }
-            }
-        }
 
     internal fun verifyRestoredDatabaseOpens(): List<SongItem> {
         val restored = getDatabaseBuilder(context).build()
@@ -577,8 +435,6 @@ class BackupRestoreManager(
             restored.close()
         }
     }
-
-    private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 
     private fun promoteDatabase(
         stagedDb: File,
@@ -723,8 +579,6 @@ class BackupRestoreManager(
     }
 
     companion object {
-        private val VERSION_ONE_EXPLICIT_TABLES =
-            setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

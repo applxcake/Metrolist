@@ -29,7 +29,7 @@ class MusicVideoPlaybackPolicyTest {
                 isVideoSong = true,
                 isVideoModeActive = false,
             )
-        val manualVideo = manualVideoModeTarget(isVideoModeActive = automaticVideo)
+        val manualVideo = !automaticVideo
 
         assertFalse(automaticVideo)
         assertTrue(manualVideo)

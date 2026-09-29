@@ -352,6 +352,7 @@ class PortableSettingsTest {
                     listOf(
                         PortableSetting("autoPlayMusicVideos", SettingType.BOOLEAN, "true"),
                         PortableSetting("contentCountry", SettingType.STRING, "DE"),
+                        PortableSetting("discordRpcAppId", SettingType.STRING, "123"),
                         PortableSetting("enableMusicVideos", SettingType.BOOLEAN, "false"),
                         PortableSetting("innerTubeCookie", SettingType.STRING, "old-cookie"),
                         PortableSetting("resumeOnBluetoothConnect", SettingType.BOOLEAN, "true"),
@@ -364,7 +365,7 @@ class PortableSettingsTest {
         assertEquals("DE", portable.contentCountry)
         assertEquals("", portable.innerTubeCookie)
         assertTrue(
-            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect", "discordRpcAppId")
                 .none(portableBacking::hasKey),
         )
 
@@ -374,7 +375,7 @@ class PortableSettingsTest {
         assertEquals("DE", full.contentCountry)
         assertEquals("old-cookie", full.innerTubeCookie)
         assertTrue(
-            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect", "discordRpcAppId")
                 .none(fullBacking::hasKey),
         )
     }

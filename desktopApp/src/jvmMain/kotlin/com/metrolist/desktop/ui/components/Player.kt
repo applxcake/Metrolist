@@ -175,6 +175,7 @@ import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatFileSize
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -315,12 +316,6 @@ internal fun QueueListItem(
         removeLabel = stringResource(Res.string.remove_from_queue),
         onDismiss = contextMenu::dismiss,
     )
-}
-
-internal fun formatQueueTime(durationSec: Long): String {
-    val minutes = durationSec / 60
-    val seconds = durationSec % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 private fun openCurrentTrackCollection() {
@@ -574,18 +569,6 @@ fun PlayerSlider(
     }
 }
 
-private fun formatTime(ms: Long): String {
-    val seconds = (ms / 1000) % 60
-    val minutes = (ms / (1000 * 60)) % 60
-    val hours = (ms / (1000 * 60 * 60))
-
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%d:%02d".format(minutes, seconds)
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StandardPlayerProgress(colorScheme: ColorScheme) {
@@ -642,7 +625,7 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = formatTime(displayPosition),
+            text = formatDuration(displayPosition),
             style = MaterialTheme.typography.labelMedium,
             color = colorScheme.onSurfaceVariant,
             modifier = Modifier.widthIn(min = 52.dp),
@@ -680,7 +663,7 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
             enabled = !isListenTogetherGuest,
         )
         Text(
-            text = formatTime(playerDuration),
+            text = formatDuration(playerDuration),
             style = MaterialTheme.typography.labelMedium,
             color = colorScheme.onSurfaceVariant,
             modifier = Modifier.widthIn(min = 52.dp),

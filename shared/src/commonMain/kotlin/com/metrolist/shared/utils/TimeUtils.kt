@@ -24,3 +24,5 @@ fun formatDuration(
         else -> "0:${seconds.toString().padStart(2, '0')}"
     }
 }
+
+fun formatQueueDuration(durationMs: Long?): String = durationMs?.takeIf { it > 0L }?.let(::formatDuration) ?: "--:--"

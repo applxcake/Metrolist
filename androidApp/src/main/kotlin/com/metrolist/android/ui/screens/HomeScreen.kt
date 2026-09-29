@@ -142,7 +142,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.shared.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
@@ -201,7 +201,7 @@ fun HomeScreen(
         }.collect { lastVisibleIndex ->
             val len = listState.layoutInfo.totalItemsCount
             if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
-                viewModel.loadMoreSections()
+                viewModel.shared.loadMoreSections()
             }
         }
     }
@@ -280,7 +280,7 @@ fun HomeScreen(
                         Button(
                             onClick = {
                                 isRefreshing = true
-                                viewModel.refresh { isRefreshing = false }
+                                viewModel.shared.refresh { isRefreshing = false }
                             },
                             enabled = !showTopRefreshIndicator,
                             modifier =
@@ -316,7 +316,7 @@ fun HomeScreen(
                             ChipShelf(
                                 options = uiState.chips,
                                 selectedOption = selectedChip,
-                                onSelectionChange = viewModel::toggleChip,
+                                onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },
                             )
                         }
@@ -335,7 +335,7 @@ fun HomeScreen(
                 isRefreshing = showTopRefreshIndicator,
                 onRefresh = {
                     isRefreshing = true
-                    viewModel.refresh { isRefreshing = false }
+                    viewModel.shared.refresh { isRefreshing = false }
                 },
                 state = pullToRefreshState,
                 indicator = {
@@ -480,7 +480,7 @@ fun HomeScreen(
                             if (refreshed != null) {
                                 imageLoader.evictArtworkCache(song.thumbnail)
                                 imageLoader.evictArtworkCache(refreshed.thumbnail)
-                                viewModel.updateSongMetadata(refreshed)
+                                viewModel.shared.updateSongMetadata(refreshed)
                             }
                             Toast
                                 .makeText(
@@ -652,7 +652,7 @@ fun HomeScreen(
         HomeSpeedDialSurpriseMenu(
             isPinned = uiState.speedDialSurprisePinned,
             onDismiss = { showSpeedDialSurpriseMenu = false },
-            onSetPinned = viewModel::setSpeedDialSurprisePinned,
+            onSetPinned = viewModel.shared::setSpeedDialSurprisePinned,
         )
     }
 }

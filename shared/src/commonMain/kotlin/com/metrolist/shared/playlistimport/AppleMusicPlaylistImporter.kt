@@ -27,6 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import meow.nyx.spotlib.PlaylistMeta
 import org.jetbrains.compose.resources.getString
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -444,7 +445,13 @@ object AppleMusicPlaylistImporter {
             runCatching {
                 val parts = jwt.split('.')
                 if (parts.size >= 2) {
-                    val payload = json.decodeFromString<TokenPayload>(decodeBase64Url(parts[1]))
+                    val payload =
+                        json.decodeFromString<TokenPayload>(
+                            Base64.UrlSafe
+                                .withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+                                .decode(parts[1])
+                                .decodeToString(),
+                        )
                     exp = payload.exp ?: exp
                 }
             }
@@ -466,16 +473,5 @@ object AppleMusicPlaylistImporter {
         val url = Url(path)
         require(url.protocol.name == "https" && url.host == "api.music.apple.com")
         return path
-    }
-
-    private fun decodeBase64Url(input: String): String {
-        val padded = input.replace('-', '+').replace('_', '/').let { it + "=".repeat((4 - it.length % 4) % 4) }
-        return try {
-            kotlin.io.encoding.Base64
-                .decode(padded)
-                .decodeToString()
-        } catch (_: Exception) {
-            padded
-        }
     }
 }

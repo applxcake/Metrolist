@@ -231,6 +231,7 @@ fun ArtistScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ArtistScreenLayout(
     isLoading: Boolean,

@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material.Icon
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.FontLoadResult
 import androidx.compose.ui.text.style.TextAlign
@@ -732,46 +733,30 @@ fun CaptionButton(
                 ),
     ) {
         val fontFamily by rememberFontIconFamily()
+        val base = if (darkTheme) Color.White else Color.Black
+        val contentColor =
+            when {
+                !isActive -> base.copy(0.5f)
+                pressing -> base.copy(0.7f)
+                else -> base
+            }
         if (fontFamily != null) {
-            Text(
+            BasicText(
                 text = icon.glyph.toString(),
-                color =
-                    if (darkTheme) {
-                        if (isActive) {
-                            if (pressing) Color.White.copy(0.7f) else Color.White
-                        } else {
-                            Color.White.copy(0.5f)
-                        }
-                    } else {
-                        if (isActive) {
-                            if (pressing) Color.Black.copy(0.7f) else Color.Black
-                        } else {
-                            Color.Black.copy(0.5f)
-                        }
-                    },
-                fontFamily = fontFamily,
-                textAlign = TextAlign.Center,
-                fontSize = if (slightlyBigger) 12.sp else 10.sp,
+                style =
+                    TextStyle(
+                        color = contentColor,
+                        fontFamily = fontFamily,
+                        textAlign = TextAlign.Center,
+                        fontSize = if (slightlyBigger) 12.sp else 10.sp,
+                    ),
                 modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center),
             )
         } else {
             Icon(
                 imageVector = icon.imageVector,
                 contentDescription = null,
-                tint =
-                    if (darkTheme) {
-                        if (isActive) {
-                            if (pressing) Color.White.copy(0.7f) else Color.White
-                        } else {
-                            Color.White.copy(0.5f)
-                        }
-                    } else {
-                        if (isActive) {
-                            if (pressing) Color.Black.copy(0.7f) else Color.Black
-                        } else {
-                            Color.Black.copy(0.5f)
-                        }
-                    },
+                tint = contentColor,
                 modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center).size(13.dp),
             )
         }

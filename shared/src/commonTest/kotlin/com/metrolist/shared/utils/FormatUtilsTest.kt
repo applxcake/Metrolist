@@ -14,6 +14,17 @@ class FormatUtilsTest {
     }
 
     @Test
+    fun formatDurationAndQueueDurationUseMinutesUntilAnHourAndDashesWhenUnknown() {
+        assertEquals("1:02:03", formatDuration(3_723_000L))
+        assertEquals("1:05:00", formatDuration(3_900_000L))
+        assertEquals("3:30", formatDuration(210_000L))
+        assertEquals("0:00", formatDuration(-1L))
+        assertEquals("3:30", formatQueueDuration(210_000L))
+        assertEquals("--:--", formatQueueDuration(0L))
+        assertEquals("--:--", formatQueueDuration(null))
+    }
+
+    @Test
     fun formatPlaybackSpeedFormatsTwoDecimals() {
         val speedOne = formatPlaybackSpeed(1.0f)
         assertTrue(speedOne.length >= 4)

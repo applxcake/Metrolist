@@ -419,12 +419,12 @@ fun SettingsScreen(
                             systemCountry = systemLocale.country,
                             systemLanguage = systemLocale.language,
                         )
-                        homeViewModel.refresh {}
+                        homeViewModel.shared.refresh {}
                     }
                 },
                 fontPrimaryActions = fontPrimaryActions,
                 fontDownloadActions = fontDownloadActions,
-                onClearSearchHistory = searchViewModel::clearSearchHistory,
+                onClearSearchHistory = searchViewModel.shared::clearSearchHistory,
                 onOpenPage = { page ->
                     when (page) {
                         SettingsPageId.ANDROID_AUTO -> {

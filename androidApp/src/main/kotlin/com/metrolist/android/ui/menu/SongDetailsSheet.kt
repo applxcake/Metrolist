@@ -27,8 +27,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,13 +52,13 @@ import com.metrolist.android.data.SongListeningStats
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
-import com.metrolist.android.utils.makeTimeString
 import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatLoudness
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.koin.compose.koinInject
@@ -73,7 +74,7 @@ fun SongDetailsSheet(
     volume: Float? = null,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -126,7 +127,7 @@ fun SongDetailsSheet(
                 ?: song.artists.joinToString(", ") { it.name }.ifBlank { stringResource(R.string.unknown) }
         val albumText = storedSong?.albumName ?: localSong?.album?.title ?: song.album?.name
         val duration = storedSong?.duration?.takeIf { it >= 0 }?.toLong() ?: song.duration
-        val durationText = makeTimeString(duration).takeIf { it.isNotBlank() }
+        val durationText = duration?.takeIf { it > 0 }?.let { formatDuration(it * 1000) }
         val thumbnail = storedSong?.thumbnailUrl ?: song.thumbnail
         val isExplicit = storedSong?.explicit ?: song.isExplicit
         val fileSize = runtimeResource?.contentLengthBytes ?: storedFormat?.contentLength?.takeIf { it > 0L }

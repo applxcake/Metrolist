@@ -325,8 +325,6 @@ internal fun isQueuePlaybackModeCurrent(
             isPodcast = song.isPodcast,
         )
 
-internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
-
 internal fun shouldResolveMusicTrackCounterpart(
     sourceIsVideoSong: Boolean,
     wantVideo: Boolean,

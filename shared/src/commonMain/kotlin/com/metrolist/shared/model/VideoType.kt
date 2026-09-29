@@ -34,5 +34,3 @@ fun isVideoType(raw: String?): Boolean =
     }
 
 fun isOfficialVideoType(raw: String?): Boolean = parseMusicVideoType(raw) == MusicVideoType.OMV
-
-fun officialVideoThumbnailUrl(videoId: String): String = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"

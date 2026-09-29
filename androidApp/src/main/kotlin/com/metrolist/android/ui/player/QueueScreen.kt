@@ -95,8 +95,6 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.formatQueueDuration
-import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.db.MusicDatabase
@@ -110,6 +108,7 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.utils.formatQueueDuration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -1190,7 +1189,7 @@ fun QueueScreen(
                     artist = item.artists,
                     thumbnailUrl = item.thumbnail,
                     duration =
-                        formatQueueTime(
+                        formatQueueDuration(
                             item.duration
                                 ?: uiState.duration.takeIf { index == uiState.currentQueueIndex && it > 0L },
                         ),

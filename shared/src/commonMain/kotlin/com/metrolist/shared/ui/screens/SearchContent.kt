@@ -108,6 +108,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import com.metrolist.shared.viewmodels.SearchPresentation
@@ -1410,7 +1411,7 @@ private fun TopResultCard(
 
                                             val suffix =
                                                 listOfNotNull(
-                                                    mainItem.duration?.let(::formatDuration),
+                                                    mainItem.duration?.let { formatDuration(it * 1000) },
                                                     mainItem.playCountText,
                                                 ).joinToString(" • ")
                                             if (suffix.isNotEmpty()) {
@@ -1646,7 +1647,7 @@ private fun TopResultItem(
 
                     val metadata =
                         listOfNotNull(
-                            item.duration?.let(::formatDuration),
+                            item.duration?.let { formatDuration(it * 1000) },
                             item.playCountText,
                         ).joinToString(" • ")
 
@@ -1920,7 +1921,7 @@ private fun searchItemSubtitle(
         is SongItem -> {
             listOfNotNull(
                 item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
-                item.duration?.let(::formatDuration),
+                item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,
             ).joinToString(" · ")
         }
@@ -1948,7 +1949,7 @@ private fun searchItemSubtitle(
             listOfNotNull(
                 item.author?.name,
                 item.publishDateText,
-                item.duration?.let(::formatDuration),
+                item.duration?.let { formatDuration(it * 1000) },
             ).joinToString(" · ")
         }
 
@@ -1972,12 +1973,6 @@ private fun quickSearchItemSubtitle(
             else -> null
         }
     return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" · ")
-}
-
-private fun formatDuration(durationSec: Long): String {
-    val minutes = durationSec / 60
-    val seconds = durationSec % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 @Composable

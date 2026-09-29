@@ -61,6 +61,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -504,7 +505,7 @@ private fun PodcastLibraryEpisodeRow(
                         author.takeIf { it.isNotBlank() },
                         song.song.duration
                             .takeIf { it > 0 }
-                            ?.let(::formatPodcastDuration),
+                            ?.let { formatDuration(it * 1000L) },
                     ).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -545,19 +546,5 @@ private fun PodcastLibraryEpisodeRow(
 private fun EmptyPodcastLibrary(text: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private fun formatPodcastDuration(seconds: Int): String {
-    val totalMinutes = seconds / 60
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    val remainingSeconds = seconds % 60
-    return if (hours >
-        0
-    ) {
-        "$hours:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}"
-    } else {
-        "$minutes:${remainingSeconds.toString().padStart(2, '0')}"
     }
 }

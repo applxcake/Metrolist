@@ -156,4 +156,4 @@ fun legacyTableSourceExpression(
         if (needsSpeedDialIndex) append(" AS legacy_speed_dial")
     }
 
-private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
+internal fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""

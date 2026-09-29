@@ -28,10 +28,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -67,7 +68,7 @@ internal fun SpotifyPlaylistPickerSheet(
     val allSelected = playlists.isNotEmpty() && selectedUris.size == playlists.size
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
@@ -206,7 +207,7 @@ internal fun SpotifyPlaylistPreviewSheet(
     val totalTracks = playlists.sumOf { it.tracks.size }
     AdaptiveModalBottomSheet(
         onDismissRequest = onBack,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
@@ -352,14 +353,6 @@ internal fun SpotifyPlaylistPreviewSheet(
         }
     }
 }
-
-internal data class SpotifyImportProgress(
-    val status: String,
-    val playlistPosition: Int? = null,
-    val playlistCount: Int? = null,
-    val trackPosition: Int? = null,
-    val trackCount: Int? = null,
-)
 
 @Composable
 private fun SpotifyPlaylistArtwork(playlist: PlaylistMeta) {

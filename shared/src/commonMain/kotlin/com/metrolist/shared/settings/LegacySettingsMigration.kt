@@ -11,7 +11,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 6
+private const val LEGACY_MIGRATION_VERSION = 7
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -24,6 +24,20 @@ private val removedArtworkSettingsKeys =
     setOf(
         "enableAppleMusicArtwork",
         "appleMusicArtworkCacheJson",
+    )
+
+private val removedUnusedSettingsKeys =
+    setOf(
+        "desktopSidebarExpanded",
+        "discordRpcActivityType",
+        "discordRpcAppId",
+        "discordRpcButton1Text",
+        "discordRpcButton1Url",
+        "discordRpcButton2Text",
+        "discordRpcButton2Url",
+        "highQualityJapaneseRomanization",
+        "japaneseDictionaryStatus",
+        "lastLibraryItemsJson",
     )
 
 internal val removedLegacyKeys =
@@ -50,7 +64,7 @@ internal val removedLegacyKeys =
         "listenTogetherAutoJoinPairedRoom",
         "deviceConnectRequireApproval",
         "pureBlack",
-    ) + removedPlayerSettingsKeys + removedArtworkSettingsKeys
+    ) + removedPlayerSettingsKeys + removedArtworkSettingsKeys + removedUnusedSettingsKeys
 
 internal val legacyAliases =
     linkedMapOf(
@@ -288,7 +302,7 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
                 convertLegacyValue(key, value)?.let { writeValue(settings, key, it) }
             }
         }
-        (removedPlayerSettingsKeys + removedArtworkSettingsKeys).forEach(settings::remove)
+        (removedPlayerSettingsKeys + removedArtworkSettingsKeys + removedUnusedSettingsKeys).forEach(settings::remove)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
         return
     }

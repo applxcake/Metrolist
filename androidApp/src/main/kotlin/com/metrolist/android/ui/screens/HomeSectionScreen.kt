@@ -82,7 +82,7 @@ fun HomeSectionScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.shared.uiState.collectAsState()
     val items =
         remember(uiState, sectionKey, title, resources) {
             uiState.itemsForSection(sectionKey, title, resources)

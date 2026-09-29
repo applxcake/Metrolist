@@ -33,6 +33,7 @@ import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.utils.formatDuration
 import timber.log.Timber
 
 @Composable
@@ -188,22 +189,15 @@ internal fun PlayerProgressSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = formatTime((sliderDisplayValue * duration).toLong()),
+                text = formatDuration((sliderDisplayValue * duration).toLong()),
                 style = MaterialTheme.typography.labelMedium,
                 color = textBackgroundColor,
             )
             Text(
-                text = formatTime(duration),
+                text = formatDuration(duration),
                 style = MaterialTheme.typography.labelMedium,
                 color = textBackgroundColor,
             )
         }
     }
-}
-
-internal fun formatTime(timeMs: Long): String {
-    val totalSeconds = (timeMs / 1000).toInt()
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
 }

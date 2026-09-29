@@ -117,6 +117,7 @@ import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.formatDuration
+import com.metrolist.shared.utils.formatQueueDuration
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -884,19 +885,6 @@ private fun TrackItem(
                 }
             }
         }
-    }
-}
-
-private fun formatQueueDuration(durationMs: Long?): String {
-    if (durationMs == null || durationMs <= 0L) return "--:--"
-    val totalSeconds = durationMs / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-    } else {
-        "$minutes:${seconds.toString().padStart(2, '0')}"
     }
 }
 

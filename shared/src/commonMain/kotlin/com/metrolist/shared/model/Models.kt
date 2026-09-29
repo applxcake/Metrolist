@@ -349,9 +349,6 @@ val SongItem.canSwitchToAudioTrack: Boolean
             !id.startsWith("local_") &&
             !isPodcast
 
-val SongItem.canToggleMusicVideo: Boolean
-    get() = !isLocal && !id.startsWith("local_") && !isPodcast
-
 /** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
     get() =
@@ -394,41 +391,6 @@ val YTItem.isPodcast: Boolean
                 false
             }
         }
-
-fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
-    if (!hideExplicit) {
-        this
-    } else {
-        this.filter {
-            when (it) {
-                is SongItem -> !it.isExplicit
-                else -> true
-            }
-        }
-    }
-
-fun List<YTItem>.filterExplicitOnly(explicitOnly: Boolean): List<YTItem> =
-    if (explicitOnly) filterNot { it is SongItem && !it.isExplicit } else this
-
-fun List<YTItem>.filterShortSongs(
-    hideShortSongs: Boolean,
-    minimumDurationSeconds: Int,
-): List<YTItem> =
-    if (hideShortSongs) {
-        filterNot { item ->
-            item is SongItem &&
-                item.duration?.let { duration -> duration > 0L && duration < minimumDurationSeconds.toLong() } == true
-        }
-    } else {
-        this
-    }
-
-fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
-    if (!hideVideoSongs) {
-        this
-    } else {
-        this.filter { it !is SongItem || !it.isVideoSong }
-    }
 
 fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
 

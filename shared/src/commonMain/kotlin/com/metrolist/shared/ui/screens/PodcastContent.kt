@@ -62,6 +62,7 @@ import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -266,7 +267,7 @@ private fun EpisodeRow(
                     listOfNotNull(
                         episode.author?.name,
                         episode.publishDateText,
-                        episode.duration?.let(::formatEpisodeDuration),
+                        episode.duration?.let { formatDuration(it * 1000) },
                     ).joinToString(" • ")
                 if (metadata.isNotBlank()) {
                     Text(
@@ -326,15 +327,4 @@ private fun EpisodeAction(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(text = { Text(text) }, onClick = onClick)
-}
-
-private fun formatEpisodeDuration(seconds: Long): String {
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    val remainingSeconds = seconds % 60
-    return if (hours > 0) {
-        "$hours:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}"
-    } else {
-        "$minutes:${remainingSeconds.toString().padStart(2, '0')}"
-    }
 }

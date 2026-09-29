@@ -151,7 +151,7 @@ fun SearchScreen(
     searchViewModel: SearchViewModel = koinViewModel(),
     playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
-    val searchUiState by searchViewModel.uiState.collectAsState()
+    val searchUiState by searchViewModel.shared.uiState.collectAsState()
     val query = searchUiState.query
     val isQuerySubmitted = searchUiState.isQuerySubmitted
     val selectedFilterState = searchUiState.selectedFilter
@@ -239,12 +239,12 @@ fun SearchScreen(
 
     val returnToMainSearch = {
         dismissKeyboardAndFocus()
-        selectedFilterState?.let { searchViewModel.clearFilter() }
-        searchViewModel.resetSearch()
+        selectedFilterState?.let { searchViewModel.shared.clearFilter() }
+        searchViewModel.shared.resetSearch()
     }
 
     LaunchedEffect(Unit) {
-        searchViewModel.refreshSearchHistory()
+        searchViewModel.shared.refreshSearchHistory()
     }
 
     val routeYouTubeUrl: (String) -> Boolean = { text ->
@@ -271,24 +271,24 @@ fun SearchScreen(
                         )
                     playerConnection?.playSong(song, "")
                 }
-                searchViewModel.resetSearch()
+                searchViewModel.shared.resetSearch()
                 true
             }
 
             is YouTubeUrlParser.ParsedUrl.Playlist -> {
-                searchViewModel.resetSearch()
+                searchViewModel.shared.resetSearch()
                 navigator.navigate(Screen.Playlist(parsed.id))
                 true
             }
 
             is YouTubeUrlParser.ParsedUrl.Album -> {
-                searchViewModel.resetSearch()
+                searchViewModel.shared.resetSearch()
                 navigator.navigate(Screen.Album(parsed.id))
                 true
             }
 
             is YouTubeUrlParser.ParsedUrl.Artist -> {
-                searchViewModel.resetSearch()
+                searchViewModel.shared.resetSearch()
                 navigator.navigate(Screen.Artist(parsed.id))
                 true
             }
@@ -301,8 +301,8 @@ fun SearchScreen(
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
             if (!routeYouTubeUrl(normalized)) {
-                searchViewModel.onQueryChange(normalized)
-                searchViewModel.searchQuery(normalized)
+                searchViewModel.shared.onQueryChange(normalized)
+                searchViewModel.shared.searchQuery(normalized)
             }
         }
     }
@@ -450,17 +450,17 @@ fun SearchScreen(
                         },
                         onHistoryItemClick = { historyItem ->
                             dismissKeyboardAndFocus()
-                            searchViewModel.searchFromHistory(historyItem)
+                            searchViewModel.shared.searchFromHistory(historyItem)
                         },
                         onHistoryItemInsert = { historyItem ->
-                            searchViewModel.onQueryChange(historyItem)
+                            searchViewModel.shared.onQueryChange(historyItem)
                             focusRequester.requestFocus()
                             keyboardController?.show()
                         },
-                        onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                        onClearHistory = searchViewModel::clearSearchHistory,
-                        onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
-                        onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                        onRemoveHistoryItem = searchViewModel.shared::removeSearchHistoryItem,
+                        onClearHistory = searchViewModel.shared::clearSearchHistory,
+                        onRemoveRecentItem = searchViewModel.shared::removeRecentPlayedSearchSong,
+                        onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
                         onFilterSelected = {},
                         onLoadMore = {},
                         currentSongId = playerUiState.currentSong?.id,
@@ -505,14 +505,14 @@ fun SearchScreen(
                 SearchScreen(
                     uiState = searchUiState,
                     text = searchScreenText(),
-                    onQueryChange = searchViewModel::onQueryChange,
+                    onQueryChange = searchViewModel.shared::onQueryChange,
                     onSearch = submitSearch,
                     onBack = returnToMainSearch,
                     onItemClick = { item ->
                         dismissKeyboardAndFocus()
                         when (item) {
                             is SongItem -> {
-                                searchViewModel.addPlayedSearchSong(item)
+                                searchViewModel.shared.addPlayedSearchSong(item)
                                 playSong(item, playerConnection, scope)
                             }
 
@@ -550,18 +550,18 @@ fun SearchScreen(
                     },
                     onHistoryItemClick = submitSearch,
                     onHistoryItemInsert = { historyItem ->
-                        searchViewModel.onQueryChange(historyItem)
+                        searchViewModel.shared.onQueryChange(historyItem)
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     },
-                    onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                    onClearHistory = searchViewModel::clearSearchHistory,
-                    onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
-                    onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                    onRemoveHistoryItem = searchViewModel.shared::removeSearchHistoryItem,
+                    onClearHistory = searchViewModel.shared::clearSearchHistory,
+                    onRemoveRecentItem = searchViewModel.shared::removeRecentPlayedSearchSong,
+                    onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
                     onFilterSelected = { filter ->
-                        if (filter == null) searchViewModel.clearFilter() else searchViewModel.searchFiltered(filter)
+                        if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
                     },
-                    onLoadMore = searchViewModel::loadMoreFilteredResults,
+                    onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
                     currentSongId = playerUiState.currentSong?.id,
                     isPlaying = playerUiState.isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),

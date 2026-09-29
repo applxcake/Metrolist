@@ -87,7 +87,6 @@ import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.utils.nativeBlurCompat
-import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -100,6 +99,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -455,7 +455,7 @@ private fun FullscreenControlsOverlay(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = "${formatQueueTime(currentPosition)} / ${formatQueueTime(duration)}",
+                            text = "${formatDuration(currentPosition)} / ${formatDuration(duration)}",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.padding(bottom = 4.dp),

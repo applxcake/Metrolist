@@ -15,6 +15,7 @@
 -keep class * implements com.sun.jna.Structure { *; }
 -keep class * implements com.sun.jna.Library { *; }
 -keep class io.github.kdroidfilter.** { *; }
+-keep class dev.nucleusframework.** { *; }
 -keep interface io.github.kdroidfilter.** { *; }
 -keep class uniffi.** { *; }
 -keep interface uniffi.** { *; }
@@ -26,7 +27,6 @@
 -keep class org.jetbrains.skiko.** { *; }
 -keep interface org.jetbrains.skiko.** { *; }
 -keep class androidx.compose.ui.awt.** { *; }
--keep class de.swiesend.secretservice.** { *; }
 -keep class com.github.houbb.pinyin.** { public <init>(); }
 # EnumMap reflects this method when Kuromoji initializes its dictionary map.
 -keepclassmembers enum com.atilika.kuromoji.viterbi.ViterbiNode$Type {

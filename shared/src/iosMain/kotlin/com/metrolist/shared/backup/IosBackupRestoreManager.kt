@@ -349,7 +349,7 @@ class IosBackupRestoreManager(
             }
             val connection = BundledSQLiteDriver().open(convertedPath)
             try {
-                copyLegacyTables(connection, legacyPath, legacyVersion)
+                copyLegacyBackupTables(connection, legacyPath, legacyVersion)
             } finally {
                 connection.close()
             }
@@ -373,87 +373,6 @@ class IosBackupRestoreManager(
             listOf(convertedPath, "$convertedPath-wal", "$convertedPath-shm").forEach {
                 fileManager.removeItemAtPath(it, error = null)
             }
-        }
-    }
-
-    private fun copyLegacyTables(
-        database: SQLiteConnection,
-        legacyPath: String,
-        legacyVersion: Int,
-    ) {
-        database.execute("PRAGMA foreign_keys = OFF")
-        database.execute("ATTACH DATABASE '${legacyPath.sqliteLiteral()}' AS legacy")
-        database.execute("BEGIN IMMEDIATE TRANSACTION")
-        try {
-            requireSupportedBackupDatabaseTables(
-                legacyVersion,
-                database
-                    .queryTexts(
-                        "SELECT name FROM legacy.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
-                            "AND name NOT IN ('room_master_table','android_metadata')",
-                    ).toSet(),
-            )
-            val tables =
-                database.queryTexts(
-                    "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
-                        "AND name NOT IN ('room_master_table','android_metadata')",
-                )
-            tables.forEach { table ->
-                database.execute("DELETE FROM main.${table.sqlIdentifier()}")
-                if (legacyVersion == 1 && table in VERSION_ONE_EXPLICIT_TABLES) return@forEach
-                val sourceTable =
-                    when {
-                        database.legacyTableExists(table) -> table
-                        table == "speed_dial" && database.legacyTableExists("speed_dial_item") -> "speed_dial_item"
-                        else -> null
-                    } ?: return@forEach
-                val currentColumns = database.tableColumns("main", table)
-                val legacyColumns = database.tableColumns("legacy", sourceTable)
-                val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
-                val needsSpeedDialIndex = table == "speed_dial" && "index" !in legacyColumns
-                if (needsSpeedDialIndex) {
-                    val count = database.queryLong("SELECT COUNT(*) FROM legacy.${sourceTable.sqlIdentifier()}")
-                    check(count <= LEGACY_SPEED_DIAL_MAX_ROWS) { "Legacy speed dial contains too many rows" }
-                    sharedColumns.remove("index")
-                }
-                val needsCachedAudioKind = table == "cached_audio" && "kind" !in legacyColumns
-                val suppliedColumns =
-                    buildSet {
-                        if (needsSpeedDialIndex) add("index")
-                        if (needsCachedAudioKind) add("kind")
-                    }
-                val missingRequired = database.requiredColumns(table) - legacyColumns - suppliedColumns
-                check(missingRequired.isEmpty()) { "Legacy $table data is missing required columns: ${missingRequired.joinToString()}" }
-                if (sharedColumns.isEmpty() && suppliedColumns.isEmpty()) return@forEach
-                val columns = sharedColumns.joinToString(",") { it.sqlIdentifier() }
-                val targetColumns =
-                    buildList {
-                        if (columns.isNotEmpty()) add(columns)
-                        if (needsSpeedDialIndex) add("\"index\"")
-                        if (needsCachedAudioKind) add("\"kind\"")
-                    }.joinToString(",")
-                val sourceColumns =
-                    buildList {
-                        if (columns.isNotEmpty()) add(columns)
-                        if (needsSpeedDialIndex) add(legacySpeedDialIndexExpression(sourceTable))
-                        if (needsCachedAudioKind) add("'CACHE'")
-                    }.joinToString(",")
-                database.execute(
-                    "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) " +
-                        "SELECT $sourceColumns FROM ${legacyTableSourceExpression(sourceTable, needsSpeedDialIndex)}",
-                )
-            }
-            if (legacyVersion == 1) database.importVersionOne()
-            legacyBackupDataMigrations(legacyVersion).forEach { database.execute(it) }
-            database.prepare("PRAGMA foreign_key_check").use {
-                check(!it.step()) { "Legacy database contains invalid relationships" }
-            }
-            database.execute("COMMIT")
-        } catch (error: Throwable) {
-            runCatching { database.execute("ROLLBACK") }.onFailure(error::addSuppressed)
-            throw error
-        } finally {
-            database.execute("DETACH DATABASE legacy")
         }
     }
 
@@ -487,66 +406,6 @@ class IosBackupRestoreManager(
                 statement.getLong(0).toInt()
             }
         }
-
-    private fun SQLiteConnection.execute(sql: String) {
-        prepare(sql).use { it.step() }
-    }
-
-    private fun SQLiteConnection.queryTexts(sql: String): List<String> =
-        prepare(sql).use { statement ->
-            buildList { while (statement.step()) add(statement.getText(0)) }
-        }
-
-    private fun SQLiteConnection.queryLong(sql: String): Long =
-        prepare(sql).use {
-            check(it.step()) { "Legacy database query returned no result" }
-            it.getLong(0)
-        }
-
-    private fun SQLiteConnection.legacyTableExists(table: String): Boolean =
-        prepare("SELECT 1 FROM legacy.sqlite_master WHERE type='table' AND name=?").use {
-            it.bindText(1, table)
-            it.step()
-        }
-
-    private fun SQLiteConnection.tableColumns(
-        schema: String,
-        table: String,
-    ): LinkedHashSet<String> =
-        prepare("PRAGMA $schema.table_info(${table.sqlIdentifier()})").use { statement ->
-            buildList { while (statement.step()) add(statement.getText(1)) }.toCollection(linkedSetOf())
-        }
-
-    private fun SQLiteConnection.requiredColumns(table: String): Set<String> =
-        prepare("PRAGMA main.table_info(${table.sqlIdentifier()})").use { statement ->
-            buildSet {
-                while (statement.step()) {
-                    if (statement.getLong(3) != 0L && statement.isNull(4)) add(statement.getText(1))
-                }
-            }
-        }
-
-    private fun SQLiteConnection.importVersionOne() {
-        execute(
-            """
-            INSERT INTO main.song (id,title,duration,liked,totalPlayTime,inLibrary,isDownloaded)
-            SELECT id,title,duration,liked,0,create_date,CASE WHEN download_state != 0 THEN 1 ELSE 0 END FROM legacy.song
-            """.trimIndent(),
-        )
-        execute("INSERT INTO main.artist (id,name,lastUpdateTime) SELECT CAST(id AS TEXT),name,0 FROM legacy.artist")
-        execute("INSERT INTO main.playlist (id,name) SELECT CAST(playlistId AS TEXT),name FROM legacy.playlist")
-        execute(
-            "INSERT INTO main.song_artist_map (songId,artistId,position) SELECT id,CAST(artistId AS TEXT),0 FROM legacy.song WHERE artistId IS NOT NULL",
-        )
-        execute(
-            """
-            INSERT INTO main.playlist_song_map (id,playlistId,songId,position)
-            SELECT id,CAST(playlistId AS TEXT),songId,idInPlaylist FROM legacy.playlist_song
-            """.trimIndent(),
-        )
-    }
-
-    private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 
     private fun <T> withConnection(
         path: String,
@@ -885,7 +744,6 @@ class IosBackupRestoreManager(
 
         // ponytail: one lock serializes all database paths; use per-database locks if multiple profiles are supported.
         val operationMutex = Mutex()
-        val VERSION_ONE_EXPLICIT_TABLES = setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
     }
 }
 

@@ -33,6 +33,7 @@ import org.jetbrains.compose.resources.LanguageQualifier
 import org.jetbrains.compose.resources.LocalComposeEnvironment
 import org.jetbrains.compose.resources.RegionQualifier
 import org.jetbrains.compose.resources.ResourceEnvironment
+import org.jetbrains.compose.resources.ScriptQualifier
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
@@ -77,6 +78,7 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
                 val locale = Locale(languageTag)
                 ResourceEnvironment(
                     LanguageQualifier(locale.language),
+                    ScriptQualifier(locale.script),
                     RegionQualifier(localeRegionQualifier(languageTag)),
                     baseEnvironment.theme,
                     baseEnvironment.density,

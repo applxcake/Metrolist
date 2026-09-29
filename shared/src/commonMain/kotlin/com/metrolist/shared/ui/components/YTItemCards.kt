@@ -89,6 +89,7 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import org.jetbrains.compose.resources.pluralStringResource
@@ -692,7 +693,7 @@ fun YTListItem(
                                 listOfNotNull(
                                     item.author?.name,
                                     item.publishDateText,
-                                    item.duration?.let(::formatDuration),
+                                    item.duration?.let { formatDuration(it * 1000) },
                                 ).joinToString(" • ")
                             }
 
@@ -745,7 +746,7 @@ private fun SongSubtitle(
                 },
             )
         }
-    val fullSuffix = song.duration?.let(::formatDuration) ?: song.playCountText.takeIf { showCount }.orEmpty()
+    val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
     BoxWithConstraints(modifier) {
         val suffix =
             if (textFitsWidth(
@@ -783,12 +784,6 @@ private fun SongSubtitle(
             }
         }
     }
-}
-
-private fun formatDuration(durationSec: Long): String {
-    val minutes = durationSec / 60
-    val seconds = durationSec % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 // Deprecated components for backward compatibility during migration

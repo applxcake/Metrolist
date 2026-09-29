@@ -36,6 +36,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -957,18 +958,13 @@ class AnimatedArtworkService(
         }
     }
 
-    private fun decodeBase64Url(input: String): String? {
-        val padded =
-            input
-                .replace('-', '+')
-                .replace('_', '/')
-                .let { it + "=".repeat((4 - it.length % 4) % 4) }
-        return runCatching {
-            kotlin.io.encoding.Base64
-                .decode(padded)
+    private fun decodeBase64Url(input: String): String? =
+        runCatching {
+            Base64.UrlSafe
+                .withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+                .decode(input)
                 .decodeToString()
         }.getOrNull()
-    }
 
     private suspend fun fetchArtistAssets(
         artistId: Long,

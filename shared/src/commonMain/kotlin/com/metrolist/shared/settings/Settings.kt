@@ -277,8 +277,6 @@ class Settings(
     var lyricsRomanizeLanguages by preference(
         "Japanese:true,Korean:true,Chinese:true,Arabic:true,Hindi:true,Punjabi:true,Thai:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true",
     )
-    var highQualityJapaneseRomanization by preference(false)
-    var japaneseDictionaryStatus by preference("MISSING") // MISSING, DOWNLOADING, READY, ERROR
 
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)
@@ -344,12 +342,6 @@ class Settings(
     var discordRpcShowIdle by preference(true)
     var discordRpcUseDetails by preference(true)
     var discordRpcShowButtons by preference(true)
-    var discordRpcAppId by preference("")
-    var discordRpcActivityType by preference("LISTENING")
-    var discordRpcButton1Text by preference("Listen on YouTube Music")
-    var discordRpcButton2Text by preference("Visit Metrolist")
-    var discordRpcButton1Url by preference("https://music.youtube.com/watch?v={video_id}")
-    var discordRpcButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
     var discordRpcShowArtistIcon by preference(true)
     var discordRpcButton1Visible by preference(true)
     var discordRpcButton2Visible by preference(true)
@@ -479,7 +471,6 @@ class Settings(
     var blockedSongsJson by preference("[]")
     var blockedArtistIds by preference("")
     var blockedArtistsJson by preference("[]")
-    var lastLibraryItemsJson by preference("")
     var lastLibraryRefreshEpoch by preference(LastLibraryRefreshEpochKey, 0L)
     var lastLibraryRefreshAccount by preference(LastLibraryRefreshAccountKey, "")
     var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey, "[]")
@@ -497,7 +488,6 @@ class Settings(
     var waylandDefaultFrameApplied by preference(false)
     var disableWaylandScaleFix by preference(false)
     var macDefaultFrameApplied by preference(false)
-    var desktopSidebarExpanded by preference(true)
     var desktopOnboardingComplete by preference(false)
     var desktopOnboardingInitialized by preference(false)
     var desktopPendingOnboardingSentryConsent by preference("")
@@ -875,6 +865,16 @@ internal val retiredPortableSettingTypes =
         "autoPlayMusicVideos" to SettingType.BOOLEAN,
         "resumeOnBluetoothConnect" to SettingType.BOOLEAN,
         "pureBlack" to SettingType.BOOLEAN,
+        "desktopSidebarExpanded" to SettingType.BOOLEAN,
+        "discordRpcActivityType" to SettingType.STRING,
+        "discordRpcAppId" to SettingType.STRING,
+        "discordRpcButton1Text" to SettingType.STRING,
+        "discordRpcButton1Url" to SettingType.STRING,
+        "discordRpcButton2Text" to SettingType.STRING,
+        "discordRpcButton2Url" to SettingType.STRING,
+        "highQualityJapaneseRomanization" to SettingType.BOOLEAN,
+        "japaneseDictionaryStatus" to SettingType.STRING,
+        "lastLibraryItemsJson" to SettingType.STRING,
     )
 
 private fun PortableSetting.isValidValue(): Boolean =

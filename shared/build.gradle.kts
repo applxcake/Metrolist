@@ -229,7 +229,6 @@ kotlin {
                 api(libs.runtime)
                 api(libs.foundation)
                 api(libs.androidx.navigationevent.compose)
-                api(libs.material)
                 api(libs.material3)
                 api(libs.material3.adaptive)
                 api(libs.material3.adaptive.navigation.suite)
@@ -255,7 +254,7 @@ kotlin {
                 // Koin DI
                 implementation(libs.koin.core)
 
-                api("androidx.navigation3:navigation3-runtime:1.2.0-alpha07")
+                api(libs.androidx.navigation3.runtime)
 
                 // Multiplatform Settings (KMP preferences)
                 api(libs.multiplatform.settings)
@@ -330,7 +329,7 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.jmdns)
-                api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
+                api("org.bytedeco:ffmpeg:8.1.2-1.5.14")
                 val javacppPlatform =
                     System.getProperty("org.bytedeco.javacpp.platform") ?: run {
                         val osName = System.getProperty("os.name").lowercase()
@@ -341,13 +340,12 @@ kotlin {
                             else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
                         }
                     }
-                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
+                implementation("org.bytedeco:ffmpeg:8.1.2-1.5.14:$javacppPlatform")
                 implementation(libs.kuromoji.core)
                 implementation(kuromojiCodeOnlyDependency)
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
-                implementation(libs.secret.service)
             }
         }
         getByName("desktopTest") {

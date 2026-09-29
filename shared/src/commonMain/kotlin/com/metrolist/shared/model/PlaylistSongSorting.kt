@@ -89,8 +89,6 @@ fun List<SongItem>.playlistSearchIndices(query: String): List<Int> {
     return indices.filter { this[it] in matches }
 }
 
-fun List<SongItem>.filterForSearch(query: String): List<SongItem> = filterForPlaylistSearch(query)
-
 // Make items searchable
 fun YTItem.searchableText(): String =
     when (this) {

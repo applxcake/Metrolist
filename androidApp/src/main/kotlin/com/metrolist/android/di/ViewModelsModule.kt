@@ -14,7 +14,6 @@ import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
-import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
@@ -65,7 +64,6 @@ val viewModelsModule =
             )
         }
         viewModelOf(::SearchViewModel)
-        viewModelOf(::SettingsViewModel)
         single { DirectCanvasProvider(get()) }
 
         viewModel { params ->

@@ -1198,8 +1198,6 @@ private fun runDesktopApp() {
         }
 
         // ComposeNativeTray is a composable that handles its own state
-        with(ComposeTrayManager) {
-            TrayIcon()
-        }
+        ComposeTrayManager.TrayIcon()
     }
 }

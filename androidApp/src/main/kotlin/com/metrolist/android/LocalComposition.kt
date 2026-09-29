@@ -1,7 +1,5 @@
 package com.metrolist.android
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
@@ -27,12 +25,6 @@ val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLoc
 
 /** Whether the current device should use Android TV focus and input behavior. */
 val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
-
-/**
- * Shared transition scope used to morph the profile avatar between the top app bar and the side menu.
- */
-@OptIn(ExperimentalSharedTransitionApi::class)
-val LocalSharedTransitionScope: ProvidableCompositionLocal<SharedTransitionScope?> = compositionLocalOf { null }
 
 /**
  * Whether the app is currently displaying in Android Picture-in-Picture mode.

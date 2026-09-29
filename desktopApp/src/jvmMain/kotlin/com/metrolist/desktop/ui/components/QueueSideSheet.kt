@@ -60,6 +60,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -143,7 +144,7 @@ internal fun DesktopQueueContent(
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.onSurface,
                             )
-                            val durationStr = if (totalDuration > 0) " • ${formatQueueTime(totalDuration)}" else ""
+                            val durationStr = if (totalDuration > 0) " • ${formatDuration(totalDuration * 1000)}" else ""
                             Text(
                                 pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size) + durationStr,
                                 style = MaterialTheme.typography.bodySmall,

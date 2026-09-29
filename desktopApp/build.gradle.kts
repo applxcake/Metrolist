@@ -537,7 +537,7 @@ tasks.named<ProcessResources>("jvmProcessResources") {
     dependsOn(generateSentryDebugMetaProperties)
     from(sentryDebugMetaProperties)
     from(layout.projectDirectory.dir("src/desktopMain/resources")) {
-        include("logo.svg", "logo.png", "logo_dark.png", "logo.ico", "logo.icns")
+        include("logo.svg", "logo.png", "logo_dark.png", "logo.icns")
     }
 }
 

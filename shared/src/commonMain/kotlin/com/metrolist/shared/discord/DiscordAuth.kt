@@ -15,7 +15,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Serializable
 data class DiscordAuthResult(
@@ -183,12 +182,6 @@ class DiscordAuth(
 
         fun generateState(): String = base64UrlEncode(DeviceCrypto.secureRandomBytes(16))
 
-        @OptIn(ExperimentalEncodingApi::class)
-        private fun base64UrlEncode(data: ByteArray): String =
-            Base64
-                .encode(data)
-                .replace("+", "-")
-                .replace("/", "_")
-                .replace("=", "")
+        private fun base64UrlEncode(data: ByteArray): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(data)
     }
 }

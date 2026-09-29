@@ -2,9 +2,10 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Suppress("DEPRECATION")
 @Composable
 fun SegmentedToggle(
     selectedIndex: Int,
@@ -30,7 +30,7 @@ fun SegmentedToggle(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        ButtonGroup(
+        Row(
             modifier = Modifier.height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
@@ -44,6 +44,7 @@ fun SegmentedToggle(
                 ToggleButton(
                     checked = selectedIndex == index,
                     onCheckedChange = { onSelected(index) },
+                    modifier = Modifier.fillMaxHeight(),
                     shapes = shapes,
                 ) {
                     Text(
