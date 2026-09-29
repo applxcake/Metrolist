@@ -1997,4 +1997,5 @@
     <string name="seek_duration_description_skip_controls">Segundos para pular com os controles de pular</string>
     <string name="keep_screen_on">Manter a tela ligada</string>
     <string name="monthly_audience_short">ouvintes mensais</string>
+    <string name="remote_deletion_unavailable">A exclusão remota não está disponível até que este item tenha sido sincronizado do YouTube enquanto você estiver logado.</string>
 </resources>
