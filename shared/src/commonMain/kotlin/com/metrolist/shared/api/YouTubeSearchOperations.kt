@@ -49,7 +49,7 @@ internal class YouTubeSearchOperations(
 
     suspend fun search(
         query: String,
-        recordSearchHistory: Boolean = true,
+        recordSearchHistory: Boolean,
     ): List<YTItem> =
         try {
             val response =
@@ -65,7 +65,7 @@ internal class YouTubeSearchOperations(
 
     suspend fun getSearchSummary(
         query: String,
-        recordSearchHistory: Boolean = true,
+        recordSearchHistory: Boolean,
     ): SearchSummaryPage =
         try {
             val response =
@@ -351,7 +351,7 @@ internal class YouTubeSearchOperations(
         try {
             val response =
                 innerTube
-                    .getSearchSuggestions(YouTubeClient.WEB_REMIX, query)
+                    .getSearchSuggestions(YouTubeClient.WEB_REMIX, query, setLogin = false)
                     .bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
             val contents = response["contents"]?.jsonArray
 
@@ -477,8 +477,8 @@ internal class YouTubeSearchOperations(
     suspend fun searchFiltered(
         query: String,
         filter: SearchFilter,
-        continuation: String? = null,
-        recordSearchHistory: Boolean = true,
+        continuation: String?,
+        recordSearchHistory: Boolean,
     ): SearchResultPage =
         try {
             val response =

@@ -1,13 +1,16 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.SearchFilter
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
@@ -23,38 +26,63 @@ import kotlin.test.assertTrue
 
 class SearchHistorySyncTest {
     @Test
-    fun privateSearchOmitsAccountIdentity() =
+    fun automaticSearchesOmitAccountIdentityByDefault() =
         runBlocking {
             val engine = MockEngine { respondJson("{}") }
-            val innerTube = authenticatedInnerTube(engine)
+            val repository = YouTubeRepository(authenticatedInnerTube(engine))
 
-            YouTubeRepository(innerTube).search("private lookup", recordSearchHistory = false)
+            repository.search("artist lookup")
+            repository.getSearchSummary("preview")
+            SearchFilter.entries.forEach { filter ->
+                repository.searchFiltered("track lookup", filter)
+                repository.searchFiltered("track lookup", filter, continuation = "next-page")
+            }
+            repository.getSearchSuggestions("unfinished query")
 
-            val request = engine.requestHistory.single()
-            assertNull(request.headers[HttpHeaders.Authorization])
-            assertNull(request.headers[HttpHeaders.Cookie])
-            assertNull(requestBody(request)["context"]!!.jsonObject["user"]?.jsonObject?.get("onBehalfOfUser"))
+            assertEquals(3 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+            engine.requestHistory.forEach { assertAccountIdentity(it, expected = false) }
         }
 
     @Test
-    fun submittedSearchUsesAccountIdentity() =
+    fun searchAuthenticationRequiresExplicitOptIn() =
         runBlocking {
-            val engine = MockEngine { respondJson("{}") }
-            val innerTube = authenticatedInnerTube(engine)
+            listOf(false, true).forEach { recordSearchHistory ->
+                val engine = MockEngine { respondJson("{}") }
+                val repository = YouTubeRepository(authenticatedInnerTube(engine))
 
-            YouTubeRepository(innerTube).search("submitted search")
+                repository.search("submitted search", recordSearchHistory = recordSearchHistory)
+                repository.getSearchSummary("submitted search", recordSearchHistory = recordSearchHistory)
+                SearchFilter.entries.forEach { filter ->
+                    repository.searchFiltered("submitted search", filter, recordSearchHistory = recordSearchHistory)
+                    repository.searchFiltered(
+                        "submitted search",
+                        filter,
+                        continuation = "next-page",
+                        recordSearchHistory = recordSearchHistory,
+                    )
+                }
 
-            val request = engine.requestHistory.single()
+                assertEquals(2 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+                engine.requestHistory.forEach { assertAccountIdentity(it, expected = recordSearchHistory) }
+            }
+        }
+
+    private fun assertAccountIdentity(
+        request: HttpRequestData,
+        expected: Boolean,
+    ) {
+        val account = requestBody(request)["context"]!!.jsonObject["user"]?.jsonObject?.get("onBehalfOfUser")
+        if (expected) {
             assertNotNull(request.headers[HttpHeaders.Authorization])
             assertTrue(request.headers[HttpHeaders.Cookie].orEmpty().contains("SAPISID=session"))
-            assertEquals(
-                "channel-sync-id",
-                requestBody(request)["context"]!!
-                    .jsonObject["user"]!!
-                    .jsonObject["onBehalfOfUser"]!!
-                    .jsonPrimitive.content,
-            )
+            assertEquals("channel-sync-id", account?.jsonPrimitive?.content)
+        } else {
+            assertNull(request.headers[HttpHeaders.Authorization])
+            assertNull(request.headers[HttpHeaders.Cookie])
+            assertNull(request.headers["X-Goog-AuthUser"])
+            assertNull(account)
         }
+    }
 
     @Test
     fun remoteHistoryKeepsOnlyHistorySuggestionsAndRemovalTokens() =
@@ -179,6 +207,5 @@ class SearchHistorySyncTest {
             headers = headersOf(HttpHeaders.ContentType, "application/json"),
         )
 
-    private fun requestBody(request: io.ktor.client.request.HttpRequestData) =
-        Json.parseToJsonElement((request.body as io.ktor.http.content.TextContent).text).jsonObject
+    private fun requestBody(request: HttpRequestData) = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
 }

@@ -982,14 +982,15 @@ class YouTubeRepository(
 
     private val searchOperations = YouTubeSearchOperations(innerTube)
 
+    // Only explicit user searches may opt into account authentication and remote history.
     suspend fun search(
         query: String,
-        recordSearchHistory: Boolean = true,
+        recordSearchHistory: Boolean = false,
     ): List<YTItem> = searchOperations.search(query, recordSearchHistory)
 
     suspend fun getSearchSummary(
         query: String,
-        recordSearchHistory: Boolean = true,
+        recordSearchHistory: Boolean = false,
     ): SearchSummaryPage = searchOperations.getSearchSummary(query, recordSearchHistory)
 
     suspend fun getSearchSuggestions(query: String): SearchSuggestions = searchOperations.getSearchSuggestions(query)
@@ -1004,7 +1005,7 @@ class YouTubeRepository(
         query: String,
         filter: SearchFilter,
         continuation: String? = null,
-        recordSearchHistory: Boolean = true,
+        recordSearchHistory: Boolean = false,
     ): SearchResultPage = searchOperations.searchFiltered(query, filter, continuation, recordSearchHistory)
 
     /**

@@ -884,8 +884,11 @@ private fun AddSongSheet(
                                     isSearching = true
                                     results =
                                         GlobalYouTubeRepository.instance
-                                            .searchFiltered(textFieldState.text.toString(), SearchFilter.SONG)
-                                            .items
+                                            .searchFiltered(
+                                                textFieldState.text.toString(),
+                                                SearchFilter.SONG,
+                                                recordSearchHistory = !Settings.shared.pauseSearchHistory,
+                                            ).items
                                             .filterIsInstance<SongItem>()
                                     isSearching = false
                                 }
@@ -929,8 +932,11 @@ private fun AddSongSheet(
                             isSearching = true
                             results =
                                 GlobalYouTubeRepository.instance
-                                    .searchFiltered(query, SearchFilter.SONG)
-                                    .items
+                                    .searchFiltered(
+                                        query,
+                                        SearchFilter.SONG,
+                                        recordSearchHistory = !Settings.shared.pauseSearchHistory,
+                                    ).items
                                     .filterIsInstance<SongItem>()
                             isSearching = false
                         }

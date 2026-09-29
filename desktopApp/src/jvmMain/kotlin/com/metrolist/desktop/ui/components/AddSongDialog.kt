@@ -51,6 +51,7 @@ import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -108,8 +109,11 @@ fun AddSongDialog(
                                 isSearching = true
                                 results =
                                     GlobalYouTubeRepository.instance
-                                        .searchFiltered(query, SearchFilter.SONG)
-                                        .items
+                                        .searchFiltered(
+                                            query,
+                                            SearchFilter.SONG,
+                                            recordSearchHistory = !Settings.shared.pauseSearchHistory,
+                                        ).items
                                         .filterIsInstance<SongItem>()
                                 isSearching = false
                             }
