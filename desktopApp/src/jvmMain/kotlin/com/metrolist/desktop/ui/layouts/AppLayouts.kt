@@ -130,8 +130,8 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
     when (navId) {
         NavigationId.HOME -> MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home
         NavigationId.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
-        NavigationId.HISTORY -> MetrolistIcons.Outlined.History to MetrolistIcons.Default.History
-        NavigationId.STATISTICS -> MetrolistIcons.Outlined.BarChart4Bars to MetrolistIcons.Outlined.BarChart4Bars
+        NavigationId.HISTORY -> MetrolistIcons.Outlined.MusicHistory to MetrolistIcons.Filled.MusicHistory
+        NavigationId.STATISTICS -> MetrolistIcons.Outlined.SsidChart to MetrolistIcons.Filled.SsidChart
         NavigationId.LISTEN_TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Outlined.Group
         else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
     }

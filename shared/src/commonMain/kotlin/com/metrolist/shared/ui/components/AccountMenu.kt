@@ -411,7 +411,7 @@ private fun AccountMenuContent(
         Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
             Column {
                 AccountMenuRow(
-                    icon = MetrolistIcons.Outlined.VpnKey,
+                    icon = MetrolistIcons.Outlined.Token,
                     label =
                         stringResource(
                             if (isSignedIn) Res.string.account_login_with_token_hint else Res.string.account_login_with_token,
@@ -421,7 +421,7 @@ private fun AccountMenuContent(
                 )
                 HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                 AccountMenuRow(
-                    icon = MetrolistIcons.Outlined.AccountCircle,
+                    icon = MetrolistIcons.Outlined.SwitchAccount,
                     label = stringResource(Res.string.switch_youtube_channel),
                     enabled = isSignedIn,
                     onClick = onSwitchChannel,
@@ -449,7 +449,7 @@ private fun AccountMenuContent(
             Column {
                 if (showHistory) {
                     AccountMenuRow(
-                        icon = MetrolistIcons.Filled.History,
+                        icon = MetrolistIcons.Filled.MusicHistory,
                         label = stringResource(Res.string.history),
                         onClick = onNavigateToHistory,
                         focusModifier = focusModifier,
@@ -458,7 +458,7 @@ private fun AccountMenuContent(
                 }
                 if (showStatistics) {
                     AccountMenuRow(
-                        icon = MetrolistIcons.Filled.BarChart4Bars,
+                        icon = MetrolistIcons.Filled.SsidChart,
                         label = stringResource(Res.string.stats_title),
                         onClick = onNavigateToStatistics,
                         focusModifier = focusModifier,
@@ -467,7 +467,7 @@ private fun AccountMenuContent(
                 }
                 if (showIntegrations) {
                     AccountMenuRow(
-                        icon = MetrolistIcons.Outlined.Extension,
+                        icon = MetrolistIcons.Outlined.Api,
                         label = stringResource(Res.string.integrations),
                         onClick = onNavigateToIntegrations,
                         focusModifier = focusModifier,

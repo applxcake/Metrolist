@@ -380,7 +380,7 @@ fun HomeScreen(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.Equalizer,
+                            imageVector = MetrolistIcons.Outlined.AudioCapture,
                             contentDescription = stringResource(R.string.recognize_music),
                         )
                     }

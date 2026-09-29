@@ -15,9 +15,9 @@ enum class PinnableAppItem(
     val labelRes: StringResource,
     val icon: ImageVector,
 ) {
-    HISTORY("history", Res.string.history, MetrolistIcons.Filled.History),
-    STATISTICS("statistics", Res.string.statistics, MetrolistIcons.Filled.BarChart4Bars),
-    INTEGRATIONS("integrations", Res.string.integrations, MetrolistIcons.Outlined.Extension),
+    HISTORY("history", Res.string.history, MetrolistIcons.Filled.MusicHistory),
+    STATISTICS("statistics", Res.string.statistics, MetrolistIcons.Filled.SsidChart),
+    INTEGRATIONS("integrations", Res.string.integrations, MetrolistIcons.Outlined.Api),
     SETTINGS("settings", Res.string.settings, MetrolistIcons.Outlined.Settings),
     ;
 
