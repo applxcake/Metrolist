@@ -208,6 +208,9 @@
     <string name="youtube_canvas_quality">YouTube ക്യാൻവാസ് നിലവാരം</string>
     <string name="youtube_canvas_quality_desc">ക്യാൻവാസ് പശ്ചാത്തലമായി കാണിക്കുന്ന YouTube സംഗീത വീഡിയോകൾക്കായി ഉപയോഗിക്കുന്ന മിഴിവ്.</string>
     <string name="youtube_canvas_mode">YouTube ക്യാൻവാസ് പ്ലേബാക്ക്</string>
+    <string name="youtube_video_canvas">YouTube വീഡിയോ ക്യാൻവാസ്</string>
+    <string name="play_music_videos">സംഗീത വീഡിയോകൾ പ്ലേ ചെയ്യുക</string>
+    <string name="video">വീഡിയോ</string>
     <string name="youtube_canvas_mode_short_clips">ചെറിയ ക്ലിപ്പുകൾ</string>
     <string name="youtube_canvas_mode_full_video">മുഴുവൻ സംഗീത വീഡിയോ</string>
     <string name="enable_animated_covers">ആനിമേറ്റഡ് കവറുകൾ പ്രവർത്തനക്ഷമമാക്കുക</string>

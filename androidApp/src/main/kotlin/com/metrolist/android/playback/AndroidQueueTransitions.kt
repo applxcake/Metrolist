@@ -211,6 +211,7 @@ internal class AndroidQueueTransitions(
                 isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
+                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
             )
         val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id, wantNextVideo)
         if (nextTrackPreloadAttempt == attempt) return
@@ -525,6 +526,7 @@ internal class AndroidQueueTransitions(
                 isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
+                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
             ) == wantVideo
 
     internal data class NextTrackPreloadAttempt(

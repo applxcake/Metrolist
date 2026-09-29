@@ -222,6 +222,9 @@
     <string name="youtube_canvas_quality">Якість полотна YouTube</string>
     <string name="youtube_canvas_quality_desc">Роздільна здатність, яка використовується для музичних відео YouTube, які відображаються як фонове полотно.</string>
     <string name="youtube_canvas_mode">Відтворення полотна YouTube</string>
+    <string name="youtube_video_canvas">Відеополотно YouTube</string>
+    <string name="play_music_videos">Відтворювати музичні відео</string>
+    <string name="video">Відео</string>
     <string name="youtube_canvas_mode_short_clips">Короткі кліпи</string>
     <string name="youtube_canvas_mode_full_video">Повне музичне відео</string>
     <string name="enable_animated_covers">Увімкнути анімовані обкладинки</string>

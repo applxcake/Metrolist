@@ -1664,17 +1664,12 @@
     <string name="settings_swap_player_controls_description">Laita soittimen ohjaimet keskelle ja siirrä kappaleen tiedot vasemmalle</string>
     <string name="settings_player_interface">Soittimen ulkoasu</string>
     <string name="settings_rounded_play_button_description">Käytä pyöristettyä suorakulmiota toisto- / pysäytysnappina</string>
-    <string name="settings_show_artist_photos">Näytä artistien kuvia</string>
-    <string name="settings_show_artist_photos_description">Näyttää artistien kuvia sovelluksessa</string>
     <string name="settings_artist_sources">Artistien kuvien lähteet</string>
     <string name="settings_artist_icon_source">Artistien kuvakkeiden lähteet</string>
     <string name="settings_artist_icon_source_description">Valitse artistien kuvakkeiden lähteet</string>
     <string name="settings_artist_banner_source">Artistien bannerien lähteet</string>
     <string name="settings_artist_banner_source_description">Valitse artistien bannerikuvien lähde</string>
     <string name="settings_artist_source_custom">Oma</string>
-    <string name="settings_lastfm_photo_auto_cycle">Vaihtele Last.fm:in kuvia</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Vaihtele saatavilla olevien artistikuvien välillä</string>
-    <string name="settings_lastfm_photo_cycle_interval">Kuvien näyttöaika</string>
     <string name="settings_seconds_value">%1$d sekunttia</string>
     <string name="settings_playback_speed_locked_listen_together">Kuunnellaan yhdessä lukitsee toistonopeuden</string>
     <string name="settings_diagnostic_logging">Vianmäärityksen lokit</string>
@@ -1730,6 +1725,8 @@
     <string name="youtube_canvas_quality">Youtube-taustojen laatu</string>
     <string name="youtube_canvas_quality_desc">Laatu, jota käytetään soittimen taustana käytettäville Youtube-musiikkivideoille.</string>
     <string name="youtube_canvas_mode">Youtube-taustojen toisto</string>
+    <string name="youtube_video_canvas">YouTube-videotausta</string>
+    <string name="play_music_videos">Toista musiikkivideoita</string>
     <string name="youtube_canvas_mode_short_clips">Lyhyet klipit</string>
     <string name="youtube_canvas_mode_full_video">Kokonaiset musiikkivideot</string>
     <string name="apple_music_artist_images_title">Apple Musicin artistin kuvat</string>
@@ -2122,8 +2119,6 @@
     <string name="show_all_top_songs">Näytä kaikki</string>
     <string name="more_uppercase">LISÄÄ</string>
     <string name="show_less_uppercase">NÄYTÄ VÄHEMMÄN</string>
-    <string name="artist_photos_title">Artistin kuvat</string>
-    <string name="recently_selected">Äskettäin valittu</string>
     <string name="artist_actions">Artistin toiminnot</string>
     <string name="subscribed_with_count">Tilattu%1$s</string>
     <string name="subscribe_with_count">Tilaa%1$s</string>

@@ -1625,17 +1625,12 @@
     <string name="settings_swap_player_controls_description">Col·loca els controls del reproductor al mig i la informació de la cançó a l\u0027esquerra</string>
     <string name="settings_player_interface">Interfície del reproductor</string>
     <string name="settings_rounded_play_button_description">Utilitza un rectangle arrodonit per al botó principal de reproducció i pausa</string>
-    <string name="settings_show_artist_photos">Mostra fotos de l\u0027artista</string>
-    <string name="settings_show_artist_photos_description">Mostra fotos de l\u0027artista arreu de l\u0027aplicació</string>
     <string name="settings_artist_sources">Fonts d\u0027imatges de l\u0027artista</string>
     <string name="settings_artist_icon_source">Font de la icona de l\u0027artista</string>
     <string name="settings_artist_icon_source_description">Trieu la font utilitzada per les icones de l\u0027artista</string>
     <string name="settings_artist_banner_source">Font de la capçalera de l\u0027artista</string>
     <string name="settings_artist_banner_source_description">Trieu la font utilitzada per les capçaleres de l\u0027artista</string>
     <string name="settings_artist_source_custom">Personalitzat</string>
-    <string name="settings_lastfm_photo_auto_cycle">Cicla les fotos de Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Automàticament cicla per les fotos de l\u0027artista disponibles</string>
-    <string name="settings_lastfm_photo_cycle_interval">Interval de cicle de fotos</string>
     <string name="settings_seconds_value">%1$d segons</string>
     <string name="settings_playback_speed_locked_listen_together">La velocitat de reproducció està fixada mentre s\u0027utilitza Listen Together</string>
     <string name="settings_diagnostic_logging">Registre de diagnòstic</string>
@@ -2073,8 +2068,6 @@
     <string name="radio">Ràdio</string>
     <string name="more_uppercase">MÉS</string>
     <string name="show_less_uppercase">MOSTRA MENYS</string>
-    <string name="artist_photos_title">Fotografies de l\u0027artista</string>
-    <string name="recently_selected">Seleccionats recentment</string>
     <string name="artist_actions">Accions de l\u0027artista</string>
     <string name="subscribed_with_count">Subscrit%1$s</string>
     <string name="subscribe_with_count">Subscrit%1$s</string>
@@ -2400,6 +2393,8 @@
     <string name="youtube_canvas_quality">Qualitat del fons de YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolució dels vídeos musicals de YouTube que es mostren com a fons de Canvas.</string>
     <string name="youtube_canvas_mode">Reproducció de Canvas de YouTube</string>
+    <string name="youtube_video_canvas">Canvas de vídeo de YouTube</string>
+    <string name="play_music_videos">Reprodueix vídeos musicals</string>
     <string name="youtube_canvas_mode_short_clips">Clips curts</string>
     <string name="youtube_canvas_mode_full_video">Vídeo musical complet</string>
     <string name="canvas_content_order">Ordre del contingut de Canvas</string>

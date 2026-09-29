@@ -208,6 +208,9 @@
     <string name="youtube_canvas_quality">YouTube качество на платното</string>
     <string name="youtube_canvas_quality_desc">Разделителна способност, използвана за музикални видеоклипове в YouTube, показани като фон на платно.</string>
     <string name="youtube_canvas_mode">YouTube възпроизвеждане на платно</string>
+    <string name="youtube_video_canvas">Видео платно на YouTube</string>
+    <string name="play_music_videos">Пускане на музикални видеоклипове</string>
+    <string name="video">Видео</string>
     <string name="youtube_canvas_mode_short_clips">Кратки клипове</string>
     <string name="youtube_canvas_mode_full_video">Пълно музикално видео</string>
     <string name="enable_animated_covers">Активиране на анимирани корици</string>

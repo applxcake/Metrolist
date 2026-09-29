@@ -98,7 +98,6 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -480,7 +479,7 @@ private fun FullscreenControlsOverlay(
                                 modifier = Modifier.size(40.dp, 32.dp),
                             ) {
                                 Icon(
-                                    imageVector = PictureInPictureIcon,
+                                    imageVector = MetrolistIcons.Filled.PictureInPicture,
                                     contentDescription = stringResource(R.string.enter_pip),
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),

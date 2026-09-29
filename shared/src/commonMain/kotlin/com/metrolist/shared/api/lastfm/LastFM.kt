@@ -521,82 +521,12 @@ object LastFM {
             null
         }
 
-    suspend fun getArtistPhotos(
-        httpClient: HttpClient,
-        artist: String,
-    ): List<String> =
-        try {
-            val encodedArtist = artist.trim().replace(" ", "+")
-            val url = "https://www.last.fm/music/$encodedArtist/+images"
-            val response =
-                httpClient.get(url) {
-                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-                }
-            val html = response.bodyAsText()
-
-            var photoUrls = extractGalleryPhotos(html)
-
-            // If no gallery images found on /+images, try main page
-            if (photoUrls.isEmpty()) {
-                val mainUrl = "https://www.last.fm/music/$encodedArtist"
-                val mainResponse =
-                    httpClient.get(mainUrl) {
-                        headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-                    }
-                val mainHtml = mainResponse.bodyAsText()
-                photoUrls = extractGalleryPhotos(mainHtml)
-            }
-
-            // If still no gallery images found, try the artist header/avatar area
-            if (photoUrls.isEmpty()) {
-                val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
-                Regex(
-                    """<div[^>]*class="[^"]*header-metadata[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
-                    RegexOption.DOT_MATCHES_ALL,
-                ).findAll(html).forEach { match ->
-                    photoUrls = photoUrls + match.groupValues[1].replace(fullResUrl, "i/u/ar0/")
-                }
-            }
-
-            photoUrls.distinct()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-
-    internal fun extractGalleryPhotos(html: String): List<String> {
-        val photoUrls = mutableListOf<String>()
-        val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
-
-        // Target image-list-item gallery sections with original full resolution (ar0)
-        Regex(
-            """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
-            RegexOption.DOT_MATCHES_ALL,
-        ).findAll(html).forEach { match ->
-            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/ar0/"))
-        }
-
-        // Fallback: any Last.fm image URLs
-        if (photoUrls.isEmpty()) {
-            Regex("""https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(jpg|png|webp|jpeg)""")
-                .findAll(html)
-                .take(5)
-                .forEach { match ->
-                    photoUrls.add(match.value.replace(fullResUrl, "i/u/ar0/"))
-                }
-        }
-
-        return photoUrls.distinct()
-    }
-
     data class ScrapedArtistPage(
         val bio: String? = null,
         val tags: List<String> = emptyList(),
         val listeners: String? = null,
         val scrobbles: String? = null,
         val avatarUrl: String? = null,
-        val galleryPhotos: List<String> = emptyList(),
     )
 
     data class ArtistAudience(
@@ -691,16 +621,12 @@ object LastFM {
                     ?.get(1)
                     ?.replace(Regex("""\d+s/"""), "300x300/")
 
-            // Gallery photos via shared helper
-            val galleryPhotos = extractGalleryPhotos(html)
-
             ScrapedArtistPage(
                 bio = bio,
                 tags = tags,
                 listeners = listeners,
                 scrobbles = scrobbles,
                 avatarUrl = avatar,
-                galleryPhotos = galleryPhotos,
             )
         } catch (e: CancellationException) {
             throw e

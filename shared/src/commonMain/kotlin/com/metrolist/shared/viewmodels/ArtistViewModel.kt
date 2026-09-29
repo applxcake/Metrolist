@@ -348,7 +348,7 @@ class ArtistViewModel(
                 val audience = LastFM.parseArtistAudience(info, scraped)
                 _uiState.update {
                     it.copy(
-                        lastFmPhotoUrl = largeImage ?: scraped?.galleryPhotos?.firstOrNull() ?: it.lastFmPhotoUrl,
+                        lastFmPhotoUrl = largeImage ?: scraped?.avatarUrl ?: it.lastFmPhotoUrl,
                         lastFmBio = bio ?: scraped?.bio ?: it.lastFmBio,
                         lastFmTags = audience.genres,
                         lastFmListeners = audience.listeners ?: it.lastFmListeners,

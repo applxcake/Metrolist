@@ -983,8 +983,6 @@
     <string name="subscribers_short">pretplatnika</string>
     <string name="radio">Radio</string>
     <string name="more_uppercase">VIŠE</string>
-    <string name="artist_photos_title">Slike izvođača</string>
-    <string name="recently_selected">Nedavno izabrano</string>
     <string name="subscribed_with_count">Pretplaćeno%1$s</string>
     <string name="subscribe_with_count">Pretplati se%1$s</string>
     <string name="library_filter_playlists">Plejliste</string>
@@ -1089,6 +1087,8 @@
     <string name="youtube_canvas_quality">Квалитет ИоуТубе платна</string>
     <string name="youtube_canvas_quality_desc">Резолуција која се користи за ИоуТубе музичке видео снимке приказане као позадине на платну.</string>
     <string name="youtube_canvas_mode">Репродукција ИоуТубе платна</string>
+    <string name="youtube_video_canvas">Видео платно ИоуТубе-а</string>
+    <string name="play_music_videos">Пусти музичке спотове</string>
     <string name="youtube_canvas_mode_short_clips">Кратки клипови</string>
     <string name="youtube_canvas_mode_full_video">Комплетан музички видео</string>
     <string name="canvas_content_order">Редослед садржаја платна</string>

@@ -471,6 +471,9 @@
     <string name="youtube_canvas_quality">YouTube కాన్వాస్ నాణ్యత</string>
     <string name="youtube_canvas_quality_desc">కాన్వాస్ బ్యాక్‌గ్రౌండ్‌లుగా చూపబడే YouTube మ్యూజిక్ వీడియోల కోసం రిజల్యూషన్ ఉపయోగించబడుతుంది.</string>
     <string name="youtube_canvas_mode">YouTube కాన్వాస్ ప్లేబ్యాక్</string>
+    <string name="youtube_video_canvas">YouTube వీడియో కాన్వాస్</string>
+    <string name="play_music_videos">సంగీత వీడియోలను ప్లే చేయండి</string>
+    <string name="video">వీడియో</string>
     <string name="youtube_canvas_mode_short_clips">చిన్న క్లిప్‌లు</string>
     <string name="youtube_canvas_mode_full_video">పూర్తి మ్యూజిక్ వీడియో</string>
     <string name="canvas_content_order">కాన్వాస్ కంటెంట్ ఆర్డర్</string>

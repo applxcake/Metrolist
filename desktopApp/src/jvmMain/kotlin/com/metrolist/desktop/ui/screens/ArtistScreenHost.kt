@@ -66,7 +66,7 @@ fun ArtistScreenHost() {
                     }
 
                     ArtistSource.LASTFM -> {
-                        ArtistState.selectedLastFmPhotoUrl ?: loadedArtist.banner ?: loadedArtist.thumbnail
+                        ArtistState.lastFmImageUrl ?: loadedArtist.banner ?: loadedArtist.thumbnail
                     }
 
                     ArtistSource.CUSTOM -> {
@@ -140,9 +140,6 @@ fun ArtistScreenHost() {
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
         showMonthlyListeners = Settings.shared.showMonthlyListeners,
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
-        photos = if (Settings.shared.showArtistPhotos) ArtistState.artistPhotos else emptyList(),
-        selectedPhotoUrl = ArtistState.selectedLastFmPhotoUrl,
-        onPhotoClick = { if (it.source == "Last.fm") ArtistState.selectLastFmPhoto(it.url) },
         listState = listState,
         headerWindowInsets = WindowInsets(0),
         modifier = Modifier.cursorContextMenu(artistMenu, openOnSecondaryClick = false),

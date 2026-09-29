@@ -49,7 +49,6 @@ import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import timber.log.Timber
 
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
@@ -312,7 +311,7 @@ fun MusicVideoSurface(
                         shape = RoundedCornerShape(16.dp),
                     ) {
                         Icon(
-                            imageVector = PictureInPictureIcon,
+                            imageVector = MetrolistIcons.Filled.PictureInPicture,
                             contentDescription = stringResource(R.string.enter_pip),
                             modifier = Modifier.size(18.dp),
                         )

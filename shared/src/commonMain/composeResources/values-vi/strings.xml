@@ -201,6 +201,9 @@
     <string name="youtube_canvas_quality">Chất lượng canvas YouTube</string>
     <string name="youtube_canvas_quality_desc">Độ phân giải được sử dụng cho video nhạc YouTube được hiển thị dưới dạng nền canvas.</string>
     <string name="youtube_canvas_mode">Phát lại canvas trên YouTube</string>
+    <string name="youtube_video_canvas">Canvas video YouTube</string>
+    <string name="play_music_videos">Phát video nhạc</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Clip ngắn</string>
     <string name="youtube_canvas_mode_full_video">Video nhạc đầy đủ</string>
     <string name="enable_animated_covers">Bật bìa hoạt hình</string>

@@ -83,8 +83,6 @@ import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.MovieIcon
-import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -186,7 +184,7 @@ actual fun PlayerConnectedButtonGroup(
                 )
             },
             onVideoClick?.let {
-                PlayerControlAction(MovieIcon, stringResource(Res.string.video_viewer), it, isVideoActive)
+                PlayerControlAction(MetrolistIcons.Filled.Movie, stringResource(Res.string.video_viewer), it, isVideoActive)
             },
             onSubtitleClick?.let {
                 PlayerControlAction(MetrolistIcons.Default.ClosedCaption, stringResource(Res.string.subtitles), it, isSubtitleActive)
@@ -226,7 +224,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onMiniplayerClick?.let {
                 PlayerControlAction(
-                    PictureInPictureIcon,
+                    MetrolistIcons.Filled.PictureInPicture,
                     if (showMiniplayer) stringResource(Res.string.close_miniplayer) else stringResource(Res.string.open_miniplayer),
                     it,
                     showMiniplayer,

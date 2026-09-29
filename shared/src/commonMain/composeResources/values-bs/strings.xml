@@ -215,6 +215,9 @@
     <string name="youtube_canvas_quality">Kvalitet YouTube platna</string>
     <string name="youtube_canvas_quality_desc">Rezolucija koja se koristi za YouTube muzičke video zapise prikazane kao pozadine na platnu.</string>
     <string name="youtube_canvas_mode">Reprodukcija YouTube platna</string>
+    <string name="youtube_video_canvas">YouTube video platno</string>
+    <string name="play_music_videos">Reproduciraj muzičke spotove</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Kratki klipovi</string>
     <string name="youtube_canvas_mode_full_video">Cijeli muzički video</string>
     <string name="enable_animated_covers">Omogući animirane naslovnice</string>

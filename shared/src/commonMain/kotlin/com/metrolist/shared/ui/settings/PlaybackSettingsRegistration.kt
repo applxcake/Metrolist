@@ -57,20 +57,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.audioQuality = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
-            if (host.platform != SettingsPlatform.IOS) {
-                choice(
-                    id = "musicVideoQuality",
-                    title = stringResource(Res.string.music_video_quality),
-                    description = stringResource(Res.string.music_video_quality_desc),
-                    valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
-                    choices = musicVideoQualityChoices,
-                    selectedChoiceId = settings.musicVideoQuality.name,
-                ) { choiceId ->
-                    runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
-                        settings.musicVideoQuality = it
-                    }
-                }
-            }
             switch("audioNormalization", stringResource(Res.string.audio_normalization), checked = settings.audioNormalization) {
                 settings.audioNormalization = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
@@ -107,27 +93,50 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 steps = 4,
                 valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
+            if (host.platform == SettingsPlatform.DESKTOP) {
+                val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
+                slider(
+                    id = "playbackSpeed",
+                    title = stringResource(Res.string.playback_speed),
+                    description = host.playbackSpeedDescription,
+                    valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
+                    value = playbackSpeed.coerceIn(0.5f, 2f),
+                    range = 0.5f..2f,
+                    steps = 29,
+                    enabled = host.playbackSpeedEnabled,
+                    valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
+                ) { value ->
+                    val rounded = (value * 20).roundToInt() / 20f
+                    settings.playbackSpeed = rounded
+                    host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+                }
+            }
         }
         if (host.platform != SettingsPlatform.IOS) {
-            group("crossfade", stringResource(Res.string.crossfade)) {
-                if (host.platform == SettingsPlatform.DESKTOP) {
-                    val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
-                    slider(
-                        id = "playbackSpeed",
-                        title = stringResource(Res.string.playback_speed),
-                        description = host.playbackSpeedDescription,
-                        valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
-                        value = playbackSpeed.coerceIn(0.5f, 2f),
-                        range = 0.5f..2f,
-                        steps = 29,
-                        enabled = host.playbackSpeedEnabled,
-                        valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
-                    ) { value ->
-                        val rounded = (value * 20).roundToInt() / 20f
-                        settings.playbackSpeed = rounded
-                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+            group("video", stringResource(Res.string.video)) {
+                switch(
+                    id = "musicVideoPlaybackEnabled",
+                    title = stringResource(Res.string.play_music_videos),
+                    checked = settings.musicVideoPlaybackEnabled,
+                ) { enabled ->
+                    settings.musicVideoPlaybackEnabled = enabled
+                    host.onSettingChanged(SettingsChangeEffect.VIDEO_PLAYBACK, enabled)
+                }
+                choice(
+                    id = "musicVideoQuality",
+                    title = stringResource(Res.string.music_video_quality),
+                    description = stringResource(Res.string.music_video_quality_desc),
+                    valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
+                    choices = musicVideoQualityChoices,
+                    selectedChoiceId = settings.musicVideoQuality.name,
+                    enabled = settings.musicVideoPlaybackEnabled,
+                ) { choiceId ->
+                    runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
+                        settings.musicVideoQuality = it
                     }
                 }
+            }
+            group("crossfade", stringResource(Res.string.crossfade)) {
                 switch(
                     id = "crossfadeEnabled",
                     title = stringResource(Res.string.crossfade),
@@ -137,26 +146,25 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     settings.crossfadeEnabled = it
                     host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
                 }
-                if (settings.crossfadeEnabled) {
-                    slider(
-                        id = "crossfadeDuration",
-                        title = stringResource(Res.string.crossfade_duration),
-                        valueLabel =
-                            stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
-                        value = settings.crossfadeDuration,
-                        range = 1f..15f,
-                        steps = 13,
-                        valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
-                    ) {
-                        settings.crossfadeDuration = it.roundToInt().toFloat()
-                        host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-                    }
+                slider(
+                    id = "crossfadeDuration",
+                    title = stringResource(Res.string.crossfade_duration),
+                    valueLabel = stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
+                    value = settings.crossfadeDuration,
+                    range = 1f..15f,
+                    steps = 13,
+                    enabled = settings.crossfadeEnabled,
+                    valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+                ) {
+                    settings.crossfadeDuration = it.roundToInt().toFloat()
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
                 }
                 switch(
                     id = "crossfadeGapless",
                     title = stringResource(Res.string.crossfade_gapless),
                     description = stringResource(Res.string.crossfade_gapless_desc),
                     checked = settings.crossfadeGapless,
+                    enabled = settings.crossfadeEnabled,
                 ) {
                     settings.crossfadeGapless = it
                     host.onSettingChanged(SettingsChangeEffect.AUDIO, null)

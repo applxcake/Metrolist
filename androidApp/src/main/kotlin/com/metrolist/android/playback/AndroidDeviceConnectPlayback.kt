@@ -129,6 +129,7 @@ internal class AndroidDeviceConnectPlayback(
                     val wantVideo =
                         shouldRequestQueueVideo(
                             isVideoSong = song.isVideoSong,
+                            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                         )
                     val started =
                         queue.withQueueLoading(isPlaybackLoading = true) {

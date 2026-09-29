@@ -170,9 +170,8 @@ internal fun shouldRequestDesktopVideo(
     showVideoFullscreen: Boolean,
     isVideoSong: Boolean,
     synchronizedPlayback: Boolean = false,
-): Boolean =
-    isVideoSong ||
-        (!synchronizedPlayback && (showVideoViewer || showVideoFullscreen))
+    videoPlaybackEnabled: Boolean = true,
+): Boolean = videoPlaybackEnabled && (isVideoSong || (!synchronizedPlayback && (showVideoViewer || showVideoFullscreen)))
 
 internal fun shouldRefreshVideoForManualRequest(
     isVideoAvailable: Boolean,
@@ -668,6 +667,7 @@ object PlayerState {
     fun copyVideoDebugInfo() = video.copyVideoDebugInfo()
 
     fun toggleVideoViewer() {
+        if (!Settings.shared.musicVideoPlaybackEnabled) return
         if (UiState.showVideoViewer) {
             closeVideoViewer()
             return
@@ -696,6 +696,7 @@ object PlayerState {
     }
 
     fun requestVideoMode() {
+        if (!Settings.shared.musicVideoPlaybackEnabled) return
         val song = currentTrack ?: return
         if (song.id.startsWith("local_") || song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return
         if (
@@ -744,7 +745,7 @@ object PlayerState {
         val requestId = ++videoModeRequestId
 
         fun isCurrentRequest(): Boolean =
-            requestId == videoModeRequestId && isCurrentPlaybackTransition(generation) &&
+            Settings.shared.musicVideoPlaybackEnabled && requestId == videoModeRequestId && isCurrentPlaybackTransition(generation) &&
                 sessionId == deviceConnect.state.value.sessionId
 
         fun isCurrentSource(): Boolean =
@@ -1966,6 +1967,7 @@ object PlayerState {
                 showVideoFullscreen = UiState.showVideoFullscreen,
                 isVideoSong = song.isVideoSong,
                 synchronizedPlayback = keepsCanonicalMedia(),
+                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
             )
         val hints = song.toContentHints().copy(wantVideo = wantVideo)
         val resource = fetchPlaybackResource(song.id, hints, showError && !wantVideo, song)
@@ -1984,6 +1986,7 @@ object PlayerState {
     ): PlaybackResource? {
         val playbackHints =
             hints.copy(
+                wantVideo = hints.wantVideo && Settings.shared.musicVideoPlaybackEnabled,
                 playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
                 sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )

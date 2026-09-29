@@ -1124,6 +1124,8 @@
     <string name="youtube_canvas_quality">Kualiti kanvas YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolusi digunakan untuk video muzik YouTube yang ditunjukkan sebagai latar belakang kanvas.</string>
     <string name="youtube_canvas_mode">main balik kanvas YouTube</string>
+    <string name="youtube_video_canvas">Kanvas video YouTube</string>
+    <string name="play_music_videos">Mainkan video muzik</string>
     <string name="youtube_canvas_mode_short_clips">Klip pendek</string>
     <string name="youtube_canvas_mode_full_video">Video muzik penuh</string>
     <string name="canvas_content_order">Susunan kandungan kanvas</string>

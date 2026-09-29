@@ -80,6 +80,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
@@ -817,7 +818,7 @@ private fun SettingsItemGroup(
     onSettingValueChanged: () -> Unit,
     onItemClick: (SettingsItemRegistration) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -839,7 +840,7 @@ private fun SettingsItemGroup(
         ) {
             group.items.forEachIndexed { index, item ->
                 SettingsItemRow(
-                    item = item,
+                    item = if (group.enabled) item else item.copy(enabled = false),
                     first = index == 0,
                     last = index == group.items.lastIndex,
                     highlighted = item.id == highlightedItemId,
@@ -994,7 +995,12 @@ private fun SettingsItemRow(
                         Text(
                             it,
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color =
+                                if (item.enabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
                             modifier = Modifier.widthIn(max = 128.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1013,7 +1019,7 @@ private fun SettingsItemRow(
                                 MetrolistIcons.Outlined.ChevronRight
                             },
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.enabled) 1f else 0.38f),
                     )
                 }
 

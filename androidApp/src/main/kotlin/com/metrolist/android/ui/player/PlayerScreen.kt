@@ -446,6 +446,7 @@ fun PlayerScreen(
         shouldShowVideoButton(
             isListenTogetherGuest = isListenTogetherGuest,
             hideVideoSongs = Settings.shared.hideVideoSongs,
+            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
             songId = currentSong?.id,
             musicVideoType = currentSong?.musicVideoType,
         )
@@ -580,6 +581,10 @@ fun PlayerScreen(
                 thumbnailStyle = playerThumbnailStyle,
                 failedUrls = failedArtworkUrls,
                 contentOrder = CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder),
+                enabledSources =
+                    CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources).let { sources ->
+                        if (Settings.shared.musicVideoPlaybackEnabled) sources else sources - CanvasContentSource.YOUTUBE_MUSIC_VIDEO
+                    },
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
             )
         }

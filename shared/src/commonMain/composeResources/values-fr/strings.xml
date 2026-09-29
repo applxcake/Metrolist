@@ -874,6 +874,9 @@
     <string name="youtube_canvas_quality">Qualité des canvas YouTube</string>
     <string name="youtube_canvas_quality_desc">Résolution utilisée pour les clips vidéos issus de YouTube et utilisés comme canvas d’arrière-plan lors de la lecture.</string>
     <string name="youtube_canvas_mode">Lecture des canvas YouTube</string>
+    <string name="youtube_video_canvas">Canvas vidéo YouTube</string>
+    <string name="play_music_videos">Lire les clips musicaux</string>
+    <string name="video">Vidéo</string>
     <string name="youtube_canvas_mode_short_clips">Short</string>
     <string name="youtube_canvas_mode_full_video">Clip vidéo complet</string>
     <string name="animated_cover_resolution_desc">Les clips disponibles dans une seule résolution utilisent leur résolution d’origine.</string>
@@ -890,8 +893,6 @@
     <string name="settings_content_language">Langue du contenu</string>
     <string name="settings_content_country">Région du contenu</string>
     <string name="settings_default">Par défaut</string>
-    <string name="settings_show_artist_photos">Afficher la photo des artistes</string>
-    <string name="settings_show_artist_photos_description">Affiche la photo de profil des artistes dans l\u0027application</string>
     <string name="settings_localization">Localisation</string>
     <string name="app_language">Langue de l\u0027application</string>
     <string name="app_language_group">Langue</string>

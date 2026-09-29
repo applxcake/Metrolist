@@ -965,6 +965,7 @@ class MusicService :
             shouldRequestQueueVideo(
                 isVideoSong = request.song.isVideoSong,
                 isVideoModeActive = Settings.shared.videoViewerVisible,
+                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
             )
@@ -1192,6 +1193,7 @@ class MusicService :
                         song = request.song,
                         requestedWantVideo = expectedWantVideo,
                         currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                        videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                     )
             )
 

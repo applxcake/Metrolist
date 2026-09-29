@@ -1669,17 +1669,12 @@
     <string name="settings_swap_player_controls_description">Coloca los controles del reproductor en el centro y la información de la canción a la izquierda</string>
     <string name="settings_player_interface">Interfaz del reproductor</string>
     <string name="settings_rounded_play_button_description">Usa un rectángulo redondeado para el botón principal de reproducir y pausar</string>
-    <string name="settings_show_artist_photos">Mostrar fotos de artistas</string>
-    <string name="settings_show_artist_photos_description">Muestra fotos de artistas en toda la aplicación</string>
     <string name="settings_artist_sources">Fuentes de imágenes de artistas</string>
     <string name="settings_artist_icon_source">Fuente del ícono de artista</string>
     <string name="settings_artist_icon_source_description">Elige la fuente utilizada para los íconos de artistas</string>
     <string name="settings_artist_banner_source">Fuente del banner de artista</string>
     <string name="settings_artist_banner_source_description">Elige la fuente utilizada para los banners de artistas</string>
     <string name="settings_artist_source_custom">Personalizado</string>
-    <string name="settings_lastfm_photo_auto_cycle">Rotar fotos de Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Alterna automáticamente entre las fotos disponibles del artista</string>
-    <string name="settings_lastfm_photo_cycle_interval">Intervalo de rotación de fotos</string>
     <string name="settings_seconds_value">%1$d segundos</string>
     <string name="settings_playback_speed_locked_listen_together">La velocidad de reproducción está fija mientras se usa Listen Together</string>
     <string name="settings_diagnostic_logging">Registro de diagnóstico</string>
@@ -2124,8 +2119,6 @@
     <string name="radio">Radio</string>
     <string name="more_uppercase">MÁS</string>
     <string name="show_less_uppercase">MOSTRAR MENOS</string>
-    <string name="artist_photos_title">Fotos del artista</string>
-    <string name="recently_selected">Seleccionado recientemente</string>
     <string name="artist_actions">Acciones del artista</string>
     <string name="subscribed_with_count">Suscrito%1$s</string>
     <string name="subscribe_with_count">Suscribirse%1$s</string>
@@ -2457,6 +2450,8 @@
     <string name="youtube_canvas_quality">Calidad del video de YouTube utilizado como fondo</string>
     <string name="youtube_canvas_quality_desc">Resolución utilizada para los videos musicales de YouTube mostrados como fondos.</string>
     <string name="youtube_canvas_mode">Reproducción del video de YouTube utilizado como fondo</string>
+    <string name="youtube_video_canvas">Canvas de video de YouTube</string>
+    <string name="play_music_videos">Reproducir videos musicales</string>
     <string name="youtube_canvas_mode_short_clips">Clips cortos</string>
     <string name="youtube_canvas_mode_full_video">Video musical completo</string>
     <string name="canvas_content_order">Orden de contenido de Canvas</string>

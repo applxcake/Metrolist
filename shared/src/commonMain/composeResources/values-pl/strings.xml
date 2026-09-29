@@ -1706,17 +1706,12 @@
     <string name="settings_swap_player_controls_description">Umieść przyciski odtwarzacza na środku, a informacje o utworze po lewej</string>
     <string name="settings_player_interface">Interfejs odtwarzacza</string>
     <string name="settings_rounded_play_button_description">Użyj zaokrąglonego prostokąta dla głównego przycisku odtwarzania i pauzy</string>
-    <string name="settings_show_artist_photos">Pokaż grafiki wykonawców</string>
-    <string name="settings_show_artist_photos_description">Wyświetlaj grafiki wykonawców w całej aplikacji</string>
     <string name="settings_artist_sources">Źródła grafik wykonawców</string>
     <string name="settings_artist_icon_source">Źródło ikon wykonawców</string>
     <string name="settings_artist_icon_source_description">Wybierz źródło używane dla ikon wykonawców</string>
     <string name="settings_artist_banner_source">Źródło banerów wykonawców</string>
     <string name="settings_artist_banner_source_description">Wybierz źródło używane dla banerów wykonawców</string>
     <string name="settings_artist_source_custom">Niestandardowy</string>
-    <string name="settings_lastfm_photo_auto_cycle">Cyklicznie zmieniaj zdjęcia Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Automatycznie zmieniaj dostępne zdjęcia wykonawców</string>
-    <string name="settings_lastfm_photo_cycle_interval">Interwał cyklu zdjęć</string>
     <string name="settings_seconds_value">%1$d sekund</string>
     <string name="settings_playback_speed_locked_listen_together">Zablokokuj prędkość odtwarzania podczas korzystania z funkcji Słuchaj Razem</string>
     <string name="settings_diagnostic_logging">Rejestrowanie diagnostyczne</string>
@@ -2160,8 +2155,6 @@
     <string name="radio">Radio</string>
     <string name="more_uppercase">WIĘCEJ</string>
     <string name="show_less_uppercase">POKAŻ MNIEJ</string>
-    <string name="artist_photos_title">Zdjęcia wykonawcy</string>
-    <string name="recently_selected">Ostatnio wybrane</string>
     <string name="artist_actions">Działania wykonawcy</string>
     <string name="subscribed_with_count">Subskrybowany%1$s</string>
     <string name="subscribe_with_count">Subskrybuj%1$s</string>
@@ -2483,6 +2476,8 @@
     <string name="youtube_canvas_quality">Jakość animowanego tła YouTube</string>
     <string name="youtube_canvas_quality_desc">Rozdzielczość używana dla teledysków z YouTube wyświetlanych jako animowane tła.</string>
     <string name="youtube_canvas_mode">Odtwarzanie animowanego tła YouTube</string>
+    <string name="youtube_video_canvas">Wideo jako tło z YouTube</string>
+    <string name="play_music_videos">Odtwarzaj teledyski</string>
     <string name="youtube_canvas_mode_short_clips">Krótkie klipy</string>
     <string name="youtube_canvas_mode_full_video">Pełny teledysk</string>
     <string name="canvas_content_order">Kolejność treści animowanego tła</string>

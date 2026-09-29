@@ -484,6 +484,10 @@ fun SettingsScreen(
                             playerConnection?.applyAudioPreferences()
                         }
 
+                        SettingsChangeEffect.VIDEO_PLAYBACK -> {
+                            if (value == false) playerConnection?.setVideoMode(false)
+                        }
+
                         SettingsChangeEffect.SENTRY -> {
                             value?.let(SentryManager::setEnabled)
                         }
@@ -500,8 +504,6 @@ fun SettingsScreen(
                         SettingsChangeEffect.RESTART,
                         SettingsChangeEffect.PLAYBACK_SPEED,
                         SettingsChangeEffect.LOGGING,
-                        SettingsChangeEffect.ARTIST_PHOTO_AUTO_CYCLE,
-                        SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL,
                         -> {}
                     }
                 },

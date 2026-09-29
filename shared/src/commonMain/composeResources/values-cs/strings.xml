@@ -1697,17 +1697,12 @@
     <string name="settings_swap_player_controls_description">Umístit ovládací prvky doprostřed a informace o skladbě nalevo</string>
     <string name="settings_player_interface">Rozhraní přehrávače</string>
     <string name="settings_rounded_play_button_description">Použít zaoblený obdélník pro hlavní tlačítko přehrávání a pauzy</string>
-    <string name="settings_show_artist_photos">Zobrazit fotografie umělců</string>
-    <string name="settings_show_artist_photos_description">Zobrazit fotografe umělců napříč aplikací</string>
     <string name="settings_artist_sources">Zdroj uměleckého díla</string>
     <string name="settings_artist_icon_source">Zdroj ikonky umělce</string>
     <string name="settings_artist_icon_source_description">Vyberte zdroj, který se bude používat pro ikony umělců</string>
     <string name="settings_artist_banner_source">Zdroj banneru umělce</string>
     <string name="settings_artist_banner_source_description">Vyberte zdroj, který se bude používat pro bannery umělců</string>
     <string name="settings_artist_source_custom">Vlastní</string>
-    <string name="settings_lastfm_photo_auto_cycle">Střídat Last.fm fotky</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Automatický střídat dostupné fotky umělce</string>
-    <string name="settings_lastfm_photo_cycle_interval">Interval střídaní fotek</string>
     <string name="settings_seconds_value">%1$d sekund</string>
     <string name="settings_playback_speed_locked_listen_together">Rychlost přehrávání je pevný při používání Poslouchat společně</string>
     <string name="settings_diagnostic_logging">Diagnostické záznamy</string>
@@ -2169,8 +2164,6 @@
     <string name="unknown_artist_fallback">Neznámý umělec</string>
     <string name="subscribers_short">odběratelé</string>
     <string name="monthly_audience_short">měsíční posluchači</string>
-    <string name="artist_photos_title">Fotky umělců</string>
-    <string name="recently_selected">Nedávno vybráno</string>
     <string name="artist_actions">Akce umělce</string>
     <string name="library_filter_playlists">Playlisty</string>
     <string name="library_filter_albums">Alba</string>
@@ -2234,6 +2227,8 @@
     <string name="youtube_canvas_quality">Kvalita plátna YouTube</string>
     <string name="youtube_canvas_quality_desc">Rozlišení použité pro hudební videa YouTube zobrazená jako pozadí plátna.</string>
     <string name="youtube_canvas_mode">Přehrávání plátna YouTube</string>
+    <string name="youtube_video_canvas">Videoplátno YouTube</string>
+    <string name="play_music_videos">Přehrávat hudební videa</string>
     <string name="youtube_canvas_mode_short_clips">Krátké klipy</string>
     <string name="youtube_canvas_mode_full_video">Kompletní hudební video</string>
     <string name="canvas_content_order">Objednávka obsahu plátna</string>

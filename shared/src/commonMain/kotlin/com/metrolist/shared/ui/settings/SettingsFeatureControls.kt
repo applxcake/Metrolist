@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
@@ -69,37 +70,70 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import kotlin.math.roundToInt
 
 @Composable
-internal fun CanvasContentOrderSetting() {
+internal fun CanvasContentOrderSetting(
+    platform: SettingsPlatform,
+    enabled: Boolean,
+) {
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
+    val availableSources =
+        contentOrder.filter { platform == SettingsPlatform.ANDROID || it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
+    val enabledSources = CanvasContentSource.parseEnabled(settings.canvasEnabledSources)
+
+    fun move(
+        source: CanvasContentSource,
+        other: CanvasContentSource,
+    ) {
+        val updated = contentOrder.toMutableList()
+        val sourceIndex = updated.indexOf(source)
+        val otherIndex = updated.indexOf(other)
+        updated[sourceIndex] = other
+        updated[otherIndex] = source
+        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        contentOrder.forEachIndexed { index, source ->
+        availableSources.forEachIndexed { index, source ->
+            val label = canvasContentSourceLabel(source)
+            val sourceEnabled = enabled && (source != CanvasContentSource.YOUTUBE_MUSIC_VIDEO || settings.musicVideoPlaybackEnabled)
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(canvasContentSourceLabel(source), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
+                )
                 IconButton(
                     onClick = {
-                        val updated = contentOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                        move(source, availableSources[index - 1])
                     },
-                    enabled = index > 0,
+                    enabled = sourceEnabled && index > 0,
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
                 IconButton(
                     onClick = {
-                        val updated = contentOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                        move(source, availableSources[index + 1])
                     },
-                    enabled = index < contentOrder.lastIndex,
+                    enabled = sourceEnabled && index < availableSources.lastIndex,
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
+                ExpressiveSwitch(
+                    checked = source in enabledSources,
+                    enabled = sourceEnabled,
+                    modifier = Modifier.semantics { contentDescription = label },
+                    onCheckedChange = { enabled ->
+                        val updated = if (enabled) enabledSources + source else enabledSources - source
+                        settings.canvasEnabledSources =
+                            if (updated.isEmpty()) "NONE" else contentOrder.filter { it in updated }.joinToString(",") { it.name }
+                    },
+                )
             }
-            if (index < contentOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            if (index < availableSources.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
     }
 }

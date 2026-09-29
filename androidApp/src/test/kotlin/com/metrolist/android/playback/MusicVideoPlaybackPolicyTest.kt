@@ -23,6 +23,20 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun disabledVideoPlaybackKeepsVideoSongsPlayableAsAudio() {
+        assertFalse(shouldRequestQueueVideo(isVideoSong = true, videoPlaybackEnabled = false))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isVideoModeActive = true, videoPlaybackEnabled = false))
+        assertTrue(
+            isQueuePlaybackModeCurrent(
+                SongItem(id = "video", title = "Video", thumbnail = null, artists = emptyList(), album = null),
+                requestedWantVideo = false,
+                currentVideoViewerVisible = true,
+                videoPlaybackEnabled = false,
+            ),
+        )
+    }
+
+    @Test
     fun manualSelectionEnablesAnInitiallyAudioOnlyVideoSong() {
         val automaticVideo =
             shouldRequestQueueVideo(

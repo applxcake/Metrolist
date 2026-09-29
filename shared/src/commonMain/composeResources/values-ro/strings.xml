@@ -1659,17 +1659,12 @@
     <string name="settings_swap_player_controls_description">Poziționează comenzile playerului la mijloc și informațiile despre melodie la stânga</string>
     <string name="settings_player_interface">Interfața playerului</string>
     <string name="settings_rounded_play_button_description">Utilizează un dreptunghi cu colțuri rotunjite pentru butonul principal de redare și pauză</string>
-    <string name="settings_show_artist_photos">Afișează fotografiile artiștilor</string>
-    <string name="settings_show_artist_photos_description">Afișează fotografiile artiștilor prin aplicație</string>
     <string name="settings_artist_sources">Surse pentru copertele de album ale artistului</string>
     <string name="settings_artist_icon_source">Sursa pentru pictograma artistului</string>
     <string name="settings_artist_icon_source_description">Alege sursa folosită pentru pictogramele artistului</string>
     <string name="settings_artist_banner_source">Sursa pentru bannerul artistului</string>
     <string name="settings_artist_banner_source_description">Alege sursa folosită pentru bannerele artistului</string>
     <string name="settings_artist_source_custom">Personalizată</string>
-    <string name="settings_lastfm_photo_auto_cycle">Ciclu fotografii Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Schimbă automat fotografiile disponibile ale artistului</string>
-    <string name="settings_lastfm_photo_cycle_interval">Interval de rotație al pozelor</string>
     <string name="settings_seconds_value">%1$d (de) secunde</string>
     <string name="settings_playback_speed_locked_listen_together">Viteza de redare este fixă în timpul folosirii funcției Ascultați împreună</string>
     <string name="settings_diagnostic_logging">Jurnale pentru diagnosticare</string>
@@ -2114,8 +2109,6 @@
     <string name="radio">Radio</string>
     <string name="more_uppercase">MAI MULTE</string>
     <string name="show_less_uppercase">VEZI MAI PUȚIN</string>
-    <string name="artist_photos_title">Poze artist</string>
-    <string name="recently_selected">Selectate recent</string>
     <string name="artist_actions">Acțiuni artist</string>
     <string name="subscribed_with_count">Abonat%1$s</string>
     <string name="subscribe_with_count">Abonat%1$s</string>
@@ -2457,6 +2450,8 @@
     <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>
     <string name="youtube_canvas_quality_desc">Rezoluția folosită pentru videoclipurile muzicale YouTube afișate ca fundale canvas.</string>
     <string name="youtube_canvas_mode">Redare canvas YouTube</string>
+    <string name="youtube_video_canvas">Canvas video YouTube</string>
+    <string name="play_music_videos">Redă videoclipuri muzicale</string>
     <string name="youtube_canvas_mode_short_clips">Clipuri scurte</string>
     <string name="youtube_canvas_mode_full_video">Videoclip muzical complet</string>
     <string name="canvas_content_order">Ordinea conținutului Canvas</string>

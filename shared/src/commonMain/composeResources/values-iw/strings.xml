@@ -214,6 +214,9 @@
     <string name="youtube_canvas_quality">איכות קנבס של YouTube</string>
     <string name="youtube_canvas_quality_desc">רזולוציה המשמשת עבור סרטוני מוזיקה ב-YouTube המוצגים כרקע בד.</string>
     <string name="youtube_canvas_mode">השמעת קנבס של YouTube</string>
+    <string name="youtube_video_canvas">קנבס וידאו של YouTube</string>
+    <string name="play_music_videos">נגן סרטוני מוזיקה</string>
+    <string name="video">וידאו</string>
     <string name="youtube_canvas_mode_short_clips">קטעים קצרים</string>
     <string name="youtube_canvas_mode_full_video">קליפ מלא</string>
     <string name="enable_animated_covers">אפשר עטיפות מונפשות</string>

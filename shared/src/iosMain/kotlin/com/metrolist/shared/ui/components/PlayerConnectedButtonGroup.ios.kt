@@ -44,7 +44,6 @@ import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.MovieIcon
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -141,7 +140,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onVideoClick?.let {
                 PlayerControlAction(
-                    icon = MovieIcon,
+                    icon = MetrolistIcons.Filled.Movie,
                     contentDescription = stringResource(Res.string.video_viewer),
                     onClick = it,
                     checked = isVideoActive,

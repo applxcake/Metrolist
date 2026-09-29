@@ -207,6 +207,9 @@
     <string name="youtube_canvas_quality">YouTube vászonminőség</string>
     <string name="youtube_canvas_quality_desc">A vászonháttérként megjelenített YouTube zenei videókhoz használt felbontás.</string>
     <string name="youtube_canvas_mode">YouTube vászon lejátszás</string>
+    <string name="youtube_video_canvas">YouTube-videovászon</string>
+    <string name="play_music_videos">Zenei videók lejátszása</string>
+    <string name="video">Videó</string>
     <string name="youtube_canvas_mode_short_clips">Rövid klipek</string>
     <string name="youtube_canvas_mode_full_video">Teljes zenei videó</string>
     <string name="enable_animated_covers">Animált borítók engedélyezése</string>

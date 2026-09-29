@@ -192,6 +192,9 @@
     <string name="youtube_canvas_quality">Якасць палатна YouTube</string>
     <string name="youtube_canvas_quality_desc">Раздзяленне, якое выкарыстоўваецца для музычных відэа на YouTube, паказаных у выглядзе фону палатна.</string>
     <string name="youtube_canvas_mode">Прайграванне палатна YouTube</string>
+    <string name="youtube_video_canvas">Відэапалатно YouTube</string>
+    <string name="play_music_videos">Прайграваць музычныя відэа</string>
+    <string name="video">Відэа</string>
     <string name="youtube_canvas_mode_short_clips">Кароткія кліпы</string>
     <string name="youtube_canvas_mode_full_video">Поўнае музычнае відэа</string>
     <string name="enable_animated_covers">Уключыць аніміраваныя вокладкі</string>

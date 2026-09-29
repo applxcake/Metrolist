@@ -115,7 +115,6 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -807,7 +806,7 @@ fun PlayerMenuPanel(
                             } else {
                                 stringResource(Res.string.show_lyrics)
                             }
-                        PlayerMenuAction(LyricsIcon, lyricsLabel) {
+                        PlayerMenuAction(MetrolistIcons.Filled.Lyrics, lyricsLabel) {
                             toggle()
                             onDismiss()
                         }

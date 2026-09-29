@@ -40,6 +40,9 @@
     <string name="youtube_canvas_quality">YouTube lærred kvalitet</string>
     <string name="youtube_canvas_quality_desc">Opløsning brugt til YouTube-musikvideoer vist som lærredsbaggrunde.</string>
     <string name="youtube_canvas_mode">YouTube lærredsafspilning</string>
+    <string name="youtube_video_canvas">YouTube-videolærred</string>
+    <string name="play_music_videos">Afspil musikvideoer</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Korte klip</string>
     <string name="youtube_canvas_mode_full_video">Fuld musikvideo</string>
     <string name="enable_animated_covers">Aktiver animerede covers</string>

@@ -163,12 +163,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
         }
         group("artistDisplay", stringResource(Res.string.content_filters_artist_display)) {
             switch(
-                id = "artistPhotos",
-                title = stringResource(Res.string.settings_show_artist_photos),
-                description = stringResource(Res.string.settings_show_artist_photos_description),
-                checked = settings.showArtistPhotos,
-            ) { settings.showArtistPhotos = it }
-            switch(
                 id = "subscriberCount",
                 title = stringResource(Res.string.show_subscriber_count),
                 description = stringResource(Res.string.show_subscriber_count_desc),
@@ -205,22 +199,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                         selectedChoiceId = settings.artistBannerSource,
                     ) { host.onHostChoiceSelected(SettingsHostChoice.ARTIST_BANNER_SOURCE, it) }
                 }
-                switch(
-                    id = "lastFmPhotoAutoCycle",
-                    title = stringResource(Res.string.settings_lastfm_photo_auto_cycle),
-                    description = stringResource(Res.string.settings_lastfm_photo_auto_cycle_description),
-                    checked = settings.lastFmPhotoAutoCycle,
-                ) { host.onSettingChanged(SettingsChangeEffect.ARTIST_PHOTO_AUTO_CYCLE, it) }
-                slider(
-                    id = "lastFmPhotoCycleInterval",
-                    title = stringResource(Res.string.settings_lastfm_photo_cycle_interval),
-                    valueLabel = stringResource(Res.string.settings_seconds_value, settings.lastFmPhotoCycleInterval.roundToInt()),
-                    value = settings.lastFmPhotoCycleInterval.coerceIn(3f, 30f),
-                    range = 3f..30f,
-                    steps = 26,
-                    enabled = settings.lastFmPhotoAutoCycle,
-                    valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
-                ) { host.onFloatSettingChanged(SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL, it.roundToInt().toFloat()) }
             }
         }
         if (host.homeSections.isNotEmpty()) {

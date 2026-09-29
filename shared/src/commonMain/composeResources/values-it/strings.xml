@@ -1664,7 +1664,6 @@
     <string name="app_language">Lingua dell\u0027app</string>
     <string name="app_language_group">Lingua</string>
     <string name="app_language_system">Predefinita del sistema</string>
-    <string name="settings_show_artist_photos_description">Mostra le foto degli artisti nell\u0027app</string>
     <string name="show_artist_icons_desc">Mostra le foto profilo degli artisti nello stato di Discord</string>
     <string name="display_name">Nome visualizzato</string>
     <string name="display_gaps_between_sections">Separa le strofe del testo</string>
@@ -1751,7 +1750,6 @@
     <string name="settings_swap_player_controls_description">Posiziona i controlli del lettore al centro e le informazioni del brano a sinistra</string>
     <string name="settings_player_interface">Interfaccia del lettore</string>
     <string name="settings_rounded_play_button_description">Utilizza un rettangolo arrotondato per il pulsante riproduci/pausa</string>
-    <string name="settings_show_artist_photos">Mostra le foto degli artisti</string>
     <string name="settings_artist_sources">Fonte immagini artista</string>
     <string name="settings_artist_icon_source">Fonte icona artista</string>
     <string name="settings_artist_icon_source_description">Scegli le fonti per le icone degli artisti</string>
@@ -1762,9 +1760,6 @@
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="video_stats_mv_source">Fonte MV</string>
     <string name="video_stats_stream_source">Fonte Stream</string>
-    <string name="settings_lastfm_photo_auto_cycle">Alterna foto da Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Alterna automaticamente tra le foto degli artisti disponibili</string>
-    <string name="settings_lastfm_photo_cycle_interval">Intervallo di ciclo foto</string>
     <string name="settings_seconds_value">%1$d secondi</string>
     <string name="settings_playback_speed_locked_listen_together">La velocità di riproduzione è fissata quando si utilizza Listen Together</string>
     <string name="settings_diagnostic_logging">Log di diagnostica</string>
@@ -2180,8 +2175,6 @@
     <string name="show_all_top_songs">Mostra tutto</string>
     <string name="more_uppercase">DI PIÙ</string>
     <string name="show_less_uppercase">MOSTRA MENO</string>
-    <string name="artist_photos_title">Foto Artista</string>
-    <string name="recently_selected">Selezionati di recente</string>
     <string name="artist_actions">Azioni artista</string>
     <string name="library_filter_playlists">Playlist</string>
     <string name="library_filter_albums">Album</string>
@@ -2429,6 +2422,8 @@
     <string name="youtube_canvas_quality">Qualità dei canvas di YouTube</string>
     <string name="youtube_canvas_quality_desc">Risoluzione utilizzata per i video musicali di YouTube, mostrati come canvas sullo sfondo.</string>
     <string name="youtube_canvas_mode">Riproduzione dei canvas di YouTube</string>
+    <string name="youtube_video_canvas">Canvas video di YouTube</string>
+    <string name="play_music_videos">Riproduci video musicali</string>
     <string name="youtube_canvas_mode_short_clips">Brevi clips</string>
     <string name="youtube_canvas_mode_full_video">Video musicale completo</string>
     <string name="canvas_content_order">Ordine contenuto di Canvas</string>

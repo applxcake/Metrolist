@@ -287,6 +287,7 @@ internal fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.V, AwtKeyEvent.VK_V) -> {
+            if (!Settings.shared.musicVideoPlaybackEnabled) return true
             if (PlayerState.isVideoActive) {
                 PlayerState.closeVideoViewer()
             } else {

@@ -1628,17 +1628,12 @@
     <string name="settings_swap_player_controls_description">Bedienelemente in der Mitte und Songinformationen links platzieren</string>
     <string name="settings_player_interface">Player-Oberfläche</string>
     <string name="settings_rounded_play_button_description">Verwende ein abgerundetes Rechteck für die Wiedergabe- und Pausetaste</string>
-    <string name="settings_show_artist_photos">Künstlerfotos anzeigen</string>
-    <string name="settings_show_artist_photos_description">Künstlerfotos in der gesamten App anzeigen</string>
     <string name="settings_artist_sources">Quellen für Künstler-Grafiken</string>
     <string name="settings_artist_icon_source">Künstlericons-Quelle</string>
     <string name="settings_artist_icon_source_description">Wähle die für Künstler-Icons verwendete Quelle</string>
     <string name="settings_artist_banner_source">Künstlerbanner-Quelle</string>
     <string name="settings_artist_banner_source_description">Wähle die für Künstlerbanner verwendete Quelle</string>
     <string name="settings_artist_source_custom">Benutzerdefiniert</string>
-    <string name="settings_lastfm_photo_auto_cycle">Last.fm-Fotos durchwechseln</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Automatisch durch verfügbare Künstlerfotos wechseln</string>
-    <string name="settings_lastfm_photo_cycle_interval">Intervall für Fotowechsel</string>
     <string name="settings_seconds_value">%1$d Sekunden</string>
     <string name="settings_playback_speed_locked_listen_together">Die Wiedergabegeschwindigkeit ist beim Nutzen der Zusammen Hören-Funktion festgelegt</string>
     <string name="settings_diagnostic_logging">Diagnoseprotokollierung</string>
@@ -2076,8 +2071,6 @@
     <string name="radio">Radio</string>
     <string name="more_uppercase">MEHR</string>
     <string name="show_less_uppercase">WENIGER ANZEIGEN</string>
-    <string name="artist_photos_title">Künstlerfotos</string>
-    <string name="recently_selected">Zuletzt ausgewählt</string>
     <string name="artist_actions">Künstler-Aktionen</string>
     <string name="subscribed_with_count">Abonniert%1$s</string>
     <string name="subscribe_with_count">Abonnieren%1$s</string>
@@ -2398,6 +2391,8 @@
     <string name="youtube_canvas_quality">YouTube Canvas-Qualität</string>
     <string name="youtube_canvas_quality_desc">Auflösung der YouTube-Musikvideos, die als Canvas-Hintergründe angezeigt werden.</string>
     <string name="youtube_canvas_mode">YouTube Canvas-Wiedergabe</string>
+    <string name="youtube_video_canvas">YouTube-Video-Canvas</string>
+    <string name="play_music_videos">Musikvideos abspielen</string>
     <string name="youtube_canvas_mode_short_clips">Kurze Clips</string>
     <string name="youtube_canvas_mode_full_video">Vollständiges Musikvideo</string>
     <string name="canvas_content_order">Reihenfolge der Canvas-Inhalte</string>

@@ -263,11 +263,12 @@ internal fun PlayerBottomControls(
 internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean,
     hideVideoSongs: Boolean,
+    videoPlaybackEnabled: Boolean,
     songId: String?,
     musicVideoType: String?,
 ): Boolean {
     if (isListenTogetherGuest) return false
-    if (hideVideoSongs) return false
+    if (hideVideoSongs || !videoPlaybackEnabled) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
     if (songId.startsWith("local_")) return false

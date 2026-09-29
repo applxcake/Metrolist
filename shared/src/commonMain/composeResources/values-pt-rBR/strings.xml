@@ -1828,7 +1828,6 @@
     <string name="spotify_import_limit_warning">Importações do Spotify estão limitadas ás primeiras 5,000 faixas em cada playlist.</string>
     <string name="spotify_import_choose_destination">Escolha o destino</string>
     <string name="spotify_import_matching_songs">Correspondendo as músicas do Spotify</string>
-    <string name="settings_show_artist_photos">Mostrar fotos dos artista</string>
     <string name="settings_app_layout">Layout do aplicativo</string>
     <string name="settings_floating_search">Pesquisa flutuante</string>
     <string name="settings_floating_search_description">Abrir a pesquisa no pop-up de destaque</string>
@@ -1844,7 +1843,6 @@
     <string name="settings_swap_player_controls_description">Coloca os botões do reprodutor no meio e as informações da música na direita</string>
     <string name="settings_player_interface">Interface do reprodutor</string>
     <string name="settings_rounded_play_button_description">Usa um retângulo redondo para o reprodutor principal e o botão de pausa</string>
-    <string name="settings_show_artist_photos_description">Mostra as fotos dos artista em todo o aplicativo</string>
     <string name="settings_artist_sources">Fontes das imagens do artista</string>
     <string name="settings_artist_icon_source">Fontes dos ícones do artista</string>
     <string name="settings_artist_icon_source_description">Escolha a fonte usada para o ícone do artista</string>
@@ -1855,7 +1853,6 @@
     <string name="discord_logged_in">Conectado</string>
     <string name="discord_app_id_help">Determina o nome da atividade mostrado no Discord. Crie o seu própio aplicativo no discord.com/developers/aplications.</string>
     <string name="discord_available_variables">Variantes disponíveis:</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Rotaciona automaticamente entre as fotos do artista disponíveis</string>
     <string name="settings_seconds_value">%1$d segundos</string>
     <string name="settings_playback_speed_locked_listen_together">Velocidade da reprodução está corrigido no Ouvir Juntos</string>
     <string name="listen_together_how_it_works">Como funciona</string>
@@ -1868,8 +1865,6 @@
     <string name="top_tracks">Top faixas</string>
     <string name="shortcut_toggle_shuffle">Ligar o aleatório</string>
     <string name="account_retry_cleanup">Tentar a limpeza novamente</string>
-    <string name="settings_lastfm_photo_auto_cycle">Ciclo das fotos Last.fm</string>
-    <string name="settings_lastfm_photo_cycle_interval">Invertalo do ciclo de fotos</string>
     <string name="settings_diagnostic_logging">Conexão diagnóstica</string>
     <string name="settings_diagnostic_logging_description">Escreva diagnósticos do aplicativo para um arquivo de registros local</string>
     <string name="settings_view_application_logs">Ver registros do aplicativo</string>
@@ -1929,6 +1924,8 @@
     <string name="youtube_canvas_quality">Qualidade do fundo do YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolução dos vídeos musicais do YouTube exibidos como fundos do Canvas.</string>
     <string name="youtube_canvas_mode">Reprodução do Canvas do YouTube</string>
+    <string name="youtube_video_canvas">Canvas de vídeo do YouTube</string>
+    <string name="play_music_videos">Reproduzir videoclipes</string>
     <string name="youtube_canvas_mode_short_clips">Clipes curtos</string>
     <string name="youtube_canvas_mode_full_video">Vídeo musical completo</string>
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>

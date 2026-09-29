@@ -40,7 +40,6 @@ private val MAC_ENCRYPTED_FILE_MAGIC = byteArrayOf(0x4d, 0x4c, 0x53, 0x4b, 0x31)
 private const val LEGACY_PREFERENCES_MIGRATED = "desktopLegacyPreferencesMigrated"
 private const val LEGACY_SECRET_CLEANUP_V2 = "desktopLegacySecretCleanupV2"
 private const val AUTO_CACHE_DEFAULT_MIGRATION = "desktopAutoCacheDefaultDisabledV1"
-private const val ARTIST_PHOTOS_OPT_IN_MIGRATION = "desktopArtistPhotosOptInV1"
 
 private val secretKeys =
     setOf(
@@ -346,10 +345,6 @@ private fun migrateLegacyPreferences(
     if (!publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) {
         publicProperties.setProperty("songCacheEnabled", false.toString())
         publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
-    }
-    if (!publicProperties.getProperty(ARTIST_PHOTOS_OPT_IN_MIGRATION).toBoolean()) {
-        publicProperties.setProperty("showArtistPhotos", false.toString())
-        publicProperties.setProperty(ARTIST_PHOTOS_OPT_IN_MIGRATION, true.toString())
     }
 
     atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")

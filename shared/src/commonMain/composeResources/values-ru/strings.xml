@@ -1709,17 +1709,12 @@
     <string name="settings_swap_player_controls_description">Ставит элементы управления плеером в центре, а информацию о песне - слева</string>
     <string name="settings_player_interface">Интерфейс плеера</string>
     <string name="settings_rounded_play_button_description">Использует скругленный прямоугольник для основной кнопки проигрывания и паузы</string>
-    <string name="settings_show_artist_photos">Показывать фотографии исполнителей</string>
-    <string name="settings_show_artist_photos_description">Отображает фотографии исполнителей по всему приложению</string>
     <string name="settings_artist_sources">Источники изображений исполнителя</string>
     <string name="settings_artist_icon_source">Источник иконки исполнителя</string>
     <string name="settings_artist_icon_source_description">Выберите источник, используемый для иконок исполнителя</string>
     <string name="settings_artist_banner_source">Источник баннера исполнителя</string>
     <string name="settings_artist_banner_source_description">Выберите источник, используемый для баннера исполнителя</string>
     <string name="settings_artist_source_custom">Пользовательский</string>
-    <string name="settings_lastfm_photo_auto_cycle">Чередование фото Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Автоматически чередовать доступные фотографии исполнителя</string>
-    <string name="settings_lastfm_photo_cycle_interval">Интервал циклической смены фотографий</string>
     <string name="settings_seconds_value">%1$d секунд</string>
     <string name="settings_playback_speed_locked_listen_together">Скорость воспроизведения фиксирована при использовании Слушать Вместе</string>
     <string name="settings_diagnostic_logging">Диагностическое логирование</string>
@@ -2163,8 +2158,6 @@
     <string name="radio">Радио</string>
     <string name="more_uppercase">ЕЩЕ</string>
     <string name="show_less_uppercase">ПОКАЗАТЬ МЕНЬШЕ</string>
-    <string name="artist_photos_title">Фотографии исполнителя</string>
-    <string name="recently_selected">Недавно выбранные</string>
     <string name="artist_actions">Действия исполнителя</string>
     <string name="subscribed_with_count">Подписано%1$s</string>
     <string name="subscribe_with_count">Подписаться%1$s</string>
@@ -2486,6 +2479,8 @@
     <string name="youtube_canvas_quality">Качество фона YouTube</string>
     <string name="youtube_canvas_quality_desc">Разрешение, используемое для клипов YouTube, отображается в качестве фона.</string>
     <string name="youtube_canvas_mode">Воспроизведение YouTube фона</string>
+    <string name="youtube_video_canvas">Видеофон YouTube</string>
+    <string name="play_music_videos">Воспроизводить музыкальные видео</string>
     <string name="youtube_canvas_mode_short_clips">Короткие клипы</string>
     <string name="youtube_canvas_mode_full_video">Полный клип</string>
     <string name="canvas_content_order">Порядок содержимого фона</string>

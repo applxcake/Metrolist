@@ -34,6 +34,9 @@
     <string name="youtube_canvas_quality">YouTube canvas quality</string>
     <string name="youtube_canvas_quality_desc">Resolution used for YouTube music videos shown as canvas backgrounds.</string>
     <string name="youtube_canvas_mode">YouTube canvas playback</string>
+    <string name="youtube_video_canvas">YouTube video canvas</string>
+    <string name="play_music_videos">Play music videos</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Short clips</string>
     <string name="youtube_canvas_mode_full_video">Full music video</string>
     <string name="enable_animated_covers">Enable animated covers</string>

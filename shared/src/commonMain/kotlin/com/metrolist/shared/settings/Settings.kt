@@ -26,6 +26,7 @@ import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
+import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -54,6 +55,7 @@ import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
+import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
@@ -246,6 +248,7 @@ class Settings(
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
     var canvasContentOrder by preference(CanvasContentOrderKey, "YOUTUBE_MUSIC_VIDEO,SPOTIFY_CANVAS,APPLE_MUSIC")
+    var canvasEnabledSources by preference(CanvasEnabledSourcesKey, "")
     var lyricsShowTranslations by preference(false)
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
@@ -302,7 +305,6 @@ class Settings(
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
-    var showArtistPhotos by preference(false)
     var showArtistSubscriberCount by preference(true)
     var showMonthlyListeners by preference(true)
     var showLikedPlaylist by preference(true)
@@ -377,12 +379,9 @@ class Settings(
     var lastFmDelayPercent by preference(0.5f)
     var lastFmMinDuration by preference(30)
     var lastFmMaxDelay by preference(180)
-    var lastFmPhotoAutoCycle by preference(false)
-    var lastFmPhotoCycleInterval by preference(6f)
     var lastFmArtistAvatarsJson by preference("{}")
     var artistBannerSource by preference("YOUTUBE")
     var artistIconSource by preference("YOUTUBE")
-    var artistLastFmPhotosJson by preference("{}") // artistId -> selected Last.fm photo URL
     var artistCustomBannersJson by preference("{}")
 
     var listenBrainzToken by preference("")
@@ -440,6 +439,7 @@ class Settings(
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
+    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
     var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
     var youtubeCanvasMode by preference(YouTubeCanvasModeKey, YouTubeCanvasMode.SHORT_CLIPS)

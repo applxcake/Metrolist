@@ -200,6 +200,9 @@
     <string name="youtube_canvas_quality">YouTube Canvasの画質</string>
     <string name="youtube_canvas_quality_desc">Canvasの背景に表示するYouTubeミュージックビデオの解像度。</string>
     <string name="youtube_canvas_mode">YouTube Canvasの再生方法</string>
+    <string name="youtube_video_canvas">YouTube 動画キャンバス</string>
+    <string name="play_music_videos">ミュージックビデオを再生</string>
+    <string name="video">動画</string>
     <string name="youtube_canvas_mode_short_clips">短いクリップ</string>
     <string name="youtube_canvas_mode_full_video">ミュージックビデオ全編</string>
     <string name="enable_animated_covers">アニメーションカバーを有効にする</string>

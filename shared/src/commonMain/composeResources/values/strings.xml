@@ -574,6 +574,10 @@
     <string name="youtube_canvas_quality_desc">Resolution used for YouTube music videos shown as canvas backgrounds.</string>
     <!-- Translators: Option or section label for YouTube canvas playback mode. -->
     <string name="youtube_canvas_mode">YouTube canvas playback</string>
+    <!-- Translators: Section heading for YouTube videos used as animated Canvas artwork. -->
+    <string name="youtube_video_canvas">YouTube video canvas</string>
+    <!-- Translators: Switch that enables music-video playback while retaining audio-only playback for video songs when off. -->
+    <string name="play_music_videos">Play music videos</string>
     <!-- Translators: YouTube canvas mode that loops several short segments. -->
     <string name="youtube_canvas_mode_short_clips">Short clips</string>
     <!-- Translators: YouTube canvas mode that plays the full video. -->
@@ -1474,7 +1478,7 @@
     <!-- Translators: Supporting text beneath the block AI slop artists option in the settings. -->
     <string name="block_ai_slop_artists_desc">Hide channels listed by Override92/AiSList. The CC BY-NC 4.0 list refreshes daily and remains available offline.</string>
     <!-- Translators: Option or section label for content filters artist display in the settings. -->
-    <string name="content_filters_artist_display">Artist Display</string>
+    <string name="content_filters_artist_display">Artist display</string>
     <!-- Translators: Imperative action label for show subscriber count in the settings. -->
     <string name="show_subscriber_count">Show subscriber count</string>
     <!-- Translators: Supporting text beneath the show subscriber count option in the settings. -->
@@ -3641,10 +3645,6 @@
     <string name="settings_player_interface">Player interface</string>
     <!-- Translators: Supporting text beneath the rounded play button option in the settings. -->
     <string name="settings_rounded_play_button_description">Use a rounded rectangle for the main play and pause button</string>
-    <!-- Translators: Imperative action label for show artist photos in the settings. -->
-    <string name="settings_show_artist_photos">Show artist photos</string>
-    <!-- Translators: Supporting text beneath the show artist photos option in the settings. -->
-    <string name="settings_show_artist_photos_description">Display artist photos throughout the app</string>
     <!-- Translators: Option or section label for artist sources in the settings. -->
     <string name="settings_artist_sources">Artist artwork sources</string>
     <!-- Translators: Option or section label for artist icon source in the settings. -->
@@ -3662,12 +3662,6 @@
     <string name="settings_artist_source_lastfm" translatable="false">Last.fm</string>
     <!-- Translators: Option or section label for artist source custom in the settings. -->
     <string name="settings_artist_source_custom">Custom</string>
-    <!-- Translators: Option or section label for photo auto cycle in the settings. -->
-    <string name="settings_lastfm_photo_auto_cycle">Cycle Last.fm photos</string>
-    <!-- Translators: Supporting text beneath the photo auto cycle option in the settings. -->
-    <string name="settings_lastfm_photo_auto_cycle_description">Automatically rotate through available artist photos</string>
-    <!-- Translators: Option or section label for photo cycle interval in the settings. -->
-    <string name="settings_lastfm_photo_cycle_interval">Photo cycle interval</string>
     <!-- Translators: Option or section label for seconds value in the settings. %1$d is the second count. -->
     <string name="settings_seconds_value">%1$d seconds</string>
     <!-- Translators: Option or section label for speed locked listen together in the settings. -->
@@ -4593,10 +4587,6 @@
     <string name="more_uppercase">MORE</string>
     <!-- Translators: Imperative action label for show less uppercase; retained for translation compatibility but not currently referenced by app code. -->
     <string name="show_less_uppercase">SHOW LESS</string>
-    <!-- Translators: Heading for artist photos in the artist screen. -->
-    <string name="artist_photos_title">Artist Photos</string>
-    <!-- Translators: Label for recently selected in the artist screen. -->
-    <string name="recently_selected">Recently selected</string>
     <!-- Translators: Label for artist actions in the artist screen. -->
     <string name="artist_actions">Artist actions</string>
     <!-- Translators: Label for subscribed with count; retained for translation compatibility but not currently referenced by app code. %1$s is the optional subscriber count. -->

@@ -724,6 +724,9 @@
     <string name="youtube_canvas_quality">Qualidade do fundo do YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolução dos vídeos musicais do YouTube apresentados como fundos do Canvas.</string>
     <string name="youtube_canvas_mode">Reprodução do Canvas do YouTube</string>
+    <string name="youtube_video_canvas">Canvas de vídeo do YouTube</string>
+    <string name="play_music_videos">Reproduzir vídeos musicais</string>
+    <string name="video">Vídeo</string>
     <string name="youtube_canvas_mode_short_clips">Clipes curtos</string>
     <string name="youtube_canvas_mode_full_video">Vídeo musical completo</string>
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>

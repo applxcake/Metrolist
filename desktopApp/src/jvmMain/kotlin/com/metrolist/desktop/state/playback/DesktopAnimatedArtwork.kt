@@ -45,8 +45,9 @@ internal class DesktopAnimatedArtwork(
                     Settings.shared.enableAnimatedCovers,
                     Settings.shared.animatedCoverResolution,
                     Settings.shared.canvasContentOrder,
-                )
-            }.distinctUntilChanged().collectLatest { (enabled, _, _) ->
+                ) to Settings.shared.canvasEnabledSources
+            }.distinctUntilChanged().collectLatest { (options, _) ->
+                val (enabled, _, _) = options
                 if (enabled) {
                     currentTrack?.let(::fetchAnimatedCover)
                 } else {
@@ -84,6 +85,13 @@ internal class DesktopAnimatedArtwork(
 
     private fun fetchAnimatedCover(song: SongItem) {
         if (!Settings.shared.enableAnimatedCovers) return
+        val enabledSources = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
+        if (CanvasContentSource.SPOTIFY_CANVAS !in enabledSources && CanvasContentSource.APPLE_MUSIC !in enabledSources) {
+            animatedCoverFetchJob?.cancel()
+            _animatedCoverUrl = null
+            animatedCoverSongId = null
+            return
+        }
         val artist = song.artists.joinToString(", ") { it.name }
         if (artist.isBlank()) return
         val songId = song.id
@@ -97,6 +105,7 @@ internal class DesktopAnimatedArtwork(
                             coroutineScope {
                                 val spotify =
                                     async {
+                                        if (CanvasContentSource.SPOTIFY_CANVAS !in enabledSources) return@async null
                                         directCanvasProvider.getSpotifyCanvas(
                                             title = song.title,
                                             artist = artist,
@@ -107,6 +116,7 @@ internal class DesktopAnimatedArtwork(
                                     }
                                 val appleMusic =
                                     async {
+                                        if (CanvasContentSource.APPLE_MUSIC !in enabledSources) return@async null
                                         AppState.animatedArtworkService
                                             .fetchAnimatedCover(
                                                 song.title,
@@ -126,13 +136,16 @@ internal class DesktopAnimatedArtwork(
                 if (Settings.shared.enableAnimatedCovers && currentTrack?.id == songId) {
                     _animatedCoverUrl =
                         result?.let { (spotify, appleMusic) ->
-                            CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder).firstNotNullOfOrNull { source ->
-                                when (source) {
-                                    CanvasContentSource.SPOTIFY_CANVAS -> spotify
-                                    CanvasContentSource.APPLE_MUSIC -> appleMusic
-                                    CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> null
+                            CanvasContentSource
+                                .parseOrder(Settings.shared.canvasContentOrder)
+                                .filter { it in CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources) }
+                                .firstNotNullOfOrNull { source ->
+                                    when (source) {
+                                        CanvasContentSource.SPOTIFY_CANVAS -> spotify
+                                        CanvasContentSource.APPLE_MUSIC -> appleMusic
+                                        CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> null
+                                    }
                                 }
-                            }
                         }
                     animatedCoverSongId = songId
                 }

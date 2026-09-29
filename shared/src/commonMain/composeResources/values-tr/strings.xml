@@ -1628,17 +1628,12 @@
     <string name="settings_swap_player_controls_description">Oynatıcı kontrollerini ortaya, şarkı bilgilerini sola yerleştir</string>
     <string name="settings_player_interface">Oynatıcı arayüzü</string>
     <string name="settings_rounded_play_button_description">Ana oynat ve duraklat düğmesi için yuvarlatılmış dikdörtgen kullan</string>
-    <string name="settings_show_artist_photos">Sanatçı fotoğraflarını göster</string>
-    <string name="settings_show_artist_photos_description">Uygulama genelinde sanatçı fotoğraflarını görüntüle</string>
     <string name="settings_artist_sources">Sanatçı görsel kaynakları</string>
     <string name="settings_artist_icon_source">Sanatçı simgesi kaynağı</string>
     <string name="settings_artist_icon_source_description">Sanatçı simgeleri için kullanılan kaynağı seçin</string>
     <string name="settings_artist_banner_source">Sanatçı afişi kaynağı</string>
     <string name="settings_artist_banner_source_description">Sanatçı afişleri için kullanılan kaynağı seçin</string>
     <string name="settings_artist_source_custom">Özel</string>
-    <string name="settings_lastfm_photo_auto_cycle">Last.fm fotoğraflarını döndür</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Mevcut sanatçı fotoğrafları arasında otomatik geçiş yap</string>
-    <string name="settings_lastfm_photo_cycle_interval">Fotoğraf değiştirme aralığı</string>
     <string name="settings_seconds_value">%1$d saniye</string>
     <string name="settings_playback_speed_locked_listen_together">Birlikte Dinle kullanılırken çalma hızı sabittir</string>
     <string name="settings_diagnostic_logging">Tanılama günlüğü</string>
@@ -2080,8 +2075,6 @@
     <string name="radio">Radyo</string>
     <string name="more_uppercase">DAHA FAZLA</string>
     <string name="show_less_uppercase">DAHA AZ GÖSTER</string>
-    <string name="artist_photos_title">Sanatçı Fotoğrafları</string>
-    <string name="recently_selected">Son seçilenler</string>
     <string name="artist_actions">Sanatçı işlemleri</string>
     <string name="subscribed_with_count">Abone olundu%1$s</string>
     <string name="subscribe_with_count">Abone ol%1$s</string>
@@ -2374,6 +2367,8 @@
     <string name="youtube_canvas_quality">YouTube tuval kalitesi</string>
     <string name="youtube_canvas_quality_desc">Kanvas arka planlar olarak gösterilen YouTube müzik videoları için kullanılan çözünürlük.</string>
     <string name="youtube_canvas_mode">YouTube tuvali oynatma</string>
+    <string name="youtube_video_canvas">YouTube video tuvali</string>
+    <string name="play_music_videos">Müzik videolarını oynat</string>
     <string name="youtube_canvas_mode_short_clips">Kısa klipler</string>
     <string name="youtube_canvas_mode_full_video">Tam müzik videosu</string>
     <string name="canvas_content_order">Kanvas içerik sırası</string>

@@ -303,8 +303,9 @@ internal fun shouldRequestQueueVideo(
     isVideoModeActive: Boolean? = null,
     isLocal: Boolean = false,
     isPodcast: Boolean = false,
+    videoPlaybackEnabled: Boolean = true,
 ): Boolean {
-    if (isLocal || isPodcast) return false
+    if (!videoPlaybackEnabled || isLocal || isPodcast) return false
     return when (isVideoModeActive) {
         true -> true
         false -> false
@@ -316,6 +317,7 @@ internal fun isQueuePlaybackModeCurrent(
     song: SongItem,
     requestedWantVideo: Boolean,
     currentVideoViewerVisible: Boolean,
+    videoPlaybackEnabled: Boolean = true,
 ): Boolean =
     requestedWantVideo ==
         shouldRequestQueueVideo(
@@ -323,6 +325,7 @@ internal fun isQueuePlaybackModeCurrent(
             isVideoModeActive = currentVideoViewerVisible,
             isLocal = song.isLocal || song.id.startsWith("local_"),
             isPodcast = song.isPodcast,
+            videoPlaybackEnabled = videoPlaybackEnabled,
         )
 
 internal fun shouldResolveMusicTrackCounterpart(
@@ -442,7 +445,7 @@ internal fun androidVideoMaxHeight(
 internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
     toContentHints().let { hints ->
         hints.copy(
-            wantVideo = wantVideo,
+            wantVideo = wantVideo && Settings.shared.musicVideoPlaybackEnabled,
             maxVideoHeight = androidVideoMaxHeight(Settings.shared.musicVideoQuality, hints.maxVideoHeight),
         )
     }

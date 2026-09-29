@@ -218,6 +218,9 @@
     <string name="youtube_canvas_quality">Ποιότητα καμβά YouTube</string>
     <string name="youtube_canvas_quality_desc">Ανάλυση που χρησιμοποιείται για μουσικά βίντεο YouTube που εμφανίζονται ως φόντο καμβά.</string>
     <string name="youtube_canvas_mode">Αναπαραγωγή καμβά YouTube</string>
+    <string name="youtube_video_canvas">Καμβάς βίντεο YouTube</string>
+    <string name="play_music_videos">Αναπαραγωγή μουσικών βίντεο</string>
+    <string name="video">Βίντεο</string>
     <string name="youtube_canvas_mode_short_clips">Σύντομα κλιπ</string>
     <string name="youtube_canvas_mode_full_video">Πλήρες μουσικό βίντεο</string>
     <string name="enable_animated_covers">Ενεργοποίηση κινούμενων εξώφυλλων</string>

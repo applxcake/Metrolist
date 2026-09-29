@@ -1041,7 +1041,6 @@
     <string name="update_failed">अपडेट असफल भयो</string>
     <string name="update_available">अपडेट उपलब्ध छ</string>
     <string name="show_less_top_songs">कम देखाउनुहोस्</string>
-    <string name="artist_photos_title">कलाकारका फोटोहरू</string>
     <string name="liked_songs_empty_hint">तपाईंलाई मन परेका गीतहरू यहाँ देखिनेछन्।\nकुनै पनि गीतमा रहेको मुटुको आइकनमा ट्याप गरेर त्यसलाई मन परेका गीतहरूमा हाल्नुहोस।</string>
     <string name="downloaded_songs_title">डाउनलोड गरिएका गीतहरू</string>
     <string name="downloaded_songs_subtitle">अफलाइन उपलब्ध</string>
@@ -1098,6 +1097,9 @@
     <string name="youtube_canvas_quality">YouTube क्यानभास गुणस्तर</string>
     <string name="youtube_canvas_quality_desc">क्यानभास पृष्ठभूमिको रूपमा देखाइएको YouTube संगीत भिडियोहरूको लागि प्रयोग गरिएको रिजोल्युसन।</string>
     <string name="youtube_canvas_mode">YouTube क्यानभास प्लेब्याक</string>
+    <string name="youtube_video_canvas">YouTube भिडियो क्यानभास</string>
+    <string name="play_music_videos">सङ्गीत भिडियोहरू प्ले गर्नुहोस्</string>
+    <string name="video">भिडियो</string>
     <string name="youtube_canvas_mode_short_clips">छोटो क्लिपहरू</string>
     <string name="youtube_canvas_mode_full_video">पूरा म्युजिक भिडियो</string>
     <string name="canvas_content_order">क्यानभास सामग्री क्रम</string>

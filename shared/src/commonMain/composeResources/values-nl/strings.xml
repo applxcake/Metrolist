@@ -1322,6 +1322,9 @@
     <string name="youtube_canvas_quality">Canvaskwaliteit van YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolutie die wordt gebruikt voor YouTube-muziekvideo\u0027s die worden weergegeven als canvasachtergronden.</string>
     <string name="youtube_canvas_mode">YouTube-canvas afspelen</string>
+    <string name="youtube_video_canvas">YouTube-videocanvas</string>
+    <string name="play_music_videos">Muziekvideo\u0027s afspelen</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Korte clips</string>
     <string name="youtube_canvas_mode_full_video">Volledige muziekvideo</string>
     <string name="canvas_content_order">Volgorde canvasinhoud</string>

@@ -201,6 +201,9 @@
     <string name="youtube_canvas_quality">คุณภาพแคนวาสของ YouTube</string>
     <string name="youtube_canvas_quality_desc">ความละเอียดที่ใช้สำหรับมิวสิควิดีโอ YouTube ที่แสดงเป็นพื้นหลังแคนวาส</string>
     <string name="youtube_canvas_mode">การเล่น YouTube Canvas</string>
+    <string name="youtube_video_canvas">แคนวาสวิดีโอ YouTube</string>
+    <string name="play_music_videos">เล่นมิวสิกวิดีโอ</string>
+    <string name="video">วิดีโอ</string>
     <string name="youtube_canvas_mode_short_clips">คลิปสั้น</string>
     <string name="youtube_canvas_mode_full_video">มิวสิควีดีโอเต็ม</string>
     <string name="enable_animated_covers">เปิดใช้งานหน้าปกแบบเคลื่อนไหว</string>

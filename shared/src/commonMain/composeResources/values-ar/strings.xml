@@ -329,6 +329,9 @@
     <string name="youtube_canvas_quality">جودة خلفية YouTube</string>
     <string name="youtube_canvas_quality_desc">دقة فيديوهات YouTube الموسيقية المعروضة كخلفيات Canvas.</string>
     <string name="youtube_canvas_mode">تشغيل Canvas على YouTube</string>
+    <string name="youtube_video_canvas">لوحة فيديو YouTube</string>
+    <string name="play_music_videos">تشغيل مقاطع الفيديو الموسيقية</string>
+    <string name="video">فيديو</string>
     <string name="youtube_canvas_mode_short_clips">مقاطع قصيرة</string>
     <string name="youtube_canvas_mode_full_video">الفيديو الموسيقي بالكامل</string>
     <string name="canvas_content_order">ترتيب محتوى Canvas</string>

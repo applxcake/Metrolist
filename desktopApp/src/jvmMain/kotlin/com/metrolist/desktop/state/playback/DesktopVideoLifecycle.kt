@@ -23,6 +23,7 @@ import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.playback.VideoPlayerStats
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -192,6 +193,7 @@ internal class DesktopVideoLifecycle(
         song: SongItem,
         generation: Long,
     ) {
+        if (!Settings.shared.musicVideoPlaybackEnabled) return
         if (!UiState.showVideoViewer && !UiState.showVideoFullscreen && !isVideoActive) return
         if (song.id.startsWith("local_") || (status().canonicalMedia() && !song.isVideoSong)) return
         val instanceId = player.currentPlaybackInstanceId
@@ -673,6 +675,7 @@ internal class DesktopVideoLifecycle(
         startMs: Long? = null,
         resetRecovery: Boolean = true,
     ) {
+        if (!Settings.shared.musicVideoPlaybackEnabled) return
         if (!UiState.showVideoViewer && !UiState.showVideoFullscreen) return
         val targetUrl = player.currentPlaybackResource.value?.videoUrl
         if (!force && pendingVideoUrl == targetUrl && targetUrl != null) {

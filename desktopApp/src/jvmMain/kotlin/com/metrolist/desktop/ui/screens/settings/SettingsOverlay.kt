@@ -336,15 +336,14 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     value?.let(AppLogger::setEnabled)
                                 }
 
-                                SettingsChangeEffect.ARTIST_PHOTO_AUTO_CYCLE -> {
-                                    if (value != null && value != ArtistState.lastFmPhotoAutoCycle) ArtistState.toggleLastFmAutoCycle()
+                                SettingsChangeEffect.VIDEO_PLAYBACK -> {
+                                    if (value == false) PlayerState.closeVideoViewer()
                                 }
 
                                 SettingsChangeEffect.AUDIO,
                                 SettingsChangeEffect.CONTENT,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
                                 SettingsChangeEffect.PLAYBACK_SPEED,
-                                SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL,
                                 -> {
                                 }
                             }
@@ -352,7 +351,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         onFloatSettingChanged = { effect, value ->
                             when (effect) {
                                 SettingsChangeEffect.PLAYBACK_SPEED -> PlayerState.setPlaybackSpeed(value)
-                                SettingsChangeEffect.ARTIST_PHOTO_CYCLE_INTERVAL -> ArtistState.updateLastFmPhotoCycleInterval(value)
                                 else -> Unit
                             }
                         },

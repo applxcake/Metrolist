@@ -30,6 +30,9 @@ enum class CanvasContentSource {
 
         fun serialize(order: List<CanvasContentSource>): String =
             order.distinct().filter { it in defaultOrder }.joinToString(",") { it.name }
+
+        fun parseEnabled(csv: String): Set<CanvasContentSource> =
+            if (csv.isBlank()) entries.toSet() else csv.split(",").mapNotNull { token -> entries.find { it.name == token.trim() } }.toSet()
     }
 }
 
@@ -106,10 +109,14 @@ fun selectAnimatedCoverUrl(
     animatedCoversEnabled: Boolean,
     failedUrls: Set<String> = emptySet(),
     contentOrder: List<CanvasContentSource> = CanvasContentSource.defaultOrder,
+    enabledSources: Set<CanvasContentSource> = CanvasContentSource.entries.toSet(),
 ): String? {
     if (!animatedCoversEnabled) return null
-    if (thumbnailStyle != PlayerThumbnailStyle.CANVAS) return animatedCoverUrl?.takeUnless { it in failedUrls }
+    if (thumbnailStyle != PlayerThumbnailStyle.CANVAS) {
+        return animatedCoverUrl?.takeIf { CanvasContentSource.APPLE_MUSIC in enabledSources && it !in failedUrls }
+    }
     for (source in contentOrder) {
+        if (source !in enabledSources) continue
         val url =
             when (source) {
                 CanvasContentSource.SPOTIFY_CANVAS -> canvasUrl.takeIf { canvasState == CanvasArtworkState.AVAILABLE }

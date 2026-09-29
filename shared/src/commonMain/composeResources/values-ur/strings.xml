@@ -34,6 +34,9 @@
     <string name="youtube_canvas_quality">YouTube کینوس کا معیار</string>
     <string name="youtube_canvas_quality_desc">کینوس کے پس منظر کے طور پر دکھائے جانے والے YouTube میوزک ویڈیوز کے لیے استعمال ہونے والی ریزولوشن۔</string>
     <string name="youtube_canvas_mode">YouTube کینوس پلے بیک</string>
+    <string name="youtube_video_canvas">YouTube ویڈیو کینوس</string>
+    <string name="play_music_videos">موسیقی ویڈیوز چلائیں</string>
+    <string name="video">ویڈیو</string>
     <string name="youtube_canvas_mode_short_clips">مختصر کلپس</string>
     <string name="youtube_canvas_mode_full_video">مکمل میوزک ویڈیو</string>
     <string name="enable_animated_covers">متحرک کور کو فعال کریں۔</string>

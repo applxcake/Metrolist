@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,9 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,8 +36,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -94,7 +87,6 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist_actions
 import com.metrolist.shared.generated.resources.artist_latest_release
-import com.metrolist.shared.generated.resources.artist_photos_title
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
@@ -103,7 +95,6 @@ import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.radio
-import com.metrolist.shared.generated.resources.recently_selected
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.generated.resources.show_less
@@ -118,7 +109,6 @@ import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
-import com.metrolist.shared.model.ArtistPhoto
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -176,9 +166,6 @@ fun ArtistScreen(
     showMonthlyListeners: Boolean = true,
     showSubscriberCount: Boolean = true,
     description: String? = artist?.description,
-    photos: List<ArtistPhoto> = emptyList(),
-    selectedPhotoUrl: String? = null,
-    onPhotoClick: (ArtistPhoto) -> Unit = {},
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
     overlay: @Composable () -> Unit = {},
 ) {
@@ -221,9 +208,6 @@ fun ArtistScreen(
                 showMonthlyListeners = showMonthlyListeners,
                 showSubscriberCount = showSubscriberCount,
                 description = description,
-                photos = photos,
-                selectedPhotoUrl = selectedPhotoUrl,
-                onPhotoClick = onPhotoClick,
                 headerVideoLayer = headerVideoLayer,
             )
         }
@@ -331,23 +315,8 @@ private fun ArtistScreenContent(
     showMonthlyListeners: Boolean = true,
     showSubscriberCount: Boolean = true,
     description: String? = artist.description,
-    photos: List<ArtistPhoto> = emptyList(),
-    selectedPhotoUrl: String? = null,
-    onPhotoClick: (ArtistPhoto) -> Unit = {},
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    var showAllPhotos by remember { mutableStateOf(false) }
-    if (showAllPhotos) {
-        ArtistPhotos(
-            photos = photos,
-            selectedPhotoUrl = selectedPhotoUrl,
-            onPhotoClick = onPhotoClick,
-            onBackClick = { showAllPhotos = false },
-            modifier = modifier,
-        )
-        return
-    }
-
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
@@ -396,16 +365,6 @@ private fun ArtistScreenContent(
                 isWide = isWide,
                 isMedium = isMedium,
             )
-
-            if (photos.isNotEmpty()) {
-                item(key = "artist_photos") {
-                    ArtistPhotoRow(
-                        photos = photos,
-                        selectedPhotoUrl = selectedPhotoUrl,
-                        onPhotoClick = onPhotoClick,
-                    )
-                }
-            }
 
             item(key = "artist_footer_space") { Spacer(Modifier.height(24.dp)) }
         }
@@ -1105,108 +1064,6 @@ private fun ArtistSongListItem(
                 stringResource(Res.string.artist_actions),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-@Composable
-private fun ArtistPhotoRow(
-    photos: List<ArtistPhoto>,
-    selectedPhotoUrl: String?,
-    onPhotoClick: (ArtistPhoto) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().widthIn(max = 1400.dp).padding(bottom = 24.dp)) {
-        SectionTitle(
-            title = stringResource(Res.string.artist_photos_title),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        val photoRowState = rememberLazyListState()
-        LazyRow(
-            state = photoRowState,
-            modifier = Modifier.fillMaxWidth().carouselScroll(photoRowState),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(photos, key = { it.url }) { photo ->
-                val selected = photo.url == selectedPhotoUrl
-                Card(
-                    onClick = { onPhotoClick(photo) },
-                    modifier = Modifier.size(120.dp),
-                    border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        AsyncImage(photo.url, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        if (selected) {
-                            Icon(
-                                MetrolistIcons.Default.Check,
-                                stringResource(Res.string.recently_selected),
-                                tint = Color.White,
-                                modifier =
-                                    Modifier
-                                        .align(
-                                            Alignment.BottomEnd,
-                                        ).padding(8.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtistPhotos(
-    photos: List<ArtistPhoto>,
-    selectedPhotoUrl: String?,
-    onPhotoClick: (ArtistPhoto) -> Unit,
-    onBackClick: () -> Unit,
-    modifier: Modifier,
-) {
-    Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBackClick) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-            }
-            Text(
-                stringResource(Res.string.artist_photos_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(280.dp),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            items(photos, key = { it.url }) { photo ->
-                val selected = photo.url == selectedPhotoUrl
-                Card(
-                    onClick = { onPhotoClick(photo) },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                    border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        AsyncImage(photo.url, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        if (selected) {
-                            Icon(
-                                MetrolistIcons.Default.Check,
-                                stringResource(Res.string.recently_selected),
-                                tint = Color.White,
-                                modifier =
-                                    Modifier
-                                        .align(
-                                            Alignment.BottomEnd,
-                                        ).padding(12.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

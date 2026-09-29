@@ -250,6 +250,9 @@
     <string name="youtube_canvas_quality">کیفیت بوم یوتیوب</string>
     <string name="youtube_canvas_quality_desc">وضوح مورد استفاده برای ویدیوهای موسیقی YouTube که به عنوان پس‌زمینه بوم نمایش داده می‌شوند.</string>
     <string name="youtube_canvas_mode">پخش بوم یوتیوب</string>
+    <string name="youtube_video_canvas">بوم ویدیویی یوتیوب</string>
+    <string name="play_music_videos">پخش ویدیوهای موسیقی</string>
+    <string name="video">ویدیو</string>
     <string name="youtube_canvas_mode_short_clips">کلیپ های کوتاه</string>
     <string name="youtube_canvas_mode_full_video">موزیک ویدیو کامل</string>
     <string name="enable_animated_covers">فعال کردن جلدهای متحرک</string>

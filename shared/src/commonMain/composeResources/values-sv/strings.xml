@@ -1839,6 +1839,8 @@
     <string name="youtube_canvas_quality">YouTube canvas kvalitet</string>
     <string name="youtube_canvas_quality_desc">Upplösning som används för YouTube-musikvideor som visas som bakgrunder på canvas.</string>
     <string name="youtube_canvas_mode">YouTube kanvasuppspelning</string>
+    <string name="youtube_video_canvas">YouTube-videokanvas</string>
+    <string name="play_music_videos">Spela upp musikvideor</string>
     <string name="youtube_canvas_mode_short_clips">Korta klipp</string>
     <string name="youtube_canvas_mode_full_video">Hela musikvideon</string>
     <string name="canvas_content_order">Beställning av canvasinnehåll</string>

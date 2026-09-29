@@ -35,6 +35,9 @@
     <string name="youtube_canvas_quality">YouTube කැන්වස් ගුණත්වය</string>
     <string name="youtube_canvas_quality_desc">කැන්වස් පසුබිම් ලෙස පෙන්වන YouTube සංගීත වීඩියෝ සඳහා භාවිතා කරන විභේදනය.</string>
     <string name="youtube_canvas_mode">YouTube කැන්වස් නැවත ධාවනය</string>
+    <string name="youtube_video_canvas">YouTube වීඩියෝ කැන්වස්</string>
+    <string name="play_music_videos">සංගීත වීඩියෝ වාදනය කරන්න</string>
+    <string name="video">වීඩියෝ</string>
     <string name="youtube_canvas_mode_short_clips">කෙටි ක්ලිප්</string>
     <string name="youtube_canvas_mode_full_video">සම්පූර්ණ සංගීත වීඩියෝව</string>
     <string name="enable_animated_covers">සජීවිකරණ ආවරණ සබල කරන්න</string>

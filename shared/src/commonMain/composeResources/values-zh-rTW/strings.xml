@@ -413,6 +413,9 @@
     <string name="youtube_canvas_quality">YouTube Canvas 畫質</string>
     <string name="youtube_canvas_quality_desc">作為 Canvas 背景顯示的 YouTube 音樂影片解析度。</string>
     <string name="youtube_canvas_mode">YouTube Canvas 播放方式</string>
+    <string name="youtube_video_canvas">YouTube 影片畫布</string>
+    <string name="play_music_videos">播放音樂影片</string>
+    <string name="video">影片</string>
     <string name="youtube_canvas_mode_short_clips">短片段</string>
     <string name="youtube_canvas_mode_full_video">完整音樂影片</string>
     <string name="canvas_content_order">Canvas 內容順序</string>

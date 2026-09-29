@@ -380,6 +380,9 @@
     <string name="youtube_canvas_quality">YouTube\u0027i lõuendi kvaliteet</string>
     <string name="youtube_canvas_quality_desc">Lõuendi taustana kuvatavate YouTube\u0027i muusikavideote puhul kasutatav eraldusvõime.</string>
     <string name="youtube_canvas_mode">YouTube\u0027i lõuendi taasesitus</string>
+    <string name="youtube_video_canvas">YouTube\u0027i videolõuend</string>
+    <string name="play_music_videos">Esita muusikavideoid</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Lühikesed klipid</string>
     <string name="youtube_canvas_mode_full_video">Täielik muusikavideo</string>
     <string name="canvas_content_order">Lõuendi sisu järjekord</string>

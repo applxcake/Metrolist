@@ -40,6 +40,8 @@ class DesktopVideoPlaybackPolicyTest {
         assertTrue(shouldRequestDesktopVideo(false, true, false))
         assertTrue(shouldRequestDesktopVideo(false, false, true))
         assertFalse(shouldRequestDesktopVideo(false, false, false))
+        assertFalse(shouldRequestDesktopVideo(true, true, true, videoPlaybackEnabled = false))
+        assertFalse(shouldRequestDesktopVideo(false, false, true, videoPlaybackEnabled = false))
     }
 
     @Test

@@ -35,6 +35,9 @@
     <string name="youtube_canvas_quality">YouTube kanvas kvalitāte</string>
     <string name="youtube_canvas_quality_desc">Izšķirtspēja, kas tiek izmantota YouTube mūzikas videoklipiem, kas tiek rādīti kā kanvas foni.</string>
     <string name="youtube_canvas_mode">YouTube kanvas atskaņošana</string>
+    <string name="youtube_video_canvas">YouTube video kanva</string>
+    <string name="play_music_videos">Atskaņot mūzikas videoklipus</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Īsi klipi</string>
     <string name="youtube_canvas_mode_full_video">Pilns mūzikas video</string>
     <string name="enable_animated_covers">Iespējot animētus vākus</string>

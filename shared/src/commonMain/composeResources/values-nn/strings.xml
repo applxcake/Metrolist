@@ -208,6 +208,9 @@
     <string name="youtube_canvas_quality">Kvalitet på YouTube-lerret</string>
     <string name="youtube_canvas_quality_desc">Oppløysinga som blir brukt for YouTube-musikkvideoar som bakgrunn for lerret.</string>
     <string name="youtube_canvas_mode">YouTube-lerretavspeling</string>
+    <string name="youtube_video_canvas">YouTube-videolerret</string>
+    <string name="play_music_videos">Spel av musikkvideoar</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Korte klipp</string>
     <string name="youtube_canvas_mode_full_video">Heil musikkvideo</string>
     <string name="enable_animated_covers">Slå på animerte cover</string>

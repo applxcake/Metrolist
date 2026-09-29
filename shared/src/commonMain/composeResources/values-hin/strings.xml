@@ -781,6 +781,9 @@
     <string name="youtube_canvas_quality">YouTube Canvas ki quality</string>
     <string name="youtube_canvas_quality_desc">Canvas backgrounds ke roop mein dikhaye gaye YouTube music videos ka resolution.</string>
     <string name="youtube_canvas_mode">YouTube Canvas ka playback</string>
+    <string name="youtube_video_canvas">YouTube video ka canvas</string>
+    <string name="play_music_videos">Music video chalaen</string>
+    <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Chhote clips</string>
     <string name="youtube_canvas_mode_full_video">Pura music video</string>
     <string name="canvas_content_order">Canvas content ka kram</string>

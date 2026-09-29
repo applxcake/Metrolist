@@ -35,6 +35,9 @@
     <string name="youtube_canvas_quality">„YouTube“ drobės kokybė</string>
     <string name="youtube_canvas_quality_desc">Skiriamoji geba, naudojama „YouTube“ muzikiniams vaizdo įrašams, rodomiems kaip drobės fonas.</string>
     <string name="youtube_canvas_mode">„YouTube“ drobės atkūrimas</string>
+    <string name="youtube_video_canvas">„YouTube“ vaizdo drobė</string>
+    <string name="play_music_videos">Leisti muzikinius vaizdo įrašus</string>
+    <string name="video">Vaizdo įrašas</string>
     <string name="youtube_canvas_mode_short_clips">Trumpi klipai</string>
     <string name="youtube_canvas_mode_full_video">Pilnas muzikinis klipas</string>
     <string name="enable_animated_covers">Įgalinti animuotus viršelius</string>

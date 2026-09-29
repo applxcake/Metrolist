@@ -30,6 +30,7 @@ import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.CanvasArtworkState
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
@@ -326,9 +327,10 @@ class PlayerViewModel(
                 Settings.shared.isPlayerCanvasEnabled,
                 Settings.shared.enableAnimatedCovers,
                 Settings.shared.animatedCoverResolution,
-            )
+            ) to (Settings.shared.canvasEnabledSources to Settings.shared.musicVideoPlaybackEnabled)
         }.distinctUntilChanged()
-            .onEach { (canvasEnabled, enabled, _) ->
+            .onEach { (options, _) ->
+                val (canvasEnabled, enabled, _) = options
                 val current = _uiState.value.currentSong ?: return@onEach
                 animatedCoverFetchJob?.cancel()
                 animatedCoverRequestKey = null
@@ -425,7 +427,11 @@ class PlayerViewModel(
     }
 
     private fun fetchMusicVideoCanvas(song: SongItem) {
-        if (!Settings.shared.isPlayerCanvasEnabled || !Settings.shared.enableAnimatedCovers) {
+        if (!Settings.shared.isPlayerCanvasEnabled ||
+            !Settings.shared.enableAnimatedCovers ||
+            !Settings.shared.musicVideoPlaybackEnabled ||
+            CanvasContentSource.YOUTUBE_MUSIC_VIDEO !in CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
+        ) {
             return
         }
         val songId = song.id
@@ -490,6 +496,8 @@ class PlayerViewModel(
 
     private fun fetchAnimatedCover(song: SongItem) {
         if (!Settings.shared.enableAnimatedCovers) return
+        val enabledSources = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
+        if (CanvasContentSource.SPOTIFY_CANVAS !in enabledSources && CanvasContentSource.APPLE_MUSIC !in enabledSources) return
         val artist = song.artists.joinToString(", ") { it.name }
         if (artist.isBlank()) return
         val requestKey =
@@ -511,7 +519,11 @@ class PlayerViewModel(
                             coroutineScope {
                                 val spotify =
                                     async {
-                                        if (!Settings.shared.isPlayerCanvasEnabled) return@async null
+                                        if (!Settings.shared.isPlayerCanvasEnabled ||
+                                            CanvasContentSource.SPOTIFY_CANVAS !in enabledSources
+                                        ) {
+                                            return@async null
+                                        }
                                         directCanvasProvider.getSpotifyCanvas(
                                             title = song.title,
                                             artist = artist,
@@ -522,6 +534,7 @@ class PlayerViewModel(
                                     }
                                 val appleMusic =
                                     async {
+                                        if (CanvasContentSource.APPLE_MUSIC !in enabledSources) return@async null
                                         animatedArtworkService
                                             .fetchAnimatedCover(
                                                 song.title,

@@ -1279,8 +1279,6 @@
     <string name="device_connect_sync_too_large">Antrean ini terlalu besar untuk disinkronkan.</string>
     <string name="device_connect_audio_outputs_title">Putar audio di</string>
     <string name="device_connect_this_device_label">Perangkat ini</string>
-    <string name="artist_photos_title">Foto-foto artis</string>
-    <string name="recently_selected">Baru saja dipilih</string>
     <string name="subscribed_with_count">Berlangganan%1$s</string>
     <string name="subscribe_with_count">Langganan%1$s</string>
     <string name="show_queue">Tampilkan antrean</string>
@@ -1401,6 +1399,8 @@
     <string name="youtube_canvas_quality">Kualitas kanvas YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolusi yang digunakan untuk video musik YouTube ditampilkan sebagai latar belakang kanvas.</string>
     <string name="youtube_canvas_mode">Pemutaran kanvas YouTube</string>
+    <string name="youtube_video_canvas">Kanvas video YouTube</string>
+    <string name="play_music_videos">Putar video musik</string>
     <string name="youtube_canvas_mode_short_clips">Klip pendek</string>
     <string name="youtube_canvas_mode_full_video">Video musik lengkap</string>
     <string name="canvas_content_order">Urutan konten kanvas</string>

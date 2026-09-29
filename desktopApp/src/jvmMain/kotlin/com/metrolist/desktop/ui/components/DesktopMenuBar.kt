@@ -115,9 +115,7 @@ import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.screenForNavigationId
 import com.metrolist.shared.utils.OsUtil
@@ -198,13 +196,13 @@ fun FrameWindowScope.DesktopMenuBar(
     val favoriteBorderPainter = rememberMenuPainter(MetrolistIcons.Outlined.FavoriteBorder, iconColor)
     val downloadPainter = rememberMenuPainter(MetrolistIcons.Outlined.Download, iconColor)
     val offlinePinPainter = rememberMenuPainter(MetrolistIcons.Outlined.OfflinePin, iconColor)
-    val lyricsPainter = rememberMenuPainter(LyricsIcon, iconColor)
+    val lyricsPainter = rememberMenuPainter(MetrolistIcons.Filled.Lyrics, iconColor)
     val homePainter = rememberMenuPainter(MetrolistIcons.Outlined.Home, iconColor)
     val libraryPainter = rememberMenuPainter(MetrolistIcons.Outlined.LibraryMusic, iconColor)
     val historyPainter = rememberMenuPainter(MetrolistIcons.Outlined.History, iconColor)
     val statsPainter = rememberMenuPainter(MetrolistIcons.Outlined.BarChart, iconColor)
     val fullscreenPainter = rememberMenuPainter(MetrolistIcons.Outlined.Fullscreen, iconColor)
-    val miniplayerPainter = rememberMenuPainter(PictureInPictureIcon, iconColor)
+    val miniplayerPainter = rememberMenuPainter(MetrolistIcons.Filled.PictureInPicture, iconColor)
     val infoPainter = rememberMenuPainter(MetrolistIcons.Outlined.Info, iconColor)
 
     val isMac = OsUtil.isMac

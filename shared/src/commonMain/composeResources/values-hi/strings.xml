@@ -1127,6 +1127,9 @@
     <string name="youtube_canvas_quality">YouTube Canvas गुणवत्ता</string>
     <string name="youtube_canvas_quality_desc">Canvas पृष्ठभूमि के रूप में दिखाए गए YouTube संगीत वीडियो का रिज़ॉल्यूशन।</string>
     <string name="youtube_canvas_mode">YouTube Canvas प्लेबैक</string>
+    <string name="youtube_video_canvas">YouTube वीडियो कैनवस</string>
+    <string name="play_music_videos">संगीत वीडियो चलाएँ</string>
+    <string name="video">वीडियो</string>
     <string name="youtube_canvas_mode_short_clips">छोटी क्लिप</string>
     <string name="youtube_canvas_mode_full_video">पूरा संगीत वीडियो</string>
     <string name="canvas_content_order">Canvas सामग्री क्रम</string>

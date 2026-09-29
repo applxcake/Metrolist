@@ -210,6 +210,52 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             }
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
+            group("playerAppearance", stringResource(Res.string.appearance_player)) {
+                if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
+                    navigation(
+                        id = "playerStyle",
+                        title = stringResource(Res.string.appearance_player_style),
+                        destination = SettingsPageId.PLAYER_STYLE,
+                        description = stringResource(Res.string.appearance_player_style_description),
+                    )
+                }
+                if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+                    navigation(
+                        id = "playerArtwork",
+                        title = stringResource(Res.string.artwork),
+                        destination = SettingsPageId.PLAYER_ARTWORK,
+                        description = stringResource(Res.string.enable_animated_covers_desc),
+                    )
+                }
+                if (SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
+                    navigation(
+                        id = "miniPlayerStyle",
+                        title = stringResource(Res.string.appearance_mini_player),
+                        destination = SettingsPageId.MINI_PLAYER_STYLE,
+                        description = stringResource(Res.string.miniplayer_style_description),
+                    )
+                }
+                switch(
+                    id = "swipeThumbnail",
+                    title = stringResource(Res.string.appearance_enable_swipe_to_change_track),
+                    checked = settings.swipeThumbnail,
+                ) { settings.swipeThumbnail = it }
+                switch(
+                    id = "playVideosInMiniPlayer",
+                    title = stringResource(Res.string.appearance_play_videos_in_mini_player),
+                    description = stringResource(Res.string.appearance_play_videos_in_mini_player_desc),
+                    checked = settings.playVideosInMiniPlayer,
+                ) { settings.playVideosInMiniPlayer = it }
+                slider(
+                    id = "swipeSensitivity",
+                    title = stringResource(Res.string.appearance_mini_player_swipe_sensitivity),
+                    valueLabel = "${settings.swipeSensitivity.roundToInt()}${stringResource(Res.string.percent_symbol)}",
+                    value = settings.swipeSensitivity,
+                    range = 0f..100f,
+                    steps = 99,
+                    valueFormatter = { "${it.roundToInt()}${stringResource(Res.string.percent_symbol)}" },
+                ) { settings.swipeSensitivity = it }
+            }
             group("tabs", stringResource(Res.string.appearance_navigation_tabs)) {
                 switch(
                     id = "showHomeTab",
@@ -278,54 +324,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         checked = settings.voiceSearchEnabled,
                     ) { settings.voiceSearchEnabled = it }
                 }
-            }
-        }
-        if (host.platform != SettingsPlatform.DESKTOP) {
-            group("playerAppearance", stringResource(Res.string.appearance_player)) {
-                if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
-                    navigation(
-                        id = "playerStyle",
-                        title = stringResource(Res.string.appearance_player_style),
-                        destination = SettingsPageId.PLAYER_STYLE,
-                        description = stringResource(Res.string.appearance_player_style_description),
-                    )
-                }
-                if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
-                    navigation(
-                        id = "playerArtwork",
-                        title = stringResource(Res.string.artwork),
-                        destination = SettingsPageId.PLAYER_ARTWORK,
-                        description = stringResource(Res.string.enable_animated_covers_desc),
-                    )
-                }
-                if (SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
-                    navigation(
-                        id = "miniPlayerStyle",
-                        title = stringResource(Res.string.appearance_mini_player),
-                        destination = SettingsPageId.MINI_PLAYER_STYLE,
-                        description = stringResource(Res.string.miniplayer_style_description),
-                    )
-                }
-                switch(
-                    id = "swipeThumbnail",
-                    title = stringResource(Res.string.appearance_enable_swipe_to_change_track),
-                    checked = settings.swipeThumbnail,
-                ) { settings.swipeThumbnail = it }
-                switch(
-                    id = "playVideosInMiniPlayer",
-                    title = stringResource(Res.string.appearance_play_videos_in_mini_player),
-                    description = stringResource(Res.string.appearance_play_videos_in_mini_player_desc),
-                    checked = settings.playVideosInMiniPlayer,
-                ) { settings.playVideosInMiniPlayer = it }
-                slider(
-                    id = "swipeSensitivity",
-                    title = stringResource(Res.string.appearance_mini_player_swipe_sensitivity),
-                    valueLabel = "${settings.swipeSensitivity.roundToInt()}${stringResource(Res.string.percent_symbol)}",
-                    value = settings.swipeSensitivity,
-                    range = 0f..100f,
-                    steps = 99,
-                    valueFormatter = { "${it.roundToInt()}${stringResource(Res.string.percent_symbol)}" },
-                ) { settings.swipeSensitivity = it }
             }
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
@@ -626,7 +624,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             icon = MetrolistIcons.Outlined.Palette,
             tone = SettingsTone.ROSE,
         ) {
-            group("sources", stringResource(Res.string.artwork_sources)) {
+            group("animatedCovers", stringResource(Res.string.settings_playback)) {
                 switch(
                     id = "animatedCovers",
                     title = stringResource(Res.string.enable_animated_covers),
@@ -641,7 +639,23 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
                         choices = resolutionChoices,
                         selectedChoiceId = settings.animatedCoverResolution.name,
+                        enabled = settings.enableAnimatedCovers,
                     ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
+                }
+            }
+            if (host.platform != SettingsPlatform.IOS) {
+                group(
+                    "sources",
+                    stringResource(Res.string.artwork_sources),
+                    stringResource(Res.string.canvas_content_order_desc),
+                    enabled = settings.enableAnimatedCovers,
+                ) {
+                    custom(
+                        id = "canvasContentOrder",
+                        title = stringResource(Res.string.canvas_content_order),
+                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers) }
+                }
+                group("artistArtwork", stringResource(Res.string.settings_artist_sources), enabled = settings.enableAnimatedCovers) {
                     switch(
                         id = "appleMusicArtistImages",
                         title = stringResource(Res.string.apple_music_artist_images_title),
@@ -663,7 +677,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         selectedChoiceId = settings.appleMusicArtistVideoResolution.name,
                     ) { settings.appleMusicArtistVideoResolution = AnimatedCoverResolution.valueOf(it) }
                 }
-                if (host.platform == SettingsPlatform.ANDROID) {
+            }
+            if (host.platform == SettingsPlatform.ANDROID) {
+                group(
+                    "youtubeCanvas",
+                    stringResource(Res.string.youtube_video_canvas),
+                    enabled = settings.enableAnimatedCovers && settings.musicVideoPlaybackEnabled,
+                ) {
                     val canvasQualityChoices =
                         MusicVideoQuality.entries.map { quality ->
                             SettingsChoice(
@@ -695,11 +715,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         choices = canvasModeChoices,
                         selectedChoiceId = settings.youtubeCanvasMode.name,
                     ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
-                    custom(
-                        id = "canvasContentOrder",
-                        title = stringResource(Res.string.canvas_content_order),
-                        description = stringResource(Res.string.canvas_content_order_desc),
-                    ) { CanvasContentOrderSetting() }
                 }
             }
         }

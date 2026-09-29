@@ -208,6 +208,9 @@
     <string name="youtube_canvas_quality">YouTube கேன்வாஸ் தரம்</string>
     <string name="youtube_canvas_quality_desc">கேன்வாஸ் பின்னணியாகக் காட்டப்படும் YouTube இசை வீடியோக்களுக்குப் பயன்படுத்தப்படும் தீர்மானம்.</string>
     <string name="youtube_canvas_mode">YouTube கேன்வாஸ் பிளேபேக்</string>
+    <string name="youtube_video_canvas">YouTube வீடியோ கேன்வாஸ்</string>
+    <string name="play_music_videos">இசை வீடியோக்களை இயக்கு</string>
+    <string name="video">வீடியோ</string>
     <string name="youtube_canvas_mode_short_clips">குறுகிய கிளிப்புகள்</string>
     <string name="youtube_canvas_mode_full_video">முழு இசை வீடியோ</string>
     <string name="enable_animated_covers">அனிமேஷன் அட்டைகளை இயக்கு</string>

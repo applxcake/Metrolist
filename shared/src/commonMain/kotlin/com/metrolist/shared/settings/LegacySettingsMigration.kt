@@ -11,7 +11,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 7
+private const val LEGACY_MIGRATION_VERSION = 8
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -38,6 +38,10 @@ private val removedUnusedSettingsKeys =
         "highQualityJapaneseRomanization",
         "japaneseDictionaryStatus",
         "lastLibraryItemsJson",
+        "showArtistPhotos",
+        "lastFmPhotoAutoCycle",
+        "lastFmPhotoCycleInterval",
+        "artistLastFmPhotosJson",
     )
 
 internal val removedLegacyKeys =
@@ -193,7 +197,6 @@ private val booleanKeys =
         "showBottomNavSearch",
         "showBottomNavLibrary",
         "speedDialSurprisePinned",
-        "showArtistPhotos",
         "showArtistSubscriberCount",
         "showMonthlyListeners",
         "showLikedPlaylist",
@@ -223,7 +226,6 @@ private val booleanKeys =
         "lastFmUseNowPlaying",
         "lastFmShowOnHome",
         "lastFmShowFriends",
-        "lastFmPhotoAutoCycle",
         "listenBrainzEnabled",
         "listenBrainzUseNowPlaying",
         "systemInDarkTheme",
@@ -278,7 +280,6 @@ private val floatKeys =
         "historyDuration",
         "topListLength",
         "lastFmDelayPercent",
-        "lastFmPhotoCycleInterval",
         "swipeSensitivity",
     )
 

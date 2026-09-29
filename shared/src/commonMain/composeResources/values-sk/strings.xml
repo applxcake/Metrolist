@@ -709,6 +709,8 @@
     <string name="youtube_canvas_quality">Kvalita plátna YouTube</string>
     <string name="youtube_canvas_quality_desc">Rozlíšenie používané pre hudobné videá YouTube zobrazené ako pozadie plátna.</string>
     <string name="youtube_canvas_mode">Prehrávanie plátna YouTube</string>
+    <string name="youtube_video_canvas">Videoplátno YouTube</string>
+    <string name="play_music_videos">Prehrávať hudobné videá</string>
     <string name="youtube_canvas_mode_short_clips">Krátke klipy</string>
     <string name="youtube_canvas_mode_full_video">Kompletné hudobné video</string>
     <string name="canvas_content_order">Poradie obsahu plátna</string>

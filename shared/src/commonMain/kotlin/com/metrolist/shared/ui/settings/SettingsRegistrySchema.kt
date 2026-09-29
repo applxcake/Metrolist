@@ -62,8 +62,7 @@ enum class SettingsChangeEffect {
     RESTART,
     PLAYBACK_SPEED,
     LOGGING,
-    ARTIST_PHOTO_AUTO_CYCLE,
-    ARTIST_PHOTO_CYCLE_INTERVAL,
+    VIDEO_PLAYBACK,
 }
 
 enum class SettingsHostChoice {
@@ -179,6 +178,7 @@ data class SettingsGroupRegistration(
     val title: String,
     val description: String? = null,
     val items: List<SettingsItemRegistration>,
+    val enabled: Boolean = true,
 )
 
 data class SettingsPageRegistration(
@@ -224,9 +224,10 @@ class SettingsPageRegistryBuilder internal constructor() {
         id: String,
         title: String,
         description: String? = null,
+        enabled: Boolean = true,
         content: @Composable SettingsGroupRegistryBuilder.() -> Unit,
     ) {
-        val builder = SettingsGroupRegistryBuilder(id, title, description)
+        val builder = SettingsGroupRegistryBuilder(id, title, description, enabled)
         builder.content()
         groups += builder.build()
     }
@@ -238,6 +239,7 @@ class SettingsGroupRegistryBuilder internal constructor(
     private val id: String,
     private val title: String,
     private val description: String?,
+    private val enabled: Boolean,
 ) {
     private val items = mutableListOf<SettingsItemRegistration>()
 
@@ -399,7 +401,7 @@ class SettingsGroupRegistryBuilder internal constructor(
             )
     }
 
-    internal fun build() = SettingsGroupRegistration(id, title, description, items.toList())
+    internal fun build() = SettingsGroupRegistration(id, title, description, items.toList(), enabled)
 }
 
 internal class SettingsUiRegistryBuilder {

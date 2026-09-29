@@ -1414,6 +1414,8 @@
     <string name="apple_music_artist_video_quality_title">Kalidad ng video ng profile ng artist</string>
     <string name="apple_music_artist_video_quality_description">Piliin ang maximum na resolution para sa mga animated na video ng profile ng artist.</string>
     <string name="youtube_canvas_mode">Pag-playback ng canvas sa YouTube</string>
+    <string name="youtube_video_canvas">Canvas ng video sa YouTube</string>
+    <string name="play_music_videos">Magpatugtog ng mga bidyong pangmusika</string>
     <string name="canvas_content_order">Pagkakasunud-sunod ng nilalaman ng canvas</string>
     <string name="canvas_content_order_desc">Piliin kung aling animated na pinagmulan ng likhang sining ang unang sinubukan.</string>
     <string name="canvas_source_youtube_music_video">Music video sa YouTube</string>
@@ -1686,17 +1688,12 @@
     <string name="settings_swap_player_controls_description">Ilagay ang mga control ng player sa gitna at impormasyon ng kanta sa kaliwa</string>
     <string name="settings_player_interface">Interface ng player</string>
     <string name="settings_rounded_play_button_description">Gumamit ng rounded rectangle para sa pangunahing play at pause button</string>
-    <string name="settings_show_artist_photos">Ipakita ang mga larawan ng artist</string>
-    <string name="settings_show_artist_photos_description">Ipakita ang mga larawan ng artist sa buong app</string>
     <string name="settings_artist_sources">Mga source ng likhang sining ng artist</string>
     <string name="settings_artist_icon_source">Source ng icon ng artist</string>
     <string name="settings_artist_icon_source_description">Piliin ang source na gagamitin para sa mga icon ng artist</string>
     <string name="settings_artist_banner_source">Source ng banner ng artist</string>
     <string name="settings_artist_banner_source_description">Piliin ang source na gagamitin para sa mga banner ng artist</string>
     <string name="settings_artist_source_custom">Pasadya</string>
-    <string name="settings_lastfm_photo_auto_cycle">Palit-palitin ang mga larawan ng Last.fm</string>
-    <string name="settings_lastfm_photo_auto_cycle_description">Awtomatikong iikot sa mga available na larawan ng artist</string>
-    <string name="settings_lastfm_photo_cycle_interval">Agwat ng pagpapalit ng larawan</string>
     <string name="settings_seconds_value">%1$d segundo</string>
     <string name="settings_playback_speed_locked_listen_together">Nakatakda ang bilis ng playback habang ginagamit ang Listen Together</string>
     <string name="settings_diagnostic_logging">Diagnostic logging</string>
@@ -2132,8 +2129,6 @@
     <string name="show_all_top_songs">Ipakita lahat</string>
     <string name="more_uppercase">HIGIT PA</string>
     <string name="show_less_uppercase">IPAKITA ANG MAS KAUNTI</string>
-    <string name="artist_photos_title">Mga larawan ng artist</string>
-    <string name="recently_selected">Kamakailang napili</string>
     <string name="artist_actions">Mga aksyon ng artist</string>
     <string name="subscribed_with_count">Subscribed%1$s</string>
     <string name="subscribe_with_count">Subscribe%1$s</string>
