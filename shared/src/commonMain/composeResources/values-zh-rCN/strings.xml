@@ -501,4 +501,8 @@
     <string name="no">否</string>
     <string name="voice_search">语音搜索</string>
     <string name="voice_search_prompt">你想听什么？</string>
+    <string name="voice_search_setting_desc">使用麦克风按钮进行语音搜索。长按搜索导航项可识别附近正在播放的音乐。</string>
+    <string name="import_csv_playlist">从 CSV 导入播放列表</string>
+    <string name="import_csv_playlist_description">解析 CSV 曲目并创建本地或 YouTube Music 播放列表</string>
+    <string name="import_youtube_playlist_description">将公共播放列表复制到新建或现有播放列表</string>
 </resources>
