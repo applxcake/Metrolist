@@ -88,10 +88,10 @@
     <string name="sort_by_year">Rok</string>
     <string name="media_id">ID mediów</string>
     <string name="mime_type">Typ MIME</string>
-    <string name="codecs">Kodeki</string>
-    <string name="bitrate">Przepływność</string>
+    <string name="codecs">Kodek</string>
+    <string name="bitrate">Przepływność bitowa (bitrate)</string>
     <string name="sample_rate">Częstotliwość próbkowania</string>
-    <string name="loudness">Głośność (LUFS)</string>
+    <string name="loudness">Poziom głośności (LUFS)</string>
     <string name="loudness_value">%1$s dB</string>
     <string name="volume">Głośność</string>
     <string name="file_size">Rozmiar pliku</string>
@@ -234,8 +234,8 @@
     <string name="enable_animated_covers">Włącz animowane okładki</string>
     <string name="enable_animated_covers_desc">Wyświetlaj animowane okładki ze Spotify i Apple Music przez Lyprio, gdy są dostępne. Zużywa więcej pamięci i danych komórkowych.</string>
     <string name="pause_listen_history">Wstrzymaj historię odtwarzania</string>
-    <string name="queue_youtube_history_when_offline">Dodaj historię z YouTube do kolejki w trybie offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Zapisuj historię odtwarzania na tym urządzeniu i ponawiaj próbę po przywróceniu połączenia, gdy aplikacja jest uruchomiona. Wstrzymana historia nie jest rejestrowana.</string>
+    <string name="queue_youtube_history_when_offline">Kolejkuj historię YouTube w trybie offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Zapisuje historię odtwarzania na tym urządzeniu i wysyła ją po odzyskaniu połączenia przy otwartej aplikacji. Gdy historia jest wstrzymana, odtworzenia nie są zapisywane.</string>
     <string name="search_history">Wyszukaj w historii</string>
     <string name="pause_search_history">Wstrzymaj historię wyszukiwania</string>
     <string name="clear_search_history">Wyczyść historię wyszukiwania</string>
@@ -389,7 +389,7 @@
     <string name="app_font_downloads">Szybkie pobieranie czcionek</string>
     <string name="app_font_checking">Sprawdzanie zainstalowanej czcionki…</string>
     <string name="app_font_reset">Zresetuj czcionkę</string>
-    <string name="app_font_reset_description">Użyj czcionki systemowej i usuń zaimportowaną</string>
+    <string name="app_font_reset_description">Przywróć czcionkę systemową</string>
     <string name="app_font_downloading">Pobieranie: %1$s…</string>
     <string name="app_font_active">Aktywna</string>
     <string name="app_font_installed">Zainstalowana · Stuknij, aby użyć</string>
