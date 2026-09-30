@@ -731,7 +731,7 @@
     <string name="updates_release_unavailable">Cette version ne contient pas de fichier APK compatible.</string>
     <string name="updates_release_notes_title">Quoi de neuf dans Metrolist %1$s</string>
     <string name="device_connect_title">Appareils connectés</string>
-    <string name="device_connect_summary">Appairez les appareils connectés à votre réseau local. La connexion est cryptée.</string>
+    <string name="device_connect_summary">Appairez les appareils connectés à votre réseau local. La connexion est chiffrée.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Activer</string>
     <string name="device_connect_open_mode">Accès libre : vous n\u0027êtes pas connecté, donc n\u0027importe quel appareil peut s\u0027appairer avec celui-ci.</string>
