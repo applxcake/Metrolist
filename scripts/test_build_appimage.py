@@ -19,6 +19,9 @@ class AppImageBuildTest(unittest.TestCase):
         self.assertNotIn("./scripts/build_appimage.sh", verify)
         self.assertIn("./scripts/build_appimage.sh", release)
         self.assertIn("Expected aarch64 AppImage", release)
+        builder = (Path(__file__).with_name("build_appimage.sh")).read_text()
+        self.assertNotIn(":desktopApp:clean", builder)
+        self.assertIn("--no-build-cache", builder)
 
     def run_builder(self, architecture, cached=False):
         with tempfile.TemporaryDirectory() as temporary:

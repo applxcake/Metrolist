@@ -23,7 +23,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.playerCanvasEnabled)
-        assertEquals(7, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -38,7 +38,7 @@ class LegacySettingsMigrationTest {
         assertTrue(settings.playerCanvasEnabled)
         assertTrue(settings.isPlayerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(7, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -80,7 +80,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(7, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -252,7 +252,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(7, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -280,7 +280,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(7, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",

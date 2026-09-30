@@ -397,14 +397,13 @@ object ArtistState {
     private suspend fun fetchAppleMusicArtistImage(name: String): String? =
         (AppState.animatedArtworkService.fetchArtistArtwork(name) as? ArtistArtworkFetchResult.Found)?.artwork?.imageUrl
 
-    internal suspend fun fetchLastFmIcon(name: String): String? {
-        return try {
+    internal suspend fun fetchLastFmIcon(name: String): String? =
+        try {
             lastFmImageFromInfo(LastFM.getArtistInfo(GlobalInnerTube.client, name))
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
-    }
 
     private fun lastFmImageFromInfo(artistInfo: JsonObject?): String? {
         val images = artistInfo?.get("image")?.jsonArray

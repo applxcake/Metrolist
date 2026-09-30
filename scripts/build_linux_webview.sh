@@ -23,7 +23,7 @@ mkdir -p "$work/source"
 tar -xzf "$work/source.tar.gz" -C "$work/source" --strip-components=1
 CARGO_TARGET_DIR="$work/target" cargo +1.97.1 build \
     --manifest-path "$work/source/wrywebview/Cargo.toml" \
-    --locked --release --lib --target "$target" --jobs 2
+    --locked --release --lib --target "$target" --jobs "${CARGO_BUILD_JOBS:-2}"
 mkdir -p "$output_dir/$resource"
 cp "$work/target/$target/release/libcomposewebview_wry.so" "$output_dir/$resource/"
 cp "$work/source/LICENSE" "$output_dir/composewebview-LICENSE"

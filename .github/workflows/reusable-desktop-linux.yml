@@ -54,7 +54,7 @@ jobs:
           - arch: x64
             runner: blacksmith-4vcpu-ubuntu-2404
           - arch: arm64
-            runner: blacksmith-4vcpu-ubuntu-2404-arm
+            runner: blacksmith-8vcpu-ubuntu-2404-arm
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -97,6 +97,13 @@ jobs:
           if ! command -v rustup >/dev/null; then sudo apt-get install -y rustup; fi
           rustup toolchain install 1.97.1 --profile minimal --no-self-update
 
+      - name: Cache ARM64 WebView compilation
+        if: matrix.arch == 'arm64'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: desktopApp/build/linux-webview/target
+          key: linux-arm64-webview-v1-${{ hashFiles('scripts/build_linux_webview.sh') }}
+
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
 
@@ -110,6 +117,7 @@ jobs:
       - name: Build Linux AppImage
         shell: bash
         env:
+          CARGO_BUILD_JOBS: ${{ matrix.arch == 'arm64' && '4' || '2' }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
