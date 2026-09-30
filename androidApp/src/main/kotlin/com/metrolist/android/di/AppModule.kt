@@ -133,6 +133,7 @@ val appModule =
                                     benchmarkInnerTube,
                                     get<RemotePlayerConfigStore>(),
                                     MetrolistInnerTubeLogger,
+                                    cipherService = cipherService,
                                 ),
                             cipherService = cipherService,
                             innerTube = benchmarkInnerTube,

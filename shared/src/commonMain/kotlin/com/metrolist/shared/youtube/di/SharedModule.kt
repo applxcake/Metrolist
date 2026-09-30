@@ -39,7 +39,7 @@ val sharedModule =
             }
         }
         single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
-        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get(), MetrolistInnerTubeLogger) }
+        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get(), MetrolistInnerTubeLogger, cipherService = get()) }
 
         single { ClientHealthTracker() }
         single<ClientHealthMonitor> { get<ClientHealthTracker>() }
