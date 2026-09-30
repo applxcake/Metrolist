@@ -914,7 +914,7 @@
     <string name="make_available_offline">Rend disponible pour la lecture hors ligne</string>
     <string name="you">Vous</string>
     <string name="library_empty">Votre bibliothèque est vide</string>
-    <string name="library_filter_owned">Possédés</string>
+    <string name="library_filter_owned">Collection</string>
     <string name="recent_from_searches">Depuis vos recherches récentes</string>
     <string name="recent_searches">Recherches récentes</string>
     <string name="remove_recent_search_description">Effacer %1$s des recherches récentes ?</string>
@@ -1022,8 +1022,8 @@
     <string name="listen_together_error">Erreur de connexion</string>
     <string name="listen_together_logs">Journaux de connexion</string>
     <string name="listen_together_no_logs">Aucun journal pour l\'instant</string>
-    <string name="listen_together_auto_approval_joins">Approuver automatiquement les requêtes de connexion</string>
-    <string name="listen_together_auto_approval_joins_desc">Approuve automatiquement les demandes pour rejoindre votre salon plutôt que de les accepter manuellement</string>
+    <string name="listen_together_auto_approval_joins">Approuver automatiquement les demandes de connexion</string>
+    <string name="listen_together_auto_approval_joins_desc">Accepte automatiquement les utilisateurs demandant à rejoindre votre salon au lieu de les accepter manuellement</string>
     <string name="listen_together_auto_approval_suggestions">Approuver automatiquement les suggestions de titres</string>
     <string name="listen_together_auto_approval_suggestions_desc">Approuve automatiquement et ajoute à la file d\'attente les titres suggérés par les invités</string>
     <string name="listen_together_sync_volume">Synchroniser le volume de l\'hôte</string>
