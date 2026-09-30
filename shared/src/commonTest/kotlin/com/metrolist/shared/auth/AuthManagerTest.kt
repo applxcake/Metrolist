@@ -1,6 +1,7 @@
 package com.metrolist.shared.auth
 
 import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.api.parseAccountInfoResponse
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -21,6 +22,33 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AuthManagerTest {
+    @Test
+    fun candidateSessionUsesTheResolvedContentLocaleWithoutTouchingTheActiveSession() {
+        val previous = GlobalInnerTube.instance.sessionSnapshot()
+        try {
+            GlobalInnerTube.instance.locale = YouTubeLocale(gl = "CA", hl = "fr")
+            GlobalInnerTube.instance.replaceSession("SAPISID=active", "active-visitor", "active-sync", "0", true)
+
+            val candidate = AuthManager().candidateInnerTube("SAPISID=candidate", "candidate-visitor", "candidate-sync", "1")
+
+            assertEquals(YouTubeLocale(gl = "CA", hl = "fr"), candidate.locale)
+            assertEquals("SAPISID=candidate", candidate.cookie)
+            assertEquals("candidate-visitor", candidate.visitorData)
+            assertEquals("candidate-sync", candidate.dataSyncId)
+            assertEquals("1", candidate.authUser)
+            assertEquals("SAPISID=active", GlobalInnerTube.instance.cookie)
+        } finally {
+            GlobalInnerTube.instance.locale = previous.locale
+            GlobalInnerTube.instance.replaceSession(
+                previous.cookie,
+                previous.visitorData,
+                previous.dataSyncId,
+                previous.authUser,
+                previous.useLoginForBrowse,
+            )
+        }
+    }
+
     @Test
     fun staleAccountDiscoveryCannotOverwriteANewerProfile() =
         runBlocking {

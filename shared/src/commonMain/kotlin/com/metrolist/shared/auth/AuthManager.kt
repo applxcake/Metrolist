@@ -12,7 +12,6 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
-import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -201,18 +200,24 @@ class AuthManager {
         visitorData: String,
         dataSyncId: String,
         authUser: String,
-    ): YouTubeRepository =
-        YouTubeRepository(
-            InnerTube(GlobalInnerTube.client, logger = MetrolistInnerTubeLogger).apply {
-                replaceSession(
-                    cookie = sanitizeCookieString(cookie),
-                    visitorData = visitorData,
-                    dataSyncId = dataSyncId,
-                    authUser = sanitizeAuthUser(authUser),
-                    useLoginForBrowse = true,
-                )
-            },
-        )
+    ): YouTubeRepository = YouTubeRepository(candidateInnerTube(cookie, visitorData, dataSyncId, authUser))
+
+    // Inherit the resolved content locale: account_menu rejects raw system tags (e.g. "en-US-u-mu-celsius") with HTTP 400.
+    internal fun candidateInnerTube(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+    ): InnerTube =
+        GlobalInnerTube.instance.createIsolatedSession(includeAccount = false).apply {
+            replaceSession(
+                cookie = sanitizeCookieString(cookie),
+                visitorData = visitorData,
+                dataSyncId = dataSyncId,
+                authUser = sanitizeAuthUser(authUser),
+                useLoginForBrowse = true,
+            )
+        }
 
     private fun syncToInnerTube(
         cookie: String,

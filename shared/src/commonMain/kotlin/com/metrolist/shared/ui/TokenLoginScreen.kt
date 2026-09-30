@@ -222,7 +222,8 @@ fun sanitizeDataSyncId(dataSyncId: String): String =
             dataSyncId.trim().substringAfter("||", "").trim()
         }
 
-fun sanitizeVisitorData(visitorData: String): String = visitorData.trim().removePrefix("=").trim()
+// Pasted tokens often wrap long visitor data; header values cannot contain the resulting line breaks.
+fun sanitizeVisitorData(visitorData: String): String = visitorData.filterNot(Char::isWhitespace).removePrefix("=")
 
 fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 

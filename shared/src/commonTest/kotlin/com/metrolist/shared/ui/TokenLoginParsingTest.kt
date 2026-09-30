@@ -35,6 +35,14 @@ class TokenLoginParsingTest {
     }
 
     @Test
+    fun joinsLineWrappedVisitorData() {
+        val parsed =
+            parseToken("***INNERTUBE COOKIE*** =SAPISID=secret\r\n***VISITOR DATA*** =Cgt-visitor_\r\npart%3D%3D\r\n")
+
+        assertEquals("Cgt-visitor_part%3D%3D", parsed.visitorData)
+    }
+
+    @Test
     fun parsesBrowserCookieJsonExport() {
         val parsed =
             parseToken(
