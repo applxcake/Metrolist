@@ -340,7 +340,7 @@
     <string name="settings_updates_title">Actualizări</string>
     <string name="settings_updates_available_description">Este disponibilă o nouă actualizare pentru Metrolist</string>
     <string name="settings_about_title">Despre Metrolist</string>
-    <string name="settings_search_placeholder">Setări pentru căutare</string>
+    <string name="settings_search_placeholder">Caută prin setări</string>
     <string name="settings_search_results">Rezultatele căutării</string>
     <string name="settings_search_no_results">Nicio setare găsită</string>
     <string name="settings_search_no_results_desc">Nicio potrivire pentru %1$s</string>
@@ -603,15 +603,15 @@
     <string name="restore_database_incompatible">Acest backup folosește versiunea bazei de date %1$d, dar această aplicație suportă până la versiunea %2$d. Actualizează Metrolist și încearcă din nou.</string>
     <string name="restore_failed_detail">Nu s-a putut restaura backupul în timpul %1$s.\n\nMotiv: %2$s</string>
     <string name="restore_error_unknown">Nu există detalii adiționale disponibile.</string>
-    <string name="restore_stage_reading_backup">Se citește fișierul de backup</string>
-    <string name="restore_stage_reading_settings">Se citesc setările vechi</string>
-    <string name="restore_stage_validating_database">Se verifică baza de date a backupului</string>
-    <string name="restore_stage_converting_database">Se convertește baza de date veche</string>
-    <string name="restore_stage_stopping_app">Se pregătește aplicația pentru restaurare</string>
-    <string name="restore_stage_installing_database">Se instalează baza de date restaurată</string>
-    <string name="restore_stage_verifying_database">Se deschide baza de date restaurată</string>
-    <string name="restore_stage_applying_settings">Se aplică setările restaurate</string>
-    <string name="restore_stage_restarting_app">Se repornește aplicația</string>
+    <string name="restore_stage_reading_backup">citirii fișierului de backup</string>
+    <string name="restore_stage_reading_settings">citirii setărilor moștenite</string>
+    <string name="restore_stage_validating_database">verificării bazei de date a backupului</string>
+    <string name="restore_stage_converting_database">convertirii bazei de date moștenite</string>
+    <string name="restore_stage_stopping_app">pregătirii aplicației pentru restaurare</string>
+    <string name="restore_stage_installing_database">instalării bazei de date restaurate</string>
+    <string name="restore_stage_verifying_database">deschiderii bazei de date restaurate</string>
+    <string name="restore_stage_applying_settings">aplicării setărilor restaurate</string>
+    <string name="restore_stage_restarting_app">repornirii aplicației</string>
     <string name="widget_playlists_description">Scurtături pentru playlisturi cu comenzi pentru mini-player</string>
     <string name="choose_something_below">Alege ceva mai jos</string>
     <string name="content_filters_title">Filtre de conținut</string>
@@ -2459,4 +2459,10 @@
     <string name="canvas_source_youtube_music_video">Videoclip muzical YouTube</string>
     <string name="openrouter_auth_instruction">Lipește codul de autorizare afișat de OpenRouter în browser.</string>
     <string name="openrouter_auth_code">Cod de autorizare</string>
+    <string name="seek_duration_description_android">Secunde de omis prin atingerea dublă a copertei de album sau folosind butoanele pentru omitere</string>
+    <string name="seek_duration_description_skip_controls">Secunde de omis folosind butoanele de omitere</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Menține ecranul pornit</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>

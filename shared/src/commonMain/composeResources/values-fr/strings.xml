@@ -736,7 +736,7 @@
     <string name="updates_release_unavailable">Cette version ne contient pas de fichier APK compatible.</string>
     <string name="updates_release_notes_title">Quoi de neuf dans Metrolist %1$s</string>
     <string name="device_connect_title">Appareils connectés</string>
-    <string name="device_connect_summary">Appairez les appareils connectés à votre réseau local. La connexion est cryptée.</string>
+    <string name="device_connect_summary">Appairez les appareils connectés à votre réseau local. La connexion est chiffrée.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Activer</string>
     <string name="device_connect_open_mode">Accès libre : vous n\u0027êtes pas connecté, donc n\u0027importe quel appareil peut s\u0027appairer avec celui-ci.</string>
@@ -935,7 +935,7 @@
     <string name="make_available_offline">Rend disponible pour la lecture hors ligne</string>
     <string name="you">Vous</string>
     <string name="library_empty">Votre bibliothèque est vide</string>
-    <string name="library_filter_owned">Possédés</string>
+    <string name="library_filter_owned">Collection</string>
     <string name="recent_from_searches">Depuis vos recherches récentes</string>
     <string name="recent_searches">Recherches récentes</string>
     <string name="remove_recent_search_description">Effacer %1$s des recherches récentes ?</string>
@@ -1043,8 +1043,8 @@
     <string name="listen_together_error">Erreur de connexion</string>
     <string name="listen_together_logs">Journaux de connexion</string>
     <string name="listen_together_no_logs">Aucun journal pour l\u0027instant</string>
-    <string name="listen_together_auto_approval_joins">Approuver automatiquement les requêtes de connexion</string>
-    <string name="listen_together_auto_approval_joins_desc">Approuve automatiquement les demandes pour rejoindre votre salon plutôt que de les accepter manuellement</string>
+    <string name="listen_together_auto_approval_joins">Approuver automatiquement les demandes de connexion</string>
+    <string name="listen_together_auto_approval_joins_desc">Accepte automatiquement les utilisateurs demandant à rejoindre votre salon au lieu de les accepter manuellement</string>
     <string name="listen_together_auto_approval_suggestions">Approuver automatiquement les suggestions de titres</string>
     <string name="listen_together_auto_approval_suggestions_desc">Approuve automatiquement et ajoute à la file d\u0027attente les titres suggérés par les invités</string>
     <string name="listen_together_sync_volume">Synchroniser le volume de l\u0027hôte</string>
@@ -1474,4 +1474,140 @@
     <string name="refetch_desc">Actualise avec les dernières métadonnées de YouTube Music</string>
     <string name="openrouter_auth_instruction">Collez le code d’autorisation affiché par OpenRouter dans votre navigateur.</string>
     <string name="openrouter_auth_code">Code d’autorisation</string>
+    <string name="stored_remove_selected_message">Les fichiers audios sélectionnés vont être supprimés.</string>
+    <string name="stored_search_songs">Rechercher dans les titres stockés localement</string>
+    <string name="unknown_track">Titre inconnu</string>
+    <string name="unlock_queue">Déverrouiller la file d\u0027attente</string>
+    <string name="upload">Téléverser</string>
+    <string name="uploaded_song_to_youtube_music">Titre téléversé vers YouTube Music</string>
+    <string name="song">Titre</string>
+    <string name="video_id">Identifiant de la vidéo</string>
+    <string name="view_all">Tout voir</string>
+    <string name="library_sort_updated">Modifié récemment</string>
+    <string name="new_playlist">Nouvelle playlist</string>
+    <string name="new_label">Nouveau</string>
+    <string name="sort_options">Options de tri</string>
+    <string name="list_view">Liste</string>
+    <string name="playlist_direction_ascending">Ordre : croissant</string>
+    <string name="playlist_direction_descending">Ordre : décroissant</string>
+    <string name="repeat">Lire en boucle</string>
+    <plurals name="added_songs_to_playlist">
+        <item quantity="one">%1$d titre ajouté à %2$s</item>
+        <item quantity="many">%1$d titres ajoutés à %2$s</item>
+        <item quantity="other">%1$d titres ajoutés à %2$s</item>
+    </plurals>
+    <plurals name="history_days_ago">
+        <item quantity="one">Il y a %1$dj</item>
+        <item quantity="many">Il y a %1$dj</item>
+        <item quantity="other">Il y a %1$dj</item>
+    </plurals>
+    <plurals name="history_hours_ago">
+        <item quantity="one">Il y a %1$dh</item>
+        <item quantity="many">Il y a %1$dh</item>
+        <item quantity="other">Il y a %1$dh</item>
+    </plurals>
+    <plurals name="history_minutes_ago">
+        <item quantity="one">Il y a %1$d min</item>
+        <item quantity="many">Il y a %1$d min</item>
+        <item quantity="other">Il y a %1$d min</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%1$d heure</item>
+        <item quantity="many">%1$d heures</item>
+        <item quantity="other">%1$d heures</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="n_track">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d titres</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <plurals name="queued_downloads">
+        <item quantity="one">%1$d téléchargement ajouté à la file d\u0027attente</item>
+        <item quantity="many">%1$d téléchargements ajoutés à la file d\u0027attente</item>
+        <item quantity="other">%1$d téléchargements ajoutés à la file d\u0027attente</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="one">%1$d/%2$d titre ajouté à la file d\u0027attente</item>
+        <item quantity="many">%1$d/%2$d titres ajoutés à la file d\u0027attente</item>
+        <item quantity="other">%1$d/%2$d titres ajoutés à la file d\u0027attente</item>
+    </plurals>
+    <plurals name="removed_downloads">
+        <item quantity="one">%1$d téléchargement supprimé</item>
+        <item quantity="many">%1$d téléchargements supprimés</item>
+        <item quantity="other">%1$d téléchargements supprimés</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="one">%1$d titre retiré de la file d\u0027attente</item>
+        <item quantity="many">%1$d titres retirés de la file d\u0027attente</item>
+        <item quantity="other">%1$d titres retirés de la file d\u0027attente</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="one">%1$d titre supprimé de la playlist</item>
+        <item quantity="many">%1$d titres supprimés de la playlist</item>
+        <item quantity="other">%1$d titres supprimés de la playlist</item>
+    </plurals>
+    <string name="my_top">Mon top</string>
+    <string name="cached_playlist">Mis en cache</string>
+    <string name="show_more">Voir plus</string>
+    <string name="show_less">Voir moins</string>
+    <string name="could_not_load_info">Impossible de charger les informations de l\u0027artiste</string>
+    <string name="lastfm_profile_hint">Contribuez en ajoutant des informations à son profile Last.fm.</string>
+    <string name="no_bio_title">Aucune bio</string>
+    <string name="no_bio_hint">Cet·te artiste n\u0027a pas de biographie, mais vous pouvez contribuer en l\u0027ajoutant à son profile Last.fm.</string>
+    <string name="lastfm_link_text">Profile Last.fm</string>
+    <string name="link_copied">Lien copié vers le presse-papiers</string>
+    <plurals name="n_time">
+        <item quantity="one">%1$d fois</item>
+        <item quantity="many">%1$d fois</item>
+        <item quantity="other">%1$d fois</item>
+    </plurals>
+    <string name="seek_duration_description_android">Durée à sauter en appuyant deux fois sur la pochette du lecteur ou en utilisant les commandes de saut</string>
+    <string name="seek_duration_description_skip_controls">Durée à sauter en utilisant les commandes de saut</string>
+    <string name="home_similar_to_artist">Similaire à %1$s</string>
+    <string name="home_trending_title">Tendances</string>
+    <string name="increase">Augmenter</string>
+    <string name="song_saved_to_library_description">Sauvegardé dans votre librairie</string>
+    <string name="sort_value">Tri : %1$s</string>
+    <string name="source">Source</string>
+    <string name="stored_clear_collection">Effacer la collection</string>
+    <string name="stored_remove_all_message">Supprime les fichiers audios stockés dans l\u0027appareil.</string>
+    <string name="subscribe_failed">Impossible de s\u0027abonner</string>
+    <string name="suggest">Proposer</string>
+    <string name="history_refresh">Actualiser l\u0027historique</string>
+    <string name="home_load_item_failed">Impossible de charger %1$s</string>
+    <string name="suggested_to_host">Suggéré à l\u0027hôte</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="token_login">Se connecter à l\u0027aide d\u0027un jeton</string>
+    <string name="top_results">Meilleurs résultats</string>
+    <string name="track">Titre</string>
+    <string name="tracks">Titres</string>
+    <string name="tv_sign_in_warning">La page de connexion à Google peut être compliquée à utiliser avec une télécommande. Connectez un clavier ou une souris si vous ne parvenez pas à naviguer correctement.</string>
+    <string name="unable_to_load_podcast">Impossible de charger le podcast</string>
+    <string name="device_connect_audio_outputs_title">Lire l\u0027audio sur :</string>
+    <string name="device_connect_final_output_required">Au moins un appareil doit être sélectionné.</string>
+    <string name="device_connect_sync_active">Synchronisation de la lecture activée.</string>
+    <string name="clear_song_cache_dialog">Êtes-vous sûr de vouloir effacer tous les titres mis en cache ?</string>
+    <string name="clear_image_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les images mises en cache ?</string>
+    <string name="auto_download_on_like_desc">Télécharge automatiquement les titres ajoutés aux favoris</string>
+    <string name="clear_animated_cover_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les pochettes animées mises en cache ?</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Êtes-vous sûr de vouloir effacer tous les clips vidéos mis en cache ?</string>
+    <string name="disable">Désactiver</string>
+    <string name="current_version">Version actuelle</string>
+    <string name="description">Description</string>
+    <string name="voice_search_setting_desc">Utilisez le bouton micro pour effectuer une recherche vocale. Maintenez le bouton de navigation Recherche appuyé pour identifier une musique environnante.</string>
+    <string name="spotify_batch_import_success">%1$d listes de lecture importées avec %2$s</string>
+    <string name="spotify_batch_import_partial">%1$d de %2$d listes de lecture importées avec %3$s. %4$d échouées.</string>
+    <string name="spotify_login_page_failed">Échec de chargement de la page d\u0027identification Spotify: %1$s</string>
+    <string name="delete_failed">Échec de la suppression</string>
+    <string name="delete_playlist">Supprimer la liste de lecture</string>
 </resources>

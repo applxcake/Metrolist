@@ -526,4 +526,8 @@
     <string name="canvas_source_youtube_music_video">YouTube 音乐视频</string>
     <string name="openrouter_auth_instruction">粘贴 OpenRouter 在浏览器中显示的授权码。</string>
     <string name="openrouter_auth_code">授权码</string>
+    <string name="voice_search_setting_desc">使用麦克风按钮进行语音搜索。长按搜索导航项可识别附近正在播放的音乐。</string>
+    <string name="import_csv_playlist">从 CSV 导入播放列表</string>
+    <string name="import_csv_playlist_description">解析 CSV 曲目并创建本地或 YouTube Music 播放列表</string>
+    <string name="import_youtube_playlist_description">将公共播放列表复制到新建或现有播放列表</string>
 </resources>
