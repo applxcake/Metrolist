@@ -223,6 +223,10 @@
     <string name="enable_animated_covers">Hareketli kapakları etkinleştir</string>
     <string name="enable_animated_covers_desc">Mevcut olduğunda Apple Music’ten hareketli albüm kapaklarını göster. Daha fazla depolama ve mobil veri kullanır.</string>
     <string name="pause_listen_history">Dinleme geçmişini duraklat</string>
+    <string name="settings_history_playlists">Dinleme geçmişi playlistleri</string>
+    <string name="settings_history_playlists_desc">Dinleme geçmişinizden haftalık ve aylık playlistler oluşturur. Otomatik yenilenir ve kütüphanenizde görünür.</string>
+    <string name="history_playlist_weekly">Haftalık En Çok Dinlenenler</string>
+    <string name="history_playlist_monthly">Aylık En Çok Dinlenenler</string>
     <string name="queue_youtube_history_when_offline">Çevrimdışıyken YouTube geçmişini sıraya al</string>
     <string name="queue_youtube_history_when_offline_desc">Etkinleştirildiğinde, geçmiş eşitlemesine uygun şarkılar tekrar çevrimiçi olduğunuzda yeniden denenir. Dinleme geçmişini duraklatma ve geçmiş süresi ayarları geçerliliğini korur.</string>
     <string name="search_history">Arama geçmişi</string>

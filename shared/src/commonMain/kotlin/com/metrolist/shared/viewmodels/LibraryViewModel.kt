@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
@@ -9,6 +10,7 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
+import com.metrolist.shared.db.refreshHistoryPlaylists
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -181,6 +184,11 @@ class LibraryViewModel(
             }
         }
         scope.launch {
+            snapshotFlow { Settings.shared.historyPlaylistsEnabled }
+                .drop(1)
+                .collect { loadLocal() }
+        }
+        scope.launch {
             searchQuery
                 .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS.milliseconds)
                 .distinctUntilChanged()
@@ -260,7 +268,7 @@ class LibraryViewModel(
                 }
                 val hydratedRemote = database?.let { hydrateSongLibraryTimestamps(it, remote) } ?: remote
                 cachedRemoteItems = hydratedRemote
-                val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
+                val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
                 val local =
                     if ((canReconcile && completeRefresh) || accountChanged) {
                         filterReconciledLocalItems(loadedLocal, remote)
@@ -290,7 +298,7 @@ class LibraryViewModel(
     }
 
     private suspend fun loadLocal() {
-        val local = database?.let { loadLocalItems(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
+        val local = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
@@ -302,15 +310,22 @@ class LibraryViewModel(
         }
     }
 
+    private suspend fun loadLocalItemsWithHistory(database: MusicDatabase): List<YTItem> {
+        database.refreshHistoryPlaylists()
+        return loadLocalItems(database)
+    }
+
     internal suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
         val dao = database.dao()
         val autoPlaylistIds =
-            setOf(
-                PlaylistEntity.LIKED_PLAYLIST_ID,
-                PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
-                PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
-                PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
-            )
+            buildSet {
+                add(PlaylistEntity.LIKED_PLAYLIST_ID)
+                add(PlaylistEntity.DOWNLOADED_PLAYLIST_ID)
+                if (!Settings.shared.historyPlaylistsEnabled) {
+                    add(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)
+                    add(PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID)
+                }
+            }
         val playlistEntities =
             dao
                 .allPlaylists()

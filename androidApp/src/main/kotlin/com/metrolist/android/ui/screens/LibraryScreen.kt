@@ -79,6 +79,7 @@ import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
@@ -578,6 +579,7 @@ fun LibraryScreen(
             }
 
             item is PlaylistItem -> {
+                val isHistoryPlaylist = isHistoryPlaylistId(item.id)
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { menuItem = null },
@@ -605,8 +607,8 @@ fun LibraryScreen(
                                 playlistToRename = playlist
                             }
                         },
-                    onDelete = { playlistToDelete = item },
-                    onHideFromLibrary = hideFromLibrary,
+                    onDelete = { playlistToDelete = item }.takeUnless { isHistoryPlaylist },
+                    onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
                     onExport = { exportItem = item },
                 )
             }

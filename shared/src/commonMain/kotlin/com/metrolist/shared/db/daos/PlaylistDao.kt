@@ -224,4 +224,12 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name")
     fun bookmarkedPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query(
+        "SELECT song.thumbnailUrl FROM playlist_song_map " +
+            "JOIN song ON song.id = playlist_song_map.songId " +
+            "WHERE playlist_song_map.playlistId = :playlistId AND song.thumbnailUrl IS NOT NULL AND song.thumbnailUrl != '' " +
+            "ORDER BY playlist_song_map.position LIMIT 4",
+    )
+    suspend fun playlistPreviewThumbnails(playlistId: String): List<String>
 }

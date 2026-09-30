@@ -591,6 +591,14 @@
 
     <!-- Translators: Imperative action label for pause listen history in the settings. -->
     <string name="pause_listen_history">Pause listen history</string>
+    <!-- Translators: Label for enabling weekly and monthly playlists generated from listening history. -->
+    <string name="settings_history_playlists">Listening history playlists</string>
+    <!-- Translators: Supporting text beneath the listening history playlists option. -->
+    <string name="settings_history_playlists_desc">Create weekly and monthly playlists from your listening history. They refresh automatically and appear in your library.</string>
+    <!-- Translators: Name of the auto-generated playlist with the most played songs of the last 7 days. -->
+    <string name="history_playlist_weekly">Weekly Top Songs</string>
+    <!-- Translators: Name of the auto-generated playlist with the most played songs of the last 30 days. -->
+    <string name="history_playlist_monthly">Monthly Top Songs</string>
     <!-- Translators: Label for YouTube history when offline in the playback queue. -->
     <string name="queue_youtube_history_when_offline">Queue YouTube history while offline</string>
     <!-- Translators: Supporting text beneath the YouTube history when offline option in the playback queue. -->

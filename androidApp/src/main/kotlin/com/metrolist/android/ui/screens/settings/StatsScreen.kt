@@ -67,6 +67,7 @@ fun StatsScreen(
         },
         onPlayItem = playItem,
         onNavigateBack = onNavigateBack,
+        bottomContentPadding = LocalMiniPlayerBottomInset.current,
     )
 }
 

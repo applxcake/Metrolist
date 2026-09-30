@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
@@ -159,6 +160,7 @@ fun StatisticsScreen(
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -199,7 +201,7 @@ fun StatisticsScreen(
                 LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
             } else if (useSplitLayout) {
                 Row(Modifier.fillMaxSize()) {
-                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight())
+                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight(), bottomContentPadding)
                     VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                     DetailedPane(
                         state = state,
@@ -207,12 +209,13 @@ fun StatisticsScreen(
                         onItemClick = onItemClick,
                         onPlayItem = onPlayItem,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        bottomContentPadding = bottomContentPadding,
                     )
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         SegmentedToggle(
@@ -226,7 +229,7 @@ fun StatisticsScreen(
                         )
                     }
                     if (selectedTab == 0) {
-                        OverviewPane(state, Modifier.weight(1f))
+                        OverviewPane(state, Modifier.weight(1f), bottomContentPadding)
                     } else {
                         DetailedPane(
                             state = state,
@@ -234,6 +237,7 @@ fun StatisticsScreen(
                             onItemClick = onItemClick,
                             onPlayItem = onPlayItem,
                             modifier = Modifier.weight(1f),
+                            bottomContentPadding = bottomContentPadding,
                         )
                     }
                 }
@@ -246,10 +250,11 @@ fun StatisticsScreen(
 private fun OverviewPane(
     state: StatisticsUiState,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -277,10 +282,11 @@ private fun DetailedPane(
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(start = 0.dp, top = 12.dp, end = 0.dp, bottom = 12.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {

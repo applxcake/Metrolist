@@ -61,6 +61,7 @@ import com.metrolist.desktop.ui.components.LibraryItemContextMenu
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.artist
@@ -315,11 +316,12 @@ fun LibraryScreen(
                         }
 
                         is PlaylistItem -> {
+                            val isHistoryPlaylist = isHistoryPlaylistId(item.id)
                             PlaylistContextMenu(
                                 playlist = item,
                                 expanded = contextMenu.expanded,
                                 offset = contextMenu.offset,
-                                onHideFromLibrary = hideFromLibrary,
+                                onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
                                 pinnedId = pinnedId,
                                 onRename =
                                     item.takeIf { it.isEditable }?.let {
@@ -328,10 +330,11 @@ fun LibraryScreen(
                                             playlistToRename = it
                                         }
                                     },
-                                onDelete = {
-                                    playlistDeleteFailed = false
-                                    playlistToDelete = item
-                                },
+                                onDelete =
+                                    {
+                                        playlistDeleteFailed = false
+                                        playlistToDelete = item
+                                    }.takeUnless { isHistoryPlaylist },
                                 onDismiss = contextMenu::dismiss,
                             )
                         }
