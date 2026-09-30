@@ -1,10 +1,6 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,9 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +39,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 private data class LayerArt(
     val painter: Painter,
@@ -101,33 +100,16 @@ fun LiquidBackground(
         }
     }
 
-    val infiniteTransition =
-        if (!reduceVisualEffects) {
-            rememberInfiniteTransition(label = "LiquidRotations")
-        } else {
-            null
+    // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
+    var rotationTimeMs by remember { mutableLongStateOf(0L) }
+    if (!reduceVisualEffects) {
+        LaunchedEffect(Unit) {
+            val origin = withFrameMillis { it } - rotationTimeMs
+            while (true) {
+                withPlaybackAnimationFrame(50.milliseconds) { rotationTimeMs = it - origin }
+            }
         }
-    val rotM =
-        infiniteTransition?.animateFloat(
-            initialValue = 0f,
-            targetValue = -360f,
-            animationSpec = infiniteRepeatable(tween(130_000, easing = LinearEasing)),
-            label = "rotM",
-        )
-    val rotN =
-        infiniteTransition?.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
-            label = "rotN",
-        )
-    val rotO =
-        infiniteTransition?.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(70_000, easing = LinearEasing)),
-            label = "rotO",
-        )
+    }
 
     Box(
         modifier =
@@ -194,9 +176,9 @@ fun LiquidBackground(
                         val offsetY = -(maxDim - h) / 2f
                         val pivot = maxDim / 2f
 
-                        val curRotM = rotM?.value ?: 0f
-                        val curRotN = rotN?.value ?: 0f
-                        val curRotO = rotO?.value ?: 0f
+                        val curRotM = -360f * (rotationTimeMs % 130_000L) / 130_000f
+                        val curRotN = 360f * (rotationTimeMs % 90_000L) / 90_000f
+                        val curRotO = 360f * (rotationTimeMs % 70_000L) / 70_000f
 
                         withTransform({
                             translate(left = offsetX, top = offsetY)

@@ -510,7 +510,7 @@ class MediaSessionPlayer(
     override fun getDuration(): Long = remotePlaybackState?.value?.takeIf { it.isConnected }?.durationMs ?: musicPlayer.duration.value
 
     override fun getCurrentPosition(): Long =
-        remotePlaybackState?.value?.takeIf { it.isConnected }?.positionMs ?: musicPlayer.currentPosition.value
+        remotePlaybackState?.value?.takeIf { it.isConnected }?.positionMs ?: musicPlayer.getRealtimePositionMs()
 
     override fun getBufferedPosition(): Long =
         remotePlaybackState?.value?.takeIf { it.isConnected }?.positionMs ?: musicPlayer.bufferedPosition.value

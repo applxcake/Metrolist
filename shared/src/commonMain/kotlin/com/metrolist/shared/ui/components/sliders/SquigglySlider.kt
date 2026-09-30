@@ -72,7 +72,7 @@ fun SquigglySlider(
     strokeWidth: Dp = 5.dp,
     bufferedFraction: Float = 0f,
     valueProvider: () -> Float = { value },
-    frameInterval: Duration = Duration.ZERO,
+    frameInterval: Duration = 16.milliseconds,
 ) {
     val hasValidRange =
         valueRange.start.isFinite() &&

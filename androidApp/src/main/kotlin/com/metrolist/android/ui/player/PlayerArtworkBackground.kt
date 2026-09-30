@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.player
 
-import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,6 +31,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -813,10 +813,11 @@ internal fun rememberAnimatedGradientStops(
     val colors = remember(gradientColorStops) { gradientColorStops.map { it.second } }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(colors) {
-        var lastUpdateTime = SystemClock.uptimeMillis()
+        var lastUpdateTime = withFrameMillis { it }
         while (true) {
             delay(50.milliseconds)
-            val updateTime = SystemClock.uptimeMillis()
+            // Frame clock suspends while the activity is stopped, so the loop idles in the background.
+            val updateTime = withFrameMillis { it }
             val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
             gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
             lastUpdateTime = updateTime

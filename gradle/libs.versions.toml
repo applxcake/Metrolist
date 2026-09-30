@@ -23,6 +23,7 @@ ksp = "2.3.12"
 coil = "3.6.3"
 coroutinesGuava = "1.11.0"
 activity = "1.13.0"
+lifecycleProcess = "2.10.0"
 datastore = "1.3.0-alpha11"
 composeReorderable = "3.1.0"
 filekit = "0.16.0"
@@ -70,6 +71,7 @@ koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutinesGuava" }
 activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycleProcess" }
 datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 compose-reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "composeReorderable" }

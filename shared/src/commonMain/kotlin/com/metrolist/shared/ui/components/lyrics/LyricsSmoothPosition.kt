@@ -14,6 +14,7 @@ import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import com.metrolist.shared.utils.MetrolistClock
 import kotlin.math.abs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A composable that provides a smooth, frame-synced lyrics position based on the
@@ -42,7 +43,7 @@ fun rememberSmoothLyricsPositionState(
     currentPosition: Long,
     isPlaying: Boolean,
     songId: String? = null,
-    frameInterval: Duration = Duration.ZERO,
+    frameInterval: Duration = 16.milliseconds,
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     maxPosition: Long = Long.MAX_VALUE,
     isCasting: Boolean = false,

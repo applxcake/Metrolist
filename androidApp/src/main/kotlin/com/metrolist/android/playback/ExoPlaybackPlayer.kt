@@ -10,6 +10,8 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -85,6 +87,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -105,6 +110,7 @@ private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
 private const val MAX_SWITCH_RETARGETS = 3
 private const val FAST_POLL_INTERVAL_MS = 25L
 private const val STATE_UPDATE_INTERVAL_MS = 100L
+private const val BACKGROUND_POLL_INTERVAL_MS = 500L
 private const val PLAYBACK_TARGET_BUFFER_BYTES =
     DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE_FOR_LOCAL_PLAYBACK + DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
 
@@ -501,11 +507,18 @@ class ExoPlaybackPlayer(
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
-                _isPlaying.collectLatest { isPlaying ->
+                // Only tick at UI rate while an activity is visible; background playback needs no 40Hz position updates.
+                val appVisible =
+                    ProcessLifecycleOwner
+                        .get()
+                        .lifecycle.currentStateFlow
+                        .map { it.isAtLeast(Lifecycle.State.STARTED) }
+                combine(_isPlaying, appVisible, ::Pair).distinctUntilChanged().collectLatest { (isPlaying, visible) ->
                     updateProgressState(reportSample = true)
                     var lastStateEmitTimeMs = SystemClock.elapsedRealtime()
+                    val pollIntervalMs = if (visible) FAST_POLL_INTERVAL_MS else BACKGROUND_POLL_INTERVAL_MS
                     while (isPlaying) {
-                        delay(FAST_POLL_INTERVAL_MS.milliseconds)
+                        delay(pollIntervalMs.milliseconds)
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastStateEmitTimeMs >= STATE_UPDATE_INTERVAL_MS) {
                             lastStateEmitTimeMs = now

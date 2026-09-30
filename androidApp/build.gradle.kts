@@ -243,6 +243,7 @@ dependencies {
 
     // Core Android / Compose
     implementation(libs.activity)
+    implementation(libs.lifecycle.process)
     implementation(libs.material3)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)

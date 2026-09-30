@@ -45,7 +45,7 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
-import kotlinx.coroutines.delay
+import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -282,8 +282,9 @@ internal fun rememberAnimatedGradientStops(
     var gradientPhase by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(50.milliseconds)
-            gradientPhase = (gradientPhase + 0.0125f) % colors.size
+            withPlaybackAnimationFrame(50.milliseconds) {
+                gradientPhase = (gradientPhase + 0.0125f) % colors.size
+            }
         }
     }
 
