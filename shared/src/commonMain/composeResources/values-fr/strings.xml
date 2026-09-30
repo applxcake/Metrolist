@@ -1586,4 +1586,6 @@
     <string name="spotify_batch_import_success">%1$d listes de lecture importées avec %2$s</string>
     <string name="spotify_batch_import_partial">%1$d de %2$d listes de lecture importées avec %3$s. %4$d échouées.</string>
     <string name="spotify_login_page_failed">Échec de chargement de la page d\'identification Spotify: %1$s</string>
+    <string name="delete_failed">Échec de la suppression</string>
+    <string name="delete_playlist">Supprimer la liste de lecture</string>
 </resources>
