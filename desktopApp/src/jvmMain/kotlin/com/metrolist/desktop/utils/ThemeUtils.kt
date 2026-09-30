@@ -51,10 +51,4 @@ object ThemeUtils {
                 }
             }
         }
-
-    fun registerThemeChangeListener(listener: (Boolean) -> Unit) {
-        detector.registerListener { isDark ->
-            listener(isDark)
-        }
-    }
 }

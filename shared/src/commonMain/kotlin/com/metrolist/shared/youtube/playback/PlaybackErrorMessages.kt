@@ -94,29 +94,6 @@ object PlaybackErrorMessages {
         return meaning
     }
 
-    fun sabrProtectionStatus(status: Int?): String =
-        when (status) {
-            null -> {
-                "none"
-            }
-
-            1 -> {
-                "OK (1)"
-            }
-
-            2 -> {
-                "attestation pending (2): YouTube is waiting for a Proof-of-Origin token"
-            }
-
-            3 -> {
-                "attestation required (3): SABR will not send audio until a valid poToken is attached"
-            }
-
-            else -> {
-                "unknown ($status)"
-            }
-        }
-
     fun sabrFailureKind(kind: SabrFailureKind?): String =
         when (kind) {
             SabrFailureKind.ATTESTATION_REQUIRED -> {

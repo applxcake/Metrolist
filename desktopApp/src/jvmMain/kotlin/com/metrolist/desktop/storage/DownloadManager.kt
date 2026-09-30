@@ -535,13 +535,6 @@ object DownloadManager {
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
 
-    fun getDownloadedFile(songId: String): DownloadedFile? =
-        _downloadedFiles.value.find { it.songId == songId }?.takeIf {
-            safePersistedFile(it.audioFilePath)?.isFile == true
-        }
-
-    fun getDownloadedFiles(): List<DownloadedFile> = _downloadedFiles.value
-
     private fun getDownloadMetadata(songId: String): DownloadedFile? = _downloadedFiles.value.find { it.songId == songId }
 
     fun removeDownloadMetadata(songId: String) {

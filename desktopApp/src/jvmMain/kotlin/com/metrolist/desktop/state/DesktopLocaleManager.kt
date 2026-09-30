@@ -48,11 +48,6 @@ object DesktopLocaleManager {
         return Locale.forLanguageTag(selected).getDisplayName(system).ifBlank { selected }
     }
 
-    fun isBundled(value: String?): Boolean {
-        val normalized = normalize(value)
-        return normalized != SYSTEM && matchingBundledTag(normalized) != null
-    }
-
     fun selectionTag(value: String?): String {
         val normalized = normalize(value)
         if (normalized == SYSTEM) return SYSTEM

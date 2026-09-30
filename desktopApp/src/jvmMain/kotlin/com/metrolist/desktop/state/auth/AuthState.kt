@@ -8,10 +8,14 @@ package com.metrolist.desktop.state.auth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -28,8 +32,6 @@ object AuthState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var accountInfoJob: Job? = null
     private var accountInfoGeneration = 0L
-
-    var callbacks: AuthCallbacks? = null
 
     val isSignedIn: Boolean
         get() = AuthManager().isLoggedIn
@@ -67,12 +69,13 @@ object AuthState {
 
         Settings.shared.useLoginForBrowse = true
 
-        callbacks?.onSignInRequested(false)
+        UiState.showSignIn = false
+        UiState.showSwitchChannel = false
         fetchAccountInfo()
         PlayerState.refreshHistory()
         if (refreshData) {
-            callbacks?.onHomeDataRefreshNeeded()
-            callbacks?.onLibraryDataRefreshNeeded()
+            HomeState.fetchHomeData()
+            LibraryContentState.fetchLibraryData(force = true)
         }
     }
 
@@ -94,10 +97,10 @@ object AuthState {
             profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
             PlayerState.refreshHistory()
-            callbacks?.onLibraryDataRefreshNeeded()
+            LibraryContentState.fetchLibraryData(force = true)
         }
 
-        callbacks?.onHomeDataRefreshNeeded()
+        HomeState.fetchHomeData()
     }
 
     fun fetchAccountInfo() {
@@ -125,7 +128,9 @@ object AuthState {
         accountInfoJob = null
         val cleanupFailure = withContext(Dispatchers.IO) { AuthManager().clearAllCredentials().exceptionOrNull() }
         profilePicUrl = null
-        callbacks?.onSignOut()
+        HomeState.homePageData = HomePageData()
+        LibraryContentState.fetchLibraryData(force = true)
+        HomeState.fetchHomeData()
         return cleanupFailure
     }
 }

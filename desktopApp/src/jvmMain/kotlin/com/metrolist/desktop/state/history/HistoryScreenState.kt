@@ -98,11 +98,4 @@ class HistoryScreenState {
 
     val canDeleteRemote: Boolean
         get() = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()
-
-    fun canDeleteEntryRemote(entry: HistoryEntry): Boolean = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank()
-
-    fun bulkCanDeleteRemote(
-        entries: List<HistoryEntry>,
-        ids: Set<Long>,
-    ): Boolean = canDeleteRemote && entries.any { it.id in ids && !it.remoteFeedbackToken.isNullOrBlank() }
 }

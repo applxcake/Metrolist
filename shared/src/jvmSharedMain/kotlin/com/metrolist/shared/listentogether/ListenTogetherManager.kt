@@ -38,7 +38,6 @@ import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
 import com.metrolist.shared.listentogether.network.SuggestionRejectedPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
-import com.metrolist.shared.listentogether.network.TransferHostPayload
 import com.metrolist.shared.listentogether.network.UserDisconnectedPayload
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.listentogether.network.UserJoinedPayload
@@ -366,24 +365,6 @@ class ListenTogetherManager(
             }
     }
 
-    fun forceReconnect() {
-        if (!playbackParticipationAllowed || closed) return
-        cancelRemotePlayback()
-        val old = socket
-        socket = null
-        ++connectionGeneration
-        pingJob?.cancel()
-        reconnectJob?.cancel()
-        val oldConnectJob = connectJob
-        scope.launch {
-            oldConnectJob?.cancelAndJoin()
-            connectJob = null
-            runCatching { old?.close(CloseReason(CloseReason.Codes.NORMAL, "Transport restart")) }
-            _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
-            connect()
-        }
-    }
-
     fun createRoom(overrideUsername: String? = null): Boolean {
         val username = overrideUsername?.trim() ?: _username.value
         val requestGeneration =
@@ -471,8 +452,6 @@ class ListenTogetherManager(
         userId: String,
         reason: String? = null,
     ) = launchSend(MessageTypes.KICK_USER, KickUserPayload(userId, reason))
-
-    fun transferHost(newHostId: String) = launchSend(MessageTypes.TRANSFER_HOST, TransferHostPayload(newHostId))
 
     fun approveSuggestion(suggestionId: String) {
         launchSend(MessageTypes.APPROVE_SUGGESTION, ApproveSuggestionPayload(suggestionId))
@@ -595,8 +574,6 @@ class ListenTogetherManager(
         _blockedUsernames.value = ListenTogetherModeration.remove(username, _blockedUsernames.value)
         Settings.shared.listenTogetherBlockedUsers = persistSet(_blockedUsernames.value)
     }
-
-    fun copyRoomCode(): String? = _roomState.value?.roomCode
 
     fun roomLink(): String? = _roomState.value?.roomCode?.let { "https://metrolist.cc/listen?code=$it" }
 

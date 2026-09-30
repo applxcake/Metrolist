@@ -87,7 +87,6 @@ import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.desktop.state.auth.AuthCallbacks
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -145,7 +144,6 @@ import com.metrolist.shared.generated.resources.playback_error
 import com.metrolist.shared.generated.resources.startup_error_title
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
-import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
@@ -776,32 +774,6 @@ private fun runDesktopApp() {
         onBlank = { AppLogger.warning("Main", "Visitor data fetch returned null/blank") },
         onFailure = { AppLogger.warning("Main", "Visitor data fetch failed", it) },
     )
-
-    AuthState.callbacks =
-        object : AuthCallbacks {
-            override fun onSignInRequested(show: Boolean) {
-                UiState.showSignIn = show
-                UiState.showSwitchChannel = false
-            }
-
-            override fun onAuthStateChanged(isAuthenticated: Boolean) {
-            }
-
-            override fun onHomeDataRefreshNeeded() {
-                HomeState.fetchHomeData()
-            }
-
-            override fun onLibraryDataRefreshNeeded() {
-                LibraryContentState.fetchLibraryData(force = true)
-            }
-
-            override fun onSignOut() {
-                HomeState.homePageData =
-                    HomePageData()
-                LibraryContentState.fetchLibraryData(force = true)
-                HomeState.fetchHomeData()
-            }
-        }
 
     AuthState.loadSession()
 

@@ -262,7 +262,6 @@ dependencies {
 
     // Image Loading
     implementation(libs.coil)
-    implementation(libs.coil.svg)
     implementation(libs.coil.network.okhttp)
 
     // Database & Storage

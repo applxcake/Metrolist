@@ -46,26 +46,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             constructor(message: String, cause: Throwable) : super(message, cause)
         }
 
-        @JvmStatic
-        @Throws(Exception::class)
-        fun getDeviceDescriptions(): kotlin.Array<String> {
-            tryLoad()
-            throw UnsupportedOperationException("Device enumeration not supported by FFmpeg.")
-        }
-
-        @JvmStatic
-        @Throws(Exception::class)
-        fun createDefault(deviceFile: File): FFmpegFrameGrabber = FFmpegFrameGrabber(deviceFile)
-
-        @JvmStatic
-        @Throws(Exception::class)
-        fun createDefault(devicePath: String): FFmpegFrameGrabber = FFmpegFrameGrabber(devicePath)
-
-        @JvmStatic
-        @Throws(Exception::class)
-        fun createDefault(deviceNumber: Int): FFmpegFrameGrabber =
-            throw Exception("${FFmpegFrameGrabber::class.java} does not support device numbers.")
-
         @Volatile
         private var loadingException: Exception? = null
 
@@ -404,12 +384,6 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     override fun hasAudio(): Boolean = audio_st != null
 
-    override var gamma: Double
-        get() = if (super.gamma == 0.0) 2.2 else super.gamma
-        set(value) {
-            super.gamma = value
-        }
-
     override var format: String?
         get() =
             oc
@@ -521,23 +495,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             super.frameRate = value
         }
 
-    fun getAudioFrameRate(): Double {
-        if (audio_st == null) return 0.0
-        if (samples_frame == null || samples_frame!!.isNull || samples_frame!!.nb_samples() == 0) {
-            try {
-                grabFrame(true, false, false, false, false)
-                frameGrabbed = true
-            } catch (e: Exception) {
-                return 0.0
-            }
-        }
-        return if (samples_frame != null && !samples_frame!!.isNull && samples_frame!!.nb_samples() != 0) {
-            sampleRate.toDouble() / samples_frame!!.nb_samples()
-        } else {
-            0.0
-        }
-    }
-
     fun getVideoFrameRate(): Double {
         if (video_st == null || video_st!!.isNull) return super.frameRate
         var r = video_st!!.avg_frame_rate()
@@ -625,18 +582,9 @@ class FFmpegFrameGrabber : FrameGrabber {
             super.sampleRate = value
         }
 
-    override fun getLengthInFrames(): Int = getLengthInVideoFrames()
-
     override fun getLengthInTime(): Long = (oc?.takeUnless { it.isNull }?.duration() ?: 0L) * 1000000L / AV_TIME_BASE
 
     fun getLengthInVideoFrames(): Int = (getLengthInTime() * frameRate / 1000000L).roundToLong().toInt()
-
-    fun getLengthInAudioFrames(): Int {
-        val afr = getAudioFrameRate()
-        return if (afr > 0) (getLengthInTime() * afr / 1000000L).toInt() else 0
-    }
-
-    fun getFormatContext(): AVFormatContext? = oc
 
     override fun start() {
         start(true)
@@ -1027,21 +975,6 @@ class FFmpegFrameGrabber : FrameGrabber {
         release()
     }
 
-    @Synchronized
-    override fun trigger() {
-        if (oc == null || oc!!.isNull) throw Exception("Could not trigger: No AVFormatContext. (Has start() been called?)")
-        pkt?.let {
-            if (it.stream_index() != -1) {
-                av_packet_unref(it)
-                it.stream_index(-1)
-            }
-            for (i in 0 until numBuffers + 1) {
-                if (av_read_frame(oc, it) < 0) return
-                av_packet_unref(it)
-            }
-        }
-    }
-
     private fun getHwPixelFormat(hwDeviceType: Int): Int =
         when (hwDeviceType) {
             AV_HWDEVICE_TYPE_VIDEOTOOLBOX -> AV_PIX_FMT_VIDEOTOOLBOX
@@ -1088,7 +1021,6 @@ class FFmpegFrameGrabber : FrameGrabber {
         frame!!.imageDepth = Frame.DEPTH_UBYTE
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
-                if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
                 val pic = picture ?: return
                 if (pic.isNull) return
 
@@ -1597,11 +1529,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     override fun grab(): Frame? = grabFrame(true, true, true, false, true)
 
-    fun grabImage(): Frame? = grabFrame(false, true, true, false, false)
-
     fun grabSamples(): Frame? = grabFrame(true, false, true, false, false)
-
-    fun grabKeyFrame(): Frame? = grabFrame(false, true, true, true, false)
 
     fun grabFrame(
         doAudio: Boolean,
@@ -1780,13 +1708,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
             return frame
         }
-    }
-
-    @Synchronized
-    fun grabPacket(): AVPacket? {
-        if (oc == null || oc!!.isNull) throw Exception("Could not grab: No AVFormatContext. (Has start() been called?)")
-        if (!started) throw Exception("start() was not called successfully!")
-        return if (av_read_frame(oc, pkt) < 0) null else pkt
     }
 
     override var frameNumber: Int

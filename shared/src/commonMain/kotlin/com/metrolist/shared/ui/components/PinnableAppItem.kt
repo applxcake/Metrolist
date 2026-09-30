@@ -29,12 +29,6 @@ enum class PinnableAppItem(
                 .filter { it.isNotEmpty() }
                 .toSet()
 
-        fun togglePinned(id: String) {
-            val current = loadPinnedIds().toMutableSet()
-            if (id in current) current.remove(id) else current.add(id)
-            Settings.shared.pinnedAppItemIds = current.joinToString(",")
-        }
-
         fun isPinned(id: String): Boolean = id in loadPinnedIds()
     }
 }

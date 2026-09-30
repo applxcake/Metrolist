@@ -12,7 +12,6 @@ import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadedFile
-import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
@@ -73,22 +72,6 @@ object LibraryState {
     fun updateLibraryViewType(type: LibraryViewType) {
         libraryViewType = type
         Settings.shared.libraryViewType = type
-    }
-
-    var editPlaylistViewType by mutableStateOf(Settings.shared.editPlaylistViewType)
-        private set
-
-    fun updateEditPlaylistViewType(type: LibraryViewType) {
-        editPlaylistViewType = type
-        Settings.shared.editPlaylistViewType = type
-    }
-
-    var librarySortMode by mutableStateOf(Settings.shared.librarySortMode)
-        private set
-
-    fun updateLibrarySortMode(mode: LibrarySortMode) {
-        librarySortMode = mode
-        Settings.shared.librarySortMode = mode
     }
 
     // Sidebar Navigation items

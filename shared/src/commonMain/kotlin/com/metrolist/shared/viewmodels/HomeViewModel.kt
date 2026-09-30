@@ -1062,10 +1062,6 @@ class HomeViewModel(
         )
     }
 
-    fun setFilter(filter: String?) {
-        _uiState.update { it.copy(selectedFilter = filter) }
-    }
-
     fun pinSpeedDialItem(item: YTItem) {
         latestSpeedDialItemMetadata += item.id to item
         scope.launch {

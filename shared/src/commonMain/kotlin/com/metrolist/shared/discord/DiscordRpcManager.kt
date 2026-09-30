@@ -134,15 +134,6 @@ object DiscordRpcManager {
         }
     }
 
-    fun isShowingSong(
-        songId: String,
-        isPlaying: Boolean,
-    ): Boolean {
-        if (currentSongId != songId || currentIsPlaying != isPlaying) return false
-        if (lastActivity == null) return false
-        return true
-    }
-
     fun setError(
         type: String,
         message: String? = null,

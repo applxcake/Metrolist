@@ -46,7 +46,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -340,8 +339,6 @@ class IosAudioDownloadManager(
             }
         }
     }
-
-    fun cachedAudioFlow(): Flow<List<CachedAudioEntity>> = database.dao().cachedAudioByKind(KIND_CACHE)
 
     suspend fun isDownloaded(songId: String): Boolean {
         ready.await()
