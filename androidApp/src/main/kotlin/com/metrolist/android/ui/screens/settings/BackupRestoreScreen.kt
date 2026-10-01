@@ -85,7 +85,12 @@ import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
@@ -142,14 +147,21 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         }
     val spotifyImportManager = androidSpotifyImportManager
 
-    val playlists by database.dao().allPlaylists().collectAsState(emptyList())
+    var isRestoring by remember { mutableStateOf(false) }
+    var playlists by remember { mutableStateOf(emptyList<PlaylistEntity>()) }
+    var playlistCollectionJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(database, isRestoring) {
+        if (!isRestoring) {
+            playlistCollectionJob = currentCoroutineContext().job
+            database.dao().allPlaylists().collect { playlists = it }
+        }
+    }
     val editablePlaylists = remember(playlists) { playlists.filter { it.isEditable } }
 
     var isBusy by remember { mutableStateOf(false) }
     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
     val controlsEnabled = !isBusy && activeImport?.isRunning != true
 
-    var isRestoring by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
     var showBackupWarning by remember { mutableStateOf(false) }
@@ -554,6 +566,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         scope.launch {
                             isBusy = true
                             isRestoring = true
+                            playlistCollectionJob?.cancelAndJoin()
                             val result = manager.restore(uri)
                             isBusy = false
                             isRestoring = false

@@ -504,7 +504,6 @@ fun MetrolistApp(
                 snackbarHostState.showSnackbar(message)
             }
         }
-        val showMiniPlayer = Settings.shared.androidMiniPlayerVisible
 
         LaunchedEffect(currentSong, isPlaying) {
             val shouldOffer =
@@ -552,7 +551,7 @@ fun MetrolistApp(
         val useNavigationRail = !navigationSuiteType.isNavigationBar
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
-        val shouldShowMiniPlayer = hasMedia && showMiniPlayer
+        val shouldShowMiniPlayer = hasMedia
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
@@ -856,13 +855,9 @@ fun MetrolistApp(
                         }
                     }
 
-                    LaunchedEffect(currentSong?.id, showMiniPlayer) {
+                    LaunchedEffect(currentSong?.id) {
                         when {
                             !hasMedia -> {
-                                playerBottomSheetState.dismiss()
-                            }
-
-                            !showMiniPlayer -> {
                                 playerBottomSheetState.dismiss()
                             }
 

@@ -498,7 +498,6 @@ class PlayerConnection(
         song: SongItem,
         url: String,
     ) {
-        Settings.shared.androidMiniPlayerVisible = true
         if (url.isBlank()) {
             musicService?.playMix(song)
         } else {
@@ -636,7 +635,6 @@ class PlayerConnection(
             )
             return
         }
-        Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(
             songs,
             startIndex,
@@ -655,7 +653,6 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean? = null,
     ) {
         playlistRequestGeneration++
-        Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(
             songs,
             startIndex,

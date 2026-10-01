@@ -736,47 +736,45 @@ fun MobileApp(
                         }
                     },
                     bottomBar = {
-                        if (Settings.shared.androidMiniPlayerVisible) {
-                            playbackState.currentSong?.let { song ->
-                                val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
-                                val isLiked = likedSongs.any { it.id == song.id }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (routeStack.isNotEmpty()) {
-                                                    Modifier
-                                                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                                                        .padding(bottom = 8.dp)
-                                                } else {
-                                                    Modifier.padding(bottom = 6.dp)
-                                                },
-                                            ).pointerInput(Unit) {
-                                                detectVerticalDragGestures { _, dragAmount ->
-                                                    if (dragAmount < -15f) {
-                                                        setPlayerVisible(true)
-                                                    }
-                                                }
+                        playbackState.currentSong?.let { song ->
+                            val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
+                            val isLiked = likedSongs.any { it.id == song.id }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .then(
+                                            if (routeStack.isNotEmpty()) {
+                                                Modifier
+                                                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                                                    .padding(bottom = 8.dp)
+                                            } else {
+                                                Modifier.padding(bottom = 6.dp)
                                             },
-                                ) {
-                                    MiniPlayer(
-                                        song = song,
-                                        isPlaying = playbackState.isPlaying,
-                                        isLoading = playbackState.isLoading,
-                                        positionMs = playbackState.positionMs,
-                                        durationMs = playbackState.durationMs,
-                                        isLiked = isLiked,
-                                        onLike = { SongLikeState.toggleLike(song) },
-                                        onTogglePlay = playbackController::togglePlayPause,
-                                        onSkipNext = playbackController::skipToNext,
-                                        onSkipPrevious = playbackController::skipToPrevious,
-                                        canSkipNext = playbackController.canSkipNext,
-                                        canSkipPrevious = playbackController.canSkipPrevious,
-                                        error = playbackState.error?.let { stringResource(Res.string.playback_error_no_playable_stream) },
-                                        onExpand = { setPlayerVisible(true) },
-                                    )
-                                }
+                                        ).pointerInput(Unit) {
+                                            detectVerticalDragGestures { _, dragAmount ->
+                                                if (dragAmount < -15f) {
+                                                    setPlayerVisible(true)
+                                                }
+                                            }
+                                        },
+                            ) {
+                                MiniPlayer(
+                                    song = song,
+                                    isPlaying = playbackState.isPlaying,
+                                    isLoading = playbackState.isLoading,
+                                    positionMs = playbackState.positionMs,
+                                    durationMs = playbackState.durationMs,
+                                    isLiked = isLiked,
+                                    onLike = { SongLikeState.toggleLike(song) },
+                                    onTogglePlay = playbackController::togglePlayPause,
+                                    onSkipNext = playbackController::skipToNext,
+                                    onSkipPrevious = playbackController::skipToPrevious,
+                                    canSkipNext = playbackController.canSkipNext,
+                                    canSkipPrevious = playbackController.canSkipPrevious,
+                                    error = playbackState.error?.let { stringResource(Res.string.playback_error_no_playable_stream) },
+                                    onExpand = { setPlayerVisible(true) },
+                                )
                             }
                         }
                     },

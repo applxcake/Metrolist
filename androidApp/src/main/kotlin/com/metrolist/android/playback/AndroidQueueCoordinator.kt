@@ -101,7 +101,7 @@ internal class AndroidQueueCoordinator(
 
     fun buildPersistPlayerState(): PersistPlayerState? {
         if (!Settings.shared.persistentQueue) return null
-        val queue = player.queueSnapshot()
+        val queue = player.queueSnapshots.value
         if (queue.displayedItems.isEmpty()) return null
         val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
         val persistedQueue = queue.copy(currentIndex = currentIndex)
@@ -174,7 +174,6 @@ internal class AndroidQueueCoordinator(
                     )
                 }
             queuedSongIds.addAll(restoredSongs.map(SongItem::id))
-            Settings.shared.androidMiniPlayerVisible = true
             player.setQueue(
                 songs = restoredSongs,
                 startIndex = restoredQueue.currentIndex,
@@ -250,7 +249,6 @@ internal class AndroidQueueCoordinator(
             queuedSongIds.clear()
             queuedSongIds.addAll(songs.map(SongItem::id))
         }
-        if (songs.isNotEmpty()) Settings.shared.androidMiniPlayerVisible = true
         onSave()
     }
 
@@ -262,7 +260,6 @@ internal class AndroidQueueCoordinator(
         replacement: () -> Unit,
     ) {
         val seed = songs.getOrNull(startIndex) ?: return
-        Settings.shared.androidMiniPlayerVisible = true
         synchronized(queueSessionLock) {
             resetQueueSession(seed.id, queueTitle, finite)
             queuedSongIds.addAll(songs.map(SongItem::id))

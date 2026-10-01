@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.concurrent.atomic.AtomicLong
 
 internal val playbackPersistenceJson =
     Json {
@@ -57,17 +58,14 @@ internal class PlaybackPersistenceWriter(
     )
 
     private val lock = Any()
-    private var revision = 0L
+    private val revision = AtomicLong()
 
-    fun request(state: PersistPlayerState?): Request =
-        synchronized(lock) {
-            Request(++revision, state)
-        }
+    fun request(state: PersistPlayerState?): Request = Request(revision.incrementAndGet(), state)
 
     fun write(request: Request) {
         val storedValue = encode(request.state)
         synchronized(lock) {
-            if (request.revision != revision) return
+            if (request.revision != revision.get()) return
             writeStoredValue(storedValue)
         }
     }
@@ -75,7 +73,7 @@ internal class PlaybackPersistenceWriter(
     fun writeCurrent(state: PersistPlayerState?) {
         val storedValue = encode(state)
         synchronized(lock) {
-            revision++
+            revision.incrementAndGet()
             writeStoredValue(storedValue)
         }
     }

@@ -4,9 +4,45 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 class PersistPlayerStateTest {
+    @Test
+    fun requestDoesNotWaitForSlowStorageWrite() {
+        val writeStarted = CountDownLatch(1)
+        val releaseWrite = CountDownLatch(1)
+        var stored = ""
+        val writer =
+            PlaybackPersistenceWriter {
+                writeStarted.countDown()
+                releaseWrite.await(5, TimeUnit.SECONDS)
+                stored = it
+            }
+        val writing = thread { writer.write(writer.request(persistedState("old"))) }
+        val nextRequest = AtomicReference<PlaybackPersistenceWriter.Request>()
+        val requestFinished = CountDownLatch(1)
+        try {
+            assertTrue(writeStarted.await(5, TimeUnit.SECONDS))
+            val requesting =
+                thread {
+                    nextRequest.set(writer.request(persistedState("new")))
+                    requestFinished.countDown()
+                }
+            assertTrue(requestFinished.await(3, TimeUnit.SECONDS))
+            requesting.join()
+        } finally {
+            releaseWrite.countDown()
+            writing.join()
+        }
+        writer.write(nextRequest.get())
+        assertEquals(persistedState("new"), playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
+    }
+
     @Test
     fun persistenceOmitsSongDefaultsAndRoundTrips() {
         val song =

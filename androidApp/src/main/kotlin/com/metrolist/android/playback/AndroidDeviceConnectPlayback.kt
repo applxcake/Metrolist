@@ -84,7 +84,6 @@ internal class AndroidDeviceConnectPlayback(
                 val desired = snapshot.playback
                 val desiredQueue = desired.queue
                 val song = desiredQueue.displayedItems.getOrNull(desiredQueue.currentIndex)
-                if (song != null) Settings.shared.androidMiniPlayerVisible = true
                 val previousQueue = player.queueSnapshot()
                 val trackChanged =
                     requiresDeviceConnectTrackReload(
