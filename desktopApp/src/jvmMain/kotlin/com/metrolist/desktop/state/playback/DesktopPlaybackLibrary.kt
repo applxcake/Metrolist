@@ -8,9 +8,11 @@ import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,15 +28,45 @@ import kotlinx.coroutines.withContext
 internal class DesktopPlaybackLibrary(
     private val scope: CoroutineScope,
     database: () -> MusicDatabase,
-    private val loadPlaylists: suspend () -> List<PlaylistItem> = {
-        val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
-        database()
-            .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
-            .filterIsInstance<PlaylistItem>()
-            .filter(PlaylistItem::isEditable)
+    private val loadPlaylists: suspend (Boolean) -> List<PlaylistItem> = { signedIn ->
+        val local =
+            database()
+                .dao()
+                .allPlaylists()
+                .first()
+                .filter {
+                    it.isEditable && (it.isLocal || it.browseId == null) && it.id !in
+                        setOf(
+                            PlaylistEntity.LIKED_PLAYLIST_ID,
+                            PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
+                            PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
+                            PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
+                        )
+                }.map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
+        if (!signedIn) {
+            local
+        } else {
+            val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
+            local +
+                database()
+                    .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
+                    .filterIsInstance<PlaylistItem>()
+                    .filter(PlaylistItem::isEditable)
+        }
     },
     private val containsSong: suspend (String, String) -> Boolean = { playlistId, songId ->
-        GlobalYouTubeRepository.instance.playlistContainsSong(playlistId, songId)
+        if (playlistId.startsWith("LP")) {
+            database().dao().checkInPlaylist(playlistId, songId) > 0
+        } else {
+            GlobalYouTubeRepository.instance.playlistContainsSong(playlistId, songId)
+        }
+    },
+    private val addSong: suspend (String, SongItem, Boolean) -> Result<Unit> = { playlistId, song, local ->
+        if (local) {
+            addSongToStoredPlaylist(database(), GlobalYouTubeRepository.instance, playlistId, song)
+        } else {
+            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+        }
     },
 ) {
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
@@ -70,7 +103,10 @@ internal class DesktopPlaybackLibrary(
         isUserPlaylistsLoading = false
     }
 
-    fun fetchUserPlaylists(song: SongItem) {
+    fun fetchUserPlaylists(
+        song: SongItem,
+        signedIn: Boolean,
+    ) {
         val generation = ++playlistRequestGeneration
         fetchUserPlaylistsJob?.cancel()
         isUserPlaylistsLoading = true
@@ -80,7 +116,7 @@ internal class DesktopPlaybackLibrary(
         fetchUserPlaylistsJob =
             scope.launch {
                 try {
-                    val playlists = loadPlaylists()
+                    val playlists = loadPlaylists(signedIn)
                     if (isCurrent()) userPlaylists = playlists
                     val membership =
                         playlists
@@ -119,7 +155,7 @@ internal class DesktopPlaybackLibrary(
         onResult: (Result<Unit>) -> Unit,
     ) {
         scope.launch {
-            val result = GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+            val result = addSong(playlistId, song, userPlaylists.any { it.id == playlistId && it.isLocal })
             if (result.isSuccess && PlaylistAlbumState.selectedPlaylistId == playlistId) {
                 PlaylistAlbumState.fetchPlaylistData(playlistId, addToHistory = false)
             }

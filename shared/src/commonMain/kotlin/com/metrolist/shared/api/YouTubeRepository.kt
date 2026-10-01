@@ -715,7 +715,13 @@ class YouTubeRepository(
                         browseId = podcastId,
                         setLogin = true,
                     ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            YouTubePodcastParser.parsePodcast(response, podcastId, getSavedEpisodes(limit = null))
+            val savedEpisodes = getSavedEpisodes(limit = null)
+            val page = YouTubePodcastParser.parsePodcast(response, podcastId, savedEpisodes)
+            YouTubePodcastParser.loadContinuations(page, savedEpisodes) { continuation ->
+                val next = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = continuation, setLogin = true)
+                check(next.status.isSuccess()) { "Podcast continuation failed with HTTP ${next.status.value}" }
+                next.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

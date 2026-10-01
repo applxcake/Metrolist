@@ -10,6 +10,15 @@ import org.junit.Test
 
 class MusicVideoPlaybackPolicyTest {
     @Test
+    fun returningFromCounterpartVideoSelectsTheExactOriginalRecording() {
+        val alternate = SongItem(id = "alternate-audio", title = "Song", thumbnail = null, artists = emptyList(), album = null)
+        val original = alternate.copy(id = "original-audio")
+
+        assertEquals(original, originalAudioForVideo("video", "video", original))
+        assertEquals(null, originalAudioForVideo("other-video", "video", original))
+    }
+
+    @Test
     fun previousRestartsAfterFiveSecondsOrAtStartOfQueue() {
         assertFalse(shouldRestartCurrentItem(playbackPositionMs = 4_999L, currentQueueIndex = 1))
         assertTrue(shouldRestartCurrentItem(playbackPositionMs = 5_000L, currentQueueIndex = 1))

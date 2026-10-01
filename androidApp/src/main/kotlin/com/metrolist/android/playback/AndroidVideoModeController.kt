@@ -54,6 +54,7 @@ internal class AndroidVideoModeController(
     private var videoModeGeneration = 0L
     private var videoModeSongId: String? = null
     private var videoModePositionMap: CounterpartPositionMap? = null
+    private var videoModeOriginalAudioSong: SongItem? = null
 
     fun markQueueTarget(songId: String) {
         videoModeSongId = songId
@@ -151,6 +152,7 @@ internal class AndroidVideoModeController(
                 try {
                     var playbackSong = sourceSong
                     var positionMap: CounterpartPositionMap? = null
+                    val originalAudio = originalAudioForVideo(sourceSong.id, videoModeSongId, videoModeOriginalAudioSong)
                     if (wantVideo && !sourceSong.isVideoSong) {
                         when (val result = musicVideoResolver.resolveMusicVideo(sourceSong)) {
                             is MusicVideoResult.Found -> {
@@ -190,6 +192,9 @@ internal class AndroidVideoModeController(
                                 return@launch
                             }
                         }
+                    } else if (!wantVideo && originalAudio != null) {
+                        playbackSong = originalAudio
+                        positionMap = videoModePositionMap?.reversed()
                     } else if (shouldResolveMusicTrackCounterpart(sourceSong.isVideoSong, wantVideo)) {
                         when (val result = musicVideoResolver.resolveMusicTrack(sourceSong)) {
                             is MusicTrackResult.Found -> {
@@ -322,6 +327,13 @@ internal class AndroidVideoModeController(
                             wasVideoModeActive -> videoModePositionMap
                             else -> positionMap
                         }
+                    videoModeOriginalAudioSong =
+                        when {
+                            !wantVideo -> null
+                            wasVideoModeActive -> videoModeOriginalAudioSong
+                            sourceSong.id != playbackSong.id -> sourceSong
+                            else -> null
+                        }
                     _isVideoModeActive.value = wantVideo
                     setVideoViewerVisible(wantVideo)
                     Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -397,6 +409,7 @@ internal class AndroidVideoModeController(
         videoModeJob = null
         videoModeSongId = null
         videoModePositionMap = null
+        videoModeOriginalAudioSong = null
         _isVideoModeActive.value = false
         _isVideoModeResolving.value = false
         if (resetViewerPreference) {
@@ -425,3 +438,9 @@ internal class AndroidVideoModeController(
                 this.songId == songId
     }
 }
+
+internal fun originalAudioForVideo(
+    videoId: String,
+    currentVideoId: String?,
+    originalAudio: SongItem?,
+): SongItem? = originalAudio?.takeIf { videoId == currentVideoId }

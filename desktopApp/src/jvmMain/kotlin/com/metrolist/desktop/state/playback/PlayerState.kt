@@ -2762,7 +2762,10 @@ object PlayerState {
 
     fun dismissAddToPlaylist() = library.dismissAddToPlaylist()
 
-    fun fetchUserPlaylists(song: SongItem) = library.fetchUserPlaylists(song)
+    fun fetchUserPlaylists(
+        song: SongItem,
+        signedIn: Boolean,
+    ) = library.fetchUserPlaylists(song, signedIn)
 
     fun addToPlaylist(
         playlistId: String,

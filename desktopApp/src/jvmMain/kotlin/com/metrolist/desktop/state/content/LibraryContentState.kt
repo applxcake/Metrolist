@@ -11,6 +11,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.playlist.createStoredLocalPlaylist
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
@@ -101,17 +102,27 @@ object LibraryContentState {
         onResult: (Result<String>) -> Unit,
     ) {
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.createPlaylist(name) }
-            result.onSuccess { playlistId ->
+            val local = !GlobalYouTubeRepository.instance.canManagePlaylists()
+            val result =
                 withContext(Dispatchers.IO) {
-                    database.dao().insert(
-                        PlaylistEntity(
-                            name = name.trim(),
-                            browseId = playlistId.removePrefix("VL"),
-                            isEditable = true,
-                            isAutoSync = true,
-                        ),
-                    )
+                    if (local) {
+                        createStoredLocalPlaylist(database, name).map { it.id }
+                    } else {
+                        GlobalYouTubeRepository.instance.createPlaylist(name)
+                    }
+                }
+            result.onSuccess { playlistId ->
+                if (!local) {
+                    withContext(Dispatchers.IO) {
+                        database.dao().insert(
+                            PlaylistEntity(
+                                name = name.trim(),
+                                browseId = playlistId.removePrefix("VL"),
+                                isEditable = true,
+                                isAutoSync = true,
+                            ),
+                        )
+                    }
                 }
                 fetchLibraryData(force = true)
             }

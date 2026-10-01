@@ -58,7 +58,7 @@ fun AddToPlaylistDialog() {
     var addInProgress by remember(song.id) { mutableStateOf(false) }
 
     LaunchedEffect(song.id, AuthState.isSignedIn) {
-        if (AuthState.isSignedIn) PlayerState.fetchUserPlaylists(song)
+        PlayerState.fetchUserPlaylists(song, AuthState.isSignedIn)
     }
 
     fun dismiss() {
@@ -70,7 +70,7 @@ fun AddToPlaylistDialog() {
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             when {
-                !AuthState.isSignedIn -> {
+                !AuthState.isSignedIn && !PlayerState.isUserPlaylistsLoading && PlayerState.userPlaylists.isEmpty() -> {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
