@@ -4,12 +4,57 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
+import java.sql.DriverManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JdbcSQLiteDriverTest {
+    @Test
+    fun readsAndWritesRecoverWhenAnotherConnectionReleasesAnExclusiveLockAfterTheBusyTimeout() {
+        val path = Files.createTempFile("metrolist-jdbc-busy", ".db")
+        val connection = JdbcSQLiteDriver().open(path.toString())
+        try {
+            connection.prepare("CREATE TABLE sample (value INTEGER)").use { assertFalse(it.step()) }
+            connection.prepare("INSERT INTO sample VALUES (1)").use { assertFalse(it.step()) }
+            repeat(2) { operation ->
+                val locked = CountDownLatch(1)
+                val holder =
+                    Thread {
+                        DriverManager.getConnection("jdbc:sqlite:$path").use { other ->
+                            other.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
+                            locked.countDown()
+                            Thread.sleep(7_000)
+                            other.createStatement().use { it.execute("COMMIT") }
+                        }
+                    }.apply { start() }
+                try {
+                    assertTrue(locked.await(10, TimeUnit.SECONDS))
+                    if (operation == 0) {
+                        connection.prepare("SELECT value FROM sample").use {
+                            assertTrue(it.step())
+                            assertEquals(1, it.getLong(0))
+                        }
+                    } else {
+                        connection.prepare("INSERT INTO sample VALUES (2)").use { assertFalse(it.step()) }
+                    }
+                } finally {
+                    holder.join()
+                }
+            }
+            connection.prepare("SELECT COUNT(*) FROM sample").use {
+                assertTrue(it.step())
+                assertEquals(2, it.getLong(0))
+            }
+        } finally {
+            connection.close()
+            Files.deleteIfExists(path)
+        }
+    }
+
     @Test
     fun supportsRoomStyleTransactionsAndBindings() {
         val path = Files.createTempFile("metrolist-jdbc-driver", ".db")

@@ -79,7 +79,10 @@ internal fun readLegacyHistory(file: File): List<StoredHistoryPlay> {
     val snapshot = File(snapshotDir, "snapshot.db")
     try {
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { db ->
-            db.createStatement().use { stmt -> stmt.execute("VACUUM INTO '${snapshot.absolutePath.replace("'", "''")}'") }
+            db.createStatement().use { stmt ->
+                stmt.execute("PRAGMA busy_timeout = 15000")
+                stmt.execute("VACUUM INTO '${snapshot.absolutePath.replace("'", "''")}'")
+            }
         }
         return DriverManager.getConnection("jdbc:sqlite:${snapshot.absolutePath}").use { db ->
             db.createStatement().use { stmt ->
