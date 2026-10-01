@@ -54,7 +54,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
@@ -64,6 +63,7 @@ import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import org.koin.androidx.compose.koinViewModel
 

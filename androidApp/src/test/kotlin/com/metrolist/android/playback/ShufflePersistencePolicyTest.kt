@@ -6,6 +6,9 @@ import com.metrolist.android.models.playbackPersistenceJson
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
+import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

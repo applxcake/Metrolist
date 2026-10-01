@@ -135,6 +135,9 @@ actual fun PlayerConnectedButtonGroup(
 
     LaunchedEffect(isHovered, isSliderHovered) {
         if (isHovered || isSliderHovered) {
+            // Require a resting hover: side panels opening or closing slide these controls under a still cursor,
+            // and creating then disposing the popup within one frame crashes the desktop renderer.
+            if (!showSlider) delay(200.milliseconds)
             showSlider = true
         } else {
             delay(150.milliseconds)

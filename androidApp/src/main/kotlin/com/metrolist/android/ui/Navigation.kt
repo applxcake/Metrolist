@@ -33,10 +33,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
@@ -45,6 +44,7 @@ import com.metrolist.shared.ui.navigation.NavigationState
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds

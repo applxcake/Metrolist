@@ -42,8 +42,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
-import com.metrolist.android.ui.tv.RequestTvFocus
-import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.components.ExpressiveSwitch as SharedExpressiveSwitch
 
 @Composable

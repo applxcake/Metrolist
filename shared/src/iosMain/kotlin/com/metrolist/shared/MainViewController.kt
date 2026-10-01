@@ -36,6 +36,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.import_playlist
 import com.metrolist.shared.playback.IosPlaybackController
+import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
@@ -303,6 +304,7 @@ fun MetrolistIOSApp() {
                     database = database,
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,
+                    playerServices = IosPlayerPlatformServices,
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,
                     systemCountry = systemLocale.second,

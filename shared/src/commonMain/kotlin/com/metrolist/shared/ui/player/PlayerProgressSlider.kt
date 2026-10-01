@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -24,17 +24,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
-import timber.log.Timber
+import com.metrolist.shared.viewmodels.PlayerViewModel
 
 @Composable
 internal fun PlayerProgressSlider(
@@ -101,7 +101,7 @@ internal fun PlayerProgressSlider(
     }
     val onValueChangeFinished = {
         if (canSeek) {
-            Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+            Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
             hapticManager.performHapticFeedback(HapticType.SELECTION)
             viewModel.seekTo(sliderValue)
             isDraggingSlider = false

@@ -56,12 +56,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
-import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.

@@ -101,8 +101,6 @@ import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
-import com.metrolist.android.LocalIsInPipMode
-import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
@@ -117,18 +115,14 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
-import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
-import com.metrolist.android.ui.component.DISMISSED_ANCHOR
 import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
-import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.MiniPlayer
+import com.metrolist.android.ui.player.AndroidPlayerPlatform
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
-import com.metrolist.android.ui.player.PlayerScreen
-import com.metrolist.android.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
@@ -163,16 +157,13 @@ import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.theme.resolveThemeColorPolicy
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
-import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
-import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -187,6 +178,7 @@ import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
@@ -194,10 +186,17 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.LocalIsInPipMode
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
+import com.metrolist.shared.ui.components.BottomSheet
+import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberBottomSheetState
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
@@ -211,11 +210,16 @@ import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.player.LocalPlayerPlatform
+import com.metrolist.shared.ui.player.PlayerScreen
+import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -227,6 +231,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
@@ -484,6 +489,11 @@ fun MetrolistApp(
                 AndroidListenTogetherManager
                     .initialize(context, playerConnection)
             }
+        val playerPlatform =
+            remember(context, playerConnection, listenTogetherManager) {
+                AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
+            }
+        val playerViewModel: PlayerViewModel = koinInject()
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -646,6 +656,8 @@ fun MetrolistApp(
             LocalNavigator provides navigator,
             LocalPlaybackController provides playbackController,
             LocalPlayerConnection provides playerConnection,
+            LocalPlayerSession provides playerConnection,
+            LocalPlayerPlatform provides playerPlatform,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
             LocalIsTv provides isAndroidTv,
@@ -1253,6 +1265,7 @@ fun MetrolistApp(
                             },
                         ) {
                             PlayerScreen(
+                                viewModel = playerViewModel,
                                 bottomSheetState = playerBottomSheetState,
                                 requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
                                 onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },

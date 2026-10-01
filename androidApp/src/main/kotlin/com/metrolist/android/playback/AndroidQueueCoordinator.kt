@@ -18,6 +18,12 @@ import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
+import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.playback.isAutoMixQueueSource
+import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
+import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository

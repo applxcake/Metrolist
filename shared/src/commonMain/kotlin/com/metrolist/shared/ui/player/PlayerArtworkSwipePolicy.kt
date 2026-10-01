@@ -1,4 +1,4 @@
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
 internal fun shouldEnableArtworkSwipe(
     enabled: Boolean,
@@ -11,7 +11,7 @@ internal fun artworkSwipeThresholdPx(
     sensitivity: Float,
 ): Float = widthPx * (0.42f - sensitivity.coerceIn(0f, 100f) * 0.0024f)
 
-internal fun shouldShowMusicVideoSurface(
+fun shouldShowMusicVideoSurface(
     isVideoModeActive: Boolean,
     isVideoViewerVisible: Boolean,
     hasVideo: Boolean,

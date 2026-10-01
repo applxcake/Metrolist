@@ -21,26 +21,31 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.systemGestures
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -50,7 +55,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.NavigationBarAnimationSpec
@@ -60,38 +69,93 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.pow
 
-@OptIn(ExperimentalComposeUiApi::class)
+private class BottomSheetClipShape(
+    private val progress: Float,
+    private val cornerRadius: Float,
+    private val collapsedHeaderHeightPx: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val p = progress.coerceIn(0f, 1f)
+        val visibleHeight =
+            if (p <= 0f) {
+                collapsedHeaderHeightPx
+            } else {
+                collapsedHeaderHeightPx + (size.height - collapsedHeaderHeightPx) * p
+            }
+        val rect = Rect(0f, 0f, size.width, visibleHeight.coerceIn(0f, size.height))
+        return if (cornerRadius > 0f) {
+            Outline.Rounded(
+                RoundRect(
+                    rect = rect,
+                    topLeft = CornerRadius(cornerRadius),
+                    topRight = CornerRadius(cornerRadius),
+                ),
+            )
+        } else {
+            Outline.Rectangle(rect)
+        }
+    }
+}
+
+/**
+ * Bottom Sheet
+ * Modified from [ViMusic](https://github.com/vfsfitvnm/ViMusic)
+ */
 @Composable
 fun BottomSheet(
     state: BottomSheetState,
     modifier: Modifier = Modifier,
+    collapsedHeaderHeight: Dp = state.collapsedBound,
     background: @Composable (BoxScope.() -> Unit) = { },
-    onDismiss: (() -> Unit)? = null,
+    prepareDismissal: (() -> (() -> Unit))? = null,
     collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
     contentAlpha: (Float) -> Float = { progress -> ((progress - 0.15f) * 4).coerceIn(0f, 1f) },
     isCollapsedContentClickable: Boolean = true,
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
-    isDraggableWhenCollapsed: Boolean = false,
+    isDraggableWhenCollapsed: Boolean = true,
     preserveContentWhenCollapsed: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val mandatoryGestureBottom = WindowInsets.systemGestures.getBottom(density)
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val mandatoryGestureBottom = WindowInsets.mandatorySystemGestures.getBottom(density)
+    val currentPrepareDismissal by rememberUpdatedState(prepareDismissal)
+
+    val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
+    val handlesBack by remember(state) { derivedStateOf { state.progress > 0.2f && !state.isDismissed } }
+    // Resizing for the IME can briefly give a collapsed sheet positive progress.
+    LaunchedEffect(state.isExpanded) {
+        if (state.isExpanded) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
+    }
+
     val dragGestureModifier =
         if (isExpandable) {
-            Modifier.pointerInput(state, mandatoryGestureBottom) {
+            Modifier.pointerInput(state, mandatoryGestureBottom, collapsedHeaderHeight) {
                 val velocityTracker = VelocityTracker()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val headerHeightPx = with(density) { collapsedHeaderHeight.toPx() }
+                    if (state.isCollapsed && down.position.y > headerHeightPx) return@awaitEachGesture
                     val translationY = with(density) { (state.expandedBound - state.value).toPx().coerceAtLeast(0f) }
                     val dragAccepted = down.position.y + translationY < size.height - mandatoryGestureBottom
                     if (!dragAccepted) return@awaitEachGesture
 
+                    val onDismiss = currentPrepareDismissal?.invoke()
                     val dragStartValue = state.value
                     velocityTracker.resetTracking()
                     val drag =
                         awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
                             velocityTracker.addPointerInputChange(change)
                             change.consume()
                             state.dispatchRawDelta(overSlop)
@@ -120,6 +184,7 @@ fun BottomSheet(
         modifier =
             modifier
                 .graphicsLayer {
+                    // background fades during about 10%-61% progress
                     alpha = (1.4f * (state.progress.coerceAtLeast(0.1f) - 0.1f).pow(0.5f)).coerceIn(0f, 1f)
                 }.fillMaxSize(),
         content = background,
@@ -128,26 +193,34 @@ fun BottomSheet(
         modifier =
             modifier
                 .fillMaxSize()
+                // Use graphicsLayer for offset and clipping to ensure hardware acceleration and 120Hz support
                 .graphicsLayer {
                     val y =
                         (state.expandedBound - state.value)
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier)
-                .graphicsLayer {
                     val cornerRadius = 16.dp.toPx() * (1f - state.progress.coerceIn(0f, 1f))
-                    shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+                    shape =
+                        BottomSheetClipShape(
+                            progress = state.progress,
+                            cornerRadius = cornerRadius,
+                            collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
+                        )
                     clip = true
-                },
+                }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
     ) {
-        NavigationBackHandler(
-            enabled = state.progress > 0.2f && !state.isDismissed,
-            onBack = state::collapseSoft,
-        )
+        if (handlesBack) {
+            NavigationBackHandler(onBack = state::collapseSoft)
+        }
 
-        if (!state.isDismissed && (preserveContentWhenCollapsed || !state.isCollapsed)) {
-            BoxWithConstraints(
+        // main content
+        // When preserveContentWhenCollapsed is true, always compose the content
+        // to preserve remember state across collapse/expand cycles (e.g., for
+        // animated covers that need to keep ExoPlayer instances alive).
+        // Do not mount expanded content while sliding between dismissed and collapsed.
+        if (!state.isDismissed && (preserveContentWhenCollapsed || (isOpening && !state.isCollapsed))) {
+            Box(
                 modifier =
                     Modifier
                         .layout { measurable, constraints ->
@@ -171,7 +244,7 @@ fun BottomSheet(
         if (!state.isExpanded && !state.isDismissed) {
             val collapsedModifier =
                 Modifier
-                    .focusProperties { canFocus = !state.isExpanded }
+                    .focusProperties { canFocus = false }
                     .graphicsLayer {
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(
@@ -185,7 +258,7 @@ fun BottomSheet(
                             Modifier
                         },
                     ).fillMaxWidth()
-                    .height(state.collapsedBound)
+                    .height(collapsedHeaderHeight)
 
             Box(
                 modifier = collapsedModifier,
@@ -267,10 +340,13 @@ class BottomSheetState(
         expand(spring(stiffness = Spring.StiffnessMediumLow))
     }
 
-    fun dismiss() {
+    fun dismiss(onComplete: (() -> Unit)? = null) {
         onAnchorChanged(DISMISSED_ANCHOR)
         coroutineScope.launch {
-            animatable.lowerBound?.let { animatable.animateTo(it) }
+            animatable.lowerBound?.let {
+                animatable.animateTo(it)
+                onComplete?.invoke()
+            }
         }
     }
 
@@ -293,94 +369,95 @@ class BottomSheetState(
             expand()
         } else if (velocity < -250) {
             if (value < collapsedBound && onDismiss != null) {
-                dismiss()
-                onDismiss.invoke()
+                dismiss(onDismiss)
             } else {
                 collapse()
             }
         } else {
-            val l0 = dismissedBound
-            val l1 = (collapsedBound - dismissedBound) / 2
-            val l2 = (expandedBound - collapsedBound) / 2
-            val l3 = expandedBound
+            val dismissThreshold = dismissedBound + (collapsedBound - dismissedBound) / 2
+            val expandThreshold = collapsedBound + (expandedBound - collapsedBound) / 2
 
-            when (value) {
-                in l0..l1 -> {
+            when {
+                value < dismissThreshold -> {
                     if (onDismiss != null) {
-                        dismiss()
-                        onDismiss.invoke()
+                        dismiss(onDismiss)
                     } else {
                         collapse()
                     }
                 }
 
-                in l1..l2 -> {
+                value < expandThreshold -> {
                     collapse()
                 }
 
-                in l2..l3 -> {
+                else -> {
                     expand()
                 }
             }
         }
     }
 
-    val preUpPostDownNestedScrollConnection
-        get() =
-            object : NestedScrollConnection {
-                var isTopReached = false
+    val preUpPostDownNestedScrollConnection: NestedScrollConnection =
+        object : NestedScrollConnection {
+            var isTopReached = false
 
-                override fun onPreScroll(
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (isExpanded && available.y < 0) {
-                        isTopReached = false
-                    }
-
-                    return if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
-                        dispatchRawDelta(available.y)
-                        available
-                    } else {
-                        Offset.Zero
-                    }
-                }
-
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (!isTopReached) {
-                        isTopReached = consumed.y == 0f && available.y > 0
-                    }
-
-                    return if (isTopReached && source == NestedScrollSource.UserInput) {
-                        dispatchRawDelta(available.y)
-                        available
-                    } else {
-                        Offset.Zero
-                    }
-                }
-
-                override suspend fun onPreFling(available: Velocity): Velocity =
-                    if (isTopReached) {
-                        val velocity = -available.y
-                        performFling(velocity, null)
-
-                        available
-                    } else {
-                        Velocity.Zero
-                    }
-
-                override suspend fun onPostFling(
-                    consumed: Velocity,
-                    available: Velocity,
-                ): Velocity {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (isExpanded && available.y < 0) {
                     isTopReached = false
-                    return Velocity.Zero
+                }
+
+                return if (!isExpanded && available.y < 0 && source == NestedScrollSource.UserInput) {
+                    dispatchRawDelta(available.y)
+                    available
+                } else if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
+                    dispatchRawDelta(available.y)
+                    available
+                } else {
+                    Offset.Zero
                 }
             }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (!isTopReached) {
+                    isTopReached = consumed.y == 0f && available.y > 0
+                }
+
+                return if (isTopReached && source == NestedScrollSource.UserInput) {
+                    dispatchRawDelta(available.y)
+                    available
+                } else {
+                    Offset.Zero
+                }
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity =
+                if (isTopReached || (!isExpanded && !isCollapsed)) {
+                    val velocity = -available.y
+                    performFling(velocity, null)
+
+                    available
+                } else {
+                    Velocity.Zero
+                }
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity,
+            ): Velocity {
+                isTopReached = false
+                if (!isExpanded && !isCollapsed) {
+                    performFling(-available.y, null)
+                }
+                return Velocity.Zero
+            }
+        }
 }
 
 const val EXPANDED_ANCHOR = 2

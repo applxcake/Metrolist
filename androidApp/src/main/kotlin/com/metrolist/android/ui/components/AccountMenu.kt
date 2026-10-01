@@ -6,9 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import com.metrolist.android.ui.tv.RequestTvFocus
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 
 @Composable

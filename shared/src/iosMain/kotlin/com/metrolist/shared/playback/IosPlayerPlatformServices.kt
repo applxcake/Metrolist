@@ -1,0 +1,50 @@
+package com.metrolist.shared.playback
+
+import coil3.BitmapImage
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.getGradientColors
+import com.metrolist.shared.viewmodels.PlayerArtworkColors
+import com.metrolist.shared.viewmodels.PlayerPlatformServices
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import platform.UIKit.UIPasteboard
+
+internal object IosPlayerPlatformServices : PlayerPlatformServices {
+    override suspend fun extractArtworkColors(
+        songId: String,
+        thumbnailUrl: String,
+    ): PlayerArtworkColors? {
+        val context = PlatformContext.INSTANCE
+        val request =
+            ImageRequest
+                .Builder(context)
+                .data(thumbnailUrl)
+                .size(96, 96)
+                .build()
+        val bitmap = ((SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image as? BitmapImage)?.bitmap ?: return null
+        val seed = withContext(Dispatchers.Default) { ThemeColorExtractor().extractSeedColor(bitmap) }
+        return PlayerArtworkColors(dominant = seed, gradient = getGradientColors(seed))
+    }
+
+    // Matches the rest of the iOS app: sharing copies the link.
+    override fun shareText(text: String) {
+        UIPasteboard.generalPasteboard.string = text
+    }
+
+    override suspend fun spotifyCanvas(
+        title: String,
+        artist: String,
+        album: String?,
+        durationMs: Long?,
+        primaryArtist: String?,
+    ): String? = null
+
+    override fun musicVideoCanvasHints(song: SongItem): ContentHints = song.toContentHints()
+}

@@ -22,11 +22,3 @@ val LocalListenTogetherManager: ProvidableCompositionLocal<ListenTogetherManager
  * When false (default), icons are rendered without backgrounds (icon-only).
  */
 val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
-
-/** Whether the current device should use Android TV focus and input behavior. */
-val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
-
-/**
- * Whether the app is currently displaying in Android Picture-in-Picture mode.
- */
-val LocalIsInPipMode: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }

@@ -17,6 +17,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -1366,6 +1367,10 @@ private class RecordingPlaybackPlayer(
 
             "getCurrentPosition" -> {
                 currentPosition
+            }
+
+            "getRealtimePositionMs" -> {
+                currentPosition.value
             }
 
             "getBufferedPosition" -> {

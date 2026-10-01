@@ -3,6 +3,8 @@ package com.metrolist.android.di
 import android.app.Application
 import com.metrolist.android.R
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.android.playback.AndroidPlayerPlatformServices
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
@@ -11,12 +13,15 @@ import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
+import com.metrolist.shared.viewmodels.PlayerViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -74,15 +79,17 @@ val viewModelsModule =
             )
         }
 
-        viewModel {
+        // Lives as long as the PlayerConnection it observes, so player UI state survives activity recreation.
+        single {
             PlayerViewModel(
-                get(),
-                get(),
-                androidContext().applicationContext as Application,
-                get(),
-                get(),
-                get(),
-                get(),
+                playerConnection = get<PlayerConnection>(),
+                imageLoader = get(),
+                platformContext = androidContext().applicationContext,
+                platform = AndroidPlayerPlatformServices(androidContext().applicationContext, get(), get()),
+                lyricsRepository = get(),
+                animatedArtworkService = get(),
+                musicVideoResolver = get(),
+                viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             )
         }
     }

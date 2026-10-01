@@ -1,0 +1,174 @@
+package com.metrolist.shared.ui.player
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.viewmodels.PlayerViewModel
+import com.metrolist.shared.youtube.playback.PlaybackResource
+
+/** Artwork of the next track while an audio crossfade is running. */
+data class PlayerArtworkCrossfade(
+    val nextArtworkUrl: String? = null,
+    val progress: Float = 0f,
+)
+
+/**
+ * Platform pieces of the shared player screen: native media surfaces, window control, collaborative-playback
+ * state and the menus that are still implemented per platform.
+ */
+@Stable
+interface PlayerPlatform {
+    val supportsPictureInPicture: Boolean
+    val supportsVideoPlayback: Boolean
+    val supportsCasting: Boolean
+
+    /** True when a Listen Together host controls playback, so local transport controls are hidden. */
+    @Composable
+    fun isListenTogetherGuest(): Boolean
+
+    /** True when a Device Connect host controls playback. */
+    @Composable
+    fun isDeviceConnectGuest(): Boolean
+
+    /** True when more than one device takes part in the current Device Connect session. */
+    @Composable
+    fun isDeviceConnectActive(): Boolean
+
+    @Composable
+    fun isTouchExplorationEnabled(): Boolean
+
+    @Composable
+    fun artworkCrossfade(): PlayerArtworkCrossfade
+
+    /** Returns an action that opens the cast dialog through [onShowCastDialog] once any required permission is granted. */
+    @Composable
+    fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit
+
+    /** Applies window state owned by the player: hidden system bars and landscape lock for fullscreen video. */
+    @Composable
+    fun PlayerWindowEffects(
+        hideSystemBars: Boolean,
+        lockLandscape: Boolean,
+    )
+
+    fun enterPictureInPicture(
+        isPlaying: Boolean,
+        hasVideo: Boolean,
+    )
+
+    @Composable
+    fun MusicVideoSurface(
+        modifier: Modifier,
+        cornerRadius: Dp,
+        showControls: Boolean,
+        useSurfaceView: Boolean,
+        onFullscreenClick: (() -> Unit)?,
+        onPiPClick: (() -> Unit)?,
+    )
+
+    @Composable
+    fun AnimatedCoverVideo(
+        url: String,
+        headers: Map<String, String>,
+        playbackResource: PlaybackResource?,
+        clips: List<YouTubeCanvasClip>,
+        useActualDurationForClips: Boolean,
+        onError: (() -> Unit)?,
+        onReadyChanged: ((Boolean) -> Unit)?,
+        modifier: Modifier,
+    )
+
+    @Composable
+    fun PlayerMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onNavigateToAlbum: (String) -> Unit,
+        onNavigateToArtist: (String) -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+        onShowSongDetails: () -> Unit,
+    )
+
+    @Composable
+    fun SongDetailsSheet(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+    )
+
+    @Composable
+    fun LyricsMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onShowLyricsOffset: () -> Unit,
+    )
+
+    @Composable
+    fun DeviceConnectSheet(onDismiss: () -> Unit)
+
+    @Composable
+    fun ModalSheet(
+        onDismissRequest: () -> Unit,
+        sheetMaxWidth: Dp,
+        dragHandle: @Composable () -> Unit,
+        content: @Composable ColumnScope.() -> Unit,
+    )
+
+    /** Ids of songs that are fully downloaded for offline playback. */
+    @Composable
+    fun downloadedSongIds(): Set<String>
+
+    /** Returns an action that downloads songs, asking for any permission it needs first and reporting the result. */
+    @Composable
+    fun rememberSongDownloader(): (List<SongItem>) -> Unit
+
+    @Composable
+    fun QueueMenu(
+        song: SongItem,
+        durationText: String?,
+        isLiked: Boolean,
+        onDismiss: () -> Unit,
+        onRemoveFromQueue: (() -> Unit)?,
+        onPlayNext: () -> Unit,
+        onStartRadio: () -> Unit,
+        onAddToQueue: () -> Unit,
+        onLike: () -> Unit,
+        onGoToAlbum: (() -> Unit)?,
+        onGoToArtist: (String) -> Unit,
+        onShare: () -> Unit,
+        onDownload: () -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+    )
+
+    /** Hands [songs] to Listen Together so the next room starts with them queued. */
+    fun prepareListenTogetherQueueImport(
+        title: String,
+        songs: List<SongItem>,
+    )
+}
+
+val LocalPlayerPlatform = staticCompositionLocalOf<PlayerPlatform> { error("No PlayerPlatform provided") }
+
+@Composable
+internal fun AnimatedCoverVideo(
+    url: String,
+    modifier: Modifier = Modifier,
+    headers: Map<String, String> = emptyMap(),
+    playbackResource: PlaybackResource? = null,
+    clips: List<YouTubeCanvasClip> = emptyList(),
+    useActualDurationForClips: Boolean = false,
+    onError: (() -> Unit)? = null,
+    onReadyChanged: ((Boolean) -> Unit)? = null,
+) = LocalPlayerPlatform.current.AnimatedCoverVideo(
+    url = url,
+    headers = headers,
+    playbackResource = playbackResource,
+    clips = clips,
+    useActualDurationForClips = useActualDurationForClips,
+    onError = onError,
+    onReadyChanged = onReadyChanged,
+    modifier = modifier,
+)

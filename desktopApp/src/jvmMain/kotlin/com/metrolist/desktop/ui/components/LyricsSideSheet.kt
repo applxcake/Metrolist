@@ -56,6 +56,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.player.PlayerGradientBackground
+import com.metrolist.shared.ui.theme.getGradientColors
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -218,13 +220,13 @@ fun LyricsDrawer(
             Box(modifier = Modifier.fillMaxSize()) {
                 when (Settings.shared.playerBackgroundStyle) {
                     PlayerBackgroundStyle.GRADIENT -> {
-                        GradientBackground(activeSeedColor) {
+                        PlayerGradientBackground(getGradientColors(activeSeedColor), animate = false) {
                             drawerContent()
                         }
                     }
 
                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        AnimatedGradientBackground(activeSeedColor) {
+                        PlayerGradientBackground(getGradientColors(activeSeedColor), animate = true) {
                             drawerContent()
                         }
                     }

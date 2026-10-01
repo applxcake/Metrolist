@@ -1,4 +1,4 @@
-package com.metrolist.android.ui.tv
+package com.metrolist.shared.ui.tv
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
@@ -30,7 +30,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.metrolist.android.LocalIsTv
+import com.metrolist.shared.ui.LocalIsTv
 import kotlinx.coroutines.launch
 
 @Composable

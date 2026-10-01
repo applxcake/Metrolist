@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import timber.log.Timber
 import kotlin.math.abs
 

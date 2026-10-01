@@ -45,9 +45,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import timber.log.Timber
 

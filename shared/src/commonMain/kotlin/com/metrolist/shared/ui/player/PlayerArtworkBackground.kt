@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -46,13 +46,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Density
@@ -61,21 +59,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import coil3.imageLoader
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import coil3.toBitmap
-import com.metrolist.android.ui.components.AnimatedCoverVideo
-import com.metrolist.android.ui.utils.nativeBlurCompat
-import com.metrolist.android.ui.utils.offscreenCompat
-import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.player.interpolatePlayerGradientColor
+import com.metrolist.shared.ui.utils.nativeBlurCompat
+import com.metrolist.shared.ui.utils.offscreenCompat
+import com.metrolist.shared.ui.utils.supportsNativeBlur
+import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -562,7 +560,7 @@ private fun rememberFullscreenArtworkBitmap(
     thumbnailUrl: String,
     reduceVisualEffects: Boolean,
 ): ImageBitmap? {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(thumbnailUrl, reduceVisualEffects) {
@@ -575,8 +573,8 @@ private fun rememberFullscreenArtworkBitmap(
                         .data(thumbnailUrl)
                         .size(targetSize, targetSize)
                         .build()
-                val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
-                (result as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+                val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+                (result as? SuccessResult)?.image?.toImageBitmap()
             }
         if (loaded != null) {
             artwork = loaded
@@ -801,6 +799,27 @@ private val FullscreenReducedBlurRadius = 32.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
 internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.30f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
+
+/** Vertical gradient behind the player; [animate] slowly cycles through [colors]. */
+@Composable
+fun PlayerGradientBackground(
+    colors: List<Color>,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {},
+) {
+    val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate)
+    Box(modifier.fillMaxSize().then(if (stops.isEmpty()) Modifier else Modifier.background(Brush.verticalGradient(colorStops = stops)))) {
+        content()
+    }
+}
+
+internal fun playerGradientStops(colors: List<Color>): Array<Pair<Float, Color>> =
+    when {
+        colors.size >= 3 -> arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
+        colors.isNotEmpty() -> arrayOf(0.0f to colors[0], 0.6f to colors[0].copy(alpha = 0.7f), 1.0f to Color.Black)
+        else -> emptyArray()
+    }
 
 @Composable
 internal fun rememberAnimatedGradientStops(

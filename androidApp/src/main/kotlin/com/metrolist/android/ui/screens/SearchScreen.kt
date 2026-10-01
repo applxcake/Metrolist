@@ -100,7 +100,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -113,7 +112,6 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.playlistSongs
@@ -129,6 +127,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -137,9 +136,11 @@ import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchContentText
 import com.metrolist.shared.ui.screens.searchScreenText
 import com.metrolist.shared.utils.parseYouTubeUrl
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,7 +150,7 @@ fun SearchScreen(
     initialQuery: String? = null,
     onSearchResultsVisible: (Boolean) -> Unit = {},
     searchViewModel: SearchViewModel = koinViewModel(),
-    playerViewModel: PlayerViewModel = koinViewModel(),
+    playerViewModel: PlayerViewModel = koinInject(),
 ) {
     val searchUiState by searchViewModel.shared.uiState.collectAsState()
     val query = searchUiState.query

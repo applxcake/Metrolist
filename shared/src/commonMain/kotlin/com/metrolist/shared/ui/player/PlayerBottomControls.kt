@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,26 +43,33 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
-import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.shared.constants.QueuePeekHeight
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.hours
+import com.metrolist.shared.generated.resources.hours_and_minutes
+import com.metrolist.shared.generated.resources.less_than_one_minute
+import com.metrolist.shared.generated.resources.minutes
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import timber.log.Timber
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun Modifier.focusedPlayerBorder(shape: Shape): Modifier {
@@ -100,7 +107,7 @@ internal fun PlayerBottomControls(
     touchTarget: Dp = 40.dp,
 ) {
     val hapticManager = rememberHapticManager()
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerSession.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest
@@ -148,7 +155,7 @@ internal fun PlayerBottomControls(
             PlayerConnectedButtonGroup(
                 onQueueClick = onOpenQueue,
                 onLyricsClick = {
-                    Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                    Logger.d("Haptics", "Trigger PlayerScreen lyrics button click")
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onIsLyricsVisibleChange(!isLyricsVisible)
                 },
@@ -161,7 +168,7 @@ internal fun PlayerBottomControls(
                 onShuffleClick =
                     if (showShuffle) {
                         {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
+                            Logger.d("Haptics", "Trigger PlayerScreen shuffle button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onToggleShuffle()
                         }
@@ -172,7 +179,7 @@ internal fun PlayerBottomControls(
                 onRepeatClick =
                     if (showRepeat) {
                         {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
+                            Logger.d("Haptics", "Trigger PlayerScreen repeat button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onToggleRepeat()
                         }
@@ -251,7 +258,7 @@ internal fun PlayerBottomControls(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.more_options),
+                        contentDescription = stringResource(Res.string.more_options),
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -277,7 +284,7 @@ internal fun shouldShowVideoButton(
 
 @Composable
 internal fun sleepTimerContentDescription(state: SleepTimerState): String {
-    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(R.string.sleep_timer)
+    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(Res.string.sleep_timer)
     val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
@@ -285,23 +292,23 @@ internal fun sleepTimerContentDescription(state: SleepTimerState): String {
         when {
             hours > 0L && minutes > 0L -> {
                 stringResource(
-                    R.string.hours_and_minutes,
-                    pluralStringResource(R.plurals.hours, hours.toInt(), hours),
-                    pluralStringResource(R.plurals.minutes, minutes.toInt(), minutes),
+                    Res.string.hours_and_minutes,
+                    pluralStringResource(Res.plurals.hours, hours.toInt(), hours),
+                    pluralStringResource(Res.plurals.minutes, minutes.toInt(), minutes),
                 )
             }
 
             hours > 0L -> {
-                pluralStringResource(R.plurals.hours, hours.toInt(), hours)
+                pluralStringResource(Res.plurals.hours, hours.toInt(), hours)
             }
 
             totalMinutes > 0L -> {
-                pluralStringResource(R.plurals.minutes, totalMinutes.toInt(), totalMinutes)
+                pluralStringResource(Res.plurals.minutes, totalMinutes.toInt(), totalMinutes)
             }
 
             else -> {
-                stringResource(R.string.less_than_one_minute)
+                stringResource(Res.string.less_than_one_minute)
             }
         }
-    return stringResource(R.string.sleep_timer_remaining, duration)
+    return stringResource(Res.string.sleep_timer_remaining, duration)
 }

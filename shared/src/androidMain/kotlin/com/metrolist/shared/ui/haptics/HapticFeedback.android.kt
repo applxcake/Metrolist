@@ -1,11 +1,4 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
- * Haptic feedback utilities for consistent and appropriate tactile feedback
- */
-
-package com.metrolist.android.utils
+package com.metrolist.shared.ui.haptics
 
 import android.content.Context
 import android.os.Build
@@ -17,25 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.shared.settings.Settings
-import timber.log.Timber
+import com.metrolist.shared.utils.Logger
 
 private const val HAPTICS_TAG = "Haptics"
-
-enum class HapticType {
-    LIGHT,
-    MEDIUM,
-    HEAVY,
-    SELECTION,
-    SUCCESS,
-    WARNING,
-    ERROR,
-    TEXT_HANDLE_MOVE,
-    VIRTUAL_KEY,
-    KEYBOARD_TAP,
-    LONG_PRESS,
-    CONTEXT_CLICK,
-    KEYBOARD_RELEASE,
-}
 
 /**
  * Android-native haptic feedback manager.
@@ -43,25 +20,25 @@ enum class HapticType {
  * Uses the platform vibrator directly because view haptic constants can be too
  * subtle or ignored entirely on some Android devices.
  */
-class HapticFeedbackManager(
+private class AndroidHapticFeedbackManager(
     private val vibrator: Vibrator?,
-) {
+) : HapticFeedbackManager {
     private val isEnabled: Boolean
         get() = Settings.shared.enableHapticFeedback
 
-    fun performHapticFeedback(type: HapticType) {
+    override fun performHapticFeedback(type: HapticType) {
         if (!isEnabled) {
             return
         }
 
         val activeVibrator = vibrator
         if (activeVibrator == null) {
-            Timber.tag(HAPTICS_TAG).w("Skipped haptic type=%s because vibrator service is unavailable", type)
+            Logger.w(HAPTICS_TAG, "Skipped haptic type=$type because vibrator service is unavailable")
             return
         }
 
         if (!activeVibrator.hasVibrator()) {
-            Timber.tag(HAPTICS_TAG).w("Skipped haptic type=%s because device reports no vibrator", type)
+            Logger.w(HAPTICS_TAG, "Skipped haptic type=$type because device reports no vibrator")
             return
         }
 
@@ -107,11 +84,11 @@ class HapticFeedbackManager(
 }
 
 @Composable
-fun rememberHapticManager(): HapticFeedbackManager {
+actual fun rememberHapticManager(): HapticFeedbackManager {
     val context = LocalContext.current
     return remember(context) {
         val vibrator = context.findVibrator()
-        HapticFeedbackManager(vibrator)
+        AndroidHapticFeedbackManager(vibrator)
     }
 }
 

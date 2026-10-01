@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ContentRegionLocaleTest {
@@ -102,7 +103,11 @@ class ContentRegionLocaleTest {
 
     @Test
     fun systemSettingsClearVisitorDataOnRegionChange() {
-        val settings = freshSettings().apply { lastResolvedContentCountry = "US" }
+        val settings =
+            freshSettings().apply {
+                lastResolvedContentCountry = "US"
+                visitorData = "stale-visitor"
+            }
         GlobalYouTube.innerTube.visitorData = "stale-visitor"
 
         GlobalYouTube.applyContentRegion(
@@ -112,7 +117,8 @@ class ContentRegionLocaleTest {
             systemLanguage = "it",
             settings = settings,
         )
-        assertEquals("", GlobalYouTube.innerTube.visitorData)
+        assertEquals("", settings.visitorData)
+        assertNull(GlobalYouTube.innerTube.visitorData)
     }
 
     @Test

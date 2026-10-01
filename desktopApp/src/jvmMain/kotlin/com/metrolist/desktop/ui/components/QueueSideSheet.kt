@@ -1,30 +1,18 @@
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,41 +20,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.lock_queue
-import com.metrolist.shared.generated.resources.n_song
-import com.metrolist.shared.generated.resources.no_recommendations
-import com.metrolist.shared.generated.resources.recommended
+import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
-import com.metrolist.shared.generated.resources.repeat
-import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.utils.formatDuration
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.pluralStringResource
+import com.metrolist.shared.ui.player.PlaylistInfo
+import com.metrolist.shared.ui.player.QueueEvent
+import com.metrolist.shared.ui.player.QueueScreen
+import com.metrolist.shared.ui.player.QueueScreenState
+import com.metrolist.shared.ui.player.QueueTrack
+import com.metrolist.shared.utils.formatQueueDuration
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlin.time.Duration.Companion.milliseconds
+
+/** Related songs are not queue entries, so they use negative keys that never collide with queue entry keys. */
+private fun relatedEntryKey(index: Int): Long = -(index + 1L)
 
 @Composable
 internal fun DesktopQueueContent(
@@ -75,17 +61,19 @@ internal fun DesktopQueueContent(
     modifier: Modifier = Modifier,
 ) {
     val queueState by PlayerState.queue.state.collectAsState()
-    val currentIndex = queueState.currentIndex
+    val downloadStates by DownloadManager.downloadStates.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val upNext = queueState.entries.drop((currentIndex + 1).coerceAtLeast(0))
+    val relatedSongs = PlayerState.relatedSongs
+    var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
+    var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
+    var menuSong by remember { mutableStateOf<Pair<Long, SongItem>?>(null) }
+    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
     var showSleepDialog by remember { mutableStateOf(false) }
-    var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(pendingRemoval) {
-        val removal = pendingRemoval ?: return@LaunchedEffect
-        delay(5_000.milliseconds)
-        if (pendingRemoval == removal) pendingRemoval = null
+    LaunchedEffect(queueState.entries) {
+        selectedEntryKeys = selectedEntryKeys.intersect(queueState.entries.mapTo(mutableSetOf()) { it.key })
     }
 
     val videoId = PlayerState.currentTrack?.id
@@ -93,30 +81,66 @@ internal fun DesktopQueueContent(
         if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
-    val totalDuration = remember(upNext) { upNext.sumOf { it.song.duration ?: 0L } }
-    val lazyListState = rememberLazyListState()
-    val reorderableState =
-        rememberReorderableLazyListState(lazyListState) { from, to ->
-            val fromKey = from.key as? Long ?: return@rememberReorderableLazyListState
-            val toKey = to.key as? Long ?: return@rememberReorderableLazyListState
-            if (!isQueueLocked && !isListenTogetherGuest) PlayerState.moveQueueItem(fromKey, toKey)
+    LaunchedEffect(pendingRemoval) {
+        val removal = pendingRemoval ?: return@LaunchedEffect
+        val count = removal.items.size
+        val result =
+            snackbarHostState.showSnackbar(
+                message = getPluralString(Res.plurals.removed_from_queue, count, count),
+                actionLabel = getString(Res.string.undo),
+                duration = SnackbarDuration.Short,
+            )
+        if (result == SnackbarResult.ActionPerformed) PlayerState.restoreQueueItems(removal)
+        pendingRemoval = null
+    }
+
+    fun SongItem.toQueueTrack(
+        entryKey: Long,
+        queueIndex: Int,
+        isActive: Boolean,
+        isSuggested: Boolean,
+    ) = QueueTrack(
+        id = id,
+        title = title,
+        artist = artists.joinToString(", ") { it.name },
+        thumbnailUrl = thumbnail,
+        duration = formatQueueDuration(duration?.times(1000L)),
+        isExplicit = isExplicit,
+        isLiked = PlayerState.isLiked(id),
+        isSaved = false,
+        isActive = isActive,
+        isPlaying = isActive && PlayerState.isPlaying,
+        isDownloaded = downloadStates[id] == DownloadState.DOWNLOADED,
+        isSuggested = isSuggested,
+        canRemove = !isSuggested && queueIndex > queueState.currentIndex && !isQueueLocked,
+        queueIndex = queueIndex,
+        entryKey = entryKey,
+        uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),
+    )
+
+    // Like the previous desktop queue, played tracks stay out of the side sheet: it starts at the current track.
+    val tracks =
+        queueState.entries
+            .withIndex()
+            .drop(queueState.currentIndex.coerceAtLeast(0))
+            .map { (index, entry) ->
+                entry.song.toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
+            }
+    val suggestedTracks =
+        relatedSongs.mapIndexed { index, song ->
+            song.toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
+        }
+    val queueSongs = queueState.entries.drop((queueState.currentIndex + 1).coerceAtLeast(0)).map { it.song }
+    val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
+
+    fun songFor(entryKey: Long): SongItem? =
+        if (entryKey < 0) {
+            relatedSongs.getOrNull((-entryKey - 1).toInt())
+        } else {
+            queueState.entries.firstOrNull { it.key == entryKey }?.song
         }
 
-    val activeSeedColor = UiState.seedColor
-    val isDark = colorScheme.surface.luminance() < 0.5f
-    val baseDark = if (Settings.shared.isPureBlackTheme()) Color(0xFF080808) else Color(0xFF141414)
-    val buttonBg =
-        if (isDark) {
-            activeSeedColor.copy(alpha = 0.40f).compositeOver(baseDark)
-        } else {
-            activeSeedColor.copy(alpha = 0.30f).compositeOver(Color.White)
-        }
-    val bottomToolbarBg =
-        if (isDark) {
-            activeSeedColor.copy(alpha = 0.45f).compositeOver(Color(0xFF181818))
-        } else {
-            activeSeedColor.copy(alpha = 0.30f).compositeOver(Color.White)
-        }
+    fun selectedSongs() = selectedEntryKeys.mapNotNull(::songFor)
 
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -124,251 +148,166 @@ internal fun DesktopQueueContent(
         color = colorScheme.surfaceContainerLowest,
         tonalElevation = 2.dp,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Surface(
-                    color = colorScheme.surfaceContainer,
-                    shape = RoundedCornerShape(16.dp),
-                    tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+        Box(Modifier.fillMaxSize()) {
+            QueueScreen(
+                state =
+                    QueueScreenState(
+                        playlist =
+                            PlaylistInfo(
+                                name = stringResource(Res.string.up_next),
+                                trackCount = queueSongs.size,
+                                totalDuration = formatQueueDuration(totalDuration?.times(1000L)),
+                            ),
+                        tracks = tracks,
+                        suggestedTracks = suggestedTracks,
+                        isShuffleOn = PlayerState.shuffleEnabled,
+                        repeatMode =
+                            when (PlayerState.repeatMode) {
+                                RepeatMode.OFF -> 0
+                                RepeatMode.ONE -> 1
+                                RepeatMode.ALL -> 2
+                            },
+                        isQueueLoading = PlayerState.isRelatedLoading && queueSongs.isEmpty(),
+                        selectedEntryKeys = selectedEntryKeys,
+                    ),
+                isListenTogetherGuest = isListenTogetherGuest,
+                onDismiss = onDismiss,
+                backHandlerEnabled = false,
+                reorderEnabled = !isQueueLocked,
+                snackbarHostState = snackbarHostState,
+                onEvent = { event ->
+                    when (event) {
+                        is QueueEvent.PlayTrack -> {
+                            if (event.entryKey < 0) {
+                                songFor(event.entryKey)?.let { PlayerState.playTrack(it, relatedSongs) }
+                            } else {
+                                PlayerState.playQueueOccurrence(event.entryKey)
+                            }
+                        }
+
+                        is QueueEvent.OpenTrackMenu -> {
+                            menuSong = songFor(event.entryKey)?.let { event.entryKey to it }
+                            menuOffset = event.offset
+                        }
+
+                        is QueueEvent.SelectChip -> {}
+
+                        is QueueEvent.SelectTrack -> {
+                            selectedEntryKeys = selectedEntryKeys + event.entryKey
+                        }
+
+                        is QueueEvent.DeselectTrack -> {
+                            selectedEntryKeys = selectedEntryKeys - event.entryKey
+                        }
+
+                        // The local desktop queue applies moves synchronously, so each drag step is committed directly.
+                        is QueueEvent.ReorderTrack -> {
+                            if (event.fromEntryKey >= 0 && event.toEntryKey >= 0) {
+                                PlayerState.moveQueueItem(event.fromEntryKey, event.toEntryKey)
+                            }
+                        }
+
+                        QueueEvent.CommitReorder, QueueEvent.CollapseToolbar -> {}
+
+                        is QueueEvent.RemoveTrack -> {
+                            PlayerState.removeQueueOccurrence(event.entryKey)?.let { pendingRemoval = it }
+                        }
+
+                        QueueEvent.ClearSelection -> {
+                            selectedEntryKeys = emptySet()
+                        }
+
+                        QueueEvent.DeleteSelected -> {
+                            if (!isQueueLocked) {
+                                val indices =
+                                    queueState.entries
+                                        .withIndex()
+                                        .filter { (index, entry) -> entry.key in selectedEntryKeys && index > queueState.currentIndex }
+                                        .mapTo(mutableSetOf()) { it.index }
+                                PlayerState.removeQueueItems(indices)?.let { pendingRemoval = it }
+                            }
+                            selectedEntryKeys = emptySet()
+                        }
+
+                        QueueEvent.DownloadSelected -> {
+                            DownloadManager.downloadAll(selectedSongs())
+                            selectedEntryKeys = emptySet()
+                        }
+
+                        QueueEvent.LikeSelected -> {
+                            selectedSongs().forEach(SongLikeState::addLike)
+                            selectedEntryKeys = emptySet()
+                        }
+
+                        QueueEvent.ToggleShuffle -> {
+                            PlayerState.toggleShuffle()
+                        }
+
+                        QueueEvent.CycleRepeat -> {
+                            PlayerState.cycleRepeatMode()
+                        }
+
+                        QueueEvent.ToggleSleepTimer -> {
+                            showSleepDialog = true
+                        }
+
+                        QueueEvent.TogglePlayPause -> {
+                            PlayerState.togglePlay()
+                        }
+
+                        QueueEvent.Previous -> {
+                            PlayerState.skipPrevious()
+                        }
+
+                        QueueEvent.Next -> {
+                            PlayerState.skipNext()
+                        }
+
+                        QueueEvent.Dismiss -> {
+                            onDismiss()
+                        }
+                    }
+                },
+                headerActions = {
+                    IconButton(
+                        onClick = {
+                            isQueueLocked = !isQueueLocked
+                            Settings.shared.isQueueLocked = isQueueLocked
+                        },
+                        modifier = Modifier.size(40.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(Res.string.up_next),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onSurface,
-                            )
-                            val durationStr = if (totalDuration > 0) " • ${formatDuration(totalDuration * 1000)}" else ""
-                            Text(
-                                pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size) + durationStr,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Surface(
-                                onClick = {
-                                    isQueueLocked = !isQueueLocked
-                                    Settings.shared.isQueueLocked = isQueueLocked
-                                },
-                                shape = CircleShape,
-                                color = buttonBg,
-                                tonalElevation = 2.dp,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
-                                        contentDescription =
-                                            stringResource(
-                                                if (isQueueLocked) Res.string.unlock_queue else Res.string.lock_queue,
-                                            ),
-                                        tint = if (isQueueLocked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Default.Close,
-                                    contentDescription = stringResource(Res.string.close_queue),
-                                    modifier = Modifier.size(20.dp),
-                                    tint = colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                pendingRemoval?.let { removal ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(pluralStringResource(Res.plurals.removed_from_queue, removal.items.size, removal.items.size))
-                        TextButton(onClick = {
-                            PlayerState.restoreQueueItems(removal)
-                            pendingRemoval = null
-                        }) { Text(stringResource(Res.string.undo)) }
-                    }
-                }
-
-                LazyColumn(
-                    state = lazyListState,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (upNext.isNotEmpty()) {
-                        itemsIndexed(
-                            upNext,
-                            key = { _, entry -> entry.key },
-                        ) { index, entry ->
-                            ReorderableItem(reorderableState, key = entry.key) {
-                                QueueListItem(
-                                    song = entry.song,
-                                    colorScheme = colorScheme,
-                                    index = index + 1,
-                                    isActive = false,
-                                    modifier =
-                                        if (isQueueLocked || isListenTogetherGuest) {
-                                            Modifier
-                                        } else {
-                                            Modifier.draggableHandle()
-                                        },
-                                    onClick = { PlayerState.playQueueOccurrence(entry.key) },
-                                    onRemove =
-                                        if (!isListenTogetherGuest && !isQueueLocked) {
-                                            { pendingRemoval = PlayerState.removeQueueOccurrence(entry.key) }
-                                        } else {
-                                            null
-                                        },
-                                )
-                            }
-                        }
-
-                        item { Spacer(Modifier.height(16.dp)) }
-                    }
-
-                    item {
-                        Text(
-                            stringResource(Res.string.recommended),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        Icon(
+                            if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
+                            contentDescription = stringResource(if (isQueueLocked) Res.string.unlock_queue else Res.string.lock_queue),
+                            tint = if (isQueueLocked) colorScheme.primary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-
-                    when {
-                        PlayerState.isRelatedLoading -> {
-                            item {
-                                Box(
-                                    Modifier.fillMaxWidth().padding(24.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
-                                }
-                            }
-                        }
-
-                        PlayerState.relatedSongs.isEmpty() -> {
-                            item {
-                                Box(
-                                    Modifier.fillMaxWidth().padding(24.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.no_recommendations),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-
-                        else -> {
-                            itemsIndexed(
-                                PlayerState.relatedSongs,
-                                key = { _, song -> "rec_${song.id}" },
-                            ) { _, song ->
-                                QueueListItem(
-                                    song = song,
-                                    colorScheme = colorScheme,
-                                    index = null,
-                                    isActive = false,
-                                    showAddIcon = true,
-                                    onClick = { PlayerState.playTrack(song, PlayerState.relatedSongs) },
-                                )
-                            }
-                        }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            MetrolistIcons.Default.Close,
+                            contentDescription = stringResource(Res.string.close_queue),
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                }
-            }
+                },
+            )
 
-            if (!isListenTogetherGuest) {
-                // Mobile-style floating bottom toolbar with Sleep Timer, Shuffle, and Repeat (perfectly centered)
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = bottomToolbarBg,
-                        tonalElevation = 4.dp,
-                        shadowElevation = 6.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            IconButton(
-                                onClick = { showSleepDialog = true },
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Bedtime,
-                                    contentDescription = stringResource(Res.string.sleep_timer),
-                                    tint = colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = { PlayerState.toggleShuffle() },
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Shuffle,
-                                    contentDescription = stringResource(Res.string.shuffle),
-                                    tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    PlayerState.repeatMode =
-                                        when (PlayerState.repeatMode) {
-                                            RepeatMode.OFF -> RepeatMode.ALL
-                                            RepeatMode.ALL -> RepeatMode.ONE
-                                            RepeatMode.ONE -> RepeatMode.OFF
-                                        }
-                                },
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                val repeatIcon =
-                                    if (PlayerState.repeatMode == RepeatMode.ONE) {
-                                        MetrolistIcons.Outlined.RepeatOne
-                                    } else {
-                                        MetrolistIcons.Outlined.Repeat
-                                    }
-                                Icon(
-                                    repeatIcon,
-                                    contentDescription = stringResource(Res.string.repeat),
-                                    tint = if (PlayerState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+            menuSong?.let { (entryKey, song) ->
+                SongContextMenu(
+                    song = song,
+                    expanded = true,
+                    offset = menuOffset,
+                    onRemoveFromPlaylist =
+                        if (!isListenTogetherGuest && tracks.any { it.entryKey == entryKey && it.canRemove }) {
+                            { PlayerState.removeQueueOccurrence(entryKey)?.let { pendingRemoval = it } }
+                        } else {
+                            null
+                        },
+                    removeLabel = stringResource(Res.string.remove_from_queue),
+                    onDismiss = { menuSong = null },
+                )
             }
         }
     }

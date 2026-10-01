@@ -1,8 +1,8 @@
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlayerPresentationPolicyTest {
     @Test

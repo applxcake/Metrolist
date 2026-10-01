@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -71,8 +71,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -80,26 +78,33 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
-import com.metrolist.android.LocalIsInPipMode
-import com.metrolist.android.LocalIsTv
-import com.metrolist.android.R
-import com.metrolist.android.extensions.findActivity
-import com.metrolist.android.ui.player.PictureInPictureHelper
-import com.metrolist.android.ui.utils.nativeBlurCompat
-import com.metrolist.android.utils.shouldReduceVisualEffects
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album_art
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.enter_pip
+import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.unknown
+import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsInPipMode
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.nativeBlurCompat
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -112,7 +117,6 @@ fun FullscreenPlayerContent(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     textBackgroundColor: Color,
-    videoPlayer: Player?,
     showVideoSurface: Boolean,
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,
@@ -166,17 +170,18 @@ fun FullscreenPlayerContent(
                         .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(24.dp)) else Modifier)
 
                 if (showVideoSurface) {
-                    MusicVideoSurface(
-                        player = videoPlayer,
-                        showControls = false,
+                    LocalPlayerPlatform.current.MusicVideoSurface(
                         modifier = videoModifier,
-                        useSurfaceView = !isSplitScreen,
                         cornerRadius = if (isSplitScreen) 24.dp else 0.dp,
+                        showControls = false,
+                        useSurfaceView = !isSplitScreen,
+                        onFullscreenClick = null,
+                        onPiPClick = null,
                     )
                 } else if (currentSong?.displayThumbnail != null) {
                     AsyncImage(
                         url = currentSong.displayThumbnail,
-                        contentDescription = stringResource(R.string.album_art),
+                        contentDescription = stringResource(Res.string.album_art),
                         modifier =
                             Modifier
                                 .fillMaxWidth(if (isSplitScreen) 1f else 0.8f)
@@ -249,7 +254,6 @@ fun FullscreenPlayerContent(
                 duration = duration,
                 isLiked = isLiked,
                 uiState = uiState,
-                videoPlayer = videoPlayer,
                 showVideoSurface = showVideoSurface,
                 onTogglePlay = viewModel::togglePlayPause,
                 onSkipNext = viewModel::next,
@@ -281,7 +285,6 @@ private fun FullscreenControlsOverlay(
     duration: Long,
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
-    videoPlayer: Player?,
     showVideoSurface: Boolean,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
@@ -324,9 +327,8 @@ private fun FullscreenControlsOverlay(
 
     val currentPosition by viewModel.currentPosition.collectAsState()
 
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
+    val platform = LocalPlayerPlatform.current
+    val reduceVisualEffects = rememberReduceVisualEffects()
 
     Box(
         modifier =
@@ -395,7 +397,7 @@ private fun FullscreenControlsOverlay(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.close),
+                            contentDescription = stringResource(Res.string.close),
                             tint = Color.White,
                             modifier = Modifier.size(32.dp),
                         )
@@ -405,14 +407,14 @@ private fun FullscreenControlsOverlay(
 
                     Column {
                         Text(
-                            text = currentSong?.title ?: stringResource(R.string.unknown),
+                            text = currentSong?.title ?: stringResource(Res.string.unknown),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
                         )
                         Text(
-                            text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),
+                            text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(Res.string.unknown_artist),
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White.copy(alpha = 0.7f),
                             maxLines = 1,
@@ -427,8 +429,8 @@ private fun FullscreenControlsOverlay(
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
                         isLoading = isPlaybackLoading,
-                        playText = stringResource(R.string.play),
-                        pauseText = stringResource(R.string.pause),
+                        playText = stringResource(Res.string.play),
+                        pauseText = stringResource(Res.string.pause),
                         onSkipPrevious = onSkipPrevious,
                         onTogglePlay = onTogglePlay,
                         onSkipNext = onSkipNext,
@@ -465,25 +467,18 @@ private fun FullscreenControlsOverlay(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(bottom = 4.dp),
                         ) {
-                            IconButton(
-                                onClick = {
-                                    if (activity != null) {
-                                        PictureInPictureHelper.enterPictureInPicture(
-                                            activity = activity,
-                                            isPlaying = isPlaying,
-                                            videoSize = videoPlayer?.videoSize,
-                                            hasVideo = showVideoSurface && videoPlayer != null,
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.size(40.dp, 32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = MetrolistIcons.Filled.PictureInPicture,
-                                    contentDescription = stringResource(R.string.enter_pip),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            if (platform.supportsPictureInPicture) {
+                                IconButton(
+                                    onClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = showVideoSurface) },
+                                    modifier = Modifier.size(40.dp, 32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Filled.PictureInPicture,
+                                        contentDescription = stringResource(Res.string.enter_pip),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
 
                             IconButton(
@@ -492,7 +487,7 @@ private fun FullscreenControlsOverlay(
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.FullscreenExit,
-                                    contentDescription = stringResource(R.string.exit_fullscreen),
+                                    contentDescription = stringResource(Res.string.exit_fullscreen),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -562,7 +557,7 @@ private fun FullscreenControlsOverlay(
                         ) {
                             Icon(
                                 MetrolistIcons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
+                                contentDescription = stringResource(Res.string.more_options),
                                 tint = Color.White,
                                 modifier = Modifier.size(24.dp),
                             )

@@ -107,7 +107,6 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.basic_information
 import com.metrolist.shared.generated.resources.bitrate
 import com.metrolist.shared.generated.resources.bitrate_value
@@ -144,7 +143,6 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_pause
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.profile
-import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.sample_rate
 import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -165,7 +163,6 @@ import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
-import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
@@ -264,57 +261,6 @@ fun LyricsDrawer(
         colorScheme = colorScheme,
         modifier = modifier,
         onClose = { UiState.showLyricsDrawer = false },
-    )
-}
-
-@Composable
-internal fun QueueListItem(
-    song: SongItem,
-    colorScheme: ColorScheme,
-    index: Int?,
-    isActive: Boolean,
-    modifier: Modifier = Modifier,
-    showAddIcon: Boolean = false,
-    onRemove: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val contextMenu = rememberCursorContextMenuState()
-
-    Surface(
-        modifier = modifier.fillMaxWidth().cursorContextMenu(contextMenu),
-        color = if (isActive) colorScheme.primaryContainer else Color.Transparent,
-        shape = RoundedCornerShape(8.dp),
-    ) {
-        SongListItem(
-            song = song,
-            index = index?.minus(1),
-            onClick = onClick,
-            onLongClick = contextMenu::open,
-            onShowMenu = contextMenu::open,
-            leadingContent =
-                if (showAddIcon) {
-                    {
-                        Icon(
-                            MetrolistIcons.Default.Add,
-                            contentDescription = stringResource(Res.string.add_to_queue),
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                } else {
-                    null
-                },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-
-    SongContextMenu(
-        song = song,
-        expanded = contextMenu.expanded,
-        offset = contextMenu.offset,
-        onRemoveFromPlaylist = onRemove,
-        removeLabel = stringResource(Res.string.remove_from_queue),
-        onDismiss = contextMenu::dismiss,
     )
 }
 

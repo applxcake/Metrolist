@@ -1,7 +1,7 @@
-package com.metrolist.android.ui.player
+package com.metrolist.shared.ui.player
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class QueueDurationTest {
     @Test

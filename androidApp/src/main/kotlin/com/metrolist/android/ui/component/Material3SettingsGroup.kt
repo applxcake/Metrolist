@@ -62,8 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import timber.log.Timber
 
 /**

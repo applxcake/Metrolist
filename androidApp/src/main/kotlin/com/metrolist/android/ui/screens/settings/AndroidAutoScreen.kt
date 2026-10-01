@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.MusicService
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
@@ -47,6 +46,7 @@ import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.koin.compose.koinInject
 
 @Composable

@@ -1,0 +1,278 @@
+package com.metrolist.shared.ui.mobile
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.menu.LyricsMenu
+import com.metrolist.shared.ui.menu.MediaMenuSheetContent
+import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
+import com.metrolist.shared.ui.player.PlayerPlatform
+import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.viewmodels.LyricsUiState
+import com.metrolist.shared.viewmodels.PlayerViewModel
+import com.metrolist.shared.youtube.playback.PlaybackResource
+
+/** Player platform for the shared mobile app, which plays audio only and keeps its menus in common code. */
+@OptIn(ExperimentalMaterial3Api::class)
+internal class MobilePlayerPlatform(
+    private val database: MusicDatabase,
+    private val onDownloadSongs: (List<SongItem>) -> Unit,
+    private val onAddToPlaylist: (SongItem) -> Unit,
+) : PlayerPlatform {
+    override val supportsPictureInPicture = false
+    override val supportsVideoPlayback = false
+    override val supportsCasting = false
+
+    @Composable
+    override fun isListenTogetherGuest() = false
+
+    @Composable
+    override fun isDeviceConnectGuest() = false
+
+    @Composable
+    override fun isDeviceConnectActive() = false
+
+    @Composable
+    override fun isTouchExplorationEnabled() = false
+
+    @Composable
+    override fun artworkCrossfade() = PlayerArtworkCrossfade()
+
+    @Composable
+    override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit = onShowCastDialog
+
+    @Composable
+    override fun PlayerWindowEffects(
+        hideSystemBars: Boolean,
+        lockLandscape: Boolean,
+    ) = Unit
+
+    override fun enterPictureInPicture(
+        isPlaying: Boolean,
+        hasVideo: Boolean,
+    ) = Unit
+
+    @Composable
+    override fun MusicVideoSurface(
+        modifier: Modifier,
+        cornerRadius: Dp,
+        showControls: Boolean,
+        useSurfaceView: Boolean,
+        onFullscreenClick: (() -> Unit)?,
+        onPiPClick: (() -> Unit)?,
+    ) = Box(modifier)
+
+    // No native video decoder here: report the clip as failed so the player falls back to the next artwork.
+    @Composable
+    override fun AnimatedCoverVideo(
+        url: String,
+        headers: Map<String, String>,
+        playbackResource: PlaybackResource?,
+        clips: List<YouTubeCanvasClip>,
+        useActualDurationForClips: Boolean,
+        onError: (() -> Unit)?,
+        onReadyChanged: ((Boolean) -> Unit)?,
+        modifier: Modifier,
+    ) {
+        LaunchedEffect(url) { onError?.invoke() }
+    }
+
+    @Composable
+    override fun PlayerMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onNavigateToAlbum: (String) -> Unit,
+        onNavigateToArtist: (String) -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+        onShowSongDetails: () -> Unit,
+    ) {
+        val uiState by viewModel.uiState.collectAsState()
+        val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
+        MenuSheet(onDismiss) {
+            MediaMenuSheetContent(
+                songMediaMenuModel(
+                    song = song,
+                    isLiked = uiState.isLiked,
+                    onDismiss = onDismiss,
+                    onLike = viewModel::toggleLike,
+                    onStartRadio = { viewModel.startRadio(song) },
+                    onAddToPlaylist = { onAddToPlaylist(song) },
+                    onDownload = { onDownloadSongs(listOf(song)) },
+                    onGoToArtist = onNavigateToArtist,
+                    onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                    onShare = viewModel::shareSong,
+                ),
+            )
+        }
+    }
+
+    @Composable
+    override fun SongDetailsSheet(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+    ) {
+        LaunchedEffect(Unit) { onDismiss() }
+    }
+
+    @Composable
+    override fun LyricsMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onShowLyricsOffset: () -> Unit,
+    ) {
+        val uiState by viewModel.uiState.collectAsState()
+        val current = uiState.currentSong ?: return onDismiss()
+        val song = current.toSongItem()
+        val artist = current.artists.joinToString { it.name }
+        LyricsMenu(
+            song = song,
+            lyricsUiState =
+                LyricsUiState(
+                    songId = current.id,
+                    lyrics = uiState.lyrics,
+                    rawLyrics = uiState.rawLyrics,
+                    songwriters = uiState.lyricsSongwriters,
+                    agents = uiState.lyricsAgents,
+                    provider = uiState.lyricsProvider,
+                    queryTitle = uiState.lyricsQueryTitle,
+                    queryArtist = uiState.lyricsQueryArtist,
+                    timingOffsetMs = uiState.lyricsOffsetMs,
+                    isLoading = uiState.isLyricsLoading,
+                    providerResults = uiState.lyricsProviderResults,
+                    isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
+                    manualAiTranslationEnabled = uiState.manualAiTranslationEnabled,
+                    translationFailed = uiState.lyricsTranslationFailed,
+                ),
+            onDismiss = onDismiss,
+            onRefetch = { customTitle, customArtist ->
+                viewModel.loadLyrics(
+                    songId = current.id,
+                    title = customTitle?.takeIf { it.isNotBlank() } ?: current.title,
+                    artist = customArtist?.takeIf { it.isNotBlank() } ?: artist,
+                    duration = current.duration,
+                    album = current.album,
+                    skipCache = true,
+                    forceAiTranslation = uiState.manualAiTranslationEnabled,
+                )
+            },
+            onLoadProviders = { customTitle, customArtist ->
+                viewModel.loadLyricsProviderResults(
+                    songId = current.id,
+                    title = customTitle?.takeIf { it.isNotBlank() } ?: current.title,
+                    artist = customArtist?.takeIf { it.isNotBlank() } ?: artist,
+                    duration = current.duration,
+                    album = current.album,
+                )
+            },
+            onSelectProvider = { result -> viewModel.selectLyricsProviderResult(current.id, result) },
+            onShowLyricsOffset = onShowLyricsOffset,
+            onSaveCustomLyrics = { text -> viewModel.saveCustomLyrics(current.id, text) },
+            onManualAiTranslationChange = { enabled -> viewModel.loadLyrics(current, skipCache = true, forceAiTranslation = enabled) },
+        )
+    }
+
+    @Composable
+    override fun DeviceConnectSheet(onDismiss: () -> Unit) {
+        LaunchedEffect(Unit) { onDismiss() }
+    }
+
+    @Composable
+    override fun ModalSheet(
+        onDismissRequest: () -> Unit,
+        sheetMaxWidth: Dp,
+        dragHandle: @Composable () -> Unit,
+        content: @Composable ColumnScope.() -> Unit,
+    ) = ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetMaxWidth = sheetMaxWidth,
+        shape = ComponentShapes.BottomSheetShape,
+        dragHandle = dragHandle,
+        content = content,
+    )
+
+    @Composable
+    override fun downloadedSongIds(): Set<String> {
+        val downloaded by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }.collectAsState(emptyList())
+        return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
+    }
+
+    @Composable
+    override fun rememberSongDownloader(): (List<SongItem>) -> Unit = onDownloadSongs
+
+    @Composable
+    override fun QueueMenu(
+        song: SongItem,
+        durationText: String?,
+        isLiked: Boolean,
+        onDismiss: () -> Unit,
+        onRemoveFromQueue: (() -> Unit)?,
+        onPlayNext: () -> Unit,
+        onStartRadio: () -> Unit,
+        onAddToQueue: () -> Unit,
+        onLike: () -> Unit,
+        onGoToAlbum: (() -> Unit)?,
+        onGoToArtist: (String) -> Unit,
+        onShare: () -> Unit,
+        onDownload: () -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+    ) = MenuSheet(onDismiss) {
+        MediaMenuSheetContent(
+            songMediaMenuModel(
+                song = song,
+                onDismiss = onDismiss,
+                isLiked = isLiked,
+                isDisliked = SongLikeState.isDisliked(song.id),
+                onLike = onLike,
+                onDislike = { SongLikeState.toggleDislike(song) },
+                onStartRadio = onStartRadio,
+                onShare = onShare,
+                onPlayNext = onPlayNext,
+                onAddToQueue = onAddToQueue,
+                onDownload = onDownload,
+                onRemove = onRemoveFromQueue,
+                onGoToArtist = onGoToArtist,
+                onGoToAlbum = onGoToAlbum,
+                onAddToPlaylist = {
+                    onDismiss()
+                    onAddToPlaylist(song)
+                },
+            ),
+        )
+    }
+
+    override fun prepareListenTogetherQueueImport(
+        title: String,
+        songs: List<SongItem>,
+    ) = Unit
+
+    @Composable
+    private fun MenuSheet(
+        onDismiss: () -> Unit,
+        content: @Composable ColumnScope.() -> Unit,
+    ) = ModalBottomSheet(onDismissRequest = onDismiss, shape = ComponentShapes.BottomSheetShape) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            content = content,
+        )
+    }
+}

@@ -16,6 +16,7 @@ import coil3.request.ImageResult
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.utils.isLowEndDevice
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody

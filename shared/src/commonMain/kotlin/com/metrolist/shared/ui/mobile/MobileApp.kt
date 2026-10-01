@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -78,7 +79,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -143,6 +147,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.Settings
@@ -156,12 +161,15 @@ import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AccountMenu
+import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
 import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
@@ -172,12 +180,15 @@ import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
+import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.screens.AboutScreen
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.searchScreenText
+import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
@@ -202,7 +213,8 @@ import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
-import com.metrolist.shared.viewmodels.LyricsViewModel
+import com.metrolist.shared.viewmodels.PlayerPlatformServices
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.viewmodels.SearchViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -223,6 +235,7 @@ import kotlin.time.Instant
 fun MobileApp(
     database: MusicDatabase,
     playbackController: PlaybackController,
+    playerServices: PlayerPlatformServices,
     resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
     systemLanguage: String,
@@ -265,7 +278,21 @@ fun MobileApp(
     val searchViewModel = remember(scope) { SearchViewModel(scope) }
     val libraryViewModel = remember(database, scope) { LibraryViewModel(scope, database) }
     val lyricsRepository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }
-    val lyricsViewModel = remember(lyricsRepository, scope) { LyricsViewModel(lyricsRepository, scope) }
+    val platformContext = LocalPlatformContext.current
+    val playerSession = remember(playbackController, scope) { PlaybackControllerPlayerSession(playbackController, scope) }
+    val playerViewModel =
+        remember(playerSession, lyricsRepository, scope) {
+            PlayerViewModel(
+                playerConnection = playerSession,
+                imageLoader = SingletonImageLoader.get(platformContext),
+                platformContext = platformContext,
+                platform = playerServices,
+                lyricsRepository = lyricsRepository,
+                animatedArtworkService = AnimatedArtworkService(GlobalYouTube.client),
+                musicVideoResolver = KoinPlatform.getKoin().get(),
+                viewModelScope = scope,
+            )
+        }
     val homeState by homeViewModel.uiState.collectAsState()
     val searchState by searchViewModel.uiState.collectAsState()
     val playerState by playbackController.state.collectAsState()
@@ -1482,28 +1509,63 @@ fun MobileApp(
                 enter = slideInVertically(tween(260)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
-                PlayerScreen(
-                    playbackController = playbackController,
-                    lyricsViewModel = lyricsViewModel,
-                    onDismiss = { setPlayerVisible(false) },
-                    onArtistClick = { artistId ->
-                        showPlayer = false
-                        open(
-                            MobileRoute.Artist(
-                                artistId,
-                                playerState.currentSong
-                                    ?.artists
-                                    ?.firstOrNull { it.id == artistId }
-                                    ?.name ?: "",
-                            ),
-                        )
-                    },
-                    onAlbumClick = { albumId ->
-                        showPlayer = false
-                        open(MobileRoute.Album(albumId, playerState.currentSong?.album?.name ?: (playerState.currentSong?.title ?: "")))
-                    },
-                    onAddToPlaylist = playlistWorkflow::select,
+                val playerPlatform =
+                    remember(database, onDownloadSongs) {
+                        MobilePlayerPlatform(database, onDownloadSongs, playlistWorkflow::select)
+                    }
+                val playerUiState by playerViewModel.uiState.collectAsState()
+                IosPlayerVisibilityEffect(
+                    expandedPlayerVisible = true,
+                    lyricsVisible = playerUiState.isLyricsVisible,
+                    lyricsFullscreenVisible = playerUiState.isLyricsVisible && playerUiState.isLyricsExpanded,
+                    isPlaying = playerUiState.isPlaying,
                 )
+                BoxWithConstraints {
+                    val sheetState =
+                        rememberBottomSheetState(dismissedBound = 0.dp, expandedBound = maxHeight, initialAnchor = EXPANDED_ANCHOR)
+                    CompositionLocalProvider(
+                        LocalPlayerSession provides playerSession,
+                        LocalPlayerPlatform provides playerPlatform,
+                    ) {
+                        // The sheet starts collapsed while it animates open, so only a collapse after expanding dismisses it.
+                        var hasExpanded by remember { mutableStateOf(false) }
+                        LaunchedEffect(sheetState.isExpanded, sheetState.isCollapsed) {
+                            if (sheetState.isExpanded) hasExpanded = true
+                            if (hasExpanded && sheetState.isCollapsed) setPlayerVisible(false)
+                        }
+                        BottomSheet(
+                            state = sheetState,
+                            collapsedContent = {},
+                        ) {
+                            PlayerScreen(
+                                viewModel = playerViewModel,
+                                bottomSheetState = sheetState,
+                                onClose = { setPlayerVisible(false) },
+                                onNavigateToArtist = { artistId ->
+                                    showPlayer = false
+                                    open(
+                                        MobileRoute.Artist(
+                                            artistId,
+                                            playerState.currentSong
+                                                ?.artists
+                                                ?.firstOrNull { it.id == artistId }
+                                                ?.name ?: "",
+                                        ),
+                                    )
+                                },
+                                onNavigateToAlbum = { albumId ->
+                                    showPlayer = false
+                                    open(
+                                        MobileRoute.Album(
+                                            albumId,
+                                            playerState.currentSong?.album?.name ?: (playerState.currentSong?.title ?: ""),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

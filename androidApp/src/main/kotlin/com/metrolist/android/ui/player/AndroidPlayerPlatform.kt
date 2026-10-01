@@ -1,0 +1,411 @@
+package com.metrolist.android.ui.player
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.deviceconnect.DcRoomRole
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
+import com.metrolist.shared.ui.player.PlayerPlatform
+import com.metrolist.shared.viewmodels.PlayerViewModel
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
+import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
+import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
+import com.metrolist.android.ui.menu.QueueMenu as AndroidQueueMenu
+import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
+
+@OptIn(ExperimentalMaterial3Api::class)
+class AndroidPlayerPlatform(
+    private val activity: Activity?,
+    private val playerConnection: PlayerConnection,
+    private val listenTogetherManager: ListenTogetherManager?,
+) : PlayerPlatform {
+    override val supportsPictureInPicture = true
+    override val supportsVideoPlayback = true
+    override val supportsCasting = true
+
+    @Composable
+    override fun isListenTogetherGuest(): Boolean {
+        val manager = listenTogetherManager
+        val role by manager?.role?.collectAsState() ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
+        val isInRoom by manager?.isInRoom?.collectAsState() ?: remember { mutableStateOf(false) }
+        return isInRoom && role == ListenTogetherRoomRole.GUEST
+    }
+
+    @Composable
+    override fun isDeviceConnectGuest(): Boolean {
+        val state by AndroidDeviceConnect.manager.playbackSync.state
+            .collectAsState()
+        return state.sessionId != null && state.roomRole == DcRoomRole.GUEST
+    }
+
+    @Composable
+    override fun isDeviceConnectActive(): Boolean {
+        val state by AndroidDeviceConnect.manager.playbackSync.state
+            .collectAsState()
+        return state.members.size > 1
+    }
+
+    @Composable
+    override fun isTouchExplorationEnabled(): Boolean {
+        val context = LocalContext.current
+        return remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+    }
+
+    @Composable
+    override fun artworkCrossfade(): PlayerArtworkCrossfade {
+        val crossfade by playerConnection.crossfadeState.collectAsState()
+        return PlayerArtworkCrossfade(nextArtworkUrl = crossfade?.nextSong?.thumbnail, progress = crossfade?.progress ?: 0f)
+    }
+
+    @Composable
+    override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit {
+        val context = LocalContext.current
+        val permissionLauncher =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) {
+                    onShowCastDialog()
+                } else {
+                    Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
+                }
+            }
+        return {
+            if (
+                Build.VERSION.SDK_INT < 37 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+            ) {
+                onShowCastDialog()
+            } else {
+                permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            }
+        }
+    }
+
+    @Composable
+    override fun PlayerWindowEffects(
+        hideSystemBars: Boolean,
+        lockLandscape: Boolean,
+    ) {
+        val isTv = LocalIsTv.current
+        val hostView = LocalView.current
+        LaunchedEffect(lockLandscape, isTv) {
+            if (!isTv) {
+                activity?.requestedOrientation =
+                    if (lockLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+        DisposableEffect(isTv) {
+            onDispose {
+                if (!isTv) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+        DisposableEffect(hostView, hideSystemBars) {
+            val window = activity?.window ?: return@DisposableEffect onDispose {}
+            val insetsController = WindowCompat.getInsetsController(window, hostView)
+            if (hideSystemBars) {
+                insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
+            onDispose {
+                if (hideSystemBars) insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    override fun enterPictureInPicture(
+        isPlaying: Boolean,
+        hasVideo: Boolean,
+    ) {
+        val activity = activity ?: return
+        val videoPlayer = playerConnection.videoPlayer
+        PictureInPictureHelper.enterPictureInPicture(
+            activity = activity,
+            isPlaying = isPlaying,
+            videoSize = videoPlayer?.videoSize,
+            hasVideo = hasVideo && videoPlayer != null,
+        )
+    }
+
+    @Composable
+    override fun MusicVideoSurface(
+        modifier: Modifier,
+        cornerRadius: Dp,
+        showControls: Boolean,
+        useSurfaceView: Boolean,
+        onFullscreenClick: (() -> Unit)?,
+        onPiPClick: (() -> Unit)?,
+    ) {
+        val isConnected by playerConnection.isConnected.collectAsState()
+        MusicVideoSurface(
+            player = if (isConnected) playerConnection.videoPlayer else null,
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            useSurfaceView = useSurfaceView,
+            showControls = showControls,
+            onFullscreenClick = onFullscreenClick,
+            onPiPClick = onPiPClick,
+        )
+    }
+
+    @Composable
+    override fun AnimatedCoverVideo(
+        url: String,
+        headers: Map<String, String>,
+        playbackResource: PlaybackResource?,
+        clips: List<YouTubeCanvasClip>,
+        useActualDurationForClips: Boolean,
+        onError: (() -> Unit)?,
+        onReadyChanged: ((Boolean) -> Unit)?,
+        modifier: Modifier,
+    ) = AndroidAnimatedCoverVideo(
+        url = url,
+        modifier = modifier,
+        headers = headers,
+        playbackResource = playbackResource,
+        clips = clips,
+        useActualDurationForClips = useActualDurationForClips,
+        onError = onError,
+        onReadyChanged = onReadyChanged,
+    )
+
+    @Composable
+    override fun PlayerMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onNavigateToAlbum: (String) -> Unit,
+        onNavigateToArtist: (String) -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+        onShowSongDetails: () -> Unit,
+    ) {
+        val volume by playerConnection.volume.collectAsState()
+        val playbackSpeed by playerConnection.playbackSpeedFlow.collectAsState()
+        AndroidPlayerMenu(
+            playerViewModel = viewModel,
+            volume = volume,
+            onVolumeChange = playerConnection::setVolume,
+            playbackSpeed = playbackSpeed,
+            onPlaybackSpeedChange = playerConnection::setPlaybackSpeed,
+            onDismiss = onDismiss,
+            onNavigateToAlbum = onNavigateToAlbum,
+            onNavigateToArtist = onNavigateToArtist,
+            onNavigateToListenTogether = onNavigateToListenTogether,
+            onShowSongDetails = onShowSongDetails,
+        )
+    }
+
+    @Composable
+    override fun SongDetailsSheet(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+    ) {
+        val uiState by viewModel.uiState.collectAsState()
+        val detailSong by playerConnection.currentSong.collectAsState()
+        val volume by playerConnection.volume.collectAsState()
+        AndroidSongDetailsSheet(
+            song = detailSong?.let { it.copy(thumbnail = uiState.currentSong?.displayThumbnail ?: it.thumbnail) },
+            playbackResource = playerConnection.getCurrentPlaybackResource(),
+            volume = volume,
+            onDismiss = onDismiss,
+        )
+    }
+
+    @Composable
+    override fun LyricsMenu(
+        viewModel: PlayerViewModel,
+        onDismiss: () -> Unit,
+        onShowLyricsOffset: () -> Unit,
+    ) {
+        val uiState by viewModel.uiState.collectAsState()
+        val currentSong = uiState.currentSong
+        AndroidLyricsMenu(
+            lyrics = uiState.lyrics,
+            rawLyrics = uiState.rawLyrics,
+            songTitle = currentSong?.title ?: stringResource(R.string.unknown),
+            artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
+            searchTitle = uiState.lyricsQueryTitle ?: currentSong?.title.orEmpty(),
+            searchArtist = uiState.lyricsQueryArtist ?: currentSong?.artists?.joinToString(", ") { it.name }.orEmpty(),
+            artworkUrl = currentSong?.displayThumbnail,
+            lyricsOffsetMs = uiState.lyricsOffsetMs,
+            manualAiTranslationEnabled =
+                uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
+            providerResults = uiState.lyricsProviderResults,
+            isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
+            onDismiss = onDismiss,
+            onManualAiTranslationChange = { enabled ->
+                currentSong?.let { song -> viewModel.loadLyrics(song = song, forceAiTranslation = enabled) }
+            },
+            onRefetchLyrics = { customTitle, customArtist ->
+                currentSong?.let { song ->
+                    viewModel.loadLyrics(
+                        songId = song.id,
+                        title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
+                        artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
+                        duration = song.duration,
+                        album = song.album,
+                        skipCache = true,
+                        forceAiTranslation = uiState.manualAiTranslationEnabled,
+                    )
+                }
+            },
+            onLoadProviderResults = { customTitle, customArtist ->
+                currentSong?.let { song ->
+                    viewModel.loadLyricsProviderResults(
+                        songId = song.id,
+                        title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
+                        artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
+                        duration = song.duration,
+                        album = song.album,
+                    )
+                }
+            },
+            onSelectProviderResult = { result ->
+                currentSong?.let { song -> viewModel.selectLyricsProviderResult(song.id, result) }
+            },
+            onShowLyricsOffset = onShowLyricsOffset,
+            onEditLyrics = { editedText ->
+                currentSong?.let { song -> viewModel.saveCustomLyrics(song.id, editedText) }
+                onDismiss()
+            },
+            onNewAiTranslation = {
+                currentSong?.let { song -> viewModel.loadLyrics(song = song, skipCache = true, forceAiTranslation = true) }
+            },
+        )
+    }
+
+    @Composable
+    override fun DeviceConnectSheet(onDismiss: () -> Unit) = PlayerDeviceConnectSheet(onDismissRequest = onDismiss)
+
+    @Composable
+    override fun ModalSheet(
+        onDismissRequest: () -> Unit,
+        sheetMaxWidth: Dp,
+        dragHandle: @Composable () -> Unit,
+        content: @Composable ColumnScope.() -> Unit,
+    ) = AdaptiveModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetMaxWidth = sheetMaxWidth,
+        dragHandle = dragHandle,
+        content = content,
+    )
+
+    @Composable
+    override fun downloadedSongIds(): Set<String> {
+        val database: MusicDatabase = koinInject()
+        val downloaded by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }.collectAsState(initial = emptyList())
+        return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
+    }
+
+    @Composable
+    override fun rememberSongDownloader(): (List<SongItem>) -> Unit {
+        val context = LocalContext.current
+        val resources = LocalResources.current
+        val downloadManager: SongDownloadManager = koinInject()
+        val requireDownloadNotifications = rememberDownloadPermissionGate()
+        val coroutineScope = rememberCoroutineScope()
+        return { songs ->
+            requireDownloadNotifications {
+                coroutineScope.launch {
+                    val requested = songs.distinctBy { it.id }.size
+                    val completed = downloadManager.downloadAll(songs)
+                    Toast
+                        .makeText(
+                            context,
+                            resources.getQuantityString(R.plurals.queued_songs, requested, completed, requested),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                }
+            }
+        }
+    }
+
+    @Composable
+    override fun QueueMenu(
+        song: SongItem,
+        durationText: String?,
+        isLiked: Boolean,
+        onDismiss: () -> Unit,
+        onRemoveFromQueue: (() -> Unit)?,
+        onPlayNext: () -> Unit,
+        onStartRadio: () -> Unit,
+        onAddToQueue: () -> Unit,
+        onLike: () -> Unit,
+        onGoToAlbum: (() -> Unit)?,
+        onGoToArtist: (String) -> Unit,
+        onShare: () -> Unit,
+        onDownload: () -> Unit,
+        onNavigateToListenTogether: () -> Unit,
+    ) = AndroidQueueMenu(
+        songTitle = song.title,
+        artistName = song.artists.joinToString(", ") { it.name }.ifBlank { stringResource(R.string.unknown) },
+        artists = song.artists,
+        albumName = song.album?.name,
+        duration = durationText,
+        thumbnailUrl = song.thumbnail,
+        isLiked = isLiked,
+        onDismiss = onDismiss,
+        onRemoveFromQueue = onRemoveFromQueue,
+        onPlayNext = onPlayNext,
+        onStartRadio = onStartRadio,
+        onAddToQueue = onAddToQueue,
+        onLike = onLike,
+        onGoToAlbum = onGoToAlbum,
+        onGoToArtist = onGoToArtist,
+        onShare = onShare,
+        onDownload = onDownload,
+        onNavigateToListenTogether = onNavigateToListenTogether,
+    )
+
+    override fun prepareListenTogetherQueueImport(
+        title: String,
+        songs: List<SongItem>,
+    ) {
+        listenTogetherManager?.prepareQueueImport(title, songs)
+    }
+}

@@ -54,11 +54,11 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.metrolist.android.LocalIsTv
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.LocalPlayerImmersiveMode
 import com.metrolist.shared.ui.theme.ComponentShapes
 
 val LocalMenuState = compositionLocalOf { MenuState() }
-internal val LocalPlayerImmersiveMode = compositionLocalOf { false }
 
 @Composable
 private fun ApplyPlayerImmersiveMode() {

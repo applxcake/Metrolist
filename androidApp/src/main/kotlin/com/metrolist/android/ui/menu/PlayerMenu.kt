@@ -67,7 +67,6 @@ import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
@@ -75,8 +74,6 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
-import com.metrolist.shared.model.AlbumTiny
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
@@ -90,6 +87,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -815,17 +813,3 @@ internal fun PlaylistChooser(
         }
     }
 }
-
-private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
-    SongItem(
-        id = id,
-        title = title,
-        thumbnail = thumbnail,
-        artists = artists,
-        album = album?.let { AlbumTiny(id = albumId, name = it) },
-        duration = duration?.div(1000L),
-        isExplicit = isExplicit,
-        isUploaded = isUploaded,
-        musicVideoType = musicVideoType,
-        explicitness = explicitness,
-    )

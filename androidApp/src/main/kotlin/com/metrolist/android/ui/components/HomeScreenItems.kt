@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem

@@ -9,9 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -94,37 +92,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.palette.graphics.Palette
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
-import coil3.compose.rememberConstraintsSizeResolver
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import coil3.size.Scale
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.player.MusicVideoSurface
-import com.metrolist.android.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.ui.utils.nativeBlurCompat
-import com.metrolist.android.ui.utils.supportsNativeBlur
-import com.metrolist.android.utils.HapticFeedbackManager
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.haptics.HapticFeedbackManager
+import com.metrolist.shared.ui.haptics.HapticType
+import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
+import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.nativeBlurCompat
+import com.metrolist.shared.ui.utils.shouldReduceVisualEffects
+import com.metrolist.shared.ui.utils.supportsNativeBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -1008,79 +1003,5 @@ private fun PlayButtonWithProgress(
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun CrossfadeArtwork(
-    currentUrl: String?,
-    nextUrl: String?,
-    progress: Float,
-    contentDescription: String?,
-    contentScale: ContentScale,
-    modifier: Modifier,
-) {
-    val crossfadeProgress = if (nextUrl == null) 0f else progress.coerceIn(0f, 1f)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        LoadingArtwork(
-            url = currentUrl,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = Modifier.matchParentSize().alpha(1f - crossfadeProgress),
-        )
-        if (crossfadeProgress > 0f) {
-            LoadingArtwork(
-                url = nextUrl,
-                contentDescription = null,
-                contentScale = contentScale,
-                modifier = Modifier.matchParentSize().alpha(crossfadeProgress),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun LoadingArtwork(
-    url: String?,
-    contentDescription: String?,
-    contentScale: ContentScale,
-    modifier: Modifier,
-) {
-    val context = LocalContext.current
-    val sizeResolver = rememberConstraintsSizeResolver()
-    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
-    val request =
-        remember(url, context, sizeResolver, decodeScale) {
-            ImageRequest
-                .Builder(context)
-                .data(url)
-                .size(sizeResolver)
-                .scale(decodeScale)
-                .build()
-        }
-    val painter = rememberAsyncImagePainter(model = request)
-    val state by painter.state.collectAsState()
-    val loaded = state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error || url.isNullOrBlank()
-    val imageAlpha by animateFloatAsState(
-        targetValue = if (loaded) 1f else 0f,
-        animationSpec = tween(220),
-        label = "miniPlayerArtworkFade",
-    )
-    Box(modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
-        Image(
-            painter = painter,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = Modifier.fillMaxSize().alpha(imageAlpha),
-        )
-        if (state is AsyncImagePainter.State.Error) {
-            Icon(
-                imageVector = MetrolistIcons.Outlined.MusicNote,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        if (!loaded) ContainedLoadingIndicator(Modifier.size(32.dp).alpha(1f - imageAlpha))
     }
 }
