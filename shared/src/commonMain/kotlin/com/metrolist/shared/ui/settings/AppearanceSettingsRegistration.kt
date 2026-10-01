@@ -587,7 +587,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             else -> SliderStyle.valueOf(selected)
                         }
                     settings.sliderStyle = newStyle
-                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 32f else 5f
+                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
                 slider(
                     id = "sliderThickness",

@@ -4492,7 +4492,7 @@
     <!-- Translators: Label for available variables; retained for translation compatibility but not currently referenced by app code. -->
     <string name="discord_available_variables">Available variables:</string>
     <!-- Translators: Label for available variables body in the Discord integration. -->
-    <string name="discord_available_variables_body" translatable="false">{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song.name}  •  {artist.name}  •  {album.name}  •  {video.id}</string>
     <!-- Translators: Label for available URL variables body in the Discord integration. -->
     <string name="discord_available_url_variables_body" translatable="false">{song.url}  •  {artist.url}  •  {album.url}</string>
     <!-- Translators: Label for account section in the Discord integration. -->

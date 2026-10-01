@@ -3,6 +3,7 @@ package com.metrolist.shared.settings
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import com.metrolist.shared.constants.SentryEnabledKey
+import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,6 +12,14 @@ import kotlin.test.assertFalse
 import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
+    @Test
+    fun outOfRangeSliderThicknessIsPersistedWithinTheControlRange() {
+        val backing = MapSettings(SliderTrackThicknessDpKey to 32f)
+
+        assertEquals(10f, Settings(backing).sliderTrackThicknessDp)
+        assertEquals(10f, backing.getFloatOrNull(SliderTrackThicknessDpKey))
+    }
+
     @Test
     fun unchangedValuesAreNotWrittenAgain() {
         val backing = CountingSettings()

@@ -2060,7 +2060,6 @@
     <string name="discord_logged_in">Autentificat</string>
     <string name="discord_app_id_help">Stabilește numele activității afișat în Discord. Creează-ți propria aplicație la discord.com/developers/applications.</string>
     <string name="discord_available_variables">Variable disponibile:</string>
-    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Cont</string>
     <string name="basic_settings">Setări de bază</string>
     <string name="lastfm_description">Conectează Last.fm și ajustează comportamentul scrobbling-ului.</string>

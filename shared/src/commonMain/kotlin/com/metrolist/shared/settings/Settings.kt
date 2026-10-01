@@ -106,6 +106,9 @@ class Settings(
 
     init {
         migrateLegacySettings(settings)
+        settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
+            if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
+        }
         if (!settings.hasKey("keepScreenOnMode") && settings.getBoolean("keepScreenOn", false)) {
             settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
         }

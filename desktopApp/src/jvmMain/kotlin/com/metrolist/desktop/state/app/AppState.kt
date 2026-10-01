@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.state.app
 
+import androidx.compose.material3.SnackbarHostState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.utils.MprisManager
@@ -12,6 +13,7 @@ import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.could_not_download_update_manager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -30,6 +32,7 @@ object AppState {
     val directCanvasProvider by lazy { DirectCanvasProvider(GlobalYouTube.client) }
     val animatedArtworkService by lazy { AnimatedArtworkService(GlobalYouTube.client) }
     internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    val snackbarHostState = SnackbarHostState()
 
     init {
         if (OsUtil.isWindows && Settings.shared.checkForUpdates) checkForUpdates()
@@ -46,6 +49,7 @@ object AppState {
         try {
             val sel = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+            scope.launch { snackbarHostState.showSnackbar(getString(Res.string.copied)) }
         } catch (_: Exception) {
         }
     }

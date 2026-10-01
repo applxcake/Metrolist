@@ -2070,7 +2070,6 @@
     <string name="discord_logged_in">Sesión iniciada</string>
     <string name="discord_app_id_help">Determina el nombre de la actividad mostrado en Discord. Crea tu propia aplicación en discord.com/developers/applications.</string>
     <string name="discord_available_variables">Variables disponibles:</string>
-    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Cuenta</string>
     <string name="basic_settings">Configuración básica</string>
     <string name="lastfm_description">Conecta Last.fm y ajusta el comportamiento del scrobble.</string>
