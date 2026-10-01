@@ -5,6 +5,17 @@ HSPLcom/metrolist/android/ui/screens/HomeScreenKt**->**(**)**
 HSPLcom/metrolist/shared/ui/screens/HomeContentKt**->**(**)**
 HSPLcom/metrolist/shared/ui/components/SpeedDialGridKt**->**(**)**
 HSPLcom/metrolist/android/ui/components/MiniPlayerKt**->**(**)**
-HPLcom/metrolist/android/ui/component/BottomSheetKt**->**(**)**
-HPLcom/metrolist/android/ui/component/BottomSheetState**->**(**)**
-HPLcom/metrolist/android/ui/player/PlayerScreenKt**->**(**)**
+HPLcom/metrolist/shared/ui/components/BottomSheetKt**->**(**)**
+HPLcom/metrolist/shared/ui/components/BottomSheetState**->**(**)**
+HPLcom/metrolist/shared/ui/player/PlayerScreenKt**->**(**)**
+HPLcom/metrolist/shared/ui/player/PlayerLayoutKt**->**(**)**
+# Background playback runs these on ExoPlayer's playback thread for hours; keep them out of the interpreter.
+HSPLandroidx/media3/exoplayer/**->**(**)**
+HSPLandroidx/media3/common/**->**(**)**
+HSPLandroidx/media3/decoder/**->**(**)**
+HSPLandroidx/media3/extractor/**->**(**)**
+HSPLandroidx/media3/datasource/**->**(**)**
+HSPLandroidx/media3/session/**->**(**)**
+HSPLcom/metrolist/android/playback/**->**(**)**
+HSPLcom/metrolist/shared/playback/**->**(**)**
+HSPLcom/metrolist/shared/youtube/playback/**->**(**)**
