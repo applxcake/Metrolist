@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -167,13 +168,18 @@ import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -509,6 +515,9 @@ private fun Color.toAwtColor(): AwtColor = AwtColor(red, green, blue, alpha)
 private val isShuttingDown = AtomicBoolean(false)
 private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 private val shutdownScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+private var uiVisible by mutableStateOf(true)
+private val uiDisposed = CompletableDeferred<Unit>()
+private const val UI_DISPOSE_TIMEOUT_MS = 500L
 
 private fun startupRuntimeAvailable(): Boolean {
     var probe: Path? = null
@@ -559,8 +568,13 @@ private fun configureLinuxWindowIdentity() {
 private fun shutdownApp(onComplete: () -> Unit) {
     if (!isShuttingDown.compareAndSet(false, true)) return
     shutdownScope.launch {
-        val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
         try {
+            // Bounded: after a fatal error the composition may never dispose, and cleanup must still run.
+            withTimeoutOrNull(UI_DISPOSE_TIMEOUT_MS) {
+                withContext(Dispatchers.Main) { uiVisible = false }
+                uiDisposed.await()
+            }
+            val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
             runCatching { PlayerState.release() }
             runCatching { DiscordRpcManager.destroy() }
             runCatching { ComposeTrayManager.cleanup() }
@@ -569,15 +583,13 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { WindowsMediaManager.shutdown() }
             runCatching { MprisManager.shutdown() }
             runCatching { AppState.release() }
-            runCatching {
-                stopKoin()
-            }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
             runCatching { SentryManager.shutdown() }
             deviceConnectRelease.join()
+            runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
+            runCatching { stopKoin() }
             runCatching { AppLogger.shutdown() }
-            applicationScope.cancel()
         } finally {
             DesktopSingleInstance.release()
             EventQueue.invokeLater(onComplete)
@@ -803,6 +815,12 @@ private fun runDesktopApp() {
     }
 
     application {
+        if (!uiVisible) {
+            SideEffect { uiDisposed.complete(Unit) }
+            // Keep the application alive until shutdown cleanup invokes its completion callback.
+            LaunchedEffect(Unit) { awaitCancellation() }
+            return@application
+        }
         val savedWidth = 1200
         val savedHeight = 800
 

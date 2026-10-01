@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
@@ -366,8 +367,10 @@ fun LyricsView(
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
         val keepAliveZoneDp =
-            LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
-                ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
+            (
+                LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
+                    ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
+            ).coerceAtMost(with(density) { constraints.maxHeight.toDp() })
         val keepAliveZonePx = with(density) { keepAliveZoneDp.roundToPx() }
 
         val topPaddingDp = with(density) { anchorY.toDp() } + keepAliveZoneDp
@@ -529,13 +532,21 @@ fun LyricsView(
                                         .fillMaxSize()
                                         .nestedScroll(manualScrollConnection)
                                         .layout { measurable, constraints ->
-                                            val extraHeightPx = keepAliveZonePx * 2
+                                            val requestedHeight =
+                                                (constraints.maxHeight.toLong() + keepAliveZonePx.toLong() * 2)
+                                                    .coerceAtMost(Int.MAX_VALUE.toLong())
+                                                    .toInt()
                                             val placeable =
                                                 measurable.measure(
-                                                    constraints.copy(maxHeight = constraints.maxHeight + extraHeightPx),
+                                                    Constraints.fitPrioritizingWidth(
+                                                        constraints.minWidth,
+                                                        constraints.maxWidth,
+                                                        constraints.minHeight,
+                                                        requestedHeight,
+                                                    ),
                                                 )
                                             layout(constraints.maxWidth, constraints.maxHeight) {
-                                                placeable.place(0, -keepAliveZonePx)
+                                                placeable.place(0, -minOf(keepAliveZonePx, (placeable.height - constraints.maxHeight) / 2))
                                             }
                                         },
                                 contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
