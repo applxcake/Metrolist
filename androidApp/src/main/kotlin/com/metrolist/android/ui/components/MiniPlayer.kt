@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +128,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 
@@ -152,8 +154,11 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
-    val progress = playerConnection.progress.collectAsState(initial = 0f)
-    val bufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
+    // The arc and bar advance about a pixel per second; redraw the window on visible steps, not on every position sample.
+    val rawProgress = playerConnection.progress.collectAsState(initial = 0f)
+    val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
+    val progress = remember(rawProgress) { derivedStateOf { rawProgress.value.toProgressStep() } }
+    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value.toProgressStep() } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -1005,3 +1010,7 @@ private fun PlayButtonWithProgress(
         }
     }
 }
+
+private const val MINI_PLAYER_PROGRESS_STEPS = 1000f
+
+private fun Float.toProgressStep(): Float = (this * MINI_PLAYER_PROGRESS_STEPS).roundToInt() / MINI_PLAYER_PROGRESS_STEPS

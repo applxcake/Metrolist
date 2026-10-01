@@ -5,7 +5,6 @@ import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.audiofx.AudioEffect
 import android.os.Looper
-import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -111,7 +110,6 @@ private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
 private const val MAX_SWITCH_RETARGETS = 3
-private const val FAST_POLL_INTERVAL_MS = 25L
 private const val STATE_UPDATE_INTERVAL_MS = 100L
 private const val BACKGROUND_POLL_INTERVAL_MS = 500L
 private const val PLAYBACK_TARGET_BUFFER_BYTES =
@@ -518,17 +516,11 @@ class ExoPlaybackPlayer(
                         .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 combine(_isPlaying, appVisible, ::Pair).distinctUntilChanged().collectLatest { (isPlaying, visible) ->
                     updateProgressState(reportSample = true)
-                    var lastStateEmitTimeMs = SystemClock.elapsedRealtime()
-                    val pollIntervalMs = if (visible) FAST_POLL_INTERVAL_MS else BACKGROUND_POLL_INTERVAL_MS
+                    // UI consumers interpolate between samples per frame; faster publishing redraws the window on every tick.
+                    val pollIntervalMs = if (visible) STATE_UPDATE_INTERVAL_MS else BACKGROUND_POLL_INTERVAL_MS
                     while (isPlaying) {
                         delay(pollIntervalMs.milliseconds)
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastStateEmitTimeMs >= STATE_UPDATE_INTERVAL_MS) {
-                            lastStateEmitTimeMs = now
-                            updateProgressState(reportSample = true)
-                        } else {
-                            _currentPosition.value = getRealtimePositionMs()
-                        }
+                        updateProgressState(reportSample = true)
                     }
                 }
             }
