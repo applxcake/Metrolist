@@ -333,19 +333,15 @@ class IosPlaybackControllerTest {
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             Settings.shared.autoLoadMore = false
-            Settings.shared.seekDurationSeconds = 7
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             val commands = MPRemoteCommandCenter.sharedCommandCenter()
             try {
                 val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
                 runCurrent()
-                assertEquals(listOf(7.0), commands.skipForwardCommand.preferredIntervals)
-                assertEquals(listOf(7.0), commands.skipBackwardCommand.preferredIntervals)
-                Snapshot.withMutableSnapshot { Settings.shared.seekDurationSeconds = 11 }
-                runCurrent()
-                assertEquals(listOf(11.0), commands.skipForwardCommand.preferredIntervals)
-                assertEquals(listOf(11.0), commands.skipBackwardCommand.preferredIntervals)
+                // Enabled skip-interval commands replace prev/next on the iOS lock screen.
+                assertFalse(commands.skipForwardCommand.enabled)
+                assertFalse(commands.skipBackwardCommand.enabled)
                 assertFalse(commands.nextTrackCommand.enabled)
                 assertFalse(commands.previousTrackCommand.enabled)
                 assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))

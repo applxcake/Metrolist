@@ -89,7 +89,6 @@ import platform.MediaPlayer.MPRemoteCommand
 import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusCommandFailed
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
-import platform.MediaPlayer.MPSkipIntervalCommandEvent
 import platform.UIKit.UIImage
 import platform.darwin.NSObjectProtocol
 import kotlin.time.Duration.Companion.milliseconds
@@ -278,10 +277,6 @@ class MusicPlayer constructor() {
                 }
             }
         }
-        scope.launch {
-            snapshotFlow { Settings.shared.seekDurationSeconds }.distinctUntilChanged().collect(::updateRemoteSeekIntervals)
-        }
-
         scope.launch {
             var lastPublishedRendering: Boolean? = null
             while (isActive) {
@@ -1336,17 +1331,9 @@ class MusicPlayer constructor() {
         register(center.nextTrackCommand) { handleRemoteSkip(next = true) }
         register(center.previousTrackCommand) { handleRemoteSkip(next = false) }
         updateRemoteSkipAvailability(canSkipNext = false, canSkipPrevious = false)
-        updateRemoteSeekIntervals(Settings.shared.seekDurationSeconds)
-        register(center.skipForwardCommand) { event ->
-            val interval = (event as? MPSkipIntervalCommandEvent)?.interval ?: Settings.shared.seekDurationSeconds.toDouble()
-            requestSeek((interval * 1000).toLong(), relative = true)
-            MPRemoteCommandHandlerStatusSuccess
-        }
-        register(center.skipBackwardCommand) { event ->
-            val interval = (event as? MPSkipIntervalCommandEvent)?.interval ?: Settings.shared.seekDurationSeconds.toDouble()
-            requestSeek((-interval * 1000).toLong(), relative = true)
-            MPRemoteCommandHandlerStatusSuccess
-        }
+        // Enabled skip-interval commands replace prev/next on the iOS lock screen.
+        center.skipForwardCommand.enabled = false
+        center.skipBackwardCommand.enabled = false
         register(center.changePlaybackPositionCommand) { event ->
             val position =
                 (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
@@ -1354,13 +1341,6 @@ class MusicPlayer constructor() {
             requestSeek((position * 1000).toLong())
             MPRemoteCommandHandlerStatusSuccess
         }
-    }
-
-    internal fun updateRemoteSeekIntervals(seconds: Int) {
-        val intervals = listOf(seconds.toDouble())
-        val center = MPRemoteCommandCenter.sharedCommandCenter()
-        center.skipForwardCommand.preferredIntervals = intervals
-        center.skipBackwardCommand.preferredIntervals = intervals
     }
 
     internal fun requestSeek(
