@@ -28,7 +28,9 @@ import com.metrolist.shared.settings.BlockedContent
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -474,7 +476,18 @@ internal class YouTubeSearchOperations(
         error("Search history exceeds the clear limit")
     }
 
+    // Music-video counterpart lookups call this from Main; keep the response walk off the UI thread.
     suspend fun searchFiltered(
+        query: String,
+        filter: SearchFilter,
+        continuation: String?,
+        recordSearchHistory: Boolean,
+    ): SearchResultPage =
+        withContext(Dispatchers.Default) {
+            searchFilteredOnCaller(query, filter, continuation, recordSearchHistory)
+        }
+
+    private suspend fun searchFilteredOnCaller(
         query: String,
         filter: SearchFilter,
         continuation: String?,
@@ -549,7 +562,7 @@ internal class YouTubeSearchOperations(
                                     nestedObj["musicCarouselShelfRenderer"]?.jsonObject?.let(::add)
                                 }
                         }
-                    }?.distinctBy { it.toString() }
+                    }?.distinct()
                     .orEmpty()
 
             shelves.forEach { shelf ->

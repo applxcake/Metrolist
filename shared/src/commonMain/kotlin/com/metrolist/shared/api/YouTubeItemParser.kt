@@ -123,7 +123,8 @@ internal object YouTubeItemParser {
         val metadata = extractMetadata(metadataRuns)
         val artists = metadata.artists
         val thumbnail = item.musicThumbnail()
-        return if (item.isPodcastEpisodeRenderer()) {
+        val json = item.toString()
+        return if (json.isPodcastEpisodeRenderer()) {
             EpisodeItem(
                 videoId,
                 title,
@@ -133,6 +134,7 @@ internal object YouTubeItemParser {
                 playlistSetVideoId = playlistSetVideoId,
             )
         } else {
+            val isExplicit = json.hasExplicitBadge()
             SongItem(
                 videoId,
                 title,
@@ -140,12 +142,12 @@ internal object YouTubeItemParser {
                 artists,
                 album = metadata.album,
                 duration = duration ?: metadata.duration,
-                isExplicit = item.hasExplicitBadge(),
+                isExplicit = isExplicit,
                 playlistSetVideoId = playlistSetVideoId,
-                explicitness = item.hasExplicitBadge(),
+                explicitness = isExplicit,
                 musicVideoType = item.musicVideoType() ?: title.inferredMusicVideoType(),
                 playCountText = metadata.playCountText,
-                isNew = item.hasNewBadge(),
+                isNew = json.hasNewBadge(),
             )
         }
     }
@@ -229,6 +231,7 @@ internal object YouTubeItemParser {
                     ?: flexColumns.getOrNull(1).flexColumnRuns()
             val metadata = extractMetadata(subtitleRuns)
             val subtitle = subtitleRuns.subtitleText()
+            val json = item.toString()
             return browseItem(
                 browseId,
                 title,
@@ -237,11 +240,11 @@ internal object YouTubeItemParser {
                 endpoint.browseParams(),
                 metadata.artists,
                 subtitle,
-                item.toString().contains("editPlaylistEndpoint"),
+                json.contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
                 metadata.type,
-                isExplicit = item.hasExplicitBadge(),
-                isNew = item.hasNewBadge(),
+                isExplicit = json.hasExplicitBadge(),
+                isNew = json.hasNewBadge(),
                 countText = subtitleRuns.collectionCountText(),
             )
         }
@@ -277,6 +280,7 @@ internal object YouTubeItemParser {
             )
         }
         return browseId?.let {
+            val json = item.toString()
             browseItem(
                 it,
                 title,
@@ -285,11 +289,11 @@ internal object YouTubeItemParser {
                 endpoint.browseParams(),
                 metadata.artists,
                 subtitleRuns.subtitleText(),
-                item.toString().contains("editPlaylistEndpoint"),
+                json.contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
                 metadata.type,
-                isExplicit = item.hasExplicitBadge(),
-                isNew = item.hasNewBadge(),
+                isExplicit = json.hasExplicitBadge(),
+                isNew = json.hasNewBadge(),
                 countText = subtitleRuns.collectionCountText(),
             )
         }
@@ -305,9 +309,10 @@ internal object YouTubeItemParser {
         duration: Long?,
         playlistSetVideoId: String?,
         playCountText: String?,
-    ): YTItem =
-        if (renderer.isPodcastEpisodeRenderer()) {
-            EpisodeItem(
+    ): YTItem {
+        val json = renderer.toString()
+        if (json.isPodcastEpisodeRenderer()) {
+            return EpisodeItem(
                 videoId,
                 title,
                 thumbnail,
@@ -315,22 +320,23 @@ internal object YouTubeItemParser {
                 duration = duration,
                 playlistSetVideoId = playlistSetVideoId,
             )
-        } else {
-            SongItem(
-                videoId,
-                title,
-                thumbnail,
-                artists,
-                album,
-                duration,
-                isExplicit = renderer.hasExplicitBadge(),
-                playlistSetVideoId = playlistSetVideoId,
-                explicitness = renderer.hasExplicitBadge(),
-                musicVideoType = renderer.musicVideoType() ?: title.inferredMusicVideoType(),
-                playCountText = playCountText,
-                isNew = renderer.hasNewBadge(),
-            )
         }
+        val isExplicit = json.hasExplicitBadge()
+        return SongItem(
+            videoId,
+            title,
+            thumbnail,
+            artists,
+            album,
+            duration,
+            isExplicit = isExplicit,
+            playlistSetVideoId = playlistSetVideoId,
+            explicitness = isExplicit,
+            musicVideoType = renderer.musicVideoType() ?: title.inferredMusicVideoType(),
+            playCountText = playCountText,
+            isNew = json.hasNewBadge(),
+        )
+    }
 
     private fun browseItem(
         browseId: String,
@@ -490,19 +496,15 @@ internal object YouTubeItemParser {
         return Metadata(artists, album, duration, playCountText, type)
     }
 
-    private fun JsonObject?.hasExplicitBadge(): Boolean {
-        val s = toString()
-        return s.contains("MUSIC_EXPLICIT_BADGE") || s.contains("explicit")
-    }
+    // Callers pass the renderer serialized once; each check used to re-serialize the whole item.
+    private fun String.hasExplicitBadge(): Boolean = contains("MUSIC_EXPLICIT_BADGE") || contains("explicit")
 
-    private fun JsonObject?.hasNewBadge(): Boolean = toString().contains("MUSIC_NEW_RELEASE_BADGE")
+    private fun String.hasNewBadge(): Boolean = contains("MUSIC_NEW_RELEASE_BADGE")
 
-    private fun JsonObject.isPodcastEpisodeRenderer(): Boolean {
-        val value = toString()
-        return "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" in value ||
-            "MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE" in value ||
-            "PODCAST_EPISODE" in value
-    }
+    private fun String.isPodcastEpisodeRenderer(): Boolean =
+        "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" in this ||
+            "MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE" in this ||
+            "PODCAST_EPISODE" in this
 
     private fun JsonObject.musicThumbnail(): String? {
         val thumbnailContainer = this["thumbnailRenderer"]?.jsonObject ?: this["thumbnail"]?.jsonObject

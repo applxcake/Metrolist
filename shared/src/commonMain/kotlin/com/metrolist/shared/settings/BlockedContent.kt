@@ -84,22 +84,26 @@ object BlockedContent {
 
     fun isArtistBlocked(artistId: String?): Boolean = !artistId.isNullOrBlank() && artistId in artistIds()
 
-    private fun isArtistBlocked(artist: ArtistTiny): Boolean = artist.isBlockedBy(artistIds(), artistNames())
-
     fun isBlocked(song: SongItem): Boolean = snapshot().isBlocked(song)
 
-    fun isBlocked(item: YTItem): Boolean =
+    fun isBlocked(item: YTItem): Boolean = isBlocked(item, snapshot())
+
+    // The snapshot decodes the stored block lists; build it once per list, not once per item.
+    private fun isBlocked(
+        item: YTItem,
+        snapshot: SongBlockSnapshot,
+    ): Boolean =
         when (item) {
             is SongItem -> {
-                isBlocked(item)
+                snapshot.isBlocked(item)
             }
 
             is ArtistItem -> {
-                ArtistTiny(item.id, item.title).isBlockedBy(artistIds(), artistNames()) || AiSlopBlocklist.matches(item)
+                snapshot.isArtistBlocked(ArtistTiny(item.id, item.title)) || AiSlopBlocklist.matches(item)
             }
 
             is AlbumItem -> {
-                item.artists.any(::isArtistBlocked) ||
+                item.artists.any(snapshot::isArtistBlocked) ||
                     (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && item.isExplicit) ||
                     (Settings.shared.explicitOnly && !item.isExplicit) ||
                     AiSlopBlocklist.matches(item)
@@ -115,7 +119,10 @@ object BlockedContent {
         return songs.filterNot(snapshot::isBlocked)
     }
 
-    fun filterItems(items: List<YTItem>): List<YTItem> = items.filterNot(::isBlocked)
+    fun filterItems(items: List<YTItem>): List<YTItem> {
+        val snapshot = snapshot()
+        return items.filterNot { isBlocked(it, snapshot) }
+    }
 
     suspend fun refreshAiSlopBlocklist(force: Boolean = false) {
         AiSlopBlocklist.refresh(force)
@@ -239,6 +246,8 @@ class SongBlockSnapshot internal constructor(
     private val minimumSongDurationSeconds: Long,
     private val aiSlopBlocklist: AiSlopBlockSnapshot,
 ) {
+    internal fun isArtistBlocked(artist: ArtistTiny): Boolean = artist.isBlockedBy(artistIds, artistNames)
+
     fun isBlocked(song: SongItem): Boolean =
         song.id in songIds ||
             song.artists.any { it.isBlockedBy(artistIds, artistNames) } ||

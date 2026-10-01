@@ -103,8 +103,11 @@ internal val repositoryJson =
         explicitNulls = false
     }
 
-internal suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T =
-    repositoryJson.decodeFromString(bodyAsTextLimited(maxBytes))
+// Callers are often on Main (viewModelScope); decoding large InnerTube responses there drops frames.
+internal suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T {
+    val text = bodyAsTextLimited(maxBytes)
+    return withContext(Dispatchers.Default) { repositoryJson.decodeFromString(text) }
+}
 
 data class YouTubeHistoryEntry(
     val song: SongItem,
