@@ -63,7 +63,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -681,17 +680,28 @@ fun MetrolistApp(
                             expandedBound = maxHeight,
                             initialAnchor = DISMISSED_ANCHOR,
                         )
+                    // Read the sheet offset inside derivedStateOf so sheet animation frames do not recompose the app root.
                     val floatingActionsBottomInset =
-                        rememberUpdatedState(
-                            if (shouldShowMiniPlayer) {
-                                (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
-                                    .coerceAtLeast(
-                                        if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
-                                    )
-                            } else {
-                                miniPlayerContentInset
-                            },
-                        )
+                        remember(
+                            playerBottomSheetState,
+                            shouldShowMiniPlayer,
+                            miniPlayerContentInset,
+                            miniPlayerCollapsedBound,
+                            hasBottomNavigation,
+                            shouldShowNavigationBar,
+                            hiddenMiniPlayerBottomOffset,
+                        ) {
+                            derivedStateOf {
+                                if (shouldShowMiniPlayer) {
+                                    (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
+                                        .coerceAtLeast(
+                                            if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
+                                        )
+                                } else {
+                                    miniPlayerContentInset
+                                }
+                            }
+                        }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
