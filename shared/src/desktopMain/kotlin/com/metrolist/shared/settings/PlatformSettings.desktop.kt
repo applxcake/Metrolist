@@ -14,8 +14,10 @@ import com.sun.jna.platform.win32.WinCrypt
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.AccessDeniedException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.security.SecureRandom
@@ -84,7 +86,7 @@ internal actual fun defaultKmpSettings(): KmpSettings {
 
     ensureFileExists(settingsFile)
 
-    val publicProperties = loadProperties(settingsFile)
+    val publicProperties = loadPublicProperties(settingsFile)
     val secretStore =
         when {
             OsUtil.isWindows -> {
@@ -271,7 +273,7 @@ internal class DesktopFileSettings(
     }
 
     private fun flushPublic() {
-        atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
+        atomicStore(settingsFile, publicProperties, "Metrolist desktop settings", deferAccessDenied = true)
     }
 
     private fun targetProperties(key: String): MutableMap<String, String> =
@@ -347,7 +349,7 @@ private fun migrateLegacyPreferences(
         publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
     }
 
-    atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
+    atomicStore(settingsFile, publicProperties, "Metrolist desktop settings", deferAccessDenied = true)
 }
 
 internal interface SecretStore {
@@ -841,6 +843,10 @@ private fun loadProperties(file: File): Properties =
         }
     }
 
+internal fun loadPublicProperties(file: File): Properties = loadProperties(pendingFile(file).takeIf(File::exists) ?: file)
+
+private fun pendingFile(file: File): File = File(file.parentFile, ".${file.name}.pending")
+
 private fun ensureFileExists(file: File) {
     file.parentFile?.mkdirs()
     if (!file.exists()) {
@@ -853,32 +859,53 @@ private fun atomicStore(
     file: File,
     properties: Properties,
     comment: String,
+    deferAccessDenied: Boolean = false,
 ) {
     val bytes =
         ByteArrayOutputStream().use { output ->
             properties.store(output, comment)
             output.toByteArray()
         }
-    atomicWrite(file, bytes)
+    atomicWrite(file, bytes, deferAccessDenied)
 }
 
 private fun atomicWrite(
     file: File,
     bytes: ByteArray,
+    deferAccessDenied: Boolean = false,
 ) {
     file.parentFile?.mkdirs()
     val temp = Files.createTempFile(file.parentFile.toPath(), ".${file.name}.", ".tmp")
     try {
         restrictToOwner(temp.toFile(), false)
         Files.newOutputStream(temp).use { it.write(bytes) }
-        try {
-            Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        // Stage a complete public snapshot so a denied replacement can be recovered on the next launch.
+        val staged = if (deferAccessDenied) pendingFile(file).toPath() else file.toPath()
+        moveReplacing(temp, staged)
+        if (deferAccessDenied) {
+            try {
+                moveReplacing(staged, file.toPath())
+            } catch (e: AccessDeniedException) {
+                System.err.println("Metrolist desktop settings replacement deferred: ${e.message}")
+            }
+        } else {
+            // A direct write supersedes any older staged snapshot, which could otherwise resurrect removed values.
+            Files.deleteIfExists(pendingFile(file).toPath())
         }
-        restrictToOwner(file, false)
+        restrictToOwner(if (Files.exists(staged)) staged.toFile() else file, false)
     } finally {
         Files.deleteIfExists(temp)
+    }
+}
+
+private fun moveReplacing(
+    source: Path,
+    target: Path,
+) {
+    try {
+        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING)
     }
 }
 

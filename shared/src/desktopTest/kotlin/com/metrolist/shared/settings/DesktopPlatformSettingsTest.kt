@@ -7,6 +7,7 @@ package com.metrolist.shared.settings
 
 import java.io.File
 import java.util.Properties
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,8 +38,7 @@ class DesktopPlatformSettingsTest {
     @Test
     fun migratesAndRoutesDesktopSpotifySessionOutsidePublicSettings() {
         val tempDir =
-            kotlin.io.path
-                .createTempDirectory("metrolist-spotify-settings")
+            createTempDirectory("metrolist-spotify-settings")
                 .toFile()
         try {
             val settingsFile = File(tempDir, "settings.properties").apply { writeText("spotifySession=own-cookie\n") }
@@ -61,10 +61,30 @@ class DesktopPlatformSettingsTest {
     }
 
     @Test
+    fun recoversPendingPublicSettingsAndPromotesThemOnNextWrite() {
+        val tempDir = createTempDirectory("metrolist-pending-settings").toFile()
+        try {
+            val settingsFile = File(tempDir, "settings.properties").apply { writeText("themeMode=0\n") }
+            val pendingFile = File(tempDir, ".settings.properties.pending").apply { writeText("themeMode=2\n") }
+            val public = loadPublicProperties(settingsFile)
+            assertEquals("2", public.getProperty("themeMode"))
+
+            val secrets = UnavailableSecretStore(File(tempDir, "secrets.properties"), RuntimeException("Test fallback"))
+            DesktopFileSettings(settingsFile, public, secrets).putString("shuffleEnabled", "true")
+
+            assertFalse(pendingFile.exists())
+            val reloaded = loadPublicProperties(settingsFile)
+            assertEquals("2", reloaded.getProperty("themeMode"))
+            assertEquals("true", reloaded.getProperty("shuffleEnabled"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun unavailableSecretStorePersistsAndRestoresSecrets() {
         val tempDir =
-            kotlin.io.path
-                .createTempDirectory("metrolist-test-secrets")
+            createTempDirectory("metrolist-test-secrets")
                 .toFile()
         try {
             val secretsFile = java.io.File(tempDir, "secrets.properties")
