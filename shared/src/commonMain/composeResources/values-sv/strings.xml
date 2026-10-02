@@ -729,7 +729,6 @@
     <string name="side_menu_sign_in_prompt">Logga in för att synkronisera ditt bibliotek</string>
     <string name="side_menu_view_token">Visa token</string>
     <string name="side_menu_view_token_confirm">Tryck igen för att visa token</string>
-    <string name="side_menu_personalized_content">Personligt anpassat innehåll</string>
     <string name="side_menu_auto_sync">Autosynkronisering med konto</string>
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Vänaktivitet</string>

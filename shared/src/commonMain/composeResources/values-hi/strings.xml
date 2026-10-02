@@ -722,7 +722,6 @@
     <string name="side_menu_sign_in_prompt">अपनी लाइब्रेरी सिंक करने के लिए लॉग इन करें</string>
     <string name="side_menu_view_token">टोकन देखें</string>
     <string name="side_menu_view_token_confirm">टोकन देखने के लिए फिर से टैप करें</string>
-    <string name="side_menu_personalized_content">व्यक्तिगत सामग्री</string>
     <string name="side_menu_auto_sync">खाता के साथ स्वचालित सिंक</string>
     <string name="side_menu_section_app">ऐप</string>
     <string name="side_menu_friend_activity">दोस्तों की गतिविधि</string>

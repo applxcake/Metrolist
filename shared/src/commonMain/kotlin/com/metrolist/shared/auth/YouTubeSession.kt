@@ -59,7 +59,6 @@ private fun clearStoredYouTubeSession() {
     runCatching { Settings.shared.accountEmail = "" }
     runCatching { Settings.shared.accountChannelHandle = "" }
     runCatching { Settings.shared.accountThumbnail = "" }
-    runCatching { Settings.shared.useLoginForBrowse = false }
     runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
     runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
     runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }

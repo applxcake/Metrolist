@@ -745,7 +745,6 @@
     <string name="side_menu_sign_in_prompt">Inicia sesión para sincronizar tu biblioteca</string>
     <string name="side_menu_view_token">Ver token</string>
     <string name="side_menu_view_token_confirm">Toca de nuevo para ver el token</string>
-    <string name="side_menu_personalized_content">Contenido personalizado</string>
     <string name="side_menu_auto_sync">Sincronización automática con la cuenta</string>
     <string name="side_menu_section_app">Aplicación</string>
     <string name="side_menu_friend_activity">Actividad de amigos</string>

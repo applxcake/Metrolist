@@ -77,7 +77,6 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
-import com.metrolist.shared.generated.resources.side_menu_personalized_content
 import com.metrolist.shared.generated.resources.stats_title
 import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.settings.Settings
@@ -293,14 +292,9 @@ private fun AccountMenuContent(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var useLoginForBrowse by remember(isSignedIn) { mutableStateOf(Settings.shared.useLoginForBrowse) }
-    val setUseLoginForBrowse = { enabled: Boolean ->
-        useLoginForBrowse = enabled
-        AuthManager().setUseLoginForBrowse(enabled)
-    }
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -427,21 +421,6 @@ private fun AccountMenuContent(
                     onClick = onSwitchChannel,
                     focusModifier = focusModifier,
                 )
-                if (isSignedIn) {
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    AccountMenuRow(
-                        icon = MetrolistIcons.Outlined.Person,
-                        label = stringResource(Res.string.side_menu_personalized_content),
-                        onClick = { setUseLoginForBrowse(!useLoginForBrowse) },
-                        focusModifier = focusModifier,
-                        trailingContent = {
-                            ExpressiveSwitch(
-                                checked = useLoginForBrowse,
-                                onCheckedChange = setUseLoginForBrowse,
-                            )
-                        },
-                    )
-                }
             }
         }
 

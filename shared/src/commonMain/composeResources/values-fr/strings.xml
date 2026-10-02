@@ -785,7 +785,6 @@
     <string name="side_menu_sign_in_prompt">Connectez-vous pour synchroniser votre bibliothèque</string>
     <string name="side_menu_view_token">Afficher le jeton</string>
     <string name="side_menu_view_token_confirm">Appuyez à nouveau pour afficher le jeton</string>
-    <string name="side_menu_personalized_content">Contenu personnalisé</string>
     <string name="side_menu_auto_sync">Synchronisation automatique avec le compte</string>
     <string name="side_menu_section_app">Application</string>
     <string name="side_menu_friend_activity">Activité des ami·e·s</string>

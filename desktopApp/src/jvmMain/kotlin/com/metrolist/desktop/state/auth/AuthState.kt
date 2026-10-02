@@ -67,8 +67,6 @@ object AuthState {
             profilePicUrl = info.thumbnailUrl
         }
 
-        Settings.shared.useLoginForBrowse = true
-
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
         fetchAccountInfo()
@@ -90,7 +88,7 @@ object AuthState {
             visitorData = visitorData,
             dataSyncId = dataSyncId,
             authUser = authUser,
-            useLoginForBrowse = Settings.shared.useLoginForBrowse,
+            useLoginForBrowse = cookies.isNotBlank(),
         )
 
         if (isSignedIn) {

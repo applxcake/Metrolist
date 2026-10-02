@@ -761,7 +761,6 @@
     <string name="side_menu_sign_in_prompt">Войдите чтобы синхронизировать свою библиотеку</string>
     <string name="side_menu_view_token">Просмотреть токен</string>
     <string name="side_menu_view_token_confirm">Нажмите ещё раз, чтобы просмотреть токен</string>
-    <string name="side_menu_personalized_content">Персонализированный контент</string>
     <string name="side_menu_auto_sync">Авто-синхронизация с аккаунтом</string>
     <string name="side_menu_section_app">Приложение</string>
     <string name="side_menu_friend_activity">Активность друзей</string>

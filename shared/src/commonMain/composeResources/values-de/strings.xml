@@ -729,7 +729,6 @@
     <string name="side_menu_sign_in_prompt">Anmelden, um Bibliothek zu synchronisieren</string>
     <string name="side_menu_view_token">Token anzeigen</string>
     <string name="side_menu_view_token_confirm">Erneut tippen, um Token anzuzeigen</string>
-    <string name="side_menu_personalized_content">Personalisierte Inhalte</string>
     <string name="side_menu_auto_sync">Auto-Sync mit Account</string>
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Freundesaktivität</string>

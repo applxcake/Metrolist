@@ -725,7 +725,6 @@
     <string name="side_menu_sign_in_prompt">Kirjaudu sisään synkronoidaksesi kirjastosi</string>
     <string name="side_menu_view_token">Näytä tokeni</string>
     <string name="side_menu_view_token_confirm">Klikkaa uudestaan nähdäksesi tokenisi</string>
-    <string name="side_menu_personalized_content">Personalisoitu sisältö</string>
     <string name="side_menu_auto_sync">Synkronoi tili automaattisesti</string>
     <string name="side_menu_section_app">Sovellus</string>
     <string name="side_menu_friend_activity">Kavereiden aktiivisuus</string>

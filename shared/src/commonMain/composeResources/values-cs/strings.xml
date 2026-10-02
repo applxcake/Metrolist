@@ -757,7 +757,6 @@
     <string name="side_menu_sign_in_prompt">Přihlaš se k synchronizaci tvé knihovny</string>
     <string name="side_menu_view_token">Zobrazit token</string>
     <string name="side_menu_view_token_confirm">Klepni znovu pro zobrazení tokenu</string>
-    <string name="side_menu_personalized_content">Personalizovaný obsah</string>
     <string name="side_menu_auto_sync">Automaticky snychronizovat s účtem</string>
     <string name="side_menu_section_app">Aplikace</string>
     <string name="side_menu_friend_activity">Aktivita přátel</string>

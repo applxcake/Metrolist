@@ -724,7 +724,6 @@
     <string name="side_menu_sign_in_prompt">आफ्नो लाइब्रेरी सिन्क्रोनाइज गर्न साइन इन गर्नुहोस्</string>
     <string name="side_menu_view_token">Token हेर्नुहोस्</string>
     <string name="side_menu_view_token_confirm">Token हेर्न फेरि ट्याप गर्नुहोस्</string>
-    <string name="side_menu_personalized_content">वैयक्तिकृत सामग्री</string>
     <string name="side_menu_auto_sync">खातासँग स्वतः सिंक गर्नुहोस्</string>
     <string name="side_menu_section_app">एप</string>
     <string name="side_menu_friend_activity">मित्रहरूको गतिविधि</string>

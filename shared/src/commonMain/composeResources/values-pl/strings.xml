@@ -761,7 +761,6 @@
     <string name="side_menu_sign_in_prompt">Zaloguj się, aby zsynchronizować bibliotekę</string>
     <string name="side_menu_view_token">Pokaż token</string>
     <string name="side_menu_view_token_confirm">Stuknij ponownie, aby wyświetlić token</string>
-    <string name="side_menu_personalized_content">Spersonalizowane treści</string>
     <string name="side_menu_auto_sync">Automatyczna synchronizacja konta</string>
     <string name="side_menu_section_app">Aplikacja</string>
     <string name="side_menu_friend_activity">Aktywność znajomych</string>

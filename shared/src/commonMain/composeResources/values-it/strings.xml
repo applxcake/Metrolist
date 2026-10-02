@@ -735,7 +735,6 @@
     <string name="side_menu_sign_in_prompt">Accedi per sincronizzare la tua libreria</string>
     <string name="side_menu_view_token">Vedi token</string>
     <string name="side_menu_view_token_confirm">Tocca ancora per vedere il token</string>
-    <string name="side_menu_personalized_content">Contenuto personalizzato</string>
     <string name="side_menu_auto_sync">Sincronizza in automatico con l\u0027account</string>
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Attività degli amici</string>

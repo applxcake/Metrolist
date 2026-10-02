@@ -735,7 +735,6 @@
     <string name="side_menu_sign_in_prompt">Inicia sessió per sincronitzar la teva biblioteca</string>
     <string name="side_menu_view_token">Veure token</string>
     <string name="side_menu_view_token_confirm">Toca de nou per veure el token</string>
-    <string name="side_menu_personalized_content">Contingut personalitzat</string>
     <string name="side_menu_auto_sync">Sincronització automàtica amb el compte</string>
     <string name="side_menu_section_app">Aplicació</string>
     <string name="side_menu_friend_activity">Activitat dels amics</string>

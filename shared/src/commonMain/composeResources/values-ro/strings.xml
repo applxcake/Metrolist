@@ -740,7 +740,6 @@
     <string name="side_menu_sign_in_prompt">Autentifică-te pentru a-ți sincroniza biblioteca</string>
     <string name="side_menu_view_token">Vezi tokenul</string>
     <string name="side_menu_view_token_confirm">Atinge din nou pentru a vedea tokenul</string>
-    <string name="side_menu_personalized_content">Conținut personalizat</string>
     <string name="side_menu_auto_sync">Sincronizare automată cu contul</string>
     <string name="side_menu_section_app">Aplicație</string>
     <string name="side_menu_friend_activity">Activitatea prietenilor</string>

@@ -782,7 +782,7 @@ private fun runDesktopApp() {
                 visitorData = it,
                 dataSyncId = settings.dataSyncId,
                 authUser = settings.innerTubeAuthUser,
-                useLoginForBrowse = settings.useLoginForBrowse,
+                useLoginForBrowse = false,
             )
             AppLogger.info("Main", "Visitor data fetched")
         },

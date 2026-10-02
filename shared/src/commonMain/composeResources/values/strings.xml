@@ -1758,8 +1758,6 @@
     <string name="side_menu_view_token">View token</string>
     <!-- Translators: Confirmation prompt for view token; retained for translation compatibility but not currently referenced by app code. -->
     <string name="side_menu_view_token_confirm">Tap again to view token</string>
-    <!-- Translators: Label for personalized content in the side menu. -->
-    <string name="side_menu_personalized_content">Personalized content</string>
     <!-- Translators: Label for auto sync; retained for translation compatibility but not currently referenced by app code. -->
     <string name="side_menu_auto_sync">Auto-sync with account</string>
     <!-- Translators: Label for section app; retained for translation compatibility but not currently referenced by app code. -->

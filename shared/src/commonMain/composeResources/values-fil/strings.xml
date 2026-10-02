@@ -720,7 +720,6 @@
     <string name="side_menu_sign_in_prompt">Mag-sign in upang i-sync ang iyong library</string>
     <string name="side_menu_view_token">Tingnan ang token</string>
     <string name="side_menu_view_token_confirm">I-tap muli para makita ang token</string>
-    <string name="side_menu_personalized_content">Personalized content</string>
     <string name="side_menu_auto_sync">Auto-sync sa account</string>
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Aktibidad ng mga Kaibigan</string>

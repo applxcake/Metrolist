@@ -143,7 +143,6 @@ private val enumTypes =
 
 private val booleanKeys =
     setOf(
-        "useLoginForBrowse",
         "hideExplicit",
         "explicitOnly",
         "hideVideoSongs",

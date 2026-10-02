@@ -733,7 +733,6 @@
     <string name="side_menu_sign_in_prompt">Kütüphanenizi eşitlemek için giriş yapın</string>
     <string name="side_menu_view_token">Belirteci görüntüle</string>
     <string name="side_menu_view_token_confirm">Belirteci görmek için tekrar dokunun</string>
-    <string name="side_menu_personalized_content">Kişiselleştirilmiş içerik</string>
     <string name="side_menu_auto_sync">Hesapla otomatik eşitle</string>
     <string name="side_menu_section_app">Uygulama</string>
     <string name="side_menu_friend_activity">Arkadaş Aktivitesi</string>

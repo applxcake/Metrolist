@@ -70,7 +70,6 @@ class AuthManager {
         Settings.shared.accountEmail = accountInfo.email ?: ""
         Settings.shared.accountChannelHandle = accountInfo.channelHandle ?: ""
         Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
-        Settings.shared.useLoginForBrowse = true
         SongLikeState.activateCurrentAccount()
     }
 
@@ -107,11 +106,6 @@ class AuthManager {
         saveCredentials(cookie, visitorData, dataSyncId, accountInfo, authUser)
         GlobalYouTubeRepository.instance.lastAccountInfo = accountInfo
         return true
-    }
-
-    fun setUseLoginForBrowse(enabled: Boolean) {
-        Settings.shared.useLoginForBrowse = enabled
-        GlobalInnerTube.instance.useLoginForBrowse = enabled
     }
 
     fun clearAllCredentials(): Result<Unit> {
@@ -155,7 +149,7 @@ class AuthManager {
             visitorData = Settings.shared.visitorData,
             dataSyncId = Settings.shared.dataSyncId,
             authUser = Settings.shared.innerTubeAuthUser,
-            useLoginForBrowse = Settings.shared.useLoginForBrowse,
+            useLoginForBrowse = Settings.shared.innerTubeCookie.isNotBlank(),
         )
     }
 
@@ -166,7 +160,6 @@ class AuthManager {
             var vData = Settings.shared.visitorData
             val dSyncId = Settings.shared.dataSyncId
             val authUser = Settings.shared.innerTubeAuthUser
-            val useLoginForBrowse = Settings.shared.useLoginForBrowse
 
             if (vData.isBlank()) {
                 try {
@@ -185,7 +178,7 @@ class AuthManager {
                 visitorData = vData,
                 dataSyncId = dSyncId,
                 authUser = authUser,
-                useLoginForBrowse = useLoginForBrowse,
+                useLoginForBrowse = cookie.isNotBlank(),
             )
 
             if (cookie.isNotBlank()) {

@@ -437,7 +437,6 @@
     <string name="device_connect_log_frames">Frejmovi</string>
     <string name="device_connect_log_all">Sve</string>
     <string name="side_menu_view_token">Vidi token</string>
-    <string name="side_menu_personalized_content">Personalizovan sadržaj</string>
     <string name="side_menu_section_app">Aplikacija</string>
     <string name="side_menu_friend_activity">Aktivnost prijatelja</string>
     <string name="side_menu_friend_activity_live">Sada</string>

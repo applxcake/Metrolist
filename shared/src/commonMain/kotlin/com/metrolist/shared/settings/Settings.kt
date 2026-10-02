@@ -135,7 +135,6 @@ class Settings(
     var accountEmail by preference("")
     var accountChannelHandle by preference("")
     var accountThumbnail by preference("")
-    var useLoginForBrowse by preference(false)
     var spotifySession by preference("")
 
     // --- Localization & Content ---
