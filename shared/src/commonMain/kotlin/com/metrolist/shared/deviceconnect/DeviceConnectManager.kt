@@ -183,6 +183,9 @@ class DeviceConnectManager
         private var heartbeatJob: Job? = null
         private var localAddresses = emptySet<String>()
 
+        // Guarded by [stateMutex]; limits automatic reconnect to one attempt per runtime.
+        private var autoConnectAttempted = false
+
         @Volatile private var discoveryGeneration = 0L
 
         private var accountIdentity: AccountIdentitySnapshot? = null
@@ -265,6 +268,7 @@ class DeviceConnectManager
                 if (!settings.deviceConnectEnabled) return@withLock
                 if (_state.value.enabled) return@withLock
                 stateMutex.withLock {
+                    autoConnectAttempted = false
                     _state.value = _state.value.copy(requiresPermission = false)
                 }
                 this.context = context
@@ -358,6 +362,7 @@ class DeviceConnectManager
             stateMutex.withLock {
                 accountIdentity = null
                 peerById.clear()
+                autoConnectAttempted = false
                 _state.value =
                     _state.value.copy(
                         enabled = false,
@@ -373,6 +378,7 @@ class DeviceConnectManager
 
         /** Connect to a discovered peer by device id. */
         fun connectToDiscovered(deviceId: String) {
+            settings.deviceConnectLastUsedDeviceId = deviceId
             playbackSync.onConnectRequested(deviceId)
             reconnectPlaybackPeer(deviceId)
         }
@@ -662,15 +668,16 @@ class DeviceConnectManager
         private suspend fun onDeviceDiscovered(
             device: DiscoveredDevice,
             generation: Long,
-        ) {
+        ): Boolean {
             if (!isValidDeviceId(device.deviceId) || !isDeviceConnectLanHost(device.host) || device.port !in 1..65535) {
                 logWarn("Ignored invalid discovery record from ${device.host}.")
-                return
+                return false
             }
             val advertisedName = sanitizeDeviceName(device.deviceName.ifBlank { device.serviceName })
+            var shouldAutoConnect = false
             val safeName =
                 stateMutex.withLock {
-                    if (!_state.value.enabled || generation != discoveryGeneration) return
+                    if (!_state.value.enabled || generation != discoveryGeneration) return false
                     val existing = peerById[device.deviceId]
                     val paired = _state.value.pairedDevices.firstOrNull { it.deviceId == device.deviceId }
                     val name =
@@ -708,11 +715,21 @@ class DeviceConnectManager
                                     advertised = device.deviceType,
                                 ),
                         )
+                    shouldAutoConnect =
+                        paired != null &&
+                        !autoConnectAttempted &&
+                        device.deviceId == settings.deviceConnectLastUsedDeviceId
+                    if (shouldAutoConnect) autoConnectAttempted = true
                     rebuildPeers()
                     name
                 }
             logInfo("Discovered $safeName @ ${device.host}:${device.port}")
             playbackSync.onPeerDiscovered(device.deviceId)
+            if (shouldAutoConnect) {
+                logInfo("Auto-connecting to last used paired device $safeName.")
+                connectToDiscovered(device.deviceId)
+            }
+            return shouldAutoConnect
         }
 
         private suspend fun onDeviceLost(
@@ -732,9 +749,8 @@ class DeviceConnectManager
             logInfo("Lost ${sanitizeDeviceName(device.deviceName.ifBlank { device.serviceName })}")
         }
 
-        internal suspend fun reportDiscoveredDeviceForTest(device: DiscoveredDevice) {
+        internal suspend fun reportDiscoveredDeviceForTest(device: DiscoveredDevice): Boolean =
             onDeviceDiscovered(device, discoveryGeneration)
-        }
 
         /** Starts a real protocol session without binding sockets or discovery. */
         internal suspend fun attachChannelForTest(

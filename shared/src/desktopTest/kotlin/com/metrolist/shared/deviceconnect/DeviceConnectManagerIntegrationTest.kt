@@ -810,6 +810,40 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
+    fun discoveredLastUsedPairedDeviceAutoConnectsOncePerRuntime() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val identity = anonymousIdentity()
+            val firstLeft = manager(settings, { identity }, LEFT_INFO)
+            val firstRight = manager(Settings(MapSettings()), { identity }, RIGHT_INFO)
+            try {
+                connect(firstLeft, firstRight)
+                firstLeft.approvePairing(firstLeft.awaitPairingRequest(RIGHT_ID, requiresApproval = true).requestId)
+                firstRight.approvePairing(firstRight.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                firstLeft.awaitConnectedAndPaired(RIGHT_ID)
+                firstRight.awaitConnectedAndPaired(LEFT_ID)
+            } finally {
+                release(firstLeft, firstRight)
+            }
+
+            settings.deviceConnectLastUsedDeviceId = RIGHT_ID
+            val restored = manager(settings, { identity }, LEFT_INFO)
+            try {
+                restored.enable(Unit)
+                restored.awaitState { state -> state.pairedDevices.any { it.deviceId == RIGHT_ID } }
+
+                val paired = DiscoveredDevice("right-service", RIGHT_ID, "Right", "192.168.1.10", 40_000)
+                assertTrue(restored.reportDiscoveredDeviceForTest(paired))
+                assertFalse(restored.reportDiscoveredDeviceForTest(paired))
+
+                val unpaired = DiscoveredDevice("other-service", "other-device", "Other", "192.168.1.11", 40_001)
+                assertFalse(restored.reportDiscoveredDeviceForTest(unpaired))
+            } finally {
+                release(restored)
+            }
+        }
+
+    @Test
     fun simultaneousDuplicateConnectionsKeepOneLiveLink() {
         runBlocking {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)

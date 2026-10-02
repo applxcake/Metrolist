@@ -411,6 +411,7 @@ class Settings(
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
+    var deviceConnectLastUsedDeviceId by preference("")
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
@@ -817,6 +818,7 @@ class Settings(
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
                     "deviceConnectDeviceId",
+                    "deviceConnectLastUsedDeviceId",
                     // Keep removed pairing keys out of backups that may still contain legacy values.
                     "listenTogetherAutoJoinPairedRoom",
                     "cachedAvailableUpdateJson",
