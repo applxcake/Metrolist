@@ -1831,9 +1831,14 @@ fun PlayerScreen(
                         !uiState.isFullscreen &&
                         (useLandscapeLayout || !uiState.isLyricsVisible) &&
                         !canvasMinimalUi
+                // The play button already shows its own loading indicator while the controls are on screen.
+                val hasVisibleControlsLoadingIndicator = controlsVisible && !canvasMinimalUi && !isListenTogetherGuest
                 if (
                     bottomSheetState.isExpanded &&
-                    shouldShowPlayerLoadingScreen(isPlaybackLoading, hasVisibleVideoTransitionIndicator)
+                    shouldShowPlayerLoadingScreen(
+                        isPlaybackLoading,
+                        hasVisibleVideoTransitionIndicator || hasVisibleControlsLoadingIndicator,
+                    )
                 ) {
                     LoadingScreen()
                 }
