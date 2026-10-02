@@ -2,8 +2,8 @@ package com.metrolist.shared.ui.utils.modifier
 
 import androidx.compose.animation.core.DeferredTargetAnimation
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ApproachLayoutModifierNode
@@ -31,13 +31,11 @@ import androidx.compose.ui.unit.round
 class SpringPlacementModifierNode(
     var lookaheadScope: LookaheadScope,
     var itemKey: Any,
-    var isManualScrolling: Boolean,
+    var isManualScrolling: State<Boolean>,
     var stiffness: Float,
 ) : Modifier.Node(),
     ApproachLayoutModifierNode {
     private var offsetAnimation = DeferredTargetAnimation(IntOffset.VectorConverter)
-
-    private var isFirstFrame = true
 
     @Suppress("SameReturnValue")
     override fun isMeasurementApproachInProgress(lookaheadSize: IntSize): Boolean = false
@@ -47,11 +45,7 @@ class SpringPlacementModifierNode(
             with(lookaheadScope) {
                 lookaheadScopeCoordinates.localLookaheadPositionOf(lookaheadCoordinates).round()
             }
-        offsetAnimation.updateTarget(
-            target,
-            coroutineScope,
-            if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness),
-        )
+        updateTarget(target)
         return !offsetAnimation.isIdle
     }
 
@@ -68,14 +62,7 @@ class SpringPlacementModifierNode(
                         lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
                     }
 
-                val animatedOffset =
-                    offsetAnimation.updateTarget(
-                        target,
-                        coroutineScope,
-                        if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness),
-                    )
-
-                isFirstFrame = false
+                val animatedOffset = updateTarget(target)
 
                 val placementOffset =
                     with(lookaheadScope) {
@@ -90,10 +77,26 @@ class SpringPlacementModifierNode(
         }
     }
 
+    private fun updateTarget(target: IntOffset): IntOffset {
+        if (isManualScrolling.value) {
+            // A deferred snap still returns the old offset until its coroutine runs.
+            // Discard that spring so dragging and the first placement after it use the actual target.
+            if (offsetAnimation.pendingTarget != null) {
+                offsetAnimation = DeferredTargetAnimation(IntOffset.VectorConverter)
+            }
+            return target
+        }
+        return offsetAnimation.updateTarget(
+            target,
+            coroutineScope,
+            spring(dampingRatio = 0.95f, stiffness = stiffness),
+        )
+    }
+
     fun updateState(
         newScope: LookaheadScope,
         newKey: Any,
-        newIsManualScrolling: Boolean,
+        newIsManualScrolling: State<Boolean>,
         newStiffness: Float,
     ) {
         lookaheadScope = newScope
@@ -102,7 +105,6 @@ class SpringPlacementModifierNode(
         if (itemKey != newKey) {
             itemKey = newKey
             offsetAnimation = DeferredTargetAnimation(IntOffset.VectorConverter)
-            isFirstFrame = true
         }
     }
 }
@@ -110,7 +112,7 @@ class SpringPlacementModifierNode(
 data class SpringPlacementNodeElement(
     val lookaheadScope: LookaheadScope,
     val itemKey: Any,
-    val isManualScrolling: Boolean,
+    val isManualScrolling: State<Boolean>,
     val stiffness: Float,
 ) : ModifierNodeElement<SpringPlacementModifierNode>() {
     override fun create(): SpringPlacementModifierNode = SpringPlacementModifierNode(lookaheadScope, itemKey, isManualScrolling, stiffness)
@@ -132,6 +134,6 @@ data class SpringPlacementNodeElement(
 fun Modifier.springPlacement(
     lookaheadScope: LookaheadScope,
     itemKey: Any,
-    isManualScrolling: Boolean,
+    isManualScrolling: State<Boolean>,
     stiffness: Float = 120f,
 ) = this.then(SpringPlacementNodeElement(lookaheadScope, itemKey, isManualScrolling, stiffness))

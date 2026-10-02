@@ -2,12 +2,14 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +80,8 @@ import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
@@ -102,6 +106,20 @@ private data class TargetScrollSnapshot(
     val viewportWidth: Int,
     val visibleItemsCount: Int,
 )
+
+internal suspend fun animateLyricsItemAppearance(
+    alpha: Animatable<Float, AnimationVector1D>,
+    manualScrolling: Flow<Boolean>,
+) {
+    manualScrolling.collectLatest { manual ->
+        if (manual) {
+            alpha.snapTo(1f)
+        } else if (alpha.value < 1f) {
+            delay(100L.milliseconds)
+            alpha.animateTo(1f, tween(200))
+        }
+    }
+}
 
 @Composable
 fun LyricsView(
@@ -357,9 +375,11 @@ fun LyricsView(
     val lazyListState = key(currentSongKey) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
 
     val scrollInCode = remember(currentSongKey) { mutableStateOf(false) }
-    val isManualScrolling by remember {
-        derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
-    }
+    val isDragged = key(currentSongKey) { lazyListState.interactionSource.collectIsDraggedAsState() }
+    val isManualScrolling =
+        remember(lazyListState, scrollInCode, isDragged) {
+            derivedStateOf { isDragged.value || (lazyListState.isScrollInProgress && !scrollInCode.value) }
+        }
 
     val manualScrollConnection =
         remember(currentSongKey) {
@@ -400,6 +420,7 @@ fun LyricsView(
             isAutoScrollEnabled,
         ) {
             snapshotFlow {
+                if (!isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                 val target = scrollTargetState.value
                 val firstVisible = lazyListState.firstVisibleItemIndex
                 val firstVisibleOffset = lazyListState.firstVisibleItemScrollOffset
@@ -408,6 +429,7 @@ fun LyricsView(
                 val count = lazyListState.layoutInfo.visibleItemsInfo.size
                 TargetScrollSnapshot(target, firstVisible, firstVisibleOffset, viewportHeight, viewportWidth, count)
             }.collect { snapshot ->
+                if (snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
                 val target = snapshot.target
                 val targetIndex = target.playbackListIndex
                 if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
@@ -444,7 +466,7 @@ fun LyricsView(
                                 lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
                             )
 
-                        if (scrollOffset != null && abs(scrollOffset) > 1) {
+                        if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
                             lazyListState.scrollBy(scrollOffset.toFloat())
                         }
                     } catch (e: CancellationException) {
@@ -598,12 +620,19 @@ fun LyricsView(
                                                 120f
                                             }
                                         }
-                                    val itemAlpha = remember(itemKey) { Animatable(if (isManualScrolling) 1f else 0f) }
-                                    LaunchedEffect(itemKey) {
-                                        if (itemAlpha.value < 1f) {
-                                            delay(100L.milliseconds)
-                                            itemAlpha.animateTo(1f, tween(200))
+                                    val itemAlpha =
+                                        remember(itemKey) {
+                                            Animatable(
+                                                Snapshot.withoutReadObservation {
+                                                    if (isManualScrolling.value || !isAutoScrollEnabled) 1f else 0f
+                                                },
+                                            )
                                         }
+                                    LaunchedEffect(itemKey, isManualScrolling) {
+                                        animateLyricsItemAppearance(
+                                            itemAlpha,
+                                            snapshotFlow { isManualScrolling.value || !isAutoScrollEnabled },
+                                        )
                                     }
                                     Box(
                                         modifier =
@@ -614,7 +643,9 @@ fun LyricsView(
                                                     itemKey = itemKey,
                                                     isManualScrolling = isManualScrolling,
                                                     stiffness = itemStiffness,
-                                                ).graphicsLayer { alpha = itemAlpha.value },
+                                                ).graphicsLayer {
+                                                    alpha = if (isManualScrolling.value || !isAutoScrollEnabled) 1f else itemAlpha.value
+                                                },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         when (listItem) {
@@ -653,12 +684,6 @@ fun LyricsView(
                                                 val lineDistance = abs(signedDistance)
                                                 val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
-                                                val lineCurrentPosition =
-                                                    if (isLrcSynced && lineDistance <= 2) {
-                                                        lyricsPositionState.value
-                                                    } else {
-                                                        0L
-                                                    }
                                                 val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
 
                                                 val seekLine =
@@ -683,7 +708,9 @@ fun LyricsView(
                                                         signedDistance = signedDistance,
                                                         distance = lineDistance,
                                                         staggerDelayMs = staggerDelayMs,
-                                                        currentPosition = lineCurrentPosition,
+                                                        currentPosition = {
+                                                            if (isLrcSynced && lineDistance <= 2) lyricsPositionState.value else 0L
+                                                        },
                                                         adjustedEndTimeMs = adjustedEndTimeMs,
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
                                                         isLrcSynced = isLrcSynced,
