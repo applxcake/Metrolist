@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/widget_play_button_low_bg" />
-    <corners android:radius="28dp" />
+    <solid android:color="@color/widget_primary_container" />
+    <corners android:radius="100dp" />
 </shape>

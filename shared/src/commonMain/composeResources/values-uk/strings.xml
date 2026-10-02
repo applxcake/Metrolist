@@ -234,4 +234,13 @@
     <string name="openrouter_auth_code">Код авторизації</string>
     <string name="tempo_and_pitch">Темп і висота тону</string>
     <string name="playback_pitch">Висота тону (півтони)</string>
+    <string name="widget_recognizer_name">Розпізнавач музики</string>
+    <string name="widget_recognizer_description">Дізнавайтеся, яка пісня лунає навколо, прямо з головного екрана</string>
+    <string name="widget_recognizer_tap_to_search">Натисніть, щоб розпізнати пісню</string>
+    <string name="widget_recognizer_processing">Визначення…</string>
+    <string name="widget_recognizer_no_match">Збігів не знайдено. Спробуйте ще раз</string>
+    <string name="widget_recognizer_mic_desc">Визначити пісню</string>
+    <string name="widget_recognizer_channel_name">Розпізнавання музики</string>
+    <string name="widget_recognizer_channel_desc">Показує сповіщення під час пошуку пісні через віджет</string>
+    <string name="widget_recognizer_notification_text">Запис аудіо для розпізнавання пісні…</string>
 </resources>

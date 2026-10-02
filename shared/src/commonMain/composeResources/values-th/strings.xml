@@ -213,4 +213,13 @@
     <string name="openrouter_auth_code">รหัสอนุญาต</string>
     <string name="tempo_and_pitch">ความเร็วและคีย์เสียง</string>
     <string name="playback_pitch">ระดับเสียง (ครึ่งเสียง)</string>
+    <string name="widget_recognizer_name">ระบบค้นหาเพลง</string>
+    <string name="widget_recognizer_description">ระบุชื่อเพลงที่กำลังเล่นรอบตัวคุณได้จากหน้าจอหลักโดยตรง</string>
+    <string name="widget_recognizer_tap_to_search">แตะเพื่อค้นหาเพลง</string>
+    <string name="widget_recognizer_processing">กำลังระบุเพลง…</string>
+    <string name="widget_recognizer_no_match">ไม่พบเพลงที่ตรงกัน ลองใหม่อีกครั้ง</string>
+    <string name="widget_recognizer_mic_desc">ค้นหาเพลง</string>
+    <string name="widget_recognizer_channel_name">การค้นหาเพลง</string>
+    <string name="widget_recognizer_channel_desc">แสดงการแจ้งเตือนขณะกำลังค้นหาเพลงจากวิดเจ็ต</string>
+    <string name="widget_recognizer_notification_text">กำลังบันทึกเสียงเพื่อระบุเพลง…</string>
 </resources>

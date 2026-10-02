@@ -780,6 +780,10 @@ fun MetrolistApp(
                                 navigator.navigate(Screen.BackupRestore)
                             }
 
+                            IncomingDestination.Recognition -> {
+                                navigator.navigate(Screen.Recognition)
+                            }
+
                             IncomingDestination.Player -> {
                                 pendingOpenPlayer = true
                             }
@@ -1566,6 +1570,8 @@ sealed class IncomingDestination {
 
     object BackupRestore : IncomingDestination()
 
+    object Recognition : IncomingDestination()
+
     object Player : IncomingDestination()
 
     data class Search(
@@ -1646,6 +1652,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
         MainActivity.ACTION_LOGIN -> IncomingDestination.Login
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
+        MainActivity.ACTION_RECOGNITION -> IncomingDestination.Recognition
         else -> null
     }
 }

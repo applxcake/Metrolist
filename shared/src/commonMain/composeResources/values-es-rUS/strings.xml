@@ -2079,4 +2079,13 @@
     <string name="openrouter_auth_code">Código de autorización</string>
     <string name="tempo_and_pitch">Tempo y tono</string>
     <string name="playback_pitch">Tono (semitonos)</string>
+    <string name="widget_recognizer_name">Reconocimiento de canción</string>
+    <string name="widget_recognizer_description">Identifica la canción que se está reproduciendo directamente desde tu pantalla de inicio</string>
+    <string name="widget_recognizer_tap_to_search">Presiona para identificar</string>
+    <string name="widget_recognizer_processing">Identificando…</string>
+    <string name="widget_recognizer_no_match">Sin coincidencias, intente denuevo</string>
+    <string name="widget_recognizer_mic_desc">Identifica la canción</string>
+    <string name="widget_recognizer_channel_name">Reconocimiento de musica</string>
+    <string name="widget_recognizer_channel_desc">Muestra una notificación mientras se esta identificando una canción desde el widget</string>
+    <string name="widget_recognizer_notification_text">Grabando audio para identificar la canción…</string>
 </resources>

@@ -2972,6 +2972,24 @@
     <string name="widget_music_player">Music Player</string>
     <!-- Translators: Label for turntable in the Android home-screen widget. -->
     <string name="widget_turntable">Turntable</string>
+    <!-- Translators: Label for the music recognizer option in the Android home-screen widget picker. -->
+    <string name="widget_recognizer_name">Music Recognizer</string>
+    <!-- Translators: Supporting text beneath the music recognizer option in the Android home-screen widget picker. -->
+    <string name="widget_recognizer_description">Identify songs playing around you directly from your home screen</string>
+    <!-- Translators: Idle prompt shown in the music recognizer home-screen widget. -->
+    <string name="widget_recognizer_tap_to_search">Tap to identify a song</string>
+    <!-- Translators: Status shown in the music recognizer home-screen widget while the recorded sample is being matched. -->
+    <string name="widget_recognizer_processing">Identifying…</string>
+    <!-- Translators: Status shown in the music recognizer home-screen widget when no song matched. -->
+    <string name="widget_recognizer_no_match">No match found. Try again</string>
+    <!-- Translators: Accessibility label for the microphone button in the music recognizer home-screen widget. -->
+    <string name="widget_recognizer_mic_desc">Identify a song</string>
+    <!-- Translators: Name of the notification channel used while the home-screen widget identifies a song. -->
+    <string name="widget_recognizer_channel_name">Music Recognition</string>
+    <!-- Translators: Description of the notification channel used while the home-screen widget identifies a song. -->
+    <string name="widget_recognizer_channel_desc">Shows a notification while identifying a song from the widget</string>
+    <!-- Translators: Notification text shown while the home-screen widget records audio to identify a song. -->
+    <string name="widget_recognizer_notification_text">Recording audio to identify the song…</string>
 
     <!-- Listen Together -->
     <!-- Translators: Label for listen together in the multiple app screens. -->

@@ -219,4 +219,13 @@
     <string name="openrouter_auth_code">Engedélyezési kód</string>
     <string name="tempo_and_pitch">Tempó és Hangszín</string>
     <string name="playback_pitch">Hangmagasság (félhangok)</string>
+    <string name="widget_recognizer_name">Zene felismerő</string>
+    <string name="widget_recognizer_description">A hallható dalok felismerése közvetlenül a kezdőképernyődről</string>
+    <string name="widget_recognizer_tap_to_search">Koppintson a dal felismeréséhez</string>
+    <string name="widget_recognizer_processing">Felismerés…</string>
+    <string name="widget_recognizer_no_match">Nincs találat. Próbálja újra</string>
+    <string name="widget_recognizer_mic_desc">Dal felismerése</string>
+    <string name="widget_recognizer_channel_name">Zene felismerés</string>
+    <string name="widget_recognizer_channel_desc">Értesítés a widget-ből indított zenefelismerés közben</string>
+    <string name="widget_recognizer_notification_text">Hang rögzítése a zenefelismeréshez…</string>
 </resources>

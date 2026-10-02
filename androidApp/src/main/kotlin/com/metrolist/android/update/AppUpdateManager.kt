@@ -44,23 +44,19 @@ data class GitHubRelease(
 ) {
     val version: String get() = tagName.removePrefix("v")
     val apk: GitHubReleaseAsset?
-        get() = apkForAbis(Build.SUPPORTED_ABIS.toList())
-
-    fun apkForAbis(supportedAbis: List<String>): GitHubReleaseAsset? {
-        val candidates =
-            assets.filter { asset ->
-                asset.state == "uploaded" &&
-                    asset.name.endsWith(".apk", ignoreCase = true) &&
-                    BLOCKED_APK_MARKERS.none { marker -> asset.name.contains(marker, ignoreCase = true) }
+        get() {
+            val candidates =
+                assets.filter { asset ->
+                    asset.state == "uploaded" &&
+                        asset.name.endsWith(".apk", ignoreCase = true) &&
+                        BLOCKED_APK_MARKERS.none { marker -> asset.name.contains(marker, ignoreCase = true) }
+                }
+            val preferredNames =
+                PREFERRED_APK_NAMES + listOf("metrolist-android-$version.apk", "metrolist-android-$version-universal.apk")
+            return preferredNames.firstNotNullOfOrNull { preferred ->
+                candidates.singleOrNull { it.name.equals(preferred, ignoreCase = true) }
             }
-        val preferredNames =
-            supportedAbis.map { abi -> "metrolist-android-$version-$abi.apk" } +
-                PREFERRED_APK_NAMES +
-                listOf("metrolist-android-$version.apk", "metrolist-android-$version-universal.apk")
-        return preferredNames.firstNotNullOfOrNull { preferred ->
-            candidates.singleOrNull { it.name.equals(preferred, ignoreCase = true) }
         }
-    }
 }
 
 @Serializable

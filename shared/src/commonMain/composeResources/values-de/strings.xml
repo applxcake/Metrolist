@@ -2024,4 +2024,13 @@
     <string name="openrouter_auth_code">Autorisierungscode</string>
     <string name="tempo_and_pitch">Tempo und Tonhöhe</string>
     <string name="playback_pitch">Tonhöhe (Halbtöne)</string>
+    <string name="widget_recognizer_description">Finde Lieder, die um dich herum spielen, direkt von deinem Homescreen</string>
+    <string name="widget_recognizer_tap_to_search">Tippe hier, um ein Lied zu erkennen</string>
+    <string name="widget_recognizer_processing">Erkennen …</string>
+    <string name="widget_recognizer_no_match">Keine Übereinstimmung gefunden. Nochmal versuchen</string>
+    <string name="widget_recognizer_mic_desc">Einen Song identifizieren</string>
+    <string name="widget_recognizer_channel_name">Musik-Erkennung</string>
+    <string name="widget_recognizer_name">Musik-Erkennung</string>
+    <string name="widget_recognizer_channel_desc">Zeigt eine Benachrichtigung an, während ein Lied vom Widget erkannt wird</string>
+    <string name="widget_recognizer_notification_text">Audio aufnehmen, um Lied zu erkennen …</string>
 </resources>

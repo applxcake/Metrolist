@@ -2099,4 +2099,13 @@
     <string name="openrouter_auth_code">Autorizační kód</string>
     <string name="tempo_and_pitch">Tempo a výška</string>
     <string name="playback_pitch">Výška tónu (půltóny)</string>
+    <string name="widget_recognizer_name">Rozpoznávání hudby</string>
+    <string name="widget_recognizer_description">Identifikuje skladby hrající kolem vás přímo z vaší domovské obrazovky</string>
+    <string name="widget_recognizer_tap_to_search">Klepněte pro identifikaci skladby</string>
+    <string name="widget_recognizer_processing">Identifikuji…</string>
+    <string name="widget_recognizer_no_match">Nenalezena žádná shoda. Zkuste to znovu</string>
+    <string name="widget_recognizer_mic_desc">Identifikovat skladbu</string>
+    <string name="widget_recognizer_channel_name">Rozpoznání hudby</string>
+    <string name="widget_recognizer_channel_desc">Zobrazit oznámení během identifikace skladby z widgetu</string>
+    <string name="widget_recognizer_notification_text">Nahrávání zvuku pro identifikaci skladby…</string>
 </resources>

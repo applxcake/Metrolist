@@ -664,4 +664,13 @@
     <string name="openrouter_auth_code">Código de autorização</string>
     <string name="tempo_and_pitch">Tempo e Nota Tónica</string>
     <string name="playback_pitch">Altura do som (semitons)</string>
+    <string name="widget_recognizer_name">Reconhecedor de Música</string>
+    <string name="widget_recognizer_description">Identica músicas tocando ao teu redor diretamente do teu ecrã inicial</string>
+    <string name="widget_recognizer_tap_to_search">Toca para identificar uma música</string>
+    <string name="widget_recognizer_processing">Identificando…</string>
+    <string name="widget_recognizer_no_match">Sem correspondencias encontradas. Tenta novamente</string>
+    <string name="widget_recognizer_mic_desc">Identificar uma música</string>
+    <string name="widget_recognizer_channel_name">Reconhecimento de Música</string>
+    <string name="widget_recognizer_channel_desc">Mostra uma notificação quando estiver a identificar uma música com o uso do widget</string>
+    <string name="widget_recognizer_notification_text">A gravar aúdio para identificar a música…</string>
 </resources>

@@ -18,6 +18,7 @@ import com.metrolist.shared.recognition.RecognitionStatus
 import com.metrolist.shared.recognition.ShazamSignatureGenerator
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +96,9 @@ object MusicRecognitionService : KoinComponent {
                     )
                 }
                 RecognitionStatus.Success(finalResult).also { _status.value = it }
+            } catch (e: CancellationException) {
+                _status.value = RecognitionStatus.Ready
+                throw e
             } catch (e: Exception) {
                 if (e is NoRecognitionMatchException) {
                     RecognitionStatus.NoMatch(context.getString(R.string.recognition_no_match_try_clearer_section))

@@ -602,6 +602,8 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     @Synchronized
     fun startUnsafe(findStreamInfo: Boolean) {
+        // A failed static load leaves native classes unusable; surface the original failure instead
+        loadingException?.let { throw it }
         PointerScope().use { _ ->
             if (oc != null && !oc!!.isNull) {
                 throw Exception("start() has already been called: Call stop() before calling start() again.")

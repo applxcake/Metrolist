@@ -341,4 +341,13 @@
     <string name="openrouter_auth_code">رمز التفويض</string>
     <string name="tempo_and_pitch">سرعة الإيقاع والحدة</string>
     <string name="playback_pitch">حدة الصوت (أنصاف النغمات)</string>
+    <string name="widget_recognizer_name">التعرف على الموسيقى</string>
+    <string name="widget_recognizer_description">حدد الأغاني التي يتم تشغيلها من حولك مباشرة من شاشتك الرئيسية</string>
+    <string name="widget_recognizer_tap_to_search">انقر لتحديد الأغنية</string>
+    <string name="widget_recognizer_processing">جارٍ تحديد…</string>
+    <string name="widget_recognizer_no_match">لم يتم العثور على تطابق. حاول مرة أخرى</string>
+    <string name="widget_recognizer_mic_desc">تحديد الأغنية</string>
+    <string name="widget_recognizer_channel_name">التعرف على الموسيقى</string>
+    <string name="widget_recognizer_channel_desc">يعرض إشعارًا أثناء تحديد أغنية من الأداة</string>
+    <string name="widget_recognizer_notification_text">تسجيل الصوت لتحديد الأغنية…</string>
 </resources>

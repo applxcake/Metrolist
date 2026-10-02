@@ -94,6 +94,7 @@ import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.DesktopPlaybackController
+import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
@@ -791,6 +792,7 @@ private fun runDesktopApp() {
     )
 
     AuthState.loadSession()
+    ListenTogetherState.initialize()
 
     applicationScope.launch(Dispatchers.Default) {
         DesktopDeviceConnect.manager.restoreIfEnabled(Unit)

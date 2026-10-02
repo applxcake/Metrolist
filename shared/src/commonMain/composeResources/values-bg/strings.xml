@@ -220,4 +220,13 @@
     <string name="openrouter_auth_code">Код за упълномощаване</string>
     <string name="tempo_and_pitch">Темпо и височина</string>
     <string name="playback_pitch">Височина на тона (полутонове)</string>
+    <string name="widget_recognizer_name">Разпознаване на музика</string>
+    <string name="widget_recognizer_description">Разпознай песни свирейки около теб директно от началния екран</string>
+    <string name="widget_recognizer_tap_to_search">Натиснете за да разпознаете песен</string>
+    <string name="widget_recognizer_processing">Разпознаване…</string>
+    <string name="widget_recognizer_no_match">Няма резултат. Опитайте отново</string>
+    <string name="widget_recognizer_mic_desc">Разпознаване на песен</string>
+    <string name="widget_recognizer_channel_name">Разпознаване на песен</string>
+    <string name="widget_recognizer_notification_text">Записване на аудио за да разпознае песен…</string>
+    <string name="widget_recognizer_channel_desc">Показва известие при идентифициране на песен от уиджета</string>
 </resources>

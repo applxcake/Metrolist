@@ -213,4 +213,13 @@
     <string name="openrouter_auth_code">Mã ủy quyền</string>
     <string name="tempo_and_pitch">Nhịp độ và Cao độ</string>
     <string name="playback_pitch">Cao độ (nửa cung)</string>
+    <string name="widget_recognizer_name">Nhận dạng âm nhạc</string>
+    <string name="widget_recognizer_description">Nhận dạng những bài hát đang phát xung quanh bạn trực tiếp từ màn hình chính</string>
+    <string name="widget_recognizer_tap_to_search">Ấn để nhận dạng bài hát</string>
+    <string name="widget_recognizer_processing">Đang nhận dạng…</string>
+    <string name="widget_recognizer_no_match">Không tìm được kết quả phù hợp. Hãy thừ lại</string>
+    <string name="widget_recognizer_mic_desc">Nhận dạng bài hát</string>
+    <string name="widget_recognizer_channel_name">Nhận dạng Âm Nhạc</string>
+    <string name="widget_recognizer_channel_desc">Hiển thị một thông báo trong khi đang nhân dạng bài hát từ widget</string>
+    <string name="widget_recognizer_notification_text">Đang ghi âm để nhận dạng bài hát…</string>
 </resources>

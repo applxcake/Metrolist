@@ -56,12 +56,12 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_gravity="bottom|start"
-        android:background="@drawable/widget_turntable_play_bg">
+        android:background="@drawable/widget_play_pill_bg">
 
         <ImageView
             android:id="@+id/widget_turntable_play_pause"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_gravity="center"
             android:src="@drawable/ic_widget_play"
             android:contentDescription="@string/play_pause" />
@@ -76,8 +76,8 @@
 
         <ImageView
             android:id="@+id/widget_turntable_like_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_gravity="center"
             android:contentDescription="@string/action_like"
             android:src="@drawable/ic_widget_heart_outline_nav" />

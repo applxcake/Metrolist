@@ -213,4 +213,13 @@
     <string name="openrouter_auth_code">인증 코드</string>
     <string name="tempo_and_pitch">템포와 피치</string>
     <string name="playback_pitch">음높이 (반음)</string>
+    <string name="widget_recognizer_name">노래 검색기</string>
+    <string name="widget_recognizer_description">홈 화면에서 주변 노래 검색</string>
+    <string name="widget_recognizer_tap_to_search">탭하여 노래 검색</string>
+    <string name="widget_recognizer_processing">분석 중…</string>
+    <string name="widget_recognizer_no_match">일치하는 곡을 찾을 수 없습니다. 다시 시도해 주십시오</string>
+    <string name="widget_recognizer_mic_desc">노래 검색</string>
+    <string name="widget_recognizer_channel_name">노래 검색</string>
+    <string name="widget_recognizer_notification_text">노래 검색을 위해 오디오 녹음 중…</string>
+    <string name="widget_recognizer_channel_desc">위젯에서 노래 검색 시 알림을 표시합니다</string>
 </resources>

@@ -1227,7 +1227,6 @@ object PlayerState {
             }
         }
 
-        ListenTogetherState.initialize()
         scope.launch {
             player.isPlaying.collect {
                 if (!deviceConnect.isActive) desiredPlayback.value = player.wantsPlayback

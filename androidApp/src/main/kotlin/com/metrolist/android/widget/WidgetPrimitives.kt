@@ -7,10 +7,15 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import com.metrolist.android.MainActivity
+import com.metrolist.android.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal data class WidgetState(
     val title: String,
@@ -22,11 +27,14 @@ internal data class WidgetState(
     val currentPosition: Long,
 )
 
-internal fun getRoundedCornerBitmap(
-    bitmap: Bitmap,
-    cornerRadius: Float,
-): Bitmap {
+// Extra-large M3 shape scaled to the artwork, so every widget size keeps the same proportions
+private const val ARTWORK_CORNER_FRACTION = 0.28f
+
+internal fun artworkCornerRadius(size: Int): Float = size * ARTWORK_CORNER_FRACTION
+
+internal fun getRoundedCornerBitmap(bitmap: Bitmap): Bitmap {
     val size = minOf(bitmap.width, bitmap.height)
+    val cornerRadius = artworkCornerRadius(size)
     val xOffset = (bitmap.width - size) / 2
     val yOffset = (bitmap.height - size) / 2
     val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
@@ -42,6 +50,52 @@ internal fun getRoundedCornerBitmap(
     if (squareBitmap != bitmap) squareBitmap.recycle()
     return output
 }
+
+// M3 Expressive 12-lobe "cookie" shape for circular artwork
+internal fun getCookieBitmap(bitmap: Bitmap): Bitmap {
+    val size = minOf(bitmap.width, bitmap.height)
+    val xOffset = (bitmap.width - size) / 2
+    val yOffset = (bitmap.height - size) / 2
+    val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
+    val output = createBitmap(size, size)
+    val center = size / 2f
+    val path =
+        Path().apply {
+            val steps = 360
+            for (step in 0..steps) {
+                val angle = 2 * PI * step / steps
+                // Lobes dip 8% of the radius, which reads as a scallop rather than a gear
+                val radius = center * (1f - 0.08f * (1f - cos(12 * angle).toFloat()) / 2f)
+                val x = center + radius * cos(angle).toFloat()
+                val y = center + radius * sin(angle).toFloat()
+                if (step == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+    val paint =
+        Paint().apply {
+            isAntiAlias = true
+            isFilterBitmap = true
+            shader = BitmapShader(squareBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+    Canvas(output).drawPath(path, paint)
+    if (squareBitmap != bitmap) squareBitmap.recycle()
+    return output
+}
+
+internal fun playButtonBackground(
+    isPlaying: Boolean,
+    inGroup: Boolean,
+): Int =
+    when {
+        inGroup && isPlaying -> R.drawable.widget_group_middle_selected_bg
+        inGroup -> R.drawable.widget_group_middle_bg
+        isPlaying -> R.drawable.widget_play_pill_selected_bg
+        else -> R.drawable.widget_play_pill_bg
+    }
+
+internal fun likeButtonBackground(isLiked: Boolean): Int =
+    if (isLiked) R.drawable.widget_like_button_selected_bg else R.drawable.widget_like_button_bg
 
 internal fun progressLevel(
     duration: Long,

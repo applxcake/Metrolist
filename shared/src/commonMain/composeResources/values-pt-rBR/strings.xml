@@ -1739,4 +1739,13 @@
     <string name="monthly_audience_short">ouvintes mensais</string>
     <string name="tempo_and_pitch">Velocidade e Tonalidade</string>
     <string name="playback_pitch">Altura do som (semitons)</string>
+    <string name="widget_recognizer_name">Reconhecedor de música</string>
+    <string name="widget_recognizer_description">Identifique músicas tocando ao seu redor diretamente da sua tela inicial</string>
+    <string name="widget_recognizer_tap_to_search">Toque para identificar uma música</string>
+    <string name="widget_recognizer_processing">Identificando…</string>
+    <string name="widget_recognizer_no_match">Nenhuma correspondência encontrada. Tente novamente</string>
+    <string name="widget_recognizer_mic_desc">Identificar uma música</string>
+    <string name="widget_recognizer_channel_name">Reconhecimento de música</string>
+    <string name="widget_recognizer_channel_desc">Mostra uma notificação enquanto identifica uma música do widget</string>
+    <string name="widget_recognizer_notification_text">Gravando áudio para identificar a música…</string>
 </resources>

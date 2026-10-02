@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:clipToOutline="true"
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingStart="4dp"
@@ -110,8 +111,8 @@
 
             <ImageView
                 android:id="@+id/widget_playlist_compact_quick_pick_play"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/play"
                 android:src="@drawable/ic_widget_play_low" />

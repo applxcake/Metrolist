@@ -506,4 +506,13 @@
     <string name="voice_search_setting_desc">使用麦克风按钮进行语音搜索。长按搜索导航项可识别附近正在播放的音乐。</string>
     <string name="tempo_and_pitch">节奏和音调</string>
     <string name="playback_pitch">音高（半音）</string>
+    <string name="widget_recognizer_name">音乐识别器</string>
+    <string name="widget_recognizer_description">直接从主屏幕识别周围播放的歌曲</string>
+    <string name="widget_recognizer_tap_to_search">点击识别歌曲</string>
+    <string name="widget_recognizer_processing">正在识别…</string>
+    <string name="widget_recognizer_no_match">未找到匹配，请重试</string>
+    <string name="widget_recognizer_mic_desc">识别歌曲</string>
+    <string name="widget_recognizer_channel_name">音乐识别</string>
+    <string name="widget_recognizer_channel_desc">在微件中识别歌曲时显示通知</string>
+    <string name="widget_recognizer_notification_text">正在录音以识别歌曲…</string>
 </resources>

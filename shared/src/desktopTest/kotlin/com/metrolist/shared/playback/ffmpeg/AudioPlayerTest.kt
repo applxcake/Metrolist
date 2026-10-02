@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.nio.ByteBuffer
@@ -13,9 +14,33 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AudioPlayerTest {
+    @Test
+    fun nativeLoaderFailureIsReportedWithoutStartingPlayback() {
+        val failure = FFmpegFrameGrabber.Companion.Exception("Native library unavailable", UnsatisfiedLinkError())
+        val loadingException =
+            FFmpegFrameGrabber::class.java.getDeclaredField("loadingException").apply { isAccessible = true }
+        val previous = loadingException.get(null)
+        val player = AudioPlayer()
+        try {
+            loadingException.set(null, failure)
+            repeat(2) {
+                assertFalse(player.prepareFile("unused.wav", startPaused = true))
+                assertSame(failure, player.prepareFailure)
+                assertFalse(player.prepareStream(ByteArrayInputStream(byteArrayOf()), maximumSize = 0, startPaused = true))
+                assertSame(failure, player.prepareFailure)
+                assertFalse(player.isPrepared)
+                assertFalse(player.workersActive)
+            }
+        } finally {
+            player.close()
+            loadingException.set(null, previous)
+        }
+    }
+
     @Test
     fun seekNearEndDoesNotCompleteTheOldPlaybackGeneration() {
         assumeAudioOutputAvailable()

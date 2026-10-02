@@ -1427,4 +1427,13 @@
     <string name="delete_playlist">Supprimer la liste de lecture</string>
     <string name="tempo_and_pitch">Tempo et hauteur tonale</string>
     <string name="playback_pitch">Hauteur tonale (demi-tons)</string>
+    <string name="widget_recognizer_name">Reconnaissance Musicale</string>
+    <string name="widget_recognizer_description">Identifiez les titres diffusés autour de vous directement depuis votre écran d’accueil</string>
+    <string name="widget_recognizer_tap_to_search">Appuyez pour identifier un titre</string>
+    <string name="widget_recognizer_processing">Identification…</string>
+    <string name="widget_recognizer_no_match">Aucun résultat trouvé. Veuillez réessayer</string>
+    <string name="widget_recognizer_mic_desc">Identifier un titre</string>
+    <string name="widget_recognizer_channel_name">Reconnaissance Musicale</string>
+    <string name="widget_recognizer_channel_desc">Affiche une notification lors de l’identification d’un titre à partir du widget</string>
+    <string name="widget_recognizer_notification_text">Enregistrement audio pour identifier le titre…</string>
 </resources>

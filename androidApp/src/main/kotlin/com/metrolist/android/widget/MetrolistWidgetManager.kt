@@ -164,8 +164,10 @@ class MetrolistWidgetManager(
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
         views.setTextViewText(R.id.widget_song_title, title)
         views.setTextViewText(R.id.widget_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_album_art, albumArt?.let { getRoundedCornerBitmap(it, 48f) } ?: getRoundedDefaultIcon(48f))
+        views.setImageViewBitmap(R.id.widget_album_art, albumArt?.let { getRoundedCornerBitmap(it) } ?: getRoundedDefaultIcon())
         views.setImageViewResource(R.id.widget_play_pause, if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+        views.setInt(R.id.widget_play_pause_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
+        views.setInt(R.id.widget_like_container, "setBackgroundResource", likeButtonBackground(isLiked))
         views.setImageViewResource(
             R.id.widget_like_button,
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
@@ -186,6 +188,7 @@ class MetrolistWidgetManager(
             R.id.widget_controls_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_controls_play_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(
             R.id.widget_controls_prev_container,
@@ -213,12 +216,13 @@ class MetrolistWidgetManager(
         views.setTextViewText(R.id.widget_square_artist_name, artist)
         views.setImageViewBitmap(
             R.id.widget_square_album_art,
-            albumArt?.let { getRoundedCornerBitmap(it, 48f) } ?: getRoundedDefaultIcon(48f),
+            albumArt?.let { getRoundedCornerBitmap(it) } ?: getRoundedDefaultIcon(),
         )
         views.setImageViewResource(
             R.id.widget_square_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_square_play_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_square_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(
@@ -247,12 +251,13 @@ class MetrolistWidgetManager(
         views.setTextViewText(R.id.widget_wide_artist_name, artist)
         views.setImageViewBitmap(
             R.id.widget_wide_album_art,
-            albumArt?.let { getRoundedCornerBitmap(it, 48f) } ?: getRoundedDefaultIcon(48f),
+            albumArt?.let { getRoundedCornerBitmap(it) } ?: getRoundedDefaultIcon(),
         )
         views.setImageViewResource(
             R.id.widget_wide_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_wide_play_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(
@@ -281,6 +286,8 @@ class MetrolistWidgetManager(
             R.id.widget_turntable_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_turntable_play_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = false))
+        views.setInt(R.id.widget_turntable_like_button, "setBackgroundResource", likeButtonBackground(isLiked))
         views.setImageViewResource(
             R.id.widget_turntable_like_icon,
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
@@ -310,7 +317,7 @@ class MetrolistWidgetManager(
         val albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
         cachedArtworkUri = artworkUri
         cachedAlbumArt = albumArt
-        cachedCircularAlbumArt = albumArt?.let { getCircularBitmap(it) }
+        cachedCircularAlbumArt = albumArt?.let { getCookieBitmap(it) }
         return albumArt
     }
 
@@ -332,32 +339,13 @@ class MetrolistWidgetManager(
             }.getOrNull()
         }
 
-    private fun getCircularBitmap(bitmap: Bitmap): Bitmap {
-        val size = minOf(bitmap.width, bitmap.height)
-        val xOffset = (bitmap.width - size) / 2
-        val yOffset = (bitmap.height - size) / 2
-        val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
-        val output = createBitmap(size, size)
-        val canvas = Canvas(output)
-        val paint =
-            Paint().apply {
-                isAntiAlias = true
-                isFilterBitmap = true
-                shader = BitmapShader(squareBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            }
-        val radius = size / 2f
-        canvas.drawCircle(radius, radius, radius, paint)
-        if (squareBitmap != bitmap) squareBitmap.recycle()
-        return output
-    }
-
-    private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
+    private fun getRoundedDefaultIcon(): Bitmap {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val bitmap = createBitmap(300, 300)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)
-        return getRoundedCornerBitmap(bitmap, cornerRadius)
+        return getRoundedCornerBitmap(bitmap)
     }
 
     private fun getCircularDefaultIcon(): Bitmap {
@@ -366,7 +354,7 @@ class MetrolistWidgetManager(
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)
-        return getCircularBitmap(bitmap)
+        return getCookieBitmap(bitmap)
     }
 
     private fun getOpenAppIntent(): PendingIntent = openAppPendingIntent(context, 0)

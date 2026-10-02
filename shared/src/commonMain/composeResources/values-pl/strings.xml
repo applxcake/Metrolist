@@ -2103,4 +2103,13 @@
     <string name="openrouter_auth_code">Kod autoryzacyjny</string>
     <string name="tempo_and_pitch">Tempo i wysokość</string>
     <string name="playback_pitch">Wysokość dźwięku (półtony)</string>
+    <string name="widget_recognizer_name">Rozpoznawanie Muzyki</string>
+    <string name="widget_recognizer_description">Identyfikuj utwory odtwarzane dookoła ciebie bezpośrednio z ekranu głównego</string>
+    <string name="widget_recognizer_tap_to_search">Dotknij, aby zidentyfikować piosenkę</string>
+    <string name="widget_recognizer_processing">Identyfikowanie…</string>
+    <string name="widget_recognizer_no_match">Brak pasujących wyników. Spróbuj ponownie</string>
+    <string name="widget_recognizer_mic_desc">Zidentyfikuj piosenkę</string>
+    <string name="widget_recognizer_channel_name">Rozpoznawanie muzyki</string>
+    <string name="widget_recognizer_channel_desc">Wyświetla powiadomienie podczas identyfikowania utworu z widżetu</string>
+    <string name="widget_recognizer_notification_text">Nagrywanie dźwięku w celu identyfikacji utworu…</string>
 </resources>

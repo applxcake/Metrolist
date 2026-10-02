@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layoutDirection="ltr"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:clipToOutline="true"
     android:gravity="center"
     android:orientation="horizontal"
     android:padding="6dp"
@@ -13,7 +15,7 @@
         android:id="@+id/widget_controls_prev_container"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/widget_transport_button_bg">
+        android:background="@drawable/widget_group_start_bg">
 
         <ImageView
             android:layout_width="24dp"
@@ -25,11 +27,11 @@
 
     <FrameLayout
         android:id="@+id/widget_controls_play_container"
-        android:layout_width="56dp"
+        android:layout_width="64dp"
         android:layout_height="48dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="4dp"
-        android:background="@drawable/widget_play_pill_bg">
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="2dp"
+        android:background="@drawable/widget_group_middle_bg">
 
         <ImageView
             android:id="@+id/widget_controls_play_pause"
@@ -44,7 +46,7 @@
         android:id="@+id/widget_controls_next_container"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/widget_transport_button_bg">
+        android:background="@drawable/widget_group_end_bg">
 
         <ImageView
             android:layout_width="24dp"

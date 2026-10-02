@@ -1444,4 +1444,13 @@
     <string name="shortcut_toggle_video">Mode video / penampil</string>
     <string name="tempo_and_pitch">Tempo dan Nada</string>
     <string name="playback_pitch">Nada (semiton)</string>
+    <string name="widget_recognizer_name">Pengenal Musik</string>
+    <string name="widget_recognizer_description">Identifikasi lagu yang diputar di sekitar Anda langsung dari layar beranda</string>
+    <string name="widget_recognizer_tap_to_search">Ketuk untuk mengidentifikasi lagu</string>
+    <string name="widget_recognizer_processing">Mengidentifikasi…</string>
+    <string name="widget_recognizer_no_match">Tidak ada kecocokan. Coba lagi</string>
+    <string name="widget_recognizer_mic_desc">Identifikasi lagu</string>
+    <string name="widget_recognizer_channel_name">Pengenalan Musik</string>
+    <string name="widget_recognizer_channel_desc">Menampilkan notifikasi saat mengidentifikasi lagu dari widget</string>
+    <string name="widget_recognizer_notification_text">Merekam audio untuk mengidentifikasi lagu…</string>
 </resources>

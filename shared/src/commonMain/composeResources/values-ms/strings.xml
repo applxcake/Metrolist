@@ -995,4 +995,8 @@
     <string name="openrouter_auth_code">Kod kebenaran</string>
     <string name="tempo_and_pitch">Tempo dan Nada</string>
     <string name="playback_pitch">Nada (semiton)</string>
+    <string name="widget_recognizer_mic_desc">Kenalpasti lagu</string>
+    <string name="widget_recognizer_channel_name">Pengecaman Muzik</string>
+    <string name="widget_recognizer_channel_desc">Memunculkan notifikasi sambil mengenalpasti lagu dari widget</string>
+    <string name="widget_recognizer_notification_text">Merekod suara untuk mengenalpasti lagu…</string>
 </resources>

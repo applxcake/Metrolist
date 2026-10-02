@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
@@ -59,7 +58,8 @@ class PlaylistWidgetManager(
 
     @Volatile private var cachedRoundedSource: Bitmap? = null
     private val fallbackArtworkCache = ConcurrentHashMap<FallbackArtworkKey, Bitmap>()
-    private val roundedAppIconCache = ConcurrentHashMap<Int, Bitmap>()
+
+    @Volatile private var roundedAppIcon: Bitmap? = null
 
     @Volatile
     private var lastWidgetState =
@@ -181,11 +181,13 @@ class PlaylistWidgetManager(
         val views = RemoteViews(context.packageName, R.layout.widget_playlist)
         views.setTextViewText(R.id.widget_playlist_song_title, title)
         views.setTextViewText(R.id.widget_playlist_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_playlist_album_art, albumArt?.let { getRoundedAlbumArt(it) } ?: getRoundedAppIcon(36f))
+        views.setImageViewBitmap(R.id.widget_playlist_album_art, albumArt?.let { getRoundedAlbumArt(it) } ?: getRoundedAppIcon())
         views.setImageViewResource(
             R.id.widget_playlist_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_playlist_play_pause_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
+        views.setInt(R.id.widget_playlist_like_container, "setBackgroundResource", likeButtonBackground(isLiked))
         views.setImageViewResource(
             R.id.widget_playlist_like_button,
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
@@ -216,12 +218,13 @@ class PlaylistWidgetManager(
         views.setTextViewText(R.id.widget_playlist_compact_artist_name, artist)
         views.setImageViewBitmap(
             R.id.widget_playlist_compact_album_art,
-            albumArt?.let { getRoundedAlbumArt(it) } ?: getRoundedAppIcon(28f),
+            albumArt?.let { getRoundedAlbumArt(it) } ?: getRoundedAppIcon(),
         )
         views.setImageViewResource(
             R.id.widget_playlist_compact_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
+        views.setInt(R.id.widget_playlist_compact_play_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = false))
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_playlist_compact_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(
@@ -238,8 +241,8 @@ class PlaylistWidgetManager(
                 R.id.widget_playlist_compact_quick_pick_art,
                 quickPick.thumbnailUrl
                     ?.let { loadBitmap(it, 180) }
-                    ?.let { getRoundedCornerBitmap(it, 24f) }
-                    ?: getFallbackArtwork(quickPick, 24f),
+                    ?.let { getRoundedCornerBitmap(it) }
+                    ?: getFallbackArtwork(quickPick),
             )
             views.setOnClickPendingIntent(R.id.widget_playlist_compact_quick_pick, getOpenTargetIntent(quickPick))
             views.setOnClickPendingIntent(
@@ -281,8 +284,8 @@ class PlaylistWidgetManager(
                 slot.artworkId,
                 item.thumbnailUrl
                     ?.let { loadBitmap(it, 180) }
-                    ?.let { getRoundedCornerBitmap(it, 30f) }
-                    ?: getFallbackArtwork(item, 30f),
+                    ?.let { getRoundedCornerBitmap(it) }
+                    ?: getFallbackArtwork(item),
             )
             views.setOnClickPendingIntent(slot.containerId, getOpenTargetIntent(item))
             views.setOnClickPendingIntent(slot.playContainerId, getPlayTargetIntent(item))
@@ -454,7 +457,7 @@ class PlaylistWidgetManager(
     private fun getRoundedAlbumArt(albumArt: Bitmap): Bitmap {
         val cached = cachedRoundedAlbumArt
         if (cached != null && cachedRoundedSource === albumArt) return cached
-        return getRoundedCornerBitmap(albumArt, 36f).also {
+        return getRoundedCornerBitmap(albumArt).also {
             cachedRoundedSource = albumArt
             cachedRoundedAlbumArt = it
         }
@@ -482,11 +485,16 @@ class PlaylistWidgetManager(
             }
         }
 
-    private fun getFallbackArtwork(
-        item: QuickPick,
-        cornerRadius: Float,
-    ): Bitmap {
-        val cacheKey = FallbackArtworkKey(item.targetType, item.fallbackIconRes, cornerRadius.toInt())
+    private fun getFallbackArtwork(item: QuickPick): Bitmap {
+        val (containerColor, contentColor) =
+            when (item.targetType) {
+                PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> R.color.widget_tertiary_container to R.color.widget_on_tertiary_container
+                PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> R.color.widget_secondary_container to R.color.widget_on_secondary_container
+                PlaylistWidgetReceiver.TARGET_TYPE_TOP -> R.color.widget_primary_container to R.color.widget_on_primary_container
+                else -> R.color.widget_surface_highest to R.color.widget_on_surface_variant
+            }.let { (container, content) -> context.getColor(container) to context.getColor(content) }
+        // Colors are part of the key so a light/dark or wallpaper change redraws the tiles
+        val cacheKey = FallbackArtworkKey(item.fallbackIconRes, containerColor, contentColor)
         fallbackArtworkCache[cacheKey]?.let { return it }
 
         val size = 300
@@ -495,17 +503,12 @@ class PlaylistWidgetManager(
         val background =
             Paint().apply {
                 isAntiAlias = true
-                color =
-                    when (item.targetType) {
-                        PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> Color.rgb(198, 40, 86)
-                        PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> Color.rgb(38, 128, 118)
-                        PlaylistWidgetReceiver.TARGET_TYPE_TOP -> Color.rgb(122, 86, 178)
-                        else -> Color.rgb(66, 72, 86)
-                    }
+                color = containerColor
             }
+        val cornerRadius = artworkCornerRadius(size)
         canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), cornerRadius, cornerRadius, background)
         context.getDrawable(item.fallbackIconRes)?.mutate()?.let { icon ->
-            icon.setTint(Color.WHITE)
+            icon.setTint(contentColor)
             val iconSize = 128
             val iconOffset = (size - iconSize) / 2
             icon.setBounds(iconOffset, iconOffset, iconOffset + iconSize, iconOffset + iconSize)
@@ -515,15 +518,14 @@ class PlaylistWidgetManager(
         return bitmap
     }
 
-    private fun getRoundedAppIcon(cornerRadius: Float): Bitmap {
-        val cacheKey = cornerRadius.toInt()
-        roundedAppIconCache[cacheKey]?.let { return it }
+    private fun getRoundedAppIcon(): Bitmap {
+        roundedAppIcon?.let { return it }
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val bitmap = createBitmap(300, 300)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)
-        return getRoundedCornerBitmap(bitmap, cornerRadius).also { roundedAppIconCache[cacheKey] = it }
+        return getRoundedCornerBitmap(bitmap).also { roundedAppIcon = it }
     }
 
     private fun getOpenAppIntent(): PendingIntent = openAppPendingIntent(context, 500)
@@ -605,9 +607,9 @@ class PlaylistWidgetManager(
     )
 
     private data class FallbackArtworkKey(
-        val targetType: String,
         val fallbackIconRes: Int,
-        val cornerRadius: Int,
+        val containerColor: Int,
+        val contentColor: Int,
     )
 
     private val cardSlots =

@@ -4,9 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:clipToOutline="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="14dp"
+    android:padding="16dp"
     android:theme="@style/Theme.Widget.Metrolist">
 
     <ImageView
@@ -47,6 +48,7 @@
             android:textSize="13sp" />
 
         <LinearLayout
+    android:layoutDirection="ltr"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="10dp"
@@ -55,13 +57,13 @@
 
             <FrameLayout
                 android:id="@+id/widget_prev_container"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/widget_transport_button_bg">
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_group_start_bg">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/previous"
                     android:src="@drawable/ic_widget_skip_previous" />
@@ -69,11 +71,11 @@
 
             <FrameLayout
                 android:id="@+id/widget_play_pause_container"
-                android:layout_width="56dp"
+                android:layout_width="64dp"
                 android:layout_height="48dp"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/widget_play_pill_bg">
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/widget_group_middle_bg">
 
                 <ImageView
                     android:id="@+id/widget_play_pause"
@@ -86,19 +88,20 @@
 
             <FrameLayout
                 android:id="@+id/widget_next_container"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/widget_transport_button_bg">
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_group_end_bg">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/next"
                     android:src="@drawable/ic_widget_skip_next" />
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/widget_like_container"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginStart="8dp"
@@ -118,7 +121,7 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="5dp"
+            android:layout_height="4dp"
             android:layout_marginTop="10dp">
 
             <ImageView

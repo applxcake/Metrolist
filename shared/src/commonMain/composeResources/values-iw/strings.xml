@@ -226,4 +226,13 @@
     <string name="openrouter_auth_code">קוד הרשאה</string>
     <string name="tempo_and_pitch">קצב וגובה צליל</string>
     <string name="playback_pitch">גובה צליל (חצאי טונים)</string>
+    <string name="widget_recognizer_name">מזהה מוזיקה</string>
+    <string name="widget_recognizer_description">זהה שירים שמתנגנים סביבך ישירות ממסך הבית שלך</string>
+    <string name="widget_recognizer_tap_to_search">הקש כדי לזהות שיר</string>
+    <string name="widget_recognizer_processing">מזהה…</string>
+    <string name="widget_recognizer_no_match">לא נמצאה התאמה. נסה שוב</string>
+    <string name="widget_recognizer_mic_desc">זיהוי שיר</string>
+    <string name="widget_recognizer_channel_name">זיהוי מוזיקה</string>
+    <string name="widget_recognizer_channel_desc">מציג התראה בעת זיהוי שיר מהווידג’ט</string>
+    <string name="widget_recognizer_notification_text">הקלטת אודיו לזיהוי השיר…</string>
 </resources>

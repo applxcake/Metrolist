@@ -2079,4 +2079,13 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="tempo_and_pitch">Tempo și tonalitate</string>
     <string name="playback_pitch">Înălțimea sunetului (semitonuri)</string>
+    <string name="widget_recognizer_name">Recunoscător de muzică</string>
+    <string name="widget_recognizer_description">Identifică melodiile care se redau în jurul tău direct de pe ecranul de pornire</string>
+    <string name="widget_recognizer_tap_to_search">Atinge pentru a identifica o melodie</string>
+    <string name="widget_recognizer_processing">Se identifică…</string>
+    <string name="widget_recognizer_no_match">Nicio potrivire găsită. Încearcă din nou</string>
+    <string name="widget_recognizer_mic_desc">Identifică o melodie</string>
+    <string name="widget_recognizer_channel_name">Recunoaștere muzicală</string>
+    <string name="widget_recognizer_channel_desc">Arată o notificare în timpul identificării unei melodii de pe widget</string>
+    <string name="widget_recognizer_notification_text">Se înregistrează audio pentru identificarea melodiei…</string>
 </resources>
