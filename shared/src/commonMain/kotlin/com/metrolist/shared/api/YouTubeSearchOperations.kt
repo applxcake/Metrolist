@@ -28,7 +28,6 @@ import com.metrolist.shared.settings.BlockedContent
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -483,7 +482,7 @@ internal class YouTubeSearchOperations(
         continuation: String?,
         recordSearchHistory: Boolean,
     ): SearchResultPage =
-        withContext(Dispatchers.Default) {
+        withContext(responseDecodeDispatcher) {
             searchFilteredOnCaller(query, filter, continuation, recordSearchHistory)
         }
 

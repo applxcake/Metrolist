@@ -9,6 +9,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.responseDecodeDispatcher
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
@@ -75,6 +76,7 @@ class IosPlaybackControllerTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+        responseDecodeDispatcher = Dispatchers.Default
         Settings.replaceSharedForTest(null)
     }
 
@@ -957,6 +959,7 @@ class IosPlaybackControllerTest {
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
             Settings.shared.autoLoadMore = false
             var lookupStarted = CompletableDeferred<Unit>()
             var lookupReply = CompletableDeferred<Unit>()
@@ -1042,6 +1045,7 @@ class IosPlaybackControllerTest {
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
             Settings.shared.setSongBlocked("blocked", true)
             val responses = ArrayDeque<String>()
             var requests = 0
@@ -1133,6 +1137,7 @@ class IosPlaybackControllerTest {
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
             Settings.shared.persistentQueue = true
             val continuationStarted = CompletableDeferred<Unit>()
             val continuationReply = CompletableDeferred<Unit>()

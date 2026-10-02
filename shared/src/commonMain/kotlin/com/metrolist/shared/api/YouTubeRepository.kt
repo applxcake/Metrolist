@@ -74,6 +74,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -104,9 +105,12 @@ internal val repositoryJson =
     }
 
 // Callers are often on Main (viewModelScope); decoding large InnerTube responses there drops frames.
+// Tests swap in their scheduler's dispatcher so response handling stays deterministic.
+internal var responseDecodeDispatcher: CoroutineDispatcher = Dispatchers.Default
+
 internal suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T {
     val text = bodyAsTextLimited(maxBytes)
-    return withContext(Dispatchers.Default) { repositoryJson.decodeFromString(text) }
+    return withContext(responseDecodeDispatcher) { repositoryJson.decodeFromString(text) }
 }
 
 data class YouTubeHistoryEntry(

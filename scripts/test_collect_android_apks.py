@@ -3,24 +3,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from collect_android_apks import ABIS, collect
+from collect_android_apks import collect
 
 
 class CollectAndroidApksTest(unittest.TestCase):
-    def test_collects_declared_splits_and_ignores_stale_apks(self):
+    def test_collects_universal_apk_and_rejects_splits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            metadata = self.metadata(root, "release", ["universal", *sorted(ABIS)])
+            self.metadata(root, "release", ["universal"])
             (root / "stale.apk").write_bytes(b"stale")
             collect(root, root / "dist", "14.0.0-b2", "release")
-            expected = {"Metrolist-KMP.apk"} | {f"metrolist-android-14.0.0-b2-{abi}.apk" for abi in ABIS}
-            self.assertEqual(expected, {path.name for path in (root / "dist").iterdir()})
+            self.assertEqual({"Metrolist-KMP.apk"}, {path.name for path in (root / "dist").iterdir()})
             self.assertEqual(b"universal", (root / "dist/Metrolist-KMP.apk").read_bytes())
-            metadata["elements"].pop()
-            (root / "output-metadata.json").write_text(json.dumps(metadata))
+            self.metadata(root, "release", ["universal", "arm64-v8a"])
             with self.assertRaises(ValueError):
-                collect(root, root / "incomplete", "14.0.0-b2", "release")
-            self.assertFalse((root / "incomplete").exists())
+                collect(root, root / "split", "14.0.0-b2", "release")
+            self.metadata(root, "release", ["arm64-v8a"])
+            with self.assertRaises(ValueError):
+                collect(root, root / "split", "14.0.0-b2", "release")
+            self.assertFalse((root / "split").exists())
 
     def test_debug_and_invalid_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
