@@ -13,7 +13,6 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.utils.isLowEndDevice
@@ -41,7 +40,6 @@ fun createAppImageLoader(context: Context): ImageLoader {
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .dns(PublicArtworkDns)
-            .apply { AndroidNetworkInspector.configure(this) }
             .addNetworkInterceptor(ResponseSizeLimitInterceptor)
             .build()
 

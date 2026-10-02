@@ -287,7 +287,6 @@ dependencies {
     implementation(libs.datastore)
 
     // UI Utilities
-    implementation(libs.palette)
     implementation(libs.materialKolor)
     implementation(libs.shimmer)
     implementation(libs.compose.reorderable)
@@ -312,8 +311,6 @@ dependencies {
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
-    debugImplementation(libs.chucker)
-    releaseImplementation(libs.chucker.no.op)
 
     coreLibraryDesugaring(libs.desugaring)
 }

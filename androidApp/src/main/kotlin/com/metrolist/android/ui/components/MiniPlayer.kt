@@ -92,10 +92,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
@@ -402,28 +402,14 @@ internal fun MiniPlayerCard(
                             .Builder(context)
                             .data(artworkUrl)
                             .size(100, 100)
+                            .allowHardware(false)
                             .build()
                     val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                     val bitmap = (result as? SuccessResult)?.image?.toBitmap()
                     if (bitmap != null) {
-                        val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-                        if (swBitmap != null) {
-                            val palette =
-                                withContext(Dispatchers.Default) {
-                                    Palette
-                                        .from(swBitmap)
-                                        .maximumColorCount(8)
-                                        .resizeBitmapArea(100 * 100)
-                                        .generate()
-                                }
-                            val extracted =
-                                PlayerColorExtractor.extractGradientColors(
-                                    palette = palette,
-                                    fallbackColor = 0xFF000000.toInt(),
-                                )
-                            gradientColorsCache[currentSong.id] = extracted
-                            withContext(Dispatchers.Main) { gradientColors = extracted }
-                        }
+                        val extracted = PlayerColorExtractor.extractColors(bitmap, Color.Black).gradient
+                        gradientColorsCache[currentSong.id] = extracted
+                        withContext(Dispatchers.Main) { gradientColors = extracted }
                     }
                 }
             }

@@ -1,6 +1,5 @@
 package com.metrolist.android.spotifyimport
 
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import io.ktor.client.engine.okhttp.OkHttp
@@ -24,7 +23,6 @@ private fun createAndroidSpotifyImportManager(): SpotifyImportManager =
                                 retryOnConnectionFailure(true)
                                 connectTimeout(30, TimeUnit.SECONDS)
                                 readTimeout(60, TimeUnit.SECONDS)
-                                AndroidNetworkInspector.configure(this)
                             }
                         },
                     logLevel = LogLevel.SUMMARY,

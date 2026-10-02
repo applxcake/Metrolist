@@ -19,7 +19,6 @@ import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContex
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
@@ -415,9 +414,7 @@ internal class BotGuardPoTokenMinter private constructor(
                 .Builder()
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .apply {
-                    AndroidNetworkInspector.configure(this)
-                }.build()
+                .build()
 
         suspend fun create(
             context: Context,

@@ -12,12 +12,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.SystemClock
-import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import com.chuckerteam.chucker.api.ChuckerCollector
-import com.chuckerteam.chucker.api.ChuckerInterceptor
-import com.chuckerteam.chucker.api.RetentionManager
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
@@ -43,7 +39,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -57,7 +52,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import okhttp3.Interceptor
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -76,10 +70,6 @@ class App :
 
     companion object {
         private const val TAG = "App"
-        private const val CHUCKER_DATABASE_NAME = "chucker.db"
-        private const val CHUCKER_STORAGE_PREFERENCES = "metrolist_chucker_storage"
-        private const val CHUCKER_STORAGE_VERSION_KEY = "version"
-        private const val CHUCKER_STORAGE_VERSION = 3
         lateinit var instance: App
             private set
 
@@ -116,19 +106,6 @@ class App :
         // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
         CrashHandler.install(this)
         if (onboardingManager.isComplete) SentryManager.initialize(this)
-        migrateChuckerStorage()
-        val chuckerInterceptor =
-            ChuckerInterceptor
-                .Builder(this)
-                .collector(
-                    ChuckerCollector(
-                        context = this,
-                        retentionPeriod = RetentionManager.Period.ONE_HOUR,
-                    ),
-                ).maxContentLength(16L * 1024L)
-                .redactHeaders("Authorization", "Cookie", "Set-Cookie", "Client-Token", "X-CSRF-Token")
-                .build()
-        AndroidNetworkInspector.install(NetworkInspectorBypassInterceptor(chuckerInterceptor))
         AuthManager().restorePersistedSession()
 
         if (BuildConfig.DEBUG) {
@@ -272,39 +249,5 @@ class App :
         if (get<SongDownloadManager>().hasRunnableDownloads()) DownloadService.start(this)
     }
 
-    private fun migrateChuckerStorage() {
-        val preferences = getSharedPreferences(CHUCKER_STORAGE_PREFERENCES, MODE_PRIVATE)
-        if (preferences.getInt(CHUCKER_STORAGE_VERSION_KEY, 0) >= CHUCKER_STORAGE_VERSION) return
-
-        val databaseExists = getDatabasePath(CHUCKER_DATABASE_NAME).exists()
-        if (!databaseExists || deleteDatabase(CHUCKER_DATABASE_NAME)) {
-            preferences.edit { putInt(CHUCKER_STORAGE_VERSION_KEY, CHUCKER_STORAGE_VERSION) }
-        }
-    }
-
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)
-}
-
-private class NetworkInspectorBypassInterceptor(
-    private val delegate: Interceptor,
-) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
-        val url = chain.request().url
-        if (shouldBypassNetworkInspector(url.host, url.encodedPath)) {
-            return chain.proceed(chain.request())
-        }
-        return delegate.intercept(chain)
-    }
-}
-
-internal fun shouldBypassNetworkInspector(
-    host: String,
-    encodedPath: String,
-): Boolean {
-    val isYouTube = host == "youtube.com" || host.endsWith(".youtube.com") || host == "s.youtube.com"
-    val isGoogleVideo = host == "googlevideo.com" || host.endsWith(".googlevideo.com")
-    val containsSpotifyToken =
-        host == "clienttoken.spotify.com" ||
-            (host == "open.spotify.com" && encodedPath == "/api/token")
-    return isYouTube || isGoogleVideo || containsSpotifyToken
 }

@@ -44,7 +44,6 @@ actual fun createHttpClient(): HttpClient =
         }
         engine {
             config {
-                AndroidNetworkInspector.configure(this)
                 connectionPool(
                     ConnectionPool(
                         10,

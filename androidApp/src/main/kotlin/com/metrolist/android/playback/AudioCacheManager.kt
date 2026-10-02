@@ -22,7 +22,6 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
-import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
@@ -98,7 +97,6 @@ class AudioCacheManager(
     private val client =
         OkHttpClient
             .Builder()
-            .apply { AndroidNetworkInspector.configure(this) }
             .build()
     private val activeDownloads = mutableSetOf<String>()
 

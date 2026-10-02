@@ -5,172 +5,94 @@
 
 package com.metrolist.android.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.palette.graphics.Palette
+import com.materialkolor.quantize.QuantizerCelebi
+import com.metrolist.shared.ui.theme.toHsv
+import com.metrolist.shared.viewmodels.PlayerArtworkColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
-/**
- * Player color extraction system for generating gradients from album artwork
- *
- * This system analyzes album artwork and extracts vibrant, dominant colors
- * to create visually appealing gradients for the music player interface.
- */
 object PlayerColorExtractor {
-    /**
-     * Extracts colors from a palette and creates a gradient
-     *
-     * @param palette The color palette extracted from album artwork
-     * @param fallbackColor Fallback color to use if extraction fails
-     * @return List of colors for gradient (primary, darker variant, black)
-     */
-    suspend fun extractGradientColors(
-        palette: Palette,
-        fallbackColor: Int,
-    ): List<Color> =
+    suspend fun extractColors(
+        bitmap: Bitmap,
+        fallbackColor: Color,
+    ): PlayerArtworkColors =
         withContext(Dispatchers.Default) {
-            // Extract all available colors with priority for dominant colors
-            val colorCandidates =
-                listOfNotNull(
-                    palette.dominantSwatch, // High priority for dominant color
-                    palette.vibrantSwatch,
-                    palette.darkVibrantSwatch,
-                    palette.lightVibrantSwatch,
-                    palette.mutedSwatch,
-                    palette.darkMutedSwatch,
-                    palette.lightMutedSwatch,
-                )
-
-            // Select best color based on weight (dominance + vibrancy)
-            val bestSwatch = colorCandidates.maxByOrNull { calculateColorWeight(it) }
-            val fallbackDominant =
-                palette.dominantSwatch?.rgb?.let { Color(it) }
-                    ?: Color(palette.getDominantColor(fallbackColor))
-
-            val primaryColor =
-                if (bestSwatch != null) {
-                    val bestColor = Color(bestSwatch.rgb)
-                    // Ensure the color is suitable for use
-                    if (isColorVibrant(bestColor)) {
-                        enhanceColorVividness(bestColor, Config.VIBRANT_SATURATION_FACTOR)
-                    } else {
-                        // If not vibrant, use dominant color with slight enhancement
-                        enhanceColorVividness(fallbackDominant, Config.FALLBACK_SATURATION_FACTOR)
-                    }
+            // Bound quantization work even when an image loader returns a larger cached bitmap.
+            val scale = sqrt(10_000.0 / (bitmap.width.toDouble() * bitmap.height)).coerceAtMost(1.0)
+            val source =
+                if (scale < 1.0) {
+                    Bitmap.createScaledBitmap(bitmap, ceil(bitmap.width * scale).toInt(), ceil(bitmap.height * scale).toInt(), false)
                 } else {
-                    enhanceColorVividness(fallbackDominant, Config.FALLBACK_SATURATION_FACTOR)
+                    bitmap
                 }
-
-            // Create sophisticated gradient with 3 color points
-            listOf(
-                primaryColor, // Start: primary vibrant color
-                primaryColor.copy(
-                    red = (primaryColor.red * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
-                    green = (primaryColor.green * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
-                    blue = (primaryColor.blue * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
-                ), // Middle: darker version of primary color
-                Color.Black, // End: black
-            )
+            try {
+                val pixels = IntArray(source.width * source.height)
+                source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+                extractColors(pixels, fallbackColor)
+            } finally {
+                if (source !== bitmap) source.recycle()
+            }
         }
 
-    /**
-     * Determines if a color is vibrant enough for use in player UI
-     *
-     * @param color The color to analyze
-     * @return true if the color has sufficient saturation and brightness
-     */
-    private fun isColorVibrant(color: Color): Boolean {
-        val argb = color.toArgb()
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(argb, hsv)
-        val saturation = hsv[1] // HSV[1] is saturation
-        val brightness = hsv[2] // HSV[2] is brightness
-
-        // Color is vibrant if it has sufficient saturation and appropriate brightness
-        // Avoid colors that are too dark or too bright
-        return saturation > Config.VIBRANT_SATURATION_THRESHOLD &&
-            brightness > Config.VIBRANT_BRIGHTNESS_MIN &&
-            brightness < Config.VIBRANT_BRIGHTNESS_MAX
+    internal fun extractColors(
+        pixels: IntArray,
+        fallbackColor: Color,
+    ): PlayerArtworkColors {
+        val opaque =
+            pixels
+                .filter { it ushr 24 >= 128 && isAllowedColor(it) }
+                .map { it or 0xFF000000.toInt() }
+                .toIntArray()
+        val colors =
+            if (opaque.isEmpty()) {
+                emptyMap()
+            } else {
+                QuantizerCelebi.quantize(opaque, 8).filterKeys(::isAllowedColor)
+            }
+        val dominant = colors.maxByOrNull { it.value }?.key?.let(::Color) ?: fallbackColor
+        val best = colors.maxByOrNull { (argb, population) -> calculateColorWeight(argb, population) }?.key?.let(::Color)
+        val hsv = best?.toHsv()
+        val vibrant = hsv != null && hsv[1] > 0.25f && hsv[2] > 0.2f && hsv[2] < 0.9f
+        val primary = enhanceColorVividness(if (vibrant) best else dominant, if (vibrant) 1.3f else 1.1f)
+        return PlayerArtworkColors(
+            dominant = dominant,
+            gradient =
+                listOf(
+                    primary,
+                    primary.copy(red = primary.red * 0.6f, green = primary.green * 0.6f, blue = primary.blue * 0.6f),
+                    Color.Black,
+                ),
+        )
     }
 
-    /**
-     * Enhances color vividness by adjusting saturation and brightness
-     *
-     * @param color The color to enhance
-     * @param saturationFactor Factor to multiply saturation by (default 1.4)
-     * @return Enhanced color with improved vividness
-     */
+    // Retain the previous extractor's near-black, near-white and low-saturation red exclusions.
+    private fun isAllowedColor(argb: Int): Boolean {
+        val hsv = Color(argb).toHsv()
+        val lightness = hsv[2] * (1f - hsv[1] / 2f)
+        if (lightness <= 0.05f || lightness >= 0.95f) return false
+        val saturation = hsv[2] * hsv[1] / (1f - abs(2f * lightness - 1f))
+        return hsv[0] !in 10f..37f || saturation > 0.82f
+    }
+
+    private fun calculateColorWeight(
+        argb: Int,
+        population: Int,
+    ): Float {
+        val hsv = Color(argb).toHsv()
+        val vibrancyBonus = if (hsv[1] > 0.3f && hsv[2] > 0.3f) 1.5f else 1f
+        return population * vibrancyBonus * (hsv[1] + hsv[2])
+    }
+
     private fun enhanceColorVividness(
         color: Color,
-        saturationFactor: Float = Config.DEFAULT_SATURATION_FACTOR,
+        saturationFactor: Float,
     ): Color {
-        val argb = color.toArgb()
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(argb, hsv)
-
-        // Increase saturation for more vivid colors
-        hsv[1] = (hsv[1] * saturationFactor).coerceAtMost(1.0f)
-        // Adjust brightness for better visibility
-        hsv[2] = (hsv[2] * Config.BRIGHTNESS_MULTIPLIER).coerceIn(Config.BRIGHTNESS_MIN, Config.BRIGHTNESS_MAX)
-
-        return Color(android.graphics.Color.HSVToColor(hsv))
-    }
-
-    /**
-     * Calculates weight for color selection based on dominance and vibrancy
-     *
-     * @param swatch The palette swatch to analyze
-     * @return Weight value for color selection priority
-     */
-    private fun calculateColorWeight(swatch: Palette.Swatch?): Float {
-        if (swatch == null) return 0f
-        val population = swatch.population.toFloat()
-        val color = Color(swatch.rgb)
-        val argb = color.toArgb()
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(argb, hsv)
-        val saturation = hsv[1]
-        val brightness = hsv[2]
-
-        // Give higher priority to dominance (population) while considering vibrancy
-        val populationWeight = population * Config.POPULATION_WEIGHT_MULTIPLIER
-        val vibrancyBonus =
-            if (saturation > Config.VIBRANCY_THRESHOLD_SATURATION && brightness > Config.VIBRANCY_THRESHOLD_BRIGHTNESS) {
-                Config.VIBRANCY_BONUS
-            } else {
-                1f
-            }
-
-        return populationWeight * vibrancyBonus * (saturation + brightness) / 2f
-    }
-
-    /**
-     * Configuration constants for color extraction
-     */
-    object Config {
-        const val MAX_COLOR_COUNT = 32
-        const val BITMAP_AREA = 8000
-        const val IMAGE_SIZE = 200
-
-        // Color enhancement factors
-        const val VIBRANT_SATURATION_THRESHOLD = 0.25f
-        const val VIBRANT_BRIGHTNESS_MIN = 0.2f
-        const val VIBRANT_BRIGHTNESS_MAX = 0.9f
-
-        const val POPULATION_WEIGHT_MULTIPLIER = 2f
-        const val VIBRANCY_THRESHOLD_SATURATION = 0.3f
-        const val VIBRANCY_THRESHOLD_BRIGHTNESS = 0.3f
-        const val VIBRANCY_BONUS = 1.5f
-
-        const val DEFAULT_SATURATION_FACTOR = 1.4f
-        const val VIBRANT_SATURATION_FACTOR = 1.3f
-        const val FALLBACK_SATURATION_FACTOR = 1.1f
-
-        const val BRIGHTNESS_MULTIPLIER = 0.9f
-        const val BRIGHTNESS_MIN = 0.4f
-        const val BRIGHTNESS_MAX = 0.85f
-
-        const val DARKER_VARIANT_FACTOR = 0.6f
+        val hsv = color.toHsv()
+        return Color.hsv(hsv[0], (hsv[1] * saturationFactor).coerceAtMost(1f), (hsv[2] * 0.9f).coerceIn(0.4f, 0.85f))
     }
 }

@@ -2,13 +2,10 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.palette.graphics.Palette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.innertubex.extraction.ContentHints
@@ -19,8 +16,6 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.viewmodels.PlayerArtworkColors
 import com.metrolist.shared.viewmodels.PlayerPlatformServices
 import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class AndroidPlayerPlatformServices(
     private val context: Context,
@@ -36,27 +31,11 @@ class AndroidPlayerPlatformServices(
                 .Builder(context)
                 .data(thumbnailUrl)
                 .size(100, 100)
+                .allowHardware(false)
                 .memoryCacheKey("gradient_$songId")
                 .build()
         val result = imageLoader.execute(request) as? SuccessResult ?: return null
-        // Copy to ensure it's not a Hardware bitmap which Palette can't read
-        val bitmap = result.image.toBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: return null
-        val palette =
-            withContext(Dispatchers.Default) {
-                Palette
-                    .from(bitmap)
-                    .maximumColorCount(8)
-                    .resizeBitmapArea(100 * 100)
-                    .generate()
-            }
-        val primaryColor =
-            (palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb ?: palette.mutedSwatch?.rgb)
-                ?.let(::Color)
-                ?: DefaultThemeColor
-        return PlayerArtworkColors(
-            dominant = primaryColor,
-            gradient = PlayerColorExtractor.extractGradientColors(palette, primaryColor.toArgb()),
-        )
+        return PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor)
     }
 
     override fun shareText(text: String) {
