@@ -26,6 +26,7 @@ interface AndroidPlaybackPlayer {
     val wantsPlaybackState: StateFlow<Boolean>
     val volume: StateFlow<Float>
     val playbackSpeed: StateFlow<Float>
+    val playbackPitch: StateFlow<Float>
     val currentPosition: StateFlow<Long>
     val bufferedPosition: StateFlow<Long>
     val duration: StateFlow<Long>
@@ -86,6 +87,8 @@ interface AndroidPlaybackPlayer {
     fun playbackSpeed(): Float
 
     fun setPlaybackSpeed(speed: Float)
+
+    fun setPlaybackPitch(pitch: Float)
 
     fun setQueue(
         songs: List<SongItem>,

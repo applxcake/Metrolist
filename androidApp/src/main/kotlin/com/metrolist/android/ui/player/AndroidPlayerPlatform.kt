@@ -225,12 +225,15 @@ class AndroidPlayerPlatform(
     ) {
         val volume by playerConnection.volume.collectAsState()
         val playbackSpeed by playerConnection.playbackSpeedFlow.collectAsState()
+        val playbackPitch by playerConnection.playbackPitchFlow.collectAsState()
         AndroidPlayerMenu(
             playerViewModel = viewModel,
             volume = volume,
             onVolumeChange = playerConnection::setVolume,
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = playerConnection::setPlaybackSpeed,
+            playbackPitch = playbackPitch,
+            onPlaybackPitchChange = playerConnection::setPlaybackPitch,
             onDismiss = onDismiss,
             onNavigateToAlbum = onNavigateToAlbum,
             onNavigateToArtist = onNavigateToArtist,

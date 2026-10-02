@@ -5,6 +5,6 @@ import androidx.compose.ui.platform.Clipboard
 
 internal expect fun textClipEntry(text: String): ClipEntry
 
-internal suspend fun Clipboard.setText(text: String) {
+suspend fun Clipboard.setText(text: String) {
     setClipEntry(textClipEntry(text))
 }

@@ -394,4 +394,6 @@
     <string name="canvas_source_youtube_music_video">YouTube 音樂影片</string>
     <string name="openrouter_auth_instruction">貼上 OpenRouter 在瀏覽器中顯示的授權碼。</string>
     <string name="openrouter_auth_code">授權碼</string>
+    <string name="tempo_and_pitch">速度和音調</string>
+    <string name="playback_pitch">音高（半音）</string>
 </resources>

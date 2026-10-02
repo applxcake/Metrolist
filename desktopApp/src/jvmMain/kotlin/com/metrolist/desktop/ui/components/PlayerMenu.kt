@@ -26,14 +26,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -57,6 +61,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.add_to_playlist
@@ -71,6 +76,7 @@ import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_music
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
 import com.metrolist.shared.generated.resources.exit_fullscreen
@@ -108,6 +114,7 @@ import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.generated.resources.stop_music_after_set_time
 import com.metrolist.shared.generated.resources.stopping_after_current_song
 import com.metrolist.shared.generated.resources.suggest_to_host
+import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_song_info
@@ -115,7 +122,9 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.stringResource
@@ -138,11 +147,11 @@ fun LyricsActionsMenuCard(
     var showEditDialog by remember { mutableStateOf(false) }
     var editText by remember { mutableStateOf("") }
     if (showEditDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text(PlayerState.currentTrack?.title ?: stringResource(Res.string.edit_lyrics)) },
             text = {
-                androidx.compose.material3.OutlinedTextField(
+                OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it },
                     modifier = Modifier.fillMaxWidth().height(360.dp),
@@ -151,69 +160,32 @@ fun LyricsActionsMenuCard(
                 )
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
                     showEditDialog = false
                 }) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { showEditDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
 
-    // --- Search Lyrics Dialog ---
     var showSearchDialog by remember { mutableStateOf(false) }
-    var searchTitle by remember { mutableStateOf(PlayerState.currentTrack?.title.orEmpty()) }
-    var searchArtist by remember {
-        mutableStateOf(
-            PlayerState.currentTrack
-                ?.artists
-                ?.joinToString { it.name }
-                .orEmpty(),
-        )
-    }
+    var showProviderDialog by remember { mutableStateOf(false) }
     if (showSearchDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showSearchDialog = false },
-            title = { Text(stringResource(Res.string.search_lyrics)) },
-            text = {
-                Column {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = searchTitle,
-                        onValueChange = { searchTitle = it },
-                        singleLine = true,
-                        label = { Text(stringResource(Res.string.song_title)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = searchArtist,
-                        onValueChange = { searchArtist = it },
-                        singleLine = true,
-                        label = { Text(stringResource(Res.string.song_artists)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    showSearchDialog = false
-                    try {
-                        java.awt.Desktop.getDesktop().browse(
-                            java.net.URI(
-                                "https://www.google.com/search?q=${java.net.URLEncoder.encode(
-                                    "$searchArtist $searchTitle lyrics",
-                                    "UTF-8",
-                                )}",
-                            ),
-                        )
-                    } catch (_: Exception) {
-                    }
-                }) { Text(stringResource(Res.string.search_online)) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { Text(stringResource(Res.string.cancel)) }
+        LyricsSearchDialog(
+            initialTitle = PlayerState.currentTrack?.title.orEmpty(),
+            initialArtist =
+                PlayerState.currentTrack
+                    ?.artists
+                    ?.joinToString { it.name }
+                    .orEmpty(),
+            onDismiss = { showSearchDialog = false },
+            onSearch = { title, artist ->
+                PlayerState.currentTrack?.let { LyricsState.fetchProviderResults(it, title, artist) }
+                showSearchDialog = false
+                showProviderDialog = true
             },
         )
     }
@@ -223,7 +195,7 @@ fun LyricsActionsMenuCard(
         mutableIntStateOf(LyricsState.currentLyricsOffsetMs)
     }
     if (showOffsetDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showOffsetDialog = false },
             title = { Text(stringResource(Res.string.lyrics_offset)) },
             text = {
@@ -240,20 +212,19 @@ fun LyricsActionsMenuCard(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     LyricsState.updateLyricsOffset(pendingOffsetMs)
                     showOffsetDialog = false
                 }) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
 
-    var showProviderDialog by remember { mutableStateOf(false) }
     if (showProviderDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showProviderDialog = false },
             title = { Text(stringResource(Res.string.choose_lyrics)) },
             text = {
@@ -321,7 +292,7 @@ fun LyricsActionsMenuCard(
             },
             confirmButton = {},
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -410,12 +381,6 @@ fun LyricsActionsMenuCard(
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
-                            searchTitle = PlayerState.currentTrack?.title.orEmpty()
-                            searchArtist =
-                                PlayerState.currentTrack
-                                    ?.artists
-                                    ?.joinToString { it.name }
-                                    .orEmpty()
                             showSearchDialog = true
                         }
                         LyricsActionChip(
@@ -424,7 +389,7 @@ fun LyricsActionsMenuCard(
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
-                            val text = LyricsState.currentLyrics.orEmpty()
+                            val text = LyricsUtils.toPlainText(LyricsState.currentLyricsEntries)
                             if (text.isNotBlank()) {
                                 AppState.copyToClipboard(text)
                             }
@@ -436,15 +401,6 @@ fun LyricsActionsMenuCard(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        LyricsActionChip(
-                            icon = MetrolistIcons.Outlined.Search,
-                            label = stringResource(Res.string.sources),
-                            colorScheme = colorScheme,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            showProviderDialog = true
-                            PlayerState.currentTrack?.let(LyricsState::fetchProviderResults)
-                        }
                         if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
                             LyricsActionChip(
                                 icon = MetrolistIcons.Default.Speed,
@@ -621,8 +577,8 @@ private fun LyricsToggleRow(
 @Composable
 fun PlayerMenuPanel(
     expanded: Boolean = true,
-    offset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset.Zero,
-    anchorOffset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset.Zero,
+    offset: DpOffset = DpOffset.Zero,
+    anchorOffset: DpOffset = DpOffset.Zero,
     animated: Boolean = true,
     onDismiss: () -> Unit,
     onShowAddToPlaylistDialog: () -> Unit,
@@ -642,6 +598,27 @@ fun PlayerMenuPanel(
     val isListenTogetherGuest =
         PlayerState.isListenTogetherGuest() ||
             (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST)
+    var showTempoPitch by remember { mutableStateOf(false) }
+    val speed by PlayerState.player.playbackSpeed.collectAsState()
+    val pitch by PlayerState.player.playbackPitch.collectAsState()
+    if (showTempoPitch) {
+        AlertDialog(
+            onDismissRequest = { showTempoPitch = false },
+            title = { Text(stringResource(Res.string.tempo_and_pitch)) },
+            text = {
+                TempoPitchControls(
+                    speed,
+                    pitch,
+                    PlayerState::setPlaybackSpeed,
+                    PlayerState.player::setPlaybackPitch,
+                    speedEnabled = !isInListenTogetherRoom,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showTempoPitch = false }) { Text(stringResource(Res.string.done)) }
+            },
+        )
+    }
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,
@@ -728,6 +705,9 @@ fun PlayerMenuPanel(
                     },
                 ),
                 listOfNotNull(
+                    PlayerMenuAction(MetrolistIcons.Outlined.Tune, stringResource(Res.string.tempo_and_pitch)) {
+                        showTempoPitch = true
+                    },
                     onShowDetailsDialog?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Info,

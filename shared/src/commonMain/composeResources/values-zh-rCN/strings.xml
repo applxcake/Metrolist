@@ -504,4 +504,6 @@
     <string name="openrouter_auth_instruction">粘贴 OpenRouter 在浏览器中显示的授权码。</string>
     <string name="openrouter_auth_code">授权码</string>
     <string name="voice_search_setting_desc">使用麦克风按钮进行语音搜索。长按搜索导航项可识别附近正在播放的音乐。</string>
+    <string name="tempo_and_pitch">节奏和音调</string>
+    <string name="playback_pitch">音高（半音）</string>
 </resources>

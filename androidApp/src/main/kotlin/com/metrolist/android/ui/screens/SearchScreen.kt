@@ -107,6 +107,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.SwipeGestureHandler
+import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
@@ -655,10 +656,10 @@ fun SearchScreen(
     }
 
     showAlbumMenu?.let { album ->
-        AlbumContextMenu(
+        AlbumMenu(
             album = album,
             onDismiss = { showAlbumMenu = null },
-            onPlayAlbum = {
+            onPlay = {
                 showAlbumMenu = null
                 playerConnection?.playAlbum(album.id, album.title)
             },
@@ -716,72 +717,6 @@ fun SearchScreen(
                 )
             },
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AlbumContextMenu(
-    album: AlbumItem,
-    onDismiss: () -> Unit,
-    onPlayAlbum: () -> Unit,
-    onAddToQueue: () -> Unit,
-    onShare: () -> Unit,
-) {
-    val speedDialToggle = rememberSpeedDialToggle(album)
-    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = album.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Material3MenuGroup(
-                items =
-                    listOf(
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null) },
-                            title = { Text(stringResource(R.string.play_album)) },
-                            onClick = onPlayAlbum,
-                        ),
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
-                            title = { Text(stringResource(R.string.add_to_queue)) },
-                            onClick = onAddToQueue,
-                        ),
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
-                            title = { Text(stringResource(R.string.share)) },
-                            onClick = onShare,
-                        ),
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                            title = {
-                                Text(
-                                    stringResource(
-                                        if (speedDialToggle.isPinned) {
-                                            R.string.remove_from_speed_dial
-                                        } else {
-                                            R.string.pin_to_speed_dial
-                                        },
-                                    ),
-                                )
-                            },
-                            onClick = {
-                                speedDialToggle.toggle()
-                                onDismiss()
-                            },
-                        ),
-                    ),
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
     }
 }
 

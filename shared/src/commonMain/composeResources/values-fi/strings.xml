@@ -2013,4 +2013,6 @@
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="openrouter_auth_instruction">Liitä OpenRouterin selaimessasi näyttämä valtuutuskoodi.</string>
     <string name="openrouter_auth_code">Valtuutuskoodi</string>
+    <string name="tempo_and_pitch">Tempo ja sävelkorkeus</string>
+    <string name="playback_pitch">Sävelkorkeus (puolisävelaskeleet)</string>
 </resources>

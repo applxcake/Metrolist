@@ -1442,4 +1442,6 @@
     <string name="shortcut_volume_step">Naikkan / turunkan volume</string>
     <string name="shortcut_mute_unmute">Bisukan / Bunyikan</string>
     <string name="shortcut_toggle_video">Mode video / penampil</string>
+    <string name="tempo_and_pitch">Tempo dan Nada</string>
+    <string name="playback_pitch">Nada (semiton)</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import java.io.ByteArrayOutputStream
 import java.lang.reflect.Proxy
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -18,6 +19,34 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
+    @Test
+    fun changingPitchDrainsOldFilterAndKeepsEveryPcmSegment() {
+        val sampleRate = 48_000
+        val data = ByteArray(sampleRate * 2)
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(sampleRate, 1, audioLine.line)
+        val expected = ByteArrayOutputStream()
+        try {
+            for (pitch in listOf(0.5f, 2f, 1f)) {
+                renderer.setPlaybackPitch(pitch)
+                renderer.writePcmData(data)
+                if (pitch == 1f) {
+                    expected.write(data)
+                } else {
+                    AudioTempoProcessor(sampleRate, 1, 1f, pitch).use {
+                        it.process(data, expected::write)
+                        it.process(null, expected::write)
+                    }
+                }
+            }
+            assertTrue(renderer.drain { true })
+            assertContentEquals(expected.toByteArray(), audioLine.writtenBytes())
+            assertTrue(renderer.getPlayedPositionMs() in 2_900..3_100)
+        } finally {
+            renderer.close()
+        }
+    }
+
     @Test
     fun clockReadsDoNotWaitForBlockingDeviceWrites() {
         assumeAudioOutputAvailable()

@@ -346,6 +346,7 @@ fun AlbumScreen(
         if (showMenu) {
             AlbumMenu(
                 album = album,
+                loadSongs = viewModel::allSongs,
                 onDismiss = { showMenu = false },
                 onPlay = {
                     playQueue(songs, 0)

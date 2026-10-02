@@ -211,4 +211,6 @@
     <string name="canvas_source_youtube_music_video">Video âm nhạc trên YouTube</string>
     <string name="openrouter_auth_instruction">Dán mã ủy quyền mà OpenRouter hiển thị trong trình duyệt của bạn.</string>
     <string name="openrouter_auth_code">Mã ủy quyền</string>
+    <string name="tempo_and_pitch">Nhịp độ và Cao độ</string>
+    <string name="playback_pitch">Cao độ (nửa cung)</string>
 </resources>

@@ -217,4 +217,6 @@
     <string name="canvas_source_youtube_music_video">YouTube zenei videó</string>
     <string name="openrouter_auth_instruction">Illeszd be az OpenRouter által a böngésződben megjelenített engedélyezési kódot.</string>
     <string name="openrouter_auth_code">Engedélyezési kód</string>
+    <string name="tempo_and_pitch">Tempó és Hangszín</string>
+    <string name="playback_pitch">Hangmagasság (félhangok)</string>
 </resources>

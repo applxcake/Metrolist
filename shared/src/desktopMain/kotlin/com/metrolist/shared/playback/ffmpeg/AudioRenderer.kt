@@ -31,6 +31,8 @@ class AudioRenderer private constructor(
     private var hasWrittenAudio = false
 
     private var playbackSpeed = 1f
+    private var playbackPitch = 1f
+    private var processorPitch = 1f
     private var positionSpeed = 1f
     private var writtenFrameCount = 0L
 
@@ -65,10 +67,19 @@ class AudioRenderer private constructor(
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!line.isOpen) return
-                if (playbackSpeed != 1f && tempoProcessor == null) {
-                    tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
-                }
-                val chunks = tempoProcessor?.let { processor -> buildList { processor.process(data, ::add) } } ?: listOf(data)
+                val chunks =
+                    buildList {
+                        if (tempoProcessor != null && processorPitch != playbackPitch) {
+                            tempoProcessor?.process(null, ::add)
+                            tempoProcessor?.close()
+                            tempoProcessor = null
+                        }
+                        if ((playbackSpeed != 1f || playbackPitch != 1f) && tempoProcessor == null) {
+                            tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed, playbackPitch)
+                            processorPitch = playbackPitch
+                        }
+                        tempoProcessor?.process(data, ::add) ?: add(data)
+                    }
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
         for (chunk in output) {
@@ -218,6 +229,11 @@ class AudioRenderer private constructor(
                 line.flush()
             }
         }
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        require(pitch.isFinite() && pitch in 0.5f..2f)
+        synchronized(safeLock) { playbackPitch = pitch }
     }
 
     fun setPlaybackSpeed(speed: Float) {

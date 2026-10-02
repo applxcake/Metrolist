@@ -218,4 +218,6 @@
     <string name="canvas_source_youtube_music_video">YouTube இசை வீடியோ</string>
     <string name="openrouter_auth_instruction">உங்கள் உலாவியில் OpenRouter காட்டும் அங்கீகாரக் குறியீட்டை ஒட்டவும்.</string>
     <string name="openrouter_auth_code">அங்கீகாரக் குறியீடு</string>
+    <string name="tempo_and_pitch">டெம்போ மற்றும் சுருதி</string>
+    <string name="playback_pitch">சுருதி (அரைச் சுரங்கள்)</string>
 </resources>

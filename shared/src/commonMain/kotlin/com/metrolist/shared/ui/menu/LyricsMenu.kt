@@ -19,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.ai_translation_for_track
 import com.metrolist.shared.generated.resources.cancel
@@ -69,10 +72,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.viewmodels.LyricsUiState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,11 +93,13 @@ fun LyricsMenu(
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
 
     val queryTitle = lyricsUiState.queryTitle ?: song.title
     val queryArtist = lyricsUiState.queryArtist ?: song.artists.joinToString { it.name }
     var editText by remember(lyricsUiState.rawLyrics) { mutableStateOf(TextFieldValue(lyricsUiState.rawLyrics.orEmpty())) }
-    var isCopied by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val copiedMessage = stringResource(Res.string.copied)
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(lyricsUiState.manualAiTranslationEnabled) {
         mutableStateOf(lyricsUiState.manualAiTranslationEnabled)
@@ -129,6 +132,19 @@ fun LyricsMenu(
                 TextButton(onClick = { showEditDialog = false }) {
                     Text(stringResource(Res.string.cancel))
                 }
+            },
+        )
+    }
+
+    if (showSearchDialog) {
+        LyricsSearchDialog(
+            initialTitle = queryTitle,
+            initialArtist = queryArtist,
+            onDismiss = { showSearchDialog = false },
+            onSearch = { title, artist ->
+                onLoadProviders(title, artist)
+                showSearchDialog = false
+                showProviderDialog = true
             },
         )
     }
@@ -265,11 +281,7 @@ fun LyricsMenu(
                             icon = MetrolistIcons.Outlined.Search,
                             title = stringResource(Res.string.sources),
                             onClick = {
-                                onLoadProviders(
-                                    queryTitle.trim().ifEmpty { null },
-                                    queryArtist.trim().ifEmpty { null },
-                                )
-                                showProviderDialog = true
+                                showSearchDialog = true
                             },
                         ),
                     ),
@@ -373,15 +385,14 @@ fun LyricsMenu(
                         Material3MenuItemData(
                             title = { Text(stringResource(Res.string.copy)) },
                             description = {
-                                if (isCopied) {
-                                    Text(stringResource(Res.string.copied), color = MaterialTheme.colorScheme.primary)
-                                } else {
-                                    Text(
-                                        lyricsUiState.lyrics.firstOrNull()?.text ?: "",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    lyricsUiState.lyrics
+                                        .firstOrNull()
+                                        ?.text
+                                        .orEmpty(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             },
                             icon = {
                                 Icon(
@@ -391,19 +402,17 @@ fun LyricsMenu(
                             },
                             onClick = {
                                 val textToCopy =
-                                    lyricsUiState.rawLyrics
-                                        ?: lyricsUiState.lyrics.joinToString("\n") { it.text }
+                                    LyricsUtils.toPlainText(lyricsUiState.lyrics)
                                 coroutineScope.launch {
                                     clipboard.setText(textToCopy)
-                                    isCopied = true
-                                    delay(1200.milliseconds)
-                                    isCopied = false
+                                    snackbarHostState.showSnackbar(copiedMessage)
                                 }
                             },
                         ),
                     ),
             )
 
+            SnackbarHost(snackbarHostState)
             Spacer(Modifier.height(24.dp))
         }
     }

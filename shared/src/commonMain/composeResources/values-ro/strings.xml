@@ -2077,4 +2077,6 @@
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Menține ecranul pornit</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="tempo_and_pitch">Tempo și tonalitate</string>
+    <string name="playback_pitch">Înălțimea sunetului (semitonuri)</string>
 </resources>

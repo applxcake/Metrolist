@@ -1995,4 +1995,6 @@
     <string name="canvas_source_youtube_music_video">YouTube müzik videosu</string>
     <string name="openrouter_auth_instruction">OpenRouter’ın tarayıcınızda gösterdiği yetkilendirme kodunu yapıştırın.</string>
     <string name="openrouter_auth_code">Yetkilendirme kodu</string>
+    <string name="tempo_and_pitch">Tempo ve Perde</string>
+    <string name="playback_pitch">Perde (yarım sesler)</string>
 </resources>

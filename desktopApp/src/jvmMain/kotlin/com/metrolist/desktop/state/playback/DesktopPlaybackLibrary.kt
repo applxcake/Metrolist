@@ -7,6 +7,7 @@ import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
@@ -75,7 +76,12 @@ internal class DesktopPlaybackLibrary(
         private set
     var isUserPlaylistsLoading by mutableStateOf(false)
         private set
-    var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
+    var showAddToPlaylistSongs by mutableStateOf<List<SongItem>>(emptyList())
+    var showAddToPlaylistSong: SongItem?
+        get() = showAddToPlaylistSongs.firstOrNull()
+        set(value) {
+            showAddToPlaylistSongs = listOfNotNull(value)
+        }
     var historyEntries by mutableStateOf<List<HistoryEntry>>(emptyList())
         private set
     var topSongs by mutableStateOf<List<HistoryStat>>(emptyList())
@@ -106,13 +112,18 @@ internal class DesktopPlaybackLibrary(
     fun fetchUserPlaylists(
         song: SongItem,
         signedIn: Boolean,
+    ) = fetchUserPlaylists(listOf(song), signedIn)
+
+    fun fetchUserPlaylists(
+        songs: List<SongItem>,
+        signedIn: Boolean,
     ) {
         val generation = ++playlistRequestGeneration
         fetchUserPlaylistsJob?.cancel()
         isUserPlaylistsLoading = true
         userPlaylistMembership = emptySet()
 
-        fun isCurrent() = generation == playlistRequestGeneration && showAddToPlaylistSong?.id == song.id
+        fun isCurrent() = generation == playlistRequestGeneration && showAddToPlaylistSongs == songs
         fetchUserPlaylistsJob =
             scope.launch {
                 try {
@@ -124,7 +135,7 @@ internal class DesktopPlaybackLibrary(
                                 async {
                                     val contains =
                                         try {
-                                            containsSong(playlist.id, song.id)
+                                            songs.all { containsSong(playlist.id, it.id) }
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (_: Exception) {
@@ -153,9 +164,29 @@ internal class DesktopPlaybackLibrary(
         playlistId: String,
         song: SongItem,
         onResult: (Result<Unit>) -> Unit,
+    ) = addToPlaylist(playlistId, listOf(song), onResult)
+
+    fun addToPlaylist(
+        playlistId: String,
+        songs: List<SongItem>,
+        onResult: (Result<Unit>) -> Unit,
     ) {
         scope.launch {
-            val result = addSong(playlistId, song, userPlaylists.any { it.id == playlistId && it.isLocal })
+            val result =
+                try {
+                    require(songs.isNotEmpty())
+                    val local = userPlaylists.any { it.id == playlistId && it.isLocal }
+                    for (song in songs) {
+                        val addition = addSong(playlistId, song, local)
+                        if (songs.size > 1 && addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
+                        addition.getOrThrow()
+                    }
+                    Result.success(Unit)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
             if (result.isSuccess && PlaylistAlbumState.selectedPlaylistId == playlistId) {
                 PlaylistAlbumState.fetchPlaylistData(playlistId, addToHistory = false)
             }

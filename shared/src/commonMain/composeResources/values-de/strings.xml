@@ -2022,4 +2022,6 @@
     <string name="seek_feedback_seconds">%1$d Sek.</string>
     <string name="openrouter_auth_instruction">Füge den Autorisierungscode ein, den OpenRouter in deinem Browser anzeigt.</string>
     <string name="openrouter_auth_code">Autorisierungscode</string>
+    <string name="tempo_and_pitch">Tempo und Tonhöhe</string>
+    <string name="playback_pitch">Tonhöhe (Halbtöne)</string>
 </resources>

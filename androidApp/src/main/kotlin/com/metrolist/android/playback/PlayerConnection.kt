@@ -186,6 +186,8 @@ class PlayerConnection(
 
     private val _playbackSpeedFlow = MutableStateFlow(1f)
     override val playbackSpeedFlow: StateFlow<Float> = _playbackSpeedFlow.asStateFlow()
+    private val _playbackPitchFlow = MutableStateFlow(1f)
+    val playbackPitchFlow: StateFlow<Float> = _playbackPitchFlow.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -345,6 +347,9 @@ class PlayerConnection(
         }
         scope.launch {
             player.playbackSpeed.collect { _playbackSpeedFlow.value = it }
+        }
+        scope.launch {
+            player.playbackPitch.collect { _playbackPitchFlow.value = it }
         }
         scope.launch {
             player.currentPosition.collect {
@@ -797,6 +802,10 @@ class PlayerConnection(
         }
         if (targetIndex != index) player.moveQueueItem(index, targetIndex)
         player.skipToQueueItem(targetIndex)
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        musicService?.player?.setPlaybackPitch(pitch)
     }
 
     override fun setPlaybackSpeed(speed: Float) {

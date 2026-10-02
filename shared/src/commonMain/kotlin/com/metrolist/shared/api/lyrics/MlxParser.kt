@@ -69,7 +69,7 @@ object MlxParser {
             "song_parts",
         )
     private val LINE_HEADER =
-        """\[(\d+:\d{2}[.:]\d{2,3})(?:~(\d+:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
+        """\[(\d+:\d{2}(?:[.:]\d{1,3})?)(?:~(\d+:\d{2}(?:[.:]\d{1,3})?))?(?:\|([^\]|]+))?\]""".toRegex()
     private val PART_TAG =
         """^\[(?:part|songpart):?(?:(\d+:\d{2}[.:]\d{2,3})(?:~(\d+:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(
             RegexOption.IGNORE_CASE,
@@ -77,11 +77,14 @@ object MlxParser {
 
     private val WORD_TS = """<(\d+):(\d{2})[.:](\d{2,3})>""".toRegex()
     private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
+    private val LEGACY_AGENT = """\{agent:([^}]+)\}""".toRegex()
+    private val LEGACY_PREFIX = """^(v\d+):\s*""".toRegex()
+    private val LRC_METADATA = """^\[(?:ar|al|ti|au|by|re|ve|length|offset):.*\]$""".toRegex(RegexOption.IGNORE_CASE)
 
     fun isMlxFormat(text: String): Boolean =
         MlxJsonParser.isMlxJson(text) ||
             text.trimStart().startsWith("[meta]") ||
-            (text.contains("[meta]") && text.contains("[lyrics]"))
+            text.lineSequence().any { it.trim().equals("[lyrics]", ignoreCase = true) }
 
     fun parse(text: String): MlxDocument {
         if (text.trimStart().startsWith('{')) {
@@ -90,8 +93,8 @@ object MlxParser {
         }
         if (!isWithinBudget(text)) return emptyDocument()
         val cleanedText = text.replace("&#x27;", "'")
-        val sections = mutableMapOf<String, MutableList<String>>()
-        var current = ""
+        val sections = mutableMapOf("lyrics" to mutableListOf<String>())
+        var current = "lyrics"
 
         for (rawLine in cleanedText.lines()) {
             val trimmed = rawLine.trim()
@@ -187,7 +190,18 @@ object MlxParser {
         return MlxDocument(
             meta = parseMeta(sections["meta"] ?: emptyList()),
             song = parseSong(sections["song"] ?: emptyList()),
-            agents = agents,
+            agents =
+                finalLines.mapNotNull { it.agent }.distinct().associateWith { id ->
+                    agents[id] ?: AgentInfo(
+                        id = id,
+                        type =
+                            when {
+                                id == "v1000" || id.startsWith("g") -> AgentType.GROUP
+                                id == "v2000" || id.startsWith("o") -> AgentType.OTHER
+                                else -> AgentType.PERSON
+                            },
+                    )
+                } + agents,
             lines = finalLines,
             songParts = resolvedSongParts,
             colors = parseColors(sections["colors"] ?: emptyList()),
@@ -308,10 +322,32 @@ object MlxParser {
     ): List<LyricsEntry> {
         val result = mutableListOf<LyricsEntry>()
         var currentSongPart: String? = null
+        var lastAgent: String? = null
+        var precedingLines = emptyList<Int>()
 
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
             if (trimmed.isBlank() || trimmed.startsWith("//")) continue
+            if (LRC_METADATA.matches(trimmed)) {
+                precedingLines = emptyList()
+                continue
+            }
+            if (trimmed.startsWith('<') && trimmed.endsWith('>') && !WORD_TS.containsMatchIn(trimmed)) {
+                val words = parseLegacyWords(trimmed.removeSurrounding("<", ">"))
+                if (words.isNotEmpty()) {
+                    for (index in precedingLines) {
+                        val entry = result[index]
+                        result[index] =
+                            entry.copy(
+                                words = words.map { it.copy(isBackground = entry.isBackground) },
+                                endTime = (words.maxOf { it.endTime } * 1000).toLong(),
+                            )
+                    }
+                }
+                precedingLines = emptyList()
+                continue
+            }
+            precedingLines = emptyList()
 
             val partMatch = PART_TAG.matchEntire(trimmed)
             if (partMatch != null) {
@@ -327,18 +363,37 @@ object MlxParser {
                 continue
             }
 
-            val headerMatch = LINE_HEADER.find(trimmed)
-            if (headerMatch == null) {
-                // Unsynced plain text line
-                result.add(LyricsEntry(time = 0L, text = trimmed, songPart = currentSongPart))
-                continue
+            val headers = mutableListOf<MatchResult>()
+            var contentStart = 0
+            while (true) {
+                val header = LINE_HEADER.matchAt(trimmed, contentStart) ?: break
+                headers.add(header)
+                contentStart = header.range.last + 1
+                while (contentStart < trimmed.length && trimmed[contentStart].isWhitespace()) contentStart++
             }
-
-            val startMs = tsToMs(headerMatch.groupValues[1])
-            val endMs = headerMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { tsToMs(it) }
-            val agentId = headerMatch.groupValues[3].takeIf { it.isNotBlank() }
-
-            val afterHeader = trimmed.substring(headerMatch.range.last + 1)
+            val headerMatch = headers.firstOrNull()
+            val startMs = headerMatch?.groupValues?.get(1)?.let(::tsToMs) ?: 0L
+            val endMs =
+                headerMatch
+                    ?.groupValues
+                    ?.get(2)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(::tsToMs)
+            var afterHeader = trimmed.substring(contentStart).trimStart()
+            val legacyAgent = LEGACY_AGENT.find(afterHeader)?.groupValues?.get(1)
+            afterHeader = LEGACY_AGENT.replace(afterHeader, "")
+            val prefix = LEGACY_PREFIX.find(afterHeader)
+            if (prefix != null) afterHeader = afterHeader.substring(prefix.range.last + 1)
+            val standaloneBackground = headers.isEmpty() && afterHeader.startsWith("[bg:") && afterHeader.endsWith(']')
+            val isBackground = afterHeader.contains("{bg}") || legacyAgent == "bg" || standaloneBackground
+            afterHeader = afterHeader.replace("{bg}", "")
+            if (standaloneBackground) afterHeader = afterHeader.removePrefix("[bg:").removeSuffix("]")
+            val agentId =
+                headerMatch?.groupValues?.get(3)?.takeIf { it.isNotBlank() }
+                    ?: legacyAgent?.takeUnless { it == "bg" }
+                    ?: prefix?.groupValues?.get(1)
+                    ?: lastAgent.takeIf { isBackground }
+            if (!isBackground && agentId != null) lastAgent = agentId
 
             val bgMatch = INLINE_BG.find(afterHeader)
             val mainContent = if (bgMatch != null) afterHeader.substring(0, bgMatch.range.first) else afterHeader
@@ -361,16 +416,24 @@ object MlxParser {
                     else -> null
                 }
 
-            result.add(
-                LyricsEntry(
-                    time = startMs,
-                    text = mainText,
-                    words = allWords,
-                    agent = agentId,
-                    endTime = endMs,
-                    songPart = currentSongPart,
-                ),
-            )
+            val firstIndex = result.size
+            for (header in headers.ifEmpty { listOf(null) }) {
+                result.add(
+                    LyricsEntry(
+                        time =
+                            header?.groupValues?.get(1)?.let(::tsToMs)
+                                ?: mainWords?.firstOrNull()?.startTime?.let { (it * 1000).toLong() } ?: startMs,
+                        text = mainText,
+                        words = if (isBackground) allWords?.map { it.copy(isBackground = true) } else allWords,
+                        agent = agentId,
+                        endTime = endMs,
+                        isBackground = isBackground,
+                        backgroundText = bgContent?.let { parseContent(it, startMs, endMs).first },
+                        songPart = currentSongPart,
+                    ),
+                )
+            }
+            precedingLines = (firstIndex until result.size).toList()
         }
 
         val sorted = result.sortedBy { it.time }
@@ -387,6 +450,21 @@ object MlxParser {
             lastTime = entry.time
         }
         return completed
+    }
+
+    private fun parseLegacyWords(content: String): List<WordTimestamp> {
+        val segments = content.split('|')
+        return segments.mapIndexedNotNull { index, segment ->
+            val endSeparator = segment.lastIndexOf(':')
+            val startSeparator = segment.lastIndexOf(':', endSeparator - 1)
+            if (startSeparator < 0 || endSeparator <= startSeparator) return@mapIndexedNotNull null
+            val start = segment.substring(startSeparator + 1, endSeparator).toDoubleOrNull() ?: return@mapIndexedNotNull null
+            val end = segment.substring(endSeparator + 1).toDoubleOrNull() ?: return@mapIndexedNotNull null
+            if (!start.isFinite() || !end.isFinite() || start < 0 || end < start || end >= Long.MAX_VALUE / 1000.0) {
+                return@mapIndexedNotNull null
+            }
+            WordTimestamp(segment.substring(0, startSeparator), start, end, hasTrailingSpace = index < segments.lastIndex)
+        }
     }
 
     /**
@@ -473,7 +551,12 @@ object MlxParser {
         val sec = if (msSep > 0) rest.substring(0, msSep).toLongOrNull() ?: 0L else rest.toLongOrNull() ?: 0L
         val msStr = if (msSep >= 0 && msSep + 1 < rest.length) rest.substring(msSep + 1) else "0"
         val ms = msStr.toLongOrNull() ?: 0L
-        val msNorm = if (msStr.length == 2) ms * 10L else ms
+        val msNorm =
+            when (msStr.length) {
+                1 -> ms * 100L
+                2 -> ms * 10L
+                else -> ms
+            }
 
         return min * 60_000L + sec * 1_000L + msNorm
     }

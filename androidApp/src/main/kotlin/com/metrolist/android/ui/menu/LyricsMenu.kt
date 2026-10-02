@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,10 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -45,6 +49,7 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.settings.Settings
@@ -53,7 +58,10 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.setText
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,9 +86,27 @@ fun LyricsMenu(
     onEditLyrics: ((String) -> Unit)? = null,
     onNewAiTranslation: () -> Unit = {},
 ) {
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copiedMessage = stringResource(R.string.copied)
+    var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showSearchDialog) {
+        LyricsSearchDialog(
+            initialTitle = searchTitle,
+            initialArtist = searchArtist,
+            onDismiss = { showSearchDialog = false },
+            onSearch = { title, artist ->
+                onLoadProviderResults?.invoke(title, artist)
+                showSearchDialog = false
+                showProviderDialog = true
+            },
+        )
+    }
 
     // Toggle states
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
@@ -254,19 +280,25 @@ fun LyricsMenu(
                                     onClick = { refetch(searchTitle, searchArtist) },
                                 )
                             },
-                            onLoadProviderResults?.let { loadProviders ->
+                            onLoadProviderResults?.let {
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Search,
                                     title = stringResource(R.string.sources),
                                     onClick = {
-                                        loadProviders(
-                                            searchTitle.trim().ifEmpty { null },
-                                            searchArtist.trim().ifEmpty { null },
-                                        )
-                                        showProviderDialog = true
+                                        showSearchDialog = true
                                     },
                                 )
                             },
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.ContentCopy,
+                                title = stringResource(R.string.copy),
+                                onClick = {
+                                    scope.launch {
+                                        clipboard.setText(LyricsUtils.toPlainText(lyrics))
+                                        Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            ),
                         ),
                 )
             }

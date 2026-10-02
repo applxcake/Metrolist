@@ -339,4 +339,6 @@
     <string name="hidden_playlists">العناصر المخفية في المكتبة</string>
     <string name="openrouter_auth_instruction">ألصق رمز التفويض الذي يعرضه OpenRouter في متصفحك.</string>
     <string name="openrouter_auth_code">رمز التفويض</string>
+    <string name="tempo_and_pitch">سرعة الإيقاع والحدة</string>
+    <string name="playback_pitch">حدة الصوت (أنصاف النغمات)</string>
 </resources>

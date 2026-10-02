@@ -961,4 +961,6 @@
     <string name="canvas_source_youtube_music_video">ИоуТубе музички видео</string>
     <string name="openrouter_auth_instruction">Налепите ауторизациони код који OpenRouter приказује у прегледачу.</string>
     <string name="openrouter_auth_code">Ауторизациони код</string>
+    <string name="tempo_and_pitch">Темпо и висина тона</string>
+    <string name="playback_pitch">Висина тона (полустепени)</string>
 </resources>

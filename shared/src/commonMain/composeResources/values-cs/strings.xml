@@ -2097,4 +2097,6 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="openrouter_auth_instruction">Vložte autorizační kód zobrazený službou OpenRouter ve vašem prohlížeči.</string>
     <string name="openrouter_auth_code">Autorizační kód</string>
+    <string name="tempo_and_pitch">Tempo a výška</string>
+    <string name="playback_pitch">Výška tónu (půltóny)</string>
 </resources>

@@ -218,4 +218,6 @@
     <string name="canvas_source_youtube_music_video">YouTube സംഗീത വീഡിയോ</string>
     <string name="openrouter_auth_instruction">നിങ്ങളുടെ ബ്രൗസറിൽ OpenRouter കാണിക്കുന്ന അംഗീകാര കോഡ് ഒട്ടിക്കുക.</string>
     <string name="openrouter_auth_code">അംഗീകാര കോഡ്</string>
+    <string name="tempo_and_pitch">ടെമ്പോയും പിച്ചും</string>
+    <string name="playback_pitch">ശ്രുതി (അർദ്ധസ്വരങ്ങൾ)</string>
 </resources>

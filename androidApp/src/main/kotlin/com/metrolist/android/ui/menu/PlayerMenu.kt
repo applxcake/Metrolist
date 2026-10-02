@@ -82,6 +82,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
@@ -103,6 +104,8 @@ fun PlayerMenu(
     onVolumeChange: (Float) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
+    playbackPitch: Float,
+    onPlaybackPitchChange: (Float) -> Unit,
     onDismiss: () -> Unit,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
@@ -146,10 +149,6 @@ fun PlayerMenu(
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
     val isDisliked = currentSong?.id?.let { SongLikeState.isDisliked(it) } ?: false
     var containingPlaylistName by remember(currentSong?.id) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(isInListenTogetherRoom) {
-        if (isInListenTogetherRoom) showPlaybackSpeed = false
-    }
 
     LaunchedEffect(currentSong?.id, downloadRefreshKey) {
         val songId = currentSong?.id
@@ -249,6 +248,9 @@ fun PlayerMenu(
             PlaybackSpeedPage(
                 speed = playbackSpeed,
                 onSpeedChange = onPlaybackSpeedChange,
+                pitch = playbackPitch,
+                onPitchChange = onPlaybackPitchChange,
+                speedEnabled = !isInListenTogetherRoom,
                 onBack = { showPlaybackSpeed = false },
             )
         } else {
@@ -577,9 +579,9 @@ fun PlayerMenu(
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
-                                    title = stringResource(R.string.playback_speed),
+                                    title = stringResource(R.string.tempo_and_pitch),
                                     onClick = { showPlaybackSpeed = true },
-                                ).takeUnless { isInListenTogetherRoom },
+                                ),
                             ),
                     )
                 }
@@ -592,9 +594,11 @@ fun PlayerMenu(
 private fun PlaybackSpeedPage(
     speed: Float,
     onSpeedChange: (Float) -> Unit,
+    pitch: Float,
+    onPitchChange: (Float) -> Unit,
+    speedEnabled: Boolean,
     onBack: () -> Unit,
 ) {
-    val speedDescription = stringResource(R.string.playback_speed_value, formatPlaybackSpeed(speed))
     Column(
         modifier =
             Modifier
@@ -608,7 +612,7 @@ private fun PlaybackSpeedPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.playback_speed),
+                text = stringResource(R.string.tempo_and_pitch),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -617,17 +621,7 @@ private fun PlaybackSpeedPage(
             }
         }
 
-        Text(
-            text = speedDescription,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Slider(
-            value = speed,
-            onValueChange = onSpeedChange,
-            valueRange = 0.5f..2.0f,
-            steps = 29,
-            modifier = Modifier.fillMaxWidth().semantics { stateDescription = speedDescription },
-        )
+        TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled)
     }
 }
 

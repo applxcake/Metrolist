@@ -1594,4 +1594,6 @@
     <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
     <string name="openrouter_auth_instruction">Klistra in auktoriseringskoden som OpenRouter visar i webbläsaren.</string>
     <string name="openrouter_auth_code">Auktoriseringskod</string>
+    <string name="tempo_and_pitch">Tempo och tonhöjd</string>
+    <string name="playback_pitch">Tonhöjd (halvtoner)</string>
 </resources>

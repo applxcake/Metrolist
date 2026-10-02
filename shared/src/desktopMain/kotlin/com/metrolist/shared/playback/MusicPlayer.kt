@@ -124,6 +124,8 @@ class MusicPlayer constructor() {
     val volume: StateFlow<Float> = _volume.asStateFlow()
 
     private val _playbackSpeed = MutableStateFlow(1f)
+    private val _playbackPitch = MutableStateFlow(1f)
+    val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
@@ -751,6 +753,15 @@ class MusicPlayer constructor() {
     }
 
     fun playbackSpeed(): Float = _playbackSpeed.value
+
+    fun setPlaybackPitch(pitch: Float) {
+        require(pitch.isFinite() && pitch in 0.5f..2f)
+        synchronized(playerLock) {
+            audioPlayer.setPlaybackPitch(pitch)
+            nextPlayer?.setPlaybackPitch(pitch)
+            _playbackPitch.value = pitch
+        }
+    }
 
     fun setPlaybackSpeed(speed: Float) {
         require(speed.isFinite() && speed in 0.5f..2f)
@@ -1381,6 +1392,7 @@ class MusicPlayer constructor() {
             },
         ).also {
             it.setPlaybackSpeed(_playbackSpeed.value)
+            it.setPlaybackPitch(_playbackPitch.value)
             it.setAudioOutputEnabled(audioOutputEnabled)
         }
 

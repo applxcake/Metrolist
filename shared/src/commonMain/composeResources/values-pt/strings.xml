@@ -662,4 +662,6 @@
     <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
     <string name="openrouter_auth_instruction">Cole o código de autorização apresentado pelo OpenRouter no navegador.</string>
     <string name="openrouter_auth_code">Código de autorização</string>
+    <string name="tempo_and_pitch">Tempo e Nota Tónica</string>
+    <string name="playback_pitch">Altura do som (semitons)</string>
 </resources>

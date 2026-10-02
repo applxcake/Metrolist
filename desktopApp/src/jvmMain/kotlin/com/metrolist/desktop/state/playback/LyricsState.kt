@@ -278,7 +278,11 @@ object LyricsState {
             }
     }
 
-    fun fetchProviderResults(song: SongItem) {
+    fun fetchProviderResults(
+        song: SongItem,
+        customTitle: String? = null,
+        customArtist: String? = null,
+    ) {
         val requestId = ++providerResultsRequestId
         providerResultsJob?.cancel()
         providerResultsJob =
@@ -295,8 +299,8 @@ object LyricsState {
                         lyricsRepository
                             .getProviderResultsFlow(
                                 videoId = song.id,
-                                title = song.title,
-                                artist = song.artists.joinToString { it.name },
+                                title = customTitle ?: song.title,
+                                artist = customArtist ?: song.artists.joinToString { it.name },
                                 duration = (song.duration ?: 0) * 1000,
                                 album = song.album?.name,
                                 preferredProviders = preferred,

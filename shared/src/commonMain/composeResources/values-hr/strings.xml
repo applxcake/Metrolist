@@ -385,4 +385,6 @@
     <string name="canvas_source_youtube_music_video">YouTube glazbeni video</string>
     <string name="openrouter_auth_instruction">Zalijepite autorizacijski kod koji OpenRouter prikazuje u pregledniku.</string>
     <string name="openrouter_auth_code">Autorizacijski kod</string>
+    <string name="tempo_and_pitch">Tempo i visina tona</string>
+    <string name="playback_pitch">Visina tona (polutonovi)</string>
 </resources>

@@ -332,4 +332,6 @@
     <string name="settings_open_supported_links_title">باز کردن لینک‌های پشتیبانی شده</string>
     <string name="openrouter_auth_instruction">کد مجوزی را که OpenRouter در مرورگر شما نشان می‌دهد، جای‌گذاری کنید.</string>
     <string name="openrouter_auth_code">کد مجوز</string>
+    <string name="tempo_and_pitch">تمپو و زیر و بمی صدا</string>
+    <string name="playback_pitch">زیر و بمی صدا (نیم‌پرده)</string>
 </resources>

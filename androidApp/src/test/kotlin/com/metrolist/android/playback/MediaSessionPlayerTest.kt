@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import androidx.media3.common.C
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
@@ -42,6 +43,30 @@ import java.lang.reflect.Proxy
 
 @UnstableApi
 class MediaSessionPlayerTest {
+    @Test
+    fun `media session keeps tempo and pitch independent`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            adapter.playbackParameters = PlaybackParameters(1.25f, 0.75f)
+            assertEquals(PlaybackParameters(1.25f, 0.75f), adapter.playbackParameters)
+            adapter.setPlaybackSpeed(1.5f)
+            assertEquals(PlaybackParameters(1.5f, 0.75f), adapter.playbackParameters)
+            adapter.playbackParameters = PlaybackParameters(1.5f, 1.2f)
+            assertEquals(PlaybackParameters(1.5f, 1.2f), adapter.playbackParameters)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test
     fun `reporting metadata applies edits without changing queue identity`() {
         val raw =
@@ -1286,6 +1311,7 @@ private class RecordingPlaybackPlayer(
     val isPlaying = MutableStateFlow(false)
     val volume = MutableStateFlow(1f)
     val playbackSpeed = MutableStateFlow(1f)
+    val playbackPitch = MutableStateFlow(1f)
     val currentPosition = MutableStateFlow(0L)
     val bufferedPosition = MutableStateFlow(0L)
     val duration = MutableStateFlow(0L)
@@ -1359,6 +1385,24 @@ private class RecordingPlaybackPlayer(
 
             "getVolume" -> {
                 volume
+            }
+
+            "getPlaybackPitch" -> {
+                playbackPitch
+            }
+
+            "playbackSpeed" -> {
+                playbackSpeed.value
+            }
+
+            "setPlaybackSpeed" -> {
+                playbackSpeed.value = args!![0] as Float
+                Unit
+            }
+
+            "setPlaybackPitch" -> {
+                playbackPitch.value = args!![0] as Float
+                Unit
             }
 
             "getPlaybackSpeed" -> {

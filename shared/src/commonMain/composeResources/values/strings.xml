@@ -4830,4 +4830,6 @@
     <string name="canvas_source_youtube_music_video">YouTube music video</string>
     <!-- Translators: Apple Music brand name; keep untranslated. -->
     <string name="canvas_source_apple_music" translatable="false">Apple Music</string>
+    <string name="tempo_and_pitch">Tempo and pitch</string>
+    <string name="playback_pitch">Pitch (semitones)</string>
 </resources>

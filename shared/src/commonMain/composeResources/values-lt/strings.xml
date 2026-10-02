@@ -46,4 +46,6 @@
     <string name="canvas_source_youtube_music_video">YouTube muzikinis vaizdo įrašas</string>
     <string name="openrouter_auth_instruction">Įklijuokite „OpenRouter“ naršyklėje rodomą autorizavimo kodą.</string>
     <string name="openrouter_auth_code">Autorizavimo kodas</string>
+    <string name="tempo_and_pitch">Tempas ir garso aukštis</string>
+    <string name="playback_pitch">Garso aukštis (pustoniai)</string>
 </resources>

@@ -18,26 +18,28 @@ class AudioTempoProcessorTest {
     @Test
     fun tempoChangesDurationWithoutChangingPitchAndFlushesTail() {
         for (speed in listOf(0.5f, 1f, 1.25f, 2f)) {
-            val output = ByteArrayOutputStream()
-            AudioTempoProcessor(SAMPLE_RATE, 1, speed).use { processor ->
-                tone().asList().chunked(2048).forEach { processor.process(it.toByteArray(), output::write) }
-                val beforeFlush = output.size()
-                processor.process(null, output::write)
-                assertTrue(output.size() > beforeFlush, "Filter tail was not flushed at $speed")
+            for (pitch in listOf(0.5f, 1f, 1.5f, 2f)) {
+                val output = ByteArrayOutputStream()
+                AudioTempoProcessor(SAMPLE_RATE, 1, speed, pitch).use { processor ->
+                    tone().asList().chunked(2048).forEach { processor.process(it.toByteArray(), output::write) }
+                    val beforeFlush = output.size()
+                    processor.process(null, output::write)
+                    assertTrue(output.size() > beforeFlush, "Filter tail was not flushed at $speed")
+                }
+                val samples = ByteBuffer.wrap(output.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val expectedSamples = (SAMPLE_RATE * 2 / speed).toInt()
+                assertTrue(abs(samples.remaining() - expectedSamples) < SAMPLE_RATE / 10, "Wrong duration at $speed")
+                var crossings = 0
+                var previous = samples.get().toInt()
+                val count = samples.remaining() + 1
+                while (samples.hasRemaining()) {
+                    val current = samples.get().toInt()
+                    if (previous <= 0 && current > 0) crossings++
+                    previous = current
+                }
+                val frequency = crossings * SAMPLE_RATE.toDouble() / count
+                assertTrue(abs(frequency - 440 * pitch) < 8, "Wrong pitch $frequency Hz at speed $speed, pitch $pitch")
             }
-            val samples = ByteBuffer.wrap(output.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            val expectedSamples = (SAMPLE_RATE * 2 / speed).toInt()
-            assertTrue(abs(samples.remaining() - expectedSamples) < SAMPLE_RATE / 10, "Wrong duration at $speed")
-            var crossings = 0
-            var previous = samples.get().toInt()
-            val count = samples.remaining() + 1
-            while (samples.hasRemaining()) {
-                val current = samples.get().toInt()
-                if (previous <= 0 && current > 0) crossings++
-                previous = current
-            }
-            val frequency = crossings * SAMPLE_RATE.toDouble() / count
-            assertTrue(abs(frequency - 440) < 5, "Pitch changed to $frequency Hz at $speed")
         }
     }
 

@@ -2023,4 +2023,6 @@
     <string name="canvas">Canvas</string>
     <string name="openrouter_auth_instruction">Enganxeu el codi d’autorització que mostra OpenRouter al navegador.</string>
     <string name="openrouter_auth_code">Codi d’autorització</string>
+    <string name="tempo_and_pitch">Tempo i to</string>
+    <string name="playback_pitch">To (semitons)</string>
 </resources>

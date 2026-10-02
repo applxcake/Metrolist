@@ -926,6 +926,12 @@ object PlayerState {
     val userPlaylists get() = library.userPlaylists
     val userPlaylistMembership get() = library.userPlaylistMembership
     val isUserPlaylistsLoading get() = library.isUserPlaylistsLoading
+    var showAddToPlaylistSongs: List<SongItem>
+        get() = library.showAddToPlaylistSongs
+        set(value) {
+            library.showAddToPlaylistSongs = value
+        }
+
     var showAddToPlaylistSong: SongItem?
         get() = library.showAddToPlaylistSong
         set(value) {
@@ -2759,6 +2765,17 @@ object PlayerState {
                 }
             }
     }
+
+    fun fetchUserPlaylists(
+        songs: List<SongItem>,
+        signedIn: Boolean,
+    ) = library.fetchUserPlaylists(songs, signedIn)
+
+    fun addToPlaylist(
+        playlistId: String,
+        songs: List<SongItem>,
+        onResult: (Result<Unit>) -> Unit,
+    ) = library.addToPlaylist(playlistId, songs, onResult)
 
     fun dismissAddToPlaylist() = library.dismissAddToPlaylist()
 

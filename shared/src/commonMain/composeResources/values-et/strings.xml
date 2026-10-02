@@ -372,4 +372,6 @@
     <string name="canvas_source_youtube_music_video">YouTube\u0027i muusikavideo</string>
     <string name="openrouter_auth_instruction">Kleebi brauseris OpenRouteri kuvatud autoriseerimiskood siia.</string>
     <string name="openrouter_auth_code">Autoriseerimiskood</string>
+    <string name="tempo_and_pitch">Tempo ja helikõrgus</string>
+    <string name="playback_pitch">Helikõrgus (pooltoonid)</string>
 </resources>

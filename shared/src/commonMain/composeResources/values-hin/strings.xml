@@ -707,4 +707,6 @@
     <string name="canvas_source_youtube_music_video">YouTube music video</string>
     <string name="openrouter_auth_instruction">Apne browser mein OpenRouter ka dikhaya hua anumati code yahan chipkaaye.</string>
     <string name="openrouter_auth_code">Anumati code</string>
+    <string name="tempo_and_pitch">Gati aur sur</string>
+    <string name="playback_pitch">Sur (semitones)</string>
 </resources>

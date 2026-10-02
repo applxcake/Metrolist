@@ -85,6 +85,7 @@ class AudioPlayer(
 
     private var currentVolume = 1.0f
     private var audioOutputEnabled = true
+    private var currentPlaybackPitch = 1f
     private var currentPlaybackSpeed = 1f
     private val playbackFailed = AtomicBoolean(false)
     private val closeStarted = AtomicBoolean(false)
@@ -200,6 +201,7 @@ class AudioPlayer(
         AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
             synchronized(preparationLock) { it.setVolume(effectiveVolume()) }
             it.setPlaybackSpeed(currentPlaybackSpeed)
+            it.setPlaybackPitch(currentPlaybackPitch)
         }
 
     private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? =
@@ -499,6 +501,12 @@ class AudioPlayer(
             audioOutputEnabled = enabled
             renderer?.setVolume(effectiveVolume())
         }
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        require(pitch.isFinite() && pitch in 0.5f..2f)
+        currentPlaybackPitch = pitch
+        renderer?.setPlaybackPitch(pitch)
     }
 
     fun setPlaybackSpeed(speed: Float) {

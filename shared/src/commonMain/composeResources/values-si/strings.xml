@@ -46,4 +46,6 @@
     <string name="canvas_source_youtube_music_video">YouTube සංගීත වීඩියෝව</string>
     <string name="openrouter_auth_instruction">ඔබේ බ්‍රවුසරයේ OpenRouter පෙන්වන අවසර කේතය අලවන්න.</string>
     <string name="openrouter_auth_code">අවසර කේතය</string>
+    <string name="tempo_and_pitch">වේගය සහ ස්වර උස</string>
+    <string name="playback_pitch">ස්වර උස (අර්ධ ස්වර)</string>
 </resources>

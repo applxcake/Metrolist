@@ -46,4 +46,6 @@
     <string name="canvas_source_youtube_music_video">YouTube mūzikas video</string>
     <string name="openrouter_auth_instruction">Ielīmējiet autorizācijas kodu, ko OpenRouter parāda pārlūkprogrammā.</string>
     <string name="openrouter_auth_code">Autorizācijas kods</string>
+    <string name="tempo_and_pitch">Temps un skaņas augstums</string>
+    <string name="playback_pitch">Skaņas augstums (pustoņi)</string>
 </resources>

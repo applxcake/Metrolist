@@ -301,6 +301,7 @@ fun AlbumContextMenu(
             onShare = { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}") },
             onPlayNext = { withMediaSongs(album, songs, playback::playNext) },
             onAddToQueue = { withMediaSongs(album, songs, playback::addToQueue) },
+            onAddToPlaylist = { withMediaSongs(album, songs) { PlayerState.showAddToPlaylistSongs = it } },
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(album.id) else HomeState.pinSpeedDialItem(album)
             },

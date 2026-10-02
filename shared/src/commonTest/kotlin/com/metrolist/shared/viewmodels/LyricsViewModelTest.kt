@@ -63,6 +63,7 @@ class LyricsViewModelTest {
                 .line(10000L, "Second line")
                 .build(),
         onProvider: ((LyricsProvider) -> Unit)? = null,
+        onQuery: ((String, String) -> Unit)? = null,
     ): LyricsRepository {
         val fetcher =
             object : LyricsFetcher {
@@ -75,12 +76,45 @@ class LyricsViewModelTest {
                     provider: LyricsProvider,
                 ): LyricsWithProvider {
                     onProvider?.invoke(provider)
+                    onQuery?.invoke(title, artist)
                     return LyricsWithProvider(lrcContent, provider.name)
                 }
             }
         val client = HttpClient(MockEngine { respondOk() }).also { clients += it }
         return LyricsRepository(fetcher, LyricsTranslationClient(client))
     }
+
+    @Test
+    fun sourceSearchUsesEditedQueryAndKeepsSelectableResults() =
+        runTest {
+            val queries = mutableListOf<Pair<String, String>>()
+            Settings.shared.lyricsProviderOrder = "LRCLIB,PAXSENIX"
+            Settings.shared.lyricsEnabledProviders = "LRCLIB,PAXSENIX"
+            val viewModel =
+                LyricsViewModel(
+                    createRepository(onQuery = { title, artist -> queries += title to artist }),
+                    backgroundScope,
+                    StandardTestDispatcher(testScheduler),
+                )
+            viewModel.loadLyrics(testSong)
+            runCurrent()
+            queries.clear()
+            viewModel.loadProviderResults(testSong, "Edited title", "Edited artist")
+            runCurrent()
+            assertTrue(queries.isNotEmpty())
+            assertTrue(queries.all { it == "Edited title" to "Edited artist" })
+            val results = viewModel.uiState.value.providerResults
+            assertTrue(results.isNotEmpty())
+            viewModel.selectProviderResult(testSong, results.last())
+            runCurrent()
+            assertEquals(results.last().providerName, viewModel.uiState.value.provider)
+            assertEquals(
+                "Hello world",
+                viewModel.uiState.value.lyrics
+                    .first()
+                    .text,
+            )
+        }
 
     @Test
     fun loadLyricsUsesEnabledProviderSettings() =

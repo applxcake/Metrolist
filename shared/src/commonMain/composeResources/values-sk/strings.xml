@@ -736,4 +736,6 @@
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Telefón s Androidom</string>
     <string name="device_connect_device_type_desktop">Počítač</string>
+    <string name="tempo_and_pitch">Tempo a výška tónu</string>
+    <string name="playback_pitch">Výška tónu (poltóny)</string>
 </resources>

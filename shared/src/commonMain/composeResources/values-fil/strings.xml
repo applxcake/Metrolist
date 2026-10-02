@@ -2010,4 +2010,6 @@
     <string name="device_connect_handoff_pending">Nakabinbin ang Listen Together handoff.</string>
     <string name="device_connect_handoff_failed">Hindi maipagpatuloy ang Listen Together. Nagpapatuloy ang lokal na pag-playback.</string>
     <string name="canvas">Canvas</string>
+    <string name="tempo_and_pitch">Bilis at Tono</string>
+    <string name="playback_pitch">Tono (mga semitono)</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.ExperimentalApi
@@ -355,6 +356,7 @@ class ExoPlaybackPlayer(
     private val _wantsPlayback = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
     private val _playbackSpeed = MutableStateFlow(1f)
+    private val _playbackPitch = MutableStateFlow(1f)
     private val _currentPosition = MutableStateFlow(0L)
     private val _bufferedPosition = MutableStateFlow(0L)
     private val _duration = MutableStateFlow(0L)
@@ -375,6 +377,7 @@ class ExoPlaybackPlayer(
     override val wantsPlaybackState: StateFlow<Boolean> = _wantsPlayback.asStateFlow()
     override val volume: StateFlow<Float> = _volume.asStateFlow()
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    override val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
     override val duration: StateFlow<Long> = _duration.asStateFlow()
@@ -654,6 +657,14 @@ class ExoPlaybackPlayer(
         _playbackSpeed.value = speed.coerceAtLeast(0.1f)
         exo.setPlaybackSpeed(_playbackSpeed.value)
         nextPlayer?.setPlaybackSpeed(_playbackSpeed.value)
+    }
+
+    override fun setPlaybackPitch(pitch: Float) {
+        if (!pitch.isFinite()) return
+        // External MediaSession controllers can send arbitrary pitch values.
+        _playbackPitch.value = pitch.coerceIn(0.5f, 2f)
+        exo.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+        nextPlayer?.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
     }
 
     override fun setQueue(
@@ -1066,7 +1077,7 @@ class ExoPlaybackPlayer(
                     },
                 )
                 candidate.volume = 0f
-                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 setVideoTrackEnabled(
                     candidate,
@@ -1190,7 +1201,7 @@ class ExoPlaybackPlayer(
                         }
                     }
                 playbackReporters += reporter
-                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 nextPlayer = candidate
                 nextAudioSource = candidateAudioSource
@@ -1678,7 +1689,7 @@ class ExoPlaybackPlayer(
             try {
                 if (prepareInBackground) {
                     candidate.volume = 0f
-                    candidate.setPlaybackSpeed(_playbackSpeed.value)
+                    candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = targetPlaying()
@@ -1721,7 +1732,8 @@ class ExoPlaybackPlayer(
                                         ) {
                                             WarmReplacementAction.RETARGET -> {
                                                 candidate.playWhenReady = targetPlaying()
-                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                candidate.playbackParameters =
+                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                                 retargets++
                                                 sourceSeekPending = false
                                                 Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1754,17 +1766,20 @@ class ExoPlaybackPlayer(
 
                                             WarmReplacementAction.WAIT_FOR_SOURCE -> {
                                                 candidate.playWhenReady = false
-                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                candidate.playbackParameters =
+                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                             }
 
                                             WarmReplacementAction.COMMIT -> {
-                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                candidate.playbackParameters =
+                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                                 break
                                             }
 
                                             WarmReplacementAction.WAIT -> {
                                                 candidate.playWhenReady = targetPlaying()
-                                                candidate.setPlaybackSpeed(_playbackSpeed.value)
+                                                candidate.playbackParameters =
+                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                             }
                                         }
                                         delay(50L.milliseconds)
@@ -1837,7 +1852,7 @@ class ExoPlaybackPlayer(
                     if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
 
                 if (prepareInBackground) {
-                    candidate.setPlaybackSpeed(_playbackSpeed.value)
+                    candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     candidate.playWhenReady = continuePlaying
                     nextAudioSource?.updatePlaybackPosition(committedPosition)

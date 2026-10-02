@@ -211,4 +211,6 @@
     <string name="canvas_source_youtube_music_video">YouTubeミュージックビデオ</string>
     <string name="openrouter_auth_instruction">ブラウザーでOpenRouterに表示された認証コードを貼り付けてください。</string>
     <string name="openrouter_auth_code">認証コード</string>
+    <string name="tempo_and_pitch">再生速度と音程</string>
+    <string name="playback_pitch">音程（半音）</string>
 </resources>

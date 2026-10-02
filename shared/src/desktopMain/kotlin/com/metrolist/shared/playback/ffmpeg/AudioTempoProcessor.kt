@@ -20,23 +20,28 @@ import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.ffmpeg.global.avutil.av_frame_get_buffer
 import org.bytedeco.ffmpeg.global.avutil.av_frame_unref
 import org.bytedeco.javacpp.BytePointer
+import kotlin.math.roundToInt
 
-/** FFmpeg's streaming tempo filter keeps pitch unchanged when playback speed changes. */
+/** Separate tempo and sample-rate filters change speed and pitch independently. */
 internal class AudioTempoProcessor(
     private val sampleRate: Int,
     private val channelCount: Int,
     speed: Float,
+    pitch: Float = 1f,
 ) : AutoCloseable {
     private val graph = avfilter_graph_alloc()
     private val input = av_frame_alloc()
     private val output = av_frame_alloc()
     private val source = AVFilterContext(null)
     private val tempo = AVFilterContext(null)
+    private val secondTempo = AVFilterContext(null)
+    private val pitchRate = (sampleRate * pitch).roundToInt()
     private val sink = AVFilterContext(null)
     private var timestamp = 0L
 
     init {
         try {
+            require(pitch.isFinite() && pitch in 0.5f..2f)
             graph.nb_threads(1)
             val format = AVFilterContext(null)
             check(
@@ -50,10 +55,32 @@ internal class AudioTempoProcessor(
                 ) >= 0,
             )
             check(avfilter_graph_create_filter(tempo, avfilter_get_by_name("atempo"), "tempo", tempoExpression(speed), null, graph) >= 0)
+            // Pitch compensation stays fixed, so changing speed does not retime its buffered audio.
+            val rate = AVFilterContext(null)
+            val resample = AVFilterContext(null)
+            check(
+                avfilter_graph_create_filter(
+                    secondTempo,
+                    avfilter_get_by_name("atempo"),
+                    "pitch_compensation",
+                    tempoExpression(sampleRate.toFloat() / pitchRate),
+                    null,
+                    graph,
+                ) >=
+                    0,
+            )
+            check(avfilter_graph_create_filter(rate, avfilter_get_by_name("asetrate"), "pitch", pitchRate.toString(), null, graph) >= 0)
+            check(
+                avfilter_graph_create_filter(resample, avfilter_get_by_name("aresample"), "resample", sampleRate.toString(), null, graph) >=
+                    0,
+            )
             check(avfilter_graph_create_filter(format, avfilter_get_by_name("aformat"), "format", "sample_fmts=s16", null, graph) >= 0)
             check(avfilter_graph_create_filter(sink, avfilter_get_by_name("abuffersink"), "output", null as String?, null, graph) >= 0)
             check(avfilter_link(source, 0, tempo, 0) >= 0)
-            check(avfilter_link(tempo, 0, format, 0) >= 0)
+            check(avfilter_link(tempo, 0, secondTempo, 0) >= 0)
+            check(avfilter_link(secondTempo, 0, rate, 0) >= 0)
+            check(avfilter_link(rate, 0, resample, 0) >= 0)
+            check(avfilter_link(resample, 0, format, 0) >= 0)
             check(avfilter_link(format, 0, sink, 0) >= 0)
             check(avfilter_graph_config(graph, null) >= 0)
         } catch (error: Throwable) {

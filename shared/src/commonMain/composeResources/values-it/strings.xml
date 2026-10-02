@@ -2050,4 +2050,6 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="openrouter_auth_instruction">Incolla il codice di autorizzazione mostrato da OpenRouter nel browser.</string>
     <string name="openrouter_auth_code">Codice di autorizzazione</string>
+    <string name="tempo_and_pitch">Tempo e tono</string>
+    <string name="playback_pitch">Tono (semitoni)</string>
 </resources>

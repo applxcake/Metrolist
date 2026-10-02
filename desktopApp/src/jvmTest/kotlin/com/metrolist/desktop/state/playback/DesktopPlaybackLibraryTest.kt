@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state.playback
 
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +17,50 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopPlaybackLibraryTest {
+    @Test
+    fun albumAddsEveryTrackInOrderSkipsDuplicatesAndReportsFailures() =
+        runTest {
+            val songs =
+                listOf("first", "existing", "last").map {
+                    SongItem(id = it, title = it, artists = emptyList(), thumbnail = null, album = null)
+                }
+            val additions = mutableListOf<String>()
+            var failLast = true
+            val library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("Injected actions do not use a database") },
+                    loadPlaylists = { listOf(PlaylistItem("LPlocal", "Local", null, isEditable = true, isLocal = true)) },
+                    containsSong = { _, songId -> songId == "first" },
+                    addSong = { _, song, local ->
+                        assertTrue(local)
+                        additions += song.id
+                        when {
+                            song.id == "existing" -> Result.failure(PlaylistSongAlreadyPresentException())
+                            song.id == "last" && failLast -> Result.failure(IllegalStateException())
+                            else -> Result.success(Unit)
+                        }
+                    },
+                )
+            library.showAddToPlaylistSongs = songs
+            library.fetchUserPlaylists(songs, signedIn = false)
+            runCurrent()
+            assertTrue(library.userPlaylistMembership.isEmpty(), "One existing track must not disable an album addition")
+            var result: Result<Unit>? = null
+            library.addToPlaylist("LPlocal", songs) { result = it }
+            runCurrent()
+            assertTrue(result?.isFailure == true)
+            assertEquals(songs.map { it.id }, additions)
+            failLast = false
+            additions.clear()
+            library.addToPlaylist("LPlocal", songs) { result = it }
+            runCurrent()
+            assertTrue(result?.isSuccess == true)
+            assertEquals(songs.map { it.id }, additions)
+            library.dismissAddToPlaylist()
+            assertTrue(library.showAddToPlaylistSongs.isEmpty())
+        }
+
     @Test
     fun replacingAndDismissingRequestsCannotPublishStaleMembership() =
         runTest {

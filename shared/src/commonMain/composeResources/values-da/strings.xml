@@ -50,4 +50,6 @@
     <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
     <string name="openrouter_auth_instruction">Indsæt godkendelseskoden, som OpenRouter viser i din browser.</string>
     <string name="openrouter_auth_code">Godkendelseskode</string>
+    <string name="tempo_and_pitch">Tempo og tonehøjde</string>
+    <string name="playback_pitch">Tonehøjde (halvtoner)</string>
 </resources>

@@ -2104,4 +2104,6 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="openrouter_auth_instruction">Вставьте код авторизации, показанный OpenRouter в браузере.</string>
     <string name="openrouter_auth_code">Код авторизации</string>
+    <string name="tempo_and_pitch">Темп и высота тона</string>
+    <string name="playback_pitch">Высота тона (полутоны)</string>
 </resources>

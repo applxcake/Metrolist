@@ -224,4 +224,6 @@
     <string name="canvas_source_youtube_music_video">סרטון מוזיקה ביוטיוב</string>
     <string name="openrouter_auth_instruction">יש להדביק את קוד ההרשאה שמוצג על ידי OpenRouter בדפדפן שלך.</string>
     <string name="openrouter_auth_code">קוד הרשאה</string>
+    <string name="tempo_and_pitch">קצב וגובה צליל</string>
+    <string name="playback_pitch">גובה צליל (חצאי טונים)</string>
 </resources>

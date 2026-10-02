@@ -527,10 +527,12 @@ class MediaSessionPlayer(
 
     override fun getTotalBufferedDuration(): Long = (bufferedPosition - currentPosition).coerceAtLeast(0L)
 
-    override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters(musicPlayer.playbackSpeed())
+    override fun getPlaybackParameters(): PlaybackParameters =
+        PlaybackParameters(musicPlayer.playbackSpeed(), musicPlayer.playbackPitch.value)
 
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
         setPlaybackSpeed(playbackParameters.speed)
+        musicPlayer.setPlaybackPitch(playbackParameters.pitch)
     }
 
     override fun getCurrentTimeline(): Timeline {

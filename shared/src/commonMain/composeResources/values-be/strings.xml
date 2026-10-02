@@ -202,4 +202,6 @@
     <string name="canvas_source_youtube_music_video">Музычнае відэа з ютуба</string>
     <string name="openrouter_auth_instruction">Устаўце код аўтарызацыі, паказаны OpenRouter у вашым браўзеры.</string>
     <string name="openrouter_auth_code">Код аўтарызацыі</string>
+    <string name="tempo_and_pitch">Тэмп і вышыня тону</string>
+    <string name="playback_pitch">Вышыня тону (паўтоны)</string>
 </resources>

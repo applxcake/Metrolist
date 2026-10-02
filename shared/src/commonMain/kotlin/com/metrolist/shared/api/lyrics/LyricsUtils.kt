@@ -7,8 +7,8 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 
 /**
- * Utility object for parsing and querying MLX-format lyrics.
- * All providers output the MLX format; this object is the single
+ * Utility object for parsing and querying MLX and legacy lyrics.
+ * Providers output MLX; saved lyrics may also be Voxen or LRC. This is the single
  * entry point for the UI layer.
  */
 object LyricsUtils {
@@ -29,6 +29,11 @@ object LyricsUtils {
             null
         }
     }
+
+    fun toPlainText(lines: List<LyricsEntry>): String =
+        lines.joinToString("\n") { line ->
+            listOfNotNull(line.text, line.backgroundText?.takeIf { it.isNotBlank() }).joinToString("\n")
+        }
 
     // Playback
 

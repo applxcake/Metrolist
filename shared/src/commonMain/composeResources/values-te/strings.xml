@@ -463,4 +463,6 @@
     <string name="lyrics_auto_scroll">స్వయంగా పాట సాహిత్యాలను స్క్రోల్ చెయ్యండి.</string>
     <string name="openrouter_auth_instruction">మీ బ్రౌజర్‌లో OpenRouter చూపిన అనుమతి కోడ్‌ను అతికించండి.</string>
     <string name="openrouter_auth_code">అనుమతి కోడ్</string>
+    <string name="tempo_and_pitch">టెంపో మరియు పిచ్</string>
+    <string name="playback_pitch">శ్రుతి (అర్ధ స్వరాలు)</string>
 </resources>

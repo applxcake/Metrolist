@@ -1425,4 +1425,6 @@
     <string name="spotify_login_page_failed">Échec de chargement de la page d\u0027identification Spotify: %1$s</string>
     <string name="delete_failed">Échec de la suppression</string>
     <string name="delete_playlist">Supprimer la liste de lecture</string>
+    <string name="tempo_and_pitch">Tempo et hauteur tonale</string>
+    <string name="playback_pitch">Hauteur tonale (demi-tons)</string>
 </resources>

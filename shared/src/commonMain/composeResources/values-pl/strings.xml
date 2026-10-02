@@ -2101,4 +2101,6 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="openrouter_auth_instruction">Wklej kod autoryzacyjny wyświetlony przez OpenRouter w przeglądarce.</string>
     <string name="openrouter_auth_code">Kod autoryzacyjny</string>
+    <string name="tempo_and_pitch">Tempo i wysokość</string>
+    <string name="playback_pitch">Wysokość dźwięku (półtony)</string>
 </resources>

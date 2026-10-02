@@ -993,4 +993,6 @@
     <string name="canvas_source_youtube_music_video">Video muzik YouTube</string>
     <string name="openrouter_auth_instruction">Tampalkan kod kebenaran yang dipaparkan oleh OpenRouter dalam pelayar anda.</string>
     <string name="openrouter_auth_code">Kod kebenaran</string>
+    <string name="tempo_and_pitch">Tempo dan Nada</string>
+    <string name="playback_pitch">Nada (semiton)</string>
 </resources>

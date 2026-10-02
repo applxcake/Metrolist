@@ -53,12 +53,13 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AddToPlaylistDialog() {
-    val song = PlayerState.showAddToPlaylistSong ?: return
-    var addErrorPlaylist by remember(song.id) { mutableStateOf<String?>(null) }
-    var addInProgress by remember(song.id) { mutableStateOf(false) }
+    val songs = PlayerState.showAddToPlaylistSongs
+    if (songs.isEmpty()) return
+    var addErrorPlaylist by remember(songs) { mutableStateOf<String?>(null) }
+    var addInProgress by remember(songs) { mutableStateOf(false) }
 
-    LaunchedEffect(song.id, AuthState.isSignedIn) {
-        PlayerState.fetchUserPlaylists(song, AuthState.isSignedIn)
+    LaunchedEffect(songs, AuthState.isSignedIn) {
+        PlayerState.fetchUserPlaylists(songs, AuthState.isSignedIn)
     }
 
     fun dismiss() {
@@ -128,7 +129,7 @@ fun AddToPlaylistDialog() {
                                     onClick = {
                                         addErrorPlaylist = null
                                         addInProgress = true
-                                        PlayerState.addToPlaylist(playlist.id, song) { result ->
+                                        PlayerState.addToPlaylist(playlist.id, songs) { result ->
                                             addInProgress = false
                                             result.fold(
                                                 onSuccess = { dismiss() },

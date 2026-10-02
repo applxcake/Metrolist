@@ -217,4 +217,6 @@
     <string name="canvas_source_youtube_music_video">YouTube musikkvideo</string>
     <string name="openrouter_auth_instruction">Lim inn autorisasjonskoden som OpenRouter viser i nettleseren.</string>
     <string name="openrouter_auth_code">Autorisasjonskode</string>
+    <string name="tempo_and_pitch">Tempo og tonehøyde</string>
+    <string name="playback_pitch">Tonehøyde (halvtoner)</string>
 </resources>

@@ -218,4 +218,6 @@
     <string name="canvas_source_youtube_music_video">Музикален видеоклип в YouTube</string>
     <string name="openrouter_auth_instruction">Поставете кода за упълномощаване, показан от OpenRouter в браузъра ви.</string>
     <string name="openrouter_auth_code">Код за упълномощаване</string>
+    <string name="tempo_and_pitch">Темпо и височина</string>
+    <string name="playback_pitch">Височина на тона (полутонове)</string>
 </resources>
