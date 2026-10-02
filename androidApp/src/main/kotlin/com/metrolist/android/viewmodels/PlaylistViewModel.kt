@@ -34,6 +34,7 @@ import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -154,7 +155,6 @@ class PlaylistViewModel(
                             _isLoading.value = true
                         }
 
-                        println("PlaylistViewModel: Loading playlist $id")
                         val page =
                             withContext(Dispatchers.IO) {
                                 GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
@@ -164,7 +164,6 @@ class PlaylistViewModel(
                             if (!hadCachedPlaylist) _errorMessage.value = resources.getString(R.string.playlist_unavailable)
                             return@launch
                         }
-                        println("PlaylistViewModel: Data received, keys: ${data.keys}")
 
                         // Extract playlist info from header
                         val playlistInfo =
@@ -173,7 +172,6 @@ class PlaylistViewModel(
                                 ?.firstOrNull()
                         _playlistInfo.value = playlistInfo
                         _page.value = page
-                        println("PlaylistViewModel: Playlist info loaded")
 
                         val songs = data.playlistSongs()
                         _playlistTrackCount.value = songs.size
@@ -182,13 +180,11 @@ class PlaylistViewModel(
                         _isLoading.value = false
                         // Never replace a complete offline playlist with an unfinished page.
                         if (!page.hasMore) cachePlaylist(id, playlistInfo, songs)
-                        println("PlaylistViewModel: Found ${songs.size} songs")
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
                         if (playlistId == null || !loadLocalPlaylist(playlistId, preferBrowseId = true)) {
-                            println("PlaylistViewModel: Error loading playlist: ${t.message}")
-                            t.printStackTrace()
+                            Logger.e("PlaylistViewModel", "Error loading playlist", t)
                             _errorMessage.value = t.message ?: resources.getString(R.string.error_unknown)
                         }
                     } finally {

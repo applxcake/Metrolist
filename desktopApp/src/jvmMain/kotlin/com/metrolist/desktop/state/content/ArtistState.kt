@@ -24,6 +24,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -401,7 +402,7 @@ object ArtistState {
         try {
             lastFmImageFromInfo(LastFM.getArtistInfo(GlobalInnerTube.client, name))
         } catch (e: Exception) {
-            e.printStackTrace()
+            Logger.w("ArtistState", "Last.fm icon fetch failed", e)
             null
         }
 

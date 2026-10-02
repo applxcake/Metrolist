@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -32,7 +33,7 @@ class KuGouLyricsProvider(
             val lrc = downloadLyrics(searchResult.first, searchResult.second) ?: return null
             lrcToMlx(lrc.normalize(), title, artist)
         } catch (e: Exception) {
-            println("KuGou lyrics error: ${e.message}")
+            Logger.w("KuGouLyrics", "Lyrics fetch failed", e)
             null
         }
 

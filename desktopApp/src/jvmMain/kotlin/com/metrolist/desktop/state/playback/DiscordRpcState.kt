@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import java.util.LinkedHashMap
+import java.util.Locale
 
 object DiscordRpcState {
     // Discord RPC Preferences
@@ -88,6 +89,31 @@ object DiscordRpcState {
             }
     }
 
+    private class Labels(
+        val locale: Locale,
+        val unknownArtist: String,
+        val unknownAlbum: String,
+        val button1: String,
+        val button2: String,
+    )
+
+    private var cachedLabels: Labels? = null
+
+    // Resolved once per locale instead of blocking on every presence update.
+    private fun labels(): Labels {
+        val locale = Locale.getDefault()
+        cachedLabels?.takeIf { it.locale == locale }?.let { return it }
+        return runBlocking {
+            Labels(
+                locale,
+                getString(Res.string.unknown_artist),
+                getString(Res.string.discord_unknown_album),
+                getString(Res.string.discord_button1_text_default),
+                getString(Res.string.discord_button2_text_default),
+            )
+        }.also { cachedLabels = it }
+    }
+
     internal fun updateDiscordRpc() {
         if (!PlayerState.externalReportingEnabled || !discordRpcEnabled) {
             DiscordRpcManager.clear()
@@ -100,6 +126,7 @@ object DiscordRpcState {
                 return
             }
         val isPlaying = PlayerState.isPlaying
+        val labels = labels()
 
         val now = System.currentTimeMillis()
         val currentPosition = PlayerState.player.currentPosition.value
@@ -109,7 +136,7 @@ object DiscordRpcState {
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { runBlocking { getString(Res.string.unknown_artist) } }
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { labels.unknownArtist }
         val songTitle = song.title
 
         val settings = Settings.shared
@@ -132,9 +159,7 @@ object DiscordRpcState {
                     resolveDiscordButtonLabel(
                         settings.discordButton1Text,
                         DiscordDefaults.BUTTON1_LABEL,
-                        runBlocking {
-                            getString(Res.string.discord_button1_text_default)
-                        },
+                        labels.button1,
                     ),
                 btn1Url = settings.discordButton1Url,
                 btn2Enabled = settings.discordButton2Enabled,
@@ -142,14 +167,12 @@ object DiscordRpcState {
                     resolveDiscordButtonLabel(
                         settings.discordButton2Text,
                         DiscordDefaults.BUTTON2_LABEL,
-                        runBlocking {
-                            getString(Res.string.discord_button2_text_default)
-                        },
+                        labels.button2,
                     ),
                 btn2Url = settings.discordButton2Url,
-                basicBtn1Label = runBlocking { getString(Res.string.discord_button1_text_default) },
-                basicBtn2Label = runBlocking { getString(Res.string.discord_button2_text_default) },
-                unknownAlbum = runBlocking { getString(Res.string.discord_unknown_album) },
+                basicBtn1Label = labels.button1,
+                basicBtn2Label = labels.button2,
+                unknownAlbum = labels.unknownAlbum,
             )
 
         DiscordRpcManager.setActivity(

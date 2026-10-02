@@ -25,6 +25,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterEpisodeSearchResults
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -270,7 +271,7 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
+            Logger.e("YouTubeSearch", "Search summary failed", e)
             SearchSummaryPage(emptyList())
         }
 
