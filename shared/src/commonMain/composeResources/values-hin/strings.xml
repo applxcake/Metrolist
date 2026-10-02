@@ -5,7 +5,6 @@
     <string name="songs">Gaane</string>
     <string name="artists">Kalakar</string>
     <string name="albums">Albumein</string>
-    <string name="similar_artists">Ek jaise kalakar</string>
     <string name="playlists">Geet suchiyan</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d chuna gaya</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">Turant chune</string>
     <string name="forgotten_favorites">Bhule huye pasandide</string>
     <string name="keep_listening">Sunte rahe</string>
-    <string name="jump_back_in">Fir se sunein</string>
-    <string name="made_for_you">Aapke liye banaya gaya</string>
-    <string name="your_youtube_library">Aapki Youtube Music ki library</string>
     <string name="similar_to">Ke jaisa</string>
     <string name="new_releases">Naye gaane</string>
     <string name="podcasts_for_you">Aapke liye podcasts</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">Pasand kiye gaye gaane</string>
     <string name="downloaded_songs">Download kiye gaye gaane</string>
     <string name="retry">Dubara kare</string>
-    <string name="try_again">Vapas kare</string>
     <string name="shuffle">Kram badle</string>
     <string name="reset">Pehle jaisa kare</string>
     <string name="mix">Mile jule</string>
@@ -102,7 +97,6 @@
     <string name="save">Save kare</string>
     <string name="edit_playlist">Geet suchi ko edit kare</string>
     <string name="create_playlist">Geet suchi banaye</string>
-    <string name="could_not_create_playlist">Geet suchi nahi ban payi: %1$s</string>
     <string name="error_playlist_name_empty">Geet suchi ki naam khali nahi ho sakti.</string>
     <string name="duplicates">Ek jaise</string>
     <string name="add_anyway">Fir bhi jode</string>
@@ -180,7 +174,6 @@
     <string name="storage">Storage</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Gaane ki video ki quality</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Gaane ki video ke liye deafult resolution liya gaya hai</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Apne aap</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Apne aap (Sujhaya gaya)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video ki resolution</string>
@@ -236,7 +229,6 @@
     <string name="block_screenshots_desc">Screenshoton aur screen recordingon ko rokta hain. App ka content haal ki screen aur dusri asurakshit screen bhi chupi rahti hai.</string>
     <string name="hidden_playlists">Chupi hui library ki cheezen</string>
     <string name="hidden_playlists_desc">Apni library se chupayi gayi cheezon ko fir se le</string>
-    <string name="hidden_playlists_count">Chupayi gayi: %1$d</string>
     <string name="hidden_playlists_empty">Library me kuch bhi chupi cheezein nahi hain</string>
     <string name="hidden_playlists_empty_desc">Library ki screen se chupayi hui cheezein yaha dikhegi.</string>
     <string name="hide_from_library">Library se chupaye</string>
@@ -253,7 +245,6 @@
     <string name="preview">Pehle se dekhe</string>
     <string name="about">Hum</string>
     <string name="app_version">App ki version</string>
-    <string name="credits_lead_developer">Mukhya Developer</string>
     <string name="credits_android_lead">Mukhya Android ka developer</string>
     <string name="credits_desktop_lead">Mukhya computer app developer</string>
     <string name="credits_creator">Metrolist banane wale</string>
@@ -264,19 +255,15 @@
     <string name="credits_lyrics_ui_services">Lyrics ki roop aur sewayein</string>
     <string name="credits_android_designer">Android ka designer</string>
     <string name="credits_wearos_designer">WearOS ka designer</string>
-    <string name="sponsor_android_development">Android app banane me madad kare</string>
     <string name="open_website">Website khole</string>
     <string name="open_github_profile">Github ki profile khole</string>
     <string name="sponsor_developer">Developer ki madad kare</string>
-    <string name="credits_collaborator">Sahyogi</string>
     <string name="credits_view_repo">Repository dekhe</string>
     <string name="credits_license_name">License</string>
     <string name="credits_license_desc">Metrolist GPL-3.0 license ke antargat aata hai.</string>
-    <string name="wanna_play_favorite_song">Apna pasandida gaana chalana chahte ho?</string>
     <string name="yeah">Haaaaaaaa!</string>
     <string name="credits_collaborators_section">Saath dene wale</string>
     <string name="community_and_info">Samuday aur Jaankari</string>
-    <string name="buy_mo_a_coffee">Mo ko ek coffee khareed de</string>
     <string name="devmode_already_active" translatable="true">Devmode pehle se hi chaalu hai</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d yogdan</item>
@@ -312,10 +299,6 @@
     <string name="discord_refresh_rate_limited">Wapas update karne se pehle thodi der ruke</string>
     <string name="discord_refresh_error">Jaankari update nahi ho payi</string>
     <string name="integrations">Judi sewayein</string>
-    <string name="discord_integration_description">Apni Discord profile pe abhi chal raha gaana dikhaye</string>
-    <string name="lastfm_integration_description">Last.fm ko jode aur chalaye hue gaane de</string>
-    <string name="listenbrainz_integration_description">ListenBrainz ko jode aur chalaye hue gaane de</string>
-    <string name="listen_together_integration_description">Apne doston ke saath gaane sune</string>
     <string name="settings_interface">Roop-rang</string>
     <string name="settings_appearance_description">Metrolist ka roop-rang badle</string>
     <string name="settings_android_auto_description">Android ki apni roop-rang ko badle</string>
@@ -337,7 +320,6 @@
     <string name="settings_updates_available_description">Metrolist ki ek nayi badlaw uplabdh hai</string>
     <string name="settings_about_title">Metrolist ke baare me</string>
     <string name="settings_search_placeholder">Settings khoje</string>
-    <string name="settings_search_results">Prinaam khoje</string>
     <string name="settings_search_no_results">Koi settings nahi mili</string>
     <string name="settings_search_no_results_desc">%1$s ke jaisi kuch nahi mili</string>
     <string name="search_no_results">Koi parinaam nahi mili</string>
@@ -425,7 +407,6 @@
     <string name="appearance_show_cached_playlist">Cache ki gayi geet suchi dikhaye</string>
     <string name="player_settings_title">Geet niyantran aur aawaz</string>
     <string name="lyrics_settings_title">Lyrics</string>
-    <string name="lyrics_upstream_providers">Lyrics ke sutra</string>
     <string name="sources">Sutrein</string>
     <string name="lyrics_provider_better_lyrics_description">Sabdo ke saath sync kiye gaye TTML, gayak ki bhumika, piche me gaaye gaye bol aur uplabh hone par lipi ki antaran.</string>
     <string name="lyrics_provider_unison_description">YouTube ID ya gaane ki jaankari ke aadhar par logon dwara milaye gaye sutra jo sabdo ke saath sync kiye gaye, pankti ke saath sync kiye gaye ya samanya lyrics de.</string>
@@ -462,10 +443,6 @@
     <string name="blocked_songs_empty_desc">Geet ko geet niyantran ke menu se napasand kare taki we gaane chalne aur sujhaw me na aaye.</string>
     <string name="blocked_artists_empty">Koi roke gaye kalakar nahi</string>
     <string name="blocked_artists_empty_desc">Kalakar ko geet niyantran ke menu se roke taki we geet chalne aur sujhaw me na aaye.</string>
-    <plurals name="blocked_songs_count">
-        <item quantity="one">%1$d gaana napasand</item>
-        <item quantity="other">%1$d gaane napasand</item>
-    </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="one">%1$d kalakar roka gaya</item>
         <item quantity="other">%1$d kalakar roke gaye</item>
@@ -494,11 +471,7 @@
     <string name="voice_search_unavailable">Is device me aawaz se khoj uplabdh nahi hai.</string>
     <string name="voice_search_setting_desc">Aawaz se khoj karne ke liye dhwani yantra ke button ka prayog kare. Aas pas chal rahe gaane ko pehchanne ke liye khoj ki navigation wali cheez ko dabakar rakhe.</string>
     <string name="backup_restore_title">Vapas lana aur Aayat</string>
-    <string name="import_csv_playlist">CSV se geet suchi aayat kare</string>
-    <string name="import_csv_playlist_description">CSV se gaane dhundhkar milaye aur sthaniy ya YouTube Music geet suchi banaye</string>
     <string name="import_youtube_playlist">YouTube geet suchi aayat kare</string>
-    <string name="import_youtube_playlist_description">Sarvjanik geet suchi ko nayi ya pehle se maujood geet suchi me copy kare</string>
-    <string name="import_spotify_playlist_description">Spotify me sign in kare, ek ya anek geet chune, pehle unhe dekhe, aur chalne layak YouTube Music gaano se milaye</string>
     <string name="spotify_sign_in">Spotify me sign in kare</string>
     <string name="spotify_sign_in_again">Wapas sign in kare</string>
     <string name="spotify_choose_playlists_supporting">Aap jin geet suchiyo ko Metrolist me laana chahte he unhe chune.</string>
@@ -510,28 +483,12 @@
         <item quantity="one">%1$d geet suchi</item>
         <item quantity="other">%1$d geet suchiya</item>
     </plurals>
-    <string name="spotify_import_multiple_title">Spotify se geet suchiya aayat kare</string>
-    <string name="spotify_import_multiple_description">Har ek Spotify ki geet suchi ek alag geet suchi ki tarah aayat ki jayehi apne maujuda naam ke saath.</string>
-    <string name="spotify_loading_title">Geet suchiya load ki ja rahi hai</string>
-    <string name="spotify_matching_title">Milte julte gaane</string>
     <string name="spotify_track_limit_warning">Spotify ke aayat har geet suchi me 5000 gaano tak simit hai.</string>
-    <string name="spotify_batch_import_success">%2$s ke saath %1$d geet suchiya aayat ki gayi</string>
-    <string name="spotify_batch_import_partial">%3$s ke saath %2$d me se %1$d geet suchiya aayat ki gayi. %4$d nahi ho payi.</string>
-    <string name="spotify_batch_import_failed">Chune hue Spotify geet suchiyo me se koi bhi aayat nahi ho paaye.</string>
-    <string name="spotify_import_cancelled">Spotify ki aayat rok di gayi. Aap tayyar hone par dobara koshish kar sakte hai.</string>
     <plurals name="spotify_playlist_track_count">
         <item quantity="one">%1$d gaana</item>
         <item quantity="other">%1$d gaane</item>
     </plurals>
-    <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">%1$d geet suchi chhod di gayi kyuki unka gaana load nahi ho paaya.</item>
-        <item quantity="other">%1$d geet suchiya chhod di gayi kyuki unke gaane load nahi ho paaye.</item>
-    </plurals>
-    <string name="spotify_import_skipped_details">Ye geet suchiya load nahi ho paayi:\n%1$s</string>
-    <string name="spotify_login_failed">Spotify sign in nahi hui: %1$s</string>
     <string name="spotify_login_page_failed">Spotify ki sign in load nahi ho paayi: %1$s</string>
-    <string name="spotify_library_load_failed">Aapki Spotify ki library load nahi ho paayi: %1$s</string>
-    <string name="spotify_playlist_load_failed">Chune gaye Spotify ki geet suchiya load nahi ho paayi: %1$s</string>
     <string name="import_playlist">Geet suchi aayat kare</string>
     <string name="playlist_url">Geet suchi ki URL ya ID</string>
     <string name="playlist_name">Geet suchi ki naam</string>
@@ -542,8 +499,6 @@
         <item quantity="one">Aayat kiya gaya %1$d gaana</item>
         <item quantity="other">Aayat kiye gaye %1$d gaane</item>
     </plurals>
-    <string name="playlist_import_no_new_songs">Koi naye gaane jode nahi gaye.</string>
-    <string name="playlist_import_no_matches">Chalane layak koi YouTube Music ke saman gaane nahi mil paye.</string>
     <string name="backup_restore_export_desc">ZIP file me settings, library ki database, geet suchiya, pasand, aur itihas niryat kare.</string>
     <string name="backup_restore_import_desc">Metrolist backup ko vapas laye. Safaltapurwak vapas liye jaane par app fir se shuru hoga.</string>
     <string name="backup_restore_busy">Kiya jaa raha…</string>
@@ -551,14 +506,10 @@
     <string name="backup_sensitive_message">Backup me aapke API chabhiya, authentication cookies, session tokens, aur anya samwedansheel jaankariya hai. File jiske pas hogi wo aapke account tak pohonch sakte hain. Ise SURAKSHIT ROOP se rakhe aur kabhi SAJHA NA KARE.</string>
     <string name="restore_in_progress">Backup vapas liya jaa raha hai…\nMetrolist apne aap fir se shuru hoga.</string>
     <string name="scrobble_section">Sunne ka record kiya jaa raha hai</string>
-    <string name="scrobble_not_connected">Juda nahi hai</string>
-    <string name="scrobble_signed_in_as">%1$s ki tarah sign kiya gaya</string>
-    <string name="scrobble_connected_as">%1$s ki tarah joda gaya</string>
     <string name="scrobble_tap_to_disconnect">Jod hatane ke liye dabaye</string>
     <string name="scrobble_enable">Sunne ka record shuru kare</string>
     <string name="scrobble_now_playing">Ab badlaw chalaye jaa rahe</string>
     <string name="scrobble_connecting">Joda jaa raha hai…</string>
-    <string name="scrobble_login_required_error">Kripya naam aur password dale</string>
     <string name="scrobble_login_failed">Login asafal hui</string>
     <string name="scrobble_connection_failed">Jud nahi payi</string>
     <string name="scrobble_sensitivity">Samwedansheelta</string>
@@ -572,11 +523,7 @@
     <string name="lastfm_now_playing_description">Last.fm me abhi chal raha gaana dikhaye</string>
     <string name="lastfm_connect_title">Last.fm jode</string>
     <string name="lastfm_connect_description">Record shuru karne ke liye Last.fm khate ki jaankariya dale</string>
-    <string name="lastfm_home_title">Aapke Last.fm ke records</string>
     <string name="lastfm_home_title_short">Mukhya bhag</string>
-    <string name="lastfm_source_badge">Last.fm dwara sanchalit</string>
-    <string name="lastfm_obsession_title">Maujooda dhun</string>
-    <string name="lastfm_play_count">%1$s baar suna gaya</string>
     <string name="lastfm_show_on_home">Mukhya par dikhaye</string>
     <string name="lastfm_show_on_home_description">Aapke sabse pasandida kalakar aur dhun ko mukhya bhaag par dikhaye</string>
     <string name="lastfm_friends_title">Dost ki gatiwidhi</string>
@@ -600,7 +547,6 @@
     <string name="restore_stage_restarting_app">App ko fir se shuru kiya jaa raha hai</string>
     <string name="widget_playlists_description">Chhote geet niyantran ke geet suchi me aasan rasta</string>
     <string name="choose_something_below">Niche se kuch chune</string>
-    <string name="content_filters_title">Content ki filter</string>
     <string name="content_filters_filtering">Filter kiya jaa raha hai</string>
     <string name="hide_video_songs">Video gaano ko chupaye</string>
     <string name="hide_video_songs_desc">Khoj aur geet suchiyo me gaano ke video versions ko chupaye</string>
@@ -619,8 +565,6 @@
     <string name="show_subscriber_count_desc">Kalakar pristh par YouTube subscriber ki sankhya dikhaye</string>
     <string name="show_monthly_listeners">Masik shrota dikhaye</string>
     <string name="show_monthly_listeners_desc">Kalakar pristh par anumanit masik shrota dikhaye</string>
-    <string name="listen_together_create_room">Kamra banaye</string>
-    <string name="listen_together_join_room">Kamre me jude</string>
     <string name="listen_together_entry_subtitle">Dosto ke saath gaane sune.</string>
     <string name="listen_together_create_room_title">Kamra banaye</string>
     <string name="listen_together_join_room_title">Kamre me jude</string>
@@ -651,9 +595,6 @@
     <string name="slim">Patla</string>
     <string name="slider_track_thickness">Slider ki motai</string>
     <string name="playback_speed">Gaane chalne ki gati</string>
-    <string name="playback_speed_action">Lay aur swar</string>
-    <string name="playback_speed_description">Gaane ki lay aur taal badle</string>
-    <string name="share_lyrics">Lyrics sajha kare</string>
     <string name="equalizer">Samaan karne wala</string>
     <string name="adjust_audio_equalizer">Aawaz ko samaan kare</string>
     <string name="equalizer_not_found">Samaan karne ke liye app nahi mili</string>
@@ -700,38 +641,16 @@
     <string name="device_connect_title">Judi hui Device</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Chalu kare</string>
-    <string name="device_connect_open_mode">Khuli mode: aap sign in nahi hai, to koi bhi aas pas ki devices aapke wale saath jud sakti hai.</string>
     <string name="copy_logs">Hisaab copy kare</string>
-    <string name="device_connect_logs_copied">Clipboard par hisaab copy kare</string>
-    <string name="device_connect_running">Chal raha hai · port kare %1$d · %2$s</string>
-    <string name="device_connect_this_device">Yah device:m%1$s</string>
     <string name="device_connect_name_label">Device ka naam</string>
     <string name="device_connect_name_placeholder">Meri Device</string>
     <string name="device_connect_name_hint">Aapke network par ye device dusro ko kesi dikhegi</string>
     <string name="device_connect_no_devices">Network par abtak koi device nahi mili.</string>
     <string name="device_connect_disconnect">Jod hataye</string>
-    <string name="device_connect_loopback">Loopback swa-prashikshan chalaye</string>
     <string name="device_connect_rescan">Fir se scan kare</string>
     <string name="device_connect_account_mismatch">Alag khata</string>
     <string name="device_connect_grant_permission">Anumati de</string>
-    <string name="device_connect_log">Judne ka hisaab</string>
-    <string name="device_connect_log_events">Karyakaram</string>
-    <string name="device_connect_log_frames">Frame</string>
-    <string name="device_connect_log_all">Saare</string>
     <string name="side_menu_welcome">Metrolist me aapka swagat hai</string>
-    <string name="side_menu_sign_in_prompt">Apni library sync karne ke liye sign in kare</string>
-    <string name="side_menu_view_token">Token dekhe</string>
-    <string name="side_menu_view_token_confirm">Token dekhne ke liye vapas dabaye</string>
-    <string name="side_menu_auto_sync">Khate ke saath apne aap sync kare</string>
-    <string name="side_menu_section_app">App</string>
-    <string name="side_menu_friend_activity">Dost ki gatiwidhi</string>
-    <string name="side_menu_friend_activity_live">Abhi</string>
-    <string name="lastfm_friends_connect_hint">Dost kya sun rahe hai dekhne ke liye apna Last.fm khata jode</string>
-    <string name="lastfm_friends_loading">Dost ki gatiwidhi load ki jaa rahi hai…</string>
-    <string name="lastfm_friends_empty">Abhi koi dost ki gatiwidhi nahi. Dost banne ke liye Last.fm me ek dusre ko follow kare.</string>
-    <string name="lastfm_friends_error">Dost ki gatiwidhi load nahi ho paayi</string>
-    <string name="side_menu_pin_to_app_bar">Upar bar par pin kare</string>
-    <string name="side_menu_unpin_from_app_bar">Upar bar se pin hataye</string>
     <string name="action_cannot_be_undone">Karya purvvat nahi ki jaa sakti.</string>
     <string name="add">Jode</string>
     <string name="add_a_song">Gaana jode</string>
@@ -747,7 +666,6 @@
     <string name="ai_provider_default">Nirdharit pradata</string>
     <string name="ai_provider_compatible">%1$s sangat</string>
     <string name="ai_provider_keyless">%1$s (chabhiheen)</string>
-    <string name="ai_provider_built_in_local">Antnirmit/ Sthaniy</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
     <string name="device_connect_confirm_pairing">Pairing confirm kare</string>
@@ -757,7 +675,6 @@
     <string name="import_error_local_files_require_local_playlist">Sthaniy aawaz ki file sirf sthaniy geet suchi mein aayat ki ja sakti hain.</string>
     <string name="import_error_file_read_failed">Geet suchi file padhi nahi ja saki. Ise dobara chune aur file ki anumati de.</string>
     <string name="lyrics_source_preference">Lyrics ke sutro ki pasand</string>
-    <string name="lyrics_upstream_providers_desc">Hastchalit chunne wala sroto ko chune aur kram badle. Swachalit lene wala Lyprio, fir LRCLIB aur Zemer; baaki srote tabhi upyog kiye jaate hai jab Lyprio uplabdh nahi hoga.</string>
     <string name="updates_download_progress">Badlaw download kiya jaa raha hai:%1$d%2$s</string>
     <string name="device_connect_summary">Apne network ke devices ko jode jo ek khate me sign in hai. Gopniy (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">LAN khoj ke liye aas pas device ki anumati jaruri hai.</string>

@@ -5,7 +5,6 @@
     <string name="songs">गाने</string>
     <string name="artists">कलाकार</string>
     <string name="albums">एलबम</string>
-    <string name="similar_artists">समान कलाकार</string>
     <string name="playlists">प्लेलिस्टस</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d चुना गया</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">झटपट चलाने हेतु चुनिंदा गाने</string>
     <string name="forgotten_favorites">भूले हुए पसंदीदा गाने</string>
     <string name="keep_listening">सुनते रहें</string>
-    <string name="jump_back_in">फिर से सुनें</string>
-    <string name="made_for_you">आपके लिए बनाया गया</string>
-    <string name="your_youtube_library">आपकी यूट्यूब म्यूजिक की लाइब्रेरी</string>
     <string name="similar_to">इनके जैसे</string>
     <string name="new_releases">नए जारी किये गये</string>
     <string name="podcasts_for_you">आपके लिए पॉडकास्टस</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">पसंद किए गए गाने</string>
     <string name="downloaded_songs">डाउनलोड किए गए गाने</string>
     <string name="retry">फिर से करें</string>
-    <string name="try_again">फिर से कोशिश करें</string>
     <string name="shuffle">फेंटें</string>
     <string name="reset">रीसेट करें</string>
     <string name="mix">मिश्रण</string>
@@ -102,7 +97,6 @@
     <string name="save">सेव करें</string>
     <string name="edit_playlist">प्लेलिस्ट मे बदलाव करें</string>
     <string name="create_playlist">प्लेलिस्ट बनाएं</string>
-    <string name="could_not_create_playlist">प्लेलिस्ट नहीं बन पाई: %1$s</string>
     <string name="error_playlist_name_empty">प्लेलिस्ट के नाम को खाली नहीं छोड़ा जा सकता है।</string>
     <string name="duplicates">डुप्लिकेट</string>
     <string name="add_anyway">वैसे भी डाले</string>
@@ -180,7 +174,6 @@
     <string name="storage">स्टोरेज</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">संगीत वीडियो क्वालिटी</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">म्यूजिक वीडियो के लिए प्रयुक्त डिफ़ॉल्ट रिज़ॉल्यूशन</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">स्मार्ट</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">ऑटो (अनुशंसित)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">वीडियो रिज़ॉल्यूशन</string>
@@ -236,7 +229,6 @@
     <string name="block_screenshots_desc">स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग को ब्लॉक करता है। ऐप सामग्री भी रीसेंट्स स्क्रीन और अन्य गैर-सुरक्षित डिस्प्ले से छिपी रहती है।</string>
     <string name="hidden_playlists">छिपे लाइब्रेरी आइटम</string>
     <string name="hidden_playlists_desc">अपने लाइब्रेरी से छुपाए गए आइटम वापस लें</string>
-    <string name="hidden_playlists_count">छुपे हुए: %1$d</string>
     <string name="hidden_playlists_empty">कोई छुपे लाइब्रेरी आइटम नहीं</string>
     <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रीन से जो आइटम आप छुपाते हैं, वे यहाँ दिखेंगे।</string>
     <string name="hide_from_library">लाइब्रेरी से छुपाएँ</string>
@@ -253,7 +245,6 @@
     <string name="preview">पूर्वावलोकन</string>
     <string name="about">Metrolist के बारे में</string>
     <string name="app_version">ऐप वर्जन</string>
-    <string name="credits_lead_developer">मुख्य डेवलपर</string>
     <string name="credits_android_lead">मुख्य एंड्रॉयड डेवलपर</string>
     <string name="credits_desktop_lead">मुख्य डेस्कटॉप डेवेलपर</string>
     <string name="credits_creator">Metrolist का निर्माता</string>
@@ -264,19 +255,15 @@
     <string name="credits_lyrics_ui_services">लिरिक्स UI और सेवाएं</string>
     <string name="credits_android_designer">Android डिज़ाइनर</string>
     <string name="credits_wearos_designer">WearOS डिज़ाइनर</string>
-    <string name="sponsor_android_development">Android विकास को प्रायोजित करें</string>
     <string name="open_website">वेबसाइट खोलें</string>
     <string name="open_github_profile">GitHub प्रोफ़ाइल खोलें</string>
     <string name="sponsor_developer">डेवलपर को प्रायोजित करें</string>
-    <string name="credits_collaborator">सहयोगी</string>
     <string name="credits_view_repo">रिपॉज़िटरी देखें</string>
     <string name="credits_license_name">लाइसेंस</string>
     <string name="credits_license_desc">Metrolist GPL-3.0 लाइसेंस के तहत लाइसेंसित है।</string>
-    <string name="wanna_play_favorite_song">क्या आप अपना पसंदीदा गाना बजाना चाहते हैं?</string>
     <string name="yeah">हाँ!</string>
     <string name="credits_collaborators_section">योगदानकर्ता</string>
     <string name="community_and_info">समुदाय और जानकारी</string>
-    <string name="buy_mo_a_coffee">Mo के लिए कॉफ़ी खरीदें</string>
     <string name="devmode_already_active" translatable="true">Devmode पहले से ही सक्रिय है</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d योगदान</item>
@@ -312,10 +299,6 @@
     <string name="discord_refresh_rate_limited">फिर से रिफ्रेश करने से पहले थोड़ी देर रुकें</string>
     <string name="discord_refresh_error">RPC रीफ्रेश करने में विफलता</string>
     <string name="integrations">इंटीग्रेशन्स</string>
-    <string name="discord_integration_description">अपने Discord प्रोफ़ाइल में अपना वर्तमान ट्रैक दिखाएँ</string>
-    <string name="lastfm_integration_description">Last.fm से जोड़ें और सुने गए ट्रैक भेजें</string>
-    <string name="listenbrainz_integration_description">ListenBrainz से जोड़ें और बजे गए ट्रेक्स भेजें</string>
-    <string name="listen_together_integration_description">दोस्तों के साथ रियल-टाइम में संगीत सुनें</string>
     <string name="settings_interface">इंटरफ़ेस</string>
     <string name="settings_appearance_description">Metrolist का स्टाइल बदलें</string>
     <string name="settings_android_auto_description">Android Auto इंटरफ़ेस बदलें</string>
@@ -337,7 +320,6 @@
     <string name="settings_updates_available_description">नई Metrolist अपडेट उपलब्ध है</string>
     <string name="settings_about_title">Metrolist के बारे में</string>
     <string name="settings_search_placeholder">सर्च सेटिंग्स</string>
-    <string name="settings_search_results">सर्च परिणाम</string>
     <string name="settings_search_no_results">कोई सेटिंग्स नहीं मिलीं</string>
     <string name="settings_search_no_results_desc">%1$s के लिए कोई मिलान नहीं</string>
     <string name="search_no_results">कोई परिणाम नहीं मिले</string>
@@ -424,9 +406,7 @@
     <string name="appearance_show_cached_playlist">कैशड प्लेलिस्ट दिखाएँ</string>
     <string name="player_settings_title">प्लेयर और ऑडियो</string>
     <string name="lyrics_settings_title">लिरिक्स</string>
-    <string name="lyrics_upstream_providers">लिरिक्स स्रोत</string>
     <string name="sources">स्रोत</string>
-    <string name="lyrics_upstream_providers_desc">तीर बटन से स्रोत प्राथमिकता सेट करें। प्रत्येक स्रोत को चालू या बंद करें। ऐप इस क्रम में सक्रिय स्रोतों की कोशिश करता है।</string>
     <string name="lyrics_provider_better_lyrics_description">जब उपलब्ध हो तो गायक की भूमिकाओं, बैकग्राउंड वोकल्स और लिप्यंतरण सहित शब्द-संरेखित TTML।</string>
     <string name="lyrics_provider_unison_description">YouTube ID या मेटाडेटा के जरिए समुदाय स्रोत मिलान जो शब्द-संरेखित, पंक्ति-संरेखित, या सादे लिरिक्स प्रदान कर सकता है।</string>
     <string name="lyrics_provider_lrclib_description">समुदाय डेटाबेस जिसमें पंक्ति-संरेखित या सादे लिरिक्स उपलब्ध हैं।</string>
@@ -462,10 +442,6 @@
     <string name="blocked_songs_empty_desc">प्लेयर मेनू से गाने को ना पसंद करें ताकि इसे प्लेबैक और सुझावों से बाहर रखा जा सके।</string>
     <string name="blocked_artists_empty">कोई अवरुद्ध कलाकार नहीं</string>
     <string name="blocked_artists_empty_desc">प्लेयर मेनू से किसी कलाकार को ब्लॉक करें ताकि वे प्लेबैक और सुझावों से बाहर रहें।</string>
-    <plurals name="blocked_songs_count">
-        <item quantity="one">%1$d नापसंद किया गया गाना</item>
-        <item quantity="other">%1$d नापसंद किए गए गाने</item>
-    </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="one">%1$d अवरुद्ध कलाकार</item>
         <item quantity="other">%1$d अवरुद्ध कलाकार</item>
@@ -494,11 +470,7 @@
     <string name="voice_search_unavailable">इस डिवाइस पर आवाज़ से सर्च उपलब्ध नहीं है।</string>
     <string name="voice_search_setting_desc">आवाज़ से सर्च करने के लिए माइक्रोफ़ोन बटन का उपयोग करें। पास में बज रहे संगीत को पहचानने के लिए सर्च आइटम को दबाकर रखें।</string>
     <string name="backup_restore_title">बैकअप और आयात</string>
-    <string name="import_csv_playlist">CSV से प्लेलिस्ट आयात करें</string>
-    <string name="import_csv_playlist_description">CSV ट्रैक सुलझाएं और स्थानीय या YouTube Music प्लेलिस्ट बनाएं</string>
     <string name="import_youtube_playlist">YouTube प्लेलिस्ट आयात करें</string>
-    <string name="import_youtube_playlist_description">नए या मौजूदा प्लेलिस्ट में पब्लिक प्लेलिस्ट कॉपी करें</string>
-    <string name="import_spotify_playlist_description">Spotify में साइन इन करें, एक या अधिक प्लेलिस्ट चुनें, उनके ट्रैक प्रीव्यू करें, और उन्हें प्लेबल YouTube Music गानों से मैच करें</string>
     <string name="spotify_sign_in">Spotify में साइन इन करें</string>
     <string name="spotify_sign_in_again">फिर से साइन इन करें</string>
     <string name="spotify_choose_playlists_supporting">Metrolist में लाना चाहते हैं प्लेलिस्ट चुनें।</string>
@@ -510,27 +482,12 @@
         <item quantity="one">%1$d प्लेलिस्ट</item>
         <item quantity="other">%1$d प्लेलिस्टस</item>
     </plurals>
-    <string name="spotify_import_multiple_title">Spotify प्लेलिस्ट इम्पोर्ट करें</string>
-    <string name="spotify_import_multiple_description">हर Spotify प्लेलिस्ट को उसके मौजूदा नाम के साथ एक अलग प्लेलिस्ट के रूप में इम्पोर्ट किया जाएगा।</string>
-    <string name="spotify_loading_title">प्लेलिस्ट लोड हो रही हैं</string>
-    <string name="spotify_matching_title">मेल खाए गए गाने</string>
     <string name="spotify_track_limit_warning">Spotify आयात प्रत्येक प्लेलिस्ट में पहले 5,000 ट्रैक तक सीमित हैं।</string>
-    <string name="spotify_batch_import_partial">आयातित %1$d में से %2$d प्लेलिस्टों के साथ %3$s. %4$d विफल हुए।</string>
-    <string name="spotify_batch_import_failed">चुने गए Spotify प्लेलिस्ट्स में से कोई भी आयात नहीं की जा सकी।</string>
-    <string name="spotify_import_cancelled">Spotify आयात रद्द कर दिया गया है। तैयार होने पर आप पुनः प्रयास कर सकते हैं।</string>
     <plurals name="spotify_playlist_track_count">
         <item quantity="one">%1$d ट्रैक</item>
         <item quantity="other">%1$d ट्रैकस</item>
     </plurals>
-    <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">%1$d प्लेलिस्ट्स स्कीप्ड कर दी गईं क्योंकि उनके ट्रैक लोड नहीं हो पाए।</item>
-        <item quantity="other">छूटे %1$d प्लेलिस्ट क्योंकि उनके ट्रैक लोड नहीं हो सकें।</item>
-    </plurals>
-    <string name="spotify_import_skipped_details">निम्नलिखित प्लेलिस्ट लोड नहीं की जा सकीं:\n%1$s</string>
-    <string name="spotify_login_failed">Spotify साइन-इन विफल रहा: %1$s</string>
     <string name="spotify_login_page_failed">Spotify साइन-इन लोड नहीं किया जा सका: %1$s</string>
-    <string name="spotify_library_load_failed">आपकी Spotify लाइब्रेरी लोड नहीं की जा सकी: %1$s</string>
-    <string name="spotify_playlist_load_failed">चयनित Spotify प्लेलिस्ट लोड नहीं की जा सकीं: %1$s</string>
     <string name="import_playlist">गीत सूची आयात करें</string>
     <string name="playlist_url">प्लेलिस्ट URL या ID</string>
     <string name="playlist_name">गीत सूची का नाम</string>
@@ -541,8 +498,6 @@
         <item quantity="one">आयातित %1$d ट्रैक</item>
         <item quantity="other">आयातित %1$d ट्रैकस</item>
     </plurals>
-    <string name="playlist_import_no_new_songs">कोई नए गाने नहीं डाले गए।</string>
-    <string name="playlist_import_no_matches">कोई चलाने योग्य YouTube Music मिलान नहीं मिले।</string>
     <string name="backup_restore_export_desc">सेटिंग्स, लाइब्रेरी डेटाबेस, प्लेलिस्ट, पसंदें, और इतिहास को एक zip फ़ाइल में निर्यात करें।</string>
     <string name="backup_restore_import_desc">Metrolist बैकअप पुनर्स्थापित करें। सफल पुनर्स्थापना के बाद ऐप रीस्टार्ट हो जाएगा।</string>
     <string name="backup_restore_busy">काम चल रहा है…</string>
@@ -550,14 +505,10 @@
     <string name="backup_sensitive_message">बैकअप में आपके API keys, अकाउंट क्रेडेंशियल, ऑथेंटिकेशन कुकीज़, सेशन टोकन और अन्य संवेदनशील जानकारी होती है। इस फ़ाइल के पास वाला कोई भी व्यक्ति आपके अकाउंट्स तक पहुँच सकता है। इसे सुरक्षित रूप से रखें और कभी साझा न करें।</string>
     <string name="restore_in_progress">आपका बैकअप पुनर्स्थापित किया जा रहा है…\nMetrolist स्वतः रीस्टार्ट हो जाएगा।</string>
     <string name="scrobble_section">स्क्रॉब्लिंग</string>
-    <string name="scrobble_not_connected">जुड़ा नहीं सके</string>
-    <string name="scrobble_signed_in_as">%1$s के तौर पर साइन इन हो गया</string>
-    <string name="scrobble_connected_as">%1$s के रूप में जुड़ा हे</string>
     <string name="scrobble_tap_to_disconnect">डिसकनेक्ट करने के लिए टैप करें</string>
     <string name="scrobble_enable">स्क्रॉबलिंग सक्षम करें</string>
     <string name="scrobble_now_playing">अभी चल रहा है अपडेट</string>
     <string name="scrobble_connecting">कनेक्ट हो रहा है…</string>
-    <string name="scrobble_login_required_error">कृपया दोनों यूजरनेम और पासवर्ड दर्ज करें</string>
     <string name="scrobble_login_failed">लॉगिन नहीं हो पाई</string>
     <string name="scrobble_connection_failed">जुड़ नहीं सका</string>
     <string name="scrobble_sensitivity">संवेदनशीलता</string>
@@ -571,11 +522,7 @@
     <string name="lastfm_now_playing_description">Last.fm पर वर्तमान में बज रहे गाने को दिखाएँ</string>
     <string name="lastfm_connect_title">Last.fm को कनेक्ट करें</string>
     <string name="lastfm_connect_description">स्क्रॉब्लिंग सक्षम करने के लिए अपने Last.fm लॉगइन विवरण दर्ज करें</string>
-    <string name="lastfm_home_title">आपके Last.fm रिकॉर्ड</string>
     <string name="lastfm_home_title_short">होम सेक्शन</string>
-    <string name="lastfm_source_badge">Last.fm दवया संचालित</string>
-    <string name="lastfm_obsession_title">वर्तमान जुनून</string>
-    <string name="lastfm_play_count">%1$s बार सुना</string>
     <string name="lastfm_show_on_home">होम पर दिखाएं</string>
     <string name="lastfm_show_on_home_description">अपने शीर्ष कलाकार और जुनून होम स्क्रीन पर दिखाएं</string>
     <string name="lastfm_friends_title">दोस्तों की गतिविधि</string>
@@ -599,7 +546,6 @@
     <string name="restore_stage_restarting_app">ऐप रीस्टार्ट हो रहा है</string>
     <string name="widget_playlists_description">मिनि-प्लेयर कंट्रोल्स के साथ प्लेलिस्ट शॉर्टकट</string>
     <string name="choose_something_below">नीचे कुछ चुनें</string>
-    <string name="content_filters_title">सामग्री फ़िल्टर</string>
     <string name="content_filters_filtering">फ़िल्टरिंग</string>
     <string name="hide_video_songs">वीडियो गाने छिपाएं</string>
     <string name="hide_video_songs_desc">सर्च और प्लेलिस्ट में गानों के वीडियो संस्करण छिपाएं</string>
@@ -618,8 +564,6 @@
     <string name="show_subscriber_count_desc">कलाकार पेज पर YouTube सदस्य संख्या दिखाएं</string>
     <string name="show_monthly_listeners">मासिक श्रोता दिखाएं</string>
     <string name="show_monthly_listeners_desc">कलाकार पेज पर अनुमानित मासिक श्रोता दिखाएं</string>
-    <string name="listen_together_create_room">रूम बनाएं</string>
-    <string name="listen_together_join_room">रूम जॉइन करें</string>
     <string name="listen_together_entry_subtitle">दोस्तों के साथ real-time में संगीत सुनें।</string>
     <string name="listen_together_create_room_title">रूम बनाएं</string>
     <string name="listen_together_join_room_title">रूम जॉइन करें</string>
@@ -650,10 +594,7 @@
     <string name="slim">हल्का</string>
     <string name="slider_track_thickness">स्लाइडर मोटाई</string>
     <string name="playback_speed">प्लेबैक गति</string>
-    <string name="playback_speed_action">टेम्पो और पिच</string>
-    <string name="playback_speed_description">गाने का टेम्पो और पिच बदलें</string>
     <string name="playback_speed_value" translatable="false">%1$s×</string>
-    <string name="share_lyrics">गाने के बोल साझा करें</string>
     <string name="equalizer">इक्वलाइज़र</string>
     <string name="adjust_audio_equalizer">ऑडियो इक्वलाइजर समायोजित करें</string>
     <string name="equalizer_not_found">इक्वलाइजर ऐप नहीं मिला</string>
@@ -700,38 +641,16 @@
     <string name="device_connect_title">डिवाइस कनेक्ट</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">सक्रिय करें</string>
-    <string name="device_connect_open_mode">Open मोड: आप साइन इन नहीं हैं, इसलिए कोई भी पास का डिवाइस इसके साथ पेयर हो सकता है।</string>
     <string name="copy_logs">लॉग्स कॉपी करें</string>
-    <string name="device_connect_logs_copied">लॉग्स क्लिपबोर्ड पर कॉपी कर दिए गए</string>
-    <string name="device_connect_running">चल रहा है · पोर्ट %1$d · %2$s</string>
-    <string name="device_connect_this_device">यह उपकरण: %1$s</string>
     <string name="device_connect_name_label">उपकरण का नाम</string>
     <string name="device_connect_name_placeholder">मेरा उपकरण</string>
     <string name="device_connect_name_hint">आपके नेटवर्क पर अन्य उपयोगकर्ताओं के लिए यह डिवाइस कैसे दिखेगा</string>
     <string name="device_connect_no_devices">अभी तक नेटवर्क पर कोई उपकरण नहीं मिला है।</string>
     <string name="device_connect_disconnect">डिस्कनेक्ट</string>
-    <string name="device_connect_loopback">लूपबैक स्व-परीक्षण चलाएं</string>
     <string name="device_connect_rescan">फिर से स्कैन करें</string>
     <string name="device_connect_account_mismatch">अलग खाता</string>
     <string name="device_connect_grant_permission">अनुमति दें</string>
-    <string name="device_connect_log">कनेक्शन लॉग</string>
-    <string name="device_connect_log_events">इवेंट्स</string>
-    <string name="device_connect_log_frames">फ्रेम्स</string>
-    <string name="device_connect_log_all">सारे</string>
     <string name="side_menu_welcome">Metrolist में आपका स्वागत है</string>
-    <string name="side_menu_sign_in_prompt">अपनी लाइब्रेरी सिंक करने के लिए लॉग इन करें</string>
-    <string name="side_menu_view_token">टोकन देखें</string>
-    <string name="side_menu_view_token_confirm">टोकन देखने के लिए फिर से टैप करें</string>
-    <string name="side_menu_auto_sync">खाता के साथ स्वचालित सिंक</string>
-    <string name="side_menu_section_app">ऐप</string>
-    <string name="side_menu_friend_activity">दोस्तों की गतिविधि</string>
-    <string name="side_menu_friend_activity_live">अभी</string>
-    <string name="lastfm_friends_connect_hint">अपने Last.fm अकाउंट को कनेक्ट करें ताकि आप यह देख सकें कि आपके दोस्त क्या सुन रहे हैं</string>
-    <string name="lastfm_friends_loading">दोस्तों की गतिविधि लोड हो रही है…</string>
-    <string name="lastfm_friends_empty">अभी कोई दोस्त गतिविधि नहीं है। Last.fm पर एक दूसरे को फॉलो करें ताकि आप दोस्त बनें।</string>
-    <string name="lastfm_friends_error">दोस्तों की गतिविधि लोड नहीं हो सकी</string>
-    <string name="side_menu_pin_to_app_bar">टॉप बार में पिन करें</string>
-    <string name="side_menu_unpin_from_app_bar">टॉप बार से पिन हटाएं</string>
     <string name="action_cannot_be_undone">यह क्रिया पूर्ववत नहीं की जा सकती।</string>
     <string name="add">डाले</string>
     <string name="add_a_song">गाना डाले</string>
@@ -747,7 +666,6 @@
     <string name="ai_provider_default">प्रदाता डिफ़ॉल्ट</string>
     <string name="ai_provider_compatible">%1$s संगत</string>
     <string name="ai_provider_keyless">%1$s (बिना key के)</string>
-    <string name="ai_provider_built_in_local">अंतर्निर्मित / स्थानीय</string>
     <string name="ai_runtime">रनटाइम</string>
     <string name="ai_same_provider_default">उसी प्रदाता का डिफ़ॉल्ट</string>
     <string name="ai_api_key_label">AI API key</string>
@@ -764,19 +682,14 @@
     <string name="ai_translation_trigger_automatic_description">भाषा का पता लगाएं, फिर केवल आवश्यक होने पर अनुवाद करें</string>
     <string name="ai_translation_trigger_manual_description">प्रत्येक ट्रैक के लिए गीत मेनू स्विच का उपयोग करें</string>
     <string name="album">एल्बम</string>
-    <string name="album_default_genre">पॉप</string>
     <string name="album_link">एल्बम लिंक</string>
     <string name="album_load_error">एल्बम लोड करने में त्रुटि</string>
     <string name="album_no_songs">इस एल्बम में कोई गाने नहीं हैं</string>
-    <string name="album_type_with_year">एल्बम • %1$s</string>
     <string name="already_in_playlist_name">पहले से %1$s में</string>
     <string name="animated_gradient">एनिमेटेड ग्रेडिएंट</string>
     <string name="artist">कलाकार</string>
-    <string name="artist_and_media_type">%1$s · %2$s</string>
     <string name="artist_latest_release">नवीनतम रिलीज</string>
     <string name="artist_link">कलाकार लिंक</string>
-    <string name="artist_menu">कलाकार मेनू</string>
-    <string name="artist_monthly_audience">मासिक श्रोता</string>
     <string name="artist_refresh">कलाकार रीफ्रेश करें</string>
     <string name="authentication_data_extraction_failed">प्रामाणिक डेटा निकालने में विफल। कृपया पुनः प्रयास करें।</string>
     <string name="automatic">स्वचालित</string>
@@ -803,9 +716,7 @@
     <string name="could_not_finish_adding_song">डालना पूरा नहीं कर पाया %1$s: %2$s</string>
     <string name="could_not_finish_removing_songs">गाने हटाना पूरा नहीं कर पाया: %1$s</string>
     <string name="could_not_queue_download">डाउनलोड क्यू में नहीं जोड़ा जा सका</string>
-    <string name="country_poland">पोलैंड</string>
     <string name="credits">श्रेय</string>
-    <string name="decrease">कम करें</string>
     <string name="deepl_api_key">DeepL API key</string>
     <string name="delete_all_recent_from_searches_question">हालिया सर्च से सभी गाने हटाएँ?</string>
     <string name="delete_all_recent_searches_question">सभी हालिया सर्च हटाएँ?</string>
@@ -813,15 +724,11 @@
     <string name="delete_downloaded_episodes">डाउनलोड एपिसोड हटाएं</string>
     <string name="delete_failed">हटाने में विफलता</string>
     <string name="delete_playlist">प्लेलिस्ट हटाएं</string>
-    <string name="delete_playlist_description">इससे YouTube Music से प्लेलिस्ट हट जाएगी।</string>
     <string name="delete_playlist_question">प्लेलिस्ट हटाएं?</string>
-    <string name="delete_playlist_youtube_message">इससे %1$sYouTube Music से हट जाएगा।</string>
     <string name="delete_selected_count">हटाएं (%1$d)</string>
     <string name="deselect_all">सभी चुनां हटाएं</string>
     <string name="device_connect_devices">डिवाइस</string>
     <string name="device_connect_discovered">खोजा गया</string>
-    <string name="device_connect_handshaking">हैंडशेकिंग…</string>
-    <string name="device_connect_logs_clip_label">डिवाइस कनेक्ट लॉग्स</string>
     <string name="device_has_no_microphone">इस डिवाइस में माइक्रोफ़ोन उपलब्ध नहीं है।</string>
     <string name="discord_unknown_album">अज्ञात एल्बम</string>
     <string name="disliked_song">पसंद नहीं केए गये गाने</string>
@@ -833,51 +740,36 @@
     <string name="duplicate_song">दुहरा गाना</string>
     <string name="duration">अवधि</string>
     <string name="edit_song_description">गाने का शीर्षक और कलाकार संपादित करें</string>
-    <string name="endpoint_url">एंडपॉइंट URL</string>
     <string name="episode">एपिसोड</string>
     <string name="explicit">स्पष्ट</string>
     <string name="export_format_m3u_description">YouTube Music लिंक के साथ प्लेलिस्ट फ़ाइल</string>
     <string name="genre">शैली</string>
     <string name="hidden_item_type_auto">स्वचालित प्लेलिस्ट</string>
     <string name="hidden_item_type_other">अन्य</string>
-    <string name="history_edit_metadata_title">स्क्रॉबल मेटाडेटा संपादित करें</string>
     <string name="history_no_search_results">कोई इतिहास आपकी सर्च से नहीं मिला</string>
-    <string name="increase">बढ़ाएं</string>
     <string name="language_arabic">अरबी</string>
     <string name="language_belarusian">बेलारूसी</string>
     <string name="language_bulgarian">बुल्गारियाई</string>
     <string name="language_chinese">चीनी</string>
-    <string name="language_english">अंग्रेज़ी</string>
-    <string name="language_french">फ़रांसीसी</string>
-    <string name="language_german">जर्मन</string>
     <string name="language_hindi">हिंदी</string>
-    <string name="language_italian">इतालवी</string>
     <string name="language_japanese">जापानी</string>
     <string name="language_korean">कोरियाई</string>
     <string name="language_kyrgyz">किर्गिज़</string>
     <string name="language_macedonian">मैसिडोनियाई</string>
-    <string name="language_portuguese">पुर्तगाली</string>
     <string name="language_punjabi">पंजाबी</string>
     <string name="language_russian">रूसी</string>
     <string name="languages">भाषाएँ</string>
     <string name="language_serbian">सर्बियन</string>
-    <string name="language_spanish">स्पेनिश</string>
     <string name="language_thai">थाई</string>
-    <string name="language_turkish">तुर्की</string>
     <string name="language_ukrainian">यूक्रेनी</string>
-    <string name="language_vietnamese">वियतनामी</string>
     <string name="linear">रैखिक</string>
     <string name="listen_together_add_custom_server">कस्टम सर्वर डाले</string>
     <string name="listen_together_add_queue_title">%1$s डालें?</string>
     <string name="listen_together_server">सर्वर</string>
     <string name="listen_together_servers">सर्वर</string>
     <string name="listen_together_users">उपयोगकर्ता</string>
-    <string name="listen_together_custom">कस्टम</string>
-    <string name="listen_together_log_user_disconnected">उपयोगकर्ता डिस्कनेक्टेड हो गया</string>
-    <string name="listen_together_user">उपयोगकर्ता</string>
     <string name="loading">लोड हो रहा हैं…</string>
     <string name="local">स्थानीय</string>
-    <string name="lyrics_offset_short">ऑफसेट</string>
     <string name="lyrics_romanization_display">डिस्प्ले</string>
     <string name="lyrics_romanization_enable_description">मिलान वाली गीत पंक्तियों के नीचे बिना नेटवर्क कॉल के स्थानीय रोमनीकरण डालता है।</string>
     <string name="manual">मैनुअल</string>
@@ -904,10 +796,7 @@
     <string name="shuffle_playlist">प्लेलिस्ट शफ़ल करें</string>
     <string name="song_already_in_playlist">%1$s इस प्लेलिस्ट में पहले से मौजूद है।</string>
     <string name="song_already_in_named_playlist">%1$s पहले से ही %2$s में मौजूद है।</string>
-    <string name="play_music_video" tools:ignore="MissingTranslation">म्यूजिक वीडियो चलाएं</string>
-    <string name="song_missing_youtube_playlist_identifier">इस गाने में YouTube प्लेलिस्ट आईडी अनुपस्थित है</string>
     <string name="song_saved_to_library_description">आपकी लाइब्रेरी में सहेज दिया गया</string>
-    <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="subscribers">सदस्य</string>
     <string name="title">शीर्षक</string>
@@ -935,10 +824,7 @@
     </plurals>
     <string name="liked">पसंद किए गए</string>
     <string name="cached_playlist">कैशेड</string>
-    <string name="lastfm_profile_hint">आप उनकी Last.fm प्रोफाइल में जानकारी जोड़कर मदद कर सकते हैं।</string>
     <string name="seek_duration_description">तीर कुंजियों से छलांग लगाने के सेकंड</string>
-    <string name="shuffle_playlist_first">पहले प्लेलिस्ट/एल्बम शेफ़ल करें</string>
-    <string name="shuffle_playlist_first_desc">जब शफ़ल करें तो पहले मूल प्लेलिस्ट/एल्बम से सभी गाने बजाएं, फिर समान सामग्री</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">क्व्यू में ट्रैक डालते समय, यदि वह पहले से मौजूद है तो उसे पुराने स्थान से हटा दें</string>
     <string name="token_login_sensitive_warning">यह टोकन आपके YouTube अकाउंट तक पहुंच प्रदान कर सकता है। इसे निजी रखें। जब टोकन दृश्यमान होता है, तब स्क्रीनशॉट ब्लॉक किए जाते हैं।</string>
     <string name="token_adv_login_description">केवल तब इसका उपयोग करें जब मानक YouTube साइन-इन काम न करे। साइन इन करने या इस डिवाइस पर सहेजे गए टोकन को बदलने के लिए पूर्ण InnerTube टोकन पेस्ट करें।</string>
@@ -957,14 +843,11 @@
     <string name="listen_together_connected">जुड़ा हुआ</string>
     <string name="listen_together_disconnected">डिस्कनेक्टेड</string>
     <string name="connect">जोड़ें</string>
-    <string name="ai_api_key">API Key</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>
-    <string name="logout_dialog_message">क्या आप अपने प्लेलिस्ट और लाइब्रेरी डेटा बनाए रखना चाहते हैं? डाउनलोड गाने निश्चित रूप से बने रहेंगे।</string>
     <string name="auto_playlist">स्वचालित प्लेलिस्टस</string>
     <string name="onboarding_migration_description">हमने एक स्वतंत्र Metrolist डेटाबेस पाया है। प्लेलिस्ट, इतिहास, लाइक, और लाइब्रेरी डेटा को यहाँ स्थानांतरित करें। यदि मीग्रेशन विफल हो जाता है, तो आपका मूल डेटा पुनर्प्राप्त किया जा सकता है।</string>
     <string name="onboarding_migration_complete_description">आपका खाता, प्लेलिस्ट, इतिहास, लाइक्स, और लाइब्रेरी डेटा Metrolist के इस संस्करण में तैयार है।</string>
     <string name="onboarding_crash_reports_description">हमें समस्याओं को जल्दी ढूंढने और ठीक करने में मदद करने के लिए Sentry के माध्यम से वैकल्पिक डायाग्नॉस्टिक्स साझा करें। आप इसे किसी भी समय सेटिंग्स में बदल सकते हैं।</string>
-    <string name="editorial_playlists">संपादकीय प्लेलिस्टस</string>
     <string name="recap_playlists">सारंश प्लेलिस्टस</string>
     <string name="spotify_import_picker_title">स्पोटिफ़ी प्लेलिस्टस चुनें</string>
     <string name="spotify_import_picker_description">इसे मौजूदा गंतव्य में डालने के लिए एक प्लेलिस्ट चुनें, या अलग-अलग बनाने के लिए कई चुनें।</string>
@@ -977,7 +860,6 @@
     <string name="spotify_import_destination_description">एक सिंक किया गया YouTube Music प्लेलिस्ट बनाएं या इन गानों को किसी ऐसे प्लेलिस्टस में डाले जिसे आप संपादित कर सकते हैं।</string>
     <string name="spotify_import_create_new_playlist">नी YouTube Music प्लेलिस्ट बनाएं</string>
     <string name="spotify_import_existing_playlists">मौजूदा प्लेलिस्टस</string>
-    <string name="spotify_import_playlist_progress">%2$d में से %1$d प्लेलिस्ट</string>
     <string name="spotify_import_loading_playlists">Spotify प्लेलिस्टस लोड हो रहे हैं</string>
     <string name="spotify_import_error_no_playlists">कोई Spotify प्लेलिस्टस नहीं मिली।</string>
     <string name="spotify_import_error_load_playlists">चुने गए Spotify प्लेलिस्टस लोड नहीं किए जा सके।</string>
@@ -1000,12 +882,7 @@
     <string name="menu_add_to_queue">कतार में डाले</string>
     <string name="menu_love_song">पसंदीदा गानों में डाले</string>
     <string name="sign_in_to_add_playlists">प्लेलिस्ट में डालने के लिए साइन इन करें</string>
-    <string name="scrobbling_desc">स्वतः ट्रैक स्क्रॉब्लिंग करें</string>
-    <string name="auto_approve_suggestions_desc">सुझाए गए ट्रैक को स्वतः क्यू में डाले</string>
-    <string name="add_custom_server">कस्टम सर्वर डाले</string>
-    <string name="import_from_spotify_desc">Spotify प्लेलिस्ट चुनें, उनके गाने देखें, और उन्हें YouTube Music में कॉपी करें</string>
     <string name="delete_playlist_confirm">प्लेलिस्ट हटाएं?</string>
-    <string name="delete_playlist_desc">यह %1$s को YouTube Music से हटा देता है।</string>
     <string name="downloading">डाउनलोड हो रहा</string>
     <string name="keyboard_shortcuts_sheet">कीबोर्ड शॉर्टकट्स शीट</string>
     <string name="keyboard_shortcuts">कीबोर्ड शॉर्टकट्स</string>
@@ -1014,31 +891,20 @@
     <string name="remove_from_playlist">प्लेलिस्ट से हटायें</string>
     <string name="remove_from_saved_podcasts">सहेजे गए पॉडकास्टस से हटाएं</string>
     <string name="detail_add_token">टोकन डाले</string>
-    <string name="detail_none">कोई नहीं</string>
     <string name="detail_title">शीर्षक</string>
     <string name="add_to_bottom_of_queue">अपने क्व्यू के अंत में डालें</string>
     <string name="add_to_top_of_queue">अपने क्यू के शीर्ष पर डाले</string>
     <string name="change_playlist_name">प्लेलिस्ट का नाम बदलें</string>
-    <string name="sign_in_before_spotify_import">Spotify प्लेलिस्ट इमपोर्ट करने से पहले YouTube Music में साइन इन करें।</string>
-    <string name="unknown_error">अनजान</string>
     <string name="backup_filename" translatable="false">metrolist-backup</string>
     <string name="listen_together_how_it_works_body">Listen Together से आप दोस्तों के साथ संगीत तालमेल में सुन सकते हैं। मेजबान प्लेबैक को होस्ट करता है और मेहमान अपने आप साथ चलते हैं।</string>
     <string name="listen_together_how_it_works_bullets">• होस्ट बनने के लिए रूम बनाएँ\n• अपना रूम कोड दोस्तों के साथ साझा करें\n• मेहमान रूम कोड का उपयोग करके जुड़ सकते हैं\n• केवल होस्ट ही प्लेबैक कंट्रोल कर सकता है</string>
     <string name="selected">चयनित</string>
-    <string name="choose_server_or_add_custom">एक सार्वजनिक सर्वर चुनें या एक कस्टम WebSocket एंडपॉइंट डाले।</string>
-    <string name="discord_connected">जुड़ा हुआ</string>
     <string name="discord_authorizing">अधिकृत कर रहा है…</string>
     <string name="discord_disconnected">विच्छेदित</string>
     <string name="discord_account_section">अकाउंट</string>
-    <string name="lastfm_description">Last.fm से कनेक्ट करें और स्क्रॉबल व्यवहार को समायोजित करें।</string>
-    <string name="lastfm_scrobble_music">अपना संगीत Last.fm पर स्क्रॉब्ल करें</string>
-    <string name="lastfm_scrobble_sensitivity_title">स्क्रॉबल संवेदनशीलता</string>
     <string name="lastfm_account_section">अकाउंट</string>
-    <string name="lastfm_scrobbling_section">स्क्रॉब्लिंग</string>
     <string name="listenbrainz_description">ListenBrainz से कनेक्ट करें और scrobble व्यवहार को समायोजित करें।</string>
     <string name="updates">अपडेट्स</string>
-    <string name="group_today">आज</string>
-    <string name="group_yesterday">कल</string>
     <string name="radio">आकाशवाणी</string>
     <string name="library_filter_playlists">प्लेलिस्टस</string>
     <string name="library_filter_podcasts">पॉडकॉस्टस</string>
@@ -1073,11 +939,8 @@
     <string name="import_apple_music_account_playlists">Apple Music लाइब्रेरी से चुनें</string>
     <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/..।</string>
     <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=..।</string>
-    <string name="import_deezer_account_playlists">Deezer लाइब्रेरी से चुनें</string>
     <string name="import_deezer_picker_description">वे प्लेलिस्ट चुनें जिन्हें आप इम्पॉर्ट करना चाहते हैं</string>
-    <string name="import_tidal_account_playlists">Tidal लाइब्रेरी से चुनें</string>
     <string name="import_tidal_picker_description">वे प्लेलिस्ट चुनें जिन्हें आप इम्पॉर्ट करना चाहते हैं</string>
-    <string name="import_amazon_music_account_playlists">Amazon Music लाइब्रेरी से चुनें</string>
     <string name="import_amazon_picker_description">वे प्लेलिस्ट चुनें जिन्हें आप इम्पॉर्ट करना चाहते हैं</string>
     <string name="import_notifier_title">प्लेलिस्ट आयातित हो रही है</string>
     <string name="import_status_fetching_metadata">प्लेलिस्ट मेटाडेटा प्राप्त हो रहा है…</string>
@@ -1094,7 +957,6 @@
     <string name="import_error_invalid_youtube_url">अमान्य YouTube प्लेलिस्ट URL</string>
     <string name="import_default_imported_playlist_title">आयातित प्लेलिस्ट</string>
     <string name="startup_error_title">Metrolist शुरू करने में गड़बड़ी</string>
-    <string name="startup_error_message">Metrolist अपनी नेटिव रनटाइम या अस्थायी स्टोरेज को आरंभ नहीं कर सकता।\n\nस्थान: %1$s\nएरर: %2$s\n\nडिस्क स्पेस खाली करें या अस्थायी डाइरेक्टरी को समायोजित करें, फिर Metrolist फिर से शुरू करें।</string>
     <string name="artist_type">कलाकार</string>
     <string name="playlist_type">प्लेलिस्ट</string>
     <string name="bitrate_value">%1$d किलोबिट/सेकंड</string>

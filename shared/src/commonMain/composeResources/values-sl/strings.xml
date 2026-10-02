@@ -5,7 +5,6 @@
     <string name="songs">Skladbe</string>
     <string name="artists">Izvajalci</string>
     <string name="albums">Albumi</string>
-    <string name="similar_artists">Podobni izvajalci</string>
     <string name="playlists">Seznami predavanja</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d izbran</item>
@@ -20,8 +19,6 @@
     <string name="quick_picks">Hitri izbori</string>
     <string name="forgotten_favorites">Pozabljene priljubljene</string>
     <string name="keep_listening">Nadaljuj z poslušanjem</string>
-    <string name="made_for_you">Izbrano za vas</string>
-    <string name="your_youtube_library">Vaša Youtube Music knjižnica</string>
     <string name="similar_to">Podobno kot</string>
     <string name="new_releases">Nove izdaje</string>
     <string name="podcasts_for_you">Podkasti za vas</string>
@@ -44,7 +41,6 @@
     <string name="liked_songs">Všečkane skladbe</string>
     <string name="downloaded_songs">Prenesene skladbe</string>
     <string name="retry">Poskusi znova</string>
-    <string name="try_again">Poskusite znova</string>
     <string name="shuffle">Naključno predvajanje</string>
     <string name="reset">Ponastavi</string>
     <string name="mix">Miks</string>
@@ -105,7 +101,6 @@
     <string name="save">Shrani</string>
     <string name="edit_playlist">Uredi seznam predvajanja</string>
     <string name="create_playlist">Ustvari seznam predvajanja</string>
-    <string name="could_not_create_playlist">Seznam predvajanja ni bilo mogoče ustvariti: %1$s</string>
     <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno.</string>
     <string name="duplicates">Dvojniki</string>
     <string name="add_anyway">Vseeno dodaj</string>
@@ -195,7 +190,6 @@
     <string name="storage">Shramba</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kakovost glasbenega videospota</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Privzeta ločljivost, uporabljena za glasbene videoposnetke</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pametno</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Samodejno (priporočljivo)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Ločljivost videa</string>
@@ -250,7 +244,6 @@
     <string name="block_screenshots_desc">Preprečuje zajem zaslona in snemanje zaslona. Vsebina aplikacije je prav tako skrita na zaslonu nedavnih aplikacij in drugih nevarnih prikazih.</string>
     <string name="hidden_playlists">Skriti elementi knjižnice</string>
     <string name="hidden_playlists_desc">Obnovite elemente, ki ste jih skrili iz svoje knjižnice</string>
-    <string name="hidden_playlists_count">Skrito: %1$d</string>
     <string name="hidden_playlists_empty">Nobenih skritih elementov knjižnice</string>
     <string name="hidden_playlists_empty_desc">Elementi, ki jih skrijete iz knjižnice, se bodo pojavili tukaj.</string>
     <string name="hide_from_library">Skrij iz knjižnice</string>
@@ -267,7 +260,6 @@
     <string name="preview">Predogled</string>
     <string name="about">O aplikaciji</string>
     <string name="app_version">Različica aplikacije</string>
-    <string name="credits_lead_developer">Glavni razvijalec</string>
     <string name="credits_android_lead">Glavni razvijalec za Android</string>
     <string name="credits_desktop_lead">Glavni razvijalec za računalnik</string>
     <string name="credits_creator">Ustvarjalec Metrolista</string>
@@ -278,19 +270,15 @@
     <string name="credits_lyrics_ui_services">Vmesnik in storitve za besedila</string>
     <string name="credits_android_designer">Oblikovalec za Android</string>
     <string name="credits_wearos_designer">WearOS oblikovalec</string>
-    <string name="sponsor_android_development">Sponzoriraj razvoj za Android</string>
     <string name="open_website">Odpri spletno stran</string>
     <string name="open_github_profile">Odpri GitHub profil</string>
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
-    <string name="credits_collaborator">Sodelavec</string>
     <string name="credits_view_repo">Ogled Repozitorija</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
-    <string name="wanna_play_favorite_song">Želite predvajati najljubšo skladbo?</string>
     <string name="yeah">Veš da!</string>
     <string name="credits_collaborators_section">Prispevali k projektu</string>
     <string name="community_and_info">Skupnost in informacije</string>
-    <string name="buy_mo_a_coffee">Kupi mi kavo</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d prispevek</item>

@@ -6,10 +6,9 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
-# pinyin uses Class.newInstance() for its segment and dictionary implementations.
--keep,allowobfuscation class com.github.houbb.pinyin.** {
-    public <init>();
-}
+# Ktor's optional reflective module loader is unused by our embedded server.
+-dontwarn kotlin.reflect.full.**
+-dontwarn kotlin.reflect.jvm.**
 
 # ScrobbleManager uses coroutine lambdas that R8 may strip as unreachable.
 -keep class com.metrolist.shared.scrobble.ScrobbleManager$** { *; }

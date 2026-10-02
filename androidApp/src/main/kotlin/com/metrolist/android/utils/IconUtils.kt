@@ -19,6 +19,7 @@ enum class AppIcon(
     val aliasName: String,
     @StringRes val labelRes: Int,
     @DrawableRes val previewRes: Int,
+    @DrawableRes val previewBackgroundRes: Int? = null,
     val enabledByDefault: Boolean = false,
 ) {
     ORIGINAL(
@@ -30,27 +31,32 @@ enum class AppIcon(
     ARCTIC_HAZE(
         aliasName = "MainActivityArcticHaze",
         labelRes = R.string.app_icon_arctic_haze,
-        previewRes = R.drawable.app_icon_arctic_haze_full,
+        previewRes = R.drawable.app_icon_arctic_haze_foreground,
+        previewBackgroundRes = R.drawable.app_icon_arctic_haze_background,
     ),
     LAVENDER_LEAP(
         aliasName = "MainActivityLavenderLeap",
         labelRes = R.string.app_icon_lavender_leap,
-        previewRes = R.drawable.app_icon_lavender_leap_full,
+        previewRes = R.drawable.app_icon_lavender_leap_foreground,
+        previewBackgroundRes = R.drawable.app_icon_lavender_leap_background,
     ),
     METROMALLOW(
         aliasName = "MainActivityMetromallow",
         labelRes = R.string.app_icon_metromallow,
-        previewRes = R.drawable.app_icon_metromallow_full,
+        previewRes = R.drawable.app_icon_metromallow_foreground,
+        previewBackgroundRes = R.drawable.app_icon_metromallow_background,
     ),
     PRIDE_SPECIAL(
         aliasName = "MainActivityPrideSpecial",
         labelRes = R.string.app_icon_pride_special,
-        previewRes = R.drawable.app_icon_pride_special_full,
+        previewRes = R.drawable.app_icon_pride_special_foreground,
+        previewBackgroundRes = R.drawable.app_icon_pride_special_background,
     ),
     STATIC(
         aliasName = "MainActivityKayeStatic",
         labelRes = R.string.app_icon_static,
-        previewRes = R.drawable.app_icon_static_full,
+        previewRes = R.drawable.app_icon_static_foreground,
+        previewBackgroundRes = R.drawable.app_icon_static_background,
     ),
     ZENITH_BLACK(
         aliasName = "MainActivityZenithBlack",

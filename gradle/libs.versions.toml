@@ -1,5 +1,6 @@
 [versions]
 androidGradlePlugin = "9.4.1"
+androidNdk = "27.2.12479018"
 androidxCore = "1.19.1"
 androidxTest = "1.7.0"
 componentsResources = "1.12.1"
@@ -76,7 +77,7 @@ datastore = { module = "androidx.datastore:datastore-preferences", version.ref =
 
 compose-reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "composeReorderable" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutinesGuava" }
-protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobufJava" }
+protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufJava" }
 runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4jSimple" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }

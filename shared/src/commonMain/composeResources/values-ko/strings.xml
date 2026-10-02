@@ -164,7 +164,6 @@
     <string name="liked">좋아요 표시 됨</string>
     <string name="widget_music_player">음악 플레이어</string>
     <string name="ai_deepl_formality_default">기본값</string>
-    <string name="backup_restore">백업 및 복구</string>
     <string name="downloading">다운로드 중</string>
     <string name="remove_from_playlist">재생목록에서 제거</string>
     <string name="radio">라디오</string>

@@ -816,6 +816,20 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+val testServerWithoutReflection =
+    tasks.register<Test>("testServerWithoutReflection") {
+        val desktopTest = tasks.named<Test>("desktopTest").get()
+        testClassesDirs = desktopTest.testClassesDirs
+        classpath = desktopTest.classpath.filter { !it.name.startsWith("kotlin-reflect-") }
+        systemProperty("io.ktor.development", "true")
+        filter {
+            includeTestsMatching("*LocalDeviceServerTest")
+            includeTestsMatching("*DeviceConnectManagerIntegrationTest")
+            includeTestsMatching("*ListenTogetherManagerLifecycleTest")
+        }
+    }
+tasks.named("desktopTest") { dependsOn(testServerWithoutReflection) }
+
 val desktopJar = tasks.named<Jar>("desktopJar")
 val desktopClasses = layout.buildDirectory.dir("classes/kotlin/desktop/main")
 

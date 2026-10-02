@@ -5,7 +5,6 @@
     <string name="songs">歌曲</string>
     <string name="artists">音乐人</string>
     <string name="albums">专辑</string>
-    <string name="similar_artists">相似艺人</string>
     <string name="playlists">播放列表</string>
     <plurals name="n_selected">
         <item quantity="other">已选择 %1$d 项</item>
@@ -17,8 +16,6 @@
     <string name="quick_picks">猜你喜欢</string>
     <string name="forgotten_favorites">重温最爱</string>
     <string name="keep_listening">继续听</string>
-    <string name="made_for_you">为你推荐</string>
-    <string name="your_youtube_library">您的 YouTube 音乐库</string>
     <string name="similar_to">类似风格</string>
     <string name="new_releases">新发布</string>
     <string name="podcasts_for_you">为你推荐播客</string>
@@ -41,7 +38,6 @@
     <string name="liked_songs">喜欢的歌曲</string>
     <string name="downloaded_songs">已下载的歌曲</string>
     <string name="retry">重试</string>
-    <string name="try_again">重试</string>
     <string name="shuffle">随机播放</string>
     <string name="reset">重置</string>
     <string name="mix">混音</string>
@@ -99,7 +95,6 @@
     <string name="save">保存</string>
     <string name="edit_playlist">编辑播放列表</string>
     <string name="create_playlist">新建播放列表</string>
-    <string name="could_not_create_playlist">无法创建播放列表：%1$s</string>
     <string name="error_playlist_name_empty">播放列表名称不能为空。</string>
     <string name="duplicates">重复项</string>
     <string name="add_anyway">仍要添加</string>
@@ -169,7 +164,6 @@
     <string name="stop_music_on_task_clear">任务清除时停止音乐</string>
     <string name="storage">储存</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">音乐视频默认分辨率</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">智能</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">自动（推荐）</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">视频分辨率</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">更改此音乐视频的分辨率</string>
@@ -211,7 +205,6 @@
     <string name="block_screenshots_desc">阻止截图和屏幕录制。应用内容也会从最近任务界面和其他非安全显示设备上隐藏。</string>
     <string name="hidden_playlists">隐藏库项目</string>
     <string name="hidden_playlists_desc">恢复您在库中隐藏的项目</string>
-    <string name="hidden_playlists_count">隐藏：%1$d</string>
     <string name="hidden_playlists_empty">没有隐藏的资料库项目</string>
     <string name="hidden_playlists_empty_desc">从资料库隐藏的项目将显示在此处。</string>
     <string name="hide_explicit">隐藏不适宜内容</string>
@@ -227,26 +220,21 @@
     <string name="preview">预览</string>
     <string name="about">关于</string>
     <string name="app_version">应用版本</string>
-    <string name="credits_lead_developer">首席开发者</string>
     <string name="credits_desktop_lead">首席桌面开发者</string>
     <string name="credits_creator">Metrolist 创建者</string>
     <string name="credits_desktop_developer">桌面开发者</string>
     <string name="credits_macos_developer">macOS 开发者</string>
     <string name="credits_lyrics_ui_services">歌词界面及服务</string>
     <string name="credits_android_designer">Android 设计师</string>
-    <string name="sponsor_android_development">赞助 Android 开发</string>
     <string name="open_website">打开网站</string>
     <string name="open_github_profile">打开 GitHub 个人资料</string>
     <string name="sponsor_developer">赞助开发者</string>
-    <string name="credits_collaborator">合作者</string>
     <string name="credits_view_repo">查看仓库</string>
     <string name="credits_license_name">许可</string>
     <string name="credits_license_desc">Metrolist 采用 GPL-3.0 许可证授权。</string>
-    <string name="wanna_play_favorite_song">想播放喜欢的歌吗？</string>
     <string name="yeah">耶！</string>
     <string name="credits_collaborators_section">贡献者</string>
     <string name="community_and_info">社区 &amp; 信息</string>
-    <string name="buy_mo_a_coffee">请 Mo 喝杯咖啡</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
     <plurals name="authors_contributions">
         <item quantity="other">%1$d 贡献</item>
@@ -278,10 +266,6 @@
     <string name="discord_refresh_rate_limited">再次刷新前请稍等片刻</string>
     <string name="discord_refresh_error">刷新状态失败</string>
     <string name="integrations">集成</string>
-    <string name="discord_integration_description">在 Discord 个人资料中显示当前播放曲目</string>
-    <string name="lastfm_integration_description">连接 Last.fm 并提交播放记录</string>
-    <string name="listenbrainz_integration_description">连接 ListenBrainz 并提交已播放曲目</string>
-    <string name="listen_together_integration_description">与朋友实时一起听音乐</string>
     <string name="settings_interface">界面</string>
     <string name="settings_appearance_description">更改 Metrolist 的样式</string>
     <string name="settings_playback">播放</string>
@@ -302,7 +286,6 @@
     <string name="settings_updates_available_description">有新的 MetroList 更新可用</string>
     <string name="settings_about_title">关于 Metrolist</string>
     <string name="settings_search_placeholder">搜索设置</string>
-    <string name="settings_search_results">搜索结果</string>
     <string name="settings_search_no_results">未找到设置</string>
     <string name="settings_search_no_results_desc">未找到 %1$s 的匹配项</string>
     <string name="search_no_results">未找到结果</string>
@@ -380,7 +363,6 @@
     <string name="appearance_show_cached_playlist">显示缓存播放列表</string>
     <string name="player_settings_title">播放器与音频</string>
     <string name="lyrics_settings_title">歌词</string>
-    <string name="lyrics_upstream_providers">歌词来源</string>
     <string name="sources">来源</string>
     <string name="lyrics_provider_better_lyrics_description">逐字同步 TTML，包含歌手角色、和声及转写（如可用）。</string>
     <string name="lyrics_provider_unison_description">基于 YouTube ID 或元数据的众包源匹配，可返回逐词同步、逐行同步或纯文本歌词。</string>
@@ -417,9 +399,6 @@
     <string name="blocked_songs_empty_desc">从播放器菜单中选择不喜欢歌曲，使其不再出现在播放和推荐中。</string>
     <string name="blocked_artists_empty">没有屏蔽的艺术家</string>
     <string name="blocked_artists_empty_desc">从播放器菜单中屏蔽艺术家，避免他们出现在播放和推荐中。</string>
-    <plurals name="blocked_songs_count">
-        <item quantity="other">%1$d 不喜欢的歌曲</item>
-    </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="other">%1$d 位艺术家已屏蔽</item>
     </plurals>
@@ -448,7 +427,6 @@
     <string name="liked">喜欢</string>
     <string name="widget_music_player">音乐播放器</string>
     <string name="ai_deepl_formality_default">默认</string>
-    <string name="backup_restore">备份与还原</string>
     <string name="downloading">正在下载</string>
     <string name="remove_from_playlist">从播放列表中移除</string>
     <string name="radio">电台</string>
@@ -461,7 +439,6 @@
     <string name="import_error_unsupported_playlist_entries">此播放列表包含 Android 无法访问的本地文件或直接链接。请导入包含 YouTube 链接的播放列表，或在桌面端选择本地文件。</string>
     <string name="import_error_local_files_require_local_playlist">本地音频文件只能导入本地播放列表。</string>
     <string name="import_error_file_read_failed">无法读取播放列表文件。请重新选择并授予文件访问权限。</string>
-    <string name="lyrics_upstream_providers_desc">使用箭头按钮设置源优先级。切换每个源的开关。应用将按此顺序尝试启用的源。</string>
     <string name="lyrics_source_preference">歌词来源偏好</string>
     <string name="animated_cover_cache">动态封面缓存</string>
     <string name="auto_load_more_desc">当歌曲接近结束时，自动将相似歌曲添加到电台和混合队列中</string>
@@ -527,7 +504,4 @@
     <string name="openrouter_auth_instruction">粘贴 OpenRouter 在浏览器中显示的授权码。</string>
     <string name="openrouter_auth_code">授权码</string>
     <string name="voice_search_setting_desc">使用麦克风按钮进行语音搜索。长按搜索导航项可识别附近正在播放的音乐。</string>
-    <string name="import_csv_playlist">从 CSV 导入播放列表</string>
-    <string name="import_csv_playlist_description">解析 CSV 曲目并创建本地或 YouTube Music 播放列表</string>
-    <string name="import_youtube_playlist_description">将公共播放列表复制到新建或现有播放列表</string>
 </resources>

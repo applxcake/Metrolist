@@ -5,7 +5,6 @@
     <string name="songs">Pjesme</string>
     <string name="artists">Izvođači</string>
     <string name="albums">Albumi</string>
-    <string name="similar_artists">Slični izvođači</string>
     <string name="playlists">Playliste</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d odabran</item>
@@ -19,9 +18,6 @@
     <string name="quick_picks">Brzi odabiri</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
     <string name="keep_listening">Nastavite slušati</string>
-    <string name="jump_back_in">Slušajte ponovno</string>
-    <string name="made_for_you">Stvoreno za tebe</string>
-    <string name="your_youtube_library">Vaša Youtube Music zbirka</string>
     <string name="similar_to">Slično kao</string>
     <string name="new_releases">Nova izdanja</string>
     <string name="podcasts_for_you">Podkasti za tebe</string>
@@ -44,7 +40,6 @@
     <string name="liked_songs">Pjesme koje mi se sviđaju</string>
     <string name="downloaded_songs">Preuzete pjesme</string>
     <string name="retry">Pokušaj ponovo</string>
-    <string name="try_again">Pokušajte ponovno</string>
     <string name="shuffle">Promiješaj</string>
     <string name="reset">Resetiraj</string>
     <string name="mix">Mix</string>
@@ -104,7 +99,6 @@
     <string name="save">Spremi</string>
     <string name="edit_playlist">Uredi playlistu</string>
     <string name="create_playlist">Stvori playlistu</string>
-    <string name="could_not_create_playlist">Nije moguće stvoriti popis pjesama: %1$s</string>
     <string name="error_playlist_name_empty">Ime playliste ne može biti prazno.</string>
     <string name="duplicates">Duplikati</string>
     <string name="add_anyway">Dodaj svejedno</string>
@@ -188,7 +182,6 @@
     <string name="storage">Spremište</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvaliteta glazbenog spota</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Prilagodljiva</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
@@ -242,7 +235,6 @@
     <string name="block_screenshots_desc">Blokira snimke zaslona i snimanje zaslona. Sadržaj aplikacije također je skriven na zaslonu nedavnih aplikacija i drugim nesigurnim prikazima.</string>
     <string name="hidden_playlists">Skrivene stavke zbirke</string>
     <string name="hidden_playlists_desc">Vratite stavke koje ste sakrili iz svoje zbirke</string>
-    <string name="hidden_playlists_count">Skriveno: %1$d</string>
     <string name="hidden_playlists_empty">Nema skrivenih stavki u zbirci</string>
     <string name="hidden_playlists_empty_desc">Stavke koje sakrijete iz Zbirke pojaviti će se ovdje.</string>
     <string name="hide_from_library">Sakrij iz Zbirke</string>
@@ -259,11 +251,9 @@
     <string name="preview">Pregled</string>
     <string name="about">Informacije</string>
     <string name="app_version">Verzija aplikacije</string>
-    <string name="credits_lead_developer">Glavni Developer</string>
     <string name="settings_content_title">Sadržaj</string>
     <string name="settings_about_title">O Metrolistu</string>
     <string name="settings_search_placeholder">Pretraži postavke</string>
-    <string name="settings_search_results">Rezultati pretraživanja</string>
     <string name="settings_search_no_results">Nema rezultata</string>
     <string name="settings_search_no_results_desc">Nema rezultata za %1$s</string>
     <string name="search_no_results">Nema rezultata</string>
@@ -353,7 +343,6 @@
     <string name="liked">Sviđa mi se</string>
     <string name="widget_music_player">Plejer glazbe</string>
     <string name="ai_deepl_formality_default">Zadano</string>
-    <string name="backup_restore">Sigurnosna kopija i obnova</string>
     <string name="downloading">Preuzima se</string>
     <string name="remove_from_playlist">Ukloni iz playliste</string>
     <string name="radio">Radio</string>

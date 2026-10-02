@@ -141,7 +141,6 @@
     <string name="settings_storage_used">%1$s ব্যবহৃত</string>
     <string name="liked">লাইক করা</string>
     <string name="widget_music_player">প্লেয়ার</string>
-    <string name="backup_restore">ব্যাকআপ এবং পুনঃস্থাপন</string>
     <string name="downloading">ডাউনলোড হচ্ছে</string>
     <string name="radio">বেতার</string>
     <string name="imported_playlist">আমদানি করা প্লেলিস্ট</string>

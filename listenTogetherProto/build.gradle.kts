@@ -17,7 +17,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    api(libs.protobuf.java)
+    api(libs.protobuf.javalite)
 }
 
 sourceSets {
@@ -31,6 +31,13 @@ sourceSets {
 protobuf {
     protoc {
         artifact = "com.google.protobuf:protoc:${libs.versions.protobufJava.get()}"
+    }
+    generateProtoTasks {
+        all().configureEach {
+            builtins {
+                named("java") { option("lite") }
+            }
+        }
     }
 }
 

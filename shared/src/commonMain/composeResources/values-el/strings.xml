@@ -5,7 +5,6 @@
     <string name="songs">Τραγούδια</string>
     <string name="artists">Καλλιτέχνες</string>
     <string name="albums">Άλμπουμ</string>
-    <string name="similar_artists">Παρόμοιοι καλλιτέχνες</string>
     <string name="playlists">Λίστες</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d επιλεγμένο</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">Γρήγορες επιλογές</string>
     <string name="forgotten_favorites">Ξεχασμένα αγαπημένα</string>
     <string name="keep_listening">Συνέχεια ακρόασης</string>
-    <string name="jump_back_in">Συνέχιση ακρόασης</string>
-    <string name="made_for_you">Φτιαγμένο για εσάς</string>
-    <string name="your_youtube_library">Η βιβλιοθήκη σας στο YouTube Music</string>
     <string name="similar_to">Παρόμοια με</string>
     <string name="new_releases">Νέες κυκλοφορίες</string>
     <string name="podcasts_for_you">Podcast για εσάς</string>
@@ -180,7 +176,6 @@
     <string name="liked">Αγαπημένα</string>
     <string name="widget_music_player">Αναπαραγωγέας Μουσικής</string>
     <string name="ai_deepl_formality_default">Προεπιλογή</string>
-    <string name="backup_restore">Αντίγραφα ασφ. και επαναφορά</string>
     <string name="downloading">Γίνεται λήψη</string>
     <string name="remove_from_playlist">Αφαίρεση από λίστα</string>
     <string name="radio">Ραδιόφωνο</string>

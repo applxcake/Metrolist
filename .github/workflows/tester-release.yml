@@ -354,7 +354,11 @@ jobs:
           [[ "$DONOR_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_DONOR_ROLE_ID is invalid" >&2; exit 1; }
 
           expected=(
-            "release-assets/metrolist-android-${APP_VERSION}.apk"
+            "release-assets/Metrolist-KMP.apk"
+            "release-assets/metrolist-android-${APP_VERSION}-arm64-v8a.apk"
+            "release-assets/metrolist-android-${APP_VERSION}-armeabi-v7a.apk"
+            "release-assets/metrolist-android-${APP_VERSION}-x86.apk"
+            "release-assets/metrolist-android-${APP_VERSION}-x86_64.apk"
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-linux-arm64-${APP_VERSION}.AppImage"
@@ -489,8 +493,40 @@ jobs:
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         with:
-          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}.apk
+          file-path: release-assets/Metrolist-KMP.apk
           upload-filename: metrolist-android-${{ needs.prepare.outputs.version }}.apk
+
+      - name: Upload Android arm64 APK to Pixeldrain
+        id: pixeldrain-android-arm64
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}-arm64-v8a.apk
+
+      - name: Upload Android ARM APK to Pixeldrain
+        id: pixeldrain-android-arm
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}-armeabi-v7a.apk
+
+      - name: Upload Android x86 APK to Pixeldrain
+        id: pixeldrain-android-x86
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}-x86.apk
+
+      - name: Upload Android x86_64 APK to Pixeldrain
+        id: pixeldrain-android-x86-64
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-android-${{ needs.prepare.outputs.version }}-x86_64.apk
 
       - name: Upload Windows ZIP to Pixeldrain
         id: pixeldrain-windows
@@ -567,6 +603,10 @@ jobs:
           TESTER_ROLE_ID: ${{ vars.DISCORD_TESTER_ROLE_ID }}
           DONOR_ROLE_ID: ${{ vars.DISCORD_DONOR_ROLE_ID }}
           ANDROID_URL: ${{ steps.pixeldrain-android.outputs.pixeldrain_url }}
+          ANDROID_ARM64_URL: ${{ steps.pixeldrain-android-arm64.outputs.pixeldrain_url }}
+          ANDROID_ARM_URL: ${{ steps.pixeldrain-android-arm.outputs.pixeldrain_url }}
+          ANDROID_X86_URL: ${{ steps.pixeldrain-android-x86.outputs.pixeldrain_url }}
+          ANDROID_X86_64_URL: ${{ steps.pixeldrain-android-x86-64.outputs.pixeldrain_url }}
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
           LINUX_ARM64_URL: ${{ steps.pixeldrain-linux-arm64.outputs.pixeldrain_url }}
@@ -583,7 +623,7 @@ jobs:
 
           jq -Rs -r '.[0:3500]' ai-changelog.md > discord-changelog.txt
           downloads="$(printf '%s\n%s\n%s\n%s' \
-            "[Android]($ANDROID_URL)" \
+            "Android: [ARM64]($ANDROID_ARM64_URL) | [ARM]($ANDROID_ARM_URL) | [x86]($ANDROID_X86_URL) | [x86_64]($ANDROID_X86_64_URL) | [Universal]($ANDROID_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL) | [Linux ARM64]($LINUX_ARM64_URL)" \
             "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[iOS unsigned IPA]($IOS_URL)")"

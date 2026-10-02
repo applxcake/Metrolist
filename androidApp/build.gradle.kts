@@ -24,10 +24,12 @@ abstract class VerifyComposeResourcesTask : DefaultTask() {
                 .asFile
                 .listFiles { file -> file.extension == "apk" }
                 .orEmpty()
-        require(apks.size == 1) { "Expected one APK, found ${apks.size}" }
-        ZipFile(apks.single()).use { apk ->
-            require(apk.getEntry(resourcePath.get()) != null) {
-                "Compose string resources are missing from ${apks.single().name}"
+        require(apks.isNotEmpty()) { "No APKs found" }
+        apks.forEach { file ->
+            ZipFile(file).use { apk ->
+                require(apk.getEntry(resourcePath.get()) != null) {
+                    "Compose string resources are missing from ${file.name}"
+                }
             }
         }
     }
@@ -98,11 +100,19 @@ sentry {
 android {
     namespace = "com.metrolist.android"
     compileSdk = 37
+    ndkVersion = libs.versions.androidNdk.get()
 
     bundle {
         language {
             enableSplit = false
         }
+    }
+
+    splits.abi {
+        isEnable = providers.gradleProperty("androidAbiSplits").map(String::toBoolean).getOrElse(false)
+        reset()
+        include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        isUniversalApk = true
     }
 
     defaultConfig {
@@ -145,6 +155,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk.debugSymbolLevel = "FULL"
+            // MaterialKolor's Kotlin APIs are called directly; no reflective entry points.
+            optimization.keepRules { ignoreFrom("com.materialkolor:material-kolor-android:5.0.1") }
             applicationIdSuffix = ".kmp"
             manifestPlaceholders["appLabel"] = "Metrolist KMP"
             proguardFiles(
@@ -188,6 +201,8 @@ android {
     }
 
     packaging {
+        // Smaller downloadable APKs, at the cost of ART extracting DEX on installation.
+        dex.useLegacyPackaging = true
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/INDEX.LIST"
@@ -196,6 +211,7 @@ android {
             excludes += "META-INF/LICENSE.md"
             excludes += "META-INF/*kuromoji*"
             excludes += "lib/**"
+            excludes += "google/protobuf/*.proto"
         }
 
         jniLibs {
@@ -204,7 +220,6 @@ android {
                 setOf(
                     "**/libandroidx.graphics.path.so",
                     "**/libdatastore_shared_counter.so",
-                    "**/libquickjs.so",
                     "**/libsentry-android.so",
                     "**/libsentry.so",
                 )
@@ -237,6 +252,14 @@ listOf("debug", "release", "benchmark").forEach { variant ->
 
 // BuildType.initWith does not inherit variant-specific dependencies.
 configurations["benchmarkImplementation"].extendsFrom(configurations["releaseImplementation"])
+
+// The embedded server uses lambda modules with reload disabled, never reflective modules.
+configurations
+    .matching {
+        it.name in setOf("debugRuntimeClasspath", "releaseRuntimeClasspath", "benchmarkRuntimeClasspath")
+    }.configureEach {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+    }
 
 dependencies {
     implementation(project(":shared"))

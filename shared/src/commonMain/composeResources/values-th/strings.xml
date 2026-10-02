@@ -164,7 +164,6 @@
     <string name="liked">ถูกใจ</string>
     <string name="widget_music_player">เครื่องเล่นเพลง</string>
     <string name="ai_deepl_formality_default">ค่าเริ่มต้น</string>
-    <string name="backup_restore">สำรองข้อมูลและกู้คืน</string>
     <string name="downloading">กำลังดาวน์โหลด</string>
     <string name="remove_from_playlist">ลบออกจากเพลย์ลิสต์</string>
     <string name="radio">วิทยุ</string>

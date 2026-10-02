@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -148,11 +149,12 @@ fun SettingsScreen(
                 id = icon.name,
                 label = stringResource(icon.labelRes),
                 preview = {
-                    Image(
-                        painter = painterResource(icon.previewRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
-                    )
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))) {
+                        icon.previewBackgroundRes?.let { background ->
+                            Image(painterResource(background), contentDescription = null, modifier = Modifier.matchParentSize())
+                        }
+                        Image(painterResource(icon.previewRes), contentDescription = null, modifier = Modifier.matchParentSize())
+                    }
                 },
             )
         }

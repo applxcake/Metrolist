@@ -5,7 +5,6 @@
     <string name="songs">歌曲</string>
     <string name="artists">藝人</string>
     <string name="albums">專輯</string>
-    <string name="similar_artists">相似的藝人</string>
     <string name="playlists">播放清單</string>
     <plurals name="n_selected">
         <item quantity="other">已選取 %1$d 個項目</item>
@@ -17,8 +16,6 @@
     <string name="quick_picks">歌曲快選</string>
     <string name="forgotten_favorites">重溫舊愛</string>
     <string name="keep_listening">繼續聽</string>
-    <string name="made_for_you">為您挑選</string>
-    <string name="your_youtube_library">您的YouTube Music音樂庫</string>
     <string name="similar_to">風格近似</string>
     <string name="new_releases">最新發行</string>
     <string name="podcasts_for_you">為您挑選的播客</string>
@@ -41,7 +38,6 @@
     <string name="liked_songs">喜歡的歌曲</string>
     <string name="downloaded_songs">已下載的歌曲</string>
     <string name="retry">重試</string>
-    <string name="try_again">重試</string>
     <string name="shuffle">隨機播放</string>
     <string name="reset">重設</string>
     <string name="details">詳細</string>
@@ -98,7 +94,6 @@
     <string name="save">儲存</string>
     <string name="edit_playlist">編輯播放清單</string>
     <string name="create_playlist">新增播放清單</string>
-    <string name="could_not_create_playlist">無法新增播放清單：%1$s</string>
     <string name="error_playlist_name_empty">播放清單名稱不能為空。</string>
     <string name="duplicates">重複項目</string>
     <string name="add_anyway">仍要新增</string>
@@ -170,7 +165,6 @@
     <string name="storage">儲存</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">音樂影片品質</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">音樂影片預設解析度</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">智慧</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">自動（推薦）</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">影片解析度</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">調整此影片解析度</string>
@@ -225,7 +219,6 @@
     <string name="block_screenshots_desc">封鎖螢幕擷取和螢幕錄製。本應用軟體內容也會從最近觀看畫面及其他非安全顯示中隱藏。</string>
     <string name="hidden_playlists">隱藏的音樂庫項目</string>
     <string name="hidden_playlists_desc">恢復您在音樂庫中隱藏的項目</string>
-    <string name="hidden_playlists_count">已被隱藏：%1$d</string>
     <string name="hidden_playlists_empty">沒有隱藏的音樂庫項目</string>
     <string name="hidden_playlists_empty_desc">從音樂庫畫面隱藏的項目會在此顯示。</string>
     <string name="hide_from_library">從音樂庫隱藏</string>
@@ -239,7 +232,6 @@
     <string name="preview">預覽</string>
     <string name="about">關於</string>
     <string name="app_version">應用程式版本</string>
-    <string name="credits_lead_developer">主導開發人員</string>
     <string name="credits_android_lead">Android 開發主管</string>
     <string name="credits_desktop_lead">桌面開發主管</string>
     <string name="credits_creator">Metrolist 創作者</string>
@@ -250,19 +242,15 @@
     <string name="credits_lyrics_ui_services">歌詞介面與服務</string>
     <string name="credits_android_designer">Android 設計師</string>
     <string name="credits_wearos_designer">WearOS 設計師</string>
-    <string name="sponsor_android_development">贊助 Android 開發</string>
     <string name="open_website">開啟網站</string>
     <string name="open_github_profile">開啟GitHub個人資料</string>
     <string name="sponsor_developer">贊助開發者</string>
-    <string name="credits_collaborator">合作者</string>
     <string name="credits_view_repo">查看儲存庫</string>
     <string name="credits_license_name">授權</string>
     <string name="credits_license_desc">Metrolist 依據 GPL-3.0 授權。</string>
-    <string name="wanna_play_favorite_song">想播放一首喜歡的歌曲嗎？</string>
     <string name="yeah">好！</string>
     <string name="credits_collaborators_section">貢獻者</string>
     <string name="community_and_info">社群與資訊</string>
-    <string name="buy_mo_a_coffee">為Mo買一杯咖啡</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
     <plurals name="authors_contributions">
         <item quantity="other">%1$d 開發貢獻</item>
@@ -297,9 +285,6 @@
     <string name="discord_refresh_rate_limited">請稍等後再更新</string>
     <string name="discord_refresh_error">狀態更新失敗</string>
     <string name="integrations">整合</string>
-    <string name="discord_integration_description">在 Discord 個人資料中顯示當前播放的歌曲</string>
-    <string name="lastfm_integration_description">連結 Last.fm 並提交聽過的歌曲</string>
-    <string name="listenbrainz_integration_description">連結 ListenBrainz 並提交聽過的歌曲</string>
     <string name="settings_android_auto_description">改變 Android Auto 介面</string>
     <string name="settings_playback">播放</string>
     <string name="settings_player_audio_description">音訊, 過渡, 佇列</string>
@@ -337,11 +322,7 @@
     <string name="lyrics_text_position_right">靠右</string>
     <string name="privacy_settings_title">隱私</string>
     <string name="backup_restore_title">備份與還原</string>
-    <string name="import_csv_playlist">從CSV匯入播放清單</string>
     <string name="import_youtube_playlist">匯入YouTube播放清單</string>
-    <string name="import_youtube_playlist_description">複製公開播放清單至全新或現存的播放清單</string>
-    <string name="import_spotify_playlist_description">登入Spotify挑選多個播放清單，預聽曲目和對照YouTube Music中對應版本</string>
-    <string name="spotify_import_multiple_title">匯入Spotify播放清單</string>
     <string name="import_playlist">匯入播放清單</string>
     <string name="playlist_name">名稱</string>
     <string name="scrobble_login_failed">登入失敗</string>
@@ -354,26 +335,17 @@
     <string name="language_belarusian">白俄羅斯文</string>
     <string name="language_bulgarian">保加利亞文</string>
     <string name="language_chinese">中文</string>
-    <string name="language_english">英文</string>
-    <string name="language_french">法文</string>
-    <string name="language_german">德文</string>
     <string name="language_hindi">印地文</string>
-    <string name="language_italian">義大利文</string>
     <string name="language_japanese">日文</string>
     <string name="language_korean">韓文</string>
     <string name="language_kyrgyz">吉爾吉斯文</string>
     <string name="language_macedonian">馬其頓語</string>
-    <string name="language_portuguese">葡萄牙文</string>
     <string name="language_punjabi">旁遮普語</string>
     <string name="language_russian">俄羅斯文</string>
     <string name="languages">語言</string>
     <string name="language_serbian">賽爾維亞語</string>
-    <string name="language_spanish">西班牙語</string>
     <string name="language_thai">泰語</string>
-    <string name="language_turkish">土耳其語</string>
     <string name="language_ukrainian">烏克蘭語</string>
-    <string name="language_vietnamese">越南語</string>
-    <string name="lastfm_account">Last.fm 帳戶</string>
     <string name="less_than_one_minute">不到一分鐘</string>
     <string name="library_cached_songs">快取歌曲</string>
     <string name="remove_from_recent_question">從最近觀看移除？</string>
@@ -382,7 +354,6 @@
     <string name="information">詳細</string>
     <string name="widget_music_player">音樂播放器</string>
     <string name="ai_deepl_formality_default">預設</string>
-    <string name="backup_restore">備份與還原</string>
     <string name="downloading">下載中</string>
     <string name="remove_from_playlist">從播放清單中移除</string>
     <string name="radio">電台</string>

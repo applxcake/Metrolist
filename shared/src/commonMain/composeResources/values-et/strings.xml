@@ -5,7 +5,6 @@
     <string name="songs">Lood</string>
     <string name="artists">Esitajaid</string>
     <string name="albums">Albumid</string>
-    <string name="similar_artists">Sarnased artistid</string>
     <string name="playlists">Esitusloendid</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d valitud</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">Kiirvalikud</string>
     <string name="forgotten_favorites">Unustatud lemmikud</string>
     <string name="keep_listening">Jätka kuulamist</string>
-    <string name="jump_back_in">Hüppa tagasi sisse</string>
-    <string name="made_for_you">Sinule tehtud</string>
-    <string name="your_youtube_library">Sinu Youtube Music\u0027u kogu</string>
     <string name="similar_to">Sarnane nagu</string>
     <string name="new_releases">Uued väljaanded</string>
     <string name="podcasts_for_you">Podcast\u0027id sinule</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">Meeldivaks märgitud lood</string>
     <string name="downloaded_songs">Allalaaditud lood</string>
     <string name="retry">Proovi uuesti</string>
-    <string name="try_again">Proovige uuesti</string>
     <string name="shuffle">Sega lood</string>
     <string name="reset">Lähtesta</string>
     <string name="mix">Miks</string>
@@ -102,7 +97,6 @@
     <string name="save">Salvesta</string>
     <string name="edit_playlist">Muuda esitusloendit</string>
     <string name="create_playlist">Loo esitusloend</string>
-    <string name="could_not_create_playlist">Ei saanud luua esitusloendit: %1$s</string>
     <string name="error_playlist_name_empty">Esitusloendi nimi ei saa olla tühi.</string>
     <string name="duplicates">Topeltlood</string>
     <string name="add_anyway">Lisa ikkagi</string>
@@ -180,7 +174,6 @@
     <string name="storage">Failid ja meedia</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Muusikavideo kvaliteet</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Tava-resolutsioon muusikavideotele</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Tark</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automaatne (Soovitatav)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolutsioon</string>
@@ -236,7 +229,6 @@
     <string name="block_screenshots_desc">Blokeerib kuvatõmmised ja salvestused. Äppi sisu on samuti peidetud Hiljutiste ning testelt ebaturvalistelt kuvadelt.</string>
     <string name="hidden_playlists">Peidetud kogu üksused</string>
     <string name="hidden_playlists_desc">Taasta üksused mis sa oled peitnud oma kogust</string>
-    <string name="hidden_playlists_count">Peidetud: %1$d</string>
     <string name="hidden_playlists_empty">Pole peidetud kogu üksuseid</string>
     <string name="hidden_playlists_empty_desc">Üksused mis sa peidad kogust ilmuvad siin.</string>
     <string name="hide_from_library">Peida kogust</string>
@@ -253,7 +245,6 @@
     <string name="preview">Eelvaade</string>
     <string name="about">Rakenduse teave</string>
     <string name="app_version">Rakenduse versioon</string>
-    <string name="credits_lead_developer">Pea-arendaja</string>
     <string name="credits_android_lead">Pea androidi arendaja</string>
     <string name="credits_desktop_lead">Pea arvuti arendaja</string>
     <string name="credits_creator">Metrolisti autor</string>
@@ -264,19 +255,15 @@
     <string name="credits_lyrics_ui_services">Lüürika UI ja teenused</string>
     <string name="credits_android_designer">Androidi disainer</string>
     <string name="credits_wearos_designer">WearOS\u0027i disainer</string>
-    <string name="sponsor_android_development">Sponsoreeri Androidi arendust</string>
     <string name="open_website">Ava veebisait</string>
     <string name="open_github_profile">Ava GitHub\u0027i profiil</string>
     <string name="sponsor_developer">Sponsoreeri arendajat</string>
-    <string name="credits_collaborator">Koostööline</string>
     <string name="credits_view_repo">Kuva GitHub\u0027i hoidla</string>
     <string name="credits_license_name">Litsents</string>
     <string name="credits_license_desc">Metrolist on litsentsitud GPL-3.0 litsentsi all.</string>
-    <string name="wanna_play_favorite_song">Tahate mängida lemmiklaulu?</string>
     <string name="yeah">Jah!</string>
     <string name="credits_collaborators_section">Panustajad</string>
     <string name="community_and_info">Kogukond &amp; Info</string>
-    <string name="buy_mo_a_coffee">Osta Mo\u0027le kohvi</string>
     <string name="devmode_already_active" translatable="true">Devmood juva aktiveeritud</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d panustus</item>
@@ -312,10 +299,6 @@
     <string name="discord_refresh_rate_limited">Oodake moment ennem uuesti värskendamist</string>
     <string name="discord_refresh_error">Presence\u0027i värsekndus nurjus</string>
     <string name="integrations">Integratsioon</string>
-    <string name="discord_integration_description">Kuva oma praegust lugu Discord\u0027i profiilil</string>
-    <string name="lastfm_integration_description">Ühenda Last.fm ja esita mängitud lood</string>
-    <string name="listenbrainz_integration_description">Ühenda ListenBrainz ja esita mängitud lood</string>
-    <string name="listen_together_integration_description">Kuula muusikat sõpradega reaalajas</string>
     <string name="settings_interface">Kasutajaliides</string>
     <string name="settings_appearance_description">Muutke Metrolisti stiili</string>
     <string name="settings_android_auto_description">Muutke Android Auto kastutajaliidest</string>
@@ -349,7 +332,6 @@
     <string name="liked">Meeldivaks märgitud</string>
     <string name="widget_music_player">Muusikamängija</string>
     <string name="ai_deepl_formality_default">Vaikimisi</string>
-    <string name="backup_restore">Varukoopia ja taastamine</string>
     <string name="downloading">Laadime alla</string>
     <string name="remove_from_playlist">Eemalda esitusloendist</string>
     <string name="radio">Raadio</string>

@@ -43,6 +43,8 @@ def main() -> None:
     assert set(kmp_only).issubset(names)
     existing = {"app_name": resources["app_name"]}
     for path in TARGET_RESOURCES.glob("values-*/strings.xml"):
+        _, locale_resources = resource_map(path)
+        assert locale_resources.keys() <= resources.keys(), f"Orphaned resource keys in {path}"
         rendered, imported, count = render_locale({}, base, set(), "test", existing, path.parent.name)
         translated = ElementTree.fromstring(rendered)
         translations = KMP_TRANSLATIONS["translations"][path.parent.name]

@@ -5,7 +5,6 @@
     <string name="songs">গান</string>
     <string name="artists">আর্টিস্ট</string>
     <string name="albums">অ্যালবাম</string>
-    <string name="similar_artists">একই রকমের শিল্পী</string>
     <string name="playlists">প্লেলিস্ট</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d সিলেক্টেড</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">কুইক পিকস্</string>
     <string name="forgotten_favorites">ভুলে যাওয়া প্রিয়গুলি</string>
     <string name="keep_listening">শুনতে থাকুন</string>
-    <string name="jump_back_in">আবার শুরু করুন</string>
-    <string name="made_for_you">আপনার জন্য তৈরি</string>
-    <string name="your_youtube_library">আপনার ইউটিউব মিউজিক লাইব্রেরি</string>
     <string name="similar_to">সদৃশ</string>
     <string name="new_releases">নতুন প্রকাশ</string>
     <string name="podcasts_for_you">আপনার জন্য পডকাস্ট</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">আপনার লাইক করা গান</string>
     <string name="downloaded_songs">ডাউনলোড করা গান</string>
     <string name="retry">আবার চেষ্টা করুন</string>
-    <string name="try_again">আবার চেষ্টা করুন</string>
     <string name="shuffle">শাফেল</string>
     <string name="reset">রিসেট</string>
     <string name="mix">মিক্স</string>
@@ -102,7 +97,6 @@
     <string name="save">সেভ</string>
     <string name="edit_playlist">প্লেলিস্ট এডিট করুন</string>
     <string name="create_playlist">প্লেলিস্ট তৈরি করুন</string>
-    <string name="could_not_create_playlist">প্লেলিস্ট তৈরি করা যায়নি: %1$s</string>
     <string name="error_playlist_name_empty">প্লেলিস্টের নাম ফাকা রাখা যাবে না।</string>
     <string name="duplicates">নকলগুলি</string>
     <string name="add_anyway">যাই হোক যোগ করুন</string>
@@ -224,7 +218,6 @@
     <string name="liked">লাইকড</string>
     <string name="widget_music_player">প্লেয়ার</string>
     <string name="ai_deepl_formality_default">ডিফল্ট</string>
-    <string name="backup_restore">ব্যাকআপ এবং রিস্টোর</string>
     <string name="downloading">ডাউনলোড হচ্ছে</string>
     <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
     <string name="radio">রেডিও</string>

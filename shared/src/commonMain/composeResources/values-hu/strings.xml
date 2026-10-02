@@ -170,7 +170,6 @@
     <string name="liked">Kedvelt</string>
     <string name="widget_music_player">Zenelejátszó</string>
     <string name="ai_deepl_formality_default">Alapbeállítás</string>
-    <string name="backup_restore">Biztonsági mentés és visszaállítás</string>
     <string name="downloading">Letöltés alatt</string>
     <string name="remove_from_playlist">Eltávolítás lejátszási listáról</string>
     <string name="radio">Rádió</string>

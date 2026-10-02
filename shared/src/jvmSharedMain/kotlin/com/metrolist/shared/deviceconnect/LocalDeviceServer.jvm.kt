@@ -8,8 +8,10 @@
 package com.metrolist.shared.deviceconnect
 
 import io.ktor.server.application.install
+import io.ktor.server.application.serverConfig
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
@@ -48,20 +50,27 @@ actual class LocalDeviceServer {
                         if (generation == currentGeneration) onFailure(error)
                     },
             )
-        val server =
-            scope.embeddedServer(CIO, port = port, watchPaths = emptyList()) {
-                install(WebSockets) { maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES }
-                routing {
-                    webSocket("/connect") {
-                        val channel = ServerDeviceChannel(this)
-                        if (!isDeviceConnectAllowedClientAddress(channel.remoteHost)) {
-                            channel.close()
-                            return@webSocket
+        val config =
+            serverConfig {
+                parentCoroutineContext = scope.coroutineContext
+                // Android omits kotlin-reflect; only directly installed modules are supported.
+                developmentMode = false
+                watchPaths = emptyList()
+                module {
+                    install(WebSockets) { maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES }
+                    routing {
+                        webSocket("/connect") {
+                            val channel = ServerDeviceChannel(this)
+                            if (!isDeviceConnectAllowedClientAddress(channel.remoteHost)) {
+                                channel.close()
+                                return@webSocket
+                            }
+                            onChannel(channel)
                         }
-                        onChannel(channel)
                     }
                 }
             }
+        val server = embeddedServer(CIO, config) { connector { this.port = port } }
         try {
             server.start(wait = false)
             val actualPort =

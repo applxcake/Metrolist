@@ -5,7 +5,6 @@
     <string name="songs">أغاني</string>
     <string name="artists">فنانون</string>
     <string name="albums">ألبومات</string>
-    <string name="similar_artists">فنانين مشابهين</string>
     <string name="playlists">قوائم الأغاني</string>
     <plurals name="n_selected">
         <item quantity="zero">%1$d تم اختياره</item>
@@ -22,9 +21,6 @@
     <string name="quick_picks">إختيارات سريعة</string>
     <string name="forgotten_favorites">مفضلات مهملة</string>
     <string name="keep_listening">تابع الاستماع</string>
-    <string name="jump_back_in">القفز إلى الخلف</string>
-    <string name="made_for_you">صنع لأجلك</string>
-    <string name="your_youtube_library">مكتبة يوتيوب ميوزك الخاصة بك</string>
     <string name="similar_to">تشبه</string>
     <string name="new_releases">إصدارات جديدة</string>
     <string name="podcasts_for_you">بودكاست لك</string>
@@ -47,7 +43,6 @@
     <string name="liked_songs">أغاني مفضلة</string>
     <string name="downloaded_songs">أغاني تم تنزيلها</string>
     <string name="retry">أعد المحاولة</string>
-    <string name="try_again">حاول مرة أخرى</string>
     <string name="shuffle">خلط</string>
     <string name="reset">إعادة إلى الوضع الأصلي</string>
     <string name="mix">خليط</string>
@@ -110,7 +105,6 @@
     <string name="save">احتفظ</string>
     <string name="edit_playlist">عدل قائمة التشغيل</string>
     <string name="create_playlist">أنشئ قائمة تشغيل</string>
-    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل: %1$s</string>
     <string name="error_playlist_name_empty">اسم قائمة الأغاني لا يمكن أن يكون فارغًا.</string>
     <string name="duplicates">نسخ مكررة</string>
     <string name="add_anyway">أضف على أي حال</string>
@@ -212,7 +206,6 @@
     <string name="storage">مساحة التخزين</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">جودة الفيديوهات الموسيقية</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">الجودة الافتراضية للفيديوهات الموسيقية</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">ذكي</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">جودة الفيديو</string>
@@ -294,7 +287,6 @@
     <string name="liked">أعجبك</string>
     <string name="widget_music_player">مشغل الموسيقى</string>
     <string name="ai_deepl_formality_default">الافتراضي</string>
-    <string name="backup_restore">النسخ الاحتياطي والاستعادة</string>
     <string name="downloading">يتم التنزيل</string>
     <string name="remove_from_playlist">امسح من قائمة الأغاني</string>
     <string name="radio">راديو</string>

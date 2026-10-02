@@ -5,7 +5,6 @@
     <string name="songs">آهنگ‌ها</string>
     <string name="artists">هنرمندها</string>
     <string name="albums">آلبوم‌ها</string>
-    <string name="similar_artists">هنرمندهای مشابه</string>
     <string name="playlists">فهرست‌پخش‌ها</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d انتخاب‌شده</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">انتخاب‌های سریع</string>
     <string name="forgotten_favorites">موارد دلخواه فراموش شده</string>
     <string name="keep_listening">به گوش دادن ادامه بده</string>
-    <string name="jump_back_in">بازگشت و ادامه</string>
-    <string name="made_for_you">برازنده شما</string>
-    <string name="your_youtube_library">مجموعه YouTube Music شما</string>
     <string name="similar_to">شبیه به</string>
     <string name="new_releases">انتشارات جدید</string>
     <string name="podcasts_for_you">پادکست‌های پیشنهادی</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">آهنگ های پسندیده شده</string>
     <string name="downloaded_songs">آهنگ های دانلود شده</string>
     <string name="retry">تلاش‌ مجدد</string>
-    <string name="try_again">تلاش‌ مجدد</string>
     <string name="shuffle">مخلوط</string>
     <string name="reset">بازنشانی</string>
     <string name="details">جزئیات</string>
@@ -101,7 +96,6 @@
     <string name="save">ذخیره</string>
     <string name="edit_playlist">ویرایش فهرست‌پخش</string>
     <string name="create_playlist">ایجاد فهرست‌پخش</string>
-    <string name="could_not_create_playlist">ایجاد فهرست‌پخش ناموفق: %1$s</string>
     <string name="error_playlist_name_empty">نام فهرست‌پخش نمی تواند خالی باشد.</string>
     <string name="duplicates">تکراری ها</string>
     <string name="add_anyway">به‌هرحال اذافه‌کن</string>
@@ -210,7 +204,6 @@
     <string name="settings_storage_used">%1$s استفاده‌شده‌است</string>
     <string name="liked">پسندشده</string>
     <string name="widget_music_player">پخش‌کننده‌ی موسیقی</string>
-    <string name="backup_restore">پشتیبان‌گیری و بازگردانی</string>
     <string name="downloading">درحال دانلود</string>
     <string name="remove_from_playlist">حذف از لیست پخش</string>
     <string name="radio">رادیو</string>
@@ -269,14 +262,12 @@
     <string name="block_screenshots_desc">جلوگیری از اسکرین‌شات و ضبط صفحه. محتوای برنامه در بخش برنامه‌های اخیر و نمایشگرهای غیرامن پنهان خواهد شد.</string>
     <string name="hidden_playlists">موارد مخفی‌شده مجموعه</string>
     <string name="hidden_playlists_desc">بازگردانی مواردی که از مجموعه مخفی کرده‌اید</string>
-    <string name="hidden_playlists_count">پنهان‌شده: %1$d</string>
     <string name="hidden_playlists_empty">مورد پنهان‌شده‌ای در مجموعه ندارید</string>
     <string name="hide_explicit">پنهان‌سازی محتوای 18+</string>
     <string name="hide_explicit_desc">مخفی کردن آهنگ‌های دارای محتوای 18+ از جستجو، مرور و پخش.</string>
     <string name="explicit_only">فقط نمایش آهنگ‌های دارای محتوای 18+</string>
     <string name="dismiss">صرف‌نظر</string>
     <string name="preview">پیش‌نمایش</string>
-    <string name="credits_lead_developer">برنامه‌نویس ارشد</string>
     <string name="credits_android_lead">ارشد برنامه‌نویسی اندروید</string>
     <string name="credits_desktop_lead">ارشد برنامه‌نویسی کامپیوتر</string>
     <string name="credits_creator">سازنده مترولیست</string>
@@ -289,15 +280,12 @@
     <string name="credits_wearos_designer">طراح رابط کاربری نسخه ساعت هوشمند</string>
     <string name="open_website">ورود به وبسایت</string>
     <string name="open_github_profile">ورود به صفحه گیت‌هاب</string>
-    <string name="credits_collaborator">همکار</string>
     <string name="credits_view_repo">مشاهده مخزن‌کد</string>
     <string name="credits_license_name">مجوز</string>
     <string name="credits_license_desc">نرم‌افزار مترولیست تحت گواهینامه GPL-3.0 مجوزدهی شده است.</string>
-    <string name="wanna_play_favorite_song">آهنگ مورد علاقه خود را پخش کنید؟</string>
     <string name="yeah">آره!</string>
     <string name="credits_collaborators_section">همکاران و دست‌اندرکاران</string>
     <string name="community_and_info">انجمن و اطلاعات</string>
-    <string name="buy_mo_a_coffee">Mo رو یک قهوه مهمان کن</string>
     <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d مشارکت</item>
@@ -328,8 +316,6 @@
     <string name="discord_refresh_rate_limited">لطفاً برای به‌روزرسانی بعدی لحظه‌ای صبر کنید</string>
     <string name="discord_refresh_error">خطا در به‌روزرسانی وضعیت دیسکورد</string>
     <string name="integrations">اتصالات</string>
-    <string name="discord_integration_description">نمایش آهنگ در حال پخش در پروفایل دیسکورد</string>
-    <string name="listen_together_integration_description">پخش زنده موسیقی همراه با دوستان</string>
     <string name="settings_interface">ظاهر برنامه</string>
     <string name="settings_appearance_description">تغییر ظاهر و استایل مترولیست</string>
     <string name="settings_android_auto_description">تغییر ظاهر Android Auto</string>

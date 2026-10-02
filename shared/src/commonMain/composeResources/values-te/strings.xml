@@ -5,7 +5,6 @@
     <string name="songs">పాటలు</string>
     <string name="artists">కళాకారులు</string>
     <string name="albums">ఆల్బమ్‌లు</string>
-    <string name="similar_artists">ఇలాంటి గాయకులు</string>
     <string name="playlists">ప్లేలిస్ట్‌లు</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d ఎంచుకోబడింది</item>
@@ -18,9 +17,6 @@
     <string name="quick_picks">త్వరిత ఎంపికలు</string>
     <string name="forgotten_favorites">మరచిపోయిన మదురాలు</string>
     <string name="keep_listening">వింటూ ఉండండి</string>
-    <string name="jump_back_in">మళ్ళీ లోపలికి వెల్లు</string>
-    <string name="made_for_you">మీ కోసమే చేసింది</string>
-    <string name="your_youtube_library">నీ యుట్యుబ్ మ్యూజిక్ పాటలు</string>
     <string name="similar_to">దీనికి సమానమైనది</string>
     <string name="new_releases">కొత్త విడుదల</string>
     <string name="podcasts_for_you">ని కోసం పాడ్‌కాస్టలు</string>
@@ -43,7 +39,6 @@
     <string name="liked_songs">నచ్చిన పాటలు</string>
     <string name="downloaded_songs">డౌన్‌లోడ్ చేసిన పాటలు</string>
     <string name="retry">మళ్ళీ ప్రయత్నించండి</string>
-    <string name="try_again">మళ్ళి ప్రయత్నించండి</string>
     <string name="shuffle">కలుపు</string>
     <string name="reset">మొదటికి తిరుగు</string>
     <string name="mix">కలిపిన్ది</string>
@@ -179,7 +174,6 @@
     <string name="storage">నిల్వ</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">పాట</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">పాట వీడియోలకి వాడే సాధారణ రిజల్యూషన్</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">తెలివైన</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">ఆటో (సిఫార్సు చేయబడింది)</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">వీడియో రిజల్యూషన్</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">ఈ పాట వీడియో రిజల్యూషన్ మార్చండి</string>
@@ -234,7 +228,6 @@
     <string name="block_screenshots_desc">స్క్రీన్‌షాట్‌లు మరియు స్క్రీన్ రికార్డింగ్‌ను ఆపుతుంది. అప్లికేషన్ కంటెంట్‌ను Recents స్క్రీన్ మరియు ఇతర సురక్షితం కాని డిస్‌ప్లే‌ల నుండి కూడా దాచి ఉంచుతుంది.</string>
     <string name="hidden_playlists">దాచిన గ్రంథాలయంలో విషయాలు</string>
     <string name="hidden_playlists_desc">గ్రంథాలయం నుండి దాచిన విషయాలని మళ్ళీ వెనక్కి పెట్టేయండి.</string>
-    <string name="hidden_playlists_count">దాచిన: %1$d</string>
     <string name="hidden_playlists_empty">గ్రంథాలయంలో ఏవి దాచిన విషయాలు లేవు</string>
     <string name="hidden_playlists_empty_desc">విషయాలు గ్రంథాలయం నుండి దాచితె ఇక్కడ కనిపిస్తాయి.</string>
     <string name="hide_from_library">గ్రంథాలయం నుండి దాచండి</string>
@@ -251,7 +244,6 @@
     <string name="preview">పరిదృశ్యం</string>
     <string name="about">గురించి</string>
     <string name="app_version">యాప్ వెర్షన్</string>
-    <string name="credits_lead_developer">ముఖ్య డెవలపర్</string>
     <string name="credits_android_lead">Android ముఖ్య డెవలపర్</string>
     <string name="credits_desktop_lead">Desktop ముఖ్య డెవలపర్</string>
     <string name="credits_creator">Metrolist సృష్టికర్త</string>
@@ -262,19 +254,15 @@
     <string name="credits_lyrics_ui_services">పాట సాహిత్యం కి UI మరియు సేవలు</string>
     <string name="credits_android_designer">Android నిర్మాత</string>
     <string name="credits_wearos_designer">WearOS నిర్మాత</string>
-    <string name="sponsor_android_development">Android అభివృద్ధి ని సహయం చెయ్యండి</string>
     <string name="open_website">వెబ్‌సైట్ ని తీయండి</string>
     <string name="open_github_profile">GitHub ప్రొఫైల్‌ను తీయండి</string>
     <string name="sponsor_developer">డెవలపర్‌కి మద్దతు ఇవ్వండి</string>
-    <string name="credits_collaborator">సహకారి</string>
     <string name="credits_view_repo">రిపోజిటరీ చూడండి</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
-    <string name="wanna_play_favorite_song">ఇష్టమైన పాట వినాలని ఉందా?</string>
     <string name="yeah">అవును!</string>
     <string name="credits_collaborators_section">సహకారులు</string>
     <string name="community_and_info">సమాజం మరియు సమాచారం</string>
-    <string name="buy_mo_a_coffee">మో కోసం కాఫీ కోనండి</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
     <plurals name="authors_contributions">
         <item quantity="one">%1$d సహకారం</item>
@@ -309,10 +297,6 @@
     <string name="discord_refresh_rate_limited">మళ్ళీ రిఫ్రెష్ చేయడాని ముందు కొంచెం సేపు ఆగండి</string>
     <string name="discord_refresh_error">స్థితి రీఫ్రెష్ చేయలేకపోయింది</string>
     <string name="integrations">జోడించేవీ</string>
-    <string name="discord_integration_description">మీ Discord ప్రొఫైల్‌లో మీద వినే పాట చుపించండి</string>
-    <string name="lastfm_integration_description">Last.fm‌ను జోడించండి మరియు విన్న ట్రాక్‌లను సబ్మిట్ చేయండి</string>
-    <string name="listenbrainz_integration_description">ListenBrainzను జోడించండి మరియు విన్న ట్రాక్‌లను సబ్మిట్ చేయండి</string>
-    <string name="listen_together_integration_description">మీ మిత్రులతో కలిసి పాటలు వినండి</string>
     <string name="settings_interface">ఇంటర్ఫేస్</string>
     <string name="settings_appearance_description">Metrolist శైలిని మార్చండి</string>
     <string name="settings_android_auto_description">Android Auto ఇంటర్‌ఫేస్‌ను మార్చండి</string>
@@ -334,7 +318,6 @@
     <string name="settings_updates_available_description">కొత్త Metrolist తాజాపరుచు వచ్చింది</string>
     <string name="settings_about_title">Metrolist గురించి</string>
     <string name="settings_search_placeholder">సెట్టింగ్‌లను వెతకండి</string>
-    <string name="settings_search_results">వెతికిన ఫలితాలు</string>
     <string name="settings_search_no_results">సెట్టింగ్‌లు ఏవీ దొరకలేదు</string>
     <string name="settings_search_no_results_desc">%1$s కోసం ఏవీ దోరకలేదు</string>
     <string name="search_no_results">ఫలితాలు ఏవీ దొరకలేదు</string>
@@ -418,7 +401,6 @@
     <string name="liked">నచ్చినవి</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>
     <string name="ai_deepl_formality_default">మముల్గా</string>
-    <string name="backup_restore">బ్యాకప్ మరియు పునరుద్ధరణ</string>
     <string name="downloading">డౌన్‌లోడ్ అవుతోంది</string>
     <string name="remove_from_playlist">ప్లేలిస్ట్ నుండి తీసివేయండి</string>
     <string name="radio">ఆకాశవాణి</string>
@@ -432,7 +414,6 @@
     <string name="import_error_local_files_require_local_playlist">స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.</string>
     <string name="import_error_file_read_failed">ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి.</string>
     <string name="mysterious_fourth_tab">రహస్యమైన నాల్గవ ట్యాబ్</string>
-    <string name="could_not_create_playlist">ప్లేలిస్టును చేయలేకపోయాము : %1$s</string>
     <string name="appearance_show_library_tab">గ్రంథాలయం ట్యాబ్ చూపించు</string>
     <string name="startup_error_title">Metrolist ప్రారంభ లోపం</string>
     <string name="lyrics_show_translations">అనువాదాలను చూపించు</string>
@@ -458,9 +439,7 @@
     <string name="appearance_show_uploaded_playlist">అప్‌లోడ్ చేసిన ప్లేలిస్ట చూపించండి</string>
     <string name="appearance_show_cached_playlist">క్యాష్ చేసిన ప్లేలిస్ట్ చూపించండి</string>
     <string name="lyrics_settings_title">పాట సాహిత్యాం</string>
-    <string name="lyrics_upstream_providers">పాట సాహిత్య వనరులు</string>
     <string name="sources">వనరులు</string>
-    <string name="lyrics_upstream_providers_desc">వనరులను మీరు ఎంచుకోండి మరియు క్రమం పెట్టండి. సహజంగా ఇది Lyprio, లేదా LRCLIB లేదా Zemer నుండి తెస్తుంది; గాని మొదటి వనరులు Lyprio లేకపోతేనే వాడుతుంది.</string>
     <string name="animated_cover_resolution_desc">సింగిల్-రిజల్యూషన్ క్లిప్‌లు వాటి అసలు రిజల్యూషన్‌ను ఉపయోగిస్తాయి.</string>
     <string name="apple_music_artist_images_title">ఆపిల్ మ్యూజిక్ ఆర్టిస్ట్ చిత్రాలు</string>
     <string name="apple_music_artist_images_description">ఆర్టిస్ట్ పేజీలలో అధిక రిజల్యూషన్ ఉన్న Apple Music ప్రొఫైల్ చిత్రాలను ఉపయోగించండి.</string>

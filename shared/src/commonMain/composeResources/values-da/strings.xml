@@ -5,7 +5,6 @@
     <string name="songs">Sange</string>
     <string name="artists">Kunstnere</string>
     <string name="albums">Album</string>
-    <string name="similar_artists">Lignende kunstnere</string>
     <string name="playlists">Afspilningslister</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>

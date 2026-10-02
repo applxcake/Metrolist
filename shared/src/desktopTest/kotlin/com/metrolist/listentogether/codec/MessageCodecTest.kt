@@ -1,5 +1,6 @@
 package com.metrolist.listentogether.codec
 
+import com.google.protobuf.ByteString
 import com.metrolist.music.listentogether.proto.Listentogether
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
@@ -42,12 +43,27 @@ import com.metrolist.shared.listentogether.network.UserReconnectedPayload
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MessageCodecTest {
     private val codec = MessageCodec()
+
+    @Test
+    fun liteMessagesPreserveExistingWireFormatAndUnknownFields() {
+        // Envelope(type="ping", payload=Ping(clientTimestamp=123, pingId=7)).
+        val wire = "0a0470696e671204087b1007".hexToByteArray()
+        assertContentEquals(wire, codec.encode(MessageTypes.PING, PingPayload(123L, 7L)))
+        val (type, payload) = codec.decode(wire)
+        assertEquals(PingPayload(123L, 7L), codec.decodePayload(type, payload))
+
+        val withFutureField = wire + "980601".hexToByteArray()
+        assertContentEquals(withFutureField, Listentogether.Envelope.parseFrom(withFutureField).toByteArray())
+        val (futureType, futurePayload) = codec.decode(withFutureField)
+        assertEquals(PingPayload(123L, 7L), codec.decodePayload(futureType, futurePayload))
+    }
 
     @Test
     fun unknownMessageTypeFailsExplicitly() {
@@ -268,8 +284,7 @@ class MessageCodecTest {
                 .newBuilder()
                 .setType(MessageTypes.SYNC_PLAYBACK)
                 .setPayload(
-                    com.google.protobuf.ByteString
-                        .copyFrom(compressed),
+                    ByteString.copyFrom(compressed),
                 ).setCompressed(true)
                 .build()
                 .toByteArray()
