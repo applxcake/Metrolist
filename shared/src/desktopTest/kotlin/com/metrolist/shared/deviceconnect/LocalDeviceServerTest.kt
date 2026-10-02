@@ -10,15 +10,27 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LocalDeviceServerTest {
+    @BeforeTest
+    fun verifyReflectionFreeRuntime() {
+        if (System.getProperty("metrolist.test.withoutReflection") == "true") {
+            assertFailsWith<ClassNotFoundException> {
+                Class.forName("kotlin.reflect.jvm.internal.ReflectionFactoryImpl")
+            }
+            assertEquals("true", System.getProperty("io.ktor.development"))
+        }
+    }
+
     @Test
     fun startsOnAnEphemeralPortAndReleasesIt() {
         val server = LocalDeviceServer()

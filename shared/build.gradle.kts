@@ -37,6 +37,41 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
 }
 
+val ffmpegVersion = "8.1.2-1.5.14"
+val javacppPlatform =
+    System.getProperty("org.bytedeco.javacpp.platform") ?: run {
+        val osName = System.getProperty("os.name").lowercase()
+        val osArch = System.getProperty("os.arch").lowercase()
+        when {
+            osName.contains("mac") -> if (osArch == "aarch64" || osArch == "arm64") "macosx-arm64" else "macosx-x86_64"
+            osName.contains("win") -> "windows-x86_64"
+            else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
+        }
+    }
+val ffmpegNativeSource = configurations.create("ffmpegNativeSource") { isTransitive = false }
+dependencies.add(ffmpegNativeSource.name, "org.bytedeco:ffmpeg:$ffmpegVersion:$javacppPlatform")
+val ffmpegNativeSourceJar = ffmpegNativeSource.elements.map { it.single().asFile }
+
+interface FfmpegArchiveOps {
+    @get:Inject
+    val archiveOperations: ArchiveOperations
+}
+val ffmpegArchiveOps = objects.newInstance<FfmpegArchiveOps>().archiveOperations
+val desktopFfmpegNatives =
+    tasks.register<Jar>("desktopFfmpegNatives") {
+        archiveFileName.set("ffmpeg-$ffmpegVersion-$javacppPlatform.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("platform-libs"))
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+        manifest.attributes["Multi-Release"] = "true"
+        from(ffmpegNativeSourceJar.map(ffmpegArchiveOps::zipTree)) {
+            exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
+            // Playback, tempo control, video, and JavaCV transcoding need all shared libraries, but no CLI tools.
+            exclude("**/ffmpeg", "**/ffmpeg.exe", "**/ffprobe", "**/ffprobe.exe")
+            exclude("META-INF/native-image/**/ffmpeg/**", "META-INF/native-image/**/ffprobe/**")
+        }
+    }
+
 abstract class StripKuromojiDictionaryTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -329,18 +364,8 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.jmdns)
-                api("org.bytedeco:ffmpeg:8.1.2-1.5.14")
-                val javacppPlatform =
-                    System.getProperty("org.bytedeco.javacpp.platform") ?: run {
-                        val osName = System.getProperty("os.name").lowercase()
-                        val osArch = System.getProperty("os.arch").lowercase()
-                        when {
-                            osName.contains("mac") -> if (osArch == "aarch64" || osArch == "arm64") "macosx-arm64" else "macosx-x86_64"
-                            osName.contains("win") -> "windows-x86_64"
-                            else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
-                        }
-                    }
-                implementation("org.bytedeco:ffmpeg:8.1.2-1.5.14:$javacppPlatform")
+                api("org.bytedeco:ffmpeg:$ffmpegVersion")
+                implementation(files(desktopFfmpegNatives))
                 implementation(libs.kuromoji.core)
                 implementation(kuromojiCodeOnlyDependency)
                 implementation(libs.pinyin)
@@ -818,9 +843,20 @@ tasks.withType<Test>().configureEach {
 
 val testServerWithoutReflection =
     tasks.register<Test>("testServerWithoutReflection") {
+        group = "verification"
+        description = "Runs the shared server integration tests with Android's reflection-free runtime."
         val desktopTest = tasks.named<Test>("desktopTest").get()
         testClassesDirs = desktopTest.testClassesDirs
         classpath = desktopTest.classpath.filter { !it.name.startsWith("kotlin-reflect-") }
+        environment(
+            "XDG_DATA_HOME",
+            layout.buildDirectory
+                .dir("test-data/no-reflect/xdg")
+                .get()
+                .asFile.absolutePath,
+        )
+        systemProperty("metrolist.test.withoutReflection", "true")
+        // LocalDeviceServer must override this even when a launcher enables Ktor development mode.
         systemProperty("io.ktor.development", "true")
         filter {
             includeTestsMatching("*LocalDeviceServerTest")

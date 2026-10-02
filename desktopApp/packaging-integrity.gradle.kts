@@ -176,6 +176,22 @@ val verifyReleaseDistributableJars =
         inputs.dir(sharedClasses)
 
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
+        val ffmpegPlatform =
+            when (platform) {
+                "win" -> "windows-x86_64"
+                "mac" -> "macosx-${if (isArm64) "arm64" else "x86_64"}"
+                else -> "linux-${if (isArm64) "arm64" else "x86_64"}"
+            }
+        val expectedFfmpegPrefix = "org/bytedeco/ffmpeg/$ffmpegPlatform/"
+        val jniPrefix = if (platform == "win") "jni" else "libjni"
+        val jniExtension =
+            if (platform == "win") {
+                "dll"
+            } else if (platform == "mac") {
+                "dylib"
+            } else {
+                "so"
+            }
         val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
 
         doLast {
@@ -216,6 +232,25 @@ val verifyReleaseDistributableJars =
             val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
             if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
                 throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
+            }
+            val ffmpegNatives =
+                packagedEntries.filter {
+                    it.startsWith("org/bytedeco/ffmpeg/") && it.matches(Regex(".*\\.(so(\\..*)?|dylib|dll)$"))
+                }
+            check(ffmpegNatives.isNotEmpty() && ffmpegNatives.all { it.startsWith(expectedFfmpegPrefix) }) {
+                "Release distributable must contain only $expectedFfmpegPrefix FFmpeg natives"
+            }
+            for (library in listOf("avutil", "swresample", "avcodec", "avformat", "swscale", "avfilter", "avdevice")) {
+                check("$expectedFfmpegPrefix$jniPrefix$library.$jniExtension" in packagedEntries) {
+                    "Release distributable is missing the FFmpeg $library JNI library"
+                }
+                val libraryPrefix = "$expectedFfmpegPrefix${if (platform == "win") "" else "lib"}$library"
+                check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
+                    "Release distributable is missing the FFmpeg $library shared library"
+                }
+            }
+            check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
+                "Release distributable must not contain unused FFmpeg command-line tools"
             }
             val compiledClasses =
                 listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
