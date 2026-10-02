@@ -605,6 +605,7 @@ fun AutoPlaylistScreen(
                 orderControls = {
                     when {
                         isStoredCollection -> {
+                            if (currentType == "downloaded") FailedDownloadsBanner(songDownloadManager)
                             CollectionFilterBar(
                                 text = collectionFilterBarText(),
                                 query = collectionQuery,
@@ -789,6 +790,37 @@ fun AutoPlaylistScreen(
 }
 
 private const val MAX_LIKED_PLAYLIST_PAGES = 50
+
+@Composable
+private fun FailedDownloadsBanner(manager: SongDownloadManager) {
+    val failed = remember(Settings.shared.downloadQueueJson) { manager.failedDownloads() }
+    if (failed.isEmpty()) return
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                pluralStringResource(R.plurals.downloads_failed_banner, failed.size, failed.size),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            failed.forEach {
+                Text(
+                    listOfNotNull(it.song.title, it.error).joinToString(": "),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = manager::dismissFailed) { Text(stringResource(R.string.dismiss)) }
+                TextButton(onClick = manager::retryFailed) { Text(stringResource(R.string.retry)) }
+            }
+        }
+    }
+}
 
 private fun Context.displayName(uri: Uri): String? =
     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

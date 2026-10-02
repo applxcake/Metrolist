@@ -105,13 +105,13 @@ class AudioCacheManager(
     suspend fun isDownloaded(songId: String): Boolean =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
-            entry.kind == KIND_DOWNLOAD && audioSize(entry.filePath) >= MIN_AUDIO_BYTES
+            entry.kind == KIND_DOWNLOAD && !audioMissing(entry.filePath)
         }
 
     suspend fun isCached(songId: String): Boolean =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
-            audioSize(entry.filePath) >= MIN_AUDIO_BYTES
+            !audioMissing(entry.filePath)
         }
 
     suspend fun getCachedPlaybackResource(song: SongItem): PlaybackResource? =
@@ -120,6 +120,7 @@ class AudioCacheManager(
             val entry = database.dao().cachedAudio(songId) ?: return@withContext null
             val fileSize = audioSize(entry.filePath)
             if (fileSize < MIN_AUDIO_BYTES) {
+                if (!audioMissing(entry.filePath)) return@withContext null
                 database.dao().deleteCachedAudio(songId)
                 if (entry.kind == KIND_DOWNLOAD) {
                     database.dao().updateDownloadedInfo(songId, false, null)
@@ -158,7 +159,7 @@ class AudioCacheManager(
                 song
             }
         val existing = database.dao().cachedAudio(targetSong.id)
-        if (existing != null && audioSize(existing.filePath) >= MIN_AUDIO_BYTES) return@withContext
+        if (existing != null && !audioMissing(existing.filePath)) return@withContext
 
         synchronized(activeDownloads) {
             if (!activeDownloads.add(targetSong.id)) return@withContext
@@ -220,7 +221,7 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
                 database.dao().cachedAudioByLastAccessed(kind).forEach { entry ->
-                    if (audioSize(entry.filePath) < MIN_AUDIO_BYTES) {
+                    if (audioMissing(entry.filePath)) {
                         database.dao().deleteCachedAudio(entry.songId)
                         if (kind == KIND_DOWNLOAD) {
                             database.dao().updateDownloadedInfo(entry.songId, false, null)
@@ -356,8 +357,8 @@ class AudioCacheManager(
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) {
         val existing = database.dao().cachedAudio(song.id)
-        if (existing?.kind == kind && audioSize(existing.filePath) >= MIN_AUDIO_BYTES) return
-        if (kind == KIND_CACHE && existing?.kind == KIND_DOWNLOAD && audioSize(existing.filePath) >= MIN_AUDIO_BYTES) return
+        if (existing?.kind == kind && !audioMissing(existing.filePath)) return
+        if (kind == KIND_CACHE && existing?.kind == KIND_DOWNLOAD && !audioMissing(existing.filePath)) return
 
         val cacheDir = audioDirectory(kind)
         val safeId = song.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -871,7 +872,10 @@ class AudioCacheManager(
         input.use { source -> target.outputStream().use(source::copyTo) }
     }
 
-    private fun audioSize(path: String): Long =
+    private fun audioSize(
+        path: String,
+        throwOnError: Boolean = false,
+    ): Long =
         runCatching {
             if (isContentUri(path)) {
                 context.contentResolver.openAssetFileDescriptor(path.toUri(), "r")?.use { descriptor ->
@@ -880,7 +884,21 @@ class AudioCacheManager(
             } else {
                 File(path).takeIf(File::exists)?.length() ?: -1L
             }
-        }.getOrDefault(-1L)
+        }.getOrElse { if (throwOnError) throw it else -1L }
+
+    // Only a definitively absent or truncated file counts as missing; an unreadable one (revoked permission,
+    // unmounted storage) must keep its entry, or reconcileStorage forgets it and the song downloads again.
+    private fun audioMissing(path: String): Boolean {
+        val size =
+            try {
+                audioSize(path, throwOnError = true)
+            } catch (_: java.io.FileNotFoundException) {
+                -1L
+            } catch (_: Exception) {
+                return false
+            }
+        return size < MIN_AUDIO_BYTES
+    }
 
     private fun deleteAudio(path: String): Boolean =
         runCatching {

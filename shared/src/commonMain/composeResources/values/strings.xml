@@ -156,6 +156,11 @@
         <item quantity="one">Downloaded %1$d out of %2$d song, %3$d errored</item>
         <item quantity="other">Downloaded %1$d out of %2$d songs, %3$d errored</item>
     </plurals>
+    <!-- Translators: Pluralized banner on the downloaded songs playlist. %1$d is the number of downloads that failed. -->
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d download failed</item>
+        <item quantity="other">%1$d downloads failed</item>
+    </plurals>
     <!-- Translators: Imperative action label for pause all in the downloads. -->
     <string name="download_pause_all">Pause all</string>
     <!-- Translators: Imperative action label for resume all in the downloads. -->

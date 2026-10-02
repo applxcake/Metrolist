@@ -97,7 +97,7 @@ class SongDownloadManager(
 
     suspend fun download(song: SongItem): Boolean =
         withContext(Dispatchers.IO) {
-            if (song.id.isBlank()) return@withContext false
+            if (song.id.isBlank() || audioCacheManager.isDownloaded(song.id)) return@withContext false
             enqueue(listOf(song))
             DownloadService.start(context)
             true
@@ -105,7 +105,11 @@ class SongDownloadManager(
 
     suspend fun downloadAll(songs: List<SongItem>): Int =
         withContext(Dispatchers.IO) {
-            val validSongs = songs.filter { it.id.isNotBlank() }.distinctBy { it.id }
+            val validSongs =
+                songs
+                    .filter { it.id.isNotBlank() }
+                    .distinctBy { it.id }
+                    .filterNot { audioCacheManager.isDownloaded(it.id) }
             enqueue(validSongs)
             if (validSongs.isNotEmpty()) DownloadService.start(context)
             validSongs.size
@@ -208,6 +212,11 @@ class SongDownloadManager(
                 activeDownloads.remove(song.id)
                 return@withContext true
             }
+            if (audioCacheManager.isDownloaded(song.id)) {
+                updateRequest(song.id) { it.copy(state = DownloadQueueState.COMPLETED, updatedAt = System.currentTimeMillis()) }
+                activeDownloads.remove(song.id)
+                return@withContext true
+            }
             if (currentState == DownloadQueueState.PAUSED) task.control.pause()
             showAggregateNotification(force = true)
             try {
@@ -260,6 +269,36 @@ class SongDownloadManager(
             }
             true
         }
+
+    class FailedDownload(
+        val song: SongItem,
+        val error: String?,
+    )
+
+    fun failedDownloads(): List<FailedDownload> =
+        queuedRequests().filter { it.state == DownloadQueueState.FAILED }.map { FailedDownload(it.song, it.lastError) }
+
+    fun retryFailed() {
+        synchronized(queueLock) {
+            val now = System.currentTimeMillis()
+            writeQueue(
+                readQueue().map {
+                    if (it.state ==
+                        DownloadQueueState.FAILED
+                    ) {
+                        it.copy(state = DownloadQueueState.QUEUED, updatedAt = now, lastError = null)
+                    } else {
+                        it
+                    }
+                },
+            )
+        }
+        DownloadService.start(context)
+    }
+
+    fun dismissFailed() {
+        synchronized(queueLock) { writeQueue(readQueue().filterNot { it.state == DownloadQueueState.FAILED }) }
+    }
 
     fun cancelAll() {
         synchronized(queueLock) {
