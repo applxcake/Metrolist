@@ -273,4 +273,27 @@ class LyricsRomanizerTest {
             assertEquals("maktub katib qulub", resultMorph)
             assertEquals("ezzayyak ya habibi ma fish mushkilah", resultDialect)
         }
+
+    @Test
+    fun smallTsuKeepsItsConsonantWhenSyllablesAreSplit() =
+        runBlocking {
+            val words =
+                listOf(
+                    WordTimestamp("わ", 0.0, 1.0, hasTrailingSpace = false),
+                    WordTimestamp("ら", 1.0, 2.0, hasTrailingSpace = false),
+                    WordTimestamp("っ", 2.0, 3.0, hasTrailingSpace = false),
+                    WordTimestamp("て", 3.0, 4.0, hasTrailingSpace = false),
+                )
+            val result =
+                LyricsRomanizer.romanizeWords(
+                    fullText = "わらって",
+                    line = "わらって",
+                    words = words,
+                    enabledLanguages = setOf("Japanese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("waratte", result?.first)
+            assertEquals("waratte", result?.second?.joinToString("") { it.text })
+        }
 }

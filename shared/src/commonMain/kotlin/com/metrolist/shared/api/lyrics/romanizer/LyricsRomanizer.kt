@@ -510,7 +510,7 @@ object LyricsRomanizer {
                     else -> text
                 }.ifBlank { text }
 
-            val isolatedGuides = words.map { romanizeWord(it.text) }
+            val isolatedGuides = words.map { romanizeWord(it.text) }.let { if (isJapanese) doubleSplitSokuon(words, it) else it }
             val aligned = alignRomanizationAnchors(lineRoman, isolatedGuides, words)
             val romanWords =
                 words.mapIndexed { i, word ->
@@ -521,6 +521,22 @@ object LyricsRomanizer {
             val finalRomanText = if (wordJoinedText.isNotBlank()) wordJoinedText else lineRoman
 
             Pair(finalRomanText, romanWords)
+        }
+
+    // A small tsu split from its following syllable has no kana to double, so borrow the next guide's consonant.
+    private fun doubleSplitSokuon(
+        words: List<WordTimestamp>,
+        guides: List<String>,
+    ): List<String> =
+        guides.mapIndexed { i, guide ->
+            val endsWithSokuon =
+                words[i]
+                    .text
+                    .trimEnd()
+                    .lastOrNull()
+                    ?.let { it == 'っ' || it == 'ッ' } == true
+            val consonant = guides.getOrNull(i + 1)?.firstOrNull()?.takeIf { it in 'a'..'z' }
+            if (endsWithSokuon && consonant != null) guide.filterNot { it == 'っ' || it == 'ッ' } + consonant else guide
         }
 
     private fun prefersJapaneseHanReading(

@@ -29,17 +29,24 @@ internal actual fun romanizeJapanese(text: String): String {
     if (text.isBlank()) return text
     val tokenizer = installedTokenizer() ?: return if (containsJapaneseKanji(text)) text else LyricsRomanizer.romanizeKana(text)
     val tokens = tokenizer.tokenize(text)
-    val romanized =
+    val readings =
         tokens.mapNotNull { token ->
             val reading =
                 token.pronunciation?.takeIf { it.isNotBlank() && it != "*" }
                     ?: token.reading?.takeIf { it.isNotBlank() && it != "*" }
             if (reading == null && containsJapaneseKanji(token.surface)) return text
-            val value = LyricsRomanizer.romanizeKana(reading ?: token.surface)
-            value.takeIf(String::isNotBlank)
+            (reading ?: token.surface).takeIf(String::isNotBlank)
         }
-    return romanized
-        .joinToString(" ")
+    // A token ending in a small tsu (わらっ|て) must reach romanizeKana together with its successor to double the consonant.
+    val joined =
+        buildString {
+            readings.forEachIndexed { i, reading ->
+                append(reading)
+                if (i < readings.lastIndex && reading.last() != 'っ' && reading.last() != 'ッ') append(' ')
+            }
+        }
+    return LyricsRomanizer
+        .romanizeKana(joined)
         .replace(Regex(" {2,}"), " ")
         .replace(Regex("\\s+([，。！？,.!?;:])"), "$1")
         .replace(Regex("([，。！？,.!?;:])(?=[a-zA-Z0-9])"), "$1 ")
