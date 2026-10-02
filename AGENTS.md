@@ -7,6 +7,7 @@
 | `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
 | `shared`              | Shared KMP (`commonMain`; `jvmSharedMain` HTTP/SABR; `desktopMain` FFmpeg)           |
 | `metroproto`          | Protobuf definitions - **do not modify**                                            |
+| `opusDecoder`         | Media3 libopus decoder (vendored 1.11.1 Java/JNI) + `libopus` submodule (v1.6.1); `buildOpusJni` is a cacheable task, ARM ABIs only |
 
 InnerTubeX is maintained in a separate GitHub repository and consumed as an external dependency.
 

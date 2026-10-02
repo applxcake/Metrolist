@@ -26,6 +26,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -307,7 +308,10 @@ class ExoPlaybackPlayer(
         .Builder(this.context)
         // Keep position reads fresh for lyrics until Media3 includes androidx/media#3286's fix.
         .experimentalSetDynamicSchedulingEnabled(false)
-        .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
+        // Decode Opus in-process with libopus (:opusDecoder); other formats and ABIs without it keep MediaCodec.
+        .setRenderersFactory(
+            DefaultRenderersFactory(this.context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER),
+        ).setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
         .setAudioAttributes(playbackAudioAttributes, role.handlesAudioFocus)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
