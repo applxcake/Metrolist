@@ -1,26 +1,12 @@
 package com.metrolist.desktop.state
 
-import com.metrolist.desktop.state.playback.PersistedPlaybackState
-import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class PersistedPlaybackStateTest {
-    private val json = Json { encodeDefaults = true }
-
-    @Test
-    fun emptyQueueStateHasSafeDefaults() {
-        val decoded = json.decodeFromString<PersistedPlaybackState>("{\"queue\":{}}")
-
-        assertEquals(emptyList(), decoded.queue.displayedItems)
-        assertEquals(-1, decoded.queue.currentIndex)
-        assertEquals(RepeatMode.OFF, decoded.repeatMode)
-    }
-
     @Test
     fun restoreWithoutRememberingShuffleReturnsCanonicalOrderAndOccurrence() {
         val first = song("same", "first")

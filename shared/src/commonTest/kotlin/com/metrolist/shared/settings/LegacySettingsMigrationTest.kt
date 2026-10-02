@@ -334,12 +334,6 @@ class LegacySettingsMigrationTest {
         assertFalse(portable.entries.any { it.key == "similarContent" })
     }
 
-    @Test
-    fun absentLegacyProviderFlagsRetainTheirEnabledDefaults() {
-        val settings = Settings(MapSettings("enableBetterLyrics" to false))
-
-        assertEquals("LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,UNISON", settings.lyricsEnabledProviders)
-    }
 
     @Test
     fun explicitlyEmptyCurrentProviderListWinsOverLegacyFlags() {

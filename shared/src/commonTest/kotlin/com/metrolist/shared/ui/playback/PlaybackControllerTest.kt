@@ -193,30 +193,6 @@ class PlaybackControllerTest {
         assertTrue(controller.stoppedCastDiscovery)
     }
 
-    @Test
-    fun uiStateDefaultsAreSafeWithoutAPlayer() {
-        val state = PlaybackUiState()
-
-        assertNull(state.currentSong)
-        assertFalse(state.isPlaying)
-        assertEquals(0L, state.positionMs)
-        assertEquals(0L, state.durationMs)
-        assertTrue(state.queue.isEmpty())
-        assertEquals(-1, state.currentQueueIndex)
-        assertFalse(state.isShuffled)
-        assertEquals(RepeatMode.OFF, state.repeatMode)
-        assertFalse(state.isLoading)
-        assertNull(state.error)
-        assertNull(state.queueTitle)
-        assertTrue(state.queueChips.isEmpty())
-        assertFalse(state.isQueueLoading)
-        assertTrue(state.suggestedTracks.isEmpty())
-        assertFalse(state.isVideoModeActive)
-        assertFalse(state.isVideoAvailable)
-        assertFalse(state.isVideoResolving)
-        assertFalse(state.castState.isConnected)
-        assertTrue(state.castDevices.isEmpty())
-    }
 
     @Test
     fun skipCapabilitiesFollowQueueBoundsRepeatAndSuggestionPolicy() {

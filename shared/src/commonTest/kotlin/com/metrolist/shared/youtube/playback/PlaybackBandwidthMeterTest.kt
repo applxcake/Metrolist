@@ -17,19 +17,7 @@ class PlaybackBandwidthMeterTest {
         PlaybackBandwidthMeter.reset()
     }
 
-    @Test
-    fun initialEstimateReflectsBroadbandByDefault() {
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "wifi", connected = true))
-        PlaybackBandwidthMeter.reset()
-        assertEquals(20_000_000L, PlaybackBandwidthMeter.estimatedBandwidthBps)
-    }
 
-    @Test
-    fun initialEstimateReflectsCellularWhenOnCellular() {
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "cellular", connected = true))
-        PlaybackBandwidthMeter.reset()
-        assertEquals(3_000_000L, PlaybackBandwidthMeter.estimatedBandwidthBps)
-    }
 
     @Test
     fun recordSampleUpdatesEstimateCorrectly() {

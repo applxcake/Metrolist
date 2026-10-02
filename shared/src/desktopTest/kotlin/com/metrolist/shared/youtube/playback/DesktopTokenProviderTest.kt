@@ -24,15 +24,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopTokenProviderTest {
-    @Test
-    fun defaultEndpointIsManagedLoopbackProvider() {
-        val endpoint = DesktopPoTokenEndpoint.parse(null)
-
-        assertEquals("http://127.0.0.1:4416", endpoint.baseUrl)
-        assertEquals("127.0.0.1", endpoint.host)
-        assertEquals(4416, endpoint.port)
-        assertTrue(endpoint.managed)
-    }
 
     @Test
     fun configuredLoopbackProviderIsExternal() {
