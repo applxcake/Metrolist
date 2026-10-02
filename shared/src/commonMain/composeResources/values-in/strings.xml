@@ -621,7 +621,6 @@
     <string name="deselect_all">Batalkan semua pilihan</string>
     <string name="device_connect_devices">Perangkat</string>
     <string name="device_connect_discovered">Ditemukan</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Perangkat ini tidak dilengkapi dengan mikrofon.</string>
     <string name="discord_unknown_album">Album tidak dikenal</string>
     <string name="disliked_song">Lagu yang tidak disukai</string>
@@ -701,9 +700,6 @@
     <string name="local_file">File lokal</string>
     <string name="lock_queue">Kunci antrean</string>
     <string name="login_failed_with_error">Gagal masuk: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_enable_description">Menambahkan romanisasi lokal di bawah baris lirik yang cocok tanpa koneksi jaringan.</string>
     <string name="lyrics_romanization_languages_description">Baris bahasa Mandarin yang hanya menggunakan hanzi memerlukan mode romanisasi AI untuk menghasilkan pinyin yang akurat.</string>
     <string name="manual">Manual</string>
@@ -716,7 +712,6 @@
     <string name="nothing_to_show">Tidak ada apa apa untuk ditampilkan</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Gagal memuat halaman: %1$s</string>
-    <string name="play_album">Putar album</string>
     <string name="play_latest">Putar yang terbaru</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Tautan playlist</string>

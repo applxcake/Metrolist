@@ -882,7 +882,6 @@
     <string name="nothing_to_show">Nic k zobrazení</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Nepodařilo se načíst stránku: %1$s</string>
-    <string name="play_album">Přehrát album</string>
     <string name="play_latest">Přehrát nejnovější</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Odkaz na playlist</string>

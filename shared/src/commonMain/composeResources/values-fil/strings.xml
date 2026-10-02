@@ -848,7 +848,6 @@
     <string name="nothing_to_show">Walang maipakita</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Hindi ma-load ang page: %1$s</string>
-    <string name="play_album">I-play ang album</string>
     <string name="play_latest">I-play ang pinakabago</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Playlist link</string>

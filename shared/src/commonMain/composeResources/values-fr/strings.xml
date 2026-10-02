@@ -1231,7 +1231,6 @@
     <string name="nothing_to_show">Rien à afficher</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Impossible de charger la page : %1$s</string>
-    <string name="play_album">Lire l\u0027album</string>
     <string name="play_latest">Lire le dernier épisode</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Lien de la playlist</string>

@@ -695,7 +695,6 @@
     <string name="deselect_all">Nyahpilih semua</string>
     <string name="device_connect_devices">Peranti</string>
     <string name="device_connect_discovered">Ditemui</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Peranti ini tidak menyediakan mikrofon.</string>
     <string name="discord_unknown_album">Album tidak diketahui</string>
     <string name="disliked_song">Lagu yang tidak disukai</string>
@@ -790,9 +789,6 @@
     <string name="local_file">Fail setempat</string>
     <string name="lock_queue">Baris gilir kunci</string>
     <string name="login_failed_with_error">Log masuk gagal: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Menunjukkan baris asal di bawah. Penonjolan peringkat perkataan kekal pada teks asal sahaja.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Kesan aksara Sirilik bagi setiap baris</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Berguna untuk lagu yang menggabungkan beberapa bahasa yang menggunakan aksara Cyril.</string>
@@ -821,7 +817,6 @@
     <string name="nothing_to_show">Tiada apa-apa untuk ditunjukkan</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Gagal memuatkan halaman: %1$s</string>
-    <string name="play_album">Mainkan album</string>
     <string name="play_latest">Mainkan yang terkini</string>
     <string name="playlist">Senarai main</string>
     <string name="playlist_link">Pautan senarai main</string>

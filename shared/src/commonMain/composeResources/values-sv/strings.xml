@@ -735,7 +735,6 @@
     <string name="deselect_all">Avmarkera alla</string>
     <string name="device_connect_devices">Enheter</string>
     <string name="device_connect_discovered">Upptäckta</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Denna enhet har ingen mikrofon.</string>
     <string name="discord_unknown_album">Okänt album</string>
     <string name="disliked_song">Låt jag inte gillar</string>
@@ -831,9 +830,6 @@
     <string name="local_file">Lokal fil</string>
     <string name="lock_queue">Lås kö</string>
     <string name="login_failed_with_error">Inloggningen misslyckades: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Jag kommer aldrig att ge upp dig</string>
-    <string name="lyrics_preview_line_two" translatable="false">Jag kommer aldrig att svika dig</string>
-    <string name="lyrics_preview_line_three" translatable="false">Kommer aldrig att springa iväg och överge dig</string>
     <string name="lyrics_romanization_as_main_description">Visar originalraden undertill. Markering på ordnivå kvarstår endast på originaltexten.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Identifiera kyrilliska per rad</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Användbart för låtar som blandar flera kyrilliska språk.</string>
@@ -864,7 +860,6 @@
     <string name="nothing_to_show">Inget att visa</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Det gick inte att läsa in sidan: %1$s</string>
-    <string name="play_album">Spela album</string>
     <string name="play_latest">Spela senaste</string>
     <string name="playlist">Spellista</string>
     <string name="playlist_link">Länk till spellista</string>

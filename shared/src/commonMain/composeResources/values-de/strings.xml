@@ -735,7 +735,6 @@
     <string name="deselect_all">Alles abwählen</string>
     <string name="device_connect_devices">Geräte</string>
     <string name="device_connect_discovered">Entdeckt</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Dieses Gerät stellt kein Mikrofon bereit.</string>
     <string name="discord_unknown_album">Unbekanntes Album</string>
     <string name="disliked_song">Gedislikter Song</string>
@@ -831,9 +830,6 @@
     <string name="local_file">Lokale Datei</string>
     <string name="lock_queue">Warteschlange sperren</string>
     <string name="login_failed_with_error">Login fehlgeschlagen: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Zeigt die Originalzeile darunter. Wort-für-Wort-Hervorhebung bleibt weiterhin nur auf dem Originaltext.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen.</string>
@@ -864,7 +860,6 @@
     <string name="nothing_to_show">Nichts anzuzeigen</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Seite konnte nicht geladen werden: %1$s</string>
-    <string name="play_album">Album abspielen</string>
     <string name="play_latest">Neuestes abspielen</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Playlist-Link</string>

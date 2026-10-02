@@ -617,7 +617,6 @@
     <string name="nothing_to_show">Niks te zien</string>
     <string name="ok">Oké</string>
     <string name="page_load_failed_with_error">Kon pagina niet laden: %1$s</string>
-    <string name="play_album">Speel album</string>
     <string name="play_latest">Speel nieuwste af</string>
     <string name="playlist_metadata_unavailable">Afspeellijst metadata is niet beschikbaar</string>
     <string name="playlist_unavailable">Afspeellijst is niet beschikbaar</string>

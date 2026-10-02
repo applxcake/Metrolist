@@ -971,7 +971,6 @@
     <string name="listen_together_log_joined_room">Entrato nella stanza</string>
     <string name="listen_together_log_kicked_from_room">Espulso dalla stanza</string>
     <string name="listen_together_log_room_created">Stanza creata</string>
-    <string name="play_album">Riproduci album</string>
     <string name="recognize">Riconosci</string>
     <string name="search_recognized_songs">Cerca brani</string>
     <string name="listen_together_log_host_changed">Host cambiato</string>

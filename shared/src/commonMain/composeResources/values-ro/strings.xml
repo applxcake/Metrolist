@@ -744,7 +744,6 @@
     <string name="deselect_all">Deselectează tot</string>
     <string name="device_connect_devices">Dispozitive</string>
     <string name="device_connect_discovered">Descoperite</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Acest dispozitiv nu are un microfon.</string>
     <string name="discord_unknown_album">Album necunoscut</string>
     <string name="disliked_song">Melodie neapreciată</string>
@@ -840,9 +839,6 @@
     <string name="local_file">Fișier local</string>
     <string name="lock_queue">Blochează coada</string>
     <string name="login_failed_with_error">Conectare eșuată: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Afișează rândul original dedesubt. Evidențierea pe cuvinte rămâne doar pe textul original.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectează chirilica pentru fiecare vers</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Util pentru melodiile care combină mai multe limbi chirilice.</string>
@@ -873,7 +869,6 @@
     <string name="nothing_to_show">Nimic de afișat</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Încărcarea paginii a eșuat: %1$s</string>
-    <string name="play_album">Redă albumul</string>
     <string name="play_latest">Redă cel mai recent</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Link playlist</string>
@@ -1764,7 +1759,6 @@
     <string name="top_tracks">Piese de top</string>
     <string name="radio">Radio</string>
     <string name="artist_actions">Acțiuni artist</string>
-    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
     <string name="library_filter_playlists">Playlisturi</string>
     <string name="library_filter_albums">Albume</string>
     <string name="library_filter_podcasts">Podcasturi</string>

@@ -22,7 +22,6 @@
     <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>
     <!-- Translators: Label for singles; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="singles" translatable="false">Singles</string>
     <!-- Translators: Label for similar artists; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for playlists in the multiple app screens. -->
     <string name="playlists">Playlists</string>
@@ -839,7 +838,6 @@
     <!-- Translators: Label for client in the playback developer tools. -->
     <string name="devtools_playback_client" translatable="false">Playback client</string>
     <!-- Translators: Supporting text beneath the client option; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="devtools_playback_client_description" translatable="false">For debugging only. The selected client applies to newly resolved tracks and may break playback.</string>
     <!-- Translators: Label for client automatic in the playback developer tools. -->
     <string name="devtools_playback_client_automatic" translatable="false">Automatic</string>
     <!-- Translators: Supporting text beneath the client automatic option in the playback developer tools. -->
@@ -849,9 +847,7 @@
     <!-- Translators: Supporting text beneath the client sabr first option in the playback developer tools. -->
     <string name="devtools_playback_client_sabr_first_description" translatable="false">Try compatible SABR profiles before Direct fallbacks for audio playback.</string>
     <!-- Translators: Label for transport direct; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="devtools_playback_transport_direct" translatable="false">Direct URL</string>
     <!-- Translators: Label for transport sabr; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="devtools_playback_transport_sabr" translatable="false">SABR</string>
     <!-- Translators: Label for direct clients in the playback developer tools. -->
     <string name="devtools_playback_direct_clients" translatable="false">Direct URL clients</string>
     <!-- Translators: Supporting text beneath the direct clients option in the playback developer tools. -->
@@ -1922,7 +1918,6 @@
     <!-- Translators: Progress or status message for handshaking in the Device Connect. -->
     <!-- Translators: Field or option label for logs clip in the Device Connect. -->
     <!-- Translators: Label for peer in the Device Connect. %1$s is the peer host; %2$d is the peer port; %3$s is the connection status. -->
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <!-- Translators: Message explaining device has no microphone in the music recognition. -->
     <string name="device_has_no_microphone">This device does not provide a microphone.</string>
     <!-- Translators: Label for unknown album in the Discord integration. -->
@@ -2146,11 +2141,8 @@
     <string name="login_failed_with_error">Login failed: %1$s</string>
     <!-- Translators: Label for offset short; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for preview line one; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
     <!-- Translators: Label for preview line two; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
     <!-- Translators: Label for preview line three; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <!-- Translators: Supporting text beneath the as main option in the lyrics romanization settings. -->
     <string name="lyrics_romanization_as_main_description">Shows the original line underneath. Word-level highlighting remains on original text only.</string>
     <!-- Translators: Supporting text beneath the as main short option; retained for translation compatibility but not currently referenced by app code. -->
@@ -2214,9 +2206,7 @@
     <string name="page_load_failed_with_error">Failed to load page: %1$s</string>
     <!-- Translators: Label for pinned to speed dial; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for play album in the search. -->
-    <string name="play_album">Play album</string>
     <!-- Translators: Error message about code; retained for translation compatibility but not currently referenced by app code. %1$s is the playback error name; %2$d is the numeric error code. -->
-    <string name="playback_error_code" translatable="false">Code: %1$s (%2$d)</string>
     <!-- Translators: Error message about error in the playback. %1$s is the error details. -->
     <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
     <!-- Translators: Error message about unable to play queued track in the playback. -->
@@ -2949,7 +2939,6 @@
     <!-- Translators: Label for guest; retained for translation compatibility but not currently referenced by app code. -->
     <string name="guest">Guest</string>
     <!-- Translators: Error message about playback; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="error_playback_failed" translatable="false">Playback failed</string>
 
     <!-- Widget strings -->
     <!-- Translators: Label for album art in the multiple app screens. -->
@@ -4280,7 +4269,6 @@
     <!-- Translators: Label for subscribed with count; retained for translation compatibility but not currently referenced by app code. %1$s is the optional subscriber count. -->
     <!-- Translators: Label for subscribe with count; retained for translation compatibility but not currently referenced by app code. %1$s is the optional subscriber count. -->
     <!-- Translators: Option or section label for photo source; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
 
     <!-- Desktop: library screen -->
     <!-- Translators: Label for filter playlists; retained for translation compatibility but not currently referenced by app code. -->

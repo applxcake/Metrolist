@@ -861,7 +861,6 @@
     <string name="nothing_to_show">No hi ha res per mostrar</string>
     <string name="ok">D\u0027acord</string>
     <string name="page_load_failed_with_error">No s\u0027ha pogut carregar la pàgina: %1$s</string>
-    <string name="play_album">Reprodueix l\u0027àlbum</string>
     <string name="play_latest">Reprodueix l\u0027últim</string>
     <string name="playlist">Llista de reproducció</string>
     <string name="playlist_link">Enllaç de llista de reproducció</string>

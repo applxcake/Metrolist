@@ -763,7 +763,6 @@
     <string name="deselect_all">Снять выделение со всех</string>
     <string name="device_connect_devices">Устройства</string>
     <string name="device_connect_discovered">Найдено</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Это устройство не имеет микрофона.</string>
     <string name="discord_unknown_album">Неизвестный альбом</string>
     <string name="disliked_song">Не понравившаяся песня</string>
@@ -859,9 +858,6 @@
     <string name="local_file">Локальный файл</string>
     <string name="lock_queue">Закрепить очередь</string>
     <string name="login_failed_with_error">Ошибка входа: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Показывает оригинальную строку внизу. Подсветка слов остаётся только на оригинальном тексте.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Определять кириллицу построчно</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Полезно для песен, смешивающих несколько кириллических языков.</string>
@@ -892,7 +888,6 @@
     <string name="nothing_to_show">Нечего показать</string>
     <string name="ok">ОК</string>
     <string name="page_load_failed_with_error">Не удалось загрузить страницу: %1$s</string>
-    <string name="play_album">Воспроизвести альбом</string>
     <string name="play_latest">Воспроизвести недавнее</string>
     <string name="playlist">Плейлист</string>
     <string name="playlist_link">Ссылка на плейлист</string>

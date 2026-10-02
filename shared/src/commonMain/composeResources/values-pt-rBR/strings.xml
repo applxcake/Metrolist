@@ -866,7 +866,6 @@
     <string name="nothing_to_show">Nada para mostrar</string>
     <string name="ok">OK</string>
     <string name="page_load_failed_with_error">Falhou em carregar a página: %1$s</string>
-    <string name="play_album">Toque o álbum</string>
     <string name="play_latest">Toque o último podcast</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Link da playlist</string>

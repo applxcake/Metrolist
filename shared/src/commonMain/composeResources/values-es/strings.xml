@@ -749,7 +749,6 @@
     <string name="deselect_all">Deseleccionar todo</string>
     <string name="device_connect_devices">Dispositivos</string>
     <string name="device_connect_discovered">Descubierto</string>
-    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Este dispositivo no tiene micrófono.</string>
     <string name="discord_unknown_album">Álbum desconocido</string>
     <string name="disliked_song">Canción que no me gusta</string>
@@ -845,9 +844,6 @@
     <string name="local_file">Archivo local</string>
     <string name="lock_queue">Cola de bloqueo</string>
     <string name="login_failed_with_error">Error al iniciar sesión: %1$s</string>
-    <string name="lyrics_preview_line_one" translatable="false">-_-</string>
-    <string name="lyrics_preview_line_two" translatable="false">No voy a traducir un rickroll</string>
-    <string name="lyrics_preview_line_three" translatable="false">En serio?</string>
     <string name="lyrics_romanization_as_main_description">Muestra la línea original debajo. El resaltado palabra por palabra se mantiene solo en el texto original.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectar cirílico por línea</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Útil para canciones que mezclan varios idiomas cirílicos.</string>
@@ -878,7 +874,6 @@
     <string name="nothing_to_show">Nada que mostrar</string>
     <string name="ok">Aceptar</string>
     <string name="page_load_failed_with_error">No se pudo cargar la página: %1$s</string>
-    <string name="play_album">Reproducir álbum</string>
     <string name="play_latest">Reproducir lo último</string>
     <string name="playlist">Lista de reproducción</string>
     <string name="playlist_link">Enlace a la lista de reproducción</string>
