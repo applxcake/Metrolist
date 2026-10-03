@@ -79,6 +79,7 @@ import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -119,7 +120,7 @@ fun PlayerMenu(
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
     val songTitle = currentSong?.title ?: stringResource(R.string.unknown)
-    val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist)
+    val artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(R.string.unknown_artist)
     val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
     val context = LocalContext.current
@@ -411,7 +412,7 @@ fun PlayerMenu(
                                             PlayerMenuAction(
                                                 icon = MetrolistIcons.Outlined.Person,
                                                 title = stringResource(R.string.view_artist),
-                                                description = artist.name,
+                                                description = artist.displayName,
                                                 onClick = {
                                                     onNavigateToArtist(artistId)
                                                     onDismiss()

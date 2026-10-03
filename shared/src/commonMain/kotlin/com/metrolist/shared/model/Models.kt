@@ -85,6 +85,7 @@ data class ArtistItem(
     val isBlocked: Boolean = false,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val channelId: String? = null,
 ) : YTItem()
 
 fun ArtistItem.forArtistScreenMenu(): ArtistItem = copy(thumbnail = banner ?: thumbnail)

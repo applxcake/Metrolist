@@ -30,6 +30,8 @@ import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 object LyricsState {
+    var cancelSelection: (() -> Unit)? = null
+
     private val lyricsRepository: LyricsRepository by lazy {
         GlobalContext.get().get()
     }

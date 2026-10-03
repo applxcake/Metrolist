@@ -667,7 +667,7 @@ internal class DesktopVideoLifecycle(
         val videoOwnsAudio = isVideoActive && videoPlayer.hasOwnAudio
         player.setAudioOutputEnabled(status().audioOutputEnabled && !videoOwnsAudio)
         player.setVolume((level * 100).toInt())
-        videoPlayer.setVolume(if (status().audioOutputEnabled) level else 0f)
+        videoPlayer.setVolume(if (status().audioOutputEnabled) player.outputVolume else 0f)
     }
 
     fun startVideo(

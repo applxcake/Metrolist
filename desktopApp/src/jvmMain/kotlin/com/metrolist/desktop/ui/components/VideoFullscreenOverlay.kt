@@ -91,6 +91,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -627,7 +628,7 @@ private fun FullscreenVideoControls(
                                 ) {
                                     track.artists.forEachIndexed { idx, artist ->
                                         Text(
-                                            artist.name,
+                                            artist.displayName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = Color.White.copy(alpha = 0.7f),
                                             maxLines = 1,

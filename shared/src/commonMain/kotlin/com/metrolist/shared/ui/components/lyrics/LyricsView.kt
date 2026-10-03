@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,9 +53,16 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -58,6 +71,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -70,14 +84,20 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.lyrics_share_limit
+import com.metrolist.shared.generated.resources.lyrics_share_selected_count
 import com.metrolist.shared.generated.resources.lyrics_written_by
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
+import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -138,19 +158,25 @@ fun LyricsView(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
-    isSelectionMode: Boolean = false,
-    selectedIndices: Set<Int> = emptySet(),
-    onToggleSelection: (Int) -> Unit = {},
+    selectionState: LyricsSelectionState? = null,
+    onShareSelection: ((String) -> Unit)? = null,
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
     songId: Any? = null,
     isCasting: Boolean = false,
 ) {
+    val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
+    val selectedIndices = selection.selectedIndices
+    val isSelectionMode = selection.isActive
+    val onToggleSelection: (Int) -> Unit = selection::toggle
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(isSelectionMode) { if (isSelectionMode) focusRequester.requestFocus() }
+    if (!isDesktop) NavigationBackHandler(enabled = isSelectionMode, onBack = selection::clear)
     val currentSongKey = songId?.toString()
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
-    val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced
+    val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced && !isSelectionMode
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer()
 
@@ -382,19 +408,32 @@ fun LyricsView(
         }
 
     val manualScrollConnection =
-        remember(currentSongKey) {
+        remember(currentSongKey, isSelectionMode) {
             object : NestedScrollConnection {
                 override fun onPreScroll(
                     available: Offset,
                     source: NestedScrollSource,
                 ): Offset {
-                    if (source == NestedScrollSource.UserInput) isAutoScrollEnabled = false
+                    if (source == NestedScrollSource.UserInput && !isSelectionMode) isAutoScrollEnabled = false
                     return Offset.Zero
                 }
             }
         }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    if (isSelectionMode && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                        selection.clear()
+                        true
+                    } else {
+                        false
+                    }
+                }.focusRequester(focusRequester)
+                .focusable(enabled = isSelectionMode),
+    ) {
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
@@ -418,9 +457,10 @@ fun LyricsView(
             anchorPx,
             keepAliveZonePx,
             isAutoScrollEnabled,
+            isSelectionMode,
         ) {
             snapshotFlow {
-                if (!isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
+                if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                 val target = scrollTargetState.value
                 val firstVisible = lazyListState.firstVisibleItemIndex
                 val firstVisibleOffset = lazyListState.firstVisibleItemScrollOffset
@@ -429,7 +469,7 @@ fun LyricsView(
                 val count = lazyListState.layoutInfo.visibleItemsInfo.size
                 TargetScrollSnapshot(target, firstVisible, firstVisibleOffset, viewportHeight, viewportWidth, count)
             }.collect { snapshot ->
-                if (snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
+                if (isSelectionMode || snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
                 val target = snapshot.target
                 val targetIndex = target.playbackListIndex
                 if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
@@ -516,11 +556,32 @@ fun LyricsView(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
                         ) {
-                            itemsIndexed(lyrics, key = { index, _ -> index }) { _, entry ->
+                            itemsIndexed(lyrics, key = { index, _ -> index }) { index, entry ->
                                 Text(
                                     text = entry.text,
                                     color = textColor,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (onShareSelection != null && entry.text.isNotBlank()) {
+                                                    Modifier
+                                                        .combinedClickable(
+                                                            onClick = { if (isSelectionMode) selection.toggle(index) },
+                                                            onLongClick = { selection.select(index) },
+                                                        ).semantics { selected = index in selectedIndices }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ).background(
+                                                if (index in
+                                                    selectedIndices
+                                                ) {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                            ),
                                     textAlign = providerTextAlign,
                                 )
                             }
@@ -624,14 +685,14 @@ fun LyricsView(
                                         remember(itemKey) {
                                             Animatable(
                                                 Snapshot.withoutReadObservation {
-                                                    if (isManualScrolling.value || !isAutoScrollEnabled) 1f else 0f
+                                                    if (isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled) 1f else 0f
                                                 },
                                             )
                                         }
-                                    LaunchedEffect(itemKey, isManualScrolling) {
+                                    LaunchedEffect(itemKey, isManualScrolling, isSelectionMode) {
                                         animateLyricsItemAppearance(
                                             itemAlpha,
-                                            snapshotFlow { isManualScrolling.value || !isAutoScrollEnabled },
+                                            snapshotFlow { isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled },
                                         )
                                     }
                                     Box(
@@ -644,7 +705,14 @@ fun LyricsView(
                                                     isManualScrolling = isManualScrolling,
                                                     stiffness = itemStiffness,
                                                 ).graphicsLayer {
-                                                    alpha = if (isManualScrolling.value || !isAutoScrollEnabled) 1f else itemAlpha.value
+                                                    alpha =
+                                                        if (isSelectionMode || isManualScrolling.value ||
+                                                            !isAutoScrollEnabled
+                                                        ) {
+                                                            1f
+                                                        } else {
+                                                            itemAlpha.value
+                                                        }
                                                 },
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -652,7 +720,7 @@ fun LyricsView(
                                             is LyricsListItem.Indicator -> {
                                                 val lyricsPosition = lyricsPositionState.value
                                                 val visible =
-                                                    isAutoScrollEnabled && lyricsPosition >= listItem.gapStartMs &&
+                                                    isAutoScrollEnabled && !isSelectionMode && lyricsPosition >= listItem.gapStartMs &&
                                                         lyricsPosition < listItem.gapEndMs
                                                 IntervalIndicator(
                                                     gapStartMs = listItem.gapStartMs,
@@ -684,13 +752,22 @@ fun LyricsView(
                                                 val lineDistance = abs(signedDistance)
                                                 val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
-                                                val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
+                                                val isInteractive =
+                                                    isSelectionMode || Settings.shared.lyricsClickToSeek || onShareSelection != null
 
                                                 val seekLine =
-                                                    remember(isSelectionMode, idx, entry.time, timingOffsetMs, onSeek, onToggleSelection) {
+                                                    remember(
+                                                        isSelectionMode,
+                                                        idx,
+                                                        entry.time,
+                                                        entry.text,
+                                                        timingOffsetMs,
+                                                        onSeek,
+                                                        onToggleSelection,
+                                                    ) {
                                                         {
                                                             if (isSelectionMode) {
-                                                                onToggleSelection(idx)
+                                                                if (entry.text.isNotBlank()) onToggleSelection(idx)
                                                             } else if (Settings.shared.lyricsClickToSeek) {
                                                                 onSeek(lyricsSeekPositionForOffset(entry.time, timingOffsetMs))
                                                                 if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
@@ -715,6 +792,14 @@ fun LyricsView(
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
                                                         isLrcSynced = isLrcSynced,
                                                         onSeek = seekLine,
+                                                        onLongClick =
+                                                            if (onShareSelection != null &&
+                                                                entry.text.isNotBlank()
+                                                            ) {
+                                                                ({ selection.select(idx) })
+                                                            } else {
+                                                                null
+                                                            },
                                                         isInteractive = isInteractive,
                                                         isSelected = selectedIndices.contains(idx),
                                                         isSelectionMode = isSelectionMode,
@@ -777,8 +862,37 @@ fun LyricsView(
             )
         }
 
+        if (isSelectionMode) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    if (selection.limitReached) {
+                        Text(
+                            stringResource(Res.string.lyrics_share_limit, LYRICS_SHARE_LINE_LIMIT),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.lyrics_share_selected_count, selectedIndices.size, LYRICS_SHARE_LINE_LIMIT),
+                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        TextButton(onClick = selection::clear) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(onClick = { onShareSelection?.invoke(selectedLyricsText(lyrics, selectedIndices)) }) {
+                            Text(stringResource(Res.string.share))
+                        }
+                    }
+                }
+            }
+        }
+
         AnimatedVisibility(
-            visible = !isAutoScrollEnabled && isLrcSynced,
+            visible = !isAutoScrollEnabled && isLrcSynced && !isSelectionMode,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier =

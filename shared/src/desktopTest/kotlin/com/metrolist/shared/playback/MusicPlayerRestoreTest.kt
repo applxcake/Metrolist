@@ -1,13 +1,22 @@
 package com.metrolist.shared.playback
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ffmpeg.AudioPlayer
+import com.metrolist.shared.playback.ffmpeg.AudioRenderer
+import com.metrolist.shared.settings.LoudnessLevel
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,6 +27,16 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun bufferedPositionHandlesPlaybackPastReportedDuration() {
         assertEquals(1_000L, boundedBufferedPosition(positionMs = 1_001L, bufferedPositionMs = 800L, durationMs = 1_000L))
@@ -161,7 +180,7 @@ class MusicPlayerRestoreTest {
             val player = MusicPlayer()
             try {
                 player.setVolume(70)
-                player.setTransitionVolume(0)
+                player.setTransitionVolume(0f)
 
                 assertEquals(0.7f, player.volume.value)
             } finally {
@@ -504,6 +523,115 @@ class MusicPlayerRestoreTest {
             Files.deleteIfExists(nextFile)
         }
     }
+
+    @Test
+    fun normalizationSurvivesPreloadLiveChangesPromotionAndCancellation() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-normalization", ".wav")
+            val player = MusicPlayer()
+            try {
+                Files.write(file, silentWav())
+                assumeAudioOutputAvailable()
+                Settings.shared.audioNormalization = true
+                val outgoing = SongItem("outgoing", "Outgoing", null, emptyList(), null)
+                val incoming = SongItem("incoming", "Incoming", null, emptyList(), null)
+                val outgoingResource = resource(outgoing.id, file.toString()).copy(loudnessDb = 0.0)
+                val incomingResource = resource(incoming.id, file.toString()).copy(loudnessDb = -6.0)
+                player.setVolume(80)
+                player.setSleepTimerGain(0.5f)
+                assertTrue(player.playPaused(outgoing, outgoingResource))
+                assertEquals(0.17867343f, player.outputVolume, 0.000001f)
+                val token = assertNotNull(player.prepareNextTrack(incomingResource, startPaused = true))
+                assertEquals(0.17867343f, player.outputVolume, 0.000001f)
+                val outgoingPlayer =
+                    MusicPlayer::class.java
+                        .getDeclaredField(
+                            "audioPlayer",
+                        ).apply { isAccessible = true }
+                        .get(player) as AudioPlayer
+                val incomingPlayer =
+                    MusicPlayer::class.java
+                        .getDeclaredField(
+                            "nextPlayer",
+                        ).apply { isAccessible = true }
+                        .get(player) as AudioPlayer
+                assertEquals(0f, incomingPlayer.getVolume())
+                player.setTransitionVolume(50f)
+                player.setNextVolume(50f)
+                assertEquals(0.08933672f, player.outputVolume, 0.000001f)
+                assertEquals(0.08933672f, outgoingPlayer.getVolume(), 0.000001f)
+                assertEquals(0.1782502f, incomingPlayer.getVolume(), 0.000001f)
+                Settings.shared.loudnessLevel = LoudnessLevel.QUIET
+                Snapshot.sendApplyNotifications()
+                withTimeout(5_000) {
+                    while (incomingPlayer.getVolume() > 0.11f) delay(10)
+                }
+                assertEquals(0.05023772f, outgoingPlayer.getVolume(), 0.000001f)
+                assertEquals(0.10023745f, incomingPlayer.getVolume(), 0.000001f)
+                Settings.shared.audioNormalization = false
+                Snapshot.sendApplyNotifications()
+                withTimeout(5_000) {
+                    while (incomingPlayer.getVolume() < 0.19f) delay(10)
+                }
+                assertEquals(0.2f, outgoingPlayer.getVolume(), 0.000001f)
+                assertEquals(0.2f, incomingPlayer.getVolume(), 0.000001f)
+                Settings.shared.audioNormalization = true
+                player.setTransitionVolume(0f)
+                player.setNextVolume(100f)
+                assertEquals(0.2004749f, incomingPlayer.getVolume(), 0.000001f)
+                assertTrue(player.swapToNext(token, incomingResource))
+                assertEquals(0.2004749f, incomingPlayer.getVolume(), 0.000001f)
+                assertEquals(0.2004749f, player.outputVolume, 0.000001f)
+                player.setTransitionVolume(50f)
+                player.cancelNext()
+                assertEquals(0.2004749f, player.outputVolume, 0.000001f)
+                assertEquals(0.8f, player.volume.value)
+                player.attachPlaybackResource(outgoingResource)
+                assertEquals(incomingResource, player.currentPlaybackResource.value)
+                player.attachPlaybackResource(incomingResource.copy(loudnessDb = null))
+                assertEquals(0.4f, player.outputVolume, 0.000001f)
+
+                fun pcmGain(audio: AudioPlayer): Float =
+                    (
+                        AudioPlayer::class.java
+                            .getDeclaredField(
+                                "renderer",
+                            ).apply { isAccessible = true }
+                            .get(audio) as AudioRenderer
+                    ).normalizationGain
+                Settings.shared.loudnessLevel = LoudnessLevel.BALANCED
+                player.attachPlaybackResource(incomingResource.copy(perceptualLoudnessDb = -17.0))
+                assertEquals(1.4125376f, pcmGain(incomingPlayer), 0.000001f)
+                assertEquals(0.4f, incomingPlayer.getVolume(), 0.000001f)
+                val boostedResource = outgoingResource.copy(perceptualLoudnessDb = -16.0)
+                val boostedToken = assertNotNull(player.prepareNextTrack(boostedResource, startPaused = true))
+                val boostedPlayer =
+                    MusicPlayer::class.java
+                        .getDeclaredField(
+                            "nextPlayer",
+                        ).apply { isAccessible = true }
+                        .get(player) as AudioPlayer
+                assertEquals(1.2589254f, pcmGain(boostedPlayer), 0.000001f)
+                assertEquals(1.4125376f, pcmGain(incomingPlayer), 0.000001f)
+                player.setTransitionVolume(50f)
+                player.setNextVolume(50f)
+                assertEquals(0.2f, incomingPlayer.getVolume(), 0.000001f)
+                assertEquals(0.2f, boostedPlayer.getVolume(), 0.000001f)
+                Settings.shared.audioNormalization = false
+                Snapshot.sendApplyNotifications()
+                withTimeout(5_000) { while (pcmGain(boostedPlayer) != 1f) delay(10) }
+                assertEquals(1f, pcmGain(incomingPlayer))
+                Settings.shared.audioNormalization = true
+                player.setNextVolume(100f)
+                player.setTransitionVolume(0f)
+                assertTrue(player.swapToNext(boostedToken, boostedResource))
+                assertEquals(1.2589254f, pcmGain(boostedPlayer), 0.000001f)
+                assertEquals(0.4f, boostedPlayer.getVolume(), 0.000001f)
+            } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
 
     private fun resource(
         videoId: String,

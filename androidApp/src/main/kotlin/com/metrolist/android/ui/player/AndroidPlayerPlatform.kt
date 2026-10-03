@@ -2,6 +2,7 @@ package com.metrolist.android.ui.player
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -38,6 +40,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
+import com.metrolist.android.utils.shareLyricsImage
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
@@ -45,7 +48,9 @@ import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -259,6 +264,39 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
+    override fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? {
+        val uiState by viewModel.uiState.collectAsState()
+        val song = uiState.currentSong ?: return null
+        val context = LocalContext.current
+        var selectedText by remember(song.id) { mutableStateOf<String?>(null) }
+        val shareTitle = stringResource(R.string.share_lyrics)
+        selectedText?.let { text ->
+            LyricsShareDialog(
+                text = text,
+                songId = song.id,
+                title = song.title,
+                artist = song.artists.joinToString { it.name },
+                artworkUrl = song.displayThumbnail,
+                exportLabel = stringResource(R.string.share),
+                onExport = { shareLyricsImage(context, it, shareTitle) },
+                onShareText = { content ->
+                    context.startActivity(
+                        Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, content)
+                            },
+                            shareTitle,
+                        ),
+                    )
+                },
+                onDismiss = { selectedText = null },
+            )
+        }
+        return { selectedText = it }
+    }
+
+    @Composable
     override fun LyricsMenu(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
@@ -270,7 +308,7 @@ class AndroidPlayerPlatform(
             lyrics = uiState.lyrics,
             rawLyrics = uiState.rawLyrics,
             songTitle = currentSong?.title ?: stringResource(R.string.unknown),
-            artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
+            artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(R.string.unknown),
             searchTitle = uiState.lyricsQueryTitle ?: currentSong?.title.orEmpty(),
             searchArtist = uiState.lyricsQueryArtist ?: currentSong?.artists?.joinToString(", ") { it.name }.orEmpty(),
             artworkUrl = currentSong?.displayThumbnail,
@@ -386,7 +424,7 @@ class AndroidPlayerPlatform(
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
         songTitle = song.title,
-        artistName = song.artists.joinToString(", ") { it.name }.ifBlank { stringResource(R.string.unknown) },
+        artistName = song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(R.string.unknown) },
         artists = song.artists,
         albumName = song.album?.name,
         duration = durationText,

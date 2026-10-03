@@ -60,6 +60,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
@@ -499,7 +500,7 @@ private fun PodcastLibraryEpisodeRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val author = song.orderedArtists.joinToString { it.name }.ifBlank { song.song.albumName.orEmpty() }
+                val author = song.orderedArtists.joinToString { it.displayName }.ifBlank { song.song.albumName.orEmpty() }
                 Text(
                     listOfNotNull(
                         author.takeIf { it.isNotBlank() },

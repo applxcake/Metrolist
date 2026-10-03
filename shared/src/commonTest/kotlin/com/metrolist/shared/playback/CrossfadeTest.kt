@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.settings.LoudnessLevel
 import kotlin.math.nextDown
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,12 +61,42 @@ class CrossfadeTest {
     }
 
     @Test
-    fun normalizationIsOptionalAndAppliedExactlyOnce() {
-        assertEquals(1f, playbackNormalizationGain(loudnessDb = -6.0, enabled = false))
-        assertEquals(1f, playbackNormalizationGain(loudnessDb = null, enabled = true))
+    fun normalizationUsesLegacyTargetsAndAttenuationLimit() {
+        val expected = listOf(1f, 0.6309573f, 0.4466836f, 0.2511886f)
+        LoudnessLevel.entries.forEachIndexed { index, level ->
+            assertEquals(expected[index], playbackNormalizationGain(0.0, true, level), absoluteTolerance = 0.000001f)
+            assertEquals(0.17782794f, playbackNormalizationGain(100.0, true, level), absoluteTolerance = 0.000001f)
+            assertEquals(1.4125376f, playbackNormalizationGain(-100.0, true, level), 0.000001f)
+            assertEquals(1f, playbackNormalizationGain(6.0, false, level))
+        }
+    }
 
-        val gain = playbackNormalizationGain(loudnessDb = -6.0, enabled = true)
-        assertEquals(0.79810494f, playbackOutputGain(0.4f, 1f, 1f, gain), absoluteTolerance = 0.000001f)
-        assertEquals(0.5f, playbackOutputGain(1f, 0.5f, 1f, gain))
+    @Test
+    fun missingOrInvalidLoudnessUsesUnityWithoutLeakingPreviousGain() {
+        for (loudness in listOf(null, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertEquals(1f, playbackNormalizationGain(loudness, true))
+        }
+        assertTrue(playbackNormalizationGain(6.0, true) < 1f)
+        assertEquals(1f, playbackNormalizationGain(null, true))
+        assertTrue(playbackNormalizationGain(Double.MAX_VALUE, true).isFinite())
+        assertEquals(1.4125376f, playbackNormalizationGain(-Double.MAX_VALUE, true), 0.000001f)
+    }
+
+    @Test
+    fun eachTrackKeepsItsGainAcrossCrossfadeEndpointsAndSleepFade() {
+        val outgoing = playbackNormalizationGain(0.0, true)
+        val incoming = playbackNormalizationGain(-6.0, true)
+        val volume = 0.8f
+        val sleep = 0.5f
+        for (progress in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
+            val (outFade, inFade) = playbackCrossfadeGains(progress)
+            assertEquals(volume * sleep * outgoing * outFade, playbackOutputGain(volume, sleep, outFade, outgoing), 0.000001f)
+            assertEquals(volume * sleep * incoming * inFade, playbackOutputGain(volume, sleep, inFade, incoming), 0.000001f)
+        }
+        assertEquals(
+            playbackOutputGain(volume, sleep, 1f, incoming),
+            playbackOutputGain(volume, sleep, playbackCrossfadeGains(1f).second, incoming),
+        )
+        assertEquals(0.3565004f, playbackOutputGain(0.4f, 1f, 1f, incoming), absoluteTolerance = 0.000001f)
     }
 }

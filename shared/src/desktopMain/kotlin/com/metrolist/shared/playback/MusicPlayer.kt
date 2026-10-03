@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
@@ -13,6 +14,7 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,6 +81,9 @@ class MusicPlayer constructor() {
 
     private var nextPlaybackInstanceId = 0L
     private var currentVolume = 1f
+    private var sleepTimerGain = 1f
+    private var transitionGain = 1f
+    private var nextTransitionGain = 0f
 
     @Volatile
     private var audioOutputEnabled = true
@@ -174,6 +180,10 @@ class MusicPlayer constructor() {
 
     init {
         audioPlayer = createAudioPlayer()
+        scope.launch {
+            snapshotFlow { Settings.shared.audioNormalization to Settings.shared.loudnessLevel }
+                .collectLatest { synchronized(playerLock) { applyPlaybackGains() } }
+        }
 
         scope.launch {
             var lastPlaying = false
@@ -437,7 +447,8 @@ class MusicPlayer constructor() {
             }
         val candidate =
             createAudioPlayer().also {
-                it.setVolume(currentVolume)
+                it.setVolume(0f)
+                it.setNormalizationGain(preparedResource.normalizationGain())
                 it.videoEnabled = videoEnabled
                 it.videoFrameListener = audioPlayer.videoFrameListener
             }
@@ -566,6 +577,7 @@ class MusicPlayer constructor() {
                 candidate.setAudioOutputEnabled(audioOutputEnabled)
                 audioPlayer = candidate
                 _currentPlaybackResource.value = preparedResource
+                applyPlaybackGains()
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 committedPlaybackInstanceId = nextPlaybackInstanceId
                 currentPlaybackInstanceId = nextPlaybackInstanceId
@@ -733,14 +745,53 @@ class MusicPlayer constructor() {
 
     fun setVolume(level: Int) {
         synchronized(playerLock) {
-            currentVolume = level / 100f
+            currentVolume = (level / 100f).coerceIn(0f, 1f)
             _volume.value = currentVolume
-            audioPlayer.setVolume(currentVolume)
+            applyPlaybackGains()
         }
     }
 
-    fun setTransitionVolume(level: Int) {
-        synchronized(playerLock) { audioPlayer.setVolume(level.coerceIn(0, 100) / 100f) }
+    fun setTransitionVolume(level: Float) {
+        synchronized(playerLock) {
+            transitionGain = (level / 100f).coerceIn(0f, 1f)
+            applyPlaybackGains()
+        }
+    }
+
+    fun setSleepTimerGain(gain: Float) {
+        synchronized(playerLock) {
+            sleepTimerGain = gain.coerceIn(0f, 1f)
+            applyPlaybackGains()
+        }
+    }
+
+    val outputVolume: Float
+        get() = synchronized(playerLock) { outputGain(_currentPlaybackResource.value, transitionGain) }
+
+    private fun outputGain(
+        resource: PlaybackResource?,
+        transition: Float,
+    ): Float =
+        playbackOutputGain(
+            currentVolume,
+            sleepTimerGain,
+            transition,
+            resource.normalizationGain().coerceAtMost(1f),
+        )
+
+    private fun PlaybackResource?.normalizationGain(): Float =
+        playbackNormalizationGain(
+            this?.loudnessDb,
+            Settings.shared.audioNormalization,
+            Settings.shared.loudnessLevel,
+            this?.perceptualLoudnessDb,
+        )
+
+    private fun applyPlaybackGains() {
+        audioPlayer.setNormalizationGain(_currentPlaybackResource.value.normalizationGain())
+        nextPlayer?.setNormalizationGain(nextPlaybackResource.normalizationGain())
+        audioPlayer.setVolume(outputGain(_currentPlaybackResource.value, transitionGain))
+        nextPlayer?.setVolume(outputGain(nextPlaybackResource, nextTransitionGain))
     }
 
     fun setAudioOutputEnabled(enabled: Boolean) {
@@ -921,6 +972,8 @@ class MusicPlayer constructor() {
                 nextPlayer = preloadPlayer
                 nextVideoId = resource.videoId
                 nextPlaybackResource = resource
+                nextTransitionGain = 0f
+                applyPlaybackGains()
                 nextPlaybackReporter = preloadReporter
                 playbackReporters += preloadReporter
                 nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
@@ -936,7 +989,6 @@ class MusicPlayer constructor() {
         }
         previousPlayer?.close()
         return try {
-            preloadPlayer.setVolume(0f)
             val prepared =
                 if (startPaused) {
                     preloadPlayer.prepareResource(resource, startPaused = true)
@@ -1008,8 +1060,11 @@ class MusicPlayer constructor() {
         player.close()
     }
 
-    fun setNextVolume(level: Int) {
-        synchronized(playerLock) { nextPlayer?.setVolume(level / 100f) }
+    fun setNextVolume(level: Float) {
+        synchronized(playerLock) {
+            nextTransitionGain = (level / 100f).coerceIn(0f, 1f)
+            applyPlaybackGains()
+        }
     }
 
     val nextPlayerPosition: Long
@@ -1059,7 +1114,9 @@ class MusicPlayer constructor() {
             recoveryReportingFloor = null
             nextPlaybackInstanceId = 0L
             reportedNextPlayerFailure = false
-            next.setVolume(currentVolume)
+            transitionGain = 1f
+            nextTransitionGain = 0f
+            applyPlaybackGains()
         }
         previousPlayer?.closeAsync()
         isCrossfading = false
@@ -1105,6 +1162,9 @@ class MusicPlayer constructor() {
                 nextStartsPaused = false
                 nextPlaybackInstanceId = 0L
                 reportedNextPlayerFailure = false
+                transitionGain = 1f
+                nextTransitionGain = 0f
+                applyPlaybackGains()
                 player
             }
         if (cancelledPlayer != null) {
@@ -1114,7 +1174,6 @@ class MusicPlayer constructor() {
             }
             cancelledPlayer.closeAsync()
         }
-        audioPlayer.setVolume(currentVolume)
     }
 
     private fun retirePlaybackReporter(reporter: YouTubePlaybackReporter) {
@@ -1128,14 +1187,21 @@ class MusicPlayer constructor() {
         song: SongItem,
         resource: PlaybackResource? = null,
     ) {
-        _currentSong.value = song
-        if (resource != null) {
-            _currentPlaybackResource.value = resource
+        synchronized(playerLock) {
+            _currentSong.value = song
+            if (resource != null) {
+                _currentPlaybackResource.value = resource
+                applyPlaybackGains()
+            }
         }
     }
 
     fun attachPlaybackResource(resource: PlaybackResource) {
-        _currentPlaybackResource.value = resource
+        synchronized(playerLock) {
+            if (resource.videoId != primaryVideoId) return
+            _currentPlaybackResource.value = resource
+            applyPlaybackGains()
+        }
     }
 
     fun invalidateActiveStreamForNetworkChange() {
@@ -1181,6 +1247,7 @@ class MusicPlayer constructor() {
                     return false
                 }
                 _currentPlaybackResource.value = refreshed
+                applyPlaybackGains()
                 true
             }
         } catch (_: Exception) {
@@ -1415,11 +1482,12 @@ class MusicPlayer constructor() {
                 previousPlayer = audioPlayer
                 audioPlayer =
                     createAudioPlayer().also {
-                        it.setVolume(currentVolume)
                         it.videoEnabled = videoEnabled
                         it.videoFrameListener = videoFrameListener
                     }
                 _currentPlaybackResource.value = resource
+                transitionGain = 1f
+                applyPlaybackGains()
                 currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 recoveryReportingFloor = null
                 primaryVideoId = videoId

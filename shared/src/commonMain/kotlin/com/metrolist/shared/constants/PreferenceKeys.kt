@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.constants
 
+val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
+
 val AppIconKey = "appIcon"
 val AndroidCustomFontFileKey = "androidCustomFontFile"
 val AndroidCustomFontNameKey = "androidCustomFontName"
@@ -13,6 +15,9 @@ val IosCustomFontNameKey = "iosCustomFontName"
 val IosCustomFontRevisionKey = "iosCustomFontRevision"
 val IosOnboardingCompleteKey = "iosOnboardingComplete"
 val AndroidActiveFontIdKey = "androidActiveFontId"
+val DensityScaleKey = "density_scale_factor"
+val EnableLandscapeScalingKey = "enableLandscapeScaling"
+val ForceBottomNavBarKey = "forceBottomNavBar"
 val SlimNavBarKey = "slimNavBar"
 val AndroidMiniPlayerVisibleKey = "androidMiniPlayerVisible"
 val VideoViewerVisibleKey = "videoViewerVisible"
@@ -20,10 +25,12 @@ val PlayVideosInMiniPlayerKey = "playVideosInMiniPlayer"
 val ShowLyricsOnPlayerKey = "showLyricsOnPlayer"
 val LyricsOpenRouterOAuthKey = "lyricsOpenRouterOAuthKey"
 val LyricsOpenRouterOAuthSessionKey = "lyricsOpenRouterOAuthSession"
+val LyricsShareImageStyleKey = "lyricsShareImageStyle"
 
 val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
 val PlaybackSpeedKey = "playbackSpeed"
 val PlaybackPitchKey = "playbackPitch"
+val LoudnessLevelKey = "loudnessLevel"
 val SwipeToSongKey = "swipeToSong"
 val SwipeToRemoveSongKey = "swipeToRemoveSong"
 val SpeedDialSurprisePinnedKey = "speedDialSurprisePinned"

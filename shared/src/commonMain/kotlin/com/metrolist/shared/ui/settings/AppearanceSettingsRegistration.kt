@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.DensityScale
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -161,6 +162,50 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     title = stringResource(Res.string.fonts),
                     destination = SettingsPageId.FONTS,
                 )
+            }
+        }
+        if (host.platform == SettingsPlatform.ANDROID) {
+            val densityChoices =
+                DensityScale.entries.map { scale ->
+                    SettingsChoice(
+                        scale.name,
+                        stringResource(
+                            when (scale) {
+                                DensityScale.LARGE -> Res.string.density_large
+                                DensityScale.SLIGHTLY_LARGE -> Res.string.density_slightly_large
+                                DensityScale.NATIVE -> Res.string.density_native
+                                DensityScale.SLIGHTLY_COMPACT -> Res.string.density_slightly_compact
+                                DensityScale.COMPACT -> Res.string.density_compact
+                                DensityScale.VERY_COMPACT -> Res.string.density_very_compact
+                                DensityScale.ULTRA_COMPACT -> Res.string.density_ultra_compact
+                            },
+                        ),
+                    )
+                }
+            val selectedDensity = DensityScale.fromValue(settings.densityScaleFactor)
+            group("displayDensity", stringResource(Res.string.display_density)) {
+                choice(
+                    id = "densityScaleFactor",
+                    title = stringResource(Res.string.display_density),
+                    valueLabel = densityChoices.first { it.id == selectedDensity.name }.label,
+                    choices = densityChoices,
+                    selectedChoiceId = selectedDensity.name,
+                ) { settings.densityScaleFactor = DensityScale.valueOf(it).value }
+                switch(
+                    id = "enableLandscapeScaling",
+                    title = stringResource(Res.string.enable_landscape_scaling),
+                    description = stringResource(Res.string.enable_landscape_scaling_desc),
+                    checked = settings.enableLandscapeScaling,
+                ) { settings.enableLandscapeScaling = it }
+            }
+        }
+        if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+            group("navigationPlacement", stringResource(Res.string.layout)) {
+                switch(
+                    id = "forceBottomNavBar",
+                    title = stringResource(Res.string.force_bottom_navbar),
+                    checked = settings.forceBottomNavBar,
+                ) { settings.forceBottomNavBar = it }
             }
         }
         if (host.platform == SettingsPlatform.DESKTOP) {

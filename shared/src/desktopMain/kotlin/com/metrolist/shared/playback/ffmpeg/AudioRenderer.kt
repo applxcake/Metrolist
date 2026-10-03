@@ -3,6 +3,8 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.ParametricEqualizer
+import com.metrolist.shared.playback.normalizationBoostPcm16
+import com.metrolist.shared.settings.Settings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
@@ -17,16 +19,21 @@ class AudioRenderer private constructor(
     private val channelCount: Int,
     lineFactory: (AudioFormat, Int) -> SourceDataLine,
     private val activeEqualizer: () -> EqualizerProfile?,
+    private val silenceSettings: () -> Pair<Boolean, Boolean>,
 ) {
     constructor(sampleRate: Int, channelCount: Int) :
-        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.activeProfile })
+        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.activeProfile }, {
+            Settings.shared.skipSilence to
+                Settings.shared.skipSilenceInstant
+        })
 
     internal constructor(
         sampleRate: Int,
         channelCount: Int,
         line: SourceDataLine,
+        silenceSettings: () -> Pair<Boolean, Boolean> = { false to false },
         activeEqualizer: () -> EqualizerProfile? = { null },
-    ) : this(sampleRate, channelCount, { _, _ -> line }, activeEqualizer)
+    ) : this(sampleRate, channelCount, { _, _ -> line }, activeEqualizer, silenceSettings)
 
     private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
@@ -34,6 +41,9 @@ class AudioRenderer private constructor(
 
     @Volatile
     private var volume = 1.0f
+
+    @Volatile
+    var normalizationGain = 1f
 
     @Volatile
     private var isPlaying = false
@@ -52,6 +62,13 @@ class AudioRenderer private constructor(
     private var tempoProcessor: AudioTempoProcessor? = null
     private val equalizer = ParametricEqualizer(sampleRate, channelCount)
     private val positionClock = AudioPositionClock(audioFormat.sampleRate)
+    private val silenceSkipper = PcmSilenceSkipper(sampleRate, channelCount)
+
+    fun isLongSilence(): Boolean =
+        synchronized(safeLock) {
+            val (enabled, instant) = silenceSettings()
+            enabled && instant && silenceSkipper.isLongSilence
+        }
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val safeLock = Object()
@@ -79,7 +96,9 @@ class AudioRenderer private constructor(
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!line.isOpen) return
-                val input = if (equalizer.update(activeEqualizer())) equalize(data) else data
+                val equalized = if (equalizer.update(activeEqualizer())) equalize(data) else data
+                val (enabled, instant) = silenceSettings()
+                val input = silenceSkipper.process(equalized, enabled, instant, positionClock::skipSilence)
                 val chunks =
                     buildList {
                         if (tempoProcessor != null && processorPitch != playbackPitch) {
@@ -91,7 +110,7 @@ class AudioRenderer private constructor(
                             tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed, playbackPitch)
                             processorPitch = playbackPitch
                         }
-                        tempoProcessor?.process(input, ::add) ?: add(input)
+                        if (input.isNotEmpty()) tempoProcessor?.process(input, ::add) ?: add(input)
                     }
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
@@ -105,10 +124,11 @@ class AudioRenderer private constructor(
         generation: Long,
         outputSpeed: Float,
     ): Boolean {
-        val currentVol = volume
+        val currentVol = if (masterGainControl == null) volume else 1f
+        val boost = normalizationGain
         val processedData =
-            if (masterGainControl == null && currentVol != 1.0f) {
-                applyVolume(data, currentVol)
+            if (currentVol != 1f || boost > 1f) {
+                applyVolume(data, currentVol, boost)
             } else {
                 data
             }
@@ -182,6 +202,7 @@ class AudioRenderer private constructor(
     private fun applyVolume(
         data: ByteArray,
         volume: Float,
+        boost: Float,
     ): ByteArray {
         if (volumeBuffer.size != data.size) {
             volumeBuffer = ByteArray(data.size)
@@ -193,7 +214,13 @@ class AudioRenderer private constructor(
             val low = data[byteIdx].toInt() and 0xFF
             val high = data[byteIdx + 1].toInt()
             val sample = (high shl 8) or low
-            val scaled = (sample * volume).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            val scaled =
+                (
+                    normalizationBoostPcm16(
+                        sample.toShort(),
+                        boost,
+                    ) * volume
+                ).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             result[byteIdx] = (scaled and 0xFF).toByte()
             result[byteIdx + 1] = ((scaled shr 8) and 0xFF).toByte()
             byteIdx += 2
@@ -209,6 +236,7 @@ class AudioRenderer private constructor(
             writtenFrameCount = lineFrame
             positionSpeed = playbackSpeed
             positionClock.reset(mediaMs, lineFrame, playbackSpeed)
+            silenceSkipper.reset()
             hasWrittenAudio = false
         }
     }
@@ -256,6 +284,7 @@ class AudioRenderer private constructor(
             tempoProcessor?.close()
             tempoProcessor = null
             equalizer.reset()
+            silenceSkipper.reset()
             if (line.isOpen) {
                 line.flush()
             }
@@ -281,10 +310,22 @@ class AudioRenderer private constructor(
         val (pending, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!shouldContinue()) return false
-                Triple(buildList { tempoProcessor?.process(null, ::add) }, outputGeneration, playbackSpeed)
+                Triple(
+                    buildList {
+                        val tail = silenceSkipper.drain()
+                        if (tail.isNotEmpty()) tempoProcessor?.process(tail, ::add) ?: add(tail)
+                        tempoProcessor?.process(null, ::add)
+                    },
+                    outputGeneration,
+                    playbackSpeed,
+                )
             }
         for (data in pending) {
             if (!shouldContinue() || !writeOutput(data, generation, outputSpeed)) return false
+        }
+        synchronized(safeLock) {
+            if (generation != outputGeneration || !shouldContinue()) return false
+            positionClock.finishSilence(writtenFrameCount, silenceSkipper.outputFrames)
         }
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
         return awaitAudioDrain(
@@ -356,6 +397,31 @@ internal class AudioPositionClock(
 
     private val segments = mutableListOf(Segment(0L, 0L, 1f))
     private var lastPositionMs = 0L
+    private var anchorMs = 0L
+    private var skippedFrames = 0L
+    private val silenceOffsets = mutableListOf<Pair<Long, Long>>()
+
+    @Synchronized
+    fun skipSilence(
+        outputFrames: Long,
+        frames: Long,
+    ) {
+        skippedFrames += frames
+        val boundary = anchorMs + (outputFrames * 1_000.0 / sampleRate).toLong()
+        if (silenceOffsets.lastOrNull()?.first == boundary) silenceOffsets.removeAt(silenceOffsets.lastIndex)
+        silenceOffsets += boundary to skippedFrames
+    }
+
+    @Synchronized
+    fun finishSilence(
+        lineFrame: Long,
+        outputFrames: Long,
+    ) {
+        if (skippedFrames == 0L) return
+        // Tempo filters can round their output length. Anchor the final skip at the actual
+        // output boundary so trailing silence cannot leave the clock short of the media end.
+        segments += Segment(lineFrame, anchorMs + (outputFrames * 1_000.0 / sampleRate).toLong(), segments.last().speed)
+    }
 
     @Synchronized
     fun reset(
@@ -364,6 +430,9 @@ internal class AudioPositionClock(
         playbackSpeed: Float,
     ) {
         lastPositionMs = mediaMs.coerceAtLeast(0L)
+        anchorMs = lastPositionMs
+        skippedFrames = 0
+        silenceOffsets.clear()
         segments.clear()
         segments += Segment(lineFrame, lastPositionMs, playbackSpeed)
     }
@@ -388,7 +457,10 @@ internal class AudioPositionClock(
         val segmentIndex = segments.indexOfLast { lineFrame >= it.lineFrame }.coerceAtLeast(0)
         val position = positionIn(segments[segmentIndex], lineFrame)
         if (segmentIndex > 0) segments.subList(0, segmentIndex).clear()
-        lastPositionMs = position.coerceAtLeast(lastPositionMs)
+        val silenceIndex = silenceOffsets.indexOfLast { position >= it.first }
+        val removedMs = if (silenceIndex >= 0) silenceOffsets[silenceIndex].second * 1_000.0 / sampleRate else 0.0
+        if (silenceIndex > 0) silenceOffsets.subList(0, silenceIndex).clear()
+        lastPositionMs = (position + removedMs).toLong().coerceAtLeast(lastPositionMs)
         return lastPositionMs
     }
 

@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,17 +25,21 @@ import com.metrolist.shared.constants.AppleMusicArtistCacheJsonKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
+import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
+import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.HasNewUploadsKey
@@ -54,8 +59,10 @@ import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
+import com.metrolist.shared.constants.LyricsShareImageStyleKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
@@ -129,6 +136,9 @@ class Settings(
             lastFmSession = settings.getString("lastfmSession", "")
         }
     }
+
+    var artistNameAliasesJson by preference(ArtistNameAliasesJsonKey, "{}")
+    val artistNameAliases: Map<String, String> by derivedStateOf { ArtistNameAliases.deserialize(artistNameAliasesJson) }
 
     // --- Account & Session ---
     var visitorData by preference("")
@@ -204,6 +214,9 @@ class Settings(
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
+    var densityScaleFactor by preference(DensityScaleKey, 1f)
+    var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
+    var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
     var slimNavBar by preference(SlimNavBarKey, false)
     var floatingSearch by preference(false)
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
@@ -214,6 +227,7 @@ class Settings(
     // --- Playback ---
     var audioQuality by preference("AUTO")
     var audioNormalization by preference(false)
+    var loudnessLevel by preference(LoudnessLevelKey, LoudnessLevel.BALANCED)
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
@@ -253,6 +267,7 @@ class Settings(
 
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
+    var lyricsShareImageStyle by preference(LyricsShareImageStyleKey, "")
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
@@ -638,6 +653,7 @@ class Settings(
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
+        settings.remove(ArtistNameAliasesJsonKey)
         backupCredentialKeys.forEach(settings::remove)
         importSettings(backup, backupExcludedKeys)
     }
@@ -678,6 +694,7 @@ class Settings(
             require((settingTypes[entry.key] ?: retiredPortableSettingTypes[entry.key]) == entry.type) {
                 "Invalid backup setting type for ${entry.key}"
             }
+            if (entry.key == ArtistNameAliasesJsonKey) ArtistNameAliases.deserialize(entry.value)
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
         }
     }
@@ -705,6 +722,11 @@ class Settings(
                             legacy["useNewMiniPlayerDesign"]?.let(::legacyBoolean)?.let { enabled ->
                                 legacy["miniPlayerType"] = if (enabled) MiniPlayerType.MODERN.name else MiniPlayerType.VINTAGE.name
                             }
+                        }
+                        if (legacy.remove("pureBlackMiniPlayer")?.let(::legacyBoolean) == true &&
+                            legacy["miniPlayerType"]?.toString() == MiniPlayerType.VINTAGE.name
+                        ) {
+                            legacy["miniPlayerBackgroundStyle"] = "SOLID_BLACK"
                         }
                         val similar = legacy.remove("similarContent")?.let { legacyBoolean(it) }
                         if (similar != null) {
@@ -848,7 +870,8 @@ class Settings(
         val shared: Settings
             get() = sharedOverride ?: defaultShared
 
-        internal fun replaceSharedForTest(settings: Settings?) {
+        /** Test-only: swaps [shared] for an isolated store; pass null to restore the default. */
+        fun replaceSharedForTest(settings: Settings?) {
             sharedOverride = settings
         }
     }

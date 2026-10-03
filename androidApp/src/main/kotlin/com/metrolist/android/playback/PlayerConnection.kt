@@ -141,6 +141,10 @@ class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
 ) : PlayerSession {
+    internal fun playFromSearch(request: VoiceSearchRequest) {
+        musicService?.playFromSearch(request)
+    }
+
     private var musicService: MusicService? = null
     private var queueUndo: QueueUndo? = null
     private var playlistRequestGeneration = 0L

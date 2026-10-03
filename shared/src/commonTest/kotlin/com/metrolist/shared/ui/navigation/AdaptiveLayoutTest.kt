@@ -7,6 +7,23 @@ import kotlin.test.assertEquals
 
 class AdaptiveLayoutTest {
     @Test
+    fun forcedBottomNavigationOverridesRailsWithoutChangingPaneCapacity() {
+        for (formFactor in AdaptiveFormFactor.entries) {
+            for ((width, height) in listOf(412 to 915, 915 to 412, 800 to 1280, 1600 to 900)) {
+                val automatic = calculateAdaptiveLayout(formFactor, width, height)
+                val forced = calculateAdaptiveLayout(formFactor, width, height, forceBottomNavBar = true)
+                val expectedType =
+                    if (width < 600) {
+                        NavigationSuiteType.ShortNavigationBarCompact
+                    } else {
+                        NavigationSuiteType.ShortNavigationBarMedium
+                    }
+                assertEquals(automatic.copy(navigationSuiteType = expectedType), forced)
+            }
+        }
+    }
+
+    @Test
     fun classifiesAllMaterialWidthBreakpoints() {
         val cases =
             listOf(

@@ -506,6 +506,7 @@ class PlaylistImportManager(
         val videoId: String?,
         val directReference: String? = null,
         val isResolvedLocalReference: Boolean = false,
+        val album: String = "",
     )
 
     companion object {
@@ -552,91 +553,15 @@ class PlaylistImportManager(
             ) {
                 return null
             }
-            return listOf(track.title, track.artist).filter(String::isNotBlank).joinToString(" ")
+            return listOf(track.title, track.artist, track.album).filter(String::isNotBlank).joinToString(" ")
         }
 
         fun parseCsv(
             text: String,
             resolveLocalReference: (String) -> String? = { null },
         ): List<CsvTrack> {
-            require(text.length <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
-            val rows = parseRows(text).filter { row -> row.any(String::isNotBlank) }
-            if (rows.isEmpty()) return emptyList()
-            val headers = rows.first().map { it.trim().lowercase() }
-            val titleIndex = headers.indexOfFirst { it in setOf("title", "track", "track name", "song", "song title", "name") }
-            val artistIndex = headers.indexOfFirst { it in setOf("artist", "artists", "artist name", "artist names") }
-            val idIndex = headers.indexOfFirst { it in setOf("video id", "videoid", "youtube id", "url", "uri", "link") }
-            val hasHeader = titleIndex >= 0 || artistIndex >= 0 || idIndex >= 0
-            val effectiveTitleIndex = titleIndex.takeIf { it >= 0 } ?: 0
-            val effectiveArtistIndex = artistIndex.takeIf { it >= 0 } ?: 1
-            return rows
-                .drop(if (hasHeader) 1 else 0)
-                .take(MAX_PLAYLIST_TRACKS)
-                .mapNotNull { row ->
-                    val title = row.getOrNull(effectiveTitleIndex)?.trim().orEmpty()
-                    val artist = row.getOrNull(effectiveArtistIndex)?.trim().orEmpty()
-                    val rawId = row.getOrNull(idIndex)?.trim().orEmpty()
-                    if (title.isBlank() && rawId.isBlank()) return@mapNotNull null
-                    val videoId = parseVideoId(rawId)
-                    val resolvedLocal = rawId.takeIf { videoId == null }?.let(resolveLocalReference)
-                    val directReference =
-                        when {
-                            resolvedLocal != null -> resolvedLocal
-                            videoId == null && rawId.looksLikeDirectReference() -> rawId
-                            else -> null
-                        }
-                    CsvTrack(title, artist, videoId, directReference, resolvedLocal != null)
-                }
-        }
-
-        private fun parseVideoId(input: String): String? = UniversalPlaylistParser.extractVideoId(input)
-
-        private fun String.looksLikeDirectReference(): Boolean =
-            startsWith(".") || startsWith("/") || startsWith("\\") || contains('/') || contains('\\') ||
-                uriScheme(this) != null
-
-        private fun parseRows(text: String): List<List<String>> {
-            val rows = mutableListOf<MutableList<String>>()
-            var row = mutableListOf<String>()
-            val cell = StringBuilder()
-            var quoted = false
-            var index = 0
-            while (index < text.length) {
-                val character = text[index]
-                when {
-                    character == '"' && quoted && text.getOrNull(index + 1) == '"' -> {
-                        cell.append('"')
-                        index++
-                    }
-
-                    character == '"' -> {
-                        quoted = !quoted
-                    }
-
-                    character == ',' && !quoted -> {
-                        row += cell.toString()
-                        cell.clear()
-                    }
-
-                    (character == '\n' || character == '\r') && !quoted -> {
-                        if (character == '\r' && text.getOrNull(index + 1) == '\n') index++
-                        row += cell.toString()
-                        rows += row
-                        row = mutableListOf()
-                        cell.clear()
-                    }
-
-                    else -> {
-                        cell.append(character)
-                    }
-                }
-                index++
-            }
-            if (cell.isNotEmpty() || row.isNotEmpty()) {
-                row += cell.toString()
-                rows += row
-            }
-            return rows
+            val csv = CsvPlaylist.parse(text)
+            return if (csv.rows.isEmpty()) emptyList() else csv.tracks(csv.guessMapping(), resolveLocalReference)
         }
     }
 }

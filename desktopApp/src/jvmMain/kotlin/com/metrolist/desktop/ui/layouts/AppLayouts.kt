@@ -276,7 +276,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
     val routeNavigationId = route.navigationId
     val currentNavIndex = currentSelectedNavIndex(visibleItems, routeNavigationId ?: selectedNavId)
     val currentTitle by LayoutUtils.rememberCurrentTitle(route, visibleItems, currentNavIndex)
-    val adaptiveLayout = currentAdaptiveLayout(AdaptiveFormFactor.DESKTOP)
+    val adaptiveLayout = currentAdaptiveLayout(AdaptiveFormFactor.DESKTOP, Settings.shared.forceBottomNavBar)
 
     LaunchedEffect(route) {
         routeNavigationId?.let { selectedNavId = it }

@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
+import com.metrolist.shared.settings.ArtistNameAliases
 import kotlinx.datetime.LocalDateTime
 
 @Immutable
@@ -132,3 +133,5 @@ fun EpisodeItem.toMediaMetadata() =
         libraryAddToken = null,
         libraryRemoveToken = null,
     )
+
+val MediaMetadata.Artist.displayName: String get() = ArtistNameAliases.resolve(id, name)

@@ -106,6 +106,7 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.BottomSheetState
@@ -704,7 +705,7 @@ private fun ModernMiniPlayerContent(
             )
 
             Text(
-                text = currentSong.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
                 color = secondaryContentColor,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
@@ -822,7 +823,7 @@ private fun VintageMiniPlayerContent(
             )
 
             Text(
-                text = currentSong.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
                 color = secondaryContentColor,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,

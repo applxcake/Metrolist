@@ -9,6 +9,7 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Callback
 import com.sun.jna.Library
@@ -153,7 +154,7 @@ object WindowsMediaManager {
         if (track == null) return Snapshot("", "", "", 0, 0, STATUS_STOPPED, false)
         return Snapshot(
             title = track.title,
-            artist = track.artists.joinToString(", ") { it.name },
+            artist = track.artists.joinToString(", ") { it.displayName },
             album = track.album?.name.orEmpty(),
             positionMs = PlayerState.playbackPosition.value,
             durationMs = PlayerState.playbackDuration.value,

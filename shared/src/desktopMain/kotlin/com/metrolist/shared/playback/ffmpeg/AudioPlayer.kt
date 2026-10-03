@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.instantSilenceSeekTarget
 import java.io.InputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -84,6 +85,7 @@ class AudioPlayer(
     }
 
     private var currentVolume = 1.0f
+    private var normalizationGain = 1f
     private var audioOutputEnabled = true
     private var currentPlaybackPitch = 1f
     private var currentPlaybackSpeed = 1f
@@ -172,6 +174,7 @@ class AudioPlayer(
                         decoder = d
                         renderer = preparedRenderer
                         preparedRenderer?.setVolume(effectiveVolume())
+                        preparedRenderer?.normalizationGain = normalizationGain
                         isPaused = startPaused
                         isRunning = false
                         acceptingSeeks = true
@@ -199,7 +202,10 @@ class AudioPlayer(
 
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
         AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
-            synchronized(preparationLock) { it.setVolume(effectiveVolume()) }
+            synchronized(preparationLock) {
+                it.setVolume(effectiveVolume())
+                it.normalizationGain = normalizationGain
+            }
             it.setPlaybackSpeed(currentPlaybackSpeed)
             it.setPlaybackPitch(currentPlaybackPitch)
         }
@@ -290,6 +296,9 @@ class AudioPlayer(
         // 2. Renderer Thread (Consumer): pulls from buffer and plays audio
         renderThread =
             Thread {
+                var silenceSinceNs = 0L
+                var nextSilenceSeekNs = 0L
+                var silenceSeekVersion = seekRequestVersion
                 var completionClaimed = false
                 try {
                     while (isRunning && renderer === r) {
@@ -317,6 +326,23 @@ class AudioPlayer(
 
                         if (frame.data.isNotEmpty()) {
                             r.writePcmData(frame.data)
+                            if (silenceSeekVersion != seekRequestVersion || !r.isLongSilence()) {
+                                silenceSinceNs = 0L
+                                silenceSeekVersion = seekRequestVersion
+                            } else if (silenceSinceNs == 0L) {
+                                silenceSinceNs = System.nanoTime()
+                            } else if (System.nanoTime() - silenceSinceNs >= TimeUnit.MILLISECONDS.toNanos(200)) {
+                                if (!isPaused && !isSeeking) {
+                                    if (System.nanoTime() >= nextSilenceSeekNs) {
+                                        instantSilenceSeekTarget(getCurrentPosition(), getDuration())?.let { target ->
+                                            if (requestSeek(target) >= 0L) {
+                                                nextSilenceSeekNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(350)
+                                            }
+                                        }
+                                    }
+                                }
+                                silenceSinceNs = 0L
+                            }
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -486,6 +512,13 @@ class AudioPlayer(
             }
         }
         return requestVersion
+    }
+
+    fun setNormalizationGain(gain: Float) {
+        synchronized(preparationLock) {
+            normalizationGain = gain.coerceAtLeast(1f)
+            renderer?.normalizationGain = normalizationGain
+        }
     }
 
     fun setVolume(volume: Float) {

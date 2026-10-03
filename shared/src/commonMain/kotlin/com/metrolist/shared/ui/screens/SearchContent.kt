@@ -95,7 +95,10 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterAvailableSearchFilters
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -344,7 +347,7 @@ private fun SearchEmptyState(
     recentItemToRemove?.let { item ->
         ConfirmDeleteDialog(
             title = text.removeFromRecentQuestion,
-            text = text.removeRecentItemDescription(item.title),
+            text = text.removeRecentItemDescription(item.displayTitle),
             textData = text,
             onConfirm = {
                 onRemoveRecentItem(item)
@@ -587,7 +590,7 @@ private fun RecentSearchItemCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = item.title,
+            text = item.displayTitle,
             style = if (isWide) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -828,7 +831,7 @@ private fun SearchRecommendationRow(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = item.title,
+                    text = item.displayTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1140,7 +1143,7 @@ private fun TopResultCard(
                             Spacer(Modifier.width(if (isWide) 24.dp else 16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = mainItem.title,
+                                    text = mainItem.displayTitle,
                                     style = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -1292,7 +1295,7 @@ private fun TopResultCard(
                                 Spacer(Modifier.width(20.dp))
                                 Column {
                                     Text(
-                                        text = mainItem.title,
+                                        text = mainItem.displayTitle,
                                         style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -1368,7 +1371,7 @@ private fun TopResultCard(
                                 Spacer(Modifier.width(if (isWide) 24.dp else 16.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = mainItem.title,
+                                        text = mainItem.displayTitle,
                                         style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -1617,7 +1620,7 @@ private fun TopResultItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.title,
+                text = item.displayTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1920,7 +1923,7 @@ private fun searchItemSubtitle(
     when (item) {
         is SongItem -> {
             listOfNotNull(
-                item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                item.artists.joinToString(", ") { it.displayName }.takeIf { it.isNotBlank() },
                 item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,
             ).joinToString(" · ")
@@ -1928,7 +1931,7 @@ private fun searchItemSubtitle(
 
         is AlbumItem -> {
             listOfNotNull(
-                item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                item.artists.joinToString(", ") { it.displayName }.takeIf { it.isNotBlank() },
                 item.year,
             ).joinToString(" · ")
         }
@@ -1938,16 +1941,16 @@ private fun searchItemSubtitle(
         }
 
         is PlaylistItem -> {
-            listOfNotNull(item.author, item.songCount).joinToString(" · ")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" · ")
         }
 
         is PodcastItem -> {
-            listOfNotNull(item.author, item.episodeCount).joinToString(" · ")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" · ")
         }
 
         is EpisodeItem -> {
             listOfNotNull(
-                item.author?.name,
+                item.author?.displayName,
                 item.publishDateText,
                 item.duration?.let { formatDuration(it * 1000) },
             ).joinToString(" · ")

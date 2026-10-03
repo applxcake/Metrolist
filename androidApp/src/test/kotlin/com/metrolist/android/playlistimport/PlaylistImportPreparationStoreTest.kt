@@ -1,6 +1,8 @@
 package com.metrolist.android.playlistimport
 
+import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -8,6 +10,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistImportPreparationStoreTest {
+    @Test
+    fun csvPreparationRetainsRowsUntilMappingAndValidatesMappedReferences() {
+        val data =
+            UniversalPlaylistParser.prepareFile(
+                "Album;Title;Artist;URL\nAlbum;Song;Artist;https://youtu.be/abcdefghijk",
+                "playlist.csv",
+                "Playlist",
+                "File",
+            )
+        val store = PlaylistImportPreparationStore()
+        store.publish(PlaylistImportPreparationResult("csv", PlaylistImportPreparationType.IMPORT_DATA, Result.success(data)))
+        val retained = store.current("csv")!!.result.getOrThrow() as ImportedPlaylistData
+        val csv = retained.csv!!
+        val tracks = csv.tracks(csv.guessMapping())
+        assertEquals("Song", tracks.single().title)
+        assertEquals("Album", tracks.single().album)
+        assertFalse(containsAndroidInaccessibleReference(tracks))
+        store.replace(PlaylistImportPreparationType.IMPORT_DATA, Result.success(retained.copy(tracks = tracks, csv = null)))
+        val mapped = store.current("csv")!!.result.getOrThrow() as ImportedPlaylistData
+        assertNull(mapped.csv)
+        assertEquals("abcdefghijk", mapped.tracks.single().videoId)
+        assertTrue(containsAndroidInaccessibleReference(tracks.map { it.copy(videoId = null, directReference = "../song.mp3") }))
+        store.clear("csv")
+        assertNull(store.current("csv"))
+    }
+
     @Test
     fun providerReferencesWithMetadataDoNotRejectAnAndroidPlaylist() {
         val providerTracks =

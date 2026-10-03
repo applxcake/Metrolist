@@ -20,7 +20,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-/** Records and identifies a song for the home-screen widget, which cannot hold the microphone itself. */
+/** Records and identifies a song for the home-screen widget and Quick Settings tile. */
 class RecognitionWidgetService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var recognition: Job? = null
@@ -40,6 +40,7 @@ class RecognitionWidgetService : Service() {
         // getForegroundService() requires startForeground() on every start, including the stop tap
         startInForeground()
         val running = recognition
+        if (intent?.action == ACTION_START && running?.isActive == true) return START_NOT_STICKY
         recognition =
             if (running?.isActive == true) {
                 scope.launch {
@@ -93,6 +94,7 @@ class RecognitionWidgetService : Service() {
     }
 
     companion object {
+        const val ACTION_START = "com.metrolist.music.recognizer.START"
         const val ACTION_TOGGLE = "com.metrolist.music.widget.recognizer.TOGGLE"
         private const val CHANNEL_ID = "widget_recognition"
         private const val NOTIFICATION_ID = 1500

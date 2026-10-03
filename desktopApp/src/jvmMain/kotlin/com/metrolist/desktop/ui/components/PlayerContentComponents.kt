@@ -68,6 +68,7 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -201,7 +202,7 @@ fun PlayerCoreContent(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        currentTrack?.artists?.joinToString { it.name } ?: "",
+                        currentTrack?.artists?.joinToString { it.displayName } ?: "",
                         style = MaterialTheme.typography.titleMedium,
                         color = textBackgroundColor.copy(alpha = 0.8f),
                         maxLines = 1,

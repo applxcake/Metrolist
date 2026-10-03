@@ -48,11 +48,36 @@ object UniversalPlaylistParser {
         }
 
         if (trimmed.contains('\t') || trimmed.contains(",") || trimmed.contains(";")) {
-            val fromDelimited = parseDelimited(trimmed, resolveLocalReference)
+            val fromDelimited = parseDelimited(text.removePrefix("\uFEFF"), resolveLocalReference)
             if (fromDelimited.isNotEmpty()) return fromDelimited
         }
 
         return parsePlainTextLines(trimmed, resolveLocalReference)
+    }
+
+    fun prepareFile(
+        text: String,
+        fileName: String,
+        title: String,
+        source: String,
+        resolveLocalReference: (String) -> String? = { null },
+    ): ImportedPlaylistData {
+        val trimmed = text.removePrefix("\uFEFF").trimStart()
+        val explicitCsv = fileName.substringAfterLast('.').lowercase() in setOf("csv", "tsv")
+        val structured =
+            trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith("#EXTM3U", true) ||
+                trimmed.contains("#EXTINF:", true)
+        val csv = if (explicitCsv || (!structured && text.any { it in ",;\t" })) CsvPlaylist.parse(text) else null
+        val needsMapping = explicitCsv || (csv?.columnCount ?: 0) > 1
+        if (needsMapping && csv?.rows.orEmpty().none { row -> row.any(String::isNotBlank) }) {
+            throw ImportException(ImportErrorKey.NoTracksRecognized)
+        }
+        return ImportedPlaylistData(
+            title = title,
+            source = source,
+            tracks = if (needsMapping) emptyList() else parse(text, resolveLocalReference),
+            csv = csv.takeIf { needsMapping },
+        )
     }
 
     private fun parseJson(
@@ -172,57 +197,7 @@ object UniversalPlaylistParser {
     private fun parseDelimited(
         text: String,
         resolveLocalReference: (String) -> String?,
-    ): List<PlaylistImportManager.CsvTrack> {
-        val parsed = runCatching { PlaylistImportManager.parseCsv(text, resolveLocalReference) }.getOrDefault(emptyList())
-        if (parsed.isNotEmpty() && parsed.any { it.title.isNotBlank() && it.artist.isNotBlank() }) return parsed
-
-        val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() } ?: return emptyList()
-        val delimiter =
-            when {
-                firstLine.contains('\t') -> '\t'
-                firstLine.contains(';') -> ';'
-                firstLine.contains(',') -> ','
-                else -> return emptyList()
-            }
-        val rows =
-            text
-                .lineSequence()
-                .map(String::trim)
-                .filter(String::isNotBlank)
-                .map { it.split(delimiter).map { cell -> cell.trim().trim('"').trim() } }
-                .toList()
-        if (rows.isEmpty()) return emptyList()
-
-        val headers = rows.first().map(String::lowercase)
-        val titleIndex = headers.indexOfFirst { it in setOf("title", "track", "track name", "song", "song title", "name") }
-        val artistIndex = headers.indexOfFirst { it in setOf("artist", "artists", "artist name", "artist names") }
-        val idIndex = headers.indexOfFirst { it in setOf("video id", "videoid", "youtube id", "url", "uri", "link") }
-        val hasHeader = titleIndex >= 0 || artistIndex >= 0 || idIndex >= 0
-        val effectiveTitleIndex = titleIndex.takeIf { it >= 0 } ?: 0
-        val effectiveArtistIndex = artistIndex.takeIf { it >= 0 } ?: 1
-
-        return rows
-            .drop(if (hasHeader) 1 else 0)
-            .take(PlaylistImportManager.MAX_PLAYLIST_TRACKS)
-            .mapNotNull { row ->
-                val title = row.getOrNull(effectiveTitleIndex).orEmpty()
-                val artist = row.getOrNull(effectiveArtistIndex).orEmpty()
-                val rawReference = row.getOrNull(idIndex).orEmpty()
-                val videoId = extractVideoId(rawReference)
-                val directReference =
-                    rawReference.takeIf { videoId == null && looksLikeDirectReference(it) }?.let {
-                        resolveDirectReference(it, resolveLocalReference)
-                    }
-                if (title.isBlank() && videoId == null && directReference == null) return@mapNotNull null
-                PlaylistImportManager.CsvTrack(
-                    title,
-                    artist,
-                    videoId,
-                    directReference?.first,
-                    directReference?.second == true,
-                )
-            }
-    }
+    ): List<PlaylistImportManager.CsvTrack> = PlaylistImportManager.parseCsv(text, resolveLocalReference)
 
     private fun parsePlainTextLines(
         text: String,
@@ -263,7 +238,7 @@ object UniversalPlaylistParser {
         return (local ?: value) to (local != null)
     }
 
-    private fun looksLikeDirectReference(value: String): Boolean {
+    internal fun looksLikeDirectReference(value: String): Boolean {
         if (value.isBlank()) return false
         return uriScheme(value) != null || value.startsWith(".") || value.startsWith("/") || value.startsWith("\\") ||
             value.contains('/') || value.contains('\\')

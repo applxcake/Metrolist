@@ -960,6 +960,14 @@ object PlayerState {
             runCatching { HistoryRepository.clearQueuedScrobbles() }
                 .onFailure { AppLogger.warning("PlayerState", "Failed to clear legacy queued scrobbles", it) }
         }
+        scope.launch {
+            snapshotFlow {
+                Settings.shared.audioNormalization to Settings.shared.loudnessLevel
+            }.collectLatest { updateVideoAudioRouting() }
+        }
+        scope.launch {
+            player.currentPlaybackResource.collectLatest { updateVideoAudioRouting() }
+        }
         // Apply initial volume to player
         updateVideoAudioRouting()
         val playbackSpeed = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f)
@@ -1769,7 +1777,6 @@ object PlayerState {
     var sleepTimerStopAfterCurrentSong by mutableStateOf(false)
         private set
     internal var sleepTimerJob: Job? = null
-    internal var preSleepVolume: Float = 1f
 
     // Related songs for expanded player
     var relatedSongs by mutableStateOf<List<SongItem>>(emptyList())
@@ -2154,10 +2161,10 @@ object PlayerState {
                 }
 
                 val forcedClientId = forcedPlaybackClientId()
-                val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
-                val cachedPath =
+                val localResource = if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+                val cachedResource =
                     if (forcedClientId == null) {
-                        runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+                        runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull()
                     } else {
                         null
                     }
@@ -2176,16 +2183,16 @@ object PlayerState {
                 updateCurrentTrack(playableTrack, startArtworkFetch = true)
                 markVideoUnavailable()
                 video.setResolving(true)
-                if (localPath != null) {
-                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localPath, pendingTransitionId) }
+                if (localResource != null) {
+                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localResource, pendingTransitionId) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
                         Logger.i("PlayerState", "Started local playback")
                     } else if (isCurrentPlaybackTransition(generation)) {
                         video.setResolving(false)
                     }
-                } else if (cachedPath != null) {
-                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedPath, pendingTransitionId) }
+                } else if (cachedResource != null) {
+                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedResource, pendingTransitionId) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
                         Logger.i("PlayerState", "Started cached playback")
@@ -2262,10 +2269,10 @@ object PlayerState {
                 } ?: return@withTrackedPlaybackTransition false
 
             val forcedClientId = forcedPlaybackClientId()
-            val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
-            val cachedPath =
+            val localResource = if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+            val cachedResource =
                 if (forcedClientId == null) {
-                    runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
+                    runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull()
                 } else {
                     null
                 }
@@ -2289,9 +2296,9 @@ object PlayerState {
                     video.setResolving(true)
                     pendingTransitionId
                 } ?: return@withTrackedPlaybackTransition false
-            if (localPath != null) {
+            if (localResource != null) {
                 if (!isCurrent()) return@withTrackedPlaybackTransition false
-                if (!player.playPending(playableTrack, localPath, pendingTransitionId, startPaused, ::isCurrent)) {
+                if (!player.playPending(playableTrack, localResource, pendingTransitionId, startPaused, ::isCurrent)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrent()) video.setResolving(false)
                     }
@@ -2299,9 +2306,9 @@ object PlayerState {
                 }
                 attachBackgroundVideoResource(playableTrack, generation)
                 Logger.i("PlayerState", "Started local playback (suspend)")
-            } else if (cachedPath != null) {
+            } else if (cachedResource != null) {
                 if (!isCurrent()) return@withTrackedPlaybackTransition false
-                if (!player.playPending(playableTrack, cachedPath, pendingTransitionId, startPaused, ::isCurrent)) {
+                if (!player.playPending(playableTrack, cachedResource, pendingTransitionId, startPaused, ::isCurrent)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrent()) video.setResolving(false)
                     }
@@ -2535,13 +2542,14 @@ object PlayerState {
         fadeOut: Boolean,
     ) {
         sleepTimerJob?.cancel()
+        player.setSleepTimerGain(1f)
+        updateVideoAudioRouting()
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
         sleepTimerEnabled = true
         if (stopAfterCurrentSong) {
             sleepTimerTimeLeftMs = 0L
             return
         }
-        preSleepVolume = volume
         val totalMs = minutes * 60 * 1000L
         sleepTimerTimeLeftMs = totalMs
         sleepTimerJob =
@@ -2552,11 +2560,11 @@ object PlayerState {
                     // Fade out in last 60 seconds
                     if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
                         val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
-                        updateVideoAudioRouting(preSleepVolume * fadeFraction)
+                        player.setSleepTimerGain(fadeFraction)
+                        updateVideoAudioRouting()
                     }
                 }
                 setPlaybackPlaying(false)
-                if (fadeOut) updateVideoAudioRouting(preSleepVolume)
                 clearSleepTimer()
             }
     }
@@ -2567,6 +2575,7 @@ object PlayerState {
         sleepTimerEnabled = false
         sleepTimerTimeLeftMs = 0L
         sleepTimerStopAfterCurrentSong = false
+        player.setSleepTimerGain(1f)
         updateVideoAudioRouting()
     }
 

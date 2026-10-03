@@ -100,6 +100,9 @@ interface PlayerPlatform {
     )
 
     @Composable
+    fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? = null
+
+    @Composable
     fun LyricsMenu(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,

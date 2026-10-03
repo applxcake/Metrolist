@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.KeepScreenOnMode
+import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -34,6 +35,20 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             SettingsChoice("AUTO", stringResource(Res.string.audio_quality_auto)),
             SettingsChoice("HIGH", stringResource(Res.string.audio_quality_high)),
         )
+    val loudnessLevelChoices =
+        LoudnessLevel.entries.map { level ->
+            SettingsChoice(
+                level.name,
+                stringResource(
+                    when (level) {
+                        LoudnessLevel.AGGRESSIVE -> Res.string.loudness_level_aggressive
+                        LoudnessLevel.LOUD -> Res.string.loudness_level_loud
+                        LoudnessLevel.BALANCED -> Res.string.loudness_level_balanced
+                        LoudnessLevel.QUIET -> Res.string.loudness_level_quiet
+                    },
+                ),
+            )
+        }
     val musicVideoQualityChoices =
         listOf(
             SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.audio_quality_auto)),
@@ -64,6 +79,17 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.audioNormalization = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            choice(
+                id = "loudnessLevel",
+                title = stringResource(Res.string.loudness_level),
+                valueLabel = loudnessLevelChoices.first { it.id == settings.loudnessLevel.name }.label,
+                choices = loudnessLevelChoices,
+                selectedChoiceId = settings.loudnessLevel.name,
+                enabled = settings.audioNormalization,
+            ) {
+                settings.loudnessLevel = LoudnessLevel.valueOf(it)
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
             switch(
                 id = "skipSilence",
                 title = stringResource(Res.string.skip_silence),
@@ -72,6 +98,18 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             ) {
                 settings.skipSilence = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "skipSilenceInstant",
+                    title = stringResource(Res.string.skip_silence_instant),
+                    description = stringResource(Res.string.skip_silence_instant_desc),
+                    checked = settings.skipSilenceInstant,
+                    enabled = settings.skipSilence,
+                ) {
+                    settings.skipSilenceInstant = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
             }
             switch(
                 id = "autoSkipOnError",

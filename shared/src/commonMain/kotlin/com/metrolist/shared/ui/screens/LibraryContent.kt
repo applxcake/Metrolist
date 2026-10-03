@@ -73,11 +73,14 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterForLibrarySearch
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.settings.orderLibraryItems
 import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.ui.components.Artwork
@@ -631,12 +634,12 @@ private fun LibraryItem(
 ) {
     val subtitle =
         when (item) {
-            is SongItem -> item.artists.joinToString { it.name }
-            is AlbumItem -> item.artists.joinToString { it.name }
+            is SongItem -> item.artists.joinToString { it.displayName }
+            is AlbumItem -> item.artists.joinToString { it.displayName }
             is ArtistItem -> text.artist
-            is PlaylistItem -> item.author.orEmpty()
-            is PodcastItem -> item.author.orEmpty()
-            is EpisodeItem -> item.author?.name.orEmpty()
+            is PlaylistItem -> item.author?.let { ArtistNameAliases.resolve(null, it) }.orEmpty()
+            is PodcastItem -> item.author?.let { ArtistNameAliases.resolve(null, it) }.orEmpty()
+            is EpisodeItem -> item.author?.displayName.orEmpty()
             else -> ""
         }
     val isArtist = item is ArtistItem
@@ -670,7 +673,7 @@ private fun LibraryItem(
         if (grid) {
             Column {
                 GridCard(
-                    title = item.title,
+                    title = item.displayTitle,
                     subtitle = subtitle,
                     thumbnail = item.thumbnail,
                     icon = null,
@@ -686,7 +689,7 @@ private fun LibraryItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     ListCard(
-                        title = item.title,
+                        title = item.displayTitle,
                         subtitle = subtitle,
                         thumbnail = item.thumbnail,
                         icon = null,

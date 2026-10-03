@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -12,8 +13,10 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationManagerCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.CommandButton
@@ -84,6 +87,7 @@ import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -95,6 +99,7 @@ import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -119,6 +124,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import android.provider.Settings as AndroidSettings
 import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
@@ -202,6 +208,7 @@ class MusicService :
     var media3Player: Player? = null
         private set
     private var mediaSession: MediaLibrarySession? = null
+    private lateinit var playbackRestoreJob: Job
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
@@ -392,10 +399,11 @@ class MusicService :
         observeCastState()
         listeningHistory.start()
 
-        serviceScope.launch {
-            restorePersistedPlayback()
-            AndroidDeviceConnect.manager.playbackSync.attach(syncPlayback.port)
-        }
+        playbackRestoreJob =
+            serviceScope.launch {
+                restorePersistedPlayback()
+                AndroidDeviceConnect.manager.playbackSync.attach(syncPlayback.port)
+            }
         startPlaybackPersistence()
         startWidgetUpdates()
         observeSettingsChanges()
@@ -1271,7 +1279,15 @@ class MusicService :
 
     private fun startWidgetUpdates() {
         serviceScope.launch {
-            combine(player.currentSong, player.isPlaying, player.duration, SongMetadataState.revision) { _, _, _, _ -> }
+            combine(
+                player.currentSong,
+                player.isPlaying,
+                player.duration,
+                SongMetadataState.revision,
+                snapshotFlow {
+                    Settings.shared.artistNameAliasesJson
+                },
+            ) { _, _, _, _, _ -> }
                 .collectLatest { updateWidgetsSnapshot() }
         }
     }
@@ -1284,7 +1300,7 @@ class MusicService :
         val song = player.currentSong.value?.let(SongMetadataState::apply) ?: return
         widgetManager.updateWidgets(
             title = song.title,
-            artist = song.artists.joinToString { it.name },
+            artist = song.artists.joinToString { it.displayName },
             artworkUri = song.thumbnail,
             isPlaying = player.isPlaying.value,
             isLiked = SongLikeState.isLiked(song.id),
@@ -1515,6 +1531,81 @@ class MusicService :
             }
         }
 
+    internal fun playFromSearch(request: VoiceSearchRequest) {
+        serviceScope.launch {
+            val generation = automotivePlaybackRequestGate.start(AndroidListenTogetherManager.isGuestPlaybackLocked)
+            val result =
+                try {
+                    resolveVoicePlayback(request, generation)
+                } catch (error: IllegalArgumentException) {
+                    return@launch
+                }
+            media3Player?.apply {
+                setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
+                prepare()
+                play()
+            }
+        }
+    }
+
+    private suspend fun resolveVoicePlayback(
+        request: VoiceSearchRequest,
+        generation: Long,
+    ): MediaSession.MediaItemsWithStartPosition {
+        playbackRestoreJob.join()
+        if (request.matchQuery.isBlank()) {
+            val state = player.queueState.value
+            val current = state.entries.getOrNull(state.currentIndex)
+            if (current != null && !BlockedContent.isBlocked(current.song)) {
+                Settings.shared.pendingContinuePlayback = false
+                val item =
+                    automotiveLibrary
+                        .playableItem(current.song)
+                        .buildUpon()
+                        .setMediaId(AutomotiveMediaIds.queueSong(current.key, current.song.id))
+                        .build()
+                return automotivePlaybackRequestGate.resolve(
+                    generation,
+                    listOf(item),
+                    0,
+                    player.currentPosition.value,
+                    replacesQueue = false,
+                    canApply = !AndroidListenTogetherManager.isGuestPlaybackLocked,
+                )
+            }
+        }
+        val songs = resolveVoiceSongs(request)
+        return automotivePlaybackRequestGate
+            .resolve(
+                generation,
+                songs.map(automotiveLibrary::playableItem),
+                0,
+                C.TIME_UNSET,
+                queueTitle = request.matchQuery.takeIf(String::isNotBlank),
+                shuffleModeEnabled = false,
+                canApply = !AndroidListenTogetherManager.isGuestPlaybackLocked,
+            ).also { Settings.shared.pendingContinuePlayback = false }
+    }
+
+    private suspend fun resolveVoiceSongs(request: VoiceSearchRequest): List<SongItem> {
+        val songs =
+            try {
+                withContext(Dispatchers.IO) { automotiveLibrary.resolveVoiceSearch(request) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "Voice search failed")
+                emptyList()
+            }
+        if (songs.isEmpty()) {
+            val message = getString(R.string.search_no_results)
+            showPlaybackErrorToast(message)
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            throw IllegalArgumentException(message)
+        }
+        return songs
+    }
+
     private fun showPlaybackErrorToast(reason: String) {
         PlaybackSnackbarEvents.emit(getString(R.string.playback_error_message, reason))
     }
@@ -1579,6 +1670,18 @@ class MusicService :
         )
     }
 
+    private fun isAssistantController(controller: MediaSession.ControllerInfo): Boolean {
+        val packages =
+            listOf("assistant", "voice_interaction_service")
+                .mapNotNull { key ->
+                    AndroidSettings.Secure
+                        .getString(contentResolver, key)
+                        ?.let(ComponentName::unflattenFromString)
+                        ?.packageName
+                }.toSet()
+        return isVoiceSearchController(controller.packageName, controller.isPackageNameVerified, packages)
+    }
+
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
@@ -1592,7 +1695,9 @@ class MusicService :
             if (!controller.isTrusted) {
                 return MediaSession.ConnectionResult.accept(
                     MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS,
-                    if (isAuthorizedExternalMediaController(controller)) {
+                    if (isAssistantController(controller)) {
+                        automotivePlayerCommands()
+                    } else if (isAuthorizedExternalMediaController(controller)) {
                         externalTransportPlayerCommands()
                     } else {
                         MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_PLAYER_COMMANDS
@@ -1775,6 +1880,44 @@ class MusicService :
                 }
             }
 
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> =
+            serviceScope.future {
+                if (AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
+                val resolved =
+                    mediaItems.flatMap { item ->
+                        val query = item.requestMetadata.searchQuery
+                        if (query != null) {
+                            resolveVoiceSongs(voiceSearchRequest(query, item.requestMetadata.extras))
+                        } else {
+                            listOfNotNull(automotiveLibrary.resolveSong(item))
+                        }
+                    }
+                if (resolved.isEmpty() || AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
+                resolved.map(automotiveLibrary::playableItem)
+            }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            serviceScope.future {
+                if (!isForPlayback) {
+                    playbackRestoreJob.join()
+                    return@future MediaSession.MediaItemsWithStartPosition(
+                        player.songQueue.value.map(automotiveLibrary::playableItem),
+                        player.currentMediaItemIndex.value.coerceAtLeast(0),
+                        player.currentPosition.value,
+                    )
+                }
+                val generation = automotivePlaybackRequestGate.start(AndroidListenTogetherManager.isGuestPlaybackLocked)
+                resolveVoicePlayback(VoiceSearchRequest(""), generation)
+            }
+
         override fun onSetMediaItems(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -1786,6 +1929,13 @@ class MusicService :
                 val requestGeneration =
                     automotivePlaybackRequestGate.start(AndroidListenTogetherManager.isGuestPlaybackLocked)
                 val requestedItem = mediaItems.singleOrNull()
+                val searchQuery = requestedItem?.requestMetadata?.searchQuery
+                if (searchQuery != null) {
+                    return@future resolveVoicePlayback(
+                        voiceSearchRequest(searchQuery, requestedItem.requestMetadata.extras),
+                        requestGeneration,
+                    )
+                }
                 val selectedIndex = startIndex.takeIf(mediaItems.indices::contains) ?: 0
                 val selectedItem = mediaItems.getOrNull(selectedIndex)
                 val queueSelection = selectedItem?.mediaId?.let(AutomotiveMediaIds::queueSong)
@@ -1852,7 +2002,7 @@ class MusicService :
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { getString(R.string.unknown_artist) }
+        val artistName = song.artists.joinToString { it.displayName }.ifEmpty { getString(R.string.unknown_artist) }
         val songTitle = song.title
 
         val settings = Settings.shared

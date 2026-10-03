@@ -168,6 +168,7 @@ import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -369,6 +370,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     var isBusy by remember { mutableStateOf(false) }
     var liveProgressState by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
 
+    var pendingImportFile by remember { mutableStateOf<File?>(null) }
     var pendingImportData by remember { mutableStateOf<ImportedPlaylistData?>(null) }
     var showDestinationPicker by remember { mutableStateOf(false) }
     var destinationType by remember { mutableStateOf(DesktopDestinationType.LOCAL) }
@@ -674,7 +676,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                 scope.launch {
                                     runCatching {
                                         FileKit.openFilePicker(
-                                            type = FileKitType.File(listOf("csv", "m3u", "m3u8", "json", "txt")),
+                                            type = FileKitType.File(listOf("csv", "tsv", "m3u", "m3u8", "json", "txt")),
                                             dialogSettings = FileKitDialogSettings(title = getString(Res.string.import_action_choose_file)),
                                         )
                                     }.onSuccess { selected ->
@@ -682,20 +684,21 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                         scope.launch(Dispatchers.Default) {
                                             runCatching {
                                                 val content = withContext(Dispatchers.IO) { file.inputStream().use(::readPlaylistText) }
-                                                UniversalPlaylistParser.parse(content) { reference ->
+                                                UniversalPlaylistParser.prepareFile(
+                                                    content,
+                                                    file.name,
+                                                    file.nameWithoutExtension,
+                                                    getString(Res.string.import_provider_file),
+                                                ) { reference ->
                                                     validatedLocalMediaUrl(reference, file.parentFile?.toPath())
                                                 }
-                                            }.onSuccess { tracks ->
-                                                if (tracks.isEmpty()) {
+                                            }.onSuccess { data ->
+                                                if (data.csv == null && data.tracks.isEmpty()) {
                                                     errorDetails = getString(Res.string.import_error_empty_playlist) to emptyList()
                                                 } else {
                                                     customPlaylistTitle = file.nameWithoutExtension
-                                                    pendingImportData =
-                                                        ImportedPlaylistData(
-                                                            title = file.nameWithoutExtension,
-                                                            tracks = tracks,
-                                                            source = getString(Res.string.import_provider_file),
-                                                        )
+                                                    pendingImportFile = file
+                                                    pendingImportData = data
                                                     showDestinationPicker = true
                                                 }
                                             }.onFailure {
@@ -997,7 +1000,42 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showDestinationPicker && pendingImportData != null) {
+    pendingImportData?.let { data ->
+        data.csv?.let { csv ->
+            CsvColumnMappingDialog(
+                csv = csv,
+                onDismiss = {
+                    pendingImportData = null
+                    pendingImportFile = null
+                    showDestinationPicker = false
+                },
+                onConfirm = { mapping ->
+                    val file = pendingImportFile
+                    scope.launch {
+                        val result =
+                            withContext(Dispatchers.Default) {
+                                runCatching {
+                                    val tracks =
+                                        csv.tracks(mapping) { reference ->
+                                            validatedLocalMediaUrl(reference, file?.parentFile?.toPath())
+                                        }
+                                    if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                                    data.copy(tracks = tracks, csv = null)
+                                }
+                            }
+                        pendingImportFile = null
+                        result.onSuccess { pendingImportData = it }.onFailure { error ->
+                            pendingImportData = null
+                            showDestinationPicker = false
+                            errorDetails = resolveImportError(error) to emptyList()
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    if (showDestinationPicker && pendingImportData != null && pendingImportData?.csv == null) {
         val data = pendingImportData!!
         AlertDialog(
             onDismissRequest = {

@@ -39,6 +39,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlaylistInfo
@@ -102,7 +103,7 @@ internal fun DesktopQueueContent(
     ) = QueueTrack(
         id = id,
         title = title,
-        artist = artists.joinToString(", ") { it.name },
+        artist = artists.joinToString(", ") { it.displayName },
         thumbnailUrl = thumbnail,
         duration = formatQueueDuration(duration?.times(1000L)),
         isExplicit = isExplicit,

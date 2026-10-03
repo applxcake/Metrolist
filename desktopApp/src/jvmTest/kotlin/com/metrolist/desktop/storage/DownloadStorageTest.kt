@@ -3,6 +3,7 @@ package com.metrolist.desktop.storage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Job
+import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -11,6 +12,39 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun savedAudioMetadataRetainsLoudnessAndReadsOlderIndexes() {
+        val cached =
+            CachedSongEntry(
+                "song",
+                "Title",
+                "Artist",
+                "/audio",
+                fileSize = 1000,
+                cachedAt = 0,
+                loudnessDb = 2.0,
+                perceptualLoudnessDb = -17.0,
+            )
+        val download =
+            DownloadedFile("song", "Title", "Artist", null, "/audio", null, null, 0, loudnessDb = 2.0, perceptualLoudnessDb = -17.0)
+        val resources =
+            listOf(
+                Json.decodeFromString<CachedSongEntry>(Json.encodeToString(cached)).toPlaybackResource(),
+                Json.decodeFromString<DownloadedFile>(Json.encodeToString(download)).toPlaybackResource(),
+            )
+        resources.forEach {
+            assertEquals(2.0, it.loudnessDb)
+            assertEquals(-17.0, it.perceptualLoudnessDb)
+            assertEquals("/audio", it.url)
+        }
+        val oldCacheJson = Json.encodeToString(cached.copy(loudnessDb = null, perceptualLoudnessDb = null))
+        val oldDownloadJson = Json.encodeToString(download.copy(loudnessDb = null, perceptualLoudnessDb = null))
+        assertFalse(oldCacheJson.contains("loudnessDb"))
+        assertFalse(oldDownloadJson.contains("loudnessDb"))
+        assertEquals(null, Json.decodeFromString<CachedSongEntry>(oldCacheJson).toPlaybackResource().perceptualLoudnessDb)
+        assertEquals(null, Json.decodeFromString<DownloadedFile>(oldDownloadJson).toPlaybackResource().perceptualLoudnessDb)
+    }
+
     @Test
     fun audioFileNamesAreHumanReadableAndCrossPlatformSafe() {
         assertEquals(

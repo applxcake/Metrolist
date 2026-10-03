@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -57,6 +56,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.android.ui.component.DensityAwareDialog as Dialog
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 

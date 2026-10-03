@@ -20,6 +20,8 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +34,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -43,6 +47,16 @@ import java.lang.reflect.Proxy
 
 @UnstableApi
 class MediaSessionPlayerTest {
+    @Before
+    fun isolateSettings() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @After
+    fun restoreSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun `media session keeps tempo and pitch independent`() {
         val backend = RecordingPlaybackPlayer(listOf(song("track")))
@@ -838,6 +852,46 @@ class MediaSessionPlayerTest {
         assertEquals(500L, interceptedCommand?.positionMs)
         assertEquals(0, backend.currentMediaItemIndex.value)
         assertEquals(0, backend.setQueueCalls)
+        scope.cancel()
+    }
+
+    @Test
+    fun `voice resumption keeps duplicate occurrence queue and position`() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, song("other"), duplicate.copy()))
+        backend.skipTo(2, 1234L)
+        val before = backend.queueState.value
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val requestGate = AutomotivePlaybackRequestGate()
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { false },
+                scope = scope,
+            )
+        val generation = requestGate.start(isGuestPlaybackLocked = false)
+        val result =
+            requestGate.resolve(
+                requestGeneration = generation,
+                mediaItems = listOf(adapter.getMediaItemAt(2)),
+                startIndex = 0,
+                startPositionMs = 1234L,
+                replacesQueue = false,
+            )
+        adapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+        assertEquals(before, backend.queueState.value)
+        assertEquals(1234L, backend.currentPosition.value)
+        assertEquals(0, backend.setQueueCalls)
+
+        val emptyGeneration = requestGate.start(isGuestPlaybackLocked = false)
+        assertThrows(CancellationException::class.java) {
+            requestGate.resolve(emptyGeneration, emptyList(), 0, 0L)
+        }
+        assertEquals(before, backend.queueState.value)
         scope.cancel()
     }
 

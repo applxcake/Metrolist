@@ -56,7 +56,21 @@ data class CachedSongEntry(
     val fileSize: Long,
     val cachedAt: Long,
     val explicitness: Boolean? = null,
+    val loudnessDb: Double? = null,
+    val perceptualLoudnessDb: Double? = null,
 ) {
+    fun toPlaybackResource(): PlaybackResource =
+        PlaybackResource(
+            videoId = songId,
+            url = filePath,
+            headers = emptyMap(),
+            loudnessDb = loudnessDb,
+            perceptualLoudnessDb = perceptualLoudnessDb,
+            expiresAt = null,
+            clientName = "local",
+            profileId = "cached-audio",
+        )
+
     fun toSongItem(): SongItem =
         SongItem(
             id = songId,
@@ -205,6 +219,12 @@ object SongCacheManager {
             .find { it.songId == songId }
             ?.takeIf { isSongCached(songId) }
             ?.filePath
+
+    fun getCachedPlaybackResource(songId: String): PlaybackResource? =
+        _cachedSongs.value
+            .find { it.songId == songId }
+            ?.takeIf { isSongCached(songId) }
+            ?.toPlaybackResource()
 
     fun getCacheSizeBytes(): Long = _cacheSizeBytes.value
 
@@ -360,6 +380,8 @@ object SongCacheManager {
                                         audio.length(),
                                         System.currentTimeMillis(),
                                         targetSong.artworkExplicitness,
+                                        loudnessDb = cacheResource.loudnessDb,
+                                        perceptualLoudnessDb = cacheResource.perceptualLoudnessDb,
                                     ),
                                 )
                             }

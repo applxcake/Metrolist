@@ -660,6 +660,7 @@ class DefaultStreamResolver(
             url = audioUrl,
             headers = headers,
             loudnessDb = loudnessDb,
+            perceptualLoudnessDb = perceptualLoudnessDb,
             expiresAt = expiresAt,
             contentLengthBytes = contentLengthBytes,
             itag = itag,

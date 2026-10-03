@@ -56,6 +56,7 @@ import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.utils.formatDuration
@@ -124,7 +125,7 @@ fun SongDetailsSheet(
                 ?.orderedArtists
                 ?.joinToString(", ") { it.name }
                 ?.takeIf { it.isNotBlank() }
-                ?: song.artists.joinToString(", ") { it.name }.ifBlank { stringResource(R.string.unknown) }
+                ?: song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(R.string.unknown) }
         val albumText = storedSong?.albumName ?: localSong?.album?.title ?: song.album?.name
         val duration = storedSong?.duration?.takeIf { it >= 0 }?.toLong() ?: song.duration
         val durationText = duration?.takeIf { it > 0 }?.let { formatDuration(it * 1000) }

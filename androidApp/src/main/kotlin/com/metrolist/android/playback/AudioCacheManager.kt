@@ -24,12 +24,15 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.toCachedFormatEntity
+import com.metrolist.shared.youtube.playback.withCachedFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -140,7 +143,7 @@ class AudioCacheManager(
                 profileId = "cached-audio",
                 requireBoundedRange = false,
                 allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
-            )
+            ).withCachedFormat(database.dao().format(songId).first())
         }
 
     suspend fun cacheSong(
@@ -466,6 +469,7 @@ class AudioCacheManager(
                     kind = kind,
                 ),
             )
+            resource.toCachedFormatEntity(song.id, storedMimeType, audioSize(storedPath))?.let { database.dao().upsert(it) }
             if (kind == KIND_DOWNLOAD) {
                 database.dao().updateDownloadedInfo(song.id, true, Clock.System.now().toLocalDateTime(TimeZone.UTC))
                 database.dao().updateCachedInfo(song.id, false)

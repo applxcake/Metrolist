@@ -10,9 +10,12 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import com.metrolist.android.models.MediaMetadata
+import com.metrolist.android.models.displayName
 import com.metrolist.android.models.toMediaMetadata
 import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import androidx.media3.common.MediaMetadata as Media3Metadata
 
 val MediaItem.metadata: MediaMetadata?
     get() = localConfiguration?.tag as? MediaMetadata
@@ -25,14 +28,14 @@ fun Song.toMediaItem() =
         .setCustomCacheKey(song.id)
         .setTag(toMediaMetadata())
         .setMediaMetadata(
-            androidx.media3.common.MediaMetadata
+            Media3Metadata
                 .Builder()
                 .setTitle(song.title)
-                .setSubtitle(artists.joinToString { it.name })
-                .setArtist(artists.joinToString { it.name })
+                .setSubtitle(artists.joinToString { it.displayName })
+                .setArtist(artists.joinToString { it.displayName })
                 .setArtworkUri(song.thumbnailUrl?.let(::canonicalArtworkUrl)?.toUri())
                 .setAlbumTitle(song.albumName)
-                .setAlbumArtist(artists.firstOrNull()?.name)
+                .setAlbumArtist(artists.firstOrNull()?.displayName)
                 .setDisplayTitle(song.title)
                 .setMediaType(MEDIA_TYPE_MUSIC)
                 .setIsBrowsable(false)
@@ -52,14 +55,14 @@ fun MediaMetadata.toMediaItem() =
         .setCustomCacheKey(id)
         .setTag(this)
         .setMediaMetadata(
-            androidx.media3.common.MediaMetadata
+            Media3Metadata
                 .Builder()
                 .setTitle(title)
-                .setSubtitle(artists.joinToString { it.name })
-                .setArtist(artists.joinToString { it.name })
+                .setSubtitle(artists.joinToString { it.displayName })
+                .setArtist(artists.joinToString { it.displayName })
                 .setArtworkUri(thumbnailUrl?.let(::canonicalArtworkUrl)?.toUri())
                 .setAlbumTitle(album?.title)
-                .setAlbumArtist(artists.firstOrNull()?.name)
+                .setAlbumArtist(artists.firstOrNull()?.displayName)
                 .setDisplayTitle(title)
                 .setMediaType(MEDIA_TYPE_MUSIC)
                 .setIsBrowsable(false)

@@ -28,6 +28,7 @@ import com.metrolist.shared.generated.resources.tray_tooltip_paused
 import com.metrolist.shared.generated.resources.tray_tooltip_playing
 import com.metrolist.shared.generated.resources.tray_unknown
 import com.metrolist.shared.generated.resources.tray_unknown_title
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.OsUtil
 import dev.nucleusframework.composenativetray.lib.mac.MacOSMenuBarThemeDetector
 import dev.nucleusframework.composenativetray.tray.api.Tray
@@ -168,7 +169,7 @@ object ComposeTrayManager {
         // Build tooltip based on current track
         val tooltip =
             currentTrack?.let { track ->
-                val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: strUnknown
+                val artistStr = track.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: strUnknown
                 val title = track.title.takeIf { it.isNotBlank() } ?: strUnknownTitle
                 if (isPlaying) {
                     stringResource(Res.string.tray_tooltip_playing, title, artistStr)
@@ -184,7 +185,7 @@ object ComposeTrayManager {
                 // Current track info (if playing)
                 currentTrack?.let { track ->
                     val titleLabel = track.title.takeIf { it.isNotBlank() } ?: strUnknownTitle
-                    val artistStr = track.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: strUnknown
+                    val artistStr = track.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: strUnknown
                     val artistLabel = String.format(strTrayByTemplate, artistStr)
                     Item(label = titleLabel, isEnabled = false)
                     Item(label = artistLabel, isEnabled = false)

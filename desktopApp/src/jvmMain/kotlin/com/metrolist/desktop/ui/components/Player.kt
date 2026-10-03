@@ -160,6 +160,7 @@ import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -753,7 +754,7 @@ fun StandardBottomPlayer(
                                 }
                                 artists.forEachIndexed { idx, artist ->
                                     Text(
-                                        text = artist.name,
+                                        text = artist.displayName,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -988,7 +989,7 @@ fun StandardBottomPlayer(
                                     }
                                     artists.forEachIndexed { idx, artist ->
                                         Text(
-                                            text = artist.name,
+                                            text = artist.displayName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -1277,7 +1278,7 @@ internal fun MediaDetailsDialog(
                     // Basic Information
                     DetailSection(stringResource(Res.string.basic_information)) {
                         DetailRow(stringResource(Res.string.detail_title), song.title)
-                        DetailRow(stringResource(Res.string.detail_artist), song.artists.joinToString(", ") { it.name })
+                        DetailRow(stringResource(Res.string.detail_artist), song.artists.joinToString(", ") { it.displayName })
                         song.album?.let { album ->
                             DetailRow(stringResource(Res.string.detail_album), album.name)
                         }

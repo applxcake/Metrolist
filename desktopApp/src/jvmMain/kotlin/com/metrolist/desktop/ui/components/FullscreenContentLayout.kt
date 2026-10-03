@@ -10,7 +10,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,18 +24,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,20 +48,25 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.desktop.utils.saveLyricsImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.lyrics_share_filename
+import com.metrolist.shared.generated.resources.lyrics_share_replace
+import com.metrolist.shared.generated.resources.lyrics_share_save_image
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
+import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -228,7 +228,7 @@ private fun LyricsSection() {
         targetValue = if (isSolid) colorScheme.onSurface else Color.White,
         label = "LyricsSectionTextColor",
     )
-    DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f, showSelectionActions = true)
+    DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f)
 }
 
 @Suppress("ktlint:standard:function-naming")
@@ -236,7 +236,6 @@ private fun LyricsSection() {
 internal fun DesktopLyricsContent(
     textColor: Color,
     textSizeMultiplier: Float = 1.0f,
-    showSelectionActions: Boolean = false,
 ) {
     val currentSongId = PlayerState.currentTrack?.id
     val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
@@ -255,8 +254,35 @@ internal fun DesktopLyricsContent(
                 }
             }
         }
-    var isSelectionMode by remember { mutableStateOf(false) }
-    val selectedIndices = remember { mutableStateListOf<Int>() }
+    val selection = remember(currentSongId, lyrics) { LyricsSelectionState() }
+    var selectedText by remember(currentSongId) { mutableStateOf<String?>(null) }
+    val cancelSelection = remember(selection) { { selection.clear() } }
+    DisposableEffect(selection.isActive) {
+        if (selection.isActive) {
+            LyricsState.cancelSelection?.takeIf { it !== cancelSelection }?.invoke()
+            LyricsState.cancelSelection = cancelSelection
+        }
+        onDispose { if (LyricsState.cancelSelection === cancelSelection) LyricsState.cancelSelection = null }
+    }
+    val saveTitle = stringResource(Res.string.lyrics_share_save_image)
+    val replaceMessage = stringResource(Res.string.lyrics_share_replace)
+    val filename = stringResource(Res.string.lyrics_share_filename)
+    val track = PlayerState.currentTrack
+    selectedText?.let { text ->
+        if (track != null) {
+            LyricsShareDialog(
+                text = text,
+                songId = track.id,
+                title = track.title,
+                artist = track.artists.joinToString { it.name },
+                artworkUrl = PlayerState.currentArtworkUrl,
+                exportLabel = saveTitle,
+                onExport = { saveLyricsImage(it, saveTitle, replaceMessage, filename) },
+                onShareText = AppState::copyToClipboard,
+                onDismiss = { selectedText = null },
+            )
+        }
+    }
     val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -297,56 +323,9 @@ internal fun DesktopLyricsContent(
             textSizeMultiplier = textSizeMultiplier,
             songId = PlayerState.currentTrack?.id,
             isCasting = castState.isConnected,
-            isSelectionMode = isSelectionMode,
-            selectedIndices = selectedIndices.toSet(),
-            onToggleSelection = { index ->
-                if (selectedIndices.remove(index)) {
-                    if (selectedIndices.isEmpty()) isSelectionMode = false
-                } else {
-                    selectedIndices.add(index)
-                }
-            },
+            selectionState = selection,
+            onShareSelection = { selectedText = it },
             textColor = textColor,
         )
-
-        if (showSelectionActions && isSelectionMode) {
-            val colorScheme = MaterialTheme.colorScheme
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = {
-                        isSelectionMode = false
-                        selectedIndices.clear()
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.surfaceVariant,
-                            contentColor = colorScheme.onSurfaceVariant,
-                        ),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.Close, null, Modifier.padding(end = 8.dp))
-                    Text(stringResource(Res.string.cancel))
-                }
-                Button(
-                    onClick = {
-                        AppState.copyToClipboard(selectedIndices.sorted().mapNotNull { lyrics.getOrNull(it)?.text }.joinToString("\n"))
-                        isSelectionMode = false
-                        selectedIndices.clear()
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.primaryContainer,
-                            contentColor = colorScheme.onPrimaryContainer,
-                        ),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
-                    Text(stringResource(Res.string.copy))
-                }
-            }
-        }
     }
 }
