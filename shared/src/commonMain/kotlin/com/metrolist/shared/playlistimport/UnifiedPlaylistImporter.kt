@@ -34,6 +34,7 @@ data class ImportedPlaylistData(
     val description: String? = null,
     val source: String,
     val provider: ImportSourceType? = null,
+    val csv: CsvPlaylist? = null,
 )
 
 sealed interface ImportProgressState {

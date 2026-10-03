@@ -60,7 +60,8 @@ import com.metrolist.android.playlistimport.AppleMusicLoginScreen
 import com.metrolist.android.playlistimport.DeezerLoginScreen
 import com.metrolist.android.playlistimport.PlaylistImportPreparationType
 import com.metrolist.android.playlistimport.TidalLoginScreen
-import com.metrolist.android.playlistimport.readCsv
+import com.metrolist.android.playlistimport.containsAndroidInaccessibleReference
+import com.metrolist.android.playlistimport.readPlaylistFile
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPickerSheet
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPreviewSheet
@@ -83,6 +84,7 @@ import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,6 +94,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
 import timber.log.Timber
@@ -302,11 +305,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         source = fileSource,
                         type = PlaylistImportPreparationType.IMPORT_DATA,
                     ) {
-                        ImportedPlaylistData(
-                            title = baseName,
-                            tracks = readCsv(context, uri).getOrThrow(),
-                            source = fileSource,
-                        )
+                        readPlaylistFile(context, uri, fullFileName.orEmpty(), baseName, fileSource).getOrThrow()
                     },
                 )
             }
@@ -476,7 +475,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             when (outcome.type) {
                 PlaylistImportPreparationType.IMPORT_DATA -> {
                     val data = outcome.result.getOrThrow() as ImportedPlaylistData
-                    if (data.tracks.isEmpty()) {
+                    if (data.csv == null && data.tracks.isEmpty()) {
                         errorDetails = resources.getString(R.string.import_error_empty_playlist) to emptyList()
                     } else {
                         customPlaylistTitle = data.title
@@ -817,7 +816,45 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     pendingImportData?.let { data ->
-        if (showDestinationPicker) {
+        val csv = data.csv
+        if (csv != null) {
+            CsvColumnMappingDialog(
+                csv = csv,
+                onDismiss = {
+                    pendingImportData = null
+                    showDestinationPicker = false
+                    clearRetainedPreparationResult()
+                },
+                onConfirm = { mapping ->
+                    scope.launch {
+                        val result =
+                            withContext(Dispatchers.Default) {
+                                runCatching {
+                                    val tracks = csv.tracks(mapping)
+                                    if (containsAndroidInaccessibleReference(tracks)) {
+                                        throw ImportException(ImportErrorKey.UnsupportedPlaylistEntries)
+                                    }
+                                    if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                                    data.copy(tracks = tracks, csv = null)
+                                }
+                            }
+                        result
+                            .onSuccess { mapped ->
+                                pendingImportData = mapped
+                                AndroidPlaylistImportTransfer.replacePreparationResult(
+                                    PlaylistImportPreparationType.IMPORT_DATA,
+                                    Result.success(mapped),
+                                )
+                            }.onFailure { error ->
+                                pendingImportData = null
+                                showDestinationPicker = false
+                                clearRetainedPreparationResult()
+                                errorDetails = resolveImportError(error, resources) to emptyList()
+                            }
+                    }
+                },
+            )
+        } else if (showDestinationPicker) {
             val canManagePlaylists = GlobalYouTubeRepository.instance.canManagePlaylists()
             AlertDialog(
                 onDismissRequest = {

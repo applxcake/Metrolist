@@ -4881,4 +4881,10 @@
     <string name="edit_artist">Edit artist</string>
     <string name="artist_name">Artist name</string>
     <string name="clear_artist_alias">Clear artist alias</string>
+    <string name="csv_mapping_title">Map CSV columns</string>
+    <string name="csv_first_row_header">First row is a header</string>
+    <string name="csv_column_label">Column %1$d</string>
+    <string name="csv_named_column">Column %1$d: %2$s</string>
+    <string name="csv_url_column">YouTube URL or ID</string>
+    <string name="csv_mapping_hint">Choose a title or YouTube URL column. Artist and album are optional. Use a different column for each field.</string>
 </resources>
