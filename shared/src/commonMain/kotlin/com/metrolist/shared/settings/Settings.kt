@@ -30,13 +30,16 @@ import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
+import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
+import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.HasNewUploadsKey
@@ -209,6 +212,9 @@ class Settings(
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
+    var densityScaleFactor by preference(DensityScaleKey, 1f)
+    var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
+    var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
     var slimNavBar by preference(SlimNavBarKey, false)
     var floatingSearch by preference(false)
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)

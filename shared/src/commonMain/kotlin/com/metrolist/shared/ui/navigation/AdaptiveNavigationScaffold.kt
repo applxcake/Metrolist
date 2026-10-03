@@ -128,12 +128,16 @@ val NavigationSuiteType.isShortNavigationBar: Boolean
             (this == NavigationSuiteType.ShortNavigationBarMedium)
 
 @Composable
-fun currentAdaptiveLayout(formFactor: AdaptiveFormFactor): AdaptiveLayout {
+fun currentAdaptiveLayout(
+    formFactor: AdaptiveFormFactor,
+    forceBottomNavBar: Boolean = false,
+): AdaptiveLayout {
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     return calculateAdaptiveLayout(
         formFactor = formFactor,
         windowSizeClass = adaptiveInfo.windowSizeClass,
         isTabletop = adaptiveInfo.windowPosture.isTabletop,
+        forceBottomNavBar = forceBottomNavBar,
     )
 }
 
@@ -142,17 +146,20 @@ internal fun calculateAdaptiveLayout(
     minWidthDp: Int,
     minHeightDp: Int,
     isTabletop: Boolean = false,
+    forceBottomNavBar: Boolean = false,
 ): AdaptiveLayout =
     calculateAdaptiveLayout(
         formFactor = formFactor,
         windowSizeClass = WindowSizeClass(minWidthDp, minHeightDp),
         isTabletop = isTabletop,
+        forceBottomNavBar = forceBottomNavBar,
     )
 
 internal fun calculateAdaptiveLayout(
     formFactor: AdaptiveFormFactor,
     windowSizeClass: WindowSizeClass,
     isTabletop: Boolean = false,
+    forceBottomNavBar: Boolean = false,
 ): AdaptiveLayout {
     val widthBreakpoint =
         when {
@@ -232,7 +239,16 @@ internal fun calculateAdaptiveLayout(
         heightBreakpoint = heightBreakpoint,
         recommendedPaneCount = recommendedPaneCount,
         maximumPaneCount = maximumPaneCount,
-        navigationSuiteType = navigationSuiteType,
+        navigationSuiteType =
+            if (forceBottomNavBar) {
+                if (widthBreakpoint == AdaptiveWidthBreakpoint.COMPACT) {
+                    NavigationSuiteType.ShortNavigationBarCompact
+                } else {
+                    NavigationSuiteType.ShortNavigationBarMedium
+                }
+            } else {
+                navigationSuiteType
+            },
     )
 }
 

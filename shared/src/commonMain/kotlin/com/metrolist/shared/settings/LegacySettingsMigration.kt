@@ -3,6 +3,9 @@ package com.metrolist.shared.settings
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.EnableLandscapeScalingKey
+import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.PlaylistSongSort
@@ -11,7 +14,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 8
+private const val LEGACY_MIGRATION_VERSION = 9
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -143,6 +146,8 @@ private val enumTypes =
 
 private val booleanKeys =
     setOf(
+        EnableLandscapeScalingKey,
+        ForceBottomNavBarKey,
         "hideExplicit",
         "explicitOnly",
         "hideVideoSongs",
@@ -271,6 +276,7 @@ private val longKeys =
 
 private val floatKeys =
     setOf(
+        DensityScaleKey,
         "sliderTrackThicknessDp",
         "playbackSpeed",
         "volume",
@@ -286,6 +292,15 @@ private val floatKeys =
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion >= LEGACY_MIGRATION_VERSION) return
+    listOf(DensityScaleKey, EnableLandscapeScalingKey, ForceBottomNavBarKey).forEach { key ->
+        val raw = rawLegacyValue(settings, key) ?: return@forEach
+        val converted = convertLegacyValue(key, raw)
+        if (converted != null) {
+            writeValue(settings, key, converted)
+        } else {
+            settings.remove(key)
+        }
+    }
     migrateCanvasThumbnailStyle(settings)
     if (settings.readBooleanOrNull("pureBlack") == true) {
         settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
@@ -464,6 +479,10 @@ internal fun convertLegacyValue(
 
         key in longKeys -> {
             value.toString().toLongOrNull()
+        }
+
+        key == DensityScaleKey -> {
+            value.toString().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
         }
 
         key in floatKeys -> {

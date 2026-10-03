@@ -534,11 +534,11 @@ fun MetrolistApp(
                 isAndroidTv -> AdaptiveFormFactor.TELEVISION
                 else -> AdaptiveFormFactor.TOUCH
             }
-        val adaptiveLayout = currentAdaptiveLayout(adaptiveFormFactor)
+        val adaptiveLayout = currentAdaptiveLayout(adaptiveFormFactor, Settings.shared.forceBottomNavBar)
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
             when {
-                adaptiveFormFactor == AdaptiveFormFactor.TOUCH && isLandscape -> {
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH && isLandscape && !Settings.shared.forceBottomNavBar -> {
                     NavigationSuiteType.WideNavigationRailCollapsed
                 }
 

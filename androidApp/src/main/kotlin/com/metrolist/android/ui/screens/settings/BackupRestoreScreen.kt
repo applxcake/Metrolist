@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.android.R
 import com.metrolist.android.backup.BackupRestoreManager
@@ -99,6 +98,7 @@ import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.android.ui.component.DensityAwareDialog as Dialog
 
 enum class DestinationType {
     LOCAL,

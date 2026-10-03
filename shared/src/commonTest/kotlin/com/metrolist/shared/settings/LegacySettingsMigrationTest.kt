@@ -9,6 +9,52 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class LegacySettingsMigrationTest {
     @Test
+    fun migratesAppearanceKnobsFromLegacyAndPreviouslyMigratedStores() {
+        for (version in listOf(0, 8)) {
+            val backing =
+                MapSettings(
+                    "settingsMigrationVersion" to version,
+                    "density_scale_factor" to 0.85f,
+                    "enableLandscapeScaling" to true,
+                    "forceBottomNavBar" to true,
+                )
+            val settings = Settings(StrictTypedSettings(backing))
+            assertEquals(0.85f, settings.densityScaleFactor)
+            assertTrue(settings.enableLandscapeScaling)
+            assertTrue(settings.forceBottomNavBar)
+            migrateLegacySettings(backing)
+            assertEquals(0.85f, backing.getFloat("density_scale_factor", 1f))
+            assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        }
+    }
+
+    @Test
+    fun importsAppearanceKnobsFromLegacyBackup() {
+        val settings = Settings(MapSettings())
+        settings.importPortableSettings(
+            settings.portableSettingsFromLegacy(
+                mapOf(
+                    "density_scale_factor" to 1.25f,
+                    "enableLandscapeScaling" to true,
+                    "forceBottomNavBar" to true,
+                ),
+            ),
+        )
+        assertEquals(1.25f, settings.densityScaleFactor)
+        assertTrue(settings.enableLandscapeScaling)
+        assertTrue(settings.forceBottomNavBar)
+    }
+
+    @Test
+    fun invalidLegacyDensityDoesNotReachTheLayout() {
+        for (value in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val settings = Settings(MapSettings("density_scale_factor" to value))
+            assertEquals(1f, settings.densityScaleFactor)
+            assertTrue(settings.portableSettingsFromLegacy(mapOf("density_scale_factor" to value)).entries.isEmpty())
+        }
+    }
+
+    @Test
     fun acceptsCurrentOrdinalEnumsWithoutMigrationMarker() {
         val backing =
             MapSettings(
@@ -23,7 +69,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.playerCanvasEnabled)
-        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -38,7 +84,7 @@ class LegacySettingsMigrationTest {
         assertTrue(settings.playerCanvasEnabled)
         assertTrue(settings.isPlayerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -80,7 +126,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -270,7 +316,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -298,7 +344,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(8, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",

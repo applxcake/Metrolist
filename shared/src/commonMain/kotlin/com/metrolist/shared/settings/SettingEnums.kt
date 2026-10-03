@@ -152,3 +152,20 @@ enum class MiniPlayerType {
     MODERN,
     VINTAGE,
 }
+
+enum class DensityScale(
+    val value: Float,
+) {
+    LARGE(1.25f),
+    SLIGHTLY_LARGE(1.15f),
+    NATIVE(1f),
+    SLIGHTLY_COMPACT(0.85f),
+    COMPACT(0.75f),
+    VERY_COMPACT(0.65f),
+    ULTRA_COMPACT(0.55f),
+    ;
+
+    companion object {
+        fun fromValue(value: Float): DensityScale = entries.find { it.value == value } ?: NATIVE
+    }
+}

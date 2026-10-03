@@ -4887,4 +4887,15 @@
     <string name="csv_named_column">Column %1$d: %2$s</string>
     <string name="csv_url_column">YouTube URL or ID</string>
     <string name="csv_mapping_hint">Choose a title or YouTube URL column. Artist and album are optional. Use a different column for each field.</string>
+    <string name="display_density">Display density</string>
+    <string name="enable_landscape_scaling">Landscape Scaling</string>
+    <string name="enable_landscape_scaling_desc">Scale UI in landscape mode for larger screens</string>
+    <string name="force_bottom_navbar">Force bottom navigation bar</string>
+    <string name="density_large">Large (125%)</string>
+    <string name="density_slightly_large">Slightly Large (115%)</string>
+    <string name="density_native">Native (100%)</string>
+    <string name="density_slightly_compact">Slightly Compact (85%)</string>
+    <string name="density_compact">Compact (75%)</string>
+    <string name="density_very_compact">Very Compact (65%)</string>
+    <string name="density_ultra_compact">Ultra Compact (55%)</string>
 </resources>
