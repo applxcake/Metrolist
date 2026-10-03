@@ -38,6 +38,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
+import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -102,6 +103,7 @@ class App :
         setPlaybackServicesEnabled(onboardingManager.isComplete)
         migrateTelemetryConsent()
         migrateCleartextIntegrations()
+        migrateLegacyEqualizerProfiles()
 
         // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
         CrashHandler.install(this)
@@ -173,6 +175,12 @@ class App :
         nm.createNotificationChannel(importChannel)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
+    }
+
+    // The legacy app kept EQ profiles in their own preferences file; it is left in place so a downgrade keeps them.
+    private fun migrateLegacyEqualizerProfiles() {
+        val legacy = getSharedPreferences("nanosonic_eq_profiles", MODE_PRIVATE)
+        EqualizerProfiles.migrateLegacy(legacy.getString("eq_profiles", null), legacy.getString("active_profile_id", null))
     }
 
     private fun migrateCleartextIntegrations() {

@@ -1,0 +1,54 @@
+package com.metrolist.android.playback
+
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import com.metrolist.shared.equalizer.EqualizerProfile
+import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.equalizer.ParametricEqualizer
+import java.nio.ByteBuffer
+
+/** Applies the active parametric EQ profile; stays inactive for non-16-bit PCM so playback never fails on format. */
+@OptIn(UnstableApi::class)
+internal class EqualizerAudioProcessor(
+    private val activeProfile: () -> EqualizerProfile? = { EqualizerProfiles.activeProfile },
+) : BaseAudioProcessor() {
+    private var equalizer: ParametricEqualizer? = null
+    private var samples = ShortArray(0)
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        equalizer = ParametricEqualizer(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val size = inputBuffer.remaining()
+        if (size == 0) return
+        val output = replaceOutputBuffer(size)
+        val eq = equalizer
+        if (eq == null || !eq.update(activeProfile())) {
+            output.put(inputBuffer)
+        } else {
+            val count = size / 2
+            if (samples.size < count) samples = ShortArray(count)
+            // Media3 PCM buffers use native byte order, which the short views inherit.
+            inputBuffer.asShortBuffer().get(samples, 0, count)
+            inputBuffer.position(inputBuffer.limit())
+            eq.processPcm16(samples, count)
+            output.asShortBuffer().put(samples, 0, count)
+            output.position(count * 2)
+        }
+        output.flip()
+    }
+
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        equalizer?.reset()
+    }
+
+    override fun onReset() {
+        equalizer = null
+    }
+}

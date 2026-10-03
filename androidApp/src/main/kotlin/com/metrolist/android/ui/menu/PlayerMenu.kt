@@ -7,7 +7,10 @@ package com.metrolist.android.ui.menu
 
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,6 +87,7 @@ import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -144,6 +148,27 @@ fun PlayerMenu(
 
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
+    if (showEqualizer) {
+        EqualizerDialog(
+            onDismiss = { showEqualizer = false },
+            onOpenSystemEqualizer = {
+                val audioSessionId = playerConnection?.audioSessionId ?: 0
+                val intent =
+                    Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                    }
+                if (audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(intent)
+                } else {
+                    Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
+                }
+            },
+            rememberProfilePicker = { onPicked -> rememberEqualizerProfilePicker(onPicked) },
+        )
+    }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
@@ -557,25 +582,7 @@ fun PlayerMenu(
                                     icon = MetrolistIcons.Outlined.BarChart,
                                     title = stringResource(R.string.equalizer),
                                     description = stringResource(R.string.adjust_audio_equalizer),
-                                    onClick = {
-                                        val audioSessionId = playerConnection?.audioSessionId ?: 0
-                                        if (audioSessionId <= 0) {
-                                            Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            val intent =
-                                                Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                                                    putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                                                    putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                                                    putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                                                }
-                                            if (intent.resolveActivity(context.packageManager) != null) {
-                                                context.startActivity(intent)
-                                            } else {
-                                                Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                        onDismiss()
-                                    },
+                                    onClick = { showEqualizer = true },
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
@@ -797,4 +804,33 @@ internal fun PlaylistChooser(
             )
         }
     }
+}
+
+@Composable
+private fun rememberEqualizerProfilePicker(onPicked: (fileName: String, content: String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val (name, content) =
+                    withContext(Dispatchers.IO) {
+                        val resolver = context.contentResolver
+                        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+                        val (name, size) =
+                            resolver.query(uri, columns, null, null, null)?.use {
+                                if (it.moveToFirst()) it.getString(0).orEmpty() to it.getLong(1) else null
+                            } ?: (uri.lastPathSegment.orEmpty() to 0L)
+                        // Profiles are a few hundred bytes; anything large is not one.
+                        val content =
+                            size.takeIf { it <= 1_000_000 }?.let {
+                                runCatching { resolver.openInputStream(uri)?.use { String(it.readBytes()) } }.getOrNull()
+                            }
+                        name to content.orEmpty()
+                    }
+                onPicked(name, content)
+            }
+        }
+    return { launcher.launch(arrayOf("text/*")) }
 }

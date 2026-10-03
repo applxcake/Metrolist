@@ -1520,6 +1520,31 @@
     <string name="adjust_audio_equalizer">Adjust the audio equalizer</string>
     <!-- Translators: Empty-state message for equalizer not found in the player menu. -->
     <string name="equalizer_not_found">Equalizer app not found</string>
+    <!-- Translators: Subtitle of the equalizer dialog. %1$d is the number of saved equalizer profiles. -->
+    <plurals name="equalizer_profile_count">
+        <item quantity="one">%1$d profile</item>
+        <item quantity="other">%1$d profiles</item>
+    </plurals>
+    <!-- Translators: Equalizer dialog option that turns equalization off. -->
+    <string name="eq_disabled">Disabled</string>
+    <!-- Translators: Empty-state message in the equalizer dialog when no profiles are saved. -->
+    <string name="no_profiles">No equalizer profiles</string>
+    <!-- Translators: Button in the equalizer dialog that opens the profile import options. -->
+    <string name="import_profile">Import profile</string>
+    <!-- Translators: Button in the equalizer dialog that opens Android's built-in equalizer. -->
+    <string name="system_equalizer">System equalizer</string>
+    <!-- Translators: Import option that searches the AutoEQ headphone database. AutoEQ is a project name. -->
+    <string name="eq_wizard">AutoEQ Wizard</string>
+    <!-- Translators: Import option that loads an equalizer profile from a text file. -->
+    <string name="import_from_file">Import from file</string>
+    <!-- Translators: Empty search result in the AutoEQ headphone search. -->
+    <string name="wizard_no_models">No models found</string>
+    <!-- Translators: Supporting text for a headphone model with several AutoEQ measurements to choose from. -->
+    <string name="wizard_multiple_variants">Multiple variants available</string>
+    <!-- Translators: Error shown when an imported file is not a parametric equalizer profile. -->
+    <string name="equalizer_invalid_profile">This file isn’t a parametric EQ profile</string>
+    <!-- Translators: Error shown when the AutoEQ database or a profile could not be downloaded. AutoEQ is a project name. -->
+    <string name="equalizer_autoeq_unavailable">Couldn’t load AutoEQ profiles</string>
     <!-- Translators: Label for current playing in the playback queue. -->
     <string name="queue_current_playing">Current track, playing</string>
     <!-- Translators: Label for current paused in the playback queue. -->
