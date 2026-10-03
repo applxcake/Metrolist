@@ -1651,7 +1651,7 @@
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
     <string name="shortcut_cycle_repeat">Schimbă modul de repetare</string>
-    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10\u0025</string>
+    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10%</string>
     <string name="shortcut_volume_step">Creștere / scădere volum</string>
     <string name="shortcut_mute_unmute">Mut / Activare Audio</string>
     <string name="shortcut_toggle_video">Comută între modul video și vizualizatorul video</string>
@@ -2084,4 +2084,8 @@
     <string name="widget_recognizer_notification_text">Se înregistrează audio pentru identificarea melodiei…</string>
     <string name="history_playlist_weekly">Melodii săptămânale de top</string>
     <string name="history_playlist_monthly">Melodii lunare de top</string>
+    <string name="discord_available_variables_body" translatable="false"></string>
+    <string name="settings_history_playlists">Playlist-uri din istoricul de ascultare</string>
+    <string name="settings_history_playlists_desc">Creează playlist-uri săptămânale și lunare din istoricul tău de ascultare. Se actualizează automat și apar în biblioteca ta.</string>
+    <string name="player_canvas_desc">Afișează conținutul Canvas animat în playerul extins când este disponibil.</string>
 </resources>
