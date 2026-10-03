@@ -84,6 +84,8 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
 
     @Synchronized
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // An empty replaceOutputBuffer() can return the shared EMPTY_BUFFER that is also our input.
+        if (!inputBuffer.hasRemaining()) return
         if (enabled) {
             inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
             var offset = inputBuffer.position()

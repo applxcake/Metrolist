@@ -23,6 +23,8 @@ internal class NormalizationAudioProcessor(
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // An empty replaceOutputBuffer() can return the shared EMPTY_BUFFER that is also our input.
+        if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val boost = gain(resource).coerceAtLeast(1f)
         if (boost == 1f) {

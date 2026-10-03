@@ -45,4 +45,22 @@ class NormalizationAudioProcessorTest {
         incoming.resource = null
         assertEquals(1000.toShort(), process(incoming, 1000))
     }
+
+    @Test
+    fun emptyInputBeforeAudioDoesNotCopyTheSharedEmptyBufferIntoItself() {
+        val format = AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT)
+        val processors =
+            listOf(
+                NormalizationAudioProcessor { 2f },
+                SilenceDetectorAudioProcessor().apply { enabled = true },
+            )
+        processors.forEach { processor ->
+            processor.configure(format)
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            processor.queueInput(AudioProcessor.EMPTY_BUFFER)
+            assertEquals(0, processor.output.remaining())
+            processor.queueInput(ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()))
+            assertEquals(4, processor.output.remaining())
+        }
+    }
 }
