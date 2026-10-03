@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.artwork
 
-import com.metrolist.shared.settings.PlayerThumbnailStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,7 +14,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = true,
             ),
         )
@@ -26,7 +25,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = true,
                 failedUrls = setOf("youtube"),
                 contentOrder =
@@ -44,7 +43,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = null,
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.NOT_REQUESTED,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = true,
             ),
         )
@@ -59,7 +58,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.FULLSCREEN,
+                canvasEnabled = false,
                 animatedCoversEnabled = true,
             ),
         )
@@ -69,7 +68,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.FULLSCREEN,
+                canvasEnabled = false,
                 animatedCoversEnabled = true,
                 failedUrls = setOf("apple"),
             ),
@@ -80,7 +79,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = false,
             ),
         )
@@ -99,7 +98,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = true,
                 enabledSources = enabled,
             ),
@@ -110,7 +109,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = "youtube",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.AVAILABLE,
-                thumbnailStyle = PlayerThumbnailStyle.CANVAS,
+                canvasEnabled = true,
                 animatedCoversEnabled = true,
                 enabledSources = emptySet(),
             ),
@@ -121,7 +120,7 @@ class AnimatedCoverSelectionTest {
                 musicVideoUrl = null,
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.NOT_REQUESTED,
-                thumbnailStyle = PlayerThumbnailStyle.COMPACT,
+                canvasEnabled = false,
                 animatedCoversEnabled = true,
                 enabledSources = setOf(CanvasContentSource.SPOTIFY_CANVAS),
             ),

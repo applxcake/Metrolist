@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.artwork
 
-import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -105,14 +104,14 @@ fun selectAnimatedCoverUrl(
     musicVideoUrl: String?,
     animatedCoverUrl: String?,
     canvasState: CanvasArtworkState,
-    thumbnailStyle: PlayerThumbnailStyle,
+    canvasEnabled: Boolean,
     animatedCoversEnabled: Boolean,
     failedUrls: Set<String> = emptySet(),
     contentOrder: List<CanvasContentSource> = CanvasContentSource.defaultOrder,
     enabledSources: Set<CanvasContentSource> = CanvasContentSource.entries.toSet(),
 ): String? {
     if (!animatedCoversEnabled) return null
-    if (thumbnailStyle != PlayerThumbnailStyle.CANVAS) {
+    if (!canvasEnabled) {
         return animatedCoverUrl?.takeIf { CanvasContentSource.APPLE_MUSIC in enabledSources && it !in failedUrls }
     }
     for (source in contentOrder) {

@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
@@ -88,8 +87,9 @@ internal class MobilePlayerPlatform(
         url: String,
         headers: Map<String, String>,
         playbackResource: PlaybackResource?,
-        clips: List<YouTubeCanvasClip>,
-        useActualDurationForClips: Boolean,
+        cacheKey: String?,
+        videoBytes: ByteArray?,
+        playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
         modifier: Modifier,

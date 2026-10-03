@@ -2472,37 +2472,57 @@ internal fun buildVideoMediaSource(
     onResponseStatus: (Int) -> Unit = {},
     onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
     sabrSeekPrerollMs: Long = SabrInputStream.DEFAULT_SEEK_PREROLL_MS,
+    cacheDataSource: ((DataSource.Factory) -> DataSource.Factory)? = null,
 ): MediaSource? {
-    if (!resource.hasVideo) return null
-
-    val factory: DataSource.Factory =
-        if (resource.hasSabrVideo) {
-            val bootstrap = resource.sabrVideoBootstrap ?: return null
-            val source =
-                SabrInputStream(
-                    mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
-                    streamFactory = { initial, position ->
-                        SabrVideoStream(
-                            httpClient = httpClient,
-                            bootstrap = bootstrap,
-                            playbackPositionMs = position,
-                            initialPlayerTimeMs = initial,
-                            logger = MetrolistInnerTubeLogger,
-                        ).chunks()
-                    },
-                    tempDirectory = context.cacheDir,
-                    seekPrerollMs = sabrSeekPrerollMs,
-                ).also(onVideoSourceOpened)
-            DataSource.Factory { SeekableMediaDataSource(source) }
-        } else if (resource.hasDirectVideo) {
-            buildDirectDataSourceFactory(context, resource, true, onResponseStatus, onVideoSourceOpened)
-        } else {
-            return null
-        }
-
+    val factory =
+        buildVideoDataSourceFactory(
+            context,
+            resource,
+            httpClient,
+            onResponseStatus,
+            onVideoSourceOpened,
+            sabrSeekPrerollMs,
+            deferStart = cacheDataSource != null,
+        ) ?: return null
     val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
     val mimeType = resource.videoMimeType ?: resource.mimeType.takeIf { resource.videoUrl == resource.url }
-    return buildStreamingMediaSource(factory, videoUri, mimeType)
+    return buildStreamingMediaSource(cacheDataSource?.invoke(factory) ?: factory, videoUri, mimeType)
+}
+
+internal fun buildVideoDataSourceFactory(
+    context: Context,
+    resource: PlaybackResource,
+    httpClient: HttpClient,
+    onResponseStatus: (Int) -> Unit = {},
+    onVideoSourceOpened: (SeekableMediaSource) -> Unit = {},
+    sabrSeekPrerollMs: Long = SabrInputStream.DEFAULT_SEEK_PREROLL_MS,
+    deferStart: Boolean = false,
+): DataSource.Factory? {
+    if (!resource.hasVideo) return null
+    return if (resource.hasSabrVideo) {
+        val bootstrap = resource.sabrVideoBootstrap ?: return null
+        val source =
+            SabrInputStream(
+                mediaSize = bootstrap.selectedVideoContentLengthBytes ?: resource.videoContentLengthBytes,
+                streamFactory = { initial, position ->
+                    SabrVideoStream(
+                        httpClient = httpClient,
+                        bootstrap = bootstrap,
+                        playbackPositionMs = position,
+                        initialPlayerTimeMs = initial,
+                        logger = MetrolistInnerTubeLogger,
+                    ).chunks()
+                },
+                tempDirectory = context.cacheDir,
+                seekPrerollMs = sabrSeekPrerollMs,
+                startImmediately = !deferStart,
+            ).also(onVideoSourceOpened)
+        DataSource.Factory { SeekableMediaDataSource(source) }
+    } else if (resource.hasDirectVideo) {
+        buildDirectDataSourceFactory(context, resource, true, onResponseStatus, onVideoSourceOpened)
+    } else {
+        return null
+    }
 }
 
 internal fun shouldRetryPlaybackLoad(

@@ -73,6 +73,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
+import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -105,11 +106,13 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
     val imageCacheTypeString = stringResource(R.string.image_cache).lowercase()
+    val canvasCacheTypeString = stringResource(R.string.canvas_cache).lowercase()
     val animatedCoverCacheTypeString = stringResource(R.string.animated_cover_cache).lowercase()
 
     var clearSongCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
     var clearDownloadsDialog by remember { mutableStateOf(false) }
+    var clearCanvasCacheDialog by remember { mutableStateOf(false) }
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var clearMusicVideoCacheDialog by remember { mutableStateOf(false) }
     var cacheLocationDialog by remember { mutableStateOf(false) }
@@ -134,6 +137,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var imageCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingSizes by remember { mutableStateOf(true) }
     var downloadSize by remember { mutableLongStateOf(0L) }
+    var canvasCacheSize by remember { mutableLongStateOf(0L) }
+    var maxCanvasCacheSize by remember { mutableIntStateOf(Settings.shared.canvasCacheSize) }
     var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
     var musicVideoCacheEntries by remember { mutableIntStateOf(0) }
     var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
@@ -169,14 +174,14 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             }
         }
 
-    val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
+    val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize + canvasCacheSize
     val totalLimitBytes =
         if (maxSongCacheSize == -1) {
             0L
         } else {
             (
                 maxSongCacheSize + maxImageCacheSize +
-                    maxAnimatedCoverCacheSize
+                    maxAnimatedCoverCacheSize + maxCanvasCacheSize
             ) * 1024 * 1024L
         }
     val totalLimitLabel =
@@ -247,6 +252,14 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         label = "imageCacheProgress",
     )
 
+    val canvasCacheSizeText = if (isCalculatingSizes) stringResource(R.string.calculating) else formatFileSize(canvasCacheSize)
+    val canvasCacheProgress =
+        if (maxCanvasCacheSize > 0) {
+            (canvasCacheSize.toFloat() / (maxCanvasCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
     val animatedCoverCacheSizeText =
         if (isCalculatingSizes) {
             stringResource(R.string.calculating)
@@ -274,6 +287,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             imageDiskCache?.size ?: coilDir.calculateDirectorySize()
         }
 
+    suspend fun readCanvasCacheSize(): Long = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
+
     suspend fun readAnimatedCoverCacheSize(): Long = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
 
     val refreshStorageSizes: suspend () -> Unit = {
@@ -283,6 +298,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = readImageCacheSize()
             animatedCoverCacheSize = readAnimatedCoverCacheSize()
+            canvasCacheSize = readCanvasCacheSize()
             musicVideoCacheEntries = withContext(Dispatchers.IO) { musicVideoResolver.getCacheEntryCount() }
         } finally {
             isCalculatingSizes = false
@@ -334,6 +350,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     maxSongCacheSize = Settings.shared.maxSongCacheSize
                     maxImageCacheSize = Settings.shared.maxImageCacheSize
                     maxAnimatedCoverCacheSize = Settings.shared.animatedCoverCacheSize
+                    maxCanvasCacheSize = Settings.shared.canvasCacheSize
                     coroutineScope.launch { refreshStorageSizes() }
                 }
             }
@@ -437,6 +454,38 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { clearDownloadsDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+
+    if (clearCanvasCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { clearCanvasCacheDialog = false },
+            title = { Text(stringResource(R.string.clear_canvas_cache)) },
+            text = { Text(stringResource(R.string.clear_canvas_cache_dialog)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                CanvasCache.get(context).clear()
+                            }
+                            refreshStorageSizes()
+                        }
+                        clearCanvasCacheDialog = false
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.clear_canvas_cache),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearCanvasCacheDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -766,6 +815,12 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     label = stringResource(R.string.animated_cover_cache),
                     sizeText = animatedCoverCacheSizeText,
                     progress = animatedCoverProgress,
+                )
+                CacheInfoCard(
+                    icon = MetrolistIcons.Outlined.Equalizer,
+                    label = stringResource(R.string.canvas_cache),
+                    sizeText = canvasCacheSizeText,
+                    progress = canvasCacheProgress,
                     isLast = true,
                 )
             }
@@ -1072,6 +1127,64 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             SettingsSubScreenItem(
                                 title = stringResource(R.string.clear_animated_cover_cache),
                                 onClick = { clearAnimatedCoverCacheDialog = true },
+                            ),
+                        isFirst = false,
+                        isLast = true,
+                    )
+                }
+            }
+            SettingsSubScreenGroup(
+                title = stringResource(R.string.canvas_cache),
+            ) {
+                val canvasCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CacheSliderCard(
+                        revision = cacheSliderRevision,
+                        title = stringResource(R.string.max_canvas_cache_size),
+                        subtitle =
+                            when (maxCanvasCacheSize) {
+                                0 -> "$canvasCacheSizeText/${stringResource(R.string.disable)}"
+
+                                else -> "$canvasCacheSizeText/${formatFileSize(
+                                    maxCanvasCacheSize * 1024 * 1024L,
+                                )}"
+                            },
+                        value =
+                            canvasCacheValues
+                                .indexOf(maxCanvasCacheSize)
+                                .toFloat()
+                                .coerceIn(0f, (canvasCacheValues.size - 1).toFloat()),
+                        onValueChangeFinished = {
+                            val newValue = canvasCacheValues[it.roundToInt()]
+                            requestCacheLimit(
+                                newValue = newValue,
+                                cacheType = canvasCacheTypeString,
+                                readSize = ::readCanvasCacheSize,
+                                updateSize = { it -> canvasCacheSize = it },
+                                applyLimit = {
+                                    Settings.shared.canvasCacheSize = newValue
+                                    maxCanvasCacheSize = newValue
+                                    coroutineScope.launch {
+                                        withContext(Dispatchers.IO) { CanvasCache.get(context).setLimit(newValue) }
+                                        canvasCacheSize = readCanvasCacheSize()
+                                    }
+                                },
+                            )
+                        },
+                        steps = canvasCacheValues.size - 1,
+                        enabled = !isCalculatingSizes,
+                        isFirst = true,
+                        isLast = false,
+                    )
+
+                    SettingsSubScreenItemRow(
+                        item =
+                            SettingsSubScreenItem(
+                                title = stringResource(R.string.clear_canvas_cache),
+                                onClick = { clearCanvasCacheDialog = true },
                             ),
                         isFirst = false,
                         isLast = true,
