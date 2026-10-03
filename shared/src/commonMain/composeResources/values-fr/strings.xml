@@ -1442,4 +1442,14 @@
         <item quantity="other">%1$d téléchargements échoués</item>
     </plurals>
     <string name="settings_history_playlists">Liste de lecture basée sur l\'historique</string>
+    <string name="eq_disabled">Désactivé</string>
+    <string name="no_profiles">Aucun profil d\'égaliseur</string>
+    <string name="import_profile">Importer un profil</string>
+    <string name="system_equalizer">Égaliseur système</string>
+    <string name="eq_wizard">Assistant AutoEQ</string>
+    <string name="import_from_file">Importer un fichier</string>
+    <string name="wizard_no_models">Aucun modèle trouvé</string>
+    <string name="wizard_multiple_variants">Plusieurs variantes disponibles</string>
+    <string name="equalizer_invalid_profile">Ce fichier n\'est pas un profil EQ paramétrique</string>
+    <string name="equalizer_autoeq_unavailable">Échec de chargement du profil AutoEQ</string>
 </resources>
