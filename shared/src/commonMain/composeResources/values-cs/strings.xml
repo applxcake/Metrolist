@@ -2112,4 +2112,35 @@
     <string name="history_playlist_monthly">Měsíční top skladby</string>
     <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné.</string>
     <string name="history_playlist_weekly">Týdenní top skladby</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d se nepodařilo stáhnout</item>
+        <item quantity="few">%1$d se nepodařilo stáhnout</item>
+        <item quantity="many">%1$d se nepodařilo stáhnout</item>
+        <item quantity="other">%1$d se nepodařilo stáhnout</item>
+    </plurals>
+    <plurals name="equalizer_profile_count">
+        <item quantity="one">%1$d profil</item>
+        <item quantity="few">%1$d profily</item>
+        <item quantity="many">%1$d profilu</item>
+        <item quantity="other">%1$d profilu</item>
+    </plurals>
+    <string name="eq_disabled">Vypnutí</string>
+    <string name="no_profiles">Žádné ekvalizační profily</string>
+    <string name="import_profile">Importovat profil</string>
+    <string name="system_equalizer">Systémový ekvalizér</string>
+    <string name="eq_wizard">Průvodce AutoEQ</string>
+    <string name="import_from_file">Importovat ze souboru</string>
+    <string name="wizard_no_models">Nebyly nalezeny žádné modely</string>
+    <string name="wizard_multiple_variants">K dispozici je několik variant</string>
+    <string name="equalizer_invalid_profile">Tento soubor není parametrický EQ profil</string>
+    <string name="equalizer_autoeq_unavailable">Nepodařilo se načíst AutoEQ profily</string>
+    <string name="skip_silence_instant">Přeskočit na okamžité ticho</string>
+    <string name="skip_silence_instant_desc">Po 2 sekundách ticha, přeskočit o 15 sekund. Možná přeskočí tiché části zvuku</string>
+    <string name="share_lyrics">Sdílet text písně</string>
+    <string name="share_as_image">Sdílet jako obrázek</string>
+    <string name="share_as_text">Sdílet jako text</string>
+    <string name="customize_colors">Přizpůsobit barvy</string>
+    <string name="background_color">Barva pozadí</string>
+    <string name="text_color">Barva písma</string>
+    <string name="secondary_text_color">Sekundární barva textu</string>
 </resources>
