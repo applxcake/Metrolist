@@ -247,7 +247,6 @@ object UnifiedPlaylistImporter {
             }
 
             val resolvedSongs = mutableListOf<SongItem>()
-            val unresolvedTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
             onStateUpdate(
                 ImportProgressState.ResolvingTracks(
@@ -272,11 +271,7 @@ object UnifiedPlaylistImporter {
 
             resolvedSongs.addAll(matches.map { it.second }.distinctBy(SongItem::id))
 
-            val resolvedSongIds = resolvedSongs.map { it.id }.toSet()
-            for (track in tracks) {
-                val directId = track.videoId ?: track.directReference
-                if (directId != null && directId !in resolvedSongIds) unresolvedTracks += track
-            }
+            val unresolvedTracks = unresolvedTracks(tracks, matches)
 
             if (resolvedSongs.isEmpty()) {
                 val failure =
@@ -331,6 +326,19 @@ object UnifiedPlaylistImporter {
                 )
             onStateUpdate(failure)
             Result.failure(e)
+        }
+    }
+
+    internal fun unresolvedTracks(
+        tracks: List<PlaylistImportManager.CsvTrack>,
+        matches: List<Pair<PlaylistImportManager.CsvTrack, SongItem>>,
+    ): List<PlaylistImportManager.CsvTrack> {
+        // Count matches per track so identical source rows are consumed one match at a time.
+        val remainingMatches = matches.groupingBy { it.first }.eachCount().toMutableMap()
+        return tracks.filter { track ->
+            val remaining = remainingMatches[track] ?: 0
+            if (remaining > 0) remainingMatches[track] = remaining - 1
+            remaining == 0
         }
     }
 }
