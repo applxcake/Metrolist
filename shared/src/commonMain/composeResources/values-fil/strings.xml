@@ -2011,4 +2011,9 @@
     <string name="canvas">Canvas</string>
     <string name="tempo_and_pitch">Bilis at Tono</string>
     <string name="playback_pitch">Tono (mga semitono)</string>
+    <string name="settings_history_playlists">Mga playlist ng kasaysayan ng pakikinig</string>
+    <string name="settings_history_playlists_desc">Gumawa ng lingguhan at buwanang playlist mula sa kasaysayan ng pakikinig mo. Awtomatiko itong nagre-refresh at lalabas sa iyong library.</string>
+    <string name="history_playlist_weekly">Top kanta ng linggo</string>
+    <string name="history_playlist_monthly">Top kanta ng buwan</string>
+    <string name="player_canvas_desc">Ipakita ang animated Canvas content sa expanded player kapag available.</string>
 </resources>
