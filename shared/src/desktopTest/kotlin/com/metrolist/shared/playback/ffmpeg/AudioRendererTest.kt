@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
 import java.io.ByteArrayOutputStream
 import java.lang.reflect.Proxy
@@ -19,6 +20,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
+    @Test
+    fun activeEqualizerProfileShapesWrittenPcm() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        var profile: EqualizerProfile? = EqualizerProfile("half", "half", emptyList(), preamp = -6.0206)
+        val renderer = AudioRenderer(48_000, 1, audioLine.line) { profile }
+        val pcm = byteArrayOf(0xE8.toByte(), 0x03) // 1000, little-endian
+        try {
+            renderer.writePcmData(pcm)
+            profile = null
+            renderer.writePcmData(pcm)
+            assertContentEquals(byteArrayOf(0xF4.toByte(), 0x01) + pcm, audioLine.writtenBytes())
+        } finally {
+            renderer.close()
+        }
+    }
+
     @Test
     fun changingPitchDrainsOldFilterAndKeepsEveryPcmSegment() {
         val sampleRate = 48_000

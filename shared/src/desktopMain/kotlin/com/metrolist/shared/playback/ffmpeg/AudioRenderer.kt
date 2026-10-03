@@ -1,5 +1,10 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.EqualizerProfile
+import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.equalizer.ParametricEqualizer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -11,11 +16,17 @@ class AudioRenderer private constructor(
     private val sampleRate: Int,
     private val channelCount: Int,
     lineFactory: (AudioFormat, Int) -> SourceDataLine,
+    private val activeEqualizer: () -> EqualizerProfile?,
 ) {
-    constructor(sampleRate: Int, channelCount: Int) : this(sampleRate, channelCount, ::openAudioLine)
+    constructor(sampleRate: Int, channelCount: Int) :
+        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.activeProfile })
 
-    internal constructor(sampleRate: Int, channelCount: Int, line: SourceDataLine) :
-        this(sampleRate, channelCount, { _, _ -> line })
+    internal constructor(
+        sampleRate: Int,
+        channelCount: Int,
+        line: SourceDataLine,
+        activeEqualizer: () -> EqualizerProfile? = { null },
+    ) : this(sampleRate, channelCount, { _, _ -> line }, activeEqualizer)
 
     private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
@@ -39,6 +50,7 @@ class AudioRenderer private constructor(
     @Volatile
     private var outputGeneration = 0L
     private var tempoProcessor: AudioTempoProcessor? = null
+    private val equalizer = ParametricEqualizer(sampleRate, channelCount)
     private val positionClock = AudioPositionClock(audioFormat.sampleRate)
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
@@ -67,6 +79,7 @@ class AudioRenderer private constructor(
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!line.isOpen) return
+                val input = if (equalizer.update(activeEqualizer())) equalize(data) else data
                 val chunks =
                     buildList {
                         if (tempoProcessor != null && processorPitch != playbackPitch) {
@@ -78,7 +91,7 @@ class AudioRenderer private constructor(
                             tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed, playbackPitch)
                             processorPitch = playbackPitch
                         }
-                        tempoProcessor?.process(data, ::add) ?: add(data)
+                        tempoProcessor?.process(input, ::add) ?: add(input)
                     }
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
@@ -145,6 +158,23 @@ class AudioRenderer private constructor(
             }
         }
         return true
+    }
+
+    private fun equalize(data: ByteArray): ByteArray {
+        val samples = ShortArray(data.size / 2)
+        ByteBuffer
+            .wrap(data)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .asShortBuffer()
+            .get(samples)
+        equalizer.processPcm16(samples)
+        return ByteArray(data.size).also {
+            ByteBuffer
+                .wrap(it)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .asShortBuffer()
+                .put(samples)
+        }
     }
 
     private var volumeBuffer = ByteArray(0)
@@ -225,6 +255,7 @@ class AudioRenderer private constructor(
             safeLock.notifyAll()
             tempoProcessor?.close()
             tempoProcessor = null
+            equalizer.reset()
             if (line.isOpen) {
                 line.flush()
             }

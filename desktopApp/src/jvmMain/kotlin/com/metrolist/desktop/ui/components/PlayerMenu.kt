@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.ai_translation
 import com.metrolist.shared.generated.resources.allow_song_to_be_liked_again
 import com.metrolist.shared.generated.resources.automatic_mode
@@ -78,6 +80,7 @@ import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_mus
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
+import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.follow_agent_positioning_hints
 import com.metrolist.shared.generated.resources.fullscreen
@@ -122,10 +125,17 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.theme.ComponentShapes
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.openFilePicker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -617,6 +627,26 @@ fun PlayerMenuPanel(
             confirmButton = {},
         )
     }
+    var showEqualizer by remember { mutableStateOf(false) }
+    if (showEqualizer) {
+        EqualizerDialog(
+            onDismiss = { showEqualizer = false },
+            onOpenSystemEqualizer = null,
+            rememberProfilePicker = { onPicked ->
+                val scope = rememberCoroutineScope()
+                return@EqualizerDialog {
+                    scope.launch {
+                        val file = runCatching { FileKit.openFilePicker(type = FileKitType.File(listOf("txt"))) }.getOrNull()?.file
+                        if (file != null) {
+                            // Profiles are a few hundred bytes; anything large is not one.
+                            val content = withContext(Dispatchers.IO) { file.takeIf { it.length() <= 1_000_000 }?.readText().orEmpty() }
+                            onPicked(file.name, content)
+                        }
+                    }
+                }
+            },
+        )
+    }
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,
@@ -703,6 +733,13 @@ fun PlayerMenuPanel(
                     },
                 ),
                 listOfNotNull(
+                    PlayerMenuAction(
+                        MetrolistIcons.Outlined.BarChart,
+                        stringResource(Res.string.equalizer),
+                        stringResource(Res.string.adjust_audio_equalizer),
+                    ) {
+                        showEqualizer = true
+                    },
                     PlayerMenuAction(MetrolistIcons.Outlined.Tune, stringResource(Res.string.tempo_and_pitch)) {
                         showTempoPitch = true
                     },

@@ -30,6 +30,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
@@ -311,7 +313,19 @@ class ExoPlaybackPlayer(
         .experimentalSetDynamicSchedulingEnabled(false)
         // Decode Opus in-process with libopus (:opusDecoder); other formats and ABIs without it keep MediaCodec.
         .setRenderersFactory(
-            DefaultRenderersFactory(this.context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER),
+            object : DefaultRenderersFactory(this.context) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioOutputPlaybackParams: Boolean,
+                ): AudioSink =
+                    DefaultAudioSink
+                        .Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        .setAudioProcessors(arrayOf(EqualizerAudioProcessor()))
+                        .build()
+            }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER),
         ).setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
         .setAudioAttributes(playbackAudioAttributes, role.handlesAudioFocus)
         .setWakeMode(C.WAKE_MODE_NETWORK)
