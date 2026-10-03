@@ -811,7 +811,7 @@
     <string name="library_cached_songs">Melodii în cache</string>
     <string name="library_favorite_songs">Melodii favorite</string>
     <string name="library_offline_songs">Melodii offline</string>
-    <string name="library_top_songs">Melodiile tale preferate</string>
+    <string name="library_top_songs">Melodiile tale de top</string>
     <string name="library_uploaded_songs">Melodiile tale încărcate</string>
     <string name="linear">Liniar</string>
     <string name="listen_together_add_custom_server">Adaugă un server personalizat</string>
@@ -1646,7 +1646,7 @@
     <string name="shortcuts_navigation_interface">Navigare și interfață</string>
     <string name="shortcut_play_pause">Redare / Pauză</string>
     <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Sari la 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Sari la 0% – 90%</string>
     <string name="shortcut_next_track">Piesa următoare</string>
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
@@ -1695,7 +1695,7 @@
     <string name="show_queue">Afișează coada</string>
     <string name="sleep_label">Somn</string>
     <string name="stopping_after_current_song">Se oprește după melodia curentă</string>
-    <string name="stop_music_after_set_time">Oprește muzica după un timp setat</string>
+    <string name="stop_music_after_set_time">Oprește muzica după un anumit timp setat</string>
     <string name="unsubscribe">Dezabonare</string>
     <string name="basic_information">Informații de bază</string>
     <string name="detail_add_token">Adaugă token</string>
@@ -1769,7 +1769,7 @@
     <string name="auto_playlist_downloaded_title">Descărcate</string>
     <string name="auto_playlist_downloaded_subtitle">Melodii offline</string>
     <string name="auto_playlist_top_title">Topul meu 100</string>
-    <string name="auto_playlist_top_subtitle">Melodiile tale preferate</string>
+    <string name="auto_playlist_top_subtitle">Melodiile tale de top</string>
     <string name="auto_playlist_cached_title">În cache</string>
     <string name="auto_playlist_cached_subtitle">Melodii în cache</string>
     <string name="auto_playlist_uploaded_title">Încărcate</string>
@@ -1784,7 +1784,7 @@
     <string name="liked_songs_empty_hint">Melodiile care îți plac vor apărea aici.\nApasă pe pictograma inimii de lângă orice melodie pentru a o adăuga la melodiile tale apreciate.</string>
     <string name="top_playlist_title">Topul meu 100</string>
     <string name="top_playlist_subtitle">Bazate pe istoricul tău de redare</string>
-    <string name="top_playlist_empty">Nu există încă melodii</string>
+    <string name="top_playlist_empty">Nu există melodii încă</string>
     <string name="top_playlist_empty_hint">Redă niște muzică pentru a-ți construi topul 100.</string>
     <string name="downloaded_songs_title">Melodii descărcate</string>
     <string name="downloaded_songs_subtitle">Disponibil offline</string>
@@ -1850,7 +1850,7 @@
     <string name="apple_music_artist_images_title">Imaginile artiștilor de pe Apple Music</string>
     <string name="apple_music_artist_images_description">Folosește imagini de profil de înaltă rezoluție de la Apple Music pe paginile artiștilor.</string>
     <string name="apple_music_artist_videos_title">Videoclipurile de profil ale artiștilor de pe Apple Music</string>
-    <string name="apple_music_artist_videos_description">Redă videoclipurile de profil animate de la Apple Music pe paginile artiștilor, atunci când sunt disponibile.</string>
+    <string name="apple_music_artist_videos_description">Redă videoclipurile de profil animate de la Apple Music pe paginile artiștilor atunci când sunt disponibile.</string>
     <string name="apple_music_artist_video_quality_title">Calitatea videoclipurilor de profil ale artiștilor</string>
     <string name="apple_music_artist_video_quality_description">Alege rezoluția maximă pentru videoclipurile de profil animate ale artiștilor.</string>
     <string name="playback_error_sabr_attestation">YouTube a respins atestarea fluxului SABR.</string>
@@ -2082,4 +2082,6 @@
     <string name="widget_recognizer_channel_name">Recunoaștere muzicală</string>
     <string name="widget_recognizer_channel_desc">Arată o notificare în timpul identificării unei melodii de pe widget</string>
     <string name="widget_recognizer_notification_text">Se înregistrează audio pentru identificarea melodiei…</string>
+    <string name="history_playlist_weekly">Melodii săptămânale de top</string>
+    <string name="history_playlist_monthly">Melodii lunare de top</string>
 </resources>
