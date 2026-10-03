@@ -2143,4 +2143,9 @@
     <string name="background_color">Barva pozadí</string>
     <string name="text_color">Barva písma</string>
     <string name="secondary_text_color">Sekundární barva textu</string>
+    <string name="lyrics_share_artwork_failed">Obal alba se nepodařilo načíst. Stále můžete sdílet s jednobarevným pozadím.</string>
+    <string name="lyrics_share_failed">Podařilo se vytvořit či exportovat obrázek. Zkuste to znovu.</string>
+    <string name="lyrics_share_color">%1$s: #%2$s</string>
+    <string name="lyrics_share_save_image">Uložit jako PNG</string>
+    <string name="lyrics_share_replace">Nahradit již existujícím souborem?</string>
 </resources>
