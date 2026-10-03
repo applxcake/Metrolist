@@ -868,7 +868,8 @@ class Settings(
         val shared: Settings
             get() = sharedOverride ?: defaultShared
 
-        internal fun replaceSharedForTest(settings: Settings?) {
+        /** Test-only: swaps [shared] for an isolated store; pass null to restore the default. */
+        fun replaceSharedForTest(settings: Settings?) {
             sharedOverride = settings
         }
     }

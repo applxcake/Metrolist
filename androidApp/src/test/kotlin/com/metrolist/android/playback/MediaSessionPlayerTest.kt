@@ -20,6 +20,8 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +34,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -43,6 +47,16 @@ import java.lang.reflect.Proxy
 
 @UnstableApi
 class MediaSessionPlayerTest {
+    @Before
+    fun isolateSettings() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @After
+    fun restoreSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun `media session keeps tempo and pitch independent`() {
         val backend = RecordingPlaybackPlayer(listOf(song("track")))
