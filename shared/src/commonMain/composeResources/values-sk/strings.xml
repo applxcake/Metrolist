@@ -536,6 +536,7 @@
     <plurals name="song_count">
         <item quantity="one">%1$d skladba</item>
         <item quantity="few">%1$d skladby</item>
+        <item quantity="many">%1$d skladieb</item>
         <item quantity="other">%1$d skladieb</item>
     </plurals>
     <string name="onboarding_no_saved_accounts">Nenašli sa žiadne prepojené účty.</string>

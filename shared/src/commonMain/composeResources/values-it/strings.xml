@@ -571,7 +571,7 @@
     <string name="minimum_song_duration_desc">Nascondi brani di durata inferiore a %1$d secondi</string>
     <string name="block_ai_slop_artists">Blocca gli artisti IA noti</string>
     <string name="block_ai_slop_artists_desc">Nascondi i canali elencati in Override92/AiSList. La lista CC BY-NC 4.0 si aggiorna quotidianamente e rimane disponibile offline.</string>
-    <string name="content_filters_artist_display">Visualizzazione Artista</string>
+    <string name="content_filters_artist_display">Visualizzazione artista</string>
     <string name="show_subscriber_count">Mostra il contatore degli iscritti</string>
     <string name="show_subscriber_count_desc">Mostra il contatore degli iscritti su YouTube nelle pagine degli artisti</string>
     <string name="show_monthly_listeners">Mostra ascoltatori mensili</string>
@@ -2036,10 +2036,10 @@
     <string name="youtube_canvas_mode">Riproduzione dei canvas di YouTube</string>
     <string name="youtube_video_canvas">Canvas video di YouTube</string>
     <string name="play_music_videos">Riproduci video musicali</string>
-    <string name="youtube_canvas_mode_short_clips">Brevi clips</string>
+    <string name="youtube_canvas_mode_short_clips">Brevi clip</string>
     <string name="youtube_canvas_mode_full_video">Video musicale completo</string>
     <string name="canvas_content_order">Ordine contenuto di Canvas</string>
-    <string name="canvas_content_order_desc">Scegli da quale fonte provare a reperire le cover animate.</string>
+    <string name="canvas_content_order_desc">Scegli da quale fonte provare a reperire per primo le cover animate.</string>
     <string name="canvas_source_youtube_music_video">Video musicale da YouTube</string>
     <string name="seek_duration_description_android">Secondi da saltare toccando due volte sulla copertina o usando i comandi di salto</string>
     <string name="seek_duration_description_skip_controls">Secondi da saltare con i comandi di salto</string>
@@ -2060,4 +2060,14 @@
     <string name="widget_recognizer_channel_name">Riconoscimento Musicale</string>
     <string name="widget_recognizer_channel_desc">Mostra una notifica mentre stai identificando un brano dal widget</string>
     <string name="widget_recognizer_notification_text">Registrazione dell’audio per identificare il brano…</string>
+    <string name="history_playlist_weekly">Top Settimanali</string>
+    <string name="player_canvas_desc">Mostra il Canvas animato nella modalità espansa quando disponibile.</string>
+    <string name="settings_history_playlists">Playlist della cronologia di ascolto</string>
+    <string name="settings_history_playlists_desc">Crea playlist settimanali e mensili dalla tua cronologia d\u0027ascolto. Si aggiornano automaticamente e appaiono nella libreria.</string>
+    <string name="history_playlist_monthly">Top Mensili</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d download fallito</item>
+        <item quantity="many">%1$d download falliti</item>
+        <item quantity="other">%1$d download falliti</item>
+    </plurals>
 </resources>

@@ -562,7 +562,7 @@
     <string name="minimum_song_duration_desc">Songs ausblenden, die kürzer als %1$d Sekunden sind</string>
     <string name="block_ai_slop_artists">Bekannte KI-Künstler blockieren</string>
     <string name="block_ai_slop_artists_desc">Kanäle ausblenden, die von Override92/AiSList gelistet sind. Die CC BY-NC 4.0-Liste wird täglich aktualisiert und bleibt offline verfügbar.</string>
-    <string name="content_filters_artist_display">Künstleranzeige</string>
+    <string name="content_filters_artist_display">Künstleransicht</string>
     <string name="show_subscriber_count">Abonnentenzahl anzeigen</string>
     <string name="show_subscriber_count_desc">YouTube-Abonnentenzahl auf Künstlerseiten anzeigen</string>
     <string name="show_monthly_listeners">Monatliche Hörer anzeigen</string>
@@ -2028,4 +2028,9 @@
     <string name="widget_recognizer_name">Musik-Erkennung</string>
     <string name="widget_recognizer_channel_desc">Zeigt eine Benachrichtigung an, während ein Lied vom Widget erkannt wird</string>
     <string name="widget_recognizer_notification_text">Audio aufnehmen, um Lied zu erkennen …</string>
+    <string name="settings_history_playlists">Hörverlauf-Playlists</string>
+    <string name="settings_history_playlists_desc">Erstelle wöchentliche und monatliche Playlists aus deinem Hörverlauf. Sie aktualisieren sich automatisch und erscheinen in deiner Bibliothek.</string>
+    <string name="history_playlist_weekly">Wöchentliche Top-Songs</string>
+    <string name="history_playlist_monthly">Monatliche Top-Songs</string>
+    <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar.</string>
 </resources>

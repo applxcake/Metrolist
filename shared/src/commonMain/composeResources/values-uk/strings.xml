@@ -203,7 +203,7 @@
         <item quantity="one">%1$d пісня</item>
         <item quantity="few">%1$d пісні</item>
         <item quantity="many">%1$d пісень</item>
-        <item quantity="other">%1$d пісні</item>
+        <item quantity="other">%1$d пісень</item>
     </plurals>
     <string name="enable_animated_covers_desc">Показувати анімовані обкладинки зі Spotify та Apple Music, коли вони доступні. Використовує більше пам’яті пристрою та мобільних даних.</string>
     <string name="animated_cover_resolution">Якість анімованої обкладинки</string>

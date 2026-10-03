@@ -174,7 +174,7 @@
     <string name="storage">Depolama</string>
     <string name="music_video_quality">Müzik videosu kalitesi</string>
     <string name="music_video_quality_desc">Müzik videoları için kullanılan varsayılan çözünürlük</string>
-    <string name="music_video_quality_auto">Otomatik (Önerilen)</string>
+    <string name="music_video_quality_auto">Otomatik</string>
     <string name="music_video_quality_resolution" translatable="false">%1$sp</string>
     <string name="music_video_resolution">Video çözünürlüğü</string>
     <string name="music_video_resolution_desc">Bu müzik videosunun çözünürlüğünü değiştirin</string>

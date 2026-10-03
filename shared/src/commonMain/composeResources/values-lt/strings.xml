@@ -17,6 +17,7 @@
     <plurals name="song_count">
         <item quantity="one">%1$d daina</item>
         <item quantity="few">%1$d dainos</item>
+        <item quantity="many">%1$d dainų</item>
         <item quantity="other">%1$d dainų</item>
     </plurals>
     <string name="enable_animated_covers_desc">Rodyti animuotus viršelius iš „Spotify“ ir „Apple Music“, kai jie pasiekiami. Naudojama daugiau saugyklos vietos ir mobiliųjų duomenų.</string>
