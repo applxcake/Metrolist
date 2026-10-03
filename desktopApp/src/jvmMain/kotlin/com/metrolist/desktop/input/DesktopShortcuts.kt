@@ -88,6 +88,7 @@ private fun handleAwtKeyEvent(
         DesktopDeviceConnect.manager.state.value.pairingRequests
             .any { it.requiresApproval }
     val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
+    if (event.keyCode == AwtKeyEvent.VK_ESCAPE && focusManager.activeWindow is Dialog && LyricsState.cancelSelection != null) return false
     if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
         ctrl = event.isControlDown,
@@ -100,6 +101,7 @@ private fun handleAwtKeyEvent(
         pairingApprovalPending = pairingApprovalPending,
         allowVolumeArrowShortcuts = isPlaybackBackgroundFocused,
         alt = event.isAltDown,
+        cancelLyricsSelection = LyricsState.cancelSelection.takeUnless { modalActive },
     )
 }
 
@@ -119,6 +121,7 @@ internal fun handleShortcut(
     pairingApprovalPending: Boolean = false,
     allowVolumeArrowShortcuts: Boolean = false,
     alt: Boolean = false,
+    cancelLyricsSelection: (() -> Unit)? = null,
 ): Boolean {
     if (pairingApprovalPending) return false
     val primary = isPrimaryModifier(ctrl, meta)
@@ -151,6 +154,10 @@ internal fun handleShortcut(
     }
 
     if (keyCodeMatches(keyCode, Key.Escape, AwtKeyEvent.VK_ESCAPE)) {
+        cancelLyricsSelection?.let { cancel ->
+            cancel()
+            return true
+        }
         return when {
             UiState.showShortcutsDialog -> {
                 UiState.showShortcutsDialog = false

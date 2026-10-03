@@ -16,7 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -243,6 +243,7 @@ internal fun InlineLyricsLine(
     isAutoScrollEnabled: Boolean,
     isLrcSynced: Boolean,
     onSeek: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     alignment: TextAlign,
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
@@ -448,7 +449,7 @@ internal fun InlineLyricsLine(
                     if (isInteractive) {
                         Modifier
                             .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) { onSeek() }
+                            .combinedClickable(role = Role.Button, onClick = onSeek, onLongClick = onLongClick)
                             .semantics {
                                 if (isSelectionMode) selected = isSelected
                             }

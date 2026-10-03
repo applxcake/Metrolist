@@ -12,6 +12,28 @@ import kotlin.test.assertTrue
 
 class DesktopShortcutsTest {
     @Test
+    fun escapeCancelsLyricsSelectionBeforeWindowNavigation() {
+        for (key in listOf(Key.Escape, KeyEvent.VK_ESCAPE)) {
+            var cancellations = 0
+            var windowNavigation = false
+            assertTrue(
+                handleShortcut(
+                    false,
+                    false,
+                    false,
+                    key,
+                    false,
+                    {},
+                    toggleWindowFullscreen = { windowNavigation = true },
+                    cancelLyricsSelection = { cancellations++ },
+                ),
+            )
+            assertEquals(1, cancellations)
+            assertFalse(windowNavigation)
+        }
+    }
+
+    @Test
     fun focusedControlsKeepVolumeArrowsIncludingAtNavigationBoundaries() {
         val volume = PlayerState.volume
         for (key in listOf(Key.DirectionUp, Key.DirectionDown, KeyEvent.VK_UP, KeyEvent.VK_DOWN)) {

@@ -63,3 +63,43 @@ internal fun blurLyricsArtwork(
     }
     return source
 }
+
+internal data class LyricsImageLayout(
+    val contentScale: Float,
+) {
+    val padding = 28f * contentScale
+    val artworkSize = 64f * contentScale
+    val lyricsTop = 110f * contentScale
+    val footerTop = 340f - 72f * contentScale
+    val lyricsWidth = 340f - 2f * padding
+    val lyricsHeight = footerTop - 12f * contentScale - lyricsTop
+}
+
+internal fun lyricsImageLayout(contentScale: Float): LyricsImageLayout = LyricsImageLayout(contentScale.coerceIn(0.6f, 1.35f))
+
+internal data class LyricsTextFit(
+    val fontSize: Float,
+    val drawScale: Float,
+)
+
+internal fun fitLyricsImageText(
+    height: Float,
+    textScale: Float,
+    measureHeight: (Float) -> Float,
+): LyricsTextFit {
+    fun fit(maximum: Float): Float {
+        var low = 0.25f
+        var high = maximum.coerceAtLeast(low)
+        repeat(16) {
+            val mid = (low + high) / 2f
+            if (measureHeight(mid) <= height) low = mid else high = mid
+        }
+        return low
+    }
+    val automatic = fit(50f)
+    val requested = automatic * textScale.coerceIn(0.5f, 2f)
+    val fontSize = if (requested <= automatic) requested else fit(requested)
+    // Very long lines may still exceed the box at the minimum font size. Scale the entire
+    // measured layout so every selected character fits, including its line spacing.
+    return LyricsTextFit(fontSize, (height / measureHeight(fontSize).coerceAtLeast(1f)).coerceAtMost(1f))
+}

@@ -1271,6 +1271,7 @@ internal fun LyricsViewWithPosition(
 ) {
     val currentPosition by viewModel.currentPosition.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
 
@@ -1278,6 +1279,7 @@ internal fun LyricsViewWithPosition(
         noLyricsText = stringResource(Res.string.lyrics_not_found),
         translationErrorText = if (uiState.lyricsTranslationFailed) stringResource(Res.string.error_occurred) else null,
         autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
+        onShareSelection = shareLyrics,
         lyricsProvidedBy = { providerName -> providedByText?.takeIf { providerName == displayedProvider } ?: providerName },
         lyrics = lyrics,
         songwriters = songwriters,
