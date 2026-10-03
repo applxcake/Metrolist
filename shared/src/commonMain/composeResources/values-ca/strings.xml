@@ -1962,7 +1962,7 @@
     <string name="device_connect_summary">Associa dispositius de confiança a la teva xarxa local. Les connexions estan xifrades.</string>
     <string name="lyrics_source_preference">Fonts de lletres manuals</string>
     <string name="lastfm_scrobble_percentage">Percentatge: %1$d%2$s</string>
-    <string name="updates_download_progress">Baixant l\u0027actualització: %1$d%2$s</string>
+    <string name="updates_download_progress">Baixant l\'actualització: %1$d%2$s</string>
     <string name="lyrics_show_translations">Mostra les traduccions</string>
     <string name="device_connect_signed_out_pairing">Sessió tancada: compara el codi d\'emparellament a ambdós dispositius abans d\'aprovar.</string>
     <string name="device_connect_pair">Emparellar</string>
