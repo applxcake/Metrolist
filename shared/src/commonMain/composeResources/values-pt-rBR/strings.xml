@@ -576,7 +576,7 @@
     <string name="minimum_song_duration_desc">Oculte músicas com menos de %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas gerados por IA conhecidos</string>
     <string name="block_ai_slop_artists_desc">Oculte canais listados por Override92/AiSList. A lista CC BY-NC 4.0 atualiza diariamente e fica disponível offline.</string>
-    <string name="content_filters_artist_display">Exibição do Artista</string>
+    <string name="content_filters_artist_display">Exibição do artista</string>
     <string name="show_subscriber_count">Exibir contagem de inscritos</string>
     <string name="show_subscriber_count_desc">Exibe contagem de inscritos no YouTube nas páginas de artista</string>
     <string name="show_monthly_listeners">Exibir ouvintes mensais</string>
@@ -747,7 +747,7 @@
     <string name="device_connect_discovered">Descoberto</string>
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
-    <string name="disliked_song">Marcada como \u0027Não gostei\u0027</string>
+    <string name="disliked_song">Marcada como \'Não gostei\'</string>
     <string name="dislike_song">Não gostei</string>
     <string name="done">Pronto</string>
     <string name="download_not_found">Download não encontrado</string>
@@ -897,10 +897,10 @@
     <string name="refreshing">Atualizando</string>
     <string name="remove">Excluir</string>
     <string name="remove_all">Remover tudo</string>
-    <string name="removed_dislike">\u0027Não gostei\u0027 removido</string>
+    <string name="removed_dislike">\'Não gostei\' removido</string>
     <string name="removed_download">Download removido</string>
     <string name="removed_from_library">Removido da biblioteca</string>
-    <string name="remove_dislike">Remover \u0027Não gostei\u0027</string>
+    <string name="remove_dislike">Remover \'Não gostei\'</string>
     <string name="remove_from_device">Removido do dispositivo</string>
     <string name="remove_from_favorites">Remover das Curtidas</string>
     <string name="remove_from_recent_question">Remover da aba recentes?</string>
@@ -1435,7 +1435,7 @@
     <string name="detail_duration">Duração</string>
     <string name="detail_explicit">Explícito</string>
     <string name="detail_title">Título</string>
-    <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027</string>
+    <string name="dislike_this_song_on_youtube_music">Marca essa música como \'Não gostei\'</string>
     <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="selected">Selecionado</string>
@@ -2212,4 +2212,20 @@
     <string name="downloading_count">Baixando (%1$d)</string>
     <string name="no_recommendations">Sem recomendações</string>
     <string name="app_logs">Registros do Aplicativo</string>
+    <string name="settings_history_playlists">Playlists do histórico de reprodução</string>
+    <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
+    <string name="playlist_imports_description">Importa playlists de Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
+    <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
+    <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e notificará você quando terminar.</string>
+    <string name="check_for_updates">Verificar atualizações</string>
+    <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
+    <string name="blocked_users">Usuários bloqueados</string>
+    <string name="history_playlist_weekly">Músicas Mais Tocadas da Semana</string>
+    <string name="history_playlist_monthly">Músicas Mais Tocadas do Mês</string>
+    <string name="player_canvas_desc">Exibir conteúdo animado do Canvas no player expandido quando disponível.</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
+    <string name="apple_music_session_sign_in">Faça login com seu Apple ID na janela acima para continuar.</string>
+    <string name="import_deezer_session_sign_in">Faça login com sua conta Deezer na janela acima para continuar.</string>
 </resources>
