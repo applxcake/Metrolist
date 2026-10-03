@@ -205,6 +205,13 @@ val verifyReleaseDistributableJars =
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 
+            check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
+                "Release distributable must not contain kotlin-reflect"
+            }
+            check(jars.none { it.name.startsWith("pinyin-") || it.name.startsWith("nlp-common-") || it.name.startsWith("heaven-") }) {
+                "Release distributable must use the in-tree Mandarin table"
+            }
+
             URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
                 listOf(
                     "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
@@ -225,6 +232,12 @@ val verifyReleaseDistributableJars =
                         archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
                     }
                 }
+            }
+            check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
+                "Release distributable must not contain repackaged kotlin-reflect classes"
+            }
+            check("romanization/mandarin.bin" in packagedEntries) {
+                "Release distributable is missing the Mandarin table"
             }
             if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
                 throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")

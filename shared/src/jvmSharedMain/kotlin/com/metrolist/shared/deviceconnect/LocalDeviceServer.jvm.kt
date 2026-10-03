@@ -53,7 +53,7 @@ actual class LocalDeviceServer {
         val config =
             serverConfig {
                 parentCoroutineContext = scope.coroutineContext
-                // Android omits kotlin-reflect; only directly installed modules are supported.
+                // Android and desktop omit kotlin-reflect; only directly installed modules are supported.
                 developmentMode = false
                 watchPaths = emptyList()
                 module {

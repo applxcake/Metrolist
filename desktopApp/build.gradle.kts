@@ -55,6 +55,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Apply to the real runtime consumed by run, ProGuard, and jpackage.
+configurations.matching { it.name.startsWith("jvm") }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+}
+
 group = "com.metrolist"
 val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion

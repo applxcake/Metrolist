@@ -6,7 +6,6 @@ androidxTest = "1.7.0"
 componentsResources = "1.12.1"
 composenativetray = "2.1.6"
 kuromoji = "0.9.0"
-pinyin = "0.4.0"
 jsystemthemedetector = "3.9"
 kotlin = "2.4.20"
 compose = "1.12.1"
@@ -122,7 +121,6 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kuromoji-core = { module = "com.atilika.kuromoji:kuromoji-core", version.ref = "kuromoji" }
 kuromoji-ipadic = { module = "com.atilika.kuromoji:kuromoji-ipadic", version.ref = "kuromoji" }
-pinyin = { module = "com.github.houbb:pinyin", version.ref = "pinyin" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 dbusJavaCore = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbusJava" }
 dbusJavaTransportNativeUnix = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbusJava" }

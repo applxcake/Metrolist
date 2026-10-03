@@ -15,6 +15,7 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.File
@@ -35,6 +36,11 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.ksp)
+}
+
+// Ktor uses directly installed modules; reflective loading and development reload are disabled.
+configurations.matching { it.name.startsWith("desktop") }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
 }
 
 val ffmpegVersion = "8.1.2-1.5.14"
@@ -368,7 +374,6 @@ kotlin {
                 implementation(files(desktopFfmpegNatives))
                 implementation(libs.kuromoji.core)
                 implementation(kuromojiCodeOnlyDependency)
-                implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
             }
@@ -402,7 +407,15 @@ kotlin {
     }
 }
 
+tasks.named<ProcessResources>("desktopProcessResources") {
+    from(rootProject.layout.projectDirectory.dir("desktopApp/src/desktopMain/resources")) {
+        include("romanization/**")
+    }
+}
+
 tasks.named<Test>("desktopTest") {
+    systemProperty("metrolist.test.withoutReflection", "true")
+    systemProperty("io.ktor.development", "true")
     environment(
         "XDG_DATA_HOME",
         layout.buildDirectory
@@ -844,10 +857,10 @@ tasks.withType<Test>().configureEach {
 val testServerWithoutReflection =
     tasks.register<Test>("testServerWithoutReflection") {
         group = "verification"
-        description = "Runs the shared server integration tests with Android's reflection-free runtime."
+        description = "Runs server integration tests on the reflection-free desktop runtime."
         val desktopTest = tasks.named<Test>("desktopTest").get()
         testClassesDirs = desktopTest.testClassesDirs
-        classpath = desktopTest.classpath.filter { !it.name.startsWith("kotlin-reflect-") }
+        classpath = desktopTest.classpath
         environment(
             "XDG_DATA_HOME",
             layout.buildDirectory

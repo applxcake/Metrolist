@@ -27,7 +27,6 @@
 -keep class org.jetbrains.skiko.** { *; }
 -keep interface org.jetbrains.skiko.** { *; }
 -keep class androidx.compose.ui.awt.** { *; }
--keep class com.github.houbb.pinyin.** { public <init>(); }
 # EnumMap reflects this method when Kuromoji initializes its dictionary map.
 -keepclassmembers enum com.atilika.kuromoji.viterbi.ViterbiNode$Type {
     public static **[] values();
@@ -56,8 +55,15 @@
 -keep class org.freedesktop.dbus.transport.jre.NativeTransportProvider { *; }
 -keep class org.slf4j.simple.SimpleServiceProvider { *; }
 
+# Ktor's optional named-module, receive(KClass), and development reload helpers.
+# LocalDeviceServer uses direct modules, explicit serializers, and developmentMode=false.
+# See docs/android-kotlin-reflect.md and docs/desktop-size-reduction.md.
+-dontwarn kotlin.reflect.full.KCallables
+-dontwarn kotlin.reflect.full.KClasses
+-dontwarn kotlin.reflect.full.KClassifiers
+-dontwarn kotlin.reflect.jvm.ReflectJvmMapping
+
 # Optional integrations absent from the runtime.
--dontwarn com.github.houbb.**
 -dontwarn io.github.g00fy2.versioncompare.**
 -dontwarn okhttp3.internal.graal.**
 -dontwarn okhttp3.internal.platform.**
