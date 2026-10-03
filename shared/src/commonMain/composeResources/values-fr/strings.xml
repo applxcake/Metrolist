@@ -1436,4 +1436,5 @@
     <string name="widget_recognizer_channel_name">Reconnaissance Musicale</string>
     <string name="widget_recognizer_channel_desc">Affiche une notification lors de l’identification d’un titre à partir du widget</string>
     <string name="widget_recognizer_notification_text">Enregistrement audio pour identifier le titre…</string>
+    <string name="language_hinglish">Hinglish (alphabet latin)</string>
 </resources>

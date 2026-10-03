@@ -18,6 +18,34 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopPlaybackLibraryTest {
     @Test
+    fun playlistsAreUsableWhileMembershipIsStillLoading() =
+        runTest {
+            val membership = CompletableDeferred<Unit>()
+            val playlists = listOf(PlaylistItem("VLplaylist", "Playlist", null, isEditable = true))
+            val song = SongItem("song", "Song", null, emptyList(), null)
+            val library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("Injected loader") },
+                    loadPlaylists = { playlists },
+                    containsSong = { _, _ ->
+                        membership.await()
+                        true
+                    },
+                )
+            library.showAddToPlaylistSong = song
+            library.fetchUserPlaylists(song, signedIn = true)
+            runCurrent()
+            assertEquals(playlists, library.userPlaylists)
+            assertFalse(library.isUserPlaylistsLoading)
+            assertTrue(library.userPlaylistMembership.isEmpty())
+            library.dismissAddToPlaylist()
+            membership.complete(Unit)
+            runCurrent()
+            assertTrue(library.userPlaylistMembership.isEmpty())
+        }
+
+    @Test
     fun albumAddsEveryTrackInOrderSkipsDuplicatesAndReportsFailures() =
         runTest {
             val songs =

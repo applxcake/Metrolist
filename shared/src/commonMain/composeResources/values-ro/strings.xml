@@ -2087,4 +2087,5 @@
     <string name="settings_history_playlists">Playlist-uri din istoricul de ascultare</string>
     <string name="settings_history_playlists_desc">Creează playlist-uri săptămânale și lunare din istoricul tău de ascultare. Se actualizează automat și apar în biblioteca ta.</string>
     <string name="player_canvas_desc">Afișează conținutul Canvas animat în playerul extins când este disponibil.</string>
+    <string name="language_hinglish">Hinglish (alfabet latin)</string>
 </resources>

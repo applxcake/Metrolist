@@ -1,5 +1,6 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow
 import java.io.Closeable
@@ -21,7 +22,18 @@ data class CastMedia(
     val artworkUrl: String?,
     val resource: PlaybackResource,
     val durationMs: Long,
-)
+    val artist: String? = null,
+    val album: String? = null,
+) {
+    constructor(song: SongItem, artworkUrl: String?, resource: PlaybackResource, durationMs: Long) : this(
+        song.title,
+        artworkUrl,
+        resource,
+        durationMs,
+        song.artists.joinToString(", ") { it.name }.takeIf(String::isNotBlank),
+        song.album?.name,
+    )
+}
 
 internal data class CastSessionState(
     val connected: Boolean = false,

@@ -197,4 +197,5 @@
     <string name="openrouter_auth_code">ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ</string>
     <string name="tempo_and_pitch">ਗਤੀ ਅਤੇ ਸੁਰ ਦੀ ਉਚਾਈ</string>
     <string name="playback_pitch">ਸੁਰ ਦੀ ਉਚਾਈ (ਅੱਧੇ ਸੁਰ)</string>
+    <string name="language_hinglish">ਹਿੰਗਲਿਸ਼ (ਲਾਤੀਨੀ ਲਿਪੀ)</string>
 </resources>

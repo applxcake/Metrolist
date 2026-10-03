@@ -405,6 +405,10 @@ class PlaylistViewModel(
                         val remoteId = playlist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
                         if (playlist != null) {
                             val result = addSongToPlaylist(database, playlist, song, allowDuplicate)
+                            if (result == AddSongToPlaylistResult.InProgress) {
+                                _operationState.value = PlaylistOperationState()
+                                return@withLock
+                            }
                             if (result == AddSongToPlaylistResult.AlreadyPresent) {
                                 _operationState.value = PlaylistOperationState(message = resources.getString(R.string.skipped_duplicate))
                                 return@withLock

@@ -3,6 +3,7 @@ package com.metrolist.android.ui.components
 import android.content.Context
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,10 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -42,6 +48,8 @@ import com.metrolist.shared.playback.SeekableMediaSource
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 private const val TAG = "ArtworkVideo"
 
@@ -91,10 +99,14 @@ fun AnimatedCoverVideo(
     cacheKey: String? = null,
     playing: Boolean = true,
     dataSourceFactory: DataSource.Factory? = null,
+    onFrame: ((ImageBitmap?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val currentOnError = rememberUpdatedState(onError)
     val currentOnReadyChanged = rememberUpdatedState(onReadyChanged)
+    val currentOnFrame = rememberUpdatedState(onFrame)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var textureView by remember(url, playbackResource) { mutableStateOf<TextureView?>(null) }
     val openSources =
         remember(url, headers, playbackResource, cacheKey, dataSourceFactory) {
             mutableListOf<SeekableMediaSource>()
@@ -195,6 +207,7 @@ fun AnimatedCoverVideo(
                 override fun onPlayerError(error: PlaybackException) {
                     YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
                     hasRenderedFrame = false
+                    currentOnFrame.value?.invoke(null)
                     currentOnReadyChanged.value?.invoke(false)
                     currentOnError.value?.invoke()
                 }
@@ -202,6 +215,7 @@ fun AnimatedCoverVideo(
         videoPlayer.addListener(listener)
         onDispose {
             currentOnReadyChanged.value?.invoke(false)
+            currentOnFrame.value?.invoke(null)
             videoPlayer.removeListener(listener)
             videoPlayer.release()
             openSources.forEach(SeekableMediaSource::close)
@@ -226,6 +240,24 @@ fun AnimatedCoverVideo(
         onStopOrDispose { videoPlayer.pause() }
     }
 
+    LaunchedEffect(videoPlayer, textureView, onFrame != null, hasRenderedFrame, lifecycle) {
+        if (onFrame == null || !hasRenderedFrame) return@LaunchedEffect
+        val texture = textureView ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                // Sample the existing decoder at low resolution; the blur does not need full-rate frames.
+                if (texture.isAvailable && texture.width > 0 && texture.height > 0) {
+                    val width = (64L * texture.width / maxOf(texture.width, texture.height)).toInt().coerceAtLeast(1)
+                    val height = (64L * texture.height / maxOf(texture.width, texture.height)).toInt().coerceAtLeast(1)
+                    runCatching { texture.getBitmap(width, height) }
+                        .getOrNull()
+                        ?.let { currentOnFrame.value?.invoke(it.asImageBitmap()) }
+                }
+                delay(500L)
+            }
+        }
+    }
+
     key(url) {
         AndroidView(
             factory = {
@@ -233,6 +265,7 @@ fun AnimatedCoverVideo(
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShutterBackgroundColor(Color.TRANSPARENT)
                     player = videoPlayer
+                    textureView = videoSurfaceView as? TextureView
                 }
             },
             update = { it.player = videoPlayer },

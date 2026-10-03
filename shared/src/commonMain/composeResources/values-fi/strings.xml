@@ -2019,4 +2019,5 @@
     <string name="settings_history_playlists_desc">Luo viikoittaisia ja kuukausittaisia soittolistoja kuunteluhistoriastasi. Ne päivittyvät automaattisesti ja ilmestyvät kirjastoosi.</string>
     <string name="history_playlist_weekly">Viikon suosikkikappaleesi</string>
     <string name="player_canvas_desc">Näytä animoidut taustat laajennetussa soittimessa, kun mahdollista.</string>
+    <string name="language_hinglish">Hinglish (latinalainen kirjaimisto)</string>
 </resources>

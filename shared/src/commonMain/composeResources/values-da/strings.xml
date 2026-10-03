@@ -52,4 +52,5 @@
     <string name="openrouter_auth_code">Godkendelseskode</string>
     <string name="tempo_and_pitch">Tempo og tonehøjde</string>
     <string name="playback_pitch">Tonehøjde (halvtoner)</string>
+    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
 </resources>

@@ -291,6 +291,8 @@ class PlayerConnection(
     private val _playbackState = MutableStateFlow(PlaybackState.IDLE)
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
+    private val pendingQueueAdditions = mutableListOf<Pair<SongItem, Boolean>>()
+
     private val serviceConnection =
         object : ServiceConnection {
             override fun onServiceConnected(
@@ -304,6 +306,8 @@ class PlayerConnection(
                 _isConnected.value = true
 
                 observeService(s)
+                pendingQueueAdditions.forEach { (song, playNext) -> s.player.addToQueue(song, playNext) }
+                pendingQueueAdditions.clear()
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
@@ -948,7 +952,20 @@ class PlayerConnection(
             }
         val action = if (playNext) DcPlaybackAction.PLAY_NEXT else DcPlaybackAction.ADD
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action, songs = listOf(preparedSong)))) return
-        musicService?.player?.addToQueue(preparedSong, playNext)
+        addToLocalQueue(preparedSong, playNext)
+    }
+
+    private fun addToLocalQueue(
+        song: SongItem,
+        playNext: Boolean,
+    ) {
+        val player = musicService?.player
+        if (player != null) {
+            player.addToQueue(song, playNext)
+        } else {
+            // BIND_AUTO_CREATE starts the service; retain actions until its asynchronous connection completes.
+            pendingQueueAdditions += song to playNext
+        }
     }
 
     override fun removeQueueEntry(entryKey: Long): QueueRemoval? = removeQueueEntries(setOf(entryKey))
@@ -1152,7 +1169,7 @@ class PlayerConnection(
     }
 
     fun addToQueueFromRemote(song: SongItem) {
-        musicService?.player?.addToQueue(song)
+        addToLocalQueue(song, playNext = false)
     }
 
     fun skipToNextFromRemote() {

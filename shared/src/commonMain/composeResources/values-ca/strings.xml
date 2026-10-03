@@ -2033,4 +2033,5 @@
     <string name="widget_recognizer_channel_name">Reconeixement de música</string>
     <string name="widget_recognizer_channel_desc">Mostra una notificació en reconèixer una cançó amb el widget</string>
     <string name="widget_recognizer_notification_text">Enregistrant so per identificar la cançó…</string>
+    <string name="language_hinglish">Hinglish (alfabet llatí)</string>
 </resources>

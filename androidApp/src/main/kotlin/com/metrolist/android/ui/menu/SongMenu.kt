@@ -149,6 +149,10 @@ fun SongMenu(
                                 return@launch
                             }
                         when (result) {
+                            AddSongToPlaylistResult.InProgress -> {
+                                return@launch
+                            }
+
                             AddSongToPlaylistResult.Added -> {
                                 Toast
                                     .makeText(
@@ -176,7 +180,8 @@ fun SongMenu(
                     TextButton(onClick = {
                         duplicatePlaylist = null
                         scope.launch {
-                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
+                            val result = withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
+                            if (result == AddSongToPlaylistResult.InProgress) return@launch
                             Toast
                                 .makeText(
                                     context,

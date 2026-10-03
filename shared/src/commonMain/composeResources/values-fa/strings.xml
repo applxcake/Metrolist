@@ -334,4 +334,5 @@
     <string name="openrouter_auth_code">کد مجوز</string>
     <string name="tempo_and_pitch">تمپو و زیر و بمی صدا</string>
     <string name="playback_pitch">زیر و بمی صدا (نیم‌پرده)</string>
+    <string name="language_hinglish">هینگلیش (خط لاتین)</string>
 </resources>

@@ -104,15 +104,16 @@ fun SettingsScreen(
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
     val systemDefaultLabel = stringResource(R.string.app_language_system)
+    val hinglishLabel = stringResource(R.string.language_hinglish)
     val contentLanguageChoices =
-        remember(systemLocale, systemDefaultLabel) {
+        remember(systemLocale, systemDefaultLabel, hinglishLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
                 BuildConfig.BUNDLED_LANGUAGE_TAGS
                     .split(',')
                     .asSequence()
                     .map { tag ->
                         val locale = Locale.forLanguageTag(tag)
-                        val label = locale.getDisplayName(locale).ifBlank { tag }
+                        val label = if (tag == "hin") hinglishLabel else locale.getDisplayName(locale).ifBlank { tag }
                         SettingsChoice(tag, label)
                     }.sortedBy(SettingsChoice::label)
                     .toList()

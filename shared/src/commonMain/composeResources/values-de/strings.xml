@@ -2033,4 +2033,5 @@
     <string name="history_playlist_weekly">Wöchentliche Top-Songs</string>
     <string name="history_playlist_monthly">Monatliche Top-Songs</string>
     <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar.</string>
+    <string name="language_hinglish">Hinglish (lateinische Schrift)</string>
 </resources>

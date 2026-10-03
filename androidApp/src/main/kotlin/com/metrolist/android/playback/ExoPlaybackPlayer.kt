@@ -178,6 +178,12 @@ internal fun shouldRestartCurrentItem(
     currentQueueIndex: Int,
 ): Boolean = playbackPositionMs >= RESTART_CURRENT_ITEM_THRESHOLD_MS || currentQueueIndex <= 0
 
+internal fun MusicQueue.selectFirstIfUnselected(): Boolean {
+    if (currentSong() != null || items.value.isEmpty()) return false
+    skipTo(0)
+    return true
+}
+
 internal fun shouldRequestQueueCurrent(
     currentSong: SongItem?,
     queueSong: SongItem,
@@ -731,6 +737,7 @@ class ExoPlaybackPlayer(
             insertIndex = index,
         )
         cancelNextIfQueueTargetChanged()
+        if (queue.selectFirstIfUnselected()) syncCurrentSong()
     }
 
     override fun addToQueue(
@@ -770,6 +777,7 @@ class ExoPlaybackPlayer(
             )
         }
         cancelNextIfQueueTargetChanged()
+        if (queue.selectFirstIfUnselected()) syncCurrentSong()
     }
 
     override fun removeQueueItem(index: Int) {

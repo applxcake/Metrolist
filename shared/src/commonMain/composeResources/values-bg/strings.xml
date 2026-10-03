@@ -229,4 +229,5 @@
     <string name="widget_recognizer_channel_name">Разпознаване на песен</string>
     <string name="widget_recognizer_notification_text">Записване на аудио за да разпознае песен…</string>
     <string name="widget_recognizer_channel_desc">Показва известие при идентифициране на песен от уиджета</string>
+    <string name="language_hinglish">Хинглиш (латиница)</string>
 </resources>

@@ -1176,4 +1176,5 @@
     <string name="openrouter_auth_code">Autorisatiecode</string>
     <string name="tempo_and_pitch">Tempo en toonhoogte</string>
     <string name="playback_pitch">Toonhoogte (halve tonen)</string>
+    <string name="language_hinglish">Hinglish (Latijns schrift)</string>
 </resources>

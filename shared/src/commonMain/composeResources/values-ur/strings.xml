@@ -47,4 +47,5 @@
     <string name="openrouter_auth_code">اجازت نامے کا کوڈ</string>
     <string name="tempo_and_pitch">رفتار اور آواز کی اونچائی</string>
     <string name="playback_pitch">آواز کی اونچائی (نیم سر)</string>
+    <string name="language_hinglish">ہنگلش (لاطینی رسم الخط)</string>
 </resources>

@@ -962,4 +962,5 @@
     <string name="openrouter_auth_code">Ауторизациони код</string>
     <string name="tempo_and_pitch">Темпо и висина тона</string>
     <string name="playback_pitch">Висина тона (полустепени)</string>
+    <string name="language_hinglish">Хинглиш (латиница)</string>
 </resources>

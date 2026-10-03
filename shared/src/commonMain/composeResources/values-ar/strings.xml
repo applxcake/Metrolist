@@ -350,4 +350,5 @@
     <string name="widget_recognizer_channel_name">التعرف على الموسيقى</string>
     <string name="widget_recognizer_channel_desc">يعرض إشعارًا أثناء تحديد أغنية من الأداة</string>
     <string name="widget_recognizer_notification_text">تسجيل الصوت لتحديد الأغنية…</string>
+    <string name="language_hinglish">هينغليش (الأبجدية اللاتينية)</string>
 </resources>

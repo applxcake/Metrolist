@@ -445,13 +445,13 @@ class PlayHistoryRepository(
     private fun estimatePlayedAtMs(
         playedText: String,
         index: Int,
-    ): Long {
+    ): Long? {
         val now = System.currentTimeMillis()
-        val lower = playedText.lowercase()
+        val lower = playedText.trim().lowercase()
         parseHistoryMonth(lower)?.let { monthStartMs ->
             return monthStartMs + 12 * 3_600_000L + index * 5 * 60_000L
         }
-        if ("today" in lower) return now - (index + 1L) * 5 * 60_000L
+        if (lower == "today") return now - (index + 1L) * 5 * 60_000L
         return estimateHistoryPlayedAtMs(playedText, index, now)
     }
 

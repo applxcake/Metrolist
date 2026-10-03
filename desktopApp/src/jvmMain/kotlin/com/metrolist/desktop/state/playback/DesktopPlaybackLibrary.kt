@@ -128,7 +128,9 @@ internal class DesktopPlaybackLibrary(
             scope.launch {
                 try {
                     val playlists = loadPlaylists(signedIn)
-                    if (isCurrent()) userPlaylists = playlists
+                    if (!isCurrent()) return@launch
+                    userPlaylists = playlists
+                    isUserPlaylistsLoading = false
                     val membership =
                         playlists
                             .map { playlist ->

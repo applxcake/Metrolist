@@ -465,4 +465,5 @@
     <string name="openrouter_auth_code">అనుమతి కోడ్</string>
     <string name="tempo_and_pitch">టెంపో మరియు పిచ్</string>
     <string name="playback_pitch">శ్రుతి (అర్ధ స్వరాలు)</string>
+    <string name="language_hinglish">హింగ్లిష్ (లాటిన్ లిపి)</string>
 </resources>

@@ -61,7 +61,7 @@ internal class DesktopCastPlayback(
             val connected =
                 manager.cast(
                     device,
-                    CastMedia(song.title, latest.artwork, resource, latest.durationMs),
+                    CastMedia(song, latest.artwork, resource, latest.durationMs),
                     latest.positionMs,
                     latest.playing,
                     latest.volume,
@@ -124,7 +124,7 @@ internal class DesktopCastPlayback(
         val active = manager.state.value
         if (!active.isConnected || !active.hasEnded || active.mediaGeneration != remote.mediaGeneration ||
             !manager.replaceMedia(
-                CastMedia(next.title, next.previewThumbnailUrl, resource, next.duration?.times(1_000L) ?: 0L),
+                CastMedia(next, next.previewThumbnailUrl, resource, next.duration?.times(1_000L) ?: 0L),
                 0L,
                 active.isPlaying || active.hasEnded,
                 active.volume,

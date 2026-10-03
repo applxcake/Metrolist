@@ -74,7 +74,7 @@ const val HISTORY_SNAPSHOT_ARTIST_MATCH_SQL =
     "((blocked_snapshot.artistNamesJson IS NOT NULL AND instr(lower(blocked_snapshot.artistNamesJson), lower(?)) > 0) " +
         "OR (blocked_snapshot.artistNamesJson IS NULL AND lower(trim(blocked_snapshot.artists)) = lower(trim(?))))"
 
-suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long) {
+suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long?) {
     historySyncMutex.withLock {
         val repository = GlobalYouTubeRepository.instance
         if (!repository.isHistorySyncEnabled()) return
@@ -89,10 +89,10 @@ suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long) {
 
 suspend fun MusicDatabase.applyYouTubeHistoryEntry(
     entry: YouTubeHistoryEntry,
-    playedAt: Long,
+    playedAt: Long?,
     known: MutableList<StoredHistoryRow>? = null,
 ) {
-    if (entry.song.id.isBlank()) return
+    if (entry.song.id.isBlank() || playedAt == null || playedAt <= 0L) return
     val rows = known ?: history().toMutableList()
     val existing =
         entry.feedbackToken?.let { token ->

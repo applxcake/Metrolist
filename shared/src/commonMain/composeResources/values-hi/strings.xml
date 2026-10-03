@@ -1000,4 +1000,5 @@
     <string name="openrouter_auth_code">प्राधिकरण कोड</string>
     <string name="tempo_and_pitch">गति व स्वरमान</string>
     <string name="playback_pitch">स्वरमान (अर्धस्वर)</string>
+    <string name="language_hinglish">हिंग्लिश (लैटिन लिपि)</string>
 </resources>

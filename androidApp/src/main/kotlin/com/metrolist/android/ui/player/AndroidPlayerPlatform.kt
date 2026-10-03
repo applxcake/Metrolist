@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -216,6 +217,7 @@ class AndroidPlayerPlatform(
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     ) = AndroidAnimatedCoverVideo(
         url = url,
@@ -227,6 +229,7 @@ class AndroidPlayerPlatform(
         dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
         onError = onError,
         onReadyChanged = onReadyChanged,
+        onFrame = onFrame,
     )
 
     @Composable

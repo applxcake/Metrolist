@@ -2016,4 +2016,5 @@
     <string name="history_playlist_weekly">Top kanta ng linggo</string>
     <string name="history_playlist_monthly">Top kanta ng buwan</string>
     <string name="player_canvas_desc">Ipakita ang animated Canvas content sa expanded player kapag available.</string>
+    <string name="language_hinglish">Hinglish (sulat Latin)</string>
 </resources>

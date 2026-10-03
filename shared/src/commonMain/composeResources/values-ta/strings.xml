@@ -220,4 +220,5 @@
     <string name="openrouter_auth_code">அங்கீகாரக் குறியீடு</string>
     <string name="tempo_and_pitch">டெம்போ மற்றும் சுருதி</string>
     <string name="playback_pitch">சுருதி (அரைச் சுரங்கள்)</string>
+    <string name="language_hinglish">ஹிங்லிஷ் (லத்தீன் எழுத்து)</string>
 </resources>

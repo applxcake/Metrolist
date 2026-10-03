@@ -48,4 +48,5 @@
     <string name="openrouter_auth_code">අවසර කේතය</string>
     <string name="tempo_and_pitch">වේගය සහ ස්වර උස</string>
     <string name="playback_pitch">ස්වර උස (අර්ධ ස්වර)</string>
+    <string name="language_hinglish">හිංග්ලිෂ් (ලතින් අක්ෂර)</string>
 </resources>

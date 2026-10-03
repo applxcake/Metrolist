@@ -55,6 +55,7 @@ import com.metrolist.shared.generated.resources.app_font_maple_mono
 import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.device_language
+import com.metrolist.shared.generated.resources.language_hinglish
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
 import com.metrolist.shared.generated.resources.settings_artist_source_itunes
@@ -124,7 +125,12 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         DesktopLocaleManager.languages().map { language ->
             SettingsChoice(
                 id = language.tag,
-                label = if (language.isSystem) systemDefaultLabel else requireNotNull(language.displayName),
+                label =
+                    when {
+                        language.isSystem -> systemDefaultLabel
+                        language.tag == "hin" -> stringResource(Res.string.language_hinglish)
+                        else -> requireNotNull(language.displayName)
+                    },
             )
         }
     val deviceLanguageLabel = stringResource(Res.string.device_language)

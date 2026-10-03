@@ -242,6 +242,7 @@ internal fun FullscreenThumbnailBackground(
         return
     }
 
+    var canvasFrame by remember(animatedCoverUrl, animatedCoverPlaybackResource) { mutableStateOf<ImageBitmap?>(null) }
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
     val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
     val fadeStart = rawStart.coerceIn(0f, 0.75f)
@@ -321,10 +322,11 @@ internal fun FullscreenThumbnailBackground(
             label = "artworkCrossfade",
         ) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, reduceVisualEffects)
+            val backdropBitmap = canvasFrame ?: artworkBitmap
             if (artworkBitmap != null) {
-                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
+                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur && backdropBitmap != null) {
                     FullscreenBlurredBackdropCanvas(
-                        artwork = artworkBitmap,
+                        artwork = backdropBitmap,
                         scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
                         reduceVisualEffects = reduceVisualEffects,
                     )
@@ -358,13 +360,14 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
-                if (
-                    playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                    playerBackground == PlayerBackgroundStyle.GRADIENT ||
-                    playerBackground == PlayerBackgroundStyle.LIQUID
+                if (backdropBitmap != null && (
+                        playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                            playerBackground == PlayerBackgroundStyle.GRADIENT ||
+                            playerBackground == PlayerBackgroundStyle.LIQUID
+                    )
                 ) {
                     FullscreenMirroredBlurCanvas(
-                        artwork = artworkBitmap,
+                        artwork = backdropBitmap,
                         mirrorSeamFraction = mirrorSeam,
                         mirrorRevealMask = mirrorRevealMask,
                         scrimAlpha =
@@ -386,7 +389,19 @@ internal fun FullscreenThumbnailBackground(
                 videoBytes = animatedCoverVideoBytes,
                 headers = animatedCoverHeaders,
                 playbackResource = animatedCoverPlaybackResource,
-                onError = { onAnimatedCoverError(animatedCoverUrl) },
+                onError = {
+                    canvasFrame = null
+                    onAnimatedCoverError(animatedCoverUrl)
+                },
+                onFrame =
+                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                        playerBackground == PlayerBackgroundStyle.GRADIENT ||
+                        playerBackground == PlayerBackgroundStyle.LIQUID
+                    ) {
+                        { canvasFrame = it }
+                    } else {
+                        null
+                    },
                 modifier =
                     Modifier
                         .fillMaxWidth()

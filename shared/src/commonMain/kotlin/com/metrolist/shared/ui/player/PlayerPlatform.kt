@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.model.SongItem
@@ -87,6 +88,7 @@ interface PlayerPlatform {
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     )
 
@@ -173,6 +175,7 @@ internal fun AnimatedCoverVideo(
     playing: Boolean = true,
     onError: (() -> Unit)? = null,
     onReadyChanged: ((Boolean) -> Unit)? = null,
+    onFrame: ((ImageBitmap?) -> Unit)? = null,
 ) = LocalPlayerPlatform.current.AnimatedCoverVideo(
     url = url,
     headers = headers,
@@ -182,5 +185,6 @@ internal fun AnimatedCoverVideo(
     playing = playing,
     onError = onError,
     onReadyChanged = onReadyChanged,
+    onFrame = onFrame,
     modifier = modifier,
 )

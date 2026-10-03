@@ -222,4 +222,5 @@
     <string name="widget_recognizer_channel_name">การค้นหาเพลง</string>
     <string name="widget_recognizer_channel_desc">แสดงการแจ้งเตือนขณะกำลังค้นหาเพลงจากวิดเจ็ต</string>
     <string name="widget_recognizer_notification_text">กำลังบันทึกเสียงเพื่อระบุเพลง…</string>
+    <string name="language_hinglish">ฮิงลิช (อักษรละติน)</string>
 </resources>

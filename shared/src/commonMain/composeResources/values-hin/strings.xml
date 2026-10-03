@@ -709,4 +709,5 @@
     <string name="openrouter_auth_code">Anumati code</string>
     <string name="tempo_and_pitch">Gati aur sur</string>
     <string name="playback_pitch">Sur (semitones)</string>
+    <string name="language_hinglish">Hinglish (Latin lipi)</string>
 </resources>

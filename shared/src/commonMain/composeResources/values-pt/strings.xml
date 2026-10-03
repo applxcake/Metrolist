@@ -673,4 +673,5 @@
     <string name="widget_recognizer_channel_name">Reconhecimento de Música</string>
     <string name="widget_recognizer_channel_desc">Mostra uma notificação quando estiver a identificar uma música com o uso do widget</string>
     <string name="widget_recognizer_notification_text">A gravar aúdio para identificar a música…</string>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
 </resources>

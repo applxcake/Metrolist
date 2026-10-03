@@ -1,9 +1,16 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.net.InetAddress
 import java.net.SocketException
 import kotlin.test.Test
@@ -12,8 +19,55 @@ import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class CastProtocolTest {
+    @Test
+    fun googleCastMusicLoadPreservesSongMetadata() {
+        val song =
+            SongItem(
+                "id",
+                "Title",
+                "https://example.com/art",
+                listOf(ArtistTiny(null, "Artist"), ArtistTiny(null, "Guest")),
+                AlbumTiny(null, "Album"),
+            )
+        val resource =
+            PlaybackResource(
+                "id",
+                "https://example.com/audio",
+                emptyMap(),
+                null,
+                Instant.DISTANT_FUTURE,
+                mimeType = "audio/mp4; codecs=mp4a",
+            )
+        val media = CastMedia(song, song.thumbnail, resource, 12_000L)
+        val payload = googleCastMediaInformation("http://proxy/audio", media)
+        val metadata = payload.getValue("metadata").jsonObject
+        assertEquals("audio/mp4", payload.getValue("contentType").jsonPrimitive.content)
+        assertEquals("3", metadata.getValue("metadataType").jsonPrimitive.content)
+        assertEquals(song.title, metadata.getValue("title").jsonPrimitive.content)
+        assertEquals("Artist, Guest", metadata.getValue("artist").jsonPrimitive.content)
+        assertEquals("Album", metadata.getValue("albumName").jsonPrimitive.content)
+        assertEquals(
+            song.thumbnail,
+            metadata
+                .getValue("images")
+                .jsonArray
+                .single()
+                .jsonObject
+                .getValue("url")
+                .jsonPrimitive.content,
+        )
+        val missing =
+            googleCastMediaInformation(
+                "http://proxy/audio",
+                media.copy(artist = null, album = null),
+            ).getValue("metadata").jsonObject
+        assertFalse("artist" in missing)
+        assertFalse("albumName" in missing)
+    }
+
     @Test
     fun castWireMessageRoundTrips() {
         val expected =

@@ -1814,4 +1814,5 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="apple_music_session_sign_in">Faça login com seu Apple ID na janela acima para continuar.</string>
     <string name="import_deezer_session_sign_in">Faça login com sua conta Deezer na janela acima para continuar.</string>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
 </resources>

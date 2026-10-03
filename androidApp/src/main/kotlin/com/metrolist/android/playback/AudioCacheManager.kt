@@ -264,24 +264,13 @@ class AudioCacheManager(
                 val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
                 val copiedFile = File(tempDir, "$safeId.migrate.tmp")
                 copyAudioTo(entry.filePath, copiedFile)
-                var sourceFile = copiedFile
-                var mimeType = entry.mimeType
-                if ((targetShared || targetCustom) && mimeType.equals("audio/webm", ignoreCase = true)) {
-                    val opusFile = File(tempDir, "$safeId.migrate.opus.tmp")
-                    if (
-                        exportWebmOpus(
-                            copiedFile,
-                            opusFile,
-                            OpusMetadata(entry.title, entry.artist, entry.album),
-                        )
-                    ) {
-                        copiedFile.delete()
-                        sourceFile = opusFile
-                        mimeType = "audio/ogg"
-                    } else {
-                        opusFile.delete()
-                    }
-                }
+                val (sourceFile, mimeType) =
+                    prepareStoredAudio(
+                        copiedFile,
+                        entry.mimeType,
+                        publicStorage = targetShared || targetCustom,
+                        metadata = OpusMetadata(entry.title, entry.artist, entry.album),
+                    )
 
                 val extension = extensionForMimeType(mimeType)
                 val baseName =
@@ -402,29 +391,13 @@ class AudioCacheManager(
                     throw DownloadTransferException(e)
                 }
 
-            var storedMimeType = mimeType
-            var sourceFile = tempFile
-            if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind)) && mimeType.equals("audio/webm", ignoreCase = true)) {
-                val opusFile = File(tempDir, "$safeId.opus.tmp")
-                if (
-                    exportWebmOpus(
-                        source = tempFile,
-                        target = opusFile,
-                        metadata =
-                            OpusMetadata(
-                                title = song.title,
-                                artist = song.artists.joinToString(", ") { it.name },
-                                album = song.album?.name,
-                            ),
-                    )
-                ) {
-                    tempFile.delete()
-                    sourceFile = opusFile
-                    storedMimeType = "audio/ogg"
-                } else {
-                    opusFile.delete()
-                }
-            }
+            val (sourceFile, storedMimeType) =
+                prepareStoredAudio(
+                    tempFile,
+                    mimeType,
+                    publicStorage = isShared(kind) || isCustom(kind),
+                    metadata = OpusMetadata(song.title, song.artists.joinToString(", ") { it.name }, song.album?.name),
+                )
 
             val extension = extensionForMimeType(storedMimeType)
             val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId

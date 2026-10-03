@@ -2070,4 +2070,5 @@
         <item quantity="many">%1$d download falliti</item>
         <item quantity="other">%1$d download falliti</item>
     </plurals>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
 </resources>

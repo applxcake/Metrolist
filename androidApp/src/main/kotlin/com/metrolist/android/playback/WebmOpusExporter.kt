@@ -15,6 +15,25 @@ internal data class OpusMetadata(
     val album: String?,
 )
 
+internal fun prepareStoredAudio(
+    source: File,
+    mimeType: String?,
+    publicStorage: Boolean,
+    metadata: OpusMetadata,
+    export: (File, File, OpusMetadata) -> Boolean = ::exportWebmOpus,
+): Pair<File, String?> {
+    if (!publicStorage || !mimeType?.substringBefore(';')?.trim().equals("audio/webm", ignoreCase = true)) {
+        return source to mimeType
+    }
+    val target = File(source.parentFile, "${source.nameWithoutExtension}.opus.tmp")
+    if (export(source, target, metadata)) {
+        source.delete()
+        return target to "audio/ogg"
+    }
+    target.delete()
+    return source to mimeType
+}
+
 internal fun exportWebmOpus(
     source: File,
     target: File,

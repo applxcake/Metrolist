@@ -227,6 +227,10 @@ fun PlayerMenu(
                             val message =
                                 try {
                                     when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
+                                        AddSongToPlaylistResult.InProgress -> {
+                                            return@launch
+                                        }
+
                                         AddSongToPlaylistResult.Added -> {
                                             resources.getString(R.string.added_to_named_playlist, playlist.title)
                                         }

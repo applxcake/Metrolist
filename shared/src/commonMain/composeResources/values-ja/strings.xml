@@ -222,4 +222,5 @@
     <string name="widget_recognizer_channel_name">楽曲認識</string>
     <string name="widget_recognizer_channel_desc">ウィジェットから曲を認識している間、通知を表示します</string>
     <string name="widget_recognizer_notification_text">音声を録音中…</string>
+    <string name="language_hinglish">ヒングリッシュ（ラテン文字）</string>
 </resources>

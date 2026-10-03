@@ -1591,4 +1591,5 @@
     <string name="openrouter_auth_code">Auktoriseringskod</string>
     <string name="tempo_and_pitch">Tempo och tonhöjd</string>
     <string name="playback_pitch">Tonhöjd (halvtoner)</string>
+    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
 </resources>

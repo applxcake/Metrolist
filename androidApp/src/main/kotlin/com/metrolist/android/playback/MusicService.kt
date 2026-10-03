@@ -479,7 +479,7 @@ class MusicService :
                 try {
                     castManager.cast(
                         device = device,
-                        media = CastMedia(song.title, song.previewThumbnailUrl, resource, duration),
+                        media = CastMedia(song, song.previewThumbnailUrl, resource, duration),
                         positionMs = position,
                         autoplay = playing,
                         volume = volume,
@@ -932,7 +932,7 @@ class MusicService :
                             castManager.replaceMedia(
                                 media =
                                     CastMedia(
-                                        request.song.title,
+                                        request.song,
                                         request.song.previewThumbnailUrl,
                                         resource,
                                         player.duration.value,

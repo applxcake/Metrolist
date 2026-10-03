@@ -23,6 +23,26 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class QueuePlaybackRequestFlowTest {
     @Test
+    fun addingToEmptyOrUnselectedQueueSelectsFirstTrackOnlyOnce() {
+        for (playNext in listOf(false, true)) {
+            val queue = MusicQueue()
+            assertFalse(queue.selectFirstIfUnselected())
+            val first = request(1).song
+            if (playNext) queue.playNext(first) else queue.addToQueue(first)
+            assertTrue(queue.selectFirstIfUnselected())
+            assertSame(first, queue.currentSong())
+            assertTrue(shouldRequestQueueCurrent(null, first, null))
+            if (playNext) queue.playNext(request(2).song) else queue.addToQueue(request(2).song)
+            assertFalse(queue.selectFirstIfUnselected())
+            assertSame(first, queue.currentSong())
+            queue.setQueue(listOf(first, request(2).song), startIndex = -1)
+            queue.addToQueue(request(3).song)
+            assertTrue(queue.selectFirstIfUnselected())
+            assertSame(first, queue.currentSong())
+        }
+    }
+
+    @Test
     fun playbackTransitionWaitsForQueueAndExactStreamRecoveryCompletion() {
         val transitions = PlaybackTransitionState()
 

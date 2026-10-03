@@ -235,4 +235,5 @@
     <string name="widget_recognizer_channel_name">זיהוי מוזיקה</string>
     <string name="widget_recognizer_channel_desc">מציג התראה בעת זיהוי שיר מהווידג’ט</string>
     <string name="widget_recognizer_notification_text">הקלטת אודיו לזיהוי השיר…</string>
+    <string name="language_hinglish">הינגליש (כתב לטיני)</string>
 </resources>

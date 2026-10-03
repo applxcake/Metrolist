@@ -222,4 +222,5 @@
     <string name="widget_recognizer_channel_name">노래 검색</string>
     <string name="widget_recognizer_notification_text">노래 검색을 위해 오디오 녹음 중…</string>
     <string name="widget_recognizer_channel_desc">위젯에서 노래 검색 시 알림을 표시합니다</string>
+    <string name="language_hinglish">힝글리시 (라틴 문자)</string>
 </resources>

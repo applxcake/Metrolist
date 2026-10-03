@@ -189,4 +189,5 @@
     <string name="openrouter_auth_code">অনুমোদন কোড</string>
     <string name="tempo_and_pitch">টেম্পো এবং পিচ</string>
     <string name="playback_pitch">স্বরের উচ্চতা (সেমিটোন)</string>
+    <string name="language_hinglish">হিংলিশ (লাতিন লিপি)</string>
 </resources>

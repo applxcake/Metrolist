@@ -226,4 +226,5 @@
     <string name="openrouter_auth_code">Κωδικός εξουσιοδότησης</string>
     <string name="tempo_and_pitch">Τέμπο και Τάση</string>
     <string name="playback_pitch">Ύψος τόνου (ημιτόνια)</string>
+    <string name="language_hinglish">Χίνγκλις (λατινική γραφή)</string>
 </resources>

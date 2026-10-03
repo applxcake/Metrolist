@@ -2092,4 +2092,5 @@
         <item quantity="many">%1$d descargas fallidas</item>
         <item quantity="other">%1$d descargas fallida</item>
     </plurals>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
 </resources>
