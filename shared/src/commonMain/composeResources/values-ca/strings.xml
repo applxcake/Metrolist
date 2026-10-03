@@ -571,7 +571,7 @@
     <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
     <string name="block_ai_slop_artists">Bloqueja els artistes coneguts generats per IA</string>
     <string name="block_ai_slop_artists_desc">Amaga els canals llistats per Override92/AiSList. La llista CC BY-NC 4.0 s\'actualitza diàriament i roman disponible offline.</string>
-    <string name="content_filters_artist_display">Visualització de l\u0027artista</string>
+    <string name="content_filters_artist_display">Visualització de l\'artista</string>
     <string name="show_subscriber_count">Mostra el nombre de subscriptors</string>
     <string name="show_subscriber_count_desc">Mostra el nombre de subscriptors de YouTube a les pàgines d\'artista</string>
     <string name="show_monthly_listeners">Mostra els escoltautors mensuals</string>
