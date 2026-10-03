@@ -2118,4 +2118,5 @@
     <string name="lyrics_text_size"></string>
     <string name="clear"></string>
     <string name="spotify_webview_not_writable"></string>
+    <string name="app_icon_metromallow"></string>
 </resources>
