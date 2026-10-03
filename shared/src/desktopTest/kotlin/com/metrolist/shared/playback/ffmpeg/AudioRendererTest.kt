@@ -21,6 +21,44 @@ import kotlin.test.assertTrue
 
 class AudioRendererTest {
     @Test
+    fun trailingSilenceReachesTheMediaEndWithTempoRounding() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, line.line, silenceSettings = { true to false })
+        try {
+            renderer.setPlaybackSpeed(2f)
+            repeat(200) { renderer.writePcmData(ByteArray(4_800)) }
+            assertTrue(renderer.drain { true })
+            assertTrue(renderer.getPlayedPositionMs() in 9_990L..10_010L)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun silenceCompressionKeepsMediaTimeWithTempoAndLiveSettings() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        var enabled = true
+        val renderer = AudioRenderer(48_000, 1, line.line, silenceSettings = { enabled to false })
+        try {
+            renderer.setPlaybackSpeed(2f)
+            renderer.writePcmData(ByteArray(48_000 * 2))
+            assertTrue(line.writtenBytes().size < 48_000)
+            enabled = false
+            renderer.writePcmData(ByteArray(48_000 * 2))
+            assertTrue(renderer.drain { true })
+            assertTrue(renderer.getPlayedPositionMs() in 1_990L..2_010L)
+            renderer.flush()
+            renderer.setPlaybackSpeed(1f)
+            renderer.resetPosition(500)
+            renderer.writePcmData(ByteArray(9_600))
+            assertTrue(renderer.drain { true })
+            assertTrue(renderer.getPlayedPositionMs() in 590L..610L)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
     fun activeEqualizerProfileShapesWrittenPcm() {
         val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
         var profile: EqualizerProfile? = EqualizerProfile("half", "half", emptyList(), preamp = -6.0206)

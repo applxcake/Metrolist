@@ -1,0 +1,115 @@
+package com.metrolist.android.playback
+
+import android.content.Context
+import androidx.compose.runtime.snapshotFlow
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.metrolist.shared.playback.InstantSilenceDetector
+import com.metrolist.shared.playback.instantSilenceSeekTarget
+import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+
+internal class SilenceSkippingSupport(
+    context: Context,
+) {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val detector = SilenceDetectorAudioProcessor()
+    val renderersFactory =
+        object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink =
+                DefaultAudioSink
+                    .Builder(context)
+                    // PCM16 keeps the equalizer and silence processors active, including with libopus.
+                    .setEnableFloatOutput(false)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf(EqualizerAudioProcessor(), detector))
+                    .build()
+        }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+
+    fun attach(player: ExoPlayer) {
+        player.skipSilenceEnabled = Settings.shared.skipSilence
+        detector.enabled = Settings.shared.skipSilence && Settings.shared.skipSilenceInstant
+        scope.launch {
+            snapshotFlow { Settings.shared.skipSilence to Settings.shared.skipSilenceInstant }
+                .collectLatest { (enabled, instant) ->
+                    player.skipSilenceEnabled = enabled
+                    detector.enabled = enabled && instant
+                    detector.resetTracking()
+                    while (enabled && instant && isActive) {
+                        delay(50)
+                        if (!player.isPlaying || !detector.isSilent()) continue
+                        delay(200)
+                        if (!player.isPlaying || !detector.isSilent()) continue
+                        val target = instantSilenceSeekTarget(player.currentPosition, player.duration) ?: continue
+                        detector.resetTracking()
+                        player.seekTo(target)
+                        delay(350)
+                    }
+                }
+        }
+    }
+
+    fun close() = scope.cancel()
+}
+
+internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
+    @Volatile var enabled = false
+    private var detector: InstantSilenceDetector? = null
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        detector = InstantSilenceDetector(inputAudioFormat.sampleRate)
+        return inputAudioFormat
+    }
+
+    @Synchronized
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        if (enabled) {
+            inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+            var offset = inputBuffer.position()
+            while (offset + inputAudioFormat.bytesPerFrame <= inputBuffer.limit()) {
+                var peak = 0
+                repeat(inputAudioFormat.channelCount) {
+                    peak = maxOf(peak, abs(inputBuffer.getShort(offset + it * 2).toInt()))
+                }
+                detector?.frame(peak)
+                offset += inputAudioFormat.bytesPerFrame
+            }
+        } else {
+            detector?.reset()
+        }
+        replaceOutputBuffer(inputBuffer.remaining()).apply {
+            put(inputBuffer)
+            flip()
+        }
+    }
+
+    @Synchronized fun isSilent(): Boolean = enabled && detector?.isSilent == true
+
+    @Synchronized fun resetTracking() {
+        detector?.reset()
+    }
+
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = resetTracking()
+
+    override fun onReset() = resetTracking()
+}

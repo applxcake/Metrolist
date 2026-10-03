@@ -2751,8 +2751,8 @@
     <string name="prevent_duplicate_tracks_in_queue_desc">When adding a track to queue, remove it from its previous position if already present</string>
     <!-- Translators: Supporting text beneath the skip silence option in the settings. -->
     <string name="skip_silence_desc">Fast forward through silent parts of songs</string>
-    <!-- Translators: Label for skip silence instant; retained for translation compatibility but not currently referenced by app code. -->
-    <!-- Translators: Supporting text beneath the skip silence instant option; retained for translation compatibility but not currently referenced by app code. -->
+    <string name="skip_silence_instant">Instant silence skip</string>
+    <string name="skip_silence_instant_desc">After 2 seconds of silence, jump forward up to 15 seconds. May skip quiet audio.</string>
 
     <!-- Translators: Heading for token login in the advanced YouTube sign-in. -->
     <string name="token_login_title">Advanced sign-in</string>

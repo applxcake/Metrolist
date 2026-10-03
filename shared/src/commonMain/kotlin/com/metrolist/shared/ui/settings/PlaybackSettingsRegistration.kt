@@ -73,6 +73,18 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.skipSilence = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "skipSilenceInstant",
+                    title = stringResource(Res.string.skip_silence_instant),
+                    description = stringResource(Res.string.skip_silence_instant_desc),
+                    checked = settings.skipSilenceInstant,
+                    enabled = settings.skipSilence,
+                ) {
+                    settings.skipSilenceInstant = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+            }
             switch(
                 id = "autoSkipOnError",
                 title = stringResource(Res.string.auto_skip_next_on_error),
