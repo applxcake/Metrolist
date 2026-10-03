@@ -76,7 +76,6 @@ import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_music
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
-import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
 import com.metrolist.shared.generated.resources.exit_fullscreen
@@ -612,11 +611,10 @@ fun PlayerMenuPanel(
                     PlayerState::setPlaybackSpeed,
                     PlayerState::setPlaybackPitch,
                     speedEnabled = !isInListenTogetherRoom,
+                    onDone = { showTempoPitch = false },
                 )
             },
-            confirmButton = {
-                TextButton(onClick = { showTempoPitch = false }) { Text(stringResource(Res.string.done)) }
-            },
+            confirmButton = {},
         )
     }
     val sleepActive = PlayerState.sleepTimerEnabled

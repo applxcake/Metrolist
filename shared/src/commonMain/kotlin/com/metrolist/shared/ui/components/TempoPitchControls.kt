@@ -1,15 +1,25 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.playback_pitch
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.playback_speed_value
@@ -28,6 +38,7 @@ fun TempoPitchControls(
     onSpeedChange: (Float) -> Unit,
     onPitchChange: (Float) -> Unit,
     speedEnabled: Boolean = true,
+    onDone: () -> Unit,
 ) {
     val speedLabel = stringResource(Res.string.playback_speed)
     val pitchLabel = stringResource(Res.string.playback_pitch)
@@ -43,6 +54,7 @@ fun TempoPitchControls(
             steps = 29,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = speedLabel },
         )
+        Spacer(Modifier.height(16.dp))
         Text(pitchLabel)
         Text(formatPlaybackPitch(semitones))
         Slider(
@@ -52,9 +64,17 @@ fun TempoPitchControls(
             steps = 23,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },
         )
-        TextButton(onClick = {
-            if (speedEnabled) onSpeedChange(1f)
-            onPitchChange(1f)
-        }) { Text(stringResource(Res.string.reset)) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = {
+                if (speedEnabled) onSpeedChange(1f)
+                onPitchChange(1f)
+            }) { Text(stringResource(Res.string.reset)) }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onDone) { Text(stringResource(Res.string.done)) }
+        }
     }
 }

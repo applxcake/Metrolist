@@ -606,22 +606,13 @@ private fun PlaybackSpeedPage(
                 .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.tempo_and_pitch),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            TextButton(onClick = onBack) {
-                Text(stringResource(R.string.done))
-            }
-        }
+        Text(
+            text = stringResource(R.string.tempo_and_pitch),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
 
-        TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled)
+        TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled, onDone = onBack)
     }
 }
 
