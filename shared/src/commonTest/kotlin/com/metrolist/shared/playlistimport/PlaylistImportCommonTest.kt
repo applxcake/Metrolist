@@ -1,5 +1,6 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -73,5 +74,22 @@ class PlaylistImportCommonTest {
         assertTrue(DeezerPlaylistImporter.canHandle(providers[2].first))
         assertTrue(TidalPlaylistImporter.canHandle(providers[4].first))
         assertTrue(AmazonMusicPlaylistImporter.canHandle(providers[5].first))
+    }
+
+    @Test
+    fun unresolvedTracksFollowMatchesRatherThanSourceIds() {
+        val spotifyMatched = PlaylistImportManager.CsvTrack("Song one", "Artist one", null, "spotify:track:abc")
+        val searchMissed = PlaylistImportManager.CsvTrack("Song two", "Artist two", null)
+        val youtubeMatched = PlaylistImportManager.CsvTrack("", "", "abcdefghijk")
+        val duplicate = PlaylistImportManager.CsvTrack("Song four", "Artist four", null)
+        val tracks = listOf(spotifyMatched, searchMissed, youtubeMatched, duplicate, duplicate)
+        val matches =
+            listOf(
+                spotifyMatched to SongItem("searchResult", "Song one", null, emptyList(), null),
+                youtubeMatched to SongItem("abcdefghijk", "Song three", null, emptyList(), null),
+                duplicate to SongItem("duplicateResult", "Song four", null, emptyList(), null),
+            )
+
+        assertEquals(listOf(searchMissed, duplicate), UnifiedPlaylistImporter.unresolvedTracks(tracks, matches))
     }
 }
