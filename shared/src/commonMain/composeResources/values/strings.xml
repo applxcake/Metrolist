@@ -4898,4 +4898,9 @@
     <string name="density_compact">Compact (75%)</string>
     <string name="density_very_compact">Very Compact (65%)</string>
     <string name="density_ultra_compact">Ultra Compact (55%)</string>
+    <string name="loudness_level">Loudness level</string>
+    <string name="loudness_level_aggressive">Aggressive (-7 dB)</string>
+    <string name="loudness_level_loud">Loud (-11 dB)</string>
+    <string name="loudness_level_balanced">Balanced (-14 dB)</string>
+    <string name="loudness_level_quiet">Quiet (-19 dB)</string>
 </resources>

@@ -3,6 +3,7 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.ParametricEqualizer
+import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.settings.Settings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -40,6 +41,9 @@ class AudioRenderer private constructor(
 
     @Volatile
     private var volume = 1.0f
+
+    @Volatile
+    var normalizationGain = 1f
 
     @Volatile
     private var isPlaying = false
@@ -120,10 +124,11 @@ class AudioRenderer private constructor(
         generation: Long,
         outputSpeed: Float,
     ): Boolean {
-        val currentVol = volume
+        val currentVol = if (masterGainControl == null) volume else 1f
+        val boost = normalizationGain
         val processedData =
-            if (masterGainControl == null && currentVol != 1.0f) {
-                applyVolume(data, currentVol)
+            if (currentVol != 1f || boost > 1f) {
+                applyVolume(data, currentVol, boost)
             } else {
                 data
             }
@@ -197,6 +202,7 @@ class AudioRenderer private constructor(
     private fun applyVolume(
         data: ByteArray,
         volume: Float,
+        boost: Float,
     ): ByteArray {
         if (volumeBuffer.size != data.size) {
             volumeBuffer = ByteArray(data.size)
@@ -208,7 +214,13 @@ class AudioRenderer private constructor(
             val low = data[byteIdx].toInt() and 0xFF
             val high = data[byteIdx + 1].toInt()
             val sample = (high shl 8) or low
-            val scaled = (sample * volume).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            val scaled =
+                (
+                    normalizationBoostPcm16(
+                        sample.toShort(),
+                        boost,
+                    ) * volume
+                ).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             result[byteIdx] = (scaled and 0xFF).toByte()
             result[byteIdx + 1] = ((scaled shr 8) and 0xFF).toByte()
             byteIdx += 2

@@ -59,6 +59,7 @@ import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
@@ -225,6 +226,7 @@ class Settings(
     // --- Playback ---
     var audioQuality by preference("AUTO")
     var audioNormalization by preference(false)
+    var loudnessLevel by preference(LoudnessLevelKey, LoudnessLevel.BALANCED)
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)

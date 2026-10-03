@@ -111,7 +111,21 @@ data class DownloadedFile(
     val sourceUrl: String? = null,
     val mimeType: String? = null,
     val explicitness: Boolean? = null,
+    val loudnessDb: Double? = null,
+    val perceptualLoudnessDb: Double? = null,
 ) {
+    fun toPlaybackResource(): PlaybackResource =
+        PlaybackResource(
+            videoId = songId,
+            url = audioFilePath,
+            headers = emptyMap(),
+            loudnessDb = loudnessDb,
+            perceptualLoudnessDb = perceptualLoudnessDb,
+            expiresAt = null,
+            clientName = "local",
+            profileId = "downloaded-audio",
+        )
+
     fun toSongItem(): SongItem {
         val localThumb =
             thumbnailFilePath?.takeIf { DownloadManager.safePersistedFile(it)?.isFile == true }?.let {
@@ -547,6 +561,11 @@ object DownloadManager {
             safePersistedFile(metadata.audioFilePath)?.takeIf { it.isFile && it.length() >= MIN_AUDIO_BYTES }?.absolutePath
         }
 
+    fun getLocalPlaybackResource(songId: String): PlaybackResource? {
+        val path = getLocalAudioPath(songId) ?: return null
+        return getDownloadMetadata(songId)?.toPlaybackResource()?.copy(url = path)
+    }
+
     private fun resolveAudioQuality(): AudioQuality =
         try {
             AudioQuality.valueOf(Settings.shared.audioQuality)
@@ -602,6 +621,7 @@ object DownloadManager {
                         updateProgress(song.id, 0f)
 
                         var downloadedAudioPath: String? = null
+                        var downloadedResource: PlaybackResource? = null
                         val maxRetries = 3
                         var attempt = 0
 
@@ -611,6 +631,7 @@ object DownloadManager {
                                 val resource =
                                     resolvePlaybackResource(song)
                                         ?: throw IOException("Failed to resolve stream URL")
+                                downloadedResource = resource
                                 var lastProgressBytes = 0L
                                 downloadedAudioPath =
                                     downloadUrl(resource.url, "${song.id}.source", false, resource.headers) { written, total ->
@@ -663,6 +684,8 @@ object DownloadManager {
                                 sourceUrl = "https://music.youtube.com/watch?v=${song.id}",
                                 mimeType = "audio/mp4",
                                 explicitness = song.artworkExplicitness,
+                                loudnessDb = downloadedResource?.loudnessDb,
+                                perceptualLoudnessDb = downloadedResource?.perceptualLoudnessDb,
                             )
                         synchronized(metadataLock) {
                             if (activeJobs[song.id] !== coroutineContext[Job]) throw CancellationException("Download removed")

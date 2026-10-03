@@ -6,6 +6,7 @@ import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
+import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.PlaylistSongSort
@@ -14,7 +15,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 9
+private const val LEGACY_MIGRATION_VERSION = 10
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -121,6 +122,7 @@ internal val legacyAliases =
 
 private val enumTypes =
     mapOf(
+        LoudnessLevelKey to LoudnessLevel.entries.map { it.name },
         "themeMode" to ThemeMode.entries.map { it.name },
         "appLayout" to AppLayout.entries.map { it.name },
         "sliderStyle" to SliderStyle.entries.map { it.name },
@@ -308,6 +310,7 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     settings.remove("pureBlack")
     if (migrationVersion >= LEGACY_VALUE_MIGRATION_VERSION) {
         listOf(
+            LoudnessLevelKey,
             AnimatedCoverResolutionKey,
             AppleMusicArtistVideoResolutionKey,
             YouTubeCanvasQualityKey,

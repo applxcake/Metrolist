@@ -85,6 +85,7 @@ class AudioPlayer(
     }
 
     private var currentVolume = 1.0f
+    private var normalizationGain = 1f
     private var audioOutputEnabled = true
     private var currentPlaybackPitch = 1f
     private var currentPlaybackSpeed = 1f
@@ -173,6 +174,7 @@ class AudioPlayer(
                         decoder = d
                         renderer = preparedRenderer
                         preparedRenderer?.setVolume(effectiveVolume())
+                        preparedRenderer?.normalizationGain = normalizationGain
                         isPaused = startPaused
                         isRunning = false
                         acceptingSeeks = true
@@ -200,7 +202,10 @@ class AudioPlayer(
 
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
         AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
-            synchronized(preparationLock) { it.setVolume(effectiveVolume()) }
+            synchronized(preparationLock) {
+                it.setVolume(effectiveVolume())
+                it.normalizationGain = normalizationGain
+            }
             it.setPlaybackSpeed(currentPlaybackSpeed)
             it.setPlaybackPitch(currentPlaybackPitch)
         }
@@ -507,6 +512,13 @@ class AudioPlayer(
             }
         }
         return requestVersion
+    }
+
+    fun setNormalizationGain(gain: Float) {
+        synchronized(preparationLock) {
+            normalizationGain = gain.coerceAtLeast(1f)
+            renderer?.normalizationGain = normalizationGain
+        }
     }
 
     fun setVolume(volume: Float) {

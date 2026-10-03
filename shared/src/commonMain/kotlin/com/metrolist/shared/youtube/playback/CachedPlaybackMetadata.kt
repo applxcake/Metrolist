@@ -2,7 +2,7 @@ package com.metrolist.shared.youtube.playback
 
 import com.metrolist.shared.db.entities.FormatEntity
 
-internal fun PlaybackResource.toCachedFormatEntity(
+fun PlaybackResource.toCachedFormatEntity(
     id: String,
     mimeType: String?,
     contentLengthBytes: Long,
@@ -20,12 +20,12 @@ internal fun PlaybackResource.toCachedFormatEntity(
         sampleRate = sampleRate,
         contentLength = contentLengthBytes,
         loudnessDb = loudnessDb,
-        perceptualLoudnessDb = null,
+        perceptualLoudnessDb = perceptualLoudnessDb,
         playbackUrl = null,
     )
 }
 
-internal fun PlaybackResource.withCachedFormat(format: FormatEntity?): PlaybackResource =
+fun PlaybackResource.withCachedFormat(format: FormatEntity?): PlaybackResource =
     format?.let {
         copy(
             itag = it.itag,
@@ -34,6 +34,7 @@ internal fun PlaybackResource.withCachedFormat(format: FormatEntity?): PlaybackR
             bitrate = it.bitrate,
             sampleRate = it.sampleRate,
             loudnessDb = it.loudnessDb,
+            perceptualLoudnessDb = it.perceptualLoudnessDb,
             contentLengthBytes = it.contentLength,
         )
     } ?: this

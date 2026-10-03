@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.settings.LoudnessLevel
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.nextDown
@@ -49,12 +50,18 @@ fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
 fun playbackNormalizationGain(
     loudnessDb: Double?,
     enabled: Boolean,
-): Float =
-    if (enabled && loudnessDb?.isFinite() == true) {
-        10.0.pow(-loudnessDb / 20.0).toFloat()
-    } else {
-        1f
-    }
+    level: LoudnessLevel = LoudnessLevel.BALANCED,
+    perceptualLoudnessDb: Double? = null,
+): Float {
+    if (!enabled) return 1f
+    val measuredLufs =
+        perceptualLoudnessDb?.takeIf { it.isFinite() }
+            ?: loudnessDb?.takeIf { it.isFinite() }?.let { it + LoudnessLevel.AGGRESSIVE.targetLufs }
+            ?: return 1f
+    // Match legacy's millibel truncation and -15 dB / +3 dB limits.
+    val gainMb = ((level.targetLufs - measuredLufs) * 100.0).toInt().coerceIn(-1500, 300)
+    return 10.0.pow(gainMb / 2000.0).toFloat()
+}
 
 fun playbackOutputGain(
     requestedVolume: Float,

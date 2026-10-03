@@ -3,6 +3,7 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -12,8 +13,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Owns the outgoing/incoming players, EOF suppression and preload tokens for the current playback instance. */
@@ -85,7 +84,7 @@ internal class DesktopQueueTransitions(
             preloadSong = null
             preloadResource = null
             preloadJob = null
-            player.setNextVolume((Settings.shared.volume * 100).toInt())
+            player.setNextVolume(100f)
             if (player.swapToNext(token, resource)) {
                 player.setCurrentSong(song, resource)
                 onSongChanged(song, resource)
@@ -152,15 +151,13 @@ internal class DesktopQueueTransitions(
                             player.isPlaying.value,
                             pendingEof,
                         )
-                    val targetVolume = (Settings.shared.volume * 100).toInt()
-                    val outgoingGain = cos(progress * kotlin.math.PI.toFloat() / 2f)
-                    val incomingGain = sin(progress * kotlin.math.PI.toFloat() / 2f)
-                    player.setTransitionVolume((targetVolume * outgoingGain).toInt())
-                    player.setNextVolume((targetVolume * incomingGain).toInt())
+                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+                    player.setTransitionVolume(outgoingGain * 100f)
+                    player.setNextVolume(incomingGain * 100f)
                     if (progress < 1f) delay(40.milliseconds)
                 }
-                player.setTransitionVolume(0)
-                player.setNextVolume((Settings.shared.volume * 100).toInt())
+                player.setTransitionVolume(0f)
+                player.setNextVolume(100f)
                 if (player.nextPlayerFailed || !withContext(Dispatchers.IO) { player.swapToNext(token, resource) }) {
                     abortCrossfade()
                     return@launch

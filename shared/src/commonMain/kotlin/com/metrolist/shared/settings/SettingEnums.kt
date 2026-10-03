@@ -125,6 +125,15 @@ enum class YouTubeCanvasMode {
     FULL_VIDEO,
 }
 
+enum class LoudnessLevel(
+    val targetLufs: Float,
+) {
+    AGGRESSIVE(-7f),
+    LOUD(-11f),
+    BALANCED(-14f),
+    QUIET(-19f),
+}
+
 enum class MusicVideoQuality {
     AUTO,
     P2160,

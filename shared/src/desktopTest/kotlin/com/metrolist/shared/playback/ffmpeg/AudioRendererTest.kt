@@ -2,17 +2,24 @@ package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayOutputStream
 import java.lang.reflect.Proxy
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.Control
 import javax.sound.sampled.DataLine
+import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
 import kotlin.system.measureTimeMillis
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -20,6 +27,61 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun hardwareVolumeDoesNotReplaceOrDuplicateThePcmBoost() {
+        val control = object : FloatControl(FloatControl.Type.MASTER_GAIN, -80f, 0f, 0.1f, 1, 0f, "dB") {}
+        val audioLine = TestSourceDataLine(control).apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        try {
+            renderer.normalizationGain = 1.4125376f
+            renderer.setVolume(0.5f)
+            renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+            assertEquals(1412.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
+            assertEquals(-6.0206f, control.value, 0.0001f)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun normalizationBoostSoftLimitsPcmBeforeVolumeAndFades() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+
+        fun pcm(vararg samples: Short): ByteArray =
+            ByteBuffer
+                .allocate(samples.size * 2)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .apply {
+                    samples.forEach(::putShort)
+                }.array()
+        try {
+            renderer.normalizationGain = 1.4125376f
+            renderer.setVolume(0.5f)
+            renderer.writePcmData(pcm(1000, Short.MAX_VALUE, Short.MIN_VALUE))
+            renderer.normalizationGain = 1f
+            renderer.writePcmData(pcm(1000))
+            val output = ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            assertEquals(706.toShort(), output.get())
+            val peak = output.get()
+            assertTrue(peak in 16_000 until 16_384)
+            assertEquals((-peak).toShort(), output.get())
+            assertEquals(500.toShort(), output.get())
+        } finally {
+            renderer.close()
+        }
+    }
+
     @Test
     fun trailingSilenceReachesTheMediaEndWithTempoRounding() {
         val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
@@ -234,7 +296,9 @@ class AudioRendererTest {
     }
 }
 
-private class TestSourceDataLine {
+private class TestSourceDataLine(
+    private val masterGain: FloatControl? = null,
+) {
     val availabilityChecked = CountDownLatch(1)
     val outputBlocked = CountDownLatch(1)
     val writes = Collections.synchronizedList(mutableListOf<ByteArray>())
@@ -336,11 +400,15 @@ private class TestSourceDataLine {
                 }
 
                 "isControlSupported" -> {
-                    false
+                    masterGain != null && arguments?.get(0) == FloatControl.Type.MASTER_GAIN
+                }
+
+                "getControl" -> {
+                    requireNotNull(masterGain)
                 }
 
                 "getControls" -> {
-                    emptyArray<Control>()
+                    listOfNotNull<Control>(masterGain).toTypedArray()
                 }
 
                 "getLineInfo" -> {

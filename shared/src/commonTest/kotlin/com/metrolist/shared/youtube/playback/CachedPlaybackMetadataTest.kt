@@ -13,6 +13,7 @@ class CachedPlaybackMetadataTest {
                 url = "https://example.test/audio",
                 headers = emptyMap(),
                 loudnessDb = -7.5,
+                perceptualLoudnessDb = -17.0,
                 expiresAt = null,
                 contentLengthBytes = 12_345L,
                 itag = 251,
@@ -38,6 +39,8 @@ class CachedPlaybackMetadataTest {
         assertEquals(online.bitrate, offline.bitrate)
         assertEquals(online.sampleRate, offline.sampleRate)
         assertEquals(online.loudnessDb, offline.loudnessDb)
+        assertEquals(online.perceptualLoudnessDb, format.perceptualLoudnessDb)
+        assertEquals(online.perceptualLoudnessDb, offline.perceptualLoudnessDb)
         assertEquals(online.contentLengthBytes, offline.contentLengthBytes)
     }
 
@@ -49,6 +52,7 @@ class CachedPlaybackMetadataTest {
                 url = "https://example.test/audio",
                 headers = emptyMap(),
                 loudnessDb = -7.5,
+                perceptualLoudnessDb = -17.0,
                 expiresAt = null,
                 itag = 251,
                 mimeType = "audio/webm",

@@ -11,6 +11,7 @@ data class PlaybackResource(
     val headers: Map<String, String>,
     val loudnessDb: Double?,
     val expiresAt: Instant?,
+    val perceptualLoudnessDb: Double? = null,
     val contentLengthBytes: Long? = null,
     val itag: Int? = null,
     val mimeType: String? = null,

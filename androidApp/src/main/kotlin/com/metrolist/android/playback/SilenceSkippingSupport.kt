@@ -26,6 +26,7 @@ import kotlin.math.abs
 
 internal class SilenceSkippingSupport(
     context: Context,
+    vararg extraProcessors: AudioProcessor,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
@@ -41,7 +42,7 @@ internal class SilenceSkippingSupport(
                     // PCM16 keeps the equalizer and silence processors active, including with libopus.
                     .setEnableFloatOutput(false)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                    .setAudioProcessors(arrayOf(EqualizerAudioProcessor(), detector))
+                    .setAudioProcessors(arrayOf(EqualizerAudioProcessor(), *extraProcessors, detector))
                     .build()
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 

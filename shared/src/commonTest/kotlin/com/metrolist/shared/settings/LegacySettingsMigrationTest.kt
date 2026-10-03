@@ -10,7 +10,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 class LegacySettingsMigrationTest {
     @Test
     fun migratesAppearanceKnobsFromLegacyAndPreviouslyMigratedStores() {
-        for (version in listOf(0, 8)) {
+        for (version in listOf(0, 8, 9)) {
             val backing =
                 MapSettings(
                     "settingsMigrationVersion" to version,
@@ -24,7 +24,7 @@ class LegacySettingsMigrationTest {
             assertTrue(settings.forceBottomNavBar)
             migrateLegacySettings(backing)
             assertEquals(0.85f, backing.getFloat("density_scale_factor", 1f))
-            assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+            assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
         }
     }
 
@@ -55,6 +55,22 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
+    fun migratesLoudnessLevelNamesFromLegacyAndPreviouslyMigratedSettings() {
+        for (version in listOf(0, 8, 9)) {
+            for (level in LoudnessLevel.entries) {
+                val backing = MapSettings("loudnessLevel" to level.name, "settingsMigrationVersion" to version)
+                val settings = Settings(StrictTypedSettings(backing))
+                assertEquals(level, settings.loudnessLevel)
+                assertEquals(level.ordinal, backing.getInt("loudnessLevel", -1))
+                assertEquals(level, Settings(StrictTypedSettings(backing)).loudnessLevel)
+            }
+        }
+        assertEquals(LoudnessLevel.BALANCED, Settings(MapSettings()).loudnessLevel)
+        assertEquals(LoudnessLevel.BALANCED, Settings(MapSettings("loudnessLevel" to "invalid")).loudnessLevel)
+        assertEquals(LoudnessLevel.QUIET, Settings(MapSettings("loudnessLevel" to LoudnessLevel.QUIET.ordinal)).loudnessLevel)
+    }
+
+    @Test
     fun acceptsCurrentOrdinalEnumsWithoutMigrationMarker() {
         val backing =
             MapSettings(
@@ -69,7 +85,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.playerCanvasEnabled)
-        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -84,7 +100,7 @@ class LegacySettingsMigrationTest {
         assertTrue(settings.playerCanvasEnabled)
         assertTrue(settings.isPlayerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -126,7 +142,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -316,7 +332,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -344,7 +360,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(9, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(10, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",
