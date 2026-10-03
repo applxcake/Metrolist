@@ -114,6 +114,7 @@ import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -353,7 +354,10 @@ internal fun TabletPlayerContent(
                             Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
-                                text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(Res.string.unknown_artist),
+                                text =
+                                    currentSong?.artists?.joinToString(
+                                        ", ",
+                                    ) { it.displayName } ?: stringResource(Res.string.unknown_artist),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = textBackgroundColor.copy(alpha = 0.72f),
                                 maxLines = 1,
@@ -881,7 +885,7 @@ internal fun LandscapePlayerContent(
                                     },
                         )
                         Text(
-                            text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(Res.string.unknown_artist),
+                            text = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown_artist),
                             style = MaterialTheme.typography.titleMedium,
                             color = textBackgroundColor.copy(alpha = 0.72f),
                             maxLines = 1,

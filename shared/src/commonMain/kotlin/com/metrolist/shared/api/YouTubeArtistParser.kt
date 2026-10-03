@@ -259,6 +259,7 @@ internal object YouTubeArtistParser {
         val artistInfo =
             ArtistItem(
                 id = channelId,
+                channelId = channelId,
                 title = title,
                 thumbnail = artistThumbnail,
                 subscribers = subscribers,

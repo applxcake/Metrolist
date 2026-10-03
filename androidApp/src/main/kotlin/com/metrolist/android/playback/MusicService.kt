@@ -84,6 +84,7 @@ import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -1271,7 +1272,15 @@ class MusicService :
 
     private fun startWidgetUpdates() {
         serviceScope.launch {
-            combine(player.currentSong, player.isPlaying, player.duration, SongMetadataState.revision) { _, _, _, _ -> }
+            combine(
+                player.currentSong,
+                player.isPlaying,
+                player.duration,
+                SongMetadataState.revision,
+                snapshotFlow {
+                    Settings.shared.artistNameAliasesJson
+                },
+            ) { _, _, _, _, _ -> }
                 .collectLatest { updateWidgetsSnapshot() }
         }
     }
@@ -1284,7 +1293,7 @@ class MusicService :
         val song = player.currentSong.value?.let(SongMetadataState::apply) ?: return
         widgetManager.updateWidgets(
             title = song.title,
-            artist = song.artists.joinToString { it.name },
+            artist = song.artists.joinToString { it.displayName },
             artworkUri = song.thumbnail,
             isPlaying = player.isPlaying.value,
             isLiked = SongLikeState.isLiked(song.id),
@@ -1852,7 +1861,7 @@ class MusicService :
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { getString(R.string.unknown_artist) }
+        val artistName = song.artists.joinToString { it.displayName }.ifEmpty { getString(R.string.unknown_artist) }
         val songTitle = song.title
 
         val settings = Settings.shared

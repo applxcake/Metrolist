@@ -106,6 +106,7 @@ import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionFilterBar
@@ -289,7 +290,7 @@ fun AutoPlaylistScreen(
                             writer.appendLine(
                                 listOf(
                                     song.title,
-                                    song.artists.joinToString(", ") { it.name },
+                                    song.artists.joinToString(", ") { it.displayName },
                                     song.album?.name.orEmpty(),
                                     "https://music.youtube.com/watch?v=${song.id}",
                                 ).joinToString(",", transform = ::csvCell),

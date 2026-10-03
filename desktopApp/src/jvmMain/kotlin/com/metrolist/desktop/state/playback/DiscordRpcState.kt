@@ -22,6 +22,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -136,7 +137,7 @@ object DiscordRpcState {
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { labels.unknownArtist }
+        val artistName = song.artists.joinToString { it.displayName }.ifEmpty { labels.unknownArtist }
         val songTitle = song.title
 
         val settings = Settings.shared

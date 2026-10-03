@@ -85,6 +85,9 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.settings.ArtistNameAliases
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -161,10 +164,10 @@ fun ArtistSubtitle(
                             linkInteractionListener = { onArtistClick(artistId) },
                         ),
                     ) {
-                        append(artist.name)
+                        append(artist.displayName)
                     }
                 } else {
-                    append(artist.name)
+                    append(artist.displayName)
                 }
                 if (index < artists.lastIndex) append(", ")
             }
@@ -451,7 +454,7 @@ fun YTGridItem(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
+            text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
             style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -464,11 +467,11 @@ fun YTGridItem(
         val subtitle =
             subtitleOverride ?: when (item) {
                 is SongItem -> {
-                    SongMetadataState.apply(item).artists.joinToString { it.name }
+                    SongMetadataState.apply(item).artists.joinToString { it.displayName }
                 }
 
                 is AlbumItem -> {
-                    item.artists.joinToString { it.name }
+                    item.artists.joinToString { it.displayName }
                 }
 
                 is ArtistItem -> {
@@ -476,7 +479,7 @@ fun YTGridItem(
                 }
 
                 is PlaylistItem -> {
-                    listOfNotNull(item.author, item.songCount)
+                    listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount)
                         .joinToString(" • ")
                         .ifEmpty { stringResource(Res.string.playlist) }
                 }
@@ -615,7 +618,7 @@ fun YTListItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -682,16 +685,19 @@ fun YTListItem(
                             }
 
                             is PlaylistItem -> {
-                                listOfNotNull(item.author, item.songCount).joinToString(" • ")
+                                listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" • ")
                             }
 
                             is PodcastItem -> {
-                                listOfNotNull(item.author, item.episodeCount).joinToString(" • ")
+                                listOfNotNull(
+                                    item.author?.let { ArtistNameAliases.resolve(null, it) },
+                                    item.episodeCount,
+                                ).joinToString(" • ")
                             }
 
                             is EpisodeItem -> {
                                 listOfNotNull(
-                                    item.author?.name,
+                                    item.author?.displayName,
                                     item.publishDateText,
                                     item.duration?.let { formatDuration(it * 1000) },
                                 ).joinToString(" • ")
@@ -737,7 +743,7 @@ private fun SongSubtitle(
     showCount: Boolean = true,
 ) {
     val artistText =
-        song.artists.joinToString { it.name }.ifEmpty {
+        song.artists.joinToString { it.displayName }.ifEmpty {
             stringResource(
                 when {
                     song.isOfficialMusicVideo -> Res.string.music_video_type

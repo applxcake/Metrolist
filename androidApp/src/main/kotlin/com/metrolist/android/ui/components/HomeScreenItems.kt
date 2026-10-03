@@ -61,6 +61,9 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.ArtistNameAliases
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -144,7 +147,7 @@ fun SongMetadataRow(
     MetadataRow(
         text =
             buildString {
-                append(song.artists.joinToString { it.name })
+                append(song.artists.joinToString { it.displayName })
                 song.duration?.let { duration ->
                     if (isNotEmpty()) append(" · ")
                     append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
@@ -330,7 +333,7 @@ fun YtGridItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = item.title,
+                text = item.displayTitle,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -342,10 +345,10 @@ fun YtGridItem(
         val subtitle =
             subtitleOverride
                 ?: when (item) {
-                    is SongItem -> item.artists.joinToString { it.name }
-                    is AlbumItem -> item.artists.joinToString { it.name }
+                    is SongItem -> item.artists.joinToString { it.displayName }
+                    is AlbumItem -> item.artists.joinToString { it.displayName }
                     is ArtistItem -> stringResource(R.string.artist)
-                    is PlaylistItem -> item.author ?: stringResource(R.string.playlist)
+                    is PlaylistItem -> item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(R.string.playlist)
                     is PodcastItem -> stringResource(R.string.podcast)
                     is EpisodeItem -> stringResource(R.string.episode)
                     is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)

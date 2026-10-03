@@ -78,6 +78,7 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -282,7 +283,7 @@ fun MiniPlayer(
                         )
 
                         Text(
-                            text = song.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "",
+                            text = song.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: "",
                             color = secondaryContentColor,
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
@@ -368,7 +369,7 @@ fun MiniPlayer(
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
                         )
                         Text(
-                            text = song.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: "",
+                            text = song.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: "",
                             color = secondaryContentColor,
                             fontSize = 11.sp,
                             maxLines = 1,

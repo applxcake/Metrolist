@@ -45,6 +45,7 @@ import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -271,7 +272,7 @@ class AndroidPlayerPlatform(
             songId = currentSong?.id.orEmpty(),
             rawLyrics = uiState.rawLyrics,
             songTitle = currentSong?.title ?: stringResource(R.string.unknown),
-            artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
+            artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(R.string.unknown),
             searchTitle = uiState.lyricsQueryTitle ?: currentSong?.title.orEmpty(),
             searchArtist = uiState.lyricsQueryArtist ?: currentSong?.artists?.joinToString(", ") { it.name }.orEmpty(),
             artworkUrl = currentSong?.displayThumbnail,
@@ -387,7 +388,7 @@ class AndroidPlayerPlatform(
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
         songTitle = song.title,
-        artistName = song.artists.joinToString(", ") { it.name }.ifBlank { stringResource(R.string.unknown) },
+        artistName = song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(R.string.unknown) },
         artists = song.artists,
         albumName = song.album?.name,
         duration = durationText,

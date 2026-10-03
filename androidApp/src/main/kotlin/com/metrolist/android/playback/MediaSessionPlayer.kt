@@ -5,6 +5,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.AudioAttributes
@@ -34,6 +35,7 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.CopyOnWriteArraySet
@@ -66,7 +69,7 @@ private fun SongItem.toMediaItem(queueEntryKey: Long? = null): MediaItem =
             MediaMetadata
                 .Builder()
                 .setTitle(title)
-                .setArtist(artists.joinToString { it.name })
+                .setArtist(artists.joinToString { it.displayName })
                 .setAlbumTitle(album?.name)
                 .setArtworkUri(thumbnail?.let(::canonicalArtworkUrl)?.toUri())
                 .build(),
@@ -332,7 +335,10 @@ class MediaSessionPlayer(
             }
         }
         scope.launch {
-            SongMetadataState.revision.collectLatest {
+            merge(
+                SongMetadataState.revision.map { Unit },
+                snapshotFlow { Settings.shared.artistNameAliasesJson }.map { Unit },
+            ).collectLatest {
                 if (musicPlayer.currentSong.value != null) {
                     listeners.forEach {
                         it.onMediaMetadataChanged(getMediaMetadata())
@@ -589,7 +595,7 @@ class MediaSessionPlayer(
         return MediaMetadata
             .Builder()
             .setTitle(song.title)
-            .setArtist(song.artists.joinToString { it.name })
+            .setArtist(song.artists.joinToString { it.displayName })
             .setAlbumTitle(song.album?.name)
             .setArtworkUri(song.thumbnail?.let(::canonicalArtworkUrl)?.toUri())
             .build()

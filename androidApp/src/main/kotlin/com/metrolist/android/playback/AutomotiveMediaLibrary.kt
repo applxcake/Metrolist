@@ -20,12 +20,14 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylistPlaybackMode
 import com.metrolist.shared.settings.AutomotivePlaylistSource
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -368,7 +370,7 @@ internal class AutomotiveMediaLibrary(
                                 title = album.title,
                                 mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
                                 artwork = album.thumbnailUrl,
-                                subtitle = album.artists.joinToString { it.name },
+                                subtitle = album.artists.joinToString { it.displayName },
                             )
                         }
                 }
@@ -382,7 +384,7 @@ internal class AutomotiveMediaLibrary(
                         .map { artist ->
                             folder(
                                 mediaId = AutomotiveMediaIds.artist(artist.id),
-                                title = artist.title,
+                                title = ArtistNameAliases.resolve(artist.id, artist.title),
                                 mediaType = MediaMetadata.MEDIA_TYPE_ARTIST,
                                 artwork = artist.thumbnailUrl,
                             )
@@ -744,8 +746,8 @@ internal class AutomotiveMediaLibrary(
                         .Builder()
                         .setTitle(song.title)
                         .setDisplayTitle(song.title)
-                        .setSubtitle(song.artists.joinToString { it.name })
-                        .setArtist(song.artists.joinToString { it.name })
+                        .setSubtitle(song.artists.joinToString { it.displayName })
+                        .setArtist(song.artists.joinToString { it.displayName })
                         .setAlbumTitle(song.album?.name)
                         .setArtworkUri(song.thumbnail?.toUri())
                         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

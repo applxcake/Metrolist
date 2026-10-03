@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import com.metrolist.shared.constants.AppleMusicArtistCacheJsonKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
@@ -129,6 +131,9 @@ class Settings(
             lastFmSession = settings.getString("lastfmSession", "")
         }
     }
+
+    var artistNameAliasesJson by preference(ArtistNameAliasesJsonKey, "{}")
+    val artistNameAliases: Map<String, String> by derivedStateOf { ArtistNameAliases.deserialize(artistNameAliasesJson) }
 
     // --- Account & Session ---
     var visitorData by preference("")
@@ -638,6 +643,7 @@ class Settings(
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
+        settings.remove(ArtistNameAliasesJsonKey)
         backupCredentialKeys.forEach(settings::remove)
         importSettings(backup, backupExcludedKeys)
     }
@@ -678,6 +684,7 @@ class Settings(
             require((settingTypes[entry.key] ?: retiredPortableSettingTypes[entry.key]) == entry.type) {
                 "Invalid backup setting type for ${entry.key}"
             }
+            if (entry.key == ArtistNameAliasesJsonKey) ArtistNameAliases.deserialize(entry.value)
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
         }
     }

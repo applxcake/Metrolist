@@ -4878,4 +4878,7 @@
     <string name="lyrics_share_replace">Replace the existing file?</string>
     <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="lyrics_share_filename" translatable="false">lyrics.png</string>
+    <string name="edit_artist">Edit artist</string>
+    <string name="artist_name">Artist name</string>
+    <string name="clear_artist_alias">Clear artist alias</string>
 </resources>

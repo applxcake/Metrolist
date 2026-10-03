@@ -88,6 +88,9 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.ArtistNameAliases
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -152,7 +155,7 @@ fun SongMetadataRow(
         Text(
             text =
                 buildString {
-                    append(effectiveSong.artists.joinToString { it.name })
+                    append(effectiveSong.artists.joinToString { it.displayName })
                     effectiveSong.duration?.let {
                         if (isNotEmpty()) append(" · ")
                         append(formatDuration(it * 1000))
@@ -337,7 +340,7 @@ fun YTListItem(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
+                    (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -364,11 +367,11 @@ fun YTListItem(
                                                     textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                                 ),
                                             ) {
-                                                append(artist.name)
+                                                append(artist.displayName)
                                             }
                                         }
                                     } else {
-                                        append(artist.name)
+                                        append(artist.displayName)
                                     }
 
                                     if (index < item.artists.lastIndex || item.album != null) {
@@ -416,12 +419,12 @@ fun YTListItem(
                                                 ),
                                             ) {
                                                 append(
-                                                    artist.name,
+                                                    artist.displayName,
                                                 )
                                             }
                                         }
                                     } else {
-                                        append(artist.name)
+                                        append(artist.displayName)
                                     }
                                     if (index < item.artists.lastIndex) append(", ")
                                 }
@@ -432,15 +435,15 @@ fun YTListItem(
                             }
 
                             is PlaylistItem -> {
-                                append(item.author ?: stringResource(Res.string.playlist))
+                                append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.playlist))
                             }
 
                             is PodcastItem -> {
-                                append(item.author ?: stringResource(Res.string.podcast))
+                                append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.podcast))
                             }
 
                             is EpisodeItem -> {
-                                append(item.author?.name ?: stringResource(Res.string.episode))
+                                append(item.author?.displayName ?: stringResource(Res.string.episode))
                             }
 
                             is BrowseItem -> {

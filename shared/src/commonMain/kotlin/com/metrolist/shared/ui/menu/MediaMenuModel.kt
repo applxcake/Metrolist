@@ -1,6 +1,10 @@
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
@@ -16,6 +20,7 @@ import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.edit_artist
 import com.metrolist.shared.generated.resources.edit_song_description
 import com.metrolist.shared.generated.resources.export_album
 import com.metrolist.shared.generated.resources.export_playlist
@@ -55,6 +60,9 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.ArtistNameAliases
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -237,7 +245,7 @@ fun songMediaMenuModel(
                                     MetrolistIcons.Outlined.Person,
                                     viewArtistLabel,
                                     onDismiss,
-                                    description = artist.name,
+                                    description = artist.displayName,
                                     onClick = { onGoToArtist(artistId) },
                                 ),
                             )
@@ -260,7 +268,7 @@ fun songMediaMenuModel(
 
     return MediaMenuModel(
         title = song.title,
-        subtitle = song.artists.joinToString(", ") { it.name },
+        subtitle = song.artists.joinToString(", ") { it.displayName },
         thumbnail = song.thumbnail,
         isExplicit = song.isExplicit,
         headerActions = headerActions,
@@ -296,7 +304,7 @@ fun albumMediaMenuModel(
 
     return collectionMediaMenuModel(
         title = album.title,
-        subtitle = album.artists.joinToString(", ") { it.name },
+        subtitle = album.artists.joinToString(", ") { it.displayName },
         thumbnail = album.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
@@ -337,7 +345,7 @@ fun albumMediaMenuModel(
                                 MetrolistIcons.Outlined.Person,
                                 viewArtistLabel,
                                 onDismiss,
-                                description = artist.name,
+                                description = artist.displayName,
                                 onClick = { onGoToArtist(artistId) },
                             )
                         }
@@ -368,11 +376,16 @@ fun artistMediaMenuModel(
 ): MediaMenuModel {
     val unblockLabel = stringResource(Res.string.unblock)
     val blockArtistLabel = stringResource(Res.string.block_artist)
+    var editingAlias by remember(artist.id) { mutableStateOf(false) }
+    if (editingAlias) {
+        ArtistNameAliasDialog(artist, onDismiss = { editingAlias = false })
+    }
+    val editArtistLabel = stringResource(Res.string.edit_artist)
     val unsubscribeLabel = stringResource(Res.string.unsubscribe)
     val subscribeLabel = stringResource(Res.string.subscribe)
 
     return MediaMenuModel(
-        title = artist.title,
+        title = artist.displayTitle,
         subtitle = artist.subscribers?.takeIf(String::isNotBlank)?.let { "${stringResource(Res.string.subscribers)}: $it" },
         thumbnail = artist.thumbnail,
         fallbackIcon = MetrolistIcons.Outlined.AccountCircle,
@@ -392,6 +405,7 @@ fun artistMediaMenuModel(
                             it,
                         )
                     },
+                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, editArtistLabel, onClick = { editingAlias = true }),
                     onToggleSubscription?.let {
                         action(
                             if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
@@ -440,7 +454,7 @@ fun playlistMediaMenuModel(
 
     return collectionMediaMenuModel(
         title = playlist.title,
-        subtitle = playlist.author,
+        subtitle = playlist.author?.let { ArtistNameAliases.resolve(null, it) },
         thumbnail = playlist.thumbnail,
         fallbackIcon = fallbackIcon,
         onDismiss = onDismiss,
@@ -519,7 +533,7 @@ fun podcastMediaMenuModel(
 
     return collectionMediaMenuModel(
         title = podcast.title,
-        subtitle = podcast.author,
+        subtitle = podcast.author?.let { ArtistNameAliases.resolve(podcast.channelId, it) },
         thumbnail = podcast.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,

@@ -63,6 +63,7 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -253,7 +254,7 @@ fun LyricsMenu(
             // Header
             ExpressiveMediaMenuHeader(
                 title = song.title,
-                subtitle = song.artists.joinToString { it.name },
+                subtitle = song.artists.joinToString { it.displayName },
                 thumbnail = song.thumbnail,
             )
 

@@ -112,6 +112,8 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
@@ -377,7 +379,7 @@ private fun ArtistScreenContent(
         }
         if (showAppBar && onBackClick != null) {
             TopAppBar(
-                title = { Text(artist.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(artist.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
@@ -685,7 +687,7 @@ private fun ArtistHeaderDetails(
 ) {
     Column(modifier) {
         Text(
-            text = artist.title,
+            text = artist.displayTitle,
             style = MaterialTheme.typography.headlineLarge,
             fontSize =
                 if (isWide) {
@@ -1024,7 +1026,7 @@ private fun ArtistSongListItem(
         Text(
             text =
                 listOfNotNull(
-                    song.artists.joinToString { it.name },
+                    song.artists.joinToString { it.displayName },
                     song.duration?.let { formatDuration(it * 1000) },
                 ).joinToString(" • "),
             modifier = Modifier.weight(0.7f).padding(horizontal = 8.dp),

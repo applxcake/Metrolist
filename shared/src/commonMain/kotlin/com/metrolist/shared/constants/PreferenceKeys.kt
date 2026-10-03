@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.constants
 
+val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
+
 val AppIconKey = "appIcon"
 val AndroidCustomFontFileKey = "androidCustomFontFile"
 val AndroidCustomFontNameKey = "androidCustomFontName"

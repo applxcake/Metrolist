@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -414,7 +415,7 @@ private fun FullscreenControlsOverlay(
                             maxLines = 1,
                         )
                         Text(
-                            text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(Res.string.unknown_artist),
+                            text = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown_artist),
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White.copy(alpha = 0.7f),
                             maxLines = 1,

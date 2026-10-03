@@ -34,6 +34,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.pluralStringResource
@@ -325,7 +326,7 @@ private fun AlbumInfoCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = album.artists.joinToString(", ") { it.name },
+                text = album.artists.joinToString(", ") { it.displayName },
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,

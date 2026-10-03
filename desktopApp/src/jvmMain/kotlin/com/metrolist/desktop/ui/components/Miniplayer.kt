@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
@@ -275,7 +276,7 @@ private fun StandardMiniplayer(
                     ) {
                         val artists = PlayerState.currentTrack?.artists ?: emptyList()
                         Text(
-                            text = artists.joinToString { it.name },
+                            text = artists.joinToString { it.displayName },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -520,7 +521,7 @@ private fun FocusModeMiniplayer(
                                     ),
                         )
                         Text(
-                            text = PlayerState.currentTrack?.artists?.joinToString { it.name } ?: "",
+                            text = PlayerState.currentTrack?.artists?.joinToString { it.displayName } ?: "",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,

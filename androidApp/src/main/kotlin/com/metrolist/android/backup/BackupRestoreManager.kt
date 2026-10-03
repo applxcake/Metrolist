@@ -26,11 +26,13 @@ import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
+import com.metrolist.shared.backup.withLegacyArtistNameAliases
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CancellationException
@@ -159,6 +161,7 @@ class BackupRestoreManager(
                 stagedSettings.delete()
                 stagedLegacySettings.delete()
 
+                var aliasJson: String? = null
                 var foundDb = false
                 var foundSettings = false
                 var foundLegacySettings = false
@@ -198,6 +201,13 @@ class BackupRestoreManager(
                                         }
                                 }
 
+                                ArtistNameAliases.BACKUP_FILENAME -> {
+                                    check(aliasJson == null) { "Backup contains duplicate artist aliases" }
+                                    val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
+                                    extractedBytes += bytes.size
+                                    aliasJson = bytes.decodeToString()
+                                }
+
                                 BACKUP_MANIFEST_ENTRY -> {
                                     check(manifest == null) { "Backup contains duplicate manifests" }
                                     val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
@@ -220,13 +230,13 @@ class BackupRestoreManager(
                     }
                 } ?: error("Could not open backup")
 
-                if (!foundDb && !foundSettings && !foundLegacySettings) {
+                if (!foundDb && !foundSettings && !foundLegacySettings && aliasJson == null) {
                     error("Backup does not contain Metrolist data")
                 }
                 manifest?.requireSupportedFormat()
 
                 restoreStage = RestoreStage.READING_SETTINGS
-                val restoredSettings =
+                var restoredSettings =
                     if (foundSettings) {
                         json
                             .decodeFromString(
@@ -238,6 +248,8 @@ class BackupRestoreManager(
                     } else {
                         null
                     }
+
+                aliasJson?.let { restoredSettings = restoredSettings.withLegacyArtistNameAliases(it) }
 
                 if (foundDb) {
                     restoreStage = RestoreStage.VALIDATING_DATABASE
@@ -284,6 +296,7 @@ class BackupRestoreManager(
                         if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
                     }
                     restoreStage = RestoreStage.APPLYING_SETTINGS
+                    if (restoredSettings == null) ArtistNameAliases.restore(emptyMap())
                     restoredSettings?.let(Settings.shared::importBackupSettings)
                     if (foundDb && migrateDatabaseLikes) {
                         Settings.shared.likedSongsJson = json.encodeToString(databaseLikedSongs)

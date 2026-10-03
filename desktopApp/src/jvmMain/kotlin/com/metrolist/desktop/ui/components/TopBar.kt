@@ -159,6 +159,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -602,7 +603,7 @@ fun WindowScope.TopBarWithPlayer(
                                             modifier = Modifier.basicMarquee(),
                                         )
                                         Text(
-                                            currentTrack.artists.joinToString { it.name },
+                                            currentTrack.artists.joinToString { it.displayName },
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,

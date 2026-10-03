@@ -13,6 +13,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -155,7 +156,11 @@ object MprisManager {
 
         scope.launch {
             combine(
-                snapshotFlow { PlayerState.currentTrack },
+                snapshotFlow {
+                    PlayerState.currentTrack?.let { song ->
+                        song.copy(artists = song.artists.map { it.copy(name = it.displayName) })
+                    }
+                },
                 PlayerState.playbackDuration,
                 ::songWithPlaybackDuration,
             ).collectLatest { song ->

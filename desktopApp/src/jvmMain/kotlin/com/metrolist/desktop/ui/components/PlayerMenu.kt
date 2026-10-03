@@ -127,6 +127,7 @@ import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.TempoPitchControls
@@ -689,7 +690,7 @@ fun PlayerMenuPanel(
         animated = animated,
         onDismiss = onDismiss,
         title = currentTrack?.title ?: stringResource(Res.string.no_track_playing),
-        subtitle = currentTrack?.artists?.joinToString(", ") { it.name },
+        subtitle = currentTrack?.artists?.joinToString(", ") { it.displayName },
         thumbnail = PlayerState.currentArtworkUrl,
         isExplicit = currentTrack?.isExplicit == true,
         primaryActions =
@@ -720,9 +721,9 @@ fun PlayerMenuPanel(
                                     stringResource(Res.string.view_artist)
                                 } else {
                                     stringResource(Res.string.view_artist) +
-                                        " ${artist.name}"
+                                        " ${artist.displayName}"
                                 },
-                                artist.name,
+                                artist.displayName,
                             ) {
                                 ArtistState.fetchArtistData(requireNotNull(artist.id))
                                 onDismiss()
@@ -760,7 +761,7 @@ fun PlayerMenuPanel(
                         }
                     },
                     currentTrack?.artists?.firstOrNull { it.id != null }?.let { artist ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Block, stringResource(Res.string.block_artist), artist.name) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Block, stringResource(Res.string.block_artist), artist.displayName) {
                             PlayerState.blockArtist(artist)
                             onDismiss()
                         }

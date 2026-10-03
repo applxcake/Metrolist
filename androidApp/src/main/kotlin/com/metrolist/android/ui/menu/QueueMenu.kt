@@ -39,6 +39,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -231,7 +232,7 @@ fun QueueMenu(
                                                 Material3CardItem(
                                                     icon = MetrolistIcons.Outlined.Person,
                                                     title = { Text(stringResource(R.string.view_artist)) },
-                                                    description = { Text(artist.name) },
+                                                    description = { Text(artist.displayName) },
                                                     onClick = {
                                                         onGoToArtist(artistId)
                                                         onDismiss()

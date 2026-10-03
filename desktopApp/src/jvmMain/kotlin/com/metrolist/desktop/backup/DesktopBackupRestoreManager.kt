@@ -14,11 +14,13 @@ import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
+import com.metrolist.shared.backup.withLegacyArtistNameAliases
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
@@ -114,6 +116,7 @@ object DesktopBackupRestoreManager {
                         when (entry.name) {
                             BACKUP_DATABASE_ENTRY -> File(restoreDir, BACKUP_DATABASE_ENTRY)
                             BACKUP_SETTINGS_ENTRY -> File(restoreDir, BACKUP_SETTINGS_ENTRY)
+                            ArtistNameAliases.BACKUP_FILENAME -> File(restoreDir, ArtistNameAliases.BACKUP_FILENAME)
                             LEGACY_SETTINGS_ENTRY -> File(restoreDir, LEGACY_SETTINGS_ENTRY).also { foundLegacySettings = true }
                             else -> null
                         }
@@ -149,6 +152,17 @@ object DesktopBackupRestoreManager {
                 val portable = readLegacySettings(File(restoreDir, LEGACY_SETTINGS_ENTRY))
                 File(restoreDir, BACKUP_SETTINGS_ENTRY).writeText(json.encodeToString(PortableSettings.serializer(), portable))
                 restrictToOwner(File(restoreDir, BACKUP_SETTINGS_ENTRY), directory = false)
+            }
+            File(restoreDir, ArtistNameAliases.BACKUP_FILENAME).takeIf(File::exists)?.let { aliases ->
+                val settingsFile = File(restoreDir, BACKUP_SETTINGS_ENTRY)
+                val settings =
+                    settingsFile.takeIf(File::exists)?.let {
+                        json.decodeFromString(PortableSettings.serializer(), it.readText())
+                    }
+                val portable = settings.withLegacyArtistNameAliases(aliases.readText())
+                settingsFile.writeText(json.encodeToString(PortableSettings.serializer(), portable))
+                restrictToOwner(settingsFile, directory = false)
+                aliases.delete()
             }
             File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
@@ -217,6 +231,7 @@ object DesktopBackupRestoreManager {
                 val verifiedLikes = verifyRestored()
                 if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
             }
+            if (restoredSettings == null) settings.artistNameAliasesJson = "{}"
             restoredSettings?.let(settings::importBackupSettings)
             if (databasePromoted && migrateDatabaseLikes) {
                 settings.likedSongsJson = json.encodeToString(databaseLikedSongs)

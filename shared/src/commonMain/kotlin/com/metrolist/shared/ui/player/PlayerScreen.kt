@@ -147,6 +147,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
@@ -1562,7 +1563,7 @@ fun PlayerScreen(
                                         }
                                         Text(
                                             text =
-                                                currentSong?.artists?.joinToString(", ") { it.name }
+                                                currentSong?.artists?.joinToString(", ") { it.displayName }
                                                     ?: stringResource(Res.string.unknown_artist),
                                             style =
                                                 if (usesCanvasThumbnail) {

@@ -389,6 +389,7 @@ class LibraryViewModel(
                 ArtistItem(
                     id = it.artist.id,
                     title = it.artist.name,
+                    channelId = it.artist.channelId,
                     thumbnail = it.artist.thumbnailUrl,
                     isSubscribed = true,
                     songCount = it.songCount,

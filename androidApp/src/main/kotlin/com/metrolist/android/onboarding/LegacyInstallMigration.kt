@@ -6,6 +6,7 @@ import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.backup.createFrameworkDatabaseSnapshot
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.settings.ArtistNameAliases
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -99,6 +100,11 @@ class LegacyInstallMigration(
             } finally {
                 emptyDatabase.close()
             }
+            ArtistNameAliases.restore(
+                ArtistNameAliases.fromLegacyPreferences(
+                    context.getSharedPreferences(ArtistNameAliases.LEGACY_PREFERENCES_NAME, Context.MODE_PRIVATE).all,
+                ),
+            )
             migrationMarker.writeText(MARKER_INSTALLED)
             backups.forEach { it.second.delete() }
             snapshot.delete()

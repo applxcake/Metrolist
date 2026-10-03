@@ -60,6 +60,32 @@ class DesktopBackupRestoreManagerTest {
     }
 
     @Test
+    fun importsLegacyAliasSidecarAndRejectsMalformedAliasesBeforeStaging() {
+        val archive = File(root, "aliases.zip")
+
+        fun writeAliases(json: String) {
+            ZipOutputStream(archive.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("artist_name_aliases.json"))
+                zip.write(json.encodeToByteArray())
+                zip.closeEntry()
+            }
+        }
+        writeAliases("""{"artist":"別名","name:Original":"別名"}""")
+        DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+        val settings = Settings(PropertiesSettings(Properties()))
+        settings.artistNameAliasesJson = """{"stale":"Old"}"""
+        assertTrue(DesktopBackupRestoreManager.applyPendingRestore(settings) { emptyList() })
+        assertEquals(
+            mapOf("artist" to "別名", "name:Original" to "別名"),
+            Json.decodeFromString<Map<String, String>>(settings.artistNameAliasesJson),
+        )
+        writeAliases("""{"artist":null}""")
+        assertTrue(DesktopBackupRestoreManager.stageRestore(archive).isFailure)
+        assertFalse(DesktopBackupRestoreManager.applyPendingRestore(settings) { emptyList() })
+        assertEquals("別名", Json.decodeFromString<Map<String, String>>(settings.artistNameAliasesJson)["artist"])
+    }
+
+    @Test
     fun buildsDesktopRestartCommandForPackagedAndDevelopmentApps() {
         assertEquals(
             listOf("/tmp/Metrolist.AppImage"),
