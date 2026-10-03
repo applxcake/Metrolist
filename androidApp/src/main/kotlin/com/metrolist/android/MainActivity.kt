@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -70,6 +71,9 @@ class MainActivity : ComponentActivity() {
                         onIncomingIntentConsumed = { consumed ->
                             if (incomingIntentState.value === consumed) {
                                 incomingIntentState.value = null
+                                if (consumed.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+                                    setIntent(Intent(this, MainActivity::class.java))
+                                }
                             }
                         },
                     )

@@ -1,9 +1,11 @@
 package com.metrolist.android.ui
 
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
@@ -114,6 +116,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
+import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
@@ -753,6 +756,14 @@ fun MetrolistApp(
 
                     LaunchedEffect(incomingIntent) {
                         val intent = incomingIntent ?: return@LaunchedEffect
+                        if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+                            playerConnection.isConnected.first { it }
+                            playerConnection.playFromSearch(
+                                voiceSearchRequest(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras),
+                            )
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
                         val destination = intent.toIncomingDestination()
                         if (destination != null && destination !is IncomingDestination.Search) {
                             pendingSearchQuery = null

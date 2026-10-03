@@ -14,8 +14,11 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -484,9 +487,110 @@ internal class AutomotiveMediaLibrary(
 
     suspend fun resolveSong(mediaItem: MediaItem): SongItem? {
         val query = mediaItem.requestMetadata.searchQuery?.takeIf { it.isNotBlank() }
-        if (query != null) return searchSongs(query).firstOrNull()
+        if (query != null) return voiceSearchRequest(query, mediaItem.requestMetadata.extras).bestMatch(searchSongs(query))
         return resolveSong(mediaItem.mediaId)
     }
+
+    suspend fun resolveVoiceSearch(request: VoiceSearchRequest): List<SongItem> {
+        if (request.matchQuery.isBlank()) {
+            return database
+                .dao()
+                .songsByNameAsc()
+                .first()
+                .map { it.toSongItem() }
+                .let(::filterSongs)
+                .shuffled()
+        }
+        if (request.focus == VoiceSearchFocus.ANY || request.focus == VoiceSearchFocus.PLAYLIST) {
+            val playlists = database.dao().playlistsByNameAsc().first()
+            val local = playlists.firstOrNull { it.title.equals(request.matchQuery, ignoreCase = true) }
+            if (local != null) {
+                val songs =
+                    if (local.playlist.isLocal || local.playlist.browseId == null) {
+                        database
+                            .dao()
+                            .playlistSongs(local.id)
+                            .first()
+                            .map { it.song.toSongItem() }
+                    } else {
+                        remoteVoicePlaylist(local.playlist.browseId!!)
+                    }.let(::filterSongs)
+                if (songs.isNotEmpty()) return songs
+            }
+        }
+        if (request.focus == VoiceSearchFocus.ARTIST) {
+            val artists =
+                database
+                    .dao()
+                    .artistsByNameAsc()
+                    .first()
+                    .filterNot { BlockedContent.isArtistBlocked(it.id) }
+                    .map { ArtistItem(it.id, it.title, it.thumbnailUrl) }
+            request.bestMatch(artists)?.let { artist ->
+                val songs =
+                    database
+                        .dao()
+                        .artistSongsByNameAsc(artist.id)
+                        .first()
+                        .map { it.toSongItem() }
+                        .let(::filterSongs)
+                if (songs.isNotEmpty()) return songs
+            }
+        }
+        if (request.focus == VoiceSearchFocus.ALBUM) {
+            val albums =
+                database
+                    .dao()
+                    .albumsByNameAsc()
+                    .first()
+                    .map { AlbumItem(it.id, it.title, it.thumbnailUrl, it.artists.map { artist -> ArtistTiny(artist.id, artist.name) }) }
+            request.bestMatch(albums)?.let { album ->
+                val songs =
+                    database
+                        .dao()
+                        .albumSongs(album.id)
+                        .first()
+                        .map { it.toSongItem() }
+                        .let(::filterSongs)
+                if (songs.isNotEmpty()) return songs
+            }
+        }
+        if (request.focus == VoiceSearchFocus.SONG || request.focus == VoiceSearchFocus.ANY) {
+            val localSongs =
+                database
+                    .dao()
+                    .songsByNameAsc()
+                    .first()
+                    .map { it.toSongItem() }
+                    .let(::filterSongs)
+            val candidates = filterSongs(localSongs + searchSongs(request.searchQuery)).distinctBy { it.id }
+            request.bestMatch(candidates)?.let { return listOf(it) }
+            if (request.focus == VoiceSearchFocus.SONG) return emptyList()
+        }
+        val repository = GlobalYouTubeRepository.instance
+        val filters =
+            when (request.focus) {
+                VoiceSearchFocus.ARTIST -> listOf(SearchFilter.ARTIST)
+                VoiceSearchFocus.ALBUM -> listOf(SearchFilter.ALBUM)
+                VoiceSearchFocus.PLAYLIST -> listOf(SearchFilter.FEATURED_PLAYLIST, SearchFilter.COMMUNITY_PLAYLIST)
+                else -> listOf(SearchFilter.ARTIST, SearchFilter.ALBUM, SearchFilter.FEATURED_PLAYLIST, SearchFilter.COMMUNITY_PLAYLIST)
+            }
+        val candidates = filters.flatMap { repository.searchFiltered(request.searchQuery, it).items }
+        return when (val match = request.bestMatch(candidates)) {
+            is ArtistItem -> repository.startArtistRadio(match.id).ifEmpty { repository.getArtistSongs(match.id) }
+            is AlbumItem -> repository.getAlbum(match.id)?.songs.orEmpty()
+            is PlaylistItem -> remoteVoicePlaylist(match.id)
+            else -> emptyList()
+        }.let(::filterSongs)
+    }
+
+    private suspend fun remoteVoicePlaylist(id: String): List<SongItem> =
+        GlobalYouTubeRepository.instance
+            .getPlaylist(id)
+            .values
+            .flatten()
+            .filterIsInstance<SongItem>()
+            .distinctBy { it.id }
 
     suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {
         val sourceAndId =
