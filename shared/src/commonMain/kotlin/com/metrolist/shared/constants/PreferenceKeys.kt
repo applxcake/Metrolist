@@ -23,6 +23,7 @@ val LyricsOpenRouterOAuthSessionKey = "lyricsOpenRouterOAuthSession"
 
 val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
 val PlaybackSpeedKey = "playbackSpeed"
+val PlaybackPitchKey = "playbackPitch"
 val SwipeToSongKey = "swipeToSong"
 val SwipeToRemoveSongKey = "swipeToRemoveSong"
 val SpeedDialSurprisePinnedKey = "speedDialSurprisePinned"

@@ -69,6 +69,8 @@ class AndroidPlaybackController(
 
     override fun setPlaybackSpeed(speed: Float) = connection.setPlaybackSpeed(speed)
 
+    override fun setPlaybackPitch(pitch: Float) = connection.setPlaybackPitch(pitch)
+
     override fun startRadio(song: SongItem) = connection.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) {

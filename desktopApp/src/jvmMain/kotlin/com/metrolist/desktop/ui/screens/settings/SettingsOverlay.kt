@@ -344,6 +344,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 SettingsChangeEffect.CONTENT,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
                                 SettingsChangeEffect.PLAYBACK_SPEED,
+                                SettingsChangeEffect.PLAYBACK_PITCH,
                                 -> {
                                 }
                             }
@@ -351,6 +352,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         onFloatSettingChanged = { effect, value ->
                             when (effect) {
                                 SettingsChangeEffect.PLAYBACK_SPEED -> PlayerState.setPlaybackSpeed(value)
+                                SettingsChangeEffect.PLAYBACK_PITCH -> PlayerState.setPlaybackPitch(value)
                                 else -> Unit
                             }
                         },

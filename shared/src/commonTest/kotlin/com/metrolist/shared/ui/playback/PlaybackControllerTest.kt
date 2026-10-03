@@ -37,6 +37,7 @@ class PlaybackControllerTest {
         controller.skipToNext()
         controller.skipToPrevious()
         controller.setPlaybackSpeed(1.5f)
+        controller.setPlaybackPitch(0.75f)
         controller.startRadio(song)
         controller.playNext(queue)
         controller.addToQueue(queue)
@@ -46,6 +47,7 @@ class PlaybackControllerTest {
         assertTrue(controller.skippedNext)
         assertTrue(controller.skippedPrevious)
         assertEquals(1.5f, controller.recordedPlaybackSpeed)
+        assertEquals(0.75f, controller.recordedPlaybackPitch)
         assertEquals(song, controller.radioSong)
         assertEquals(queue, controller.nextSongs)
         assertEquals(queue, controller.queuedSongs)
@@ -193,7 +195,6 @@ class PlaybackControllerTest {
         assertTrue(controller.stoppedCastDiscovery)
     }
 
-
     @Test
     fun skipCapabilitiesFollowQueueBoundsRepeatAndSuggestionPolicy() {
         val controller = RecordingPlaybackController()
@@ -252,6 +253,7 @@ private class RecordingPlaybackController : PlaybackController {
     var skippedNext = false
     var skippedPrevious = false
     var recordedPlaybackSpeed = 1f
+    var recordedPlaybackPitch = 1f
     var radioSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()
     var queuedSongs = emptyList<SongItem>()
@@ -288,6 +290,10 @@ private class RecordingPlaybackController : PlaybackController {
 
     override fun setPlaybackSpeed(speed: Float) {
         recordedPlaybackSpeed = speed
+    }
+
+    override fun setPlaybackPitch(pitch: Float) {
+        recordedPlaybackPitch = pitch
     }
 
     override fun startRadio(song: SongItem) {

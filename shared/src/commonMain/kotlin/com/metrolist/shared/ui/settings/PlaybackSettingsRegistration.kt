@@ -19,7 +19,10 @@ import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
+import com.metrolist.shared.utils.playbackPitchToSemitones
+import com.metrolist.shared.utils.semitonesToPlaybackPitch
 import kotlin.math.roundToInt
 
 @Composable
@@ -109,6 +112,20 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     val rounded = (value * 20).roundToInt() / 20f
                     settings.playbackSpeed = rounded
                     host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+                }
+                val playbackPitchSemitones = playbackPitchToSemitones(settings.playbackPitch)
+                slider(
+                    id = "playbackPitch",
+                    title = stringResource(Res.string.playback_pitch),
+                    valueLabel = formatPlaybackPitch(playbackPitchSemitones),
+                    value = playbackPitchSemitones.toFloat(),
+                    range = -12f..12f,
+                    steps = 23,
+                    valueFormatter = { formatPlaybackPitch(it.roundToInt()) },
+                ) { value ->
+                    val semitones = value.roundToInt().coerceIn(-12, 12)
+                    settings.playbackPitch = semitonesToPlaybackPitch(semitones)
+                    host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
                 }
             }
         }

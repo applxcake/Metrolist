@@ -14,10 +14,11 @@ import com.metrolist.shared.generated.resources.playback_pitch
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.playback_speed_value
 import com.metrolist.shared.generated.resources.reset
+import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
+import com.metrolist.shared.utils.playbackPitchToSemitones
+import com.metrolist.shared.utils.semitonesToPlaybackPitch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.log2
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 @Composable
@@ -30,7 +31,7 @@ fun TempoPitchControls(
 ) {
     val speedLabel = stringResource(Res.string.playback_speed)
     val pitchLabel = stringResource(Res.string.playback_pitch)
-    val semitones = (12 * log2(pitch)).roundToInt().coerceIn(-12, 12)
+    val semitones = playbackPitchToSemitones(pitch)
     Column {
         Text(speedLabel)
         Text(stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(speed)))
@@ -43,10 +44,10 @@ fun TempoPitchControls(
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = speedLabel },
         )
         Text(pitchLabel)
-        Text(if (semitones > 0) "+$semitones" else semitones.toString())
+        Text(formatPlaybackPitch(semitones))
         Slider(
             value = semitones.toFloat(),
-            onValueChange = { onPitchChange(2f.pow(it.roundToInt() / 12f)) },
+            onValueChange = { onPitchChange(semitonesToPlaybackPitch(it.roundToInt())) },
             valueRange = -12f..12f,
             steps = 23,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },

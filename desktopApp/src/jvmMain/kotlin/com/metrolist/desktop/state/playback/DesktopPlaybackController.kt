@@ -64,6 +64,8 @@ class DesktopPlaybackController(
 
     override fun setPlaybackSpeed(speed: Float) = PlayerState.setPlaybackSpeed(speed)
 
+    override fun setPlaybackPitch(pitch: Float) = PlayerState.setPlaybackPitch(pitch)
+
     override fun startRadio(song: SongItem) = PlayerState.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) = PlayerState.playNext(songs)

@@ -41,6 +41,28 @@ class FormatUtilsTest {
     }
 
     @Test
+    fun formatPlaybackPitchAddsSignForPositiveSemitones() {
+        assertEquals("+3", formatPlaybackPitch(3))
+        assertEquals("-3", formatPlaybackPitch(-3))
+        assertEquals("0", formatPlaybackPitch(0))
+    }
+
+    @Test
+    fun playbackPitchConvertsToSemitonesAndBack() {
+        assertEquals(0, playbackPitchToSemitones(1f))
+        assertEquals(-12, playbackPitchToSemitones(0.5f))
+        assertEquals(12, playbackPitchToSemitones(2f))
+        assertEquals(12, playbackPitchToSemitones(4f))
+        assertEquals(0.5f, semitonesToPlaybackPitch(-12))
+        assertEquals(1f, semitonesToPlaybackPitch(0))
+        assertEquals(2f, semitonesToPlaybackPitch(12))
+        assertEquals(2f, semitonesToPlaybackPitch(24))
+        for (semitones in -12..12) {
+            assertEquals(semitones, playbackPitchToSemitones(semitonesToPlaybackPitch(semitones)))
+        }
+    }
+
+    @Test
     fun formatLoudnessFormatsTwoDecimals() {
         val loudnessFloat = formatLoudness(-7.523456f)
         assertTrue(loudnessFloat.startsWith("-7") && loudnessFloat.endsWith("52"))

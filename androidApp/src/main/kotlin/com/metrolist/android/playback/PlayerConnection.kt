@@ -327,6 +327,7 @@ class PlayerConnection(
         wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
+        player.setPlaybackPitch(Settings.shared.playbackPitch)
         scope.launch {
             player.currentSong.collect { song ->
                 _currentSong.value = song
@@ -805,7 +806,10 @@ class PlayerConnection(
     }
 
     fun setPlaybackPitch(pitch: Float) {
-        musicService?.player?.setPlaybackPitch(pitch)
+        if (!pitch.isFinite()) return
+        val normalizedPitch = pitch.coerceIn(0.5f, 2f)
+        Settings.shared.playbackPitch = normalizedPitch
+        musicService?.player?.setPlaybackPitch(normalizedPitch)
     }
 
     override fun setPlaybackSpeed(speed: Float) {

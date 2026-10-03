@@ -1,11 +1,24 @@
 package com.metrolist.shared.utils
 
 import kotlin.math.absoluteValue
+import kotlin.math.log2
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 fun formatPlaybackSpeed(speed: Float): String = formatPlaybackSpeed(speed.toDouble())
 
 fun formatPlaybackSpeed(speed: Double): String = speed.formatFixed(2)
+
+fun formatPlaybackPitch(semitones: Int): String =
+    when {
+        semitones > 0 -> "+$semitones"
+        else -> semitones.toString()
+    }
+
+fun playbackPitchToSemitones(pitch: Float): Int = (12 * log2(pitch.coerceIn(0.5f, 2f))).roundToInt().coerceIn(-12, 12)
+
+fun semitonesToPlaybackPitch(semitones: Int): Float = 2f.pow(semitones.coerceIn(-12, 12) / 12f)
 
 fun formatLoudness(loudness: Float): String = formatLoudness(loudness.toDouble())
 

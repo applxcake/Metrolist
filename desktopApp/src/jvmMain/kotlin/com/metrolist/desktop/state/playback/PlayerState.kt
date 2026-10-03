@@ -965,6 +965,7 @@ object PlayerState {
         val playbackSpeed = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f)
         player.setPlaybackSpeed(playbackSpeed)
         video.setPlaybackSpeed(playbackSpeed)
+        player.setPlaybackPitch(Settings.shared.playbackPitch.coerceIn(0.5f, 2f))
 
         scope.launch {
             snapshotFlow {
@@ -1902,6 +1903,13 @@ object PlayerState {
         val normalizedSpeed = speed.coerceIn(0.5f, 2f)
         player.setPlaybackSpeed(normalizedSpeed)
         video.setPlaybackSpeed(normalizedSpeed)
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        if (!pitch.isFinite()) return
+        val normalizedPitch = pitch.coerceIn(0.5f, 2f)
+        Settings.shared.playbackPitch = normalizedPitch
+        player.setPlaybackPitch(normalizedPitch)
     }
 
     fun setVideoTargetSize(

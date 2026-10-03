@@ -61,6 +61,7 @@ enum class SettingsChangeEffect {
     AUTO_DOWNLOAD_ON_LIKE,
     RESTART,
     PLAYBACK_SPEED,
+    PLAYBACK_PITCH,
     LOGGING,
     VIDEO_PLAYBACK,
 }

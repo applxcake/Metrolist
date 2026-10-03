@@ -77,6 +77,8 @@ interface PlaybackController {
 
     fun setPlaybackSpeed(speed: Float)
 
+    fun setPlaybackPitch(pitch: Float) = Unit
+
     fun startRadio(song: SongItem)
 
     fun playNext(songs: List<SongItem>)

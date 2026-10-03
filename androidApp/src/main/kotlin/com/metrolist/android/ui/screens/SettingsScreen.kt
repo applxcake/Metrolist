@@ -505,6 +505,7 @@ fun SettingsScreen(
                         SettingsChangeEffect.CONTENT,
                         SettingsChangeEffect.RESTART,
                         SettingsChangeEffect.PLAYBACK_SPEED,
+                        SettingsChangeEffect.PLAYBACK_PITCH,
                         SettingsChangeEffect.LOGGING,
                         -> {}
                     }

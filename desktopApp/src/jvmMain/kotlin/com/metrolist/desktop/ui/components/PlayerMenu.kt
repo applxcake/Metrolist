@@ -610,7 +610,7 @@ fun PlayerMenuPanel(
                     speed,
                     pitch,
                     PlayerState::setPlaybackSpeed,
-                    PlayerState.player::setPlaybackPitch,
+                    PlayerState::setPlaybackPitch,
                     speedEnabled = !isInListenTogetherRoom,
                 )
             },
