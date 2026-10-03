@@ -2107,4 +2107,8 @@
     <string name="import_destination_favorites"></string>
     <string name="video_viewer"></string>
     <string name="import_status_failed"></string>
+    <plurals name="download_notification_progress">
+    </plurals>
+    <plurals name="authors_contributions">
+    </plurals>
 </resources>
