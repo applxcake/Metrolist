@@ -462,7 +462,7 @@ internal object YouTubeItemParser {
         val type = collector.type
         val names =
             unlinked.filterNot {
-                it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true
+                it.matches(yearRegex)
             }
 
         if (artists.isEmpty()) {
@@ -488,8 +488,12 @@ internal object YouTubeItemParser {
             if (albumCandidate != null) {
                 album = AlbumTiny(albumCandidate.first, albumCandidate.second)
             } else {
-                val unlinkedAlbumIndex = if (names.isNotEmpty() && artists.any { it.name == names[0] }) 1 else 0
-                names.getOrNull(unlinkedAlbumIndex)?.let { album = AlbumTiny(null, it) }
+                // Artists like "2Pac" may start with a digit, but unlinked album candidates that do are
+                // usually localized play counts the English-only classifier missed.
+                names
+                    .filterNot { name -> name.first().isDigit() || artists.any { it.name == name } }
+                    .firstOrNull()
+                    ?.let { album = AlbumTiny(null, it) }
             }
         }
 

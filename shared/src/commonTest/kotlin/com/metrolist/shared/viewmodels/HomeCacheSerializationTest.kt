@@ -10,6 +10,20 @@ import kotlin.test.assertTrue
 
 class HomeCacheSerializationTest {
     @Test
+    fun refreshedChipsKeepSelectedIdentityAndFilteredRequestAfterCacheRoundTrip() {
+        val selected = Chip(title = "Podcasts", params = "podcasts", browseId = "FEmusic_home")
+        val other = Chip(title = "Relax", params = "relax", browseId = "FEmusic_home")
+        val responseChips = listOf(selected.copy(params = null), other)
+        val state = HomeViewModel.HomeUiState(selectedChip = selected, chips = responseChips)
+        val restored = homeCacheJson.decodeFromString<HomeViewModel.HomeUiState>(homeCacheJson.encodeToString(state))
+
+        assertEquals(listOf(selected, other), homeChipsForSelection(responseChips, selected))
+        assertEquals(listOf(selected, other), homeChipsForSelection(restored.chips, restored.selectedChip))
+        assertEquals(responseChips, homeChipsForSelection(responseChips, null))
+        assertEquals(null, homeContentForAllSelection(restored, null).selectedChip)
+    }
+
+    @Test
     fun selectedChipCacheWinsOverTheAllContentCache() {
         val chip = Chip(title = "Energy", params = "energy")
         val current = HomeViewModel.HomeUiState(selectedChip = chip)

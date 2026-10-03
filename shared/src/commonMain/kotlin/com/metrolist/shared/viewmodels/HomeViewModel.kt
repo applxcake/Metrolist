@@ -584,7 +584,7 @@ class HomeViewModel(
                                 isContentLoading = false,
                                 isAllContentPending = isFiltered && _uiState.value.isAllContentPending,
                                 isLoadingMore = false,
-                                chips = homePageData.chips,
+                                chips = homeChipsForSelection(homePageData.chips, _uiState.value.selectedChip),
                                 continuation = homePageData.continuation,
                                 trending =
                                     findSectionsByBrowseId(sections, "FEmusic_charts")
@@ -1105,6 +1105,7 @@ class HomeViewModel(
                 .decodeFromString<HomeUiState>(saved)
                 .let { cachedHomeStateForLocale(it, currentContentLocaleSignature()) }
                 ?.normalizeCachedSections()
+                ?.let { it.copy(chips = homeChipsForSelection(it.chips, it.selectedChip)) }
         } catch (_: Exception) {
             null
         }
@@ -1478,6 +1479,15 @@ internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentit
     )
 
 internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
+
+internal fun homeChipsForSelection(
+    chips: List<Chip>,
+    selectedChip: Chip?,
+): List<Chip> =
+    chips.map { chip ->
+        // A selected chip's response endpoint can point back to unfiltered Home.
+        if (chip.title == selectedChip?.title) selectedChip else chip
+    }
 
 internal fun isFilteredHome(
     params: String?,
