@@ -6,6 +6,12 @@
 package com.metrolist.desktop.playback
 
 import com.metrolist.shared.playback.VideoPlayer
+import org.bytedeco.ffmpeg.global.avcodec.AV_CODEC_ID_MPEG4
+import org.bytedeco.javacv.FFmpegFrameRecorder
+import org.bytedeco.javacv.Frame
+import org.junit.AssumptionViolatedException
+import java.io.File
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -17,12 +23,19 @@ import kotlin.test.assertTrue
 class AnimatedCoverLoopTest {
     @Test
     fun `local animated cover renders a second cycle`() {
+        // Skip when native ffmpeg (jniavutil) cannot load (e.g. Linux ARM CI runners).
+        try {
+            Class.forName("org.bytedeco.ffmpeg.global.avutil")
+        } catch (e: Throwable) {
+            throw AssumptionViolatedException(
+                "Native ffmpeg (jniavutil) is not loadable in this environment; skipping animated cover loop test.",
+                e,
+            )
+        }
         val directory = Files.createTempDirectory("metrolist-animated-cover-").toFile()
         val video = directory.resolve("cover.mp4")
         try {
-            javaClass.getResourceAsStream("/ffmpeg/cover.mp4")!!.use { input ->
-                video.outputStream().use(input::copyTo)
-            }
+            writeTestVideo(video)
             val looped = CountDownLatch(1)
             val previousTimestampMs = AtomicLong(-1L)
             val player =
@@ -55,6 +68,38 @@ class AnimatedCoverLoopTest {
             }
         } finally {
             directory.deleteRecursively()
+        }
+    }
+
+    private fun writeTestVideo(file: File) {
+        val width = 64
+        val height = 64
+        val recorder =
+            FFmpegFrameRecorder(file, width, height).apply {
+                format = "mp4"
+                videoCodec = AV_CODEC_ID_MPEG4
+                frameRate = 10.0
+                videoBitrate = 250_000
+            }
+        val frame = Frame(width, height, Frame.DEPTH_UBYTE, 3)
+        try {
+            recorder.start()
+            repeat(5) { index ->
+                val image = frame.image[0] as ByteBuffer
+                image.clear()
+                repeat(width * height) {
+                    image.put((index * 40).toByte())
+                    image.put((255 - index * 40).toByte())
+                    image.put((index * 20).toByte())
+                }
+                frame.timestamp = index * 100_000L
+                recorder.timestamp = frame.timestamp
+                recorder.record(frame)
+            }
+        } finally {
+            runCatching { recorder.stop() }
+            runCatching { recorder.release() }
+            frame.close()
         }
     }
 }

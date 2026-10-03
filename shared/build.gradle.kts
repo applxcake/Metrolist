@@ -55,17 +55,7 @@ val javacppPlatform =
         }
     }
 val ffmpegNativeSource = configurations.create("ffmpegNativeSource") { isTransitive = false }
-val minimalFfmpegDirectory = providers.gradleProperty("desktopFfmpegNativesDir").orElse("build/minimal-ffmpeg")
-val minimalFfmpegJar = rootProject.file("${minimalFfmpegDirectory.get()}/ffmpeg-$ffmpegVersion-$javacppPlatform-minimal.jar")
-val useStockFfmpeg = providers.gradleProperty("desktopFfmpegStock").map(String::toBoolean).orElse(false)
-dependencies.add(
-    ffmpegNativeSource.name,
-    if (!useStockFfmpeg.get() && minimalFfmpegJar.isFile) {
-        files(minimalFfmpegJar)
-    } else {
-        "org.bytedeco:ffmpeg:$ffmpegVersion:$javacppPlatform"
-    },
-)
+dependencies.add(ffmpegNativeSource.name, "org.bytedeco:ffmpeg:$ffmpegVersion:$javacppPlatform")
 val ffmpegNativeSourceJar = ffmpegNativeSource.elements.map { it.single().asFile }
 
 interface FfmpegArchiveOps {
