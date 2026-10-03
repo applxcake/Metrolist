@@ -2107,4 +2107,9 @@
     <string name="widget_recognizer_channel_name">Rozpoznání hudby</string>
     <string name="widget_recognizer_channel_desc">Zobrazit oznámení během identifikace skladby z widgetu</string>
     <string name="widget_recognizer_notification_text">Nahrávání zvuku pro identifikaci skladby…</string>
+    <string name="settings_history_playlists">Playlist Historie poslechu</string>
+    <string name="settings_history_playlists_desc">Vytvořit týdenní a měsíční playlisty podle tvé historie poslechu. Aktualizují se automaticky a ukazují se v tvé knihovně.</string>
+    <string name="history_playlist_monthly">Měsíční top skladby</string>
+    <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné.</string>
+    <string name="history_playlist_weekly">Týdenní top skladby</string>
 </resources>
