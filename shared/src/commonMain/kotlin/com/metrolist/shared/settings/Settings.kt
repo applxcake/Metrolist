@@ -62,6 +62,7 @@ import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
+import com.metrolist.shared.constants.LyricsShareImageStyleKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
@@ -266,6 +267,7 @@ class Settings(
 
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
+    var lyricsShareImageStyle by preference(LyricsShareImageStyleKey, "")
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")

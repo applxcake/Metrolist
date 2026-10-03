@@ -1,9 +1,14 @@
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.style.TextAlign
 import com.materialkolor.quantize.QuantizerCelebi
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.ui.theme.toHsv
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 internal const val LYRICS_SHARE_LINE_LIMIT = 5
 
@@ -103,3 +108,43 @@ internal fun fitLyricsImageText(
     // measured layout so every selected character fits, including its line spacing.
     return LyricsTextFit(fontSize, (height / measureHeight(fontSize).coerceAtLeast(1f)).coerceAtMost(1f))
 }
+
+@Serializable
+private data class StoredLyricsImageStyle(
+    val background: String,
+    val backgroundColor: Int,
+    val textColor: Int,
+    val secondaryColor: Int,
+    val textScale: Float,
+    val contentScale: Float,
+)
+
+internal fun LyricsImageStyle.encodeForStorage(): String =
+    Json.encodeToString(
+        StoredLyricsImageStyle(
+            background.name,
+            backgroundColor.toArgb(),
+            textColor.toArgb(),
+            secondaryColor.toArgb(),
+            textScale,
+            contentScale,
+        ),
+    )
+
+/** Restores the last share style; alignment always follows the current lyrics setting. */
+internal fun decodeLyricsImageStyle(
+    stored: String,
+    alignment: TextAlign,
+): LyricsImageStyle =
+    runCatching {
+        val style = Json.decodeFromString<StoredLyricsImageStyle>(stored)
+        LyricsImageStyle(
+            background = LyricsImageBackground.valueOf(style.background),
+            backgroundColor = Color(style.backgroundColor),
+            textColor = Color(style.textColor),
+            secondaryColor = Color(style.secondaryColor),
+            alignment = alignment,
+            textScale = style.textScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f) ?: 1f,
+            contentScale = style.contentScale.takeIf { it.isFinite() }?.coerceIn(0.6f, 1.35f) ?: 1f,
+        )
+    }.getOrDefault(LyricsImageStyle(alignment = alignment))

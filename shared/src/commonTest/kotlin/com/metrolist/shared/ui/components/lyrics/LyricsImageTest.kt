@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.LyricsEntry
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -119,5 +120,30 @@ class LyricsImageTest {
         assertContentEquals(intArrayOf(0xFFAA0055.toInt(), 0xFF5500AA.toInt()), blurLyricsArtwork(intArrayOf(red, blue), 2, 1, 1))
         assertContentEquals(intArrayOf(red, blue), blurLyricsArtwork(intArrayOf(red, blue), 1, 2, 0))
         assertFailsWith<IllegalArgumentException> { blurLyricsArtwork(intArrayOf(red), 0, 1, 1) }
+    }
+
+    @Test
+    fun shareStyleRoundTripsAndFallsBackOnInvalidStoredData() {
+        val style =
+            LyricsImageStyle(
+                background = LyricsImageBackground.GRADIENT,
+                backgroundColor = Color(0xFF123456),
+                textColor = Color.Black,
+                secondaryColor = Color.Black.copy(alpha = 0.7f),
+                alignment = TextAlign.Left,
+                textScale = 1.4f,
+                contentScale = 0.8f,
+            )
+        val restored = decodeLyricsImageStyle(style.encodeForStorage(), TextAlign.Right)
+        assertEquals(LyricsImageBackground.GRADIENT, restored.background)
+        assertEquals(Color(0xFF123456), restored.backgroundColor)
+        assertEquals(1.4f, restored.textScale)
+        assertEquals(0.8f, restored.contentScale)
+        assertEquals(TextAlign.Right, restored.alignment)
+        assertEquals(LyricsImageStyle(alignment = TextAlign.Center), decodeLyricsImageStyle("", TextAlign.Center))
+        assertEquals(LyricsImageStyle(alignment = TextAlign.Center), decodeLyricsImageStyle("{\"background\":\"NOPE\"}", TextAlign.Center))
+        val outOfRange = style.copy(textScale = 9f, contentScale = 0.1f).encodeForStorage()
+        assertEquals(2f, decodeLyricsImageStyle(outOfRange, TextAlign.Center).textScale)
+        assertEquals(0.6f, decodeLyricsImageStyle(outOfRange, TextAlign.Center).contentScale)
     }
 }

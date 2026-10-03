@@ -25,6 +25,7 @@ val PlayVideosInMiniPlayerKey = "playVideosInMiniPlayer"
 val ShowLyricsOnPlayerKey = "showLyricsOnPlayer"
 val LyricsOpenRouterOAuthKey = "lyricsOpenRouterOAuthKey"
 val LyricsOpenRouterOAuthSessionKey = "lyricsOpenRouterOAuthSession"
+val LyricsShareImageStyleKey = "lyricsShareImageStyle"
 
 val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
 val PlaybackSpeedKey = "playbackSpeed"

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +31,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +107,8 @@ fun LyricsShareDialog(
     val shareText = stringResource(Res.string.lyrics_share_text, text, title, artist, "https://music.youtube.com/watch?v=$songId")
     var style by remember {
         mutableStateOf(
-            LyricsImageStyle(
+            decodeLyricsImageStyle(
+                Settings.shared.lyricsShareImageStyle,
                 alignment =
                     when (Settings.shared.lyricsTextPosition) {
                         "LEFT" -> TextAlign.Left
@@ -114,6 +118,9 @@ fun LyricsShareDialog(
             ),
         )
     }
+    val latestStyle by rememberUpdatedState(style)
+    // Persist once on close (share, cancel or dismiss) instead of on every slider frame.
+    DisposableEffect(Unit) { onDispose { Settings.shared.lyricsShareImageStyle = latestStyle.encodeForStorage() } }
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
     var blurredArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -177,8 +184,8 @@ fun LyricsShareDialog(
                     .padding(horizontal = 24.dp, vertical = 16.dp)
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
-                    .heightIn(max = 760.dp)
-                    .fillMaxHeight(0.82f),
+                    .heightIn(max = 880.dp)
+                    .fillMaxHeight(0.9f),
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -286,14 +293,18 @@ fun LyricsShareDialog(
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp))
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-                    TextButton(enabled = !busy, onClick = {
+                    Button(enabled = !busy, onClick = {
                         onShareText(shareText)
                         onDismiss()
                     }) { Text(stringResource(Res.string.share_as_text)) }
-                    TextButton(enabled = bitmap != null && !busy, onClick = {
-                        val image = bitmap ?: return@TextButton
+                    Button(enabled = bitmap != null && !busy, onClick = {
+                        val image = bitmap ?: return@Button
                         busy = true
                         failed = false
                         scope.launch {
