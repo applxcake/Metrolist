@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.utils.isDesktop
 
 @Composable
 fun LazyListScrollbar(
@@ -29,8 +30,8 @@ fun LazyListScrollbar(
 ) {
     var isDragging by remember(state) { mutableStateOf(false) }
     val alpha by animateFloatAsState(
-        targetValue = if (state.isScrollInProgress || isDragging) 1f else 0f,
-        animationSpec = tween(durationMillis = 150),
+        targetValue = if (isDesktop || state.isScrollInProgress || isDragging) 1f else 0f,
+        animationSpec = tween(durationMillis = if (isDesktop) 0 else 400),
         label = "Scrollbar visibility",
     )
     val minThumbLength = with(LocalDensity.current) { 32.dp.toPx() }

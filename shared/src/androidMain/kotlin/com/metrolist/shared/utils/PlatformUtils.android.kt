@@ -56,6 +56,8 @@ private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
 
 actual val isPullToRefreshSupported: Boolean = true
 
+actual val isDesktop: Boolean = false
+
 actual fun openUrl(url: String) {
     tryOpenUrl(url)
 }
