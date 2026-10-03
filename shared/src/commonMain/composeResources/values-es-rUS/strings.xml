@@ -1656,12 +1656,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avanzar / retroceder 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar a 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar a 0% – 90%</string>
     <string name="shortcut_next_track">Canción siguiente</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar aleatorio</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir / bajar volumen 10\u0025</string>
+    <string name="shortcut_volume_up_down">Subir / bajar volumen 10%</string>
     <string name="shortcut_volume_step">Ajuste fino de volumen</string>
     <string name="shortcut_mute_unmute">Silenciar / reactivar sonido</string>
     <string name="shortcut_toggle_video">Alternar modo de video / visor</string>
@@ -1719,7 +1719,7 @@
     <string name="detail_remove_token">Quitar token</string>
     <string name="detail_title">Título</string>
     <string name="detail_video_id">ID del video</string>
-    <string name="dislike_this_song_on_youtube_music">Dar \u0027No me gusta\u0027 a esta canción en YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Dar \'No me gusta\' a esta canción en YouTube Music</string>
     <string name="library_status">Estado de la biblioteca</string>
     <string name="technical_information">Información técnica</string>
     <string name="add_to_bottom_of_queue">Agregar al final de la fila</string>
@@ -2082,4 +2082,15 @@
     <string name="widget_recognizer_channel_name">Reconocimiento de musica</string>
     <string name="widget_recognizer_channel_desc">Muestra una notificación mientras se esta identificando una canción desde el widget</string>
     <string name="widget_recognizer_notification_text">Grabando audio para identificar la canción…</string>
+    <string name="settings_history_playlists_desc">Crea listas de reproducción semanales y mensuales basadas en tu historial de reproducción. Se actualizan de forma automática y aparecen en tu biblioteca.</string>
+    <string name="discord_available_variables_body" translatable="false"></string>
+    <string name="settings_history_playlists">Listas de reproducción del historial</string>
+    <string name="history_playlist_weekly">Top canciones semanales</string>
+    <string name="history_playlist_monthly">Top canciones mensuales</string>
+    <string name="player_canvas_desc">Mostrar contenido Canvas animado en el reproductor expandido cuando esté disponible.</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d descarga fallida</item>
+        <item quantity="many">%1$d descargas fallidas</item>
+        <item quantity="other">%1$d descargas fallida</item>
+    </plurals>
 </resources>
