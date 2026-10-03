@@ -84,6 +84,24 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
+    fun migratesPureBlackClassicMiniPlayerToSolidBlackBackground() {
+        val classic = MapSettings("useNewMiniPlayerDesign" to false, "pureBlackMiniPlayer" to true)
+        val modern = MapSettings("useNewMiniPlayerDesign" to true, "pureBlackMiniPlayer" to true)
+
+        assertEquals("SOLID_BLACK", Settings(classic).miniPlayerBackgroundStyle)
+        assertEquals("DEFAULT", Settings(modern).miniPlayerBackgroundStyle)
+        assertFalse(classic.hasKey("pureBlackMiniPlayer"))
+        assertFalse(modern.hasKey("pureBlackMiniPlayer"))
+
+        val portable =
+            Settings(MapSettings()).portableSettingsFromLegacy(
+                mapOf("useNewMiniPlayerDesign" to false, "pureBlackMiniPlayer" to true),
+            )
+        assertEquals("SOLID_BLACK", portable.entries.single { it.key == "miniPlayerBackgroundStyle" }.value)
+        assertFalse(portable.entries.any { it.key == "pureBlackMiniPlayer" })
+    }
+
+    @Test
     fun migratesExactLegacyPreferenceKeyFamilies() {
         val backing =
             MapSettings(
@@ -333,7 +351,6 @@ class LegacySettingsMigrationTest {
         assertEquals(MiniPlayerType.VINTAGE.ordinal.toString(), portable.entries.single { it.key == "miniPlayerType" }.value)
         assertFalse(portable.entries.any { it.key == "similarContent" })
     }
-
 
     @Test
     fun explicitlyEmptyCurrentProviderListWinsOverLegacyFlags() {

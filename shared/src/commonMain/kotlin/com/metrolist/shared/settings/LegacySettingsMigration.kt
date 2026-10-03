@@ -331,6 +331,13 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
         MiniPlayerType.MODERN.ordinal,
         MiniPlayerType.VINTAGE.ordinal,
     )
+    // Legacy's pure black toggle only styled the classic mini player.
+    if (settings.readBooleanOrNull("pureBlackMiniPlayer") == true &&
+        settings.readIntOrNull("miniPlayerType") == MiniPlayerType.VINTAGE.ordinal
+    ) {
+        settings.putString("miniPlayerBackgroundStyle", "SOLID_BLACK")
+    }
+    settings.remove("pureBlackMiniPlayer")
 
     if (settings.hasKey("similarContent")) {
         val similar = settings.readBooleanOrNull("similarContent")

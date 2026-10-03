@@ -713,6 +713,11 @@ class Settings(
                                 legacy["miniPlayerType"] = if (enabled) MiniPlayerType.MODERN.name else MiniPlayerType.VINTAGE.name
                             }
                         }
+                        if (legacy.remove("pureBlackMiniPlayer")?.let(::legacyBoolean) == true &&
+                            legacy["miniPlayerType"]?.toString() == MiniPlayerType.VINTAGE.name
+                        ) {
+                            legacy["miniPlayerBackgroundStyle"] = "SOLID_BLACK"
+                        }
                         val similar = legacy.remove("similarContent")?.let { legacyBoolean(it) }
                         if (similar != null) {
                             val autoLoadMore = legacy["autoLoadMore"]?.let(::legacyBoolean) ?: true
