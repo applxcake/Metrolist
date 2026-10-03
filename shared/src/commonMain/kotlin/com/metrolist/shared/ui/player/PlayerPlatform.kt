@@ -6,7 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -26,6 +26,12 @@ interface PlayerPlatform {
     val supportsPictureInPicture: Boolean
     val supportsVideoPlayback: Boolean
     val supportsCasting: Boolean
+
+    fun canvasCacheKey(
+        songId: String,
+        source: CanvasContentSource,
+        quality: String,
+    ): String? = null
 
     /** True when a Listen Together host controls playback, so local transport controls are hidden. */
     @Composable
@@ -76,8 +82,9 @@ interface PlayerPlatform {
         url: String,
         headers: Map<String, String>,
         playbackResource: PlaybackResource?,
-        clips: List<YouTubeCanvasClip>,
-        useActualDurationForClips: Boolean,
+        cacheKey: String?,
+        videoBytes: ByteArray?,
+        playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
         modifier: Modifier,
@@ -161,16 +168,18 @@ internal fun AnimatedCoverVideo(
     modifier: Modifier = Modifier,
     headers: Map<String, String> = emptyMap(),
     playbackResource: PlaybackResource? = null,
-    clips: List<YouTubeCanvasClip> = emptyList(),
-    useActualDurationForClips: Boolean = false,
+    cacheKey: String? = null,
+    videoBytes: ByteArray? = null,
+    playing: Boolean = true,
     onError: (() -> Unit)? = null,
     onReadyChanged: ((Boolean) -> Unit)? = null,
 ) = LocalPlayerPlatform.current.AnimatedCoverVideo(
     url = url,
     headers = headers,
     playbackResource = playbackResource,
-    clips = clips,
-    useActualDurationForClips = useActualDurationForClips,
+    cacheKey = cacheKey,
+    videoBytes = videoBytes,
+    playing = playing,
     onError = onError,
     onReadyChanged = onReadyChanged,
     modifier = modifier,

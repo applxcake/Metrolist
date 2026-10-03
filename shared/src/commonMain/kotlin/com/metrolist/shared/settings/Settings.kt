@@ -27,6 +27,7 @@ import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
@@ -461,6 +462,7 @@ class Settings(
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
     var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
+    var canvasCacheSize by preference(CanvasCacheSizeKey, 1024)
     var animatedCoverCacheSize by preference(AnimatedCoverCacheSizeKey, 1024)
 
     // --- Music video lookup ---

@@ -122,7 +122,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
-import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
@@ -467,14 +466,9 @@ fun PlayerScreen(
     // Preserve sheet state without running off-screen artwork, lyrics, and slider animations.
     if (!isPlayerContentVisible || isInPipMode) return
 
-    val playerThumbnailStyle =
-        if (Settings.shared.isPlayerCanvasEnabled) {
-            PlayerThumbnailStyle.CANVAS
-        } else {
-            Settings.shared.playerThumbnailStyle
-        }
+    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
-    val usesCanvasThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
+    val usesCanvasThumbnail = Settings.shared.isPlayerCanvasEnabled
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
     var failedArtworkUrls by remember(
         currentSong?.id,
@@ -487,27 +481,29 @@ fun PlayerScreen(
     ) {
         mutableStateOf(emptySet<String>())
     }
-    val selectedAnimatedCover =
-        currentSong?.let {
-            selectAnimatedCoverUrl(
-                canvasUrl = it.spotifyAnimatedCoverUrl,
-                musicVideoUrl = it.musicVideoCanvas?.url,
-                animatedCoverUrl = it.appleMusicAnimatedCoverUrl,
-                canvasState = it.canvasState,
-                thumbnailStyle = playerThumbnailStyle,
-                failedUrls = failedArtworkUrls,
-                contentOrder = CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder),
-                enabledSources =
-                    CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources).let { sources ->
-                        if (Settings.shared.musicVideoPlaybackEnabled) sources else sources - CanvasContentSource.YOUTUBE_MUSIC_VIDEO
-                    },
-                animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
-            )
-        }
-    val selectedMusicVideoCanvas = currentSong?.musicVideoCanvas?.takeIf { it.url == selectedAnimatedCover }
-    val fullscreenCanvasUrl = selectedAnimatedCover.takeIf { usesCanvasThumbnail }
-    var canvasReady by remember(fullscreenCanvasUrl, selectedMusicVideoCanvas) { mutableStateOf(false) }
-    val showCanvas = fullscreenCanvasUrl != null && canvasReady
+    val canvasLayers = remember { CanvasLayers() }
+    LaunchedEffect(
+        playerThumbnailStyle,
+        Settings.shared.enableAnimatedCovers,
+        Settings.shared.youtubeCanvasMode,
+        Settings.shared.youtubeCanvasQuality,
+        Settings.shared.animatedCoverResolution,
+    ) { canvasLayers.failed = emptySet() }
+    val currentCanvasLayer = canvasLayers.select(currentSong, platform, failedArtworkUrls)
+    val nextCanvasLayer = canvasLayers.select(uiState.preloadedCanvases[uiState.nextCanvasSongId], platform)
+    val previousCanvasLayer = canvasLayers.select(uiState.preloadedCanvases[uiState.previousCanvasSongId], platform)
+    val selectedAnimatedCover = currentCanvasLayer?.url
+    val selectedMusicVideoCanvas = currentCanvasLayer?.video
+    val canvasCacheKey = currentCanvasLayer?.cacheKey
+    val showCanvas = usesCanvasThumbnail && currentCanvasLayer?.key in canvasLayers.ready
+    LaunchedEffect(currentSong?.id, uiState.nextCanvasSongId, uiState.previousCanvasSongId) {
+        canvasLayers.failed =
+            canvasLayers.failed
+                .filter {
+                    it.first == currentSong?.id || it.first == uiState.nextCanvasSongId ||
+                        it.first == uiState.previousCanvasSongId
+                }.toSet()
+    }
     val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
         if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
@@ -576,7 +572,12 @@ fun PlayerScreen(
     )
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
-    var canvasMinimalUi by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
+    var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
+    var minimalUiSongId by remember { mutableStateOf(currentSong?.id) }
+    if (minimalUiSongId != currentSong?.id) {
+        minimalUiSongId = currentSong?.id
+        if (!showCanvas) canvasMinimalUi = false
+    }
     val shouldLoadLyrics = uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
@@ -708,8 +709,8 @@ fun PlayerScreen(
                 shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeOut(animationSpec = tween(canvasFadeDuration))
 
-            LaunchedEffect(showCanvas, uiState.isLyricsVisible, showVideoSurface) {
-                if (!showCanvas || uiState.isLyricsVisible || showVideoSurface) {
+            LaunchedEffect(usesCanvasThumbnail, uiState.isLyricsVisible, showVideoSurface) {
+                if (!usesCanvasThumbnail || uiState.isLyricsVisible || showVideoSurface) {
                     canvasMinimalUi = false
                 }
             }
@@ -776,11 +777,11 @@ fun PlayerScreen(
                             reduceVisualEffects = reduceVisualEffects,
                             isLandscape = useLandscapeLayout,
                             animatedCoverUrl =
-                                selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                                selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed || usesCanvasThumbnail },
+                            animatedCoverCacheKey = canvasCacheKey,
+                            animatedCoverVideoBytes = selectedMusicVideoCanvas?.videoBytes,
                             animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
                             animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
-                            animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                            useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
                             onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
                         )
                     } else if (
@@ -838,17 +839,13 @@ fun PlayerScreen(
                         )
                     }
 
-                    val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || showVideoSurface }
-                    if (canvasBackgroundUrl != null && currentSong?.displayThumbnail != null) {
+                    if (usesCanvasThumbnail && !bottomSheetState.isCollapsed && !showVideoSurface) {
                         Box(Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha)) {
-                            AnimatedCoverVideo(
-                                url = canvasBackgroundUrl,
-                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                                playbackResource = selectedMusicVideoCanvas?.resource,
-                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                                onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
-                                onReadyChanged = { ready -> canvasReady = ready },
+                            canvasLayers.Render(
+                                current = currentCanvasLayer,
+                                next = nextCanvasLayer,
+                                previous = previousCanvasLayer,
+                                durationMs = if (reduceVisualEffects) 0 else canvasFadeDuration,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (showCanvas) {
@@ -1308,13 +1305,13 @@ fun PlayerScreen(
                                                             seekEnabled = !isListenTogetherGuest,
                                                             stepMs = artworkSeekStepMs,
                                                             onTap =
-                                                                if (showCanvas && !showVideoSurface) {
+                                                                if (usesCanvasThumbnail && !showVideoSurface) {
                                                                     { canvasMinimalUi = !canvasMinimalUi }
                                                                 } else {
                                                                     null
                                                                 },
                                                             tapLabel =
-                                                                if (showCanvas && !showVideoSurface) {
+                                                                if (usesCanvasThumbnail && !showVideoSurface) {
                                                                     stringResource(
                                                                         if (canvasMinimalUi) Res.string.expand else Res.string.collapse,
                                                                     )
@@ -1390,11 +1387,10 @@ fun PlayerScreen(
                                                             ?.let { coverUrl ->
                                                                 AnimatedCoverVideo(
                                                                     url = coverUrl,
+                                                                    cacheKey = canvasCacheKey,
+                                                                    videoBytes = selectedMusicVideoCanvas?.videoBytes,
                                                                     headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
                                                                     playbackResource = selectedMusicVideoCanvas?.resource,
-                                                                    clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                                                    useActualDurationForClips =
-                                                                        selectedMusicVideoCanvas?.needsActualDuration == true,
                                                                     onError = { failedArtworkUrls = failedArtworkUrls + coverUrl },
                                                                     modifier =
                                                                         Modifier

@@ -63,7 +63,6 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -227,8 +226,8 @@ internal fun FullscreenThumbnailBackground(
     animatedCoverUrl: String? = null,
     animatedCoverHeaders: Map<String, String> = emptyMap(),
     animatedCoverPlaybackResource: PlaybackResource? = null,
-    animatedCoverClips: List<YouTubeCanvasClip> = emptyList(),
-    useActualDurationForAnimatedCoverClips: Boolean = false,
+    animatedCoverCacheKey: String? = null,
+    animatedCoverVideoBytes: ByteArray? = null,
     onAnimatedCoverError: (String) -> Unit = {},
 ) {
     if (isLandscape) {
@@ -383,10 +382,10 @@ internal fun FullscreenThumbnailBackground(
         if (animatedCoverUrl != null) {
             AnimatedCoverVideo(
                 url = animatedCoverUrl,
+                cacheKey = animatedCoverCacheKey,
+                videoBytes = animatedCoverVideoBytes,
                 headers = animatedCoverHeaders,
                 playbackResource = animatedCoverPlaybackResource,
-                clips = animatedCoverClips,
-                useActualDurationForClips = useActualDurationForAnimatedCoverClips,
                 onError = { onAnimatedCoverError(animatedCoverUrl) },
                 modifier =
                     Modifier

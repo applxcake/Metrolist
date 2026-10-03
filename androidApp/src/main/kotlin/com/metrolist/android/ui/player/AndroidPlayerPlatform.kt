@@ -33,6 +33,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
@@ -41,7 +43,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.utils.shareLyricsImage
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.deviceconnect.DcRoomRole
@@ -198,13 +200,20 @@ class AndroidPlayerPlatform(
         )
     }
 
+    override fun canvasCacheKey(
+        songId: String,
+        source: CanvasContentSource,
+        quality: String,
+    ): String = CanvasCache.key(songId, source.name, quality)
+
     @Composable
     override fun AnimatedCoverVideo(
         url: String,
         headers: Map<String, String>,
         playbackResource: PlaybackResource?,
-        clips: List<YouTubeCanvasClip>,
-        useActualDurationForClips: Boolean,
+        cacheKey: String?,
+        videoBytes: ByteArray?,
+        playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
         modifier: Modifier,
@@ -213,8 +222,9 @@ class AndroidPlayerPlatform(
         modifier = modifier,
         headers = headers,
         playbackResource = playbackResource,
-        clips = clips,
-        useActualDurationForClips = useActualDurationForClips,
+        cacheKey = cacheKey,
+        playing = playing,
+        dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
         onError = onError,
         onReadyChanged = onReadyChanged,
     )

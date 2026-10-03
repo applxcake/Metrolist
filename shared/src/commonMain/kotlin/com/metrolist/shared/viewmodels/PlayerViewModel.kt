@@ -42,6 +42,7 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.localizedQueueSourceTitle
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -68,6 +69,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +83,8 @@ data class PlayerArtworkColors(
 
 /** Platform capabilities the shared player needs but cannot implement in common code. */
 interface PlayerPlatformServices {
+    val supportsCanvasPreloading: Boolean get() = false
+
     /** Extracts the player background colors from a song's artwork, or null when the artwork cannot be read. */
     suspend fun extractArtworkColors(
         songId: String,
@@ -100,6 +104,32 @@ interface PlayerPlatformServices {
 
     /** Stream hints for a muted music-video canvas of [song]; maxVideoHeight is the automatic canvas height. */
     fun musicVideoCanvasHints(song: SongItem): ContentHints
+
+    suspend fun cachedMusicVideoCanvas(
+        songId: String,
+        mode: YouTubeCanvasMode,
+        quality: MusicVideoQuality,
+    ): PlayerViewModel.MusicVideoCanvas? = null
+
+    suspend fun prepareMusicVideoCanvas(
+        songId: String,
+        canvas: PlayerViewModel.MusicVideoCanvas,
+        mode: YouTubeCanvasMode,
+        quality: MusicVideoQuality,
+        preload: Boolean,
+    ): PlayerViewModel.MusicVideoCanvas = canvas
+
+    suspend fun cachedAnimatedCover(
+        songId: String,
+        source: CanvasContentSource,
+        resolution: AnimatedCoverResolution,
+    ): String? = null
+
+    suspend fun preloadAnimatedCover(
+        songId: String,
+        source: CanvasContentSource,
+        url: String,
+    ): String = url
 }
 
 class PlayerViewModel(
@@ -139,6 +169,8 @@ class PlayerViewModel(
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
 
+    private val canvasPreloader = CanvasPreloader(viewModelScope, ::preloadCanvas)
+
     init {
         // Collect current song
         combine(playerConnection.currentSong, SongMetadataState.revision) { song, _ ->
@@ -151,6 +183,7 @@ class PlayerViewModel(
                 lyricsFetchJob?.cancel()
                 lyricsProviderResultsJob?.cancel()
                 animatedCoverFetchJob?.cancel()
+                musicVideoCanvasFetchJob?.cancel()
                 counterpartFetchJob?.cancel()
                 albumFetchJob?.cancel()
                 retimeLyricsJob?.cancel()
@@ -159,6 +192,7 @@ class PlayerViewModel(
                 lyricsRequestKey = null
             }
 
+            val preloaded = canvasPreloader.ready.value[song?.id]
             val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
             val previousAlbumId = _uiState.value.currentSong?.albumId
             val previousAlbum = _uiState.value.currentSong?.album
@@ -197,10 +231,10 @@ class PlayerViewModel(
                                 isVideoSong = it.isVideoSong,
                                 musicVideoType = it.musicVideoType,
                                 isLiked = isSongLiked,
-                                spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl,
-                                appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl,
-                                musicVideoCanvas = previousMusicVideoCanvas,
-                                canvasState = previousCanvasState,
+                                spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl ?: preloaded?.spotifyAnimatedCoverUrl,
+                                appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl ?: preloaded?.appleMusicAnimatedCoverUrl,
+                                musicVideoCanvas = previousMusicVideoCanvas ?: preloaded?.musicVideoCanvas,
+                                canvasState = preloaded?.canvasState ?: previousCanvasState,
                             )
                         },
                     lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
@@ -232,8 +266,10 @@ class PlayerViewModel(
                 )
             if (isNewSong) {
                 song?.let { extractColors(it.id, it.thumbnail) }
-                song?.let { fetchAnimatedCover(it) }
-                song?.let { fetchMusicVideoCanvas(it) }
+                if (preloaded?.spotifyAnimatedCoverUrl == null && preloaded?.appleMusicAnimatedCoverUrl == null) {
+                    song?.let { fetchAnimatedCover(it) }
+                }
+                if (preloaded?.musicVideoCanvas == null) song?.let { fetchMusicVideoCanvas(it) }
                 song?.takeIf { it.isVideoSong }?.let { fetchCounterpart(it) }
                 song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
                 preloadUpcomingThumbnails()
@@ -297,6 +333,81 @@ class PlayerViewModel(
                         queueItems = queueItems,
                         currentQueueIndex = state.currentIndex,
                     )
+            }.launchIn(viewModelScope)
+
+        var preloadOptions: List<Any>? = null
+        combine(
+            playerConnection.queueState,
+            playerConnection.currentSong,
+            playerConnection.repeatMode,
+            snapshotFlow {
+                listOf(
+                    Settings.shared.isPlayerCanvasEnabled,
+                    Settings.shared.enableAnimatedCovers,
+                    Settings.shared.canvasEnabledSources,
+                    Settings.shared.musicVideoPlaybackEnabled,
+                    Settings.shared.youtubeCanvasMode,
+                    Settings.shared.youtubeCanvasQuality,
+                    Settings.shared.animatedCoverResolution,
+                )
+            },
+        ) { queue, current, repeat, options ->
+            if (preloadOptions != options) {
+                canvasPreloader.clear()
+                preloadOptions = options
+            }
+            if (queue.entries
+                    .getOrNull(queue.currentIndex)
+                    ?.song
+                    ?.id != current?.id
+            ) {
+                return@combine
+            }
+            val next =
+                if (platform.supportsCanvasPreloading && Settings.shared.isPlayerCanvasEnabled && Settings.shared.enableAnimatedCovers &&
+                    current != null
+                ) {
+                    queue.entries.getOrNull(queue.currentIndex + 1)?.song
+                        ?: queue.entries
+                            .firstOrNull()
+                            ?.song
+                            ?.takeIf { repeat == 2 }
+                } else {
+                    null
+                }
+            val previous =
+                if (platform.supportsCanvasPreloading && Settings.shared.isPlayerCanvasEnabled &&
+                    Settings.shared.enableAnimatedCovers &&
+                    current != null
+                ) {
+                    queue.entries.getOrNull(queue.currentIndex - 1)?.song
+                        ?: queue.entries
+                            .lastOrNull()
+                            ?.song
+                            ?.takeIf { repeat == 2 }
+                } else {
+                    null
+                }
+            canvasPreloader.update(current?.id, next, previous)
+            _uiState.value = _uiState.value.copy(nextCanvasSongId = next?.id, previousCanvasSongId = previous?.id)
+            _uiState.value.currentSong
+                ?.takeIf {
+                    it.musicVideoCanvas != null || it.spotifyAnimatedCoverUrl != null || it.appleMusicAnimatedCoverUrl != null
+                }?.let { canvasPreloader.rememberCurrent(it.id, it) }
+        }.launchIn(viewModelScope)
+        _uiState
+            .map { it.currentSong }
+            .distinctUntilChanged()
+            .onEach { song ->
+                if (song != null && platform.supportsCanvasPreloading &&
+                    (song.musicVideoCanvas != null || song.spotifyAnimatedCoverUrl != null || song.appleMusicAnimatedCoverUrl != null)
+                ) {
+                    canvasPreloader.rememberCurrent(song.id, song)
+                }
+            }.launchIn(viewModelScope)
+        canvasPreloader.ready
+            .onEach { prepared ->
+                _uiState.value = _uiState.value.copy(preloadedCanvases = prepared)
             }.launchIn(viewModelScope)
 
         playerConnection.isQueueLoading
@@ -394,7 +505,7 @@ class PlayerViewModel(
                                 ),
                         )
                     val enrichedSong = song.copy(album = album)
-                    clearFetchedArtwork(song.id)
+                    invalidateAnimatedCoverRequest(song.id)
                     fetchAnimatedCover(enrichedSong)
                 }
             }
@@ -420,7 +531,7 @@ class PlayerViewModel(
                                     ),
                             )
                         val artworkSong = track.copy(id = song.id)
-                        clearFetchedArtwork(song.id)
+                        invalidateAnimatedCoverRequest(song.id)
                         fetchAnimatedCover(artworkSong)
                         if (!_uiState.value.isVideoModeActive) {
                             syncLyricsOffsetForVideoMode(song.id, false)
@@ -431,84 +542,89 @@ class PlayerViewModel(
             }
     }
 
-    private fun clearFetchedArtwork(songId: String) {
-        val currentSong = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return
+    private fun invalidateAnimatedCoverRequest(songId: String) {
+        if (_uiState.value.currentSong?.id != songId) return
         animatedCoverFetchJob?.cancel()
         animatedCoverRequestKey = null
-        _uiState.value =
-            _uiState.value.copy(
-                currentSong =
-                    currentSong.copy(
-                        spotifyAnimatedCoverUrl = null,
-                        appleMusicAnimatedCoverUrl = null,
-                    ),
-            )
     }
 
     private fun fetchMusicVideoCanvas(song: SongItem) {
+        musicVideoCanvasFetchJob?.cancel()
+        musicVideoCanvasFetchJob =
+            viewModelScope.launchCanvasFetch {
+                val canvas = loadMusicVideoCanvas(song) ?: return@launchCanvasFetch
+                if (_uiState.value.currentSong?.id == song.id) {
+                    _uiState.value = _uiState.value.copy(currentSong = _uiState.value.currentSong?.copy(musicVideoCanvas = canvas))
+                }
+            }
+    }
+
+    private suspend fun loadMusicVideoCanvas(
+        song: SongItem,
+        preload: Boolean = false,
+    ): MusicVideoCanvas? {
         if (!Settings.shared.isPlayerCanvasEnabled ||
             !Settings.shared.enableAnimatedCovers ||
             !Settings.shared.musicVideoPlaybackEnabled ||
             CanvasContentSource.YOUTUBE_MUSIC_VIDEO !in CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
         ) {
-            return
+            return null
         }
         val songId = song.id
-        musicVideoCanvasFetchJob?.cancel()
-        musicVideoCanvasFetchJob =
-            viewModelScope.launch {
-                val resolved =
-                    withContext(Dispatchers.IO) {
-                        if (song.isVideoSong) {
-                            MusicVideoResult.Found(
-                                song.id,
-                            )
-                        } else {
-                            musicVideoResolver.resolveMusicVideo(song) as? MusicVideoResult.Found
-                        }
-                    } ?: return@launch
-                val target =
-                    if (resolved.videoId == song.id) {
-                        song
-                    } else {
-                        withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(resolved.videoId) }
-                    } ?: return@launch
-                val resource =
-                    try {
-                        withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.streamResolver?.resolve(
-                                target.id,
-                                platform.musicVideoCanvasHints(target).let { hints ->
-                                    hints.copy(maxVideoHeight = Settings.shared.youtubeCanvasQuality.targetHeight ?: hints.maxVideoHeight)
-                                },
-                                AudioQuality.AUTO,
-                                sourceSong = target,
-                            )
-                        }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }?.takeIf { it.hasVideo } ?: return@launch
-                if (_uiState.value.currentSong?.id == songId) {
-                    val durationMs =
-                        target.duration.toDurationMillis()?.takeIf { it > 0L }
-                            ?: resource.durationSeconds.toDurationMillis()?.takeIf { it > 0L }
-                    _uiState.value =
-                        _uiState.value.copy(
-                            currentSong =
-                                _uiState.value.currentSong?.copy(
-                                    musicVideoCanvas =
-                                        MusicVideoCanvas(
-                                            resource = resource,
-                                            clips = youtubeCanvasPlaybackClips(Settings.shared.youtubeCanvasMode, durationMs),
-                                            needsActualDuration =
-                                                Settings.shared.youtubeCanvasMode == YouTubeCanvasMode.SHORT_CLIPS && durationMs == null,
-                                        ),
-                                ),
-                        )
+        val mode = Settings.shared.youtubeCanvasMode
+        val quality = Settings.shared.youtubeCanvasQuality
+        val cached = withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, mode, quality) }
+        if (cached != null) return cached
+        val resolved =
+            withContext(Dispatchers.IO) {
+                if (song.isVideoSong) {
+                    MusicVideoResult.Found(
+                        song.id,
+                    )
+                } else {
+                    musicVideoResolver.resolveMusicVideo(song) as? MusicVideoResult.Found
                 }
+            } ?: return null
+        val target =
+            if (resolved.videoId == song.id) {
+                song
+            } else {
+                withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(resolved.videoId) }
+            } ?: return null
+        val resource =
+            try {
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.streamResolver?.resolve(
+                        target.id,
+                        platform.musicVideoCanvasHints(target).let { hints ->
+                            hints.copy(maxVideoHeight = quality.targetHeight ?: hints.maxVideoHeight)
+                        },
+                        AudioQuality.AUTO,
+                        sourceSong = target,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }?.takeIf { it.hasVideo } ?: return null
+        val durationMs =
+            target.duration.toDurationMillis()?.takeIf { it > 0L }
+                ?: resource.durationSeconds.toDurationMillis()?.takeIf { it > 0L }
+        val canvas =
+            withContext(Dispatchers.IO) {
+                platform.prepareMusicVideoCanvas(
+                    songId,
+                    MusicVideoCanvas(
+                        resource,
+                        youtubeCanvasPlaybackClips(mode, durationMs),
+                    ),
+                    mode,
+                    quality,
+                    preload,
+                )
             }
+        return canvas
     }
 
     private fun fetchAnimatedCover(song: SongItem) {
@@ -524,62 +640,161 @@ class PlayerViewModel(
         val songId = song.id
         _uiState.value =
             _uiState.value.copy(
-                currentSong = _uiState.value.currentSong?.copy(canvasState = CanvasArtworkState.LOADING),
+                currentSong =
+                    _uiState.value.currentSong?.let {
+                        it.copy(
+                            canvasState =
+                                if (it.spotifyAnimatedCoverUrl !=
+                                    null
+                                ) {
+                                    CanvasArtworkState.AVAILABLE
+                                } else {
+                                    CanvasArtworkState.LOADING
+                                },
+                        )
+                    },
             )
 
         animatedCoverFetchJob?.cancel()
         animatedCoverFetchJob =
-            viewModelScope.launch {
+            viewModelScope.launchCanvasFetch {
                 val canvases =
-                    try {
-                        withContext(Dispatchers.IO) {
-                            coroutineScope {
-                                val spotify =
-                                    async {
-                                        if (!Settings.shared.isPlayerCanvasEnabled ||
-                                            CanvasContentSource.SPOTIFY_CANVAS !in enabledSources
-                                        ) {
-                                            return@async null
-                                        }
-                                        platform.spotifyCanvas(
-                                            title = song.title,
-                                            artist = artist,
-                                            album = song.album?.name,
-                                            durationMs = song.duration.toDurationMillis(),
-                                            primaryArtist = song.artists.firstOrNull()?.name,
-                                        )
-                                    }
-                                val appleMusic =
-                                    async {
-                                        if (CanvasContentSource.APPLE_MUSIC !in enabledSources) return@async null
-                                        animatedArtworkService
-                                            .fetchAnimatedCover(
-                                                song.title,
-                                                artist,
-                                                song.album?.name,
-                                                song.artworkExplicitness,
-                                            )?.url
-                                    }
-                                spotify.await() to appleMusic.await()
-                            }
+                    loadAnimatedCovers(song) { cached ->
+                        val current = _uiState.value.currentSong
+                        if (current?.id == songId && (cached.first != null || cached.second != null)) {
+                            val spotify = cached.first ?: current.spotifyAnimatedCoverUrl
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    currentSong =
+                                        current.copy(
+                                            spotifyAnimatedCoverUrl = spotify,
+                                            appleMusicAnimatedCoverUrl = cached.second ?: current.appleMusicAnimatedCoverUrl,
+                                            canvasState = if (spotify != null) CanvasArtworkState.AVAILABLE else CanvasArtworkState.LOADING,
+                                        ),
+                                )
                         }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
                     }
-                val currentSong = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return@launch
+                val currentSong = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return@launchCanvasFetch
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
                             currentSong.copy(
-                                spotifyAnimatedCoverUrl = canvases?.first,
-                                appleMusicAnimatedCoverUrl = canvases?.second,
+                                spotifyAnimatedCoverUrl = canvases.first,
+                                appleMusicAnimatedCoverUrl = canvases.second,
                                 canvasState =
-                                    if (canvases?.first != null) CanvasArtworkState.AVAILABLE else CanvasArtworkState.UNAVAILABLE,
+                                    if (canvases.first != null) CanvasArtworkState.AVAILABLE else CanvasArtworkState.UNAVAILABLE,
                             ),
                     )
             }
+    }
+
+    private suspend fun loadAnimatedCovers(
+        song: SongItem,
+        onCached: (Pair<String?, String?>) -> Unit = {},
+    ): Pair<String?, String?> {
+        if (!Settings.shared.enableAnimatedCovers) return null to null
+        val songId = song.id
+        val artist = song.artists.joinToString(", ") { it.name }
+        if (artist.isBlank()) return null to null
+        val enabledSources = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
+        val cached =
+            withContext(Dispatchers.IO) {
+                val spotify =
+                    if (Settings.shared.isPlayerCanvasEnabled && CanvasContentSource.SPOTIFY_CANVAS in enabledSources) {
+                        platform.cachedAnimatedCover(
+                            songId,
+                            CanvasContentSource.SPOTIFY_CANVAS,
+                            Settings.shared.animatedCoverResolution,
+                        )
+                    } else {
+                        null
+                    }
+                val apple =
+                    if (CanvasContentSource.APPLE_MUSIC in enabledSources) {
+                        platform.cachedAnimatedCover(
+                            songId,
+                            CanvasContentSource.APPLE_MUSIC,
+                            Settings.shared.animatedCoverResolution,
+                        )
+                    } else {
+                        null
+                    }
+                spotify to apple
+            }
+        onCached(cached)
+        val canvases =
+            try {
+                withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        val spotify =
+                            async {
+                                if (!Settings.shared.isPlayerCanvasEnabled ||
+                                    CanvasContentSource.SPOTIFY_CANVAS !in enabledSources
+                                ) {
+                                    return@async null
+                                }
+                                cached.first ?: platform.spotifyCanvas(
+                                    title = song.title,
+                                    artist = artist,
+                                    album = song.album?.name,
+                                    durationMs = song.duration.toDurationMillis(),
+                                    primaryArtist = song.artists.firstOrNull()?.name,
+                                )
+                            }
+                        val appleMusic =
+                            async {
+                                if (CanvasContentSource.APPLE_MUSIC !in enabledSources) return@async null
+                                cached.second ?: animatedArtworkService
+                                    .fetchAnimatedCover(
+                                        song.title,
+                                        artist,
+                                        song.album?.name,
+                                        song.artworkExplicitness,
+                                    )?.url
+                            }
+                        spotify.await() to appleMusic.await()
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                cached
+            }
+        return canvases
+    }
+
+    private suspend fun preloadCanvas(song: SongItem): SongUiModel {
+        animatedCoverFetchJob?.join()
+        musicVideoCanvasFetchJob?.join()
+        val musicVideo =
+            try {
+                loadMusicVideoCanvas(song, preload = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Logger.w("Canvas", "Canvas preload failed", error)
+                null
+            }
+        val covers = loadAnimatedCovers(song)
+        val spotify =
+            covers.first?.let {
+                withContext(Dispatchers.IO) { platform.preloadAnimatedCover(song.id, CanvasContentSource.SPOTIFY_CANVAS, it) }
+            }
+        val apple =
+            covers.second?.let {
+                withContext(Dispatchers.IO) { platform.preloadAnimatedCover(song.id, CanvasContentSource.APPLE_MUSIC, it) }
+            }
+        return SongUiModel(
+            id = song.id,
+            title = song.title,
+            artists = song.artists,
+            thumbnail = song.thumbnail,
+            duration = song.duration.toDurationMillis(),
+            spotifyAnimatedCoverUrl = spotify,
+            appleMusicAnimatedCoverUrl = apple,
+            musicVideoCanvas = musicVideo,
+            canvasState = if (covers.first != null) CanvasArtworkState.AVAILABLE else CanvasArtworkState.UNAVAILABLE,
+        )
     }
 
     // Warm the disk cache without retaining full-size bitmaps for unseen queue entries.
@@ -1382,12 +1597,16 @@ class PlayerViewModel(
     data class MusicVideoCanvas(
         val resource: PlaybackResource,
         val clips: List<YouTubeCanvasClip>,
-        val needsActualDuration: Boolean,
+        val cacheKey: String? = null,
+        val videoBytes: ByteArray? = null,
     ) {
         val url: String get() = resource.videoUrl.orEmpty()
     }
 
     data class PlayerUiState(
+        val nextCanvasSongId: String? = null,
+        val previousCanvasSongId: String? = null,
+        val preloadedCanvases: Map<String, SongUiModel> = emptyMap(),
         val currentSong: SongUiModel? = null,
         val isPlaying: Boolean = false,
         val duration: Long = 0L,

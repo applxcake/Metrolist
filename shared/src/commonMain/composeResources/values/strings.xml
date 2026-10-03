@@ -4908,4 +4908,8 @@
     <string name="lyrics_share_content_scale">Content scale: %1$d%</string>
     <string name="lyrics_share_auto_fit">Reset to auto-fit</string>
     <string name="lyrics_share_scroll_options">Scroll below the preview to customize your image.</string>
+    <string name="canvas_cache">Canvas cache</string>
+    <string name="max_canvas_cache_size">Maximum Canvas cache size</string>
+    <string name="clear_canvas_cache">Clear Canvas cache</string>
+    <string name="clear_canvas_cache_dialog">Delete cached Canvas videos? They will need to load again when you are online.</string>
 </resources>
