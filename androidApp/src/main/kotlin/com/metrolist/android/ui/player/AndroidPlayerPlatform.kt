@@ -268,6 +268,7 @@ class AndroidPlayerPlatform(
         val currentSong = uiState.currentSong
         AndroidLyricsMenu(
             lyrics = uiState.lyrics,
+            songId = currentSong?.id.orEmpty(),
             rawLyrics = uiState.rawLyrics,
             songTitle = currentSong?.title ?: stringResource(R.string.unknown),
             artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),

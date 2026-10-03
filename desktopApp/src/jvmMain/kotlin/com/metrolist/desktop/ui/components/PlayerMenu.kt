@@ -62,6 +62,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.saveLyricsImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
@@ -89,6 +90,9 @@ import com.metrolist.shared.generated.resources.hide_queue
 import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_respect_agent_positioning
+import com.metrolist.shared.generated.resources.lyrics_share_filename
+import com.metrolist.shared.generated.resources.lyrics_share_replace
+import com.metrolist.shared.generated.resources.lyrics_share_save_image
 import com.metrolist.shared.generated.resources.lyrics_show_translations
 import com.metrolist.shared.generated.resources.manual_translate_this_track
 import com.metrolist.shared.generated.resources.no_provider_results_found
@@ -105,6 +109,7 @@ import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.select_to_cancel
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_lyrics
 import com.metrolist.shared.generated.resources.show_interval_indicator
 import com.metrolist.shared.generated.resources.show_lyrics
 import com.metrolist.shared.generated.resources.show_queue
@@ -125,6 +130,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
@@ -146,6 +152,24 @@ fun LyricsActionsMenuCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentTrack = PlayerState.currentTrack
+    var showShareDialog by remember(currentTrack?.id) { mutableStateOf(false) }
+    val saveImageTitle = stringResource(Res.string.lyrics_share_save_image)
+    val imageFilename = stringResource(Res.string.lyrics_share_filename)
+    val replaceImageMessage = stringResource(Res.string.lyrics_share_replace)
+    if (showShareDialog && currentTrack != null) {
+        LyricsShareDialog(
+            lyrics = LyricsState.currentLyricsEntries,
+            songId = currentTrack.id,
+            title = currentTrack.title,
+            artist = currentTrack.artists.joinToString { it.name },
+            artworkUrl = PlayerState.currentArtworkUrl,
+            exportLabel = saveImageTitle,
+            onExport = { saveLyricsImage(it, saveImageTitle, replaceImageMessage, imageFilename) },
+            onShareText = AppState::copyToClipboard,
+            onDismiss = { showShareDialog = false },
+        )
+    }
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
     var romanizeChecked by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
@@ -410,6 +434,16 @@ fun LyricsActionsMenuCard(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (currentTrack?.id == LyricsState.currentLyricsSongId &&
+                            LyricsState.currentLyricsEntries.any { it.text.isNotBlank() }
+                        ) {
+                            LyricsActionChip(
+                                icon = MetrolistIcons.Outlined.Share,
+                                label = stringResource(Res.string.share_lyrics),
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                            ) { showShareDialog = true }
+                        }
                         if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
                             LyricsActionChip(
                                 icon = MetrolistIcons.Default.Speed,

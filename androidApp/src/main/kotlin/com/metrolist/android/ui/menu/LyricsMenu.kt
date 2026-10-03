@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
+import com.metrolist.android.utils.shareLyricsImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
@@ -56,6 +58,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
@@ -67,6 +70,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LyricsMenu(
     lyrics: List<LyricsEntry>,
+    songId: String,
     rawLyrics: String? = null,
     songTitle: String,
     artistName: String,
@@ -90,6 +94,32 @@ fun LyricsMenu(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val copiedMessage = stringResource(R.string.copied)
+    val shareTitle = stringResource(R.string.share_lyrics)
+    var showShareDialog by remember(songId) { mutableStateOf(false) }
+    if (showShareDialog) {
+        LyricsShareDialog(
+            lyrics = lyrics,
+            songId = songId,
+            title = songTitle,
+            artist = artistName,
+            artworkUrl = artworkUrl,
+            exportLabel = stringResource(R.string.share),
+            onExport = { shareLyricsImage(context, it, shareTitle) },
+            onShareText = { text ->
+                context.startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        },
+                        shareTitle,
+                    ),
+                )
+            },
+            onDismiss = { showShareDialog = false },
+        )
+    }
+
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
@@ -308,6 +338,16 @@ fun LyricsMenu(
                 Material3MenuGroup(
                     items =
                         listOfNotNull(
+                            if (lyrics.any { it.text.isNotBlank() }) {
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.share_lyrics)) },
+                                    cardColors = menuCardColors,
+                                    icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                                    onClick = { showShareDialog = true },
+                                )
+                            } else {
+                                null
+                            },
                             Material3MenuItemData(
                                 title = { Text(stringResource(R.string.ai_translation_for_track)) },
                                 cardColors = menuCardColors,

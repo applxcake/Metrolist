@@ -4863,4 +4863,19 @@
     <string name="canvas_source_apple_music" translatable="false">Apple Music</string>
     <string name="tempo_and_pitch">Tempo and pitch</string>
     <string name="playback_pitch">Pitch (semitones)</string>
+    <string name="share_lyrics">Share lyrics</string>
+    <string name="share_as_image">Share as image</string>
+    <string name="share_as_text">Share as text</string>
+    <string name="customize_colors">Customize colors</string>
+    <string name="background_color">Background color</string>
+    <string name="text_color">Text color</string>
+    <string name="secondary_text_color">Secondary text color</string>
+    <string name="lyrics_share_select_lines">Select up to %1$d lines to share.</string>
+    <string name="lyrics_share_artwork_failed">Artwork could not be loaded. You can still share with a solid background.</string>
+    <string name="lyrics_share_failed">Could not create or export the image. Please try again.</string>
+    <string name="lyrics_share_color">%1$s: #%2$s</string>
+    <string name="lyrics_share_save_image">Save PNG</string>
+    <string name="lyrics_share_replace">Replace the existing file?</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_filename" translatable="false">lyrics.png</string>
 </resources>
