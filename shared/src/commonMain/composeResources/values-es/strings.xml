@@ -2069,4 +2069,14 @@
     <string name="widget_recognizer_channel_name">Identificación de música</string>
     <string name="widget_recognizer_channel_desc">Muestra una notificación mientras se identifica una canción desde el widget</string>
     <string name="widget_recognizer_notification_text">Grabando audio para identificar la canción…</string>
+    <string name="settings_history_playlists">Listas de reproducción del historial de escucha</string>
+    <string name="player_canvas_desc">Mostrar contenido Canvas animado en el reproductor ampliado cuando esté disponible.</string>
+    <string name="history_playlist_weekly">Top Canciones Semanales</string>
+    <string name="history_playlist_monthly">Top Canciones Mensuales</string>
+    <string name="settings_history_playlists_desc">Crea listas de reproducción semanales y mensuales a partir de tu historial de escucha. Se actualizan automáticamente y aparecen en tu biblioteca.</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d descarga fallida</item>
+        <item quantity="many">%1$d descargas fallidas</item>
+        <item quantity="other">%1$d descargas fallidas</item>
+    </plurals>
 </resources>
