@@ -174,11 +174,11 @@ fun LyricsShareDialog(
         Surface(
             modifier =
                 Modifier
-                    .padding(8.dp)
-                    .widthIn(max = 900.dp)
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
-                    .heightIn(max = 1000.dp)
-                    .fillMaxHeight(0.94f),
+                    .heightIn(max = 760.dp)
+                    .fillMaxHeight(0.82f),
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +192,7 @@ fun LyricsShareDialog(
                     ) {
                         item {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                                Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                                     bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxWidth()) }
                                     if (bitmap == null && !failed) CircularProgressIndicator()
                                 }
@@ -323,15 +323,15 @@ private fun LyricsColorSwatches(
     onSelect: (Color) -> Unit,
 ) {
     Text(label, style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         colors.forEach { color ->
             val description = stringResource(Res.string.lyrics_share_color, label, color.toArgb().toUInt().toString(16))
             Box(
                 Modifier
-                    .size(48.dp)
+                    .size(56.dp)
                     .semantics { contentDescription = description }
                     .selectable(selected = color == selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(color) })
-                    .padding(6.dp)
+                    .padding(3.dp)
                     .background(color, RoundedCornerShape(8.dp))
                     .border(
                         2.dp,

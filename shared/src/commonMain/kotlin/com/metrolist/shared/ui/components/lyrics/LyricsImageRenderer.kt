@@ -18,12 +18,16 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -102,9 +106,22 @@ internal fun renderLyricsImage(
     val lyricsHeight = layout.lyricsHeight * scale
     val textStyle = TextStyle(color = style.textColor, fontWeight = FontWeight.Bold, textAlign = style.alignment)
 
+    // Separate selected lines with a spacer paragraph so they stay distinct from wrapped continuations.
+    fun lyricsText(size: Float) =
+        buildAnnotatedString {
+            lyrics.lines().forEachIndexed { index, line ->
+                if (index > 0) {
+                    withStyle(ParagraphStyle(lineHeight = (size * 0.5f).sp)) {
+                        withStyle(SpanStyle(fontSize = (size * 0.5f).sp)) { append('\u200B') }
+                    }
+                }
+                withStyle(ParagraphStyle(lineHeight = (size * 1.2f).sp)) { append(line) }
+            }
+        }
+
     fun measureLyrics(size: Float) =
         textMeasurer.measure(
-            lyrics,
+            lyricsText(size),
             style = textStyle.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp),
             constraints = Constraints(minWidth = width.toInt(), maxWidth = width.toInt()),
             density = density,

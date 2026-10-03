@@ -4904,8 +4904,8 @@
     <string name="loudness_level_quiet">Quiet (-19 dB)</string>
     <string name="lyrics_share_limit">You can select up to %1$d lines.</string>
     <string name="lyrics_share_selected_count">%1$d / %2$d selected</string>
-    <string name="lyrics_share_text_size">Text size: %1$d%%</string>
-    <string name="lyrics_share_content_scale">Content scale: %1$d%%</string>
+    <string name="lyrics_share_text_size">Text size: %1$d%</string>
+    <string name="lyrics_share_content_scale">Content scale: %1$d%</string>
     <string name="lyrics_share_auto_fit">Reset to auto-fit</string>
     <string name="lyrics_share_scroll_options">Scroll below the preview to customize your image.</string>
 </resources>
