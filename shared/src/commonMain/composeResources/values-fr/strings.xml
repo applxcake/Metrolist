@@ -1452,4 +1452,5 @@
     <string name="wizard_multiple_variants">Plusieurs variantes disponibles</string>
     <string name="equalizer_invalid_profile">Ce fichier n\'est pas un profil EQ paramétrique</string>
     <string name="equalizer_autoeq_unavailable">Échec de chargement du profil AutoEQ</string>
+    <string name="player_canvas_desc">Affiche le contenu Canvas animé dans le lecteur étendu si disponible.</string>
 </resources>
