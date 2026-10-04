@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -53,7 +54,7 @@ import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.exp
 import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 @Composable
@@ -79,8 +80,91 @@ internal fun AppleWordAnimation(
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1f
     val elevationAmount = fontSizePx * 0.05f
-    val shadowBlurRadius = fontSizePx * 0.25f
     val extraPaddingPx = fontSizePx * 0.4f
+
+    val emphasisLiftEm = 0.05f
+    val emphasisRiseEm = 0.035f
+    val emphasisShiftEm = 0.05f
+    val emphasisScaleGain = 0.1f
+
+    fun emphasisSpring(
+        tSec: Float,
+        responseSec: Float,
+    ): Float {
+        if (tSec <= 0f) return 0f
+        val i = 2f * PI.toFloat() * tSec / maxOf(0.001f, responseSec)
+        return 1f - (1f + i) * exp(-i)
+    }
+
+    fun VisualCluster.emphasisResponseSec(): Float = minOf(3f, maxOf(0.001f, (wordEndMs - wordStartMs) / 1000f))
+
+    fun VisualCluster.emphasisSpanMs(): Float = maxOf(1f, charTranslateYPeak + emphasisResponseSec() * 2000f)
+
+    class EmphasisSample {
+        var lift = 0f
+        var pulse = 0f
+        var glow = 0f
+    }
+
+    fun emphasisGlowOpacity(fraction: Float): Float =
+        when {
+            fraction <= 0f || fraction >= 1f -> 0f
+            fraction < 0.15f -> 0.8f * fraction / 0.15f
+            fraction < 0.30f -> 0.8f + 0.2f * (fraction - 0.15f) / 0.15f
+            fraction < 0.60f -> 1f - 0.7f * (fraction - 0.30f) / 0.30f
+            else -> 0.3f * (1f - fraction) / 0.40f
+        }
+
+    fun VisualCluster.emphasisFrame(
+        frame: Int,
+        out: EmphasisSample,
+    ) {
+        if (frame >= 60) {
+            out.lift = 1f
+            out.pulse = 0f
+            return
+        }
+        val response = emphasisResponseSec()
+        val hold = charTranslateYPeak / 1000f
+        val t = emphasisSpanMs() / 1000f * frame / 60f
+        val sp = emphasisSpring(t, response)
+        out.lift = sp
+        out.pulse = sp * (1f - emphasisSpring(t - hold, response))
+    }
+
+    val emphasisFrameA = EmphasisSample()
+    val emphasisFrameB = EmphasisSample()
+
+    fun VisualCluster.sampleEmphasis(
+        fraction: Float,
+        out: EmphasisSample,
+    ) {
+        out.glow = emphasisGlowOpacity(fraction)
+        if (fraction <= 0f) {
+            out.lift = 0f
+            out.pulse = 0f
+            return
+        }
+        if (fraction >= 1f) {
+            out.lift = 1f
+            out.pulse = 0f
+            return
+        }
+        val pos = fraction * 60f
+        val i0 = pos.toInt().coerceIn(0, 59)
+        val f = pos - i0
+        emphasisFrame(i0, emphasisFrameA)
+        emphasisFrame(i0 + 1, emphasisFrameB)
+        out.lift = emphasisFrameA.lift + (emphasisFrameB.lift - emphasisFrameA.lift) * f
+        out.pulse = emphasisFrameA.pulse + (emphasisFrameB.pulse - emphasisFrameA.pulse) * f
+    }
+
+    val emphasisTrailingPunct = "!?.,;:~…‥。、！？"
+
+    fun isEmphasisAttached(ch: Char): Boolean =
+        emphasisTrailingPunct.indexOf(ch) >= 0 ||
+            ch.code in 0x0300..0x036F || ch.code in 0x3099..0x309A ||
+            ch.code == 0x200D || ch.code == 0xFE0F || ch.code == 0xFE0E
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
@@ -348,65 +432,45 @@ internal fun AppleWordAnimation(
                         word.syllables
                             .first()
                             .syllable.text
-                    val isCjk = isCJK(firstSylText)
                     val isJoining = isJoiningScript(firstSylText)
 
-                    val eligible = wordLen <= 7
-                    var minMs = 200f
-                    val wordMinMs = 1000f
-                    var msRange = 300f
-
-                    if (isCjk) {
-                        minMs = 400f
-                        msRange = 400f
-                    }
-
-                    if (eligible && !isBackground) {
-                        val msPerLetter = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
-                        if (msPerLetter > wordMinMs) {
-                            val wsx = globalX(word.startIndex)
-                            val wex = globalX(word.endIndex)
-                            val ww = wex - wsx
-                            val raw = (msPerLetter - minMs) / msRange
-                            val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
-
-                            val isLongWord = wordLen > 5
-                            val isShortDuration = msPerLetter < 1500f
-                            var maxDecayRate = 0f
-                            if (isLongWord || isShortDuration) {
-                                var decayStrength = 0f
-                                if (isLongWord) decayStrength += ((wordLen - 5).toFloat() / 3f).coerceIn(0f, 1f) * 0.4f
-                                if (isShortDuration) decayStrength += (1f - ((msPerLetter - 1000f) / 500f)).coerceAtLeast(0f) * 0.4f
-                                maxDecayRate = decayStrength.coerceIn(0f, 0.85f)
+                    val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    val charGroups = mutableListOf<MutableList<ClusterMeta>>()
+                    if (!isBackground && !isRtlText(wordText)) {
+                        for (m in metasInRange(word.startIndex, word.endIndex)) {
+                            val ch = formattedMainText[m.start]
+                            if (ch.isWhitespace()) continue
+                            if (charGroups.isNotEmpty() && isEmphasisAttached(ch)) {
+                                charGroups.last().add(m)
+                            } else {
+                                charGroups.add(mutableListOf(m))
                             }
+                        }
+                    }
+                    val numChars = charGroups.size
+                    val wordDurationMs = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
+                    val gateDurationMs = word.syllables.sumOf { ((it.syllable.endTime - it.syllable.startTime) * 1000).toLong() }
 
-                            val wordMetas = metasInRange(word.startIndex, word.endIndex)
-                            val numChars = wordMetas.size
-                            val baseDelayPerChar = (word.wordEndTimeMs - word.wordStartTimeMs) * 0.09f
+                    if (numChars in 1..7 && gateDurationMs >= 1000L) {
+                        val e = maxOf(0.001f, wordDurationMs / 1000f)
+                        val delaySec = minOf(e / numChars * 0.4f, 0.4f)
+                        val holdMs = 2f * e / numChars * 1000f
+                        val amplitude = (e - 1f).coerceIn(0f, 1f)
+                        val glowMax = 0.45f * ((e - 1f) / 0.5f).coerceIn(0f, 1f)
+                        val half = maxOf(1f, (numChars - 1) / 2f)
 
-                            wordMetas.forEachIndexed { charIdx, m ->
+                        charGroups.forEachIndexed { charIdx, group ->
+                            for (m in group) {
                                 m.isHeavy = true
                                 m.isJoiningScript = isJoining
                                 m.wordStartMs = word.wordStartTimeMs
                                 m.wordEndMs = word.wordEndTimeMs
-                                m.intensity = intensity
-                                val cc = globalX(m.start) + (globalX(m.end) - globalX(m.start)) / 2f
-                                m.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
-                                m.charDelayMs = (baseDelayPerChar * charIdx).toLong()
-
-                                val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
-                                val decayFactor = 1.0f - positionInWord * maxDecayRate
-                                val charProgress = intensity * decayFactor
-
-                                val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
-                                m.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
-                                m.charShadowIntensity = 0.15f + charProgress * 0.2f
-
-                                val normalizedGrowth = (m.charMaxScale - 1.0f) / 0.08f
-                                m.charTranslateYPeak = -normalizedGrowth * 6f
+                                m.intensity = amplitude
+                                m.charShadowIntensity = glowMax
+                                m.charDelayMs = ((charIdx + 1) * delaySec * 1000f).toLong()
+                                m.charTranslateYPeak = holdMs
+                                m.normX = (charIdx - (numChars - 1) / 2f) / half
                             }
-                        } else {
-                            assignSharedElev(word.syllables)
                         }
                     } else {
                         assignSharedElev(word.syllables)
@@ -684,18 +748,39 @@ internal fun AppleWordAnimation(
         val syllableElevationIndices = remember(alignedSyllables) { alignedSyllables.indices.toList() }
 
         heavyElevationIndices.forEach { clusterIdx ->
-            val vc = clusters[clusterIdx]
-            val startMs = vc.wordStartMs + vc.charDelayMs
-            val letterPeak = vc.charTranslateYPeak / 100f * fontSizePx
-            val targetElev =
-                if (isActiveLine && currentPosition >= startMs) {
-                    if (letterPeak != 0f) letterPeak else -elevationAmount
+            val releaseAnim = remember(clusterIdx) { animState.elevationFor(packElevationKey(true, clusterIdx.toLong())) }
+            LaunchedEffect(isActiveLine) {
+                val hc = clusters[clusterIdx]
+                if (isActiveLine) {
+                    releaseAnim.snapTo(0f)
                 } else {
-                    0f
+                    val pos = currentPosition
+                    var wordRemaining = 0f
+                    for (c in clusters) {
+                        if (c.isHeavy && c.wordStartMs == hc.wordStartMs) {
+                            wordRemaining = maxOf(wordRemaining, c.emphasisSpanMs() - (pos - c.wordStartMs - c.charDelayMs))
+                        }
+                    }
+                    val ownRemaining = hc.emphasisSpanMs() - (pos - hc.wordStartMs - hc.charDelayMs)
+                    if (pos >= hc.wordStartMs && wordRemaining > 0f) {
+                        if (ownRemaining > 0f) {
+                            releaseAnim.animateTo(
+                                1f,
+                                tween(
+                                    durationMillis = (minOf(500f, ownRemaining) / playbackSpeed).toInt().coerceAtLeast(1),
+                                    easing = Easing { t -> t * t * (3f - 2f * t) },
+                                ),
+                            )
+                        } else {
+                            releaseAnim.animateTo(
+                                1f,
+                                tween(durationMillis = 1, delayMillis = (wordRemaining / playbackSpeed).toInt(), easing = LinearEasing),
+                            )
+                        }
+                    } else {
+                        releaseAnim.snapTo(1f)
+                    }
                 }
-            val elevAnim = remember(clusterIdx) { animState.elevationFor(packElevationKey(true, clusterIdx.toLong())) }
-            LaunchedEffect(targetElev) {
-                elevAnim.animateTo(targetElev, tween(durationMillis = 1000, easing = FastOutSlowInEasing))
             }
         }
 
@@ -727,41 +812,37 @@ internal fun AppleWordAnimation(
 
         val clusterGrowStates: List<State<Float>> =
             clusters.mapIndexed { idx, vc ->
-                val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
-                val charDelayMs = vc.charDelayMs.coerceIn(0L, growDuration - 1)
+                val spanMs = if (vc.isHeavy) vc.emphasisSpanMs() else 1f
+                val charDelayMs = vc.charDelayMs
                 val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
                 val growAnim = animState.growAnimFor(idx)
 
-                LaunchedEffect(wordActive, seekGeneration.value, isPlaying, playbackSpeed) {
+                LaunchedEffect(wordActive, isActiveLine, seekGeneration.value, isPlaying, playbackSpeed) {
+                    if (!vc.isHeavy) return@LaunchedEffect
                     if (!isPlaying) {
                         growAnim.stop()
                         return@LaunchedEffect
                     }
                     withContext(FixedMotionDurationScale) {
-                        if (!wordActive) {
-                            if (growAnim.value < 0.05f) {
-                                growAnim.snapTo(0f)
-                            } else {
-                                val remaining = (((1f - growAnim.value) * growDuration) / playbackSpeed).toInt()
-                                growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
-                            }
-                        } else {
-                            val elapsedSinceWordStart = currentPosition - vc.wordStartMs
-                            val elapsedSinceOwnStart = elapsedSinceWordStart - charDelayMs
+                        val started = currentPosition >= vc.wordStartMs
+                        if (!started) {
+                            if (isActiveLine) growAnim.snapTo(0f)
+                        } else if (isActiveLine || growAnim.value < 1f) {
+                            val elapsedSinceOwnStart = currentPosition - vc.wordStartMs - charDelayMs
                             if (elapsedSinceOwnStart < 0L) {
                                 growAnim.snapTo(0f)
                                 growAnim.animateTo(
                                     1f,
                                     tween(
-                                        durationMillis = (growDuration / playbackSpeed).toInt(),
+                                        durationMillis = (spanMs / playbackSpeed).toInt(),
                                         delayMillis = ((-elapsedSinceOwnStart) / playbackSpeed).toInt(),
                                         easing = LinearEasing,
                                     ),
                                 )
                             } else {
-                                val progress = (elapsedSinceOwnStart.toFloat() / growDuration.toFloat()).coerceIn(0f, 1f)
+                                val progress = (elapsedSinceOwnStart / spanMs).coerceIn(0f, 1f)
                                 growAnim.snapTo(progress)
-                                val remainingMs = (((1f - progress) * growDuration) / playbackSpeed).toInt()
+                                val remainingMs = (((1f - progress) * spanMs) / playbackSpeed).toInt()
                                 if (remainingMs > 0) {
                                     growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
                                 }
@@ -830,6 +911,7 @@ internal fun AppleWordAnimation(
             }
         val scratchCanvas = remember(scratchBmp) { scratchBmp?.let { GraphicsCanvas(it) } }
         val scratchScope = remember { CanvasDrawScope() }
+        val sample = remember { EmphasisSample() }
 
         Canvas(
             modifier =
@@ -890,45 +972,33 @@ internal fun AppleWordAnimation(
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val growFraction = clusterGrowStates[idx].value
                 val elevValue = clusterElevAnims[idx].value
 
                 var scale = 1.0f
                 var shift = 0f
                 var glowAlpha = 0f
-                var translateY = 0f
+                var lift = 0f
+                var rise = 0f
 
                 val disableGlowAndGrow = isArabicOrRtl || vc.isRtl || vc.isJoiningScript
+                val notStartedYet = isActiveLine && currentPosition < vc.wordStartMs
+                val growFraction = if (notStartedYet) 0f else clusterGrowStates[idx].value
+                var isEmphasised = false
 
-                if (!disableGlowAndGrow) {
-                    if (vc.isHeavy && growFraction > 0f && !vc.disableScale) {
-                        val peakP = 0.27f
-                        val scalePeak: Float
-                        val yPeak: Float
-                        if (growFraction <= peakP) {
-                            val t = growFraction / peakP
-                            val eased = (1f - cos(PI * t).toFloat()) / 2f
-                            scalePeak = 1.0f + (vc.charMaxScale - 1.0f) * eased
-                            yPeak = vc.charTranslateYPeak / 100f * fontSizePx * eased
-                        } else {
-                            val t = (growFraction - peakP) / (1f - peakP)
-                            val eased = 1f - (1f - t) * (1f - t)
-                            scalePeak = vc.charMaxScale + (1.0f - vc.charMaxScale) * eased
-                            val yPeakPx = vc.charTranslateYPeak / 100f * fontSizePx
-                            yPeak = yPeakPx * (1f - eased)
+                if (vc.isHeavy) {
+                    vc.sampleEmphasis(growFraction, sample)
+                    isEmphasised = growFraction > 0f && growFraction < 1f
+
+                    lift = -emphasisLiftEm * fontSizePx * sample.lift * (1f - elevValue)
+
+                    if (!disableGlowAndGrow) {
+                        val pulse = sample.pulse * vc.intensity
+                        rise = -emphasisRiseEm * fontSizePx * pulse
+                        if (!vc.disableScale) {
+                            scale = 1f + emphasisScaleGain * pulse
+                            shift = vc.normX * emphasisShiftEm * fontSizePx * pulse
                         }
-                        scale = scalePeak
-                        translateY = yPeak
-
-                        val scaleRatio = if (vc.charMaxScale > 1.0f) (scalePeak - 1.0f) / (vc.charMaxScale - 1.0f) else 0f
-                        val directionSign = if (vc.isRtl) -1f else 1f
-                        shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * scaleRatio * 0.5f
-
-                        val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
-                        glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
-                    } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
-                        val glowT = if (growFraction <= 0.27f) growFraction / 0.27f else 1f - ((growFraction - 0.27f) / 0.73f)
-                        glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
+                        glowAlpha = (vc.charShadowIntensity * sample.glow).coerceIn(0f, 1f)
                     }
                 }
 
@@ -938,8 +1008,8 @@ internal fun AppleWordAnimation(
                         romanStartShift = romanStartShift,
                     )
                 val drawX = vc.x + gapShift + shift
-                val drawY = vc.y + elevValue + translateY + vc.lineIdx * lineExtraHeight
-                val isGlowing = !disableGlowAndGrow && vc.isHeavy && growFraction > 0f
+                val drawY = vc.y + (if (vc.isHeavy) lift + rise else elevValue) + vc.lineIdx * lineExtraHeight
+                val isGlowing = !disableGlowAndGrow && vc.isHeavy && isEmphasised
 
                 clusterScales[idx] = scale
                 clusterGlowAlphas[idx] = glowAlpha
@@ -955,30 +1025,29 @@ internal fun AppleWordAnimation(
             }
             anyGlowPossible = anyGlow
 
-            val minVisibleGlowAlpha = 0.02f
-            val minGlowBlurRadius = shadowBlurRadius * 0.35f
+            val glowBlurRadius = fontSizePx * 0.1f
 
             if (anyGlow) {
-                val transparentAccent = expressiveAccent.copy(alpha = 0f)
+                val transparentAccent = Color.White.copy(alpha = 0f)
                 for (idx in 0 until n) {
                     if (clusterIsGlowing[idx]) {
                         val glowAlpha = clusterGlowAlphas[idx]
-                        if (glowAlpha < minVisibleGlowAlpha) continue
+                        if (glowAlpha <= 0f) continue
                         val vc = clusters[idx]
                         val scale = clusterScales[idx]
                         val drawX = clusterDrawX[idx]
                         val drawY = clusterDrawY[idx]
                         val shadow =
                             Shadow(
-                                color = expressiveAccent.copy(alpha = glowAlpha),
+                                color = Color.White.copy(alpha = glowAlpha),
                                 offset = Offset.Zero,
-                                blurRadius = maxOf(minGlowBlurRadius, shadowBlurRadius * glowAlpha * 2f),
+                                blurRadius = glowBlurRadius,
                             )
                         withTransform({
                             if (scale !=
                                 1.0f
                             ) {
-                                scale(scale, scale, pivot = Offset(drawX + extraPaddingPx + vc.width / 2f, drawY + extraPaddingPx))
+                                scale(scale, scale, pivot = Offset(drawX + extraPaddingPx + vc.width / 2f, drawY + extraPaddingPx + vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f))
                             }
                         }) {
                             drawText(
@@ -1018,7 +1087,7 @@ internal fun AppleWordAnimation(
                             scale(
                                 cdScale,
                                 cdScale,
-                                pivot = Offset(vc.width / 2f, 0f),
+                                pivot = Offset(vc.width / 2f, vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f),
                             )
                         }) {
                             if (inactiveBrush != null) {
@@ -1137,7 +1206,7 @@ internal fun AppleWordAnimation(
                             scale(
                                 cdScale,
                                 cdScale,
-                                pivot = Offset(vc.width / 2f, 0f),
+                                pivot = Offset(vc.width / 2f, vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f),
                             )
                         }
                     }) {
