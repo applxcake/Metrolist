@@ -890,30 +890,9 @@ class YouTubeRepository(
                     ?.get("contents")
                     ?.jsonArray ?: JsonArray(emptyList())
 
-            val songsShelf =
-                secondaryContents
-                    .mapNotNull {
-                        it.jsonObject["musicShelfRenderer"]?.jsonObject
-                            ?: it.jsonObject["musicPlaylistShelfRenderer"]?.jsonObject
-                    }.firstOrNull()
-
             requireCurrentSession(requestSession)
-            val directSongs =
-                songsShelf?.get("contents")?.jsonArray.orEmpty().mapNotNull {
-                    parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject) as? SongItem
-                }
-            val initialTracks =
-                if (directSongs.isNotEmpty()) {
-                    PlaylistPage(
-                        sections = mapOf("Tracks" to directSongs),
-                        pending = songsShelf.findContinuationTokens().map { ContinuationBranch(it, "Tracks") },
-                        seen = emptySet(),
-                        session = requestSession,
-                        album = albumItem,
-                    )
-                } else {
-                    getPlaylistPlaybackPage(playlistId).copy(album = albumItem)
-                }
+            // Album shelves can substitute music videos; the canonical playlist retains the album track IDs.
+            val initialTracks = getPlaylistPlaybackPage(playlistId).copy(album = albumItem)
             val tracks =
                 (
                     if (loadAllPages) {

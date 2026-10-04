@@ -359,6 +359,7 @@ kotlin {
             dependsOn(jvmSharedMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation("com.ibm.icu:icu4j:78.3")
                 implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }

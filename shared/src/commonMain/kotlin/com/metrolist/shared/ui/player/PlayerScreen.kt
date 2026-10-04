@@ -783,6 +783,21 @@ fun PlayerScreen(
                             animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
                             animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
                             onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                            canvasContent =
+                                if (usesCanvasThumbnail && !bottomSheetState.isCollapsed) {
+                                    { modifier, onFrame ->
+                                        canvasLayers.Render(
+                                            current = currentCanvasLayer,
+                                            next = nextCanvasLayer,
+                                            previous = previousCanvasLayer,
+                                            durationMs = if (reduceVisualEffects) 0 else canvasFadeDuration,
+                                            modifier = modifier,
+                                            onFrame = onFrame,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                         )
                     } else if (
                         !showCanvas &&
@@ -839,7 +854,9 @@ fun PlayerScreen(
                         )
                     }
 
-                    if (usesCanvasThumbnail && !bottomSheetState.isCollapsed && !showVideoSurface) {
+                    if (usesCanvasThumbnail && (!showFullscreenThumbnailBackground || currentSong?.displayThumbnail == null) &&
+                        !bottomSheetState.isCollapsed && !showVideoSurface
+                    ) {
                         Box(Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha)) {
                             canvasLayers.Render(
                                 current = currentCanvasLayer,

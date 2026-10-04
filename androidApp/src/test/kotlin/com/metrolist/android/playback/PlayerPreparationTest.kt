@@ -3,6 +3,8 @@ package com.metrolist.android.playback
 import android.os.Bundle
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -15,10 +17,31 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.lang.reflect.Proxy
+import java.net.SocketException
 import java.util.concurrent.Executors
 
 class PlayerPreparationTest {
+    @Test
+    fun networkChangesOnlyRetryFailedPlaybackThatStillWantsToPlay() {
+        assertEquals(PlaybackFailureCategory.NETWORK, PlaybackFailureClassifier.fromThrowable(IOException(SocketException("reset"))))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, true, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(false, true, true))
+        assertTrue(shouldRecoverPlaybackOnNetworkChange(true, true, true))
+        for (category in PlaybackFailureCategory.entries) assertFalse(shouldAdvanceAfterPlaybackFailure(false, category, true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.NETWORK, true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.TIMEOUT, true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, false))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, true, PlaybackFailureCategory.NETWORK))
+        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true))
+        // A failed source is stationary even when playWhenReady is true: seek exactly, never catch up at double speed.
+        assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(123_456, 123_000, false, true, false, true, 1))
+        assertEquals(WarmReplacementAction.COMMIT, warmReplacementAction(123_456, 123_456, false, true, false, true, 2))
+    }
+
     @Test
     fun speculativeQueueReplacementErrorsDoNotEnterActivePlaybackRecovery() {
         assertTrue(shouldReportActivePlaybackError(isSpeculativeQueueReplacement = false))

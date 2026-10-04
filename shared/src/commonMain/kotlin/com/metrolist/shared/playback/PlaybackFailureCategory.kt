@@ -102,5 +102,6 @@ object PlaybackFailureClassifier {
         return PlaybackFailureCategory.UNKNOWN
     }
 
-    private val NETWORK_ERRORS = setOf("ConnectException", "UnknownHostException", "NoRouteToHostException", "UnresolvedAddressException")
+    private val NETWORK_ERRORS =
+        setOf("ConnectException", "SocketException", "UnknownHostException", "NoRouteToHostException", "UnresolvedAddressException")
 }

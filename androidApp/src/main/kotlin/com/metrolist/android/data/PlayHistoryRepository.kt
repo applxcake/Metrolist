@@ -28,10 +28,6 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.time.Instant
 
 private const val HISTORY_LOG_TAG = "PlayHistory"
@@ -445,25 +441,7 @@ class PlayHistoryRepository(
     private fun estimatePlayedAtMs(
         playedText: String,
         index: Int,
-    ): Long? {
-        val now = System.currentTimeMillis()
-        val lower = playedText.trim().lowercase()
-        parseHistoryMonth(lower)?.let { monthStartMs ->
-            return monthStartMs + 12 * 3_600_000L + index * 5 * 60_000L
-        }
-        if (lower == "today") return now - (index + 1L) * 5 * 60_000L
-        return estimateHistoryPlayedAtMs(playedText, index, now)
-    }
-
-    private fun parseHistoryMonth(text: String): Long? =
-        runCatching {
-            YearMonth
-                .parse(text.replaceFirstChar { it.titlecase(Locale.ENGLISH) }, HISTORY_MONTH_FORMAT)
-                .atDay(15)
-                .atStartOfDay(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli()
-        }.getOrNull()
+    ): Long? = estimateHistoryPlayedAtMs(playedText, index, System.currentTimeMillis())
 
     private fun queryInt(
         sql: String,
@@ -474,8 +452,4 @@ class PlayHistoryRepository(
         sql: String,
         args: Array<out Any?>,
     ): Long? = query(sql, args) { c -> if (c.moveToFirst()) c.getLong(0) else null }
-
-    private companion object {
-        val HISTORY_MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-    }
 }

@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -251,10 +252,9 @@ fun MetrolistApp(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val authManager = remember { AuthManager() }
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
-    DisposableEffect(context) {
-        val monitor = GlobalPlaybackNetworkMonitor(context)
-        monitor.start()
-        onDispose(monitor::stop)
+    LifecycleStartEffect(Unit) {
+        App.instance.playbackNetworkMonitor.refresh()
+        onStopOrDispose { }
     }
 
     val themeMode = Settings.shared.themeMode

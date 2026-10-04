@@ -32,6 +32,10 @@ class DesktopPlaybackLibraryTest {
                         membership.await()
                         true
                     },
+                    addSong = { _, _, local ->
+                        assertFalse(local)
+                        Result.failure(PlaylistSongAlreadyPresentException())
+                    },
                 )
             library.showAddToPlaylistSong = song
             library.fetchUserPlaylists(song, signedIn = true)
@@ -39,6 +43,10 @@ class DesktopPlaybackLibraryTest {
             assertEquals(playlists, library.userPlaylists)
             assertFalse(library.isUserPlaylistsLoading)
             assertTrue(library.userPlaylistMembership.isEmpty())
+            var result: Result<Unit>? = null
+            library.addToPlaylist(playlists.single().id, song) { result = it }
+            runCurrent()
+            assertTrue(result?.isSuccess == true)
             library.dismissAddToPlaylist()
             membership.complete(Unit)
             runCurrent()

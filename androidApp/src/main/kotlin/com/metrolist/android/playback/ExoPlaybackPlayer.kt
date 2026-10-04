@@ -589,6 +589,7 @@ class ExoPlaybackPlayer(
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
         exo.play()
+        exo.playerError?.let(::reportPlaybackFailure)
         if (nextStarted) nextPlayer?.play()
     }
 
@@ -737,7 +738,7 @@ class ExoPlaybackPlayer(
             insertIndex = index,
         )
         cancelNextIfQueueTargetChanged()
-        if (queue.selectFirstIfUnselected()) syncCurrentSong()
+        prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
     }
 
     override fun addToQueue(
@@ -777,7 +778,7 @@ class ExoPlaybackPlayer(
             )
         }
         cancelNextIfQueueTargetChanged()
-        if (queue.selectFirstIfUnselected()) syncCurrentSong()
+        prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
     }
 
     override fun removeQueueItem(index: Int) {
@@ -797,14 +798,17 @@ class ExoPlaybackPlayer(
         syncCurrentSong()
     }
 
-    private fun syncCurrentSong(stopIfEmpty: Boolean = false) {
+    private fun syncCurrentSong(
+        stopIfEmpty: Boolean = false,
+        resumePlayback: Boolean = exo.playWhenReady,
+    ) {
         val current = queue.currentSong()
         if (current == null) {
             if (stopIfEmpty) stop()
             return
         }
         val pending = queuePlaybackRequestsState.replayCache.lastOrNull()
-        if (shouldRequestQueueCurrent(_currentSong.value, current, pending?.song)) request(current)
+        if (shouldRequestQueueCurrent(_currentSong.value, current, pending?.song)) request(current, resumePlayback = resumePlayback)
     }
 
     override fun moveQueueItem(
@@ -1488,21 +1492,8 @@ class ExoPlaybackPlayer(
     }
 
     override fun invalidateActiveStreamForNetworkChange() {
-        scope.launch {
-            val song = currentSongValue ?: return@launch
-            val resource = currentResource?.takeIf { it.videoId == song.id } ?: return@launch
-            emitPlaybackFailure(
-                PlaybackFailure(
-                    stage = "network_change",
-                    message = "Playback network changed",
-                    videoId = resource.videoId,
-                    playbackInstanceId = currentInstance,
-                    playbackPositionMs = _currentPosition.value,
-                    resumePlayback = exo.playWhenReady,
-                    category = PlaybackFailureCategory.NETWORK,
-                ),
-            )
-        }
+        if (!shouldRecoverPlaybackOnNetworkChange(currentResource != null, exo.playerError != null, exo.playWhenReady)) return
+        exo.playerError?.let(::reportPlaybackFailure)
     }
 
     override suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
@@ -1626,6 +1617,8 @@ class ExoPlaybackPlayer(
                     playWhenReadyProvider = playWhenReadyProvider,
                 )
 
+            fun warmingPlayback() = targetPlaying() && previousPlayer.isPlaying
+
             fun currentTargetPosition(): Long =
                 positionMsProvider?.invoke()?.coerceAtLeast(0L)
                     ?: catchUpPlaybackPosition(
@@ -1719,7 +1712,7 @@ class ExoPlaybackPlayer(
                     candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
-                    candidate.playWhenReady = targetPlaying()
+                    candidate.playWhenReady = warmingPlayback()
                     val preparation =
                         withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                             when (
@@ -1744,7 +1737,7 @@ class ExoPlaybackPlayer(
                                             warmReplacementAction(
                                                 targetPositionMs = liveTargetPosition,
                                                 replacementPositionMs = candidate.currentPosition,
-                                                sourcePlaying = targetPlaying(),
+                                                sourcePlaying = warmingPlayback(),
                                                 candidateReady = candidate.playbackState == Player.STATE_READY,
                                                 candidatePlaying = candidate.isPlaying,
                                                 buffered =
@@ -1758,7 +1751,7 @@ class ExoPlaybackPlayer(
                                             )
                                         ) {
                                             WarmReplacementAction.RETARGET -> {
-                                                candidate.playWhenReady = targetPlaying()
+                                                candidate.playWhenReady = warmingPlayback()
                                                 candidate.playbackParameters =
                                                     PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                                 retargets++
@@ -1804,7 +1797,7 @@ class ExoPlaybackPlayer(
                                             }
 
                                             WarmReplacementAction.WAIT -> {
-                                                candidate.playWhenReady = targetPlaying()
+                                                candidate.playWhenReady = warmingPlayback()
                                                 candidate.playbackParameters =
                                                     PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
                                             }
@@ -1869,7 +1862,7 @@ class ExoPlaybackPlayer(
                 val continuePlaying = targetPlaying()
                 if (
                     prepareInBackground &&
-                    shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, continuePlaying)
+                    shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback())
                 ) {
                     onPrepareFailure(IOException("Media3 replacement lost position convergence"))
                     return@withContext false
@@ -2787,4 +2780,17 @@ internal sealed interface MediaPreparationResult {
     data class Failed(
         val error: Throwable,
     ) : MediaPreparationResult
+}
+
+internal fun shouldRecoverPlaybackOnNetworkChange(
+    hasResource: Boolean,
+    hasError: Boolean,
+    wantsPlayback: Boolean,
+): Boolean = hasResource && hasError && wantsPlayback
+
+internal fun prepareEnqueuedCurrent(
+    queue: MusicQueue,
+    request: (SongItem, Boolean) -> Unit,
+) {
+    if (queue.selectFirstIfUnselected()) queue.currentSong()?.let { request(it, false) }
 }

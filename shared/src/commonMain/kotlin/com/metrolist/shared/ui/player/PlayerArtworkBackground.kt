@@ -229,6 +229,7 @@ internal fun FullscreenThumbnailBackground(
     animatedCoverCacheKey: String? = null,
     animatedCoverVideoBytes: ByteArray? = null,
     onAnimatedCoverError: (String) -> Unit = {},
+    canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -242,7 +243,9 @@ internal fun FullscreenThumbnailBackground(
         return
     }
 
-    var canvasFrame by remember(animatedCoverUrl, animatedCoverPlaybackResource) { mutableStateOf<ImageBitmap?>(null) }
+    var canvasFrame by remember(thumbnailUrl, animatedCoverCacheKey, animatedCoverUrl, animatedCoverPlaybackResource) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
     val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
     val fadeStart = rawStart.coerceIn(0f, 0.75f)
@@ -382,39 +385,43 @@ internal fun FullscreenThumbnailBackground(
             }
         }
 
-        if (animatedCoverUrl != null) {
-            AnimatedCoverVideo(
-                url = animatedCoverUrl,
-                cacheKey = animatedCoverCacheKey,
-                videoBytes = animatedCoverVideoBytes,
-                headers = animatedCoverHeaders,
-                playbackResource = animatedCoverPlaybackResource,
-                onError = {
-                    canvasFrame = null
-                    onAnimatedCoverError(animatedCoverUrl)
-                },
-                onFrame =
-                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                        playerBackground == PlayerBackgroundStyle.GRADIENT ||
-                        playerBackground == PlayerBackgroundStyle.LIQUID
-                    ) {
-                        { canvasFrame = it }
-                    } else {
-                        null
+        if (animatedCoverUrl != null || canvasContent != null) {
+            val frameCallback: ((ImageBitmap?) -> Unit)? =
+                if (alpha > 0f && (
+                        playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                            playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.LIQUID
+                    )
+                ) {
+                    { canvasFrame = it }
+                } else {
+                    null
+                }
+            val videoModifier =
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(mirrorSeam)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(brush = animatedCoverFadeMask, blendMode = BlendMode.DstIn)
+                    }
+            if (canvasContent != null) {
+                canvasContent(videoModifier, frameCallback)
+            } else if (animatedCoverUrl != null) {
+                AnimatedCoverVideo(
+                    url = animatedCoverUrl,
+                    cacheKey = animatedCoverCacheKey,
+                    videoBytes = animatedCoverVideoBytes,
+                    headers = animatedCoverHeaders,
+                    playbackResource = animatedCoverPlaybackResource,
+                    onError = {
+                        canvasFrame = null
+                        onAnimatedCoverError(animatedCoverUrl)
                     },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(mirrorSeam)
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = animatedCoverFadeMask,
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
-            )
+                    onFrame = frameCallback,
+                    modifier = videoModifier,
+                )
+            }
         }
 
         Box(

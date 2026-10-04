@@ -61,7 +61,7 @@ internal class AndroidQueueTransitions(
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
     private var queuePreCacheJob: Job? = null
-    private var queueCacheCurrentSongId: String? = null
+    private var queueCacheTargets: Pair<Long, List<String>>? = null
 
     fun observe(sleepTimer: SleepTimerController) {
         scope.launch {
@@ -156,16 +156,13 @@ internal class AndroidQueueTransitions(
             combine(
                 player.currentMediaItemIndex,
                 player.songQueue,
-            ) { currentIndex, queue ->
+                player.currentPlaybackResource,
+            ) { currentIndex, queue, resource ->
                 val currentSongId = queue.getOrNull(currentIndex)?.id
                 val targetIds = upcomingPreCacheTracks(queue, currentIndex, QUEUE_PRE_CACHE_LIMIT).map { it.id }
-                Triple(currentIndex, currentSongId, targetIds)
+                Triple(resource?.videoId, currentSongId, targetIds)
             }.distinctUntilChanged()
-                .collect { (_, currentSongId, targetIds) ->
-                    if (currentSongId != null && targetIds.isNotEmpty()) {
-                        scheduleQueuePreCache(queue.queueSessionId)
-                    }
-                }
+                .collect { (_, _, _) -> scheduleQueuePreCache(queue.queueSessionId) }
         }
 
         scope.launch {
@@ -219,6 +216,12 @@ internal class AndroidQueueTransitions(
         nextTrackPreloadAttempt = attempt
         nextTrackPreloadJob =
             scope.launch {
+                while (true) {
+                    val cacheJob = queuePreCacheJob
+                    cacheJob?.join()
+                    if (cacheJob === queuePreCacheJob) break
+                }
+                if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return@launch
                 val cachedAudio =
                     if (!wantNextVideo && nextSong.canSwitchToAudioTrack && audioCacheManager.isDownloaded(nextSong.id)) {
                         audioCacheManager.getCachedPlaybackResource(sourceSong)
@@ -287,8 +290,6 @@ internal class AndroidQueueTransitions(
                 nextTrackPreloadSong = playbackSong
                 nextTrackPreloadSourceSong = sourceSong
                 nextTrackPreloadExpectedInstanceId = trigger.currentPlaybackInstanceId
-                queuePreCacheJob?.join()
-                scheduleQueuePreCache(sessionId)
             }
     }
 
@@ -414,53 +415,43 @@ internal class AndroidQueueTransitions(
 
     fun cancelSongCache() {
         queuePreCacheJob?.cancel()
-        queuePreCacheJob = null
-        queueCacheCurrentSongId = null
+        queueCacheTargets = null
     }
 
     fun scheduleQueuePreCache(sessionId: Long) {
-        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
-
-        val currentIndex = player.currentMediaItemIndex.value
-        val currentQueue = player.songQueue.value
-        val currentSongId = currentQueue.getOrNull(currentIndex)?.id ?: player.currentSong.value?.id ?: return
-        val currentTrackChanged = currentSongId != queueCacheCurrentSongId
-
-        if (currentTrackChanged) {
-            queueCacheCurrentSongId = currentSongId
-            queuePreCacheJob?.cancel()
-            queuePreCacheJob = null
-        } else if (queuePreCacheJob?.isActive == true) {
+        val targets = upcomingPreCacheTracks(player.songQueue.value, player.currentMediaItemIndex.value)
+        val currentResource = player.currentPlaybackResource.value
+        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0 || targets.isEmpty() || currentResource == null) {
+            cancelSongCache()
             return
         }
-
+        if (currentResource.videoId != targets.first().id) {
+            cancelSongCache()
+            return
+        }
+        val key = sessionId to targets.map { it.id }
+        if (queueCacheTargets == key) return
+        val previousJob = queuePreCacheJob
+        previousJob?.cancel()
+        queueCacheTargets = key
         queuePreCacheJob =
-            scope.launch(Dispatchers.IO) {
-                val failedSongIds = mutableSetOf<String>()
-                while (isActive && sessionId == queue.queueSessionId) {
-                    val queue = player.songQueue.value
-                    val index = player.currentMediaItemIndex.value
-                    val targets = upcomingPreCacheTracks(queue, index, QUEUE_PRE_CACHE_LIMIT)
-                    val nextSong =
-                        targets.firstOrNull { song ->
-                            song.id !in failedSongIds && !audioCacheManager.isCached(song.id)
-                        } ?: break
-
-                    val resource =
-                        nextTrackPreloadResource?.takeIf { candidate ->
-                            candidate.videoId == nextSong.id
+            scope.launch {
+                previousJob?.join()
+                cacheQueueSequentially(
+                    targets = targets,
+                    isCurrent = { sessionId == queue.queueSessionId && queueCacheTargets == key },
+                    isCached = audioCacheManager::isCached,
+                    cache = { song ->
+                        if (!song.isLocal) {
+                            val resource =
+                                currentResource.takeIf { it.videoId == song.id }
+                                    ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id }
+                                    ?: fetchPlaybackResource(song, false)
+                            if (resource != null) audioCacheManager.cacheSong(song, resource)
                         }
-                    try {
-                        audioCacheManager.cacheSong(nextSong, resource)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.tag(TAG).w(e, "Failed to cache song in queue: %s", nextSong.id)
-                    }
-                    if (!audioCacheManager.isCached(nextSong.id)) {
-                        failedSongIds.add(nextSong.id)
-                    }
-                }
+                    },
+                    onFailure = { song, error -> Timber.tag(TAG).w(error, "Failed to cache song in queue: %s", song.id) },
+                )
             }
     }
 
@@ -534,4 +525,23 @@ internal class AndroidQueueTransitions(
         val nextVideoId: String,
         val wantVideo: Boolean,
     )
+}
+
+internal suspend fun cacheQueueSequentially(
+    targets: List<SongItem>,
+    isCurrent: () -> Boolean,
+    isCached: suspend (String) -> Boolean,
+    cache: suspend (SongItem) -> Unit,
+    onFailure: (SongItem, Exception) -> Unit,
+) {
+    for (song in targets) {
+        if (!isCurrent()) return
+        try {
+            if (!isCached(song.id)) cache(song)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            onFailure(song, error)
+        }
+    }
 }

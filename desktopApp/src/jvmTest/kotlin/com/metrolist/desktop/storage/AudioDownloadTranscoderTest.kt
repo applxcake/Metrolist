@@ -3,6 +3,10 @@ package com.metrolist.desktop.storage
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.bytedeco.javacv.FFmpegFrameGrabber
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -15,6 +19,8 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioDownloadTranscoderTest {
@@ -39,7 +45,7 @@ class AudioDownloadTranscoderTest {
                 )
 
             try {
-                AudioDownloadTranscoder.transcodeToM4a(source, destination, song)
+                runBlocking { AudioDownloadTranscoder.transcodeToM4a(source, destination, song) }
             } catch (_: UnsatisfiedLinkError) {
                 return
             } catch (_: NoClassDefFoundError) {
@@ -73,6 +79,31 @@ class AudioDownloadTranscoderTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun cancelledTranscodeDoesNotPublishOrLeavePartialM4a() =
+        runBlocking {
+            val directory = Files.createTempDirectory("metrolist-cancel-transcode-").toFile()
+            val source = directory.resolve("source.wav")
+            val destination = directory.resolve("cancelled.m4a")
+            try {
+                writeTestWave(source)
+                val job = Job()
+                assertFailsWith<CancellationException> {
+                    withContext(job) {
+                        AudioDownloadTranscoder.transcodeToM4a(
+                            source,
+                            destination,
+                            SongItem(id = "video", title = "Song", thumbnail = null, artists = emptyList(), album = null),
+                        ) { job.cancel() }
+                    }
+                }
+                assertFalse(destination.exists())
+                assertEquals(listOf(source), directory.listFiles()!!.toList())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
 
     private fun writeTestWave(file: File) {
         val sampleRate = 44_100

@@ -2,6 +2,8 @@ package com.metrolist.desktop.storage
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.FFmpegLogCallback
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.bytedeco.ffmpeg.global.avutil.AV_LOG_WARNING
 import org.bytedeco.javacv.FFmpegFrameGrabber
 import org.bytedeco.javacv.FFmpegFrameRecorder
@@ -11,12 +13,14 @@ import java.io.IOException
 internal object AudioDownloadTranscoder {
     private const val AAC_BITRATE = 192_000
 
-    fun transcodeToM4a(
+    suspend fun transcodeToM4a(
         source: File,
         destination: File,
         song: SongItem,
         onProgress: (Float) -> Unit = {},
     ) {
+        val context = currentCoroutineContext()
+        context.ensureActive()
         FFmpegLogCallback.set()
         FFmpegLogCallback.setLevel(AV_LOG_WARNING)
         val temp = File(destination.parentFile, ".${destination.name}.${System.nanoTime()}.tmp.m4a")
@@ -61,6 +65,7 @@ internal object AudioDownloadTranscoder {
             recorderStarted = true
 
             while (true) {
+                context.ensureActive()
                 val frame = grabber.grabSamples() ?: break
                 recorder.record(frame)
                 val progress = durationMicros?.let { (grabber.timestamp.toFloat() / it).coerceIn(0f, 1f) } ?: 0f
@@ -69,6 +74,7 @@ internal object AudioDownloadTranscoder {
 
             recorder.stop()
             recorderStarted = false
+            context.ensureActive()
             check(DownloadManager.promoteTempFile(temp, destination, minimumBytes = 1024)) {
                 "Failed to finalize M4A download"
             }

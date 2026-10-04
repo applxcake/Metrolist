@@ -14,8 +14,44 @@ import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
     @Test
+    fun localizedCountsAndEmptyFragmentsDoNotReplaceArtistsOrDropTracks() {
+        for ((runs, artist, album) in listOf(
+            Triple("1,2 Mio. Aufrufe", null, null),
+            Triple("Artist • 1,2 Mio. Aufrufe", "Artist", null),
+            Triple("Artist •  • Album", "Artist", null),
+            Triple("Artist •  • An Album", "Artist", "An Album"),
+        )) {
+            val metadata = YouTubeItemParser.extractMetadata(Json.parseToJsonElement("""[{"text":"$runs"}]""").jsonArray)
+            assertEquals(artist, metadata.artists.firstOrNull()?.name)
+            assertEquals(album, metadata.album?.name)
+        }
+    }
+
+    @Test
+    fun consecutiveSeparatorsPreserveTheTrack() {
+        val song =
+            assertIs<SongItem>(
+                YouTubeItemParser.parseItem(
+                    renderer(
+                        """
+            {
+              "flexColumns": [
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist •  • Album"}]}}}
+              ],
+              "playlistItemData": {"videoId": "track"}
+            }
+        """,
+                    ),
+                ),
+            )
+        assertEquals("track", song.id)
+        assertEquals("Artist", song.artists.single().name)
+    }
+
+    @Test
     fun preservesUnlinkedArtistsStartingWithDigitsInSearchAndPlaylistRows() {
-        for (artist in listOf("90's or 20's cartoons", "2Pac", "311")) {
+        for (artist in listOf("90's or 20's cartoons", "2Pac", "311", "21 Savage")) {
             val song =
                 assertIs<SongItem>(
                     YouTubeItemParser.parseItem(

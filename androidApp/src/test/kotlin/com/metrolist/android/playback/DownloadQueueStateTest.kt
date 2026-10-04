@@ -6,6 +6,9 @@ import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -13,7 +16,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
 
 class DownloadQueueStateTest {
     @Test
@@ -150,12 +155,12 @@ class DownloadQueueStateTest {
         assertNull(hints.playbackClientOverrideId)
         assertFalse(hints.sabrFirst)
         assertFalse(hints.allowHls)
-        assertFalse(hints.allowSabr)
+        assertTrue(hints.allowSabr)
         assertTrue(hints.allowBoundedRange)
     }
 
     @Test
-    fun incompatibleCachedStreamIsRefreshedBeforeAnyDownloadBytes() =
+    fun sabrAudioCanBeDownloadedWithoutForcingADirectResource() =
         runTest {
             val direct = PlaybackResource("video", "https://example.test/audio", emptyMap(), null, null, mimeType = "audio/webm")
             val cachedSabr =
@@ -188,10 +193,37 @@ class DownloadQueueStateTest {
                 transferred += resource
             }
 
-            assertEquals(listOf(false, true), refreshes)
-            assertEquals(listOf(direct), transferred)
-            // Bounded direct range downloads remain eligible; only the transport is restricted.
+            assertEquals(listOf(false), refreshes)
+            assertEquals(listOf(cachedSabr), transferred)
+            // Bounded direct range downloads remain eligible as well.
             requireDownloadableAudioResource(direct.copy(useRangeChunks = true, requireBoundedRange = true))
+        }
+
+    @Test
+    fun cancellingStalledSabrDownloadStopsTransferAndKeepsQueueWorkerAlive() =
+        runTest {
+            val control = AudioDownloadControl()
+            val started = CompletableDeferred<Unit>()
+            var closed = false
+            launch {
+                started.await()
+                control.cancel()
+            }
+            try {
+                withSabrDownloadControl(control) {
+                    try {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        closed = true
+                    }
+                }
+                fail("Expected download cancellation")
+            } catch (_: IOException) {
+                // Explicit queue cancellation must not cancel the service worker.
+            }
+            assertTrue(closed)
+            assertEquals("next", withSabrDownloadControl(AudioDownloadControl()) { "next" })
         }
 
     @Test

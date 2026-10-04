@@ -140,7 +140,7 @@ internal data class AndroidCrossfadeState(
 )
 
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
-internal const val QUEUE_PRE_CACHE_LIMIT = 2
+internal const val QUEUE_PRE_CACHE_LIMIT = 3
 internal const val REPORTING_TAG = "DeviceConnectReporting"
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
@@ -170,8 +170,7 @@ internal fun upcomingPreCacheTracks(
     limit: Int = QUEUE_PRE_CACHE_LIMIT,
 ): List<SongItem> {
     if (queue.isEmpty() || currentIndex !in queue.indices || limit <= 0) return emptyList()
-    val startIndex = currentIndex + 1
-    if (startIndex >= queue.size) return emptyList()
+    val startIndex = currentIndex
     val endIndex = minOf(startIndex + limit, queue.size)
     return queue.subList(startIndex, endIndex)
 }

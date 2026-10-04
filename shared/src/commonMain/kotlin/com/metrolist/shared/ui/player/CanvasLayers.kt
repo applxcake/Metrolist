@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ImageBitmap
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
@@ -85,6 +86,7 @@ internal class CanvasLayers {
         previous: CanvasLayer?,
         durationMs: Int,
         modifier: Modifier = Modifier,
+        onFrame: ((ImageBitmap?) -> Unit)? = null,
     ) {
         if (active?.key != current?.key) {
             outgoing = active?.takeIf { it.key in ready && current?.key in ready }
@@ -120,6 +122,7 @@ internal class CanvasLayers {
                                 ?.headers
                                 .orEmpty(),
                         playing = layer.key == current?.key || layer.key == fading?.key,
+                        onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
                         onError = { failed = failed + layer.key },
                         modifier = Modifier.fillMaxSize().alpha(if (layer.key == current?.key || layer.key == fading?.key) fade else 0f),

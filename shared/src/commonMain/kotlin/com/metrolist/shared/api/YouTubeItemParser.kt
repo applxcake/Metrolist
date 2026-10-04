@@ -411,6 +411,7 @@ internal object YouTubeItemParser {
             text: String,
             endpoint: JsonObject?,
         ) {
+            if (text.isBlank()) return
             val browseId = endpoint.browseId()
             if (browseId != null && (endpoint.browsePageType().isAlbumPageType() || browseId.isAlbumBrowseId())) {
                 album = AlbumTiny(browseId, text)
@@ -434,6 +435,12 @@ internal object YouTubeItemParser {
                     lower.contains("audience") -> playCountText = text
 
                 parseDurationSeconds(text) != null -> duration = parseDurationSeconds(text)
+
+                text.firstOrNull()?.isDigit() == true &&
+                    (
+                        artists.isNotEmpty() || ambiguousLinks.isNotEmpty() || unlinked.isNotEmpty() ||
+                            Regex("""^\p{N}+[.,]\p{N}+\s+.+""").matches(text)
+                    ) -> playCountText = text
 
                 else -> unlinked += text
             }
@@ -491,7 +498,7 @@ internal object YouTubeItemParser {
                 // Artists like "2Pac" may start with a digit, but unlinked album candidates that do are
                 // usually localized play counts the English-only classifier missed.
                 names
-                    .filterNot { name -> name.first().isDigit() || artists.any { it.name == name } }
+                    .filterNot { name -> name.firstOrNull()?.isDigit() == true || artists.any { it.name == name } }
                     .firstOrNull()
                     ?.let { album = AlbumTiny(null, it) }
             }

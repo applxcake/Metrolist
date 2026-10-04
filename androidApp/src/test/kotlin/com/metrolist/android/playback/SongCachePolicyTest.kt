@@ -4,6 +4,7 @@ import androidx.media3.common.Player
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -228,44 +229,34 @@ class SongCachePolicyTest {
     }
 
     @Test
-    fun upcomingPreCacheTracksReturnsNextTracksUpToLimit() {
+    fun preCacheWindowIncludesCurrentAndOnlyTwoSuccessors() {
         val queue = (1..5).map { createDummySong("song$it") }
-        val preCache = upcomingPreCacheTracks(queue, currentIndex = 0, limit = 2)
-        assertEquals(2, preCache.size)
-        assertEquals("song2", preCache[0].id)
-        assertEquals("song3", preCache[1].id)
+        assertEquals(listOf("song1", "song2", "song3"), upcomingPreCacheTracks(queue, 0).map { it.id })
+        assertEquals(listOf("song4", "song5"), upcomingPreCacheTracks(queue, 3).map { it.id })
+        assertEquals(listOf("song5"), upcomingPreCacheTracks(queue, 4).map { it.id })
+        assertTrue(upcomingPreCacheTracks(queue, -1).isEmpty())
+        assertTrue(upcomingPreCacheTracks(queue, 5).isEmpty())
+        assertTrue(upcomingPreCacheTracks(emptyList(), 0).isEmpty())
+        assertTrue(upcomingPreCacheTracks(queue, 0, 0).isEmpty())
     }
 
     @Test
-    fun upcomingPreCacheTracksReturnsRemainingTracksWhenFewerThanLimit() {
-        val queue = (1..5).map { createDummySong("song$it") }
-        val preCache = upcomingPreCacheTracks(queue, currentIndex = 3, limit = 2)
-        assertEquals(1, preCache.size)
-        assertEquals("song5", preCache[0].id)
-    }
-
-    @Test
-    fun upcomingPreCacheTracksHandlesBoundariesAndEmptyQueues() {
-        val queue = (1..5).map { createDummySong("song$it") }
-
-        // At last index -> empty
-        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 4, limit = 2).isEmpty())
-
-        // Out of bounds indices -> empty
-        assertTrue(upcomingPreCacheTracks(queue, currentIndex = -1, limit = 2).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 5, limit = 2).isEmpty())
-
-        // Empty queue -> empty
-        assertTrue(upcomingPreCacheTracks(emptyList(), currentIndex = 0, limit = 2).isEmpty())
-
-        // Limit <= 0 -> empty
-        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = 0).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = -1).isEmpty())
-    }
-
-    @Test
-    fun queueAutoLoadLimitMatchesPreCacheLimit() {
-        assertEquals(2, QUEUE_AUTO_LOAD_LIMIT)
-        assertEquals(2, QUEUE_PRE_CACHE_LIMIT)
-    }
+    fun cacheWindowRunsInOrderOnceEvenIfEarlierSongsAreEvicted() =
+        runBlocking {
+            val queue = (1..5).map { createDummySong("song$it") }
+            val completed = mutableListOf<String>()
+            var cachedId: String? = null
+            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { true }, { it == cachedId }, {
+                cachedId = it.id
+                completed += it.id
+            }, { _, error -> throw error })
+            assertEquals(listOf("song1", "song2", "song3"), completed)
+            completed.clear()
+            var current = true
+            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { current }, { it == "song1" }, {
+                completed += it.id
+                current = false
+            }, { _, error -> throw error })
+            assertEquals(listOf("song2"), completed)
+        }
 }

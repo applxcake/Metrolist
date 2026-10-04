@@ -66,7 +66,7 @@ internal class DesktopPlaybackLibrary(
         if (local) {
             addSongToStoredPlaylist(database(), GlobalYouTubeRepository.instance, playlistId, song)
         } else {
-            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = false)
         }
     },
 ) {
@@ -180,7 +180,7 @@ internal class DesktopPlaybackLibrary(
                     val local = userPlaylists.any { it.id == playlistId && it.isLocal }
                     for (song in songs) {
                         val addition = addSong(playlistId, song, local)
-                        if (songs.size > 1 && addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
+                        if (addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
                         addition.getOrThrow()
                     }
                     Result.success(Unit)

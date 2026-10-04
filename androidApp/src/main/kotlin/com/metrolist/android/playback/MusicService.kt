@@ -40,7 +40,6 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.playbackPersistenceJson
-import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
@@ -110,6 +109,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.guava.future
@@ -195,11 +195,6 @@ class MusicService :
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
-    private val playbackNetworkMonitor by lazy {
-        GlobalPlaybackNetworkMonitor(this) {
-            if (::player.isInitialized) player.invalidateActiveStreamForNetworkChange()
-        }
-    }
 
     lateinit var player: AndroidPlaybackPlayer
         private set
@@ -280,7 +275,6 @@ class MusicService :
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        playbackNetworkMonitor.start()
 
         setupNotificationChannel()
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
@@ -658,6 +652,12 @@ class MusicService :
         }
 
         serviceScope.launch {
+            PlaybackNetworkStateStore.state.collect { network ->
+                if (network.connected) player.invalidateActiveStreamForNetworkChange()
+            }
+        }
+
+        serviceScope.launch {
             player.streamFailure.collectLatest { request ->
                 try {
                     handleStreamFailure(request.failure)
@@ -717,6 +717,10 @@ class MusicService :
             return
         }
 
+        if (!PlaybackNetworkStateStore.current.connected) {
+            PlaybackNetworkStateStore.state.first { it.connected }
+            streamRecoveryBudget = null
+        }
         if (streamRecoveryVideoId != videoId) {
             streamRecoveryVideoId = videoId
             streamRecoveryBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
@@ -809,8 +813,10 @@ class MusicService :
                 player.prepareAndPlay(
                     song = song,
                     resource = freshResource,
-                    positionMs = failure.playbackPositionMs,
-                    resumePlayback = failure.resumePlayback,
+                    positionMs = player.getRealtimePositionMs(),
+                    resumePlayback = player.wantsPlayback,
+                    positionMsProvider = player::getRealtimePositionMs,
+                    playWhenReadyProvider = { player.wantsPlayback },
                     shouldCommit = {
                         player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
                             player.latestQueuePlaybackRequestId == queueRequestId &&
@@ -868,7 +874,15 @@ class MusicService :
             )
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             streamRecoveryBudget = null
-            advanceQueueAfterCurrent()
+            if (shouldAdvanceAfterPlaybackFailure(
+                    player.wantsPlayback,
+                    failureCategory,
+                    PlaybackNetworkStateStore.current.connected,
+                    originalCategory = failure.category,
+                )
+            ) {
+                advanceQueueAfterCurrent()
+            }
         }
     }
 
@@ -1628,7 +1642,6 @@ class MusicService :
         AndroidDeviceConnect.manager.playbackSync.detach(syncPlayback.port)
         castManager.closeImmediately()
         serviceScope.cancel()
-        playbackNetworkMonitor.stop()
         mediaSession?.release()
         player.release()
         super.onDestroy()
@@ -2049,3 +2062,13 @@ class MusicService :
         )
     }
 }
+
+internal fun shouldAdvanceAfterPlaybackFailure(
+    wantsPlayback: Boolean,
+    category: PlaybackFailureCategory,
+    networkConnected: Boolean,
+    originalCategory: PlaybackFailureCategory = category,
+): Boolean =
+    wantsPlayback && networkConnected &&
+        category != PlaybackFailureCategory.NETWORK && category != PlaybackFailureCategory.TIMEOUT &&
+        originalCategory != PlaybackFailureCategory.NETWORK && originalCategory != PlaybackFailureCategory.TIMEOUT

@@ -26,6 +26,7 @@ import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
+import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
@@ -61,6 +62,8 @@ import timber.log.Timber
 class App :
     Application(),
     SingletonImageLoader.Factory {
+    val playbackNetworkMonitor by lazy { GlobalPlaybackNetworkMonitor(this) }
+
     lateinit var onboardingManager: OnboardingManager
         private set
     lateinit var legacyInstallMigration: LegacyInstallMigration
@@ -92,6 +95,7 @@ class App :
         super.onCreate()
         val appStart = SystemClock.elapsedRealtime()
         instance = this
+        playbackNetworkMonitor.start()
         AndroidContextProvider.applicationContext = applicationContext
         SongLikeState.initialize()
         AppLocale.sync(this)
