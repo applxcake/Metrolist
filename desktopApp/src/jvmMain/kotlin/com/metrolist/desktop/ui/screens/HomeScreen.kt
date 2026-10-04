@@ -3,6 +3,7 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -131,6 +132,7 @@ fun HomeScreen() {
                             selectedOption = uiState.selectedChip,
                             onSelectionChange = HomeState::toggleChip,
                             label = { it.title },
+                            modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                 }

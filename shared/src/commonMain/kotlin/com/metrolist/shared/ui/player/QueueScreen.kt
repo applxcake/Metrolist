@@ -332,7 +332,6 @@ fun QueueScreen(
                         onSelectionChange = { chip -> chip?.let { onEvent(QueueEvent.SelectChip(it.id)) } },
                         label = { chip -> chip.title },
                         selectionRequired = true,
-                        contentPadding = PaddingValues(horizontal = 18.dp),
                     )
                 }
 

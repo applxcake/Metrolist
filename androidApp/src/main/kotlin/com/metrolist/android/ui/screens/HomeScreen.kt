@@ -37,6 +37,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -216,8 +217,7 @@ fun HomeScreen(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topAppBarHeight = 56.dp
-    val topPadding = statusBarPadding + topAppBarHeight
+    val topPadding = statusBarPadding + TopAppBarDefaults.TopAppBarExpandedHeight
 
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, enabled = !showTopRefreshIndicator)
@@ -318,6 +318,7 @@ fun HomeScreen(
                                 selectedOption = selectedChip,
                                 onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },
+                                modifier = Modifier.padding(top = 1.dp),
                             )
                         }
                     }

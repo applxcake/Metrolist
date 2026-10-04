@@ -876,6 +876,7 @@ fun MobileApp(
                                                                 selectedOption = homeState.selectedChip,
                                                                 onSelectionChange = homeViewModel::toggleChip,
                                                                 label = { it.title },
+                                                                modifier = Modifier.padding(top = 1.dp),
                                                             )
                                                         }
                                                     }
