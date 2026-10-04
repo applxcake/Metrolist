@@ -711,7 +711,6 @@
     <string name="device_connect_name_placeholder">Moje zariadenie</string>
     <string name="device_connect_name_hint">Ako sa toto zariadenie zobrazuje ostatným v vašej sieti</string>
     <string name="device_connect_no_devices">V sieti zatiaľ neboli nájdené žiadne zariadenia.</string>
-    <string name="device_connect_disconnect">Odpojiť</string>
     <string name="device_connect_rescan">Znovu naskenovať</string>
     <string name="device_connect_permission_needed">Na vyhľadanie zariadení a pripojenie k nim sa vyžaduje povolenie na prístup k miestnej sieti.</string>
     <string name="device_connect_grant_permission">Udeliť povolenie</string>

@@ -1178,7 +1178,7 @@ fun QueueScreen(
     }
     val platform = LocalPlayerPlatform.current
     val isListenTogetherGuest = platform.isListenTogetherGuest()
-    val canControlPlayback = !isListenTogetherGuest && !platform.isDeviceConnectGuest()
+    val canControlPlayback = !isListenTogetherGuest
     val downloadedSongIds = platform.downloadedSongIds()
     val downloadSongs = platform.rememberSongDownloader()
     val queueTitleFallback = stringResource(Res.string.queue)

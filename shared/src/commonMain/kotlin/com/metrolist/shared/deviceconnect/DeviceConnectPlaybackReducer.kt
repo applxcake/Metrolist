@@ -206,19 +206,6 @@ internal fun reduceDcPlayback(
             next = next.copy(speed = command.speed)
         }
 
-        DcPlaybackAction.SUGGEST -> {
-            return null
-        }
-
-        DcPlaybackAction.SET_AUDIO_OUTPUT,
-        DcPlaybackAction.CREATE_ROOM,
-        DcPlaybackAction.JOIN_ROOM,
-        DcPlaybackAction.LEAVE_ROOM,
-        DcPlaybackAction.SET_ROOM_SETTING,
-        -> {
-            return null
-        }
-
         DcPlaybackAction.RESTORE_QUEUE -> {
             val restored = command.queue ?: return null
             if (!validDcPlayback(state.copy(queue = restored)) ||

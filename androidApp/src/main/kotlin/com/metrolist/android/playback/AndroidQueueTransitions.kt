@@ -185,7 +185,7 @@ internal class AndroidQueueTransitions(
     }
 
     fun scheduleNextTrackPreload(trigger: NextTrackPreloadTrigger) {
-        if (AndroidDeviceConnect.manager.playbackSync.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val nextVideoId = trigger.nextVideoId ?: return
         val preloadToken = nextTrackPreloadToken
         if (
@@ -235,7 +235,7 @@ internal class AndroidQueueTransitions(
                         wantVideo = wantNextVideo,
                         cachedAudio = cachedAudio,
                         allowCounterpartLookup =
-                            !AndroidDeviceConnect.manager.playbackSync.isActive &&
+                            !AndroidDeviceConnect.manager.remote.isActive &&
                                 !AndroidListenTogetherManager.isGuestPlaybackLocked,
                         isCounterpartAllowed = { !BlockedContent.isBlocked(it) },
                         resolveMusicTrack = musicVideoResolver::resolveMusicTrack,
@@ -315,7 +315,7 @@ internal class AndroidQueueTransitions(
     }
 
     fun startAndroidCrossfade() {
-        if (AndroidDeviceConnect.manager.playbackSync.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val token = nextTrackPreloadToken ?: return
         val resource = nextTrackPreloadResource ?: return
         val expectedInstanceId = nextTrackPreloadExpectedInstanceId
@@ -339,7 +339,7 @@ internal class AndroidQueueTransitions(
                 var progress = 0f
                 crossfadeStateValue.value = AndroidCrossfadeState(nextSong, progress)
                 while (isActive) {
-                    if (AndroidDeviceConnect.manager.playbackSync.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) {
+                    if (AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) {
                         cancelAndroidCrossfade()
                         cancelNextTrackPreload()
                         return@launch
@@ -462,7 +462,7 @@ internal class AndroidQueueTransitions(
         val token = nextTrackPreloadToken ?: return false
         val resource = nextTrackPreloadResource ?: return false
         if (nextTrackPreloadExpectedInstanceId != completedPlaybackInstanceId ||
-            AndroidDeviceConnect.manager.playbackSync.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked
+            AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked
         ) {
             cancelNextTrackPreload()
             return false
@@ -504,7 +504,7 @@ internal class AndroidQueueTransitions(
         nextSong: SongItem,
         wantVideo: Boolean,
     ): Boolean =
-        !AndroidDeviceConnect.manager.playbackSync.isActive &&
+        !AndroidDeviceConnect.manager.remote.isActive &&
             !AndroidListenTogetherManager.isGuestPlaybackLocked &&
             sessionId == queue.queueSessionId &&
             player.currentPlaybackInstanceId == trigger.currentPlaybackInstanceId &&

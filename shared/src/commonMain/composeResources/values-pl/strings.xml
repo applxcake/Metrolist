@@ -679,7 +679,6 @@
     <string name="device_connect_name_placeholder">Moje urządzenie</string>
     <string name="device_connect_name_hint">Nazwa, pod jaką to urządzenie jest widoczne w sieci dla innych</string>
     <string name="device_connect_no_devices">Nie znaleziono jeszcze żadnych urządzeń w sieci.</string>
-    <string name="device_connect_disconnect">Rozłącz</string>
     <string name="device_connect_rescan">Skanuj ponownie</string>
     <string name="device_connect_account_mismatch">Inne konto</string>
     <string name="device_connect_permission_needed">Wymagane jest uprawnienie dostępu do sieci lokalnej, aby wyszukiwać urządzenia i łączyć się z nimi.</string>
@@ -2051,9 +2050,7 @@
     <string name="lyrics_show_translations">Pokaż tłumaczenia</string>
     <string name="settings_disable_wayland_fix">Wyłącz korektę skali Wayland</string>
     <string name="shortcut_toggle_device_connect">Przełącz panel Device Connect</string>
-    <string name="device_connect_sync_active">Synchronizacja odtwarzania jest aktywna.</string>
     <string name="device_connect_this_device_label">To urządzenie</string>
-    <string name="device_connect_handoff_failed">Nie udało się wznowić sesji Słuchaj Razem. Odtwarzanie trwa lokalnie.</string>
     <string name="device_connect_device_type_unknown">Nieznane urządzenie</string>
     <string name="device_connect_pair_same_account_message">%1$s używa tego samego konta. Zatwierdzić to urządzenie?</string>
     <string name="device_connect_pair_code_message">Potwierdź zgodność kodu na urządzeniu %1$s, a następnie zatwierdź na obu urządzeniach.</string>
@@ -2073,12 +2070,7 @@
     <string name="device_connect_sync_conflict">Opuść bieżącą sesję przed rozpoczęciem synchronizacji.</string>
     <string name="device_connect_sync_stale_queue">Kolejka się zmieniła. Spróbuj ponownie.</string>
     <string name="device_connect_sync_too_large">Ta kolejka jest zbyt duża do zsynchronizowania.</string>
-    <string name="device_connect_audio_outputs_title">Odtwarzaj dźwięk na</string>
-    <string name="device_connect_final_output_required">Co najmniej jedno urządzenie musi odtwarzać dźwięk.</string>
-    <string name="device_connect_reconnecting">Ponowne łączenie…</string>
-    <string name="device_connect_split_conflict">Kolejki uległy zmianie po obu stronach. Połącz się ponownie, aby wybrać jedną.</string>
     <string name="device_connect_unshareable_queue">Ta kolejka zawiera pliki lokalne i nie może być udostępniana.</string>
-    <string name="device_connect_handoff_pending">Oczekiwanie na przekazanie sesji Słuchaj Razem.</string>
     <string name="canvas">Animowane tło</string>
     <string name="animated_cover_resolution_desc">Klipy z pojedynczą rozdzielczością zachowują swoją oryginalną rozdzielczość.</string>
     <string name="youtube_canvas_quality">Jakość animowanego tła YouTube</string>

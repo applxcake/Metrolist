@@ -626,7 +626,7 @@ fun StandardBottomPlayer(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val castState by PlayerState.castManager.state.collectAsState()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+    val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playerMenu = rememberCursorContextMenuState()
@@ -1211,7 +1211,7 @@ fun StandardBottomPlayer(
                             isCasting = castState.isConnected,
                             onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
                             isDeviceConnectActive =
-                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1,
+                                UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
                         )
                     }
                 }

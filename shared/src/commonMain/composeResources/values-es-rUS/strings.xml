@@ -665,7 +665,6 @@
     <string name="device_connect_name_placeholder">Mi dispositivo</string>
     <string name="device_connect_name_hint">Cómo aparece este dispositivo ante otros en tu red</string>
     <string name="device_connect_no_devices">Aún no se encontraron dispositivos en la red.</string>
-    <string name="device_connect_disconnect">Desconectar</string>
     <string name="device_connect_rescan">Volver a escanear</string>
     <string name="device_connect_account_mismatch">Cuenta diferente</string>
     <string name="device_connect_permission_needed">Se requiere permiso de red local para encontrar y conectar dispositivos.</string>
@@ -2039,18 +2038,11 @@
     <string name="settings_disable_wayland_fix">Deshabilitar corrección de escala de Wayland</string>
     <string name="settings_disable_wayland_fix_description">Deshabilitar la detección de escalado automático para sesiones de Wayland. Requiere un reinicio.</string>
     <string name="shortcut_toggle_device_connect">Alternar panel de conexión de dispositivos</string>
-    <string name="device_connect_sync_active">La sincronización de reproducción está activa.</string>
     <string name="device_connect_sync_conflict">Abandona la sesión actual antes de sincronizar.</string>
     <string name="device_connect_sync_stale_queue">La fila cambió. Inténtalo de nuevo.</string>
     <string name="device_connect_sync_too_large">Esta fila es demasiado grande para sincronizar.</string>
-    <string name="device_connect_audio_outputs_title">Reproducir audio en</string>
     <string name="device_connect_this_device_label">Este dispositivo</string>
-    <string name="device_connect_final_output_required">Al menos un dispositivo debe reproducir audio.</string>
-    <string name="device_connect_reconnecting">Reconectando…</string>
-    <string name="device_connect_split_conflict">Las filas han cambiado en ambos lados. Reconectate para elegir una.</string>
     <string name="device_connect_unshareable_queue">Esta fila contiene archivos locales y no se puede compartir.</string>
-    <string name="device_connect_handoff_pending">La transferencia de Listen Together está pendiente.</string>
-    <string name="device_connect_handoff_failed">Listen Together no se pudo reanudar. La reproducción continúa localmente.</string>
     <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Los clips de resolución única utilizan su resolución original.</string>
     <string name="youtube_canvas_quality">Calidad del video de YouTube utilizado como fondo</string>

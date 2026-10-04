@@ -60,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -75,7 +74,6 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -136,11 +134,7 @@ fun PlayerMenu(
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
 
-    val deviceConnectState by AndroidDeviceConnect.manager.playbackSync.state
-        .collectAsState()
-    val isGuest =
-        (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
-            (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
+    val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
 
     val playerConnection = LocalPlayerConnection.current
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }

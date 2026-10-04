@@ -66,6 +66,9 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
+import com.metrolist.shared.generated.resources.Res as SharedRes
+import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
+import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToMusicVideo
@@ -97,6 +100,10 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
+import java.io.IOException
+import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,18 +124,11 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
-import java.io.IOException
-import java.net.InetAddress
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import com.metrolist.shared.generated.resources.Res as SharedRes
-import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
-import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 internal const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
@@ -332,12 +332,6 @@ internal fun shouldResolveMusicTrackCounterpart(
     sourceIsVideoSong: Boolean,
     wantVideo: Boolean,
 ): Boolean = sourceIsVideoSong && !wantVideo
-
-internal fun shouldAllowMusicTrackCounterpartLookup(
-    deviceConnectActive: Boolean,
-    canControlDeviceConnect: Boolean,
-    listenTogetherGuestPlaybackLocked: Boolean,
-): Boolean = !listenTogetherGuestPlaybackLocked && (!deviceConnectActive || canControlDeviceConnect)
 
 internal enum class CastQueueReplacementResult {
     REMOTE,

@@ -398,7 +398,7 @@ class MusicService :
         playbackRestoreJob =
             serviceScope.launch {
                 restorePersistedPlayback()
-                AndroidDeviceConnect.manager.playbackSync.attach(syncPlayback.port)
+                AndroidDeviceConnect.manager.remote.attach(syncPlayback.port)
             }
         startPlaybackPersistence()
         startWidgetUpdates()
@@ -443,7 +443,7 @@ class MusicService :
     fun stopCastDiscovery() = castManager.stopDiscovery()
 
     private fun canStartCast(): Boolean {
-        val sync = AndroidDeviceConnect.manager.playbackSync
+        val sync = AndroidDeviceConnect.manager.remote
         val guest = AndroidListenTogetherManager.isGuestPlaybackLocked
         if (!guest && !sync.isActive) return true
         sync.reportError(if (guest) DcSyncError.NOT_ALLOWED else DcSyncError.CONFLICT)
@@ -995,7 +995,7 @@ class MusicService :
             )
         val sourceSong = SongMetadataState.apply(request.song)
         val targetPosition = queueCoordinator.takeRestorePosition(request.song, request.positionMs)
-        val sync = AndroidDeviceConnect.manager.playbackSync
+        val sync = AndroidDeviceConnect.manager.remote
         val syncSessionId = sync.state.value.sessionId
         val syncQueueRevision = sync.queueRevision
         val syncTrackRevision = sync.trackRevision
@@ -1027,12 +1027,7 @@ class MusicService :
                         positionMs = targetPosition,
                         wantVideo = wantVideo,
                         cachedAudio = cachedAudio,
-                        allowCounterpartLookup =
-                            shouldAllowMusicTrackCounterpartLookup(
-                                deviceConnectActive = sync.isActive,
-                                canControlDeviceConnect = sync.canControl,
-                                listenTogetherGuestPlaybackLocked = AndroidListenTogetherManager.isGuestPlaybackLocked,
-                            ),
+                        allowCounterpartLookup = !AndroidListenTogetherManager.isGuestPlaybackLocked,
                         isCounterpartAllowed = { !BlockedContent.isBlocked(it) },
                         resolveMusicTrack = musicVideoResolver::resolveMusicTrack,
                     )
@@ -1188,7 +1183,7 @@ class MusicService :
             )
         videoMode.onQueuePlaybackStarted(playbackSong, hasVideo)
         syncPlayback.onLocalTrackLoaded()
-        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
+        AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
         if ((!queueCoordinator.isFiniteQueue || Settings.shared.autoLoadMore) && queueCoordinator.recommendationBootstrapJob == null) {
             bootstrapRecommendations(queueCoordinator.recommendationSeedSongId ?: request.song.id)
         }
@@ -1661,7 +1656,7 @@ class MusicService :
             DiscordRpcManager.clear()
         }
         syncPlayback.release()
-        AndroidDeviceConnect.manager.playbackSync.detach(syncPlayback.port)
+        AndroidDeviceConnect.manager.remote.detach(syncPlayback.port)
         castManager.closeImmediately()
         serviceScope.cancel()
         mediaSession?.release()

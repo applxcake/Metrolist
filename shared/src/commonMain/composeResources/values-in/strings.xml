@@ -558,7 +558,6 @@
     <string name="device_connect_name_placeholder">Perangkat Saya</string>
     <string name="device_connect_name_hint">Bagaimana perangkat ini terlihat oleh perangkat lain di jaringanmu</string>
     <string name="device_connect_no_devices">Belum ada perangkat yang ditemukan di jaringan ini.</string>
-    <string name="device_connect_disconnect">Putuskan</string>
     <string name="device_connect_rescan">Pindai ulang</string>
     <string name="device_connect_account_mismatch">Beda akun</string>
     <string name="device_connect_permission_needed">Izin perangkat di sekitar diperlukan untuk menemukan perangkat di jaringan LAN.</string>
@@ -1070,9 +1069,6 @@
     <string name="animated_cover_cache">Cache Animasi Sampul</string>
     <string name="lyrics_show_translations">Tampilkan terjemahan</string>
     <string name="top_tracks">Lagu teratas</string>
-    <string name="device_connect_reconnecting">Menghubungkan ulang…</string>
-    <string name="device_connect_final_output_required">Setidaknya satu perangkan harus memutar audio.</string>
-    <string name="device_connect_split_conflict">Antrean di kedua sisi telah berubah. Hubungkan kembali untuk memilih salah satu.</string>
     <string name="device_connect_unshareable_queue">Antrean ini mengandung file lokal dan tidak dapat dibagikan.</string>
     <string name="listen_together_server">Server</string>
     <string name="listen_together_servers">Servers</string>
@@ -1110,13 +1106,9 @@
     <string name="listen_together_how_it_works">Bagaimana ini bekerja</string>
     <string name="listen_together_how_it_works_body">Dengar Bersama memungkinkan Anda mendengarkan musik secara sinkron bersama teman-teman. Host mengontrol pemutaran, dan tamu mengikutinya secara otomatis.</string>
     <string name="listen_together_how_it_works_bullets">• Buat ruangan untuk menjadi host\n• Bagikan kode ruangan Anda ke teman-teman\n• Tamu dapat masuk menggunakan kode ruangan\n• Hanya host yang dapat mengontrol pemutaran</string>
-    <string name="device_connect_handoff_pending">Pengalihan Dengar Bersama sedang tertunda.</string>
-    <string name="device_connect_handoff_failed">Dengar Bersama tidak dapat dilanjutkan. Pemutaran dilanjutkan secara lokal.</string>
-    <string name="device_connect_sync_active">Sinkronisasi pemutaran aktif.</string>
     <string name="device_connect_sync_conflict">Keluar sesi saat ini sebelum menyinkronkan.</string>
     <string name="device_connect_sync_stale_queue">Antrean berubah. Coba lagi.</string>
     <string name="device_connect_sync_too_large">Antrean ini terlalu besar untuk disinkronkan.</string>
-    <string name="device_connect_audio_outputs_title">Putar audio di</string>
     <string name="device_connect_this_device_label">Perangkat ini</string>
     <string name="show_queue">Tampilkan antrean</string>
     <string name="stopping_after_current_song">Berhenti setelah lagu ini</string>

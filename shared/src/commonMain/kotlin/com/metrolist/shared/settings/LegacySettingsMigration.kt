@@ -71,6 +71,7 @@ internal val removedLegacyKeys =
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",
         "deviceConnectRequireApproval",
+        "deviceConnectLastUsedDeviceId",
         "pureBlack",
     ) + removedPlayerSettingsKeys + removedArtworkSettingsKeys + removedUnusedSettingsKeys
 

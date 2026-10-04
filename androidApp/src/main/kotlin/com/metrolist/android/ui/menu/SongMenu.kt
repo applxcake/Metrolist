@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
@@ -26,7 +25,6 @@ import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
@@ -80,11 +78,7 @@ fun SongMenu(
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
-    val deviceConnectState by AndroidDeviceConnect.manager.playbackSync.state
-        .collectAsState()
-    val isGuest =
-        (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
-            (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
+    val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }

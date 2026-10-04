@@ -117,38 +117,6 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun listenTogetherGuestLockBlocksCounterpartLookupWithoutDeviceConnect() {
-        assertFalse(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = false,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = true,
-            ),
-        )
-        assertTrue(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = false,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = false,
-            ),
-        )
-        assertTrue(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = true,
-                canControlDeviceConnect = true,
-                listenTogetherGuestPlaybackLocked = false,
-            ),
-        )
-        assertFalse(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = true,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = false,
-            ),
-        )
-    }
-
-    @Test
     fun queueVideoModeRequiresResolvedVideoStream() {
         assertTrue(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = true))
         assertFalse(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = false))

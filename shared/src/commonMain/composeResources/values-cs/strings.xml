@@ -677,7 +677,6 @@
     <string name="device_connect_name_placeholder">Moje zařízení</string>
     <string name="device_connect_name_hint">Jak se toto zařízení zobrazuje ostatním v tvé síti</string>
     <string name="device_connect_no_devices">Žádné zařízení zatím nebyla nalezena na síti.</string>
-    <string name="device_connect_disconnect">Odpojit</string>
     <string name="device_connect_rescan">Znovu prohledat</string>
     <string name="device_connect_account_mismatch">Jiný účet</string>
     <string name="device_connect_grant_permission">Udělit oprávnění</string>
@@ -1984,18 +1983,11 @@
     <string name="video_stats_resolution">Rozlišení</string>
     <string name="video_stats_current_fps">Aktuální FPS</string>
     <string name="video_stats_position_vol">Pozice / Hlasitost</string>
-    <string name="device_connect_sync_active">Synchronizace přehrávání je aktivní.</string>
     <string name="device_connect_sync_conflict">Opustit současnou relaci před synchronizací.</string>
     <string name="device_connect_sync_stale_queue">Fronta se změnila. Zkus to znovu.</string>
     <string name="device_connect_sync_too_large">Fronta je příliš velká na synchronizaci.</string>
-    <string name="device_connect_audio_outputs_title">Přehrát audio na</string>
     <string name="device_connect_this_device_label">Toto zařízení</string>
-    <string name="device_connect_final_output_required">Alespoň jedno zařízení musí přehrávat audio.</string>
-    <string name="device_connect_reconnecting">Připojování znovu…</string>
-    <string name="device_connect_split_conflict">Fronty se změnily na obou stranách. Připojte se znovu, abyste si vybrali jednu.</string>
     <string name="device_connect_unshareable_queue">Tato fronta obsahujhe lokální soubory a nelze ji sdílet.</string>
-    <string name="device_connect_handoff_pending">Probíhá předání relace Poslouchat společně.</string>
-    <string name="device_connect_handoff_failed">Nepodařilo se obnovit relaci Poslouchat společně. Přehrávání pokračuje lokálně.</string>
     <string name="canvas">Plátno</string>
     <string name="import_amazon_selected_count">%1$d vybráno</string>
     <string name="select_download_directory">Vybrat adresář pro stahování</string>

@@ -644,7 +644,6 @@
     <string name="device_connect_name_placeholder">Aking Device</string>
     <string name="device_connect_name_hint">Paano nakikita ng iba ang device na ito sa iyong network</string>
     <string name="device_connect_no_devices">Wala pang natagpuang device sa network.</string>
-    <string name="device_connect_disconnect">Disconnect</string>
     <string name="device_connect_rescan">Rescan</string>
     <string name="device_connect_account_mismatch">Ibang account</string>
     <string name="device_connect_grant_permission">Magbigay ng pahintulot</string>
@@ -1996,18 +1995,11 @@
     <string name="video_stats_date">Petsa</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Music Video</string>
-    <string name="device_connect_sync_active">Aktibo ang pag-sync ng playback.</string>
     <string name="device_connect_sync_conflict">Umalis sa kasalukuyang sesyon bago mag-sync.</string>
     <string name="device_connect_sync_stale_queue">Nagbago ang pila. Subukan muli.</string>
     <string name="device_connect_sync_too_large">Masyadong malaki ang pila na ito para i-sync.</string>
-    <string name="device_connect_audio_outputs_title">I-play ang audio sa</string>
     <string name="device_connect_this_device_label">Device na ito</string>
-    <string name="device_connect_final_output_required">Dapat magpatugtog ng audio ang kahit isang device.</string>
-    <string name="device_connect_reconnecting">Muling kumokonekta…</string>
-    <string name="device_connect_split_conflict">Nagpalit ng pila sa magkabilang panig. Kumonekta muli para pumili ng isa.</string>
     <string name="device_connect_unshareable_queue">Ang pila na ito ay naglalaman ng mga lokal na file at hindi maaaring ibahagi.</string>
-    <string name="device_connect_handoff_pending">Nakabinbin ang Listen Together handoff.</string>
-    <string name="device_connect_handoff_failed">Hindi maipagpatuloy ang Listen Together. Nagpapatuloy ang lokal na pag-playback.</string>
     <string name="canvas">Canvas</string>
     <string name="tempo_and_pitch">Bilis at Tono</string>
     <string name="playback_pitch">Tono (mga semitono)</string>

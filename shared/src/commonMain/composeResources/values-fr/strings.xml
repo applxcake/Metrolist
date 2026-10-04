@@ -685,7 +685,6 @@
     <string name="device_connect_name_placeholder">Cet appareil</string>
     <string name="device_connect_name_hint">Sous quel nom apparaît cet appareil sur votre réseau</string>
     <string name="device_connect_no_devices">Aucun appareil détecté sur ce réseau pour l\u0027instant.</string>
-    <string name="device_connect_disconnect">Déconnecter</string>
     <string name="device_connect_rescan">Rechercher</string>
     <string name="device_connect_account_mismatch">Comptes différents</string>
     <string name="device_connect_permission_needed">La permission d\u0027accès au réseau local est requise pour trouver et se connecter à d\u0027autres appareils.</string>
@@ -965,8 +964,6 @@
     <string name="listen_together_not_configured">L\u0027Écoute Partagée n\u0027est pas configuré. Configurez l\u0027URL du serveur depuis l\u0027icône Écoute Partagée dans la barre supérieure.</string>
     <string name="settings_playback_speed_locked_listen_together">La vitesse de lecture ne peut être modifiée lorsque la fonction d\u0027Écoute Partagée est utilisée</string>
     <string name="listen_together_how_it_works_body">L\u0027Écoute Partagée vous permet d\u0027écouter en tant réel la même musique que vos ami·e·s. L\u0027hôte contrôle la lecture et les invités suivent automatiquement.</string>
-    <string name="device_connect_handoff_pending">Le transfert de la session d\u0027Écoute Partagée est en attente.</string>
-    <string name="device_connect_handoff_failed">L\u0027Écoute Partagée n\u0027a pas pu reprendre. La lecture continue localement.</string>
     <string name="switch_youtube_channel">Changer de compte YouTube</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="select">Sélectionner</string>
@@ -1411,9 +1408,6 @@
     <string name="tracks">Titres</string>
     <string name="tv_sign_in_warning">La page de connexion à Google peut être compliquée à utiliser avec une télécommande. Connectez un clavier ou une souris si vous ne parvenez pas à naviguer correctement.</string>
     <string name="unable_to_load_podcast">Impossible de charger le podcast</string>
-    <string name="device_connect_audio_outputs_title">Lire l\u0027audio sur :</string>
-    <string name="device_connect_final_output_required">Au moins un appareil doit être sélectionné.</string>
-    <string name="device_connect_sync_active">Synchronisation de la lecture activée.</string>
     <string name="clear_song_cache_dialog">Êtes-vous sûr de vouloir effacer tous les titres mis en cache ?</string>
     <string name="clear_image_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les images mises en cache ?</string>
     <string name="clear_animated_cover_cache_dialog">Êtes-vous sûr de vouloir effacer toutes les pochettes animées mises en cache ?</string>

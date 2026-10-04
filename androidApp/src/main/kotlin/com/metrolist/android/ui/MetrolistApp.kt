@@ -108,6 +108,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
@@ -178,6 +179,7 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.constants.SlimNavBarHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
+import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -336,6 +338,12 @@ fun MetrolistApp(
             },
         pureBlack = pureBlack,
     ) {
+        val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
+        DeviceConnectPairingHost(
+            state = deviceConnectState,
+            onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
+            onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
+        )
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
         val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
         val navigationState =

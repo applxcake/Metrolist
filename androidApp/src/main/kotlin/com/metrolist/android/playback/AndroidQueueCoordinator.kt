@@ -335,7 +335,7 @@ internal class AndroidQueueCoordinator(
                                 GlobalYouTubeRepository.instance.continuePlaylistPage(previous, applyContentFilters = false)
                             }
                         if (sessionId != queueSessionId || AndroidListenTogetherManager.isGuestPlaybackLocked ||
-                            AndroidDeviceConnect.manager.playbackSync.isFollowing
+                            AndroidDeviceConnect.manager.remote.isFollowing
                         ) {
                             return@launch
                         }
@@ -384,7 +384,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun bootstrapRecommendations(seedSongId: String) {
-        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val sessionId = queueSessionId
         val requestGeneration = ++recommendationRequestGeneration
         recommendationBootstrapJob?.cancel()
@@ -431,7 +431,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun selectQueueChip(chipId: String) {
-        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val chip = queueChipsState.value.firstOrNull { it.id == chipId } ?: return
         if (chip.isSelected) return
         val currentSong = player.currentSong.value ?: return
@@ -481,7 +481,7 @@ internal class AndroidQueueCoordinator(
         limit: Int? = null,
     ): Boolean {
         if (
-            AndroidDeviceConnect.manager.playbackSync.isFollowing ||
+            AndroidDeviceConnect.manager.remote.isFollowing ||
             AndroidListenTogetherManager.isGuestPlaybackLocked ||
             !isCurrentRecommendationRequest(
                 expectedSessionId,
@@ -758,8 +758,8 @@ internal class AndroidQueueCoordinator(
 
     suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
         if (transitions.consumeCrossfadeCompletion(completedPlaybackInstanceId) || transitions.isCrossfading) return
-        if (AndroidDeviceConnect.manager.playbackSync.isActive) {
-            AndroidDeviceConnect.manager.playbackSync.playbackEnded()
+        if (AndroidDeviceConnect.manager.remote.isActive) {
+            AndroidDeviceConnect.manager.remote.playbackEnded()
             return
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
@@ -825,7 +825,7 @@ internal class AndroidQueueCoordinator(
 
         fun isCurrent(): Boolean =
             shouldCommit() && sessionId == queueSessionId && !isFiniteQueue &&
-                !AndroidDeviceConnect.manager.playbackSync.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
+                !AndroidDeviceConnect.manager.remote.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
         recommendationBootstrapJob?.join()
         if (!isCurrent()) return false
         if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return true

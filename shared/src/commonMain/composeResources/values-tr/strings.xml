@@ -655,7 +655,6 @@
     <string name="device_connect_name_placeholder">Cihazım</string>
     <string name="device_connect_name_hint">Bu cihazın ağınızdaki diğer cihazlara nasıl görüneceği</string>
     <string name="device_connect_no_devices">Ağda henüz cihaz bulunamadı.</string>
-    <string name="device_connect_disconnect">Bağlantıyı kes</string>
     <string name="device_connect_rescan">Yeniden tara</string>
     <string name="device_connect_account_mismatch">Farklı hesap</string>
     <string name="device_connect_permission_needed">Yerel ağda cihaz bulma için yakındaki cihazlar izni gereklidir.</string>

@@ -116,7 +116,7 @@ fun PlayerCoreContent(
     val playerMenu = rememberCursorContextMenuState()
     val castState by PlayerState.castManager.state.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+    val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
     var showCastDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
@@ -339,7 +339,7 @@ fun PlayerCoreContent(
                         },
                     isCasting = castState.isConnected,
                     onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
-                    isDeviceConnectActive = UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1,
+                    isDeviceConnectActive = UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
                 )

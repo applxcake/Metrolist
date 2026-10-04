@@ -170,7 +170,7 @@ private fun DeviceConnectPanelSurface(
 ) {
     val manager = DesktopDeviceConnect.manager
     val state by manager.state.collectAsState()
-    val syncState by manager.playbackSync.state.collectAsState()
+    val syncState by manager.remote.state.collectAsState()
     val scope = rememberCoroutineScope()
     val deviceConnectPaneTitle = stringResource(Res.string.device_connect_picker_title)
 
@@ -194,11 +194,7 @@ private fun DeviceConnectPanelSurface(
             state = state,
             syncState = syncState,
             onEnable = { scope.launch { manager.enable(Unit) } },
-            onConnect = manager::connectToDiscovered,
-            onSetAudioOutput = manager.playbackSync::setAudioOutput,
-            onDisconnect = manager::disconnect,
-            onApprovePairing = manager::approvePairing,
-            onRejectPairing = manager::rejectPairing,
+            onTransferTo = manager.remote::transferTo,
             onClose = { UiState.showDeviceConnectPanel = false },
             centerTitle = false,
             closeButtonModifier = closeButtonModifier,

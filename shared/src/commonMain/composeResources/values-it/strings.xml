@@ -657,7 +657,6 @@
     <string name="device_connect_name_placeholder">Il mio dispositivo</string>
     <string name="device_connect_name_hint">Come questo dispositivo appare agli altri nella rete</string>
     <string name="device_connect_no_devices">Nessun dispositivo ancora trovato nella rete.</string>
-    <string name="device_connect_disconnect">Disconnetti</string>
     <string name="device_connect_rescan">Cerca di nuovo</string>
     <string name="device_connect_account_mismatch">Account diverso</string>
     <string name="device_connect_grant_permission">Concedi permesso</string>
@@ -865,7 +864,6 @@
     <string name="listen_together_log_user_joined">Utente entrato</string>
     <string name="login_failed_with_error">Errore di login: %1$s</string>
     <string name="play_track_by_artist">Riproduci %1$s di %2$s</string>
-    <string name="device_connect_final_output_required">Almeno un dispositivo deve riprodurre l\u0027audio.</string>
     <string name="share_artist">Condividi artista</string>
     <string name="choose_youtube_channel">Scegli un canale YouTube</string>
     <string name="listen_together_blocked_by_host">Bloccato dall\u0027host</string>
@@ -1817,9 +1815,7 @@
     <string name="import_notification_failed">Errore nell\u0027importare \"%1$s\": %2$s</string>
     <string name="import_error_load_failed">Errore caricamento playlist: %1$s</string>
     <string name="import_error_generic">Importazione non riuscita</string>
-    <string name="device_connect_handoff_failed">Listen Together non ha potuto riprendere. La riproduzione continua localmente.</string>
     <string name="update_available">Aggiornamento disponibile</string>
-    <string name="device_connect_handoff_pending">L\u0027handoff di Listen Together è in attesa.</string>
     <string name="update_version_available">Versione %1$s disponibile</string>
     <string name="monthly_audience_short">ascoltatori mensili</string>
     <string name="artist_actions">Azioni artista</string>
@@ -2014,14 +2010,10 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Preferiti</string>
     <string name="user">Utente</string>
-    <string name="device_connect_sync_active">Sincronizzazione riproduzione attiva.</string>
     <string name="device_connect_sync_conflict">Esci dalla sessione attuale prima di sincronizzare.</string>
     <string name="device_connect_sync_stale_queue">La coda è cambiata. Riprova.</string>
     <string name="device_connect_sync_too_large">Questa coda è troppo grande per sincronizzarla.</string>
-    <string name="device_connect_audio_outputs_title">Riproduci audio su</string>
     <string name="device_connect_this_device_label">Questo dispositivo</string>
-    <string name="device_connect_reconnecting">Riconnessione…</string>
-    <string name="device_connect_split_conflict">Le code sono state modificate su entrambi i dispositivi. Riconnettiti per sceglierne una.</string>
     <string name="device_connect_unshareable_queue">Questa coda contiene file locali che non possono essere condivisi.</string>
     <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Le clip a risoluzione singola utilizzano la loro risoluzione originale.</string>

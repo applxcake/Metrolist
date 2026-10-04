@@ -647,7 +647,6 @@
     <string name="device_connect_name_placeholder">मेरो उपकरण</string>
     <string name="device_connect_name_hint">तपाईंको नेटवर्कमा अन्यहरूलाई यो उपकरण कसरी देखिन्छ</string>
     <string name="device_connect_no_devices">अहिले नेटवर्कमा कुनै उपकरणहरू फेला परेनन्।</string>
-    <string name="device_connect_disconnect">विच्छेद गर्नुहोस्</string>
     <string name="device_connect_rescan">फेरि स्कैन गर्नुहोस्</string>
     <string name="device_connect_account_mismatch">भिन्न खाता</string>
     <string name="device_connect_grant_permission">अनुमति दिनुहोस्</string>

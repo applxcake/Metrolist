@@ -646,7 +646,6 @@
     <string name="device_connect_name_placeholder">Meri Device</string>
     <string name="device_connect_name_hint">Aapke network par ye device dusro ko kesi dikhegi</string>
     <string name="device_connect_no_devices">Network par abtak koi device nahi mili.</string>
-    <string name="device_connect_disconnect">Jod hataye</string>
     <string name="device_connect_rescan">Fir se scan kare</string>
     <string name="device_connect_account_mismatch">Alag khata</string>
     <string name="device_connect_grant_permission">Anumati de</string>

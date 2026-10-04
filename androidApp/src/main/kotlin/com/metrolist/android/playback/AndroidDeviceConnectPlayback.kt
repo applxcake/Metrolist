@@ -105,7 +105,7 @@ internal class AndroidDeviceConnectPlayback(
                 }
                 transitions.cancelNextTrackPreload()
                 val seedId = desiredQueue.originalItems.firstOrNull()?.id
-                if (AndroidDeviceConnect.manager.playbackSync.isFollowing || desired.finite != queue.isFiniteQueue ||
+                if (AndroidDeviceConnect.manager.remote.isFollowing || desired.finite != queue.isFiniteQueue ||
                     seedId != queue.recommendationSeedSongId
                 ) {
                     queue.resetQueueSession(seedId, desired.title, desired.finite)
@@ -115,7 +115,7 @@ internal class AndroidDeviceConnectPlayback(
                 if (trackChanged || previousQueue != desiredQueue) player.restoreQueue(desiredQueue, currentTrackChanged = trackChanged)
                 shuffleModeEnabled.value = player.isShuffleEnabled
                 player.setPlaybackSpeed(desired.speed)
-                if (song != null && !canUseDeviceConnectTrack(song, AndroidDeviceConnect.manager.playbackSync.isFollowing, trackChanged)) {
+                if (song != null && !canUseDeviceConnectTrack(song, AndroidDeviceConnect.manager.remote.isFollowing, trackChanged)) {
                     syncTargetLoaded = false
                     player.pause()
                     throw IOException(context.getString(R.string.playback_unable_to_play_queued_track))
@@ -142,7 +142,8 @@ internal class AndroidDeviceConnectPlayback(
                                 positionMs = targetPosition(),
                                 resumePlayback = desired.playing,
                                 shouldCommit = { !playbackReleased && shouldCommit() },
-                                positionMsProvider = ::targetPosition,
+                                // No moving position: with the old track paused the swap can never catch a moving
+                                // target and fails after its retargets. Remote drift correction seeks afterwards.
                                 playWhenReadyProvider = { desired.playing },
                             )
                         }
@@ -186,7 +187,7 @@ internal class AndroidDeviceConnectPlayback(
             override suspend fun extendQueue(shouldCommit: () -> Boolean): DcLocalPlaybackState? =
                 withContext(Dispatchers.Main.immediate) {
                     if (playbackReleased || !shouldCommit() || queue.isFiniteQueue ||
-                        AndroidDeviceConnect.manager.playbackSync.isFollowing
+                        AndroidDeviceConnect.manager.remote.isFollowing
                     ) {
                         return@withContext null
                     }

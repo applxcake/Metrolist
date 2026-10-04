@@ -369,7 +369,7 @@ fun PlayerScreen(
     val artworkCrossfadeProgress = artworkCrossfade.progress
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
         ?: remember { mutableStateOf(true) }
-    val isListenTogetherGuest = platform.isListenTogetherGuest() || platform.isDeviceConnectGuest()
+    val isListenTogetherGuest = platform.isListenTogetherGuest()
     val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val castState by playerConnection?.castState?.collectAsState() ?: remember {
         mutableStateOf(

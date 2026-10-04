@@ -432,7 +432,7 @@ object PlayerState {
         PlaybackStateWriteQueue(scope, persist = { write ->
             playbackStatePersistence.persist(write.snapshot, write.positionMs, write.repeatMode, write.force)
         })
-    private val deviceConnect get() = DesktopDeviceConnect.manager.playbackSync
+    private val deviceConnect get() = DesktopDeviceConnect.manager.remote
 
     @Volatile
     internal var externalReportingEnabled = true
@@ -1561,7 +1561,6 @@ object PlayerState {
             syncSession.setReady(player.currentPlaybackInstanceId != 0L)
             deviceConnect.attach(deviceConnectPlayback)
             deviceConnect.state.collectLatest {
-                syncSession.updateControl(deviceConnect.canControl)
                 if (deviceConnect.isActive) {
                     cancelCrossfadeForManualAction()
                     if (deviceConnect.isFollowing) radio.reset()
@@ -1939,7 +1938,7 @@ object PlayerState {
      * Guests should not be able to control playback via UI, but sync operations should work.
      */
     internal fun isListenTogetherGuest(): Boolean =
-        !syncSession.canControl || ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
+        ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
 
     fun playQueueOccurrence(key: Long) {
         val entry =
@@ -3059,16 +3058,11 @@ object PlayerState {
         lastBlockedAutoSkipSongId = songId
 
         if (deviceConnect.isActive) {
-            if (deviceConnect.canControl) {
-                removeQueueItems(
-                    queue.items.value.indices
-                        .filter { queue.items.value[it].id == songId }
-                        .toSet(),
-                )
-            } else {
-                player.pause()
-                syncSession.setReady(false)
-            }
+            removeQueueItems(
+                queue.items.value.indices
+                    .filter { queue.items.value[it].id == songId }
+                    .toSet(),
+            )
             return
         }
 

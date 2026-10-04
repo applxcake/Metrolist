@@ -47,7 +47,6 @@ import com.metrolist.android.utils.shareLyricsImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
@@ -85,17 +84,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun isDeviceConnectGuest(): Boolean {
-        val state by AndroidDeviceConnect.manager.playbackSync.state
-            .collectAsState()
-        return state.sessionId != null && state.roomRole == DcRoomRole.GUEST
-    }
-
-    @Composable
     override fun isDeviceConnectActive(): Boolean {
-        val state by AndroidDeviceConnect.manager.playbackSync.state
+        val state by AndroidDeviceConnect.manager.remote.state
             .collectAsState()
-        return state.members.size > 1
+        return state.sessionId != null
     }
 
     @Composable

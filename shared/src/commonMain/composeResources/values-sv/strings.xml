@@ -651,7 +651,6 @@
     <string name="device_connect_name_placeholder">Min enhet</string>
     <string name="device_connect_name_hint">Hur den här enheten visas för andra i ditt nätverk</string>
     <string name="device_connect_no_devices">Inga enheter har hittats på nätverket än.</string>
-    <string name="device_connect_disconnect">Koppla från</string>
     <string name="device_connect_rescan">Skanna om</string>
     <string name="device_connect_account_mismatch">Annat konto</string>
     <string name="device_connect_permission_needed">Behörighet för närliggande enheter krävs för LAN-identifiering.</string>

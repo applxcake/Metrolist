@@ -611,7 +611,6 @@
     <string name="device_connect_name_placeholder">Peranti Saya</string>
     <string name="device_connect_name_hint">Bagaimana peranti ini kelihatan kepada orang lain di rangkaian anda</string>
     <string name="device_connect_no_devices">Tiada peranti ditemui pada rangkaian lagi.</string>
-    <string name="device_connect_disconnect">Putuskan sambungan</string>
     <string name="device_connect_rescan">Imbas semula</string>
     <string name="device_connect_account_mismatch">Akaun berbeza</string>
     <string name="device_connect_permission_needed">Kebenaran peranti berdekatan diperlukan untuk penemuan LAN.</string>

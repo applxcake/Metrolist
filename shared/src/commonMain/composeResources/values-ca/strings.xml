@@ -657,7 +657,6 @@
     <string name="device_connect_name_placeholder">El meu dispositiu</string>
     <string name="device_connect_name_hint">Com apareix aquest dispositiu als altres a la teva xarxa</string>
     <string name="device_connect_no_devices">Encara no s\u0027han trobat dispositius a la xarxa.</string>
-    <string name="device_connect_disconnect">Desconnectar</string>
     <string name="device_connect_rescan">Escanear de nou</string>
     <string name="device_connect_account_mismatch">Compte diferent</string>
     <string name="device_connect_grant_permission">Concedir permís</string>
@@ -1990,18 +1989,11 @@
     <string name="settings_disable_wayland_fix">Desactivar la correcció d\u0027escala de Wayland</string>
     <string name="settings_disable_wayland_fix_description">Desactivar la detecció automàtica d\u0027escala per a les sessions de Wayland. Requereix un reinici.</string>
     <string name="shortcut_toggle_device_connect">Commutar el panell de connexió de dispositius</string>
-    <string name="device_connect_sync_active">La sincronització de reproducció està activa.</string>
     <string name="device_connect_sync_conflict">Deixeu la sessió actual abans de sincronitzar.</string>
     <string name="device_connect_sync_stale_queue">La cua ha canviat. Torna-ho a intentar.</string>
     <string name="device_connect_sync_too_large">Aquesta cua és massa gran per sincronitzar.</string>
-    <string name="device_connect_audio_outputs_title">Reprodueix l\u0027àudio a</string>
     <string name="device_connect_this_device_label">Aquest dispositiu</string>
-    <string name="device_connect_final_output_required">Almenys un dispositiu ha de reproduir àudio.</string>
-    <string name="device_connect_reconnecting">Reconnectant…</string>
-    <string name="device_connect_split_conflict">Les cues han canviat a ambdós costats. Connecteu de nou per triar-ne una.</string>
     <string name="device_connect_unshareable_queue">Aquesta cua conté fitxers locals i no es pot compartir.</string>
-    <string name="device_connect_handoff_pending">La transferència de \u0027Listen Together\u0027 està pendent.</string>
-    <string name="device_connect_handoff_failed">Listen Together no es va poder reprendre. La reproducció continua localment.</string>
     <string name="animated_cover_resolution_desc">Els clips amb una sola resolució utilitzen la resolució original.</string>
     <string name="youtube_canvas_quality">Qualitat del fons de YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolució dels vídeos musicals de YouTube que es mostren com a fons de Canvas.</string>

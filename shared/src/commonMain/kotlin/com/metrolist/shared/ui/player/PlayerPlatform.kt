@@ -38,11 +38,7 @@ interface PlayerPlatform {
     @Composable
     fun isListenTogetherGuest(): Boolean
 
-    /** True when a Device Connect host controls playback. */
-    @Composable
-    fun isDeviceConnectGuest(): Boolean
-
-    /** True when more than one device takes part in the current Device Connect session. */
+    /** True while this device is remote-controlling another one, or being controlled by one. */
     @Composable
     fun isDeviceConnectActive(): Boolean
 

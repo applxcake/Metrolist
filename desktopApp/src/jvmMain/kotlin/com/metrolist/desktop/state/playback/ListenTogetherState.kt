@@ -12,8 +12,6 @@ import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.utils.AppLogger
-import com.metrolist.shared.deviceconnect.DcRoomRole
-import com.metrolist.shared.deviceconnect.bindListenTogether
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
@@ -117,22 +115,18 @@ object ListenTogetherState {
         )
 
     fun initialize() {
-        DesktopDeviceConnect.manager.playbackSync.bindListenTogether(listenTogetherManager)
+        DesktopDeviceConnect.manager.remote.transferBlocked = { listenTogetherManager.hasActiveOrPendingRoom }
     }
 
     fun suggestTrack(song: SongItem) {
-        val sync = DesktopDeviceConnect.manager.playbackSync
-        if (sync.isFollowing) sync.suggestTrack(song) else listenTogetherManager.suggestTrack(song)
+        listenTogetherManager.suggestTrack(song)
     }
 
     @Composable
     fun isListenTogetherGuest(): Boolean {
         val isInRoom by listenTogetherManager.isInRoom.collectAsState()
         val role by listenTogetherManager.role.collectAsState()
-        val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
-            .collectAsState()
-        return (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST) ||
-            (isInRoom && role == ListenTogetherRoomRole.GUEST)
+        return isInRoom && role == ListenTogetherRoomRole.GUEST
     }
 
     fun close() {

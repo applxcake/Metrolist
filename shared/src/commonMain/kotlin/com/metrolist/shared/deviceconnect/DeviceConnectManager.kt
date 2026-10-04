@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -183,10 +182,12 @@ class DeviceConnectManager
         private var heartbeatJob: Job? = null
         private var localAddresses = emptySet<String>()
 
-        // Guarded by [stateMutex]; limits automatic reconnect to one attempt per runtime.
-        private var autoConnectAttempted = false
+        // Guarded by [stateMutex]; earliest time an automatic connection to a paired peer may be retried.
+        private val autoConnectNotBeforeMs = mutableMapOf<String, Long>()
 
         @Volatile private var discoveryGeneration = 0L
+
+        @Volatile private var lastDiscoveryRestartMs = 0L
 
         private var accountIdentity: AccountIdentitySnapshot? = null
 
@@ -208,20 +209,20 @@ class DeviceConnectManager
         @Volatile
         private var localInfo: DeviceInfoPayload? = null
 
-        val playbackSync =
-            DeviceConnectPlaybackCoordinator(
+        val remote =
+            DeviceConnectRemote(
                 parentScope = scope,
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
-                connect = ::reconnectPlaybackPeer,
-                disconnect = ::closePlaybackPeer,
             )
 
         init {
             scope.launch {
                 var previousMembers = emptySet<String>()
-                playbackSync.state.collect { playback ->
-                    val members = playback.members.filterTo(mutableSetOf()) { it != _state.value.localDeviceId }
+                remote.state.collect { playback ->
+                    val members =
+                        (playback.controllerIds + listOfNotNull(playback.targetId))
+                            .filterTo(mutableSetOf()) { it != _state.value.localDeviceId }
                     val added = members - previousMembers
                     previousMembers = members
                     if (added.isNotEmpty()) {
@@ -268,7 +269,7 @@ class DeviceConnectManager
                 if (!settings.deviceConnectEnabled) return@withLock
                 if (_state.value.enabled) return@withLock
                 stateMutex.withLock {
-                    autoConnectAttempted = false
+                    autoConnectNotBeforeMs.clear()
                     _state.value = _state.value.copy(requiresPermission = false)
                 }
                 this.context = context
@@ -326,7 +327,7 @@ class DeviceConnectManager
 
         /** Caller must hold [lifecycleMutex]. */
         private suspend fun disposeLocked() {
-            playbackSync.stopAndAwait(pause = false)
+            remote.stopAndAwait(pause = false)
             heartbeatJob?.cancel()
             heartbeatJob = null
             val sessions =
@@ -362,7 +363,7 @@ class DeviceConnectManager
             stateMutex.withLock {
                 accountIdentity = null
                 peerById.clear()
-                autoConnectAttempted = false
+                autoConnectNotBeforeMs.clear()
                 _state.value =
                     _state.value.copy(
                         enabled = false,
@@ -376,48 +377,49 @@ class DeviceConnectManager
             }
         }
 
-        /** Connect to a discovered peer by device id. */
-        fun connectToDiscovered(deviceId: String) {
-            settings.deviceConnectLastUsedDeviceId = deviceId
-            playbackSync.onConnectRequested(deviceId)
-            reconnectPlaybackPeer(deviceId)
-        }
-
-        private fun reconnectPlaybackPeer(deviceId: String) {
+        /**
+         * Starts pairing with a discovered peer. This is the only way a new pairing begins; paired devices
+         * connect on their own through [autoConnect].
+         */
+        fun pair(deviceId: String) {
             scope.launch {
                 val peer =
                     stateMutex.withLock {
                         val current = peerById[deviceId]
                         if (current?.state?.isLiveConnectionState() == true) return@launch
-                        if (current == null || current.serviceName.isBlank()) {
-                            playbackSync.onPeerDisconnected(deviceId, intentional = false)
-                            return@launch
-                        }
+                        if (current == null || current.serviceName.isBlank()) return@launch
+                        autoConnectNotBeforeMs.remove(deviceId)
                         current
                     }
-                connectTo(peer.host, peer.port, deviceId, peer.name, peer.serviceName)
+                connectTo(peer.host, peer.port, deviceId, peer.name, peer.serviceName, allowNewPairing = true)
             }
         }
 
-        fun disconnect(deviceId: String) {
-            if (!playbackSync.removeMember(deviceId)) closePlaybackPeer(deviceId)
-        }
-
-        private fun closePlaybackPeer(deviceId: String) {
+        /**
+         * Connects to a paired peer as soon as it is discovered. It never starts a pairing, so a device that no
+         * longer holds our grant is skipped instead of prompting its user.
+         */
+        private fun autoConnect(deviceId: String) {
             scope.launch {
-                // A peer may be keyed by its mDNS service id (discovered) or its handshake
-                // device id (connected); match either, and fall back to host:port.
-                val sessions =
+                suspend fun candidate(): PeerDevice? =
                     stateMutex.withLock {
-                        val peer = peerById[deviceId]
-                        val targetHost = peer?.host
-                        val targetPort = peer?.port
-                        connections.values.filter {
-                            it.device.id == deviceId ||
-                                (targetHost != null && targetPort != 0 && it.device.host == targetHost && it.device.port == targetPort)
-                        }
+                        val current = peerById[deviceId] ?: return@withLock null
+                        val retryable =
+                            current.state == PeerState.DISCOVERED || current.state == PeerState.DISCONNECTED ||
+                                current.state == PeerState.ERROR
+                        val paired = _state.value.pairedDevices.any { it.deviceId == deviceId }
+                        val due = (autoConnectNotBeforeMs[deviceId] ?: 0L) <= nowMs()
+                        current.takeIf { retryable && paired && due && it.serviceName.isNotBlank() && _state.value.enabled }
                     }
-                sessions.forEach { it.close(intentional = true) }
+                var peer = candidate() ?: return@launch
+                // Both sides discover each other; the larger id yields so one link wins instead of two racing.
+                if (_state.value.localDeviceId > deviceId) {
+                    delay(AUTO_CONNECT_YIELD.milliseconds)
+                    peer = candidate() ?: return@launch
+                }
+                stateMutex.withLock { autoConnectNotBeforeMs[deviceId] = nowMs() + AUTO_CONNECT_RETRY }
+                logInfo("Auto-connecting to paired device ${peer.name}.")
+                connectTo(peer.host, peer.port, deviceId, peer.name, peer.serviceName, allowNewPairing = false)
             }
         }
 
@@ -431,11 +433,11 @@ class DeviceConnectManager
                 } ?: return false
             val bytes =
                 runCatching { DcJson.encodeToString(message).encodeToByteArray() }.getOrElse {
-                    playbackSync.reportError(DcSyncError.INVALID_MESSAGE)
+                    remote.reportError(DcSyncError.INVALID_MESSAGE)
                     return false
                 }
             if (bytes.size > DEVICE_CONNECT_MAX_PLAYBACK_BYTES) {
-                playbackSync.reportError(DcSyncError.TOO_LARGE)
+                remote.reportError(DcSyncError.TOO_LARGE)
                 return false
             }
             return session.sendPlayback(bytes)
@@ -458,12 +460,6 @@ class DeviceConnectManager
         /** Remove every local grant for this device; the remote copy cannot authorize it here. */
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
-                if (playbackSync.removeMember(deviceId)) {
-                    withTimeoutOrNull(2_000L.milliseconds) {
-                        playbackSync.state.first { deviceId !in it.members }
-                    }
-                    if (deviceId in playbackSync.state.value.members) playbackSync.stopAndAwait()
-                }
                 // Delete in the realm that produced the visible row, even if the account changed
                 // before a settings surface had a chance to refresh its state.
                 val identity = stateMutex.withLock { accountIdentity ?: identityProvider() }
@@ -715,20 +711,12 @@ class DeviceConnectManager
                                     advertised = device.deviceType,
                                 ),
                         )
-                    shouldAutoConnect =
-                        paired != null &&
-                        !autoConnectAttempted &&
-                        device.deviceId == settings.deviceConnectLastUsedDeviceId
-                    if (shouldAutoConnect) autoConnectAttempted = true
+                    shouldAutoConnect = paired != null
                     rebuildPeers()
                     name
                 }
             logInfo("Discovered $safeName @ ${device.host}:${device.port}")
-            playbackSync.onPeerDiscovered(device.deviceId)
-            if (shouldAutoConnect) {
-                logInfo("Auto-connecting to last used paired device $safeName.")
-                connectToDiscovered(device.deviceId)
-            }
+            if (shouldAutoConnect) autoConnect(device.deviceId)
             return shouldAutoConnect
         }
 
@@ -850,10 +838,11 @@ class DeviceConnectManager
             deviceId: String,
             deviceName: String,
             serviceName: String,
+            allowNewPairing: Boolean,
         ) {
             if (host.isBlank() || port !in 1..65535 || !isValidDeviceId(deviceId)) {
                 logWarn("Ignored invalid connection target.")
-                playbackSync.onPeerDisconnected(deviceId, intentional = false)
+                remote.onPeerDisconnected(deviceId, intentional = false)
                 return
             }
             val safeName = sanitizeDeviceName(deviceName).ifBlank { deviceId }
@@ -911,6 +900,7 @@ class DeviceConnectManager
                         channel = channel,
                         isIncoming = false,
                         identity = identity,
+                        allowNewPairing = allowNewPairing,
                     )
                 val registered =
                     stateMutex.withLock {
@@ -952,6 +942,9 @@ class DeviceConnectManager
                         refreshDiscoveryAfterNetworkChange()
                         if (!_state.value.serverRunning) break
                         refreshAccountIdentity()
+                        stateMutex.withLock { peerById.keys.toList() }.forEach(::autoConnect)
+                        restartDiscoveryIfPairedDeviceMissing()
+                        remote.discoverPlayback()
                         val now =
                             kotlin.time.Clock.System
                                 .now()
@@ -959,6 +952,30 @@ class DeviceConnectManager
                         stateMutex.withLock { connections.values.toList() }.forEach { it.ping(now) }
                     }
                 }
+        }
+
+        /**
+         * A peer that dropped can disappear from mDNS without being announced again, and a firewalled device
+         * can only be reached when the other side dials it. Re-registering and re-browsing makes both sides see each other.
+         */
+        private suspend fun restartDiscoveryIfPairedDeviceMissing() {
+            val missing =
+                stateMutex.withLock {
+                    val current = _state.value
+                    current.pairedDevices.any { paired ->
+                        current.peers.none { it.id == paired.deviceId && it.state == PeerState.CONNECTED }
+                    }
+                }
+            if (!missing || nowMs() - lastDiscoveryRestartMs < DISCOVERY_RESTART_INTERVAL) return
+            lastDiscoveryRestartMs = nowMs()
+            lifecycleMutex.withLock {
+                val info = localInfo ?: return
+                val port = _state.value.serverPort
+                if (!_state.value.serverRunning || port <= 0) return
+                logInfo("A paired device is not connected; restarting service discovery.")
+                stopDiscovery()
+                startDiscovery(info, port)
+            }
         }
 
         private suspend fun refreshDiscoveryAfterNetworkChange() {
@@ -986,6 +1003,7 @@ class DeviceConnectManager
             val channel: DeviceChannel,
             val isIncoming: Boolean,
             private val identity: AccountIdentitySnapshot,
+            private val allowNewPairing: Boolean = true,
         ) {
             private val keypair = DeviceCrypto.generateEcKeyPair()
             private val localRole = if (isIncoming) DeviceConnectRole.RESPONDER else DeviceConnectRole.INITIATOR
@@ -1015,7 +1033,6 @@ class DeviceConnectManager
             private var pairSecret: ByteArray? = null
             private var localIdentity: IdentityPayload? = null
             private var peerIdentity: IdentityPayload? = null
-            private var usesCodePairing = false
             private var savedPair: DevicePair? = null
             private var localHasPair = false
             private var peerHasPair = false
@@ -1506,7 +1523,6 @@ class DeviceConnectManager
                     rejectAndClose(REJECT_ACCOUNT_MISMATCH)
                     return
                 }
-                usesCodePairing = codePairing
                 if (codePairing) {
                     val pairingTranscript = deviceConnectCodePairingTranscript(transcript, localRole, local, payload)
                     // Traffic keys and legacy identity proofs keep the original HELLO transcript.
@@ -1523,7 +1539,13 @@ class DeviceConnectManager
                         }
                     sendPairProof(pair)
                 } else if (!isIncoming) {
-                    pairingMutex.withLock { beginNewPairing() }
+                    if (allowNewPairing) {
+                        pairingMutex.withLock { beginNewPairing() }
+                    } else {
+                        // The peer no longer holds our grant; stay silent rather than prompt its user.
+                        logInfo("$logTag peer is not paired; skipping automatic connection.")
+                        close()
+                    }
                 }
             }
 
@@ -1611,7 +1633,8 @@ class DeviceConnectManager
                 startPairingTimeout()
                 // Send first: an approval cannot overtake the request on a buffered channel.
                 if (!sendPairRequest()) return
-                val requiresApproval = usesCodePairing || identity.anonymous
+                // Same-account devices already proved the account; only the receiving device confirms.
+                val requiresApproval = identity.anonymous
                 publishPairingRequest(requiresApproval = requiresApproval)
                 if (!requiresApproval) {
                     localPairApproved = true
@@ -1924,7 +1947,7 @@ class DeviceConnectManager
                         requestId = connectionId,
                         deviceId = peer.deviceId,
                         deviceName = device.name,
-                        sas = if (usesCodePairing || identity.anonymous) deviceConnectSas(pairSecret ?: return) else "",
+                        sas = if (identity.anonymous) deviceConnectSas(pairSecret ?: return) else "",
                         requiresApproval = requiresApproval,
                         expiresAtEpochMs = pairingExpiresAt,
                     )
@@ -1980,10 +2003,10 @@ class DeviceConnectManager
                 stateMutex.withLock {
                     playbackVersion = payload.playbackVersion
                     if (supportsPlayback()) {
-                        if (playbackPeers.add(device.id)) playbackSync.onPeerConnected(device.id)
+                        if (playbackPeers.add(device.id)) remote.onPeerConnected(device.id)
                     } else if (connections.values.none { it.device.id == device.id && it.supportsPlayback() }) {
                         playbackPeers.remove(device.id)
-                        playbackSync.onPeerDisconnected(device.id, intentional = true)
+                        remote.onPeerDisconnected(device.id, intentional = true)
                     }
                 }
             }
@@ -2022,7 +2045,7 @@ class DeviceConnectManager
                         }
                     }
                 if (message != null && supportsPlayback() && ensureSessionIdentityCurrent()) {
-                    playbackSync.onMessage(device.id, message)
+                    remote.onMessage(device.id, message)
                 }
             }
 
@@ -2173,7 +2196,7 @@ class DeviceConnectManager
                     if (connectedSession == null) {
                         val wasPlaybackPeer = playbackPeers.remove(id)
                         if (wasPlaybackPeer || connections.values.none { it.device.id == id && !it.closing }) {
-                            playbackSync.onPeerDisconnected(id, intentionalClosure)
+                            remote.onPeerDisconnected(id, intentionalClosure)
                         }
                         val current = peerById[id]
                         if (current != null && hasAvailableDeviceConnectEndpoint(current)) {
@@ -2359,7 +2382,7 @@ class DeviceConnectManager
                     updated != current -> peerById[deviceId] = updated
                 }
                 if (connections.values.none { it.device.id == deviceId && !it.closing }) {
-                    playbackSync.onPeerDisconnected(deviceId, intentional = false)
+                    remote.onPeerDisconnected(deviceId, intentional = false)
                 }
                 rebuildPeers()
             }
@@ -2384,7 +2407,7 @@ class DeviceConnectManager
                     rebuildPeers()
                     connections.values.toList()
                 }
-            if (changed) playbackSync.stopAndAwait()
+            if (changed) remote.stopAndAwait()
             sessions.forEach { it.close(intentional = true, sendBye = false) }
             if (sessions.isNotEmpty()) {
                 logInfo("Account identity changed; prior Device Connect links were suspended.")
@@ -2482,13 +2505,16 @@ class DeviceConnectManager
             logInfo("Device Connect release started.")
             lifecycleMutex.withLock { disposeLocked() }
             logInfo("Device Connect release completed.")
-            playbackSync.close()
+            remote.close()
             scope.cancel()
         }
 
         companion object {
             const val SERVICE_TYPE = "_metrolist-connect._tcp."
             private const val PING_INTERVAL = 5_000L
+            private const val AUTO_CONNECT_YIELD = 2_000L
+            private const val AUTO_CONNECT_RETRY = 15_000L
+            private const val DISCOVERY_RESTART_INTERVAL = 30_000L
             private const val HEARTBEAT_TIMEOUT = 20_000L
             private const val HANDSHAKE_TIMEOUT = 10_000L
             private const val PROOF_IDENTITY = "identity"

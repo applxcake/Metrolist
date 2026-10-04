@@ -76,8 +76,8 @@ internal class AndroidVideoModeController(
 
     fun toggleVideoMode() {
         if (!Settings.shared.musicVideoPlaybackEnabled || _isVideoModeResolving.value) return
-        val sync = AndroidDeviceConnect.manager.playbackSync
-        if (!sync.canControl || AndroidListenTogetherManager.isGuestPlaybackLocked) {
+        val sync = AndroidDeviceConnect.manager.remote
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             if (sync.isActive) sync.reportError(DcSyncError.NOT_ALLOWED)
             return
         }
@@ -106,7 +106,7 @@ internal class AndroidVideoModeController(
     private fun requestVideoMode(wantVideo: Boolean) {
         if (wantVideo && !Settings.shared.musicVideoPlaybackEnabled) return
         val sourceSong = player.currentSong.value ?: return
-        val sync = AndroidDeviceConnect.manager.playbackSync
+        val sync = AndroidDeviceConnect.manager.remote
         val syncSessionId = sync.state.value.sessionId
         val syncQueueRevision = sync.queueRevision
         val syncTrackRevision = sync.trackRevision

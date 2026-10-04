@@ -127,6 +127,7 @@ class Settings(
         settings.remove("listenTogetherPairedRoomCode")
         settings.remove("listenTogetherAutoJoinPairedRoom")
         settings.remove("deviceConnectRequireApproval")
+        settings.remove("deviceConnectLastUsedDeviceId")
     }
 
     fun migrateLegacyV13AccountSettings() {
@@ -427,12 +428,11 @@ class Settings(
     var listenTogetherSyncHostVolume by preference(true)
     var listenTogetherBlockedUsers by preference("")
 
-    // --- Device Connect (Spotify Connect-like, LAN P2P) ---
+    // --- Device Connect (Spotify Connect-like remote control over the LAN) ---
     var deviceConnectEnabled by preference(false)
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
-    var deviceConnectLastUsedDeviceId by preference("")
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)

@@ -1,8 +1,6 @@
 package com.metrolist.shared.listentogether
 
 import com.metrolist.listentogether.codec.MessageCodec
-import com.metrolist.shared.deviceconnect.DcRoomResumeBundle
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.network.ErrorPayload
 import com.metrolist.shared.listentogether.network.JoinRejectedPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
@@ -76,13 +74,13 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 assertFalse(
                     manager.resumeFromHandoff(
-                        DcRoomResumeBundle(
+                        ListenTogetherResumeBundle(
                             sessionToken = "session",
                             roomCode = "ROOM1234",
                             username = "Listener",
                             serverUrl = "ws://127.0.0.1/ws",
                             sessionAgeMs = 0L,
-                            roleHint = DcRoomRole.HOST,
+                            roleHint = ListenTogetherRoomRole.HOST,
                         ),
                     ),
                 )
@@ -564,7 +562,7 @@ class ListenTogetherManagerLifecycleTest {
                 assertEquals("handoff-session", bundle.sessionToken)
                 assertEquals("ROOM123", bundle.roomCode)
                 assertEquals("Listener", bundle.username)
-                assertEquals(DcRoomRole.HOST, bundle.roleHint)
+                assertEquals(ListenTogetherRoomRole.HOST, bundle.roleHint)
                 assertTrue(bundle.sessionAgeMs >= 0L)
 
                 val resumed = async { successor.resumeFromHandoff(bundle) }
@@ -609,7 +607,7 @@ class ListenTogetherManagerLifecycleTest {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
                 withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
-                val bundle = requireNotNull(oldManager.exportResumeBundle()).copy(roleHint = DcRoomRole.GUEST)
+                val bundle = requireNotNull(oldManager.exportResumeBundle()).copy(roleHint = ListenTogetherRoomRole.GUEST)
 
                 oldManager.close()
                 withTimeout(5_000L.milliseconds) { server.sessionDisconnects.first { it >= 1 } }
@@ -693,13 +691,13 @@ class ListenTogetherManagerLifecycleTest {
                     handoffResponseTimeoutMs = 250L,
                 )
             val bundle =
-                DcRoomResumeBundle(
+                ListenTogetherResumeBundle(
                     sessionToken = "handoff-session",
                     roomCode = "ROOM123",
                     username = "Listener",
                     serverUrl = "wss://127.0.0.1:$port/ws",
                     sessionAgeMs = 1L,
-                    roleHint = DcRoomRole.HOST,
+                    roleHint = ListenTogetherRoomRole.HOST,
                 )
             try {
                 val finalRetry =

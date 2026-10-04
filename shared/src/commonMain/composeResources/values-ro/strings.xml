@@ -660,7 +660,6 @@
     <string name="device_connect_name_placeholder">Dispozitivul meu</string>
     <string name="device_connect_name_hint">Cum apare acest dispozitiv pentru ceilalți din rețeaua ta</string>
     <string name="device_connect_no_devices">Niciun dispozitiv găsit în rețea încă.</string>
-    <string name="device_connect_disconnect">Deconectează-te</string>
     <string name="device_connect_rescan">Rescanează</string>
     <string name="device_connect_account_mismatch">Cont diferit</string>
     <string name="device_connect_permission_needed">Permisiunea pentru rețeaua locală este necesară pentru a găsi și a te conecta la dispozitive.</string>
@@ -2012,10 +2011,7 @@
         <item quantity="few">S-au omis %1$d playlisturi Spotify care nu au avut melodii importabile.</item>
         <item quantity="other">S-au omis %1$d de playlisturi Spotify care nu au avut melodii importabile.</item>
     </plurals>
-    <string name="device_connect_split_conflict">Cozile s-au modificat pe ambele dispozitive. Conectează-te din nou pentru a alege una.</string>
-    <string name="device_connect_handoff_pending">Transferul pentru Ascultați împreună este în așteptare.</string>
     <string name="device_connect_this_device_label">Acest dispozitiv</string>
-    <string name="device_connect_reconnecting">Se reconectează…</string>
     <string name="settings_disable_wayland_fix_description">Dezactivează detecția scalării automate pentru sesiunile Wayland. Necesită o repornire.</string>
     <string name="device_connect_pair">Asociază</string>
     <string name="device_connect_device_type_wear_os">Wear OS</string>
@@ -2028,13 +2024,11 @@
     <string name="device_connect_picker_title">Conectează-te la un dispozitiv</string>
     <string name="device_connect_available">Disponibil</string>
     <string name="lyrics_show_translations">Afișează traducerile</string>
-    <string name="device_connect_final_output_required">Cel puțin un dispozitiv trebuie să redea audio.</string>
     <string name="device_connect_unshareable_queue">Această coadă conține fișiere locale și nu poate fi partajată.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Telefon Android</string>
     <string name="settings_disable_wayland_fix">Dezactivează remediul pentru scalare pentru Wayland</string>
     <string name="shortcut_toggle_device_connect">Comută panoul Conectarea dispozitivelor</string>
-    <string name="device_connect_sync_active">Sincronizarea redării este activă.</string>
     <string name="device_connect_waiting_peer">Se așteaptă celălalt dispozitiv…</string>
     <string name="device_connect_pair_code_accessibility">Cod de asociere: %1$s</string>
     <string name="device_connect_pair_title">Te asociezi cu %1$s?</string>
@@ -2043,14 +2037,12 @@
     <string name="device_connect_device_type_desktop">Desktop</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
     <string name="device_connect_sync_too_large">Coada este prea lungă pentru a fi sincronizată.</string>
-    <string name="device_connect_audio_outputs_title">Redă audio pe</string>
     <string name="device_connect_signed_out_pairing">Neautentificat: compară codul de asociere pe ambele dispozitive înainte de a aproba.</string>
     <string name="device_connect_pair_same_account_message">%1$s folosește același cont. Aprobi acest dispozitiv?</string>
     <string name="device_connect_pair_code_message">Confirmă faptul că acest cod coincide cu cel de pe %1$s, apoi aprobă asocierea pe ambele dispozitive.</string>
     <string name="device_connect_forget">Uită</string>
     <string name="device_connect_forget_title">Uiți de %1$s?</string>
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
-    <string name="device_connect_handoff_failed">Funcția Ascultați împreună nu a putut fi reluată. Redarea va continua local.</string>
     <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală.</string>
     <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>

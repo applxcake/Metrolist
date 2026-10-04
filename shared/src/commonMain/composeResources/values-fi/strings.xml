@@ -648,7 +648,6 @@
     <string name="device_connect_name_placeholder">Minun laitteeni</string>
     <string name="device_connect_name_hint">Näin tämä laite näkyy muille tässä verkossa oleville</string>
     <string name="device_connect_no_devices">Tästä verkosta ei vielä löytynyt muita laitteita.</string>
-    <string name="device_connect_disconnect">Katkaise yhteys</string>
     <string name="device_connect_rescan">Etsi uudestaan</string>
     <string name="device_connect_account_mismatch">Eri tili</string>
     <string name="device_connect_grant_permission">Myönnä lupa</string>
@@ -1992,18 +1991,11 @@
     <string name="playlist_type">Soittolista</string>
     <string name="favorites">Suosikit</string>
     <string name="user">Käyttäjä</string>
-    <string name="device_connect_sync_active">Toiston synkronointi on aktiivinen.</string>
     <string name="device_connect_sync_conflict">Poistu nykyisestä istunnosta ennen synkronointia.</string>
     <string name="device_connect_sync_stale_queue">Jono muuttui. Yritä uudelleen.</string>
     <string name="device_connect_sync_too_large">Jono on liian pitkä synkronoitavaksi.</string>
-    <string name="device_connect_audio_outputs_title">Audio toistetaan laitteella</string>
     <string name="device_connect_this_device_label">Tämä laite</string>
-    <string name="device_connect_final_output_required">Vähintään yhden laitteen täytyy toistaa audiota.</string>
-    <string name="device_connect_reconnecting">Yhdistetään uudestaan…</string>
-    <string name="device_connect_split_conflict">Jono muuttui molemmilla puolilla. Yhdistä uudelleen valitaksesi oikealle jonon.</string>
     <string name="device_connect_unshareable_queue">Tämä jono sisältää paikallisia tiedostoja, eikä sitä voi jakaa.</string>
-    <string name="device_connect_handoff_pending">Kuunnellaan yhdessä -luovuttaminen on vireillä.</string>
-    <string name="device_connect_handoff_failed">Kuunneellaan yhdessä ei kyennyt jatkamaan. Toisto jatkuu paikallisesti.</string>
     <string name="keep_screen_on">Pidä näyttö päällä</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="seek_duration_description_android">Kaksoisnapauttamalla tai näppäimillä hypättävä aika</string>

@@ -59,17 +59,17 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
                 PlaybackReadiness.FAILED
             }
         PlayerState.setQueueTitleFromSync(title)
-        DesktopDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
+        DesktopDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
     }
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
         PlayerState.replaceUpcomingQueueFromListenTogether(songs)
-        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
+        DesktopDeviceConnect.manager.remote.localStateChanged()
     }
 
     override suspend fun addToQueueFromRemote(song: SongItem) {
         PlayerState.addToQueueFromListenTogether(song)
-        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
+        DesktopDeviceConnect.manager.remote.localStateChanged()
     }
 
     override suspend fun skipToNextFromRemote() {
@@ -82,12 +82,12 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
 
     override suspend fun setPlayingFromRemote(playing: Boolean) {
         PlayerState.setPlayingFromSync(playing)
-        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
+        DesktopDeviceConnect.manager.remote.localStateChanged()
     }
 
     override suspend fun seekToFromRemote(positionMs: Long) {
         PlayerState.seekToPositionInternal(positionMs.coerceAtLeast(0L))
-        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
+        DesktopDeviceConnect.manager.remote.localStateChanged()
     }
 
     override suspend fun setPlaybackSpeedFromRemote(speed: Float) {

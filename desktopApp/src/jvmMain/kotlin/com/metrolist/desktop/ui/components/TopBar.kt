@@ -320,7 +320,7 @@ fun WindowScope.TopBarWithPlayer(
     val isPlaying = PlayerState.isPlaying
     val position by PlayerState.playbackPosition.collectAsState()
     val duration by PlayerState.playbackDuration.collectAsState()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+    val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
@@ -664,7 +664,7 @@ fun WindowScope.TopBarWithPlayer(
                             }
 
                             val isDeviceConnectActive =
-                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1
+                                UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null
                             IconButton(
                                 onClick = UiState::toggleDeviceConnectPanel,
                                 modifier = Modifier.size(40.dp),

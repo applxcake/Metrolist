@@ -407,7 +407,6 @@
     <string name="copy_logs">Kopiraj zapise</string>
     <string name="device_connect_name_label">Ime uređaja</string>
     <string name="device_connect_name_placeholder">Moj uređaj</string>
-    <string name="device_connect_disconnect">Prekini vezu</string>
     <string name="device_connect_rescan">Skeniraj ponovo</string>
     <string name="device_connect_account_mismatch">Različit nalog</string>
     <string name="device_connect_grant_permission">Dodeli dozvolu</string>
@@ -925,7 +924,6 @@
     <string name="device_connect_device_type_desktop">Desktop</string>
     <string name="device_connect_forget">Zaboravi</string>
     <string name="device_connect_offline">Oflajn</string>
-    <string name="device_connect_reconnecting">Ponovo se povezuje…</string>
     <string name="device_connect_pairing">Uparivanje…</string>
     <string name="device_connect_pair">Upari se</string>
     <string name="device_connect_paired">Upareno</string>

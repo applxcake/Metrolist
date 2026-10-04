@@ -47,9 +47,6 @@ internal class MobilePlayerPlatform(
     override fun isListenTogetherGuest() = false
 
     @Composable
-    override fun isDeviceConnectGuest() = false
-
-    @Composable
     override fun isDeviceConnectActive() = false
 
     @Composable

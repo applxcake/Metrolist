@@ -273,7 +273,7 @@ class PlayerConnection(
     val canSkipNext: StateFlow<Boolean> =
         combine(
             _isConnected,
-            AndroidDeviceConnect.manager.playbackSync.state,
+            AndroidDeviceConnect.manager.remote.state,
             _queueSnapshot,
             _repeatMode,
             AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
@@ -616,7 +616,7 @@ class PlayerConnection(
         val generation = ++playlistRequestGeneration
         // Synced queue snapshots have no continuation cursor in the wire protocol.
         if (playlistPage?.hasMore == true &&
-            (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.playbackSync.isActive)
+            (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isActive)
         ) {
             scope.launch {
                 try {
@@ -993,8 +993,8 @@ class PlayerConnection(
         expectedQueue: MusicQueueSnapshot = _queueSnapshot.value,
     ): QueueRemoval? {
         val player = musicService?.player ?: return null
-        val sync = AndroidDeviceConnect.manager.playbackSync
-        if (!sync.canControl || AndroidListenTogetherManager.isGuestPlaybackLocked || player.queueSnapshot() != expectedQueue) return null
+        val sync = AndroidDeviceConnect.manager.remote
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked || player.queueSnapshot() != expectedQueue) return null
         val previewQueue = MusicQueue().apply { restore(expectedQueue) }
         val removal = previewQueue.removeAt(indices) ?: return null
         val validIndices = removal.items.mapTo(mutableSetOf()) { it.index }
@@ -1031,7 +1031,7 @@ class PlayerConnection(
 
     override fun restoreQueueItems(removals: List<QueueRemoval>) {
         val player = musicService?.player ?: return
-        val sync = AndroidDeviceConnect.manager.playbackSync
+        val sync = AndroidDeviceConnect.manager.remote
         val undo = queueUndo
         queueUndo = null
         if (undo == null || undo.removals != removals ||
