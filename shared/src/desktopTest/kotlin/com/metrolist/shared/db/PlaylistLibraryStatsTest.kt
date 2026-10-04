@@ -39,8 +39,10 @@ class PlaylistLibraryStatsTest {
                 dao.upsert(PlaylistEntity(id = "filled", name = "Filled", isLocal = true, remoteSongCount = 1))
                 dao.upsert(PlaylistEntity(id = "empty", name = "Empty", isLocal = true, remoteSongCount = 5))
                 val songAddedAt = LocalDateTime(2026, 1, 3, 4, 5)
-                dao.upsert(SongEntity(id = "one", title = "One", totalPlayTime = 120, inLibrary = songAddedAt))
-                dao.upsert(SongEntity(id = "two", title = "Two", totalPlayTime = -10))
+                dao.upsert(
+                    SongEntity(id = "one", title = "One", thumbnailUrl = "first-cover", totalPlayTime = 120, inLibrary = songAddedAt),
+                )
+                dao.upsert(SongEntity(id = "two", title = "Two", thumbnailUrl = "second-cover", totalPlayTime = -10))
                 dao.upsert(SongEntity(id = "episode", title = "Episode", isEpisode = true, inLibrary = songAddedAt))
                 PodcastLibrary.synchronize(database, emptyList(), listOf(EpisodeItem("episode", "Episode", null)))
                 assertEquals(songAddedAt, dao.getSongById("episode")?.song?.inLibrary)
@@ -88,6 +90,9 @@ class PlaylistLibraryStatsTest {
                 val playlists = local.filterIsInstance<PlaylistItem>().associateBy { it.id }
                 assertEquals("2", playlists.getValue("filled").songCount)
                 assertEquals("0", playlists.getValue("empty").songCount)
+                assertEquals(listOf("first-cover", "second-cover"), playlists.getValue("filled").artworkThumbnails)
+                assertEquals(emptyList(), playlists.getValue("empty").artworkThumbnails)
+                assertEquals(emptyList(), playlists.getValue("PLknown").artworkThumbnails)
                 assertEquals("7", playlists.getValue("PLknown").songCount)
                 assertNotNull(playlists.getValue("PLknown").libraryAddedAt)
                 assertNotNull(playlists.getValue("PLknown").libraryUpdatedAt)

@@ -88,6 +88,34 @@ class PlaylistMutationsTest {
         }
 
     @Test
+    fun localDescriptionPersistsAndCanBeClearedWithoutNetwork() =
+        withDatabase { database ->
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local edits must not use network") })))
+            val playlist = createStoredLocalPlaylist(database, "Local").getOrThrow()
+            updateStoredPlaylist(database, repository, playlist.id, playlist.name, null, "Local", " First line\nSecond line ").getOrThrow()
+            val updated = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertEquals("First line\nSecond line", updated.description)
+            updateStoredPlaylist(database, repository, playlist.id, updated.name, updated.description, "Renamed", " ").getOrThrow()
+            assertNull(database.dao().findPlaylistEntity(playlist.id)?.description)
+            assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
+        }
+
+    @Test
+    fun localPreviewCoversAreDistinctOrderedAndRefreshAfterRemoval() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Covers").getOrThrow()
+            listOf(null, "", "a", "a", "b", "c", "d", "e").forEachIndexed { index, thumbnail ->
+                database.dao().insert(SongEntity(id = "$index", title = "$index", thumbnailUrl = thumbnail))
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "$index", position = index))
+            }
+            assertEquals(listOf("a", "b", "c", "d"), database.dao().playlistPreviewThumbnails(playlist.id))
+            database.dao().playlistSongs(playlist.id).first().filter { it.song.thumbnailUrl == "a" }.forEach {
+                removeSongFromLocalPlaylist(database, it.map).getOrThrow()
+            }
+            assertEquals(listOf("b", "c", "d", "e"), database.dao().playlistPreviewThumbnails(playlist.id))
+        }
+
+    @Test
     fun localCreationValidatesNamesAndUsesIndependentEntityIds() =
         withDatabase { database ->
             assertTrue(createStoredLocalPlaylist(database, "  ").isFailure)
@@ -103,6 +131,65 @@ class PlaylistMutationsTest {
                     .map { it.name }
                     .sorted(),
             )
+        }
+
+    @Test
+    fun loggedOutCreationStoresEditableLocalPlaylistWithoutNetwork() =
+        withDatabase { database ->
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local creation must not use network") })))
+            assertTrue(createStoredPlaylist(database, repository, "  ").isFailure)
+            val id = createStoredPlaylist(database, repository, " Local playlist ").getOrThrow()
+            val stored = requireNotNull(database.dao().findPlaylistEntity(id))
+            assertTrue(id.startsWith("LP"))
+            assertEquals("Local playlist", stored.name)
+            assertTrue(stored.isLocal && stored.isEditable)
+            assertFalse(stored.isAutoSync)
+            assertNull(stored.browseId)
+            assertTrue(stored.bookmarkedAt != null)
+            assertEquals(
+                1,
+                database
+                    .dao()
+                    .allPlaylists()
+                    .first()
+                    .size,
+            )
+        }
+
+    @Test
+    fun signedInCreationStoresRemotePlaylistAndDoesNotFallBackOnFailure() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/youtubei/v1/playlist/create", request.url.encodedPath)
+                    assertEquals(
+                        "Remote playlist",
+                        Json
+                            .parseToJsonElement((request.body as TextContent).text)
+                            .jsonObject["title"]
+                            ?.jsonPrimitive
+                            ?.content,
+                    )
+                    respondJson("""{"playlistId":"PLcreated"}""")
+                }
+            val repository = authenticatedRepository(engine)
+            assertTrue(createStoredPlaylist(database, repository, "  ").isFailure)
+            assertTrue(engine.requestHistory.isEmpty())
+            assertEquals("PLcreated", createStoredPlaylist(database, repository, " Remote playlist ").getOrThrow())
+            val stored =
+                database
+                    .dao()
+                    .allPlaylists()
+                    .first()
+                    .single()
+            assertEquals("Remote playlist", stored.name)
+            assertEquals("PLcreated", stored.browseId)
+            assertTrue(stored.isEditable && stored.isAutoSync)
+            assertFalse(stored.isLocal)
+
+            val failedRepository = authenticatedRepository(MockEngine { respondJson("{}", HttpStatusCode.InternalServerError) })
+            assertTrue(createStoredPlaylist(database, failedRepository, "Failed playlist").isFailure)
+            assertEquals(listOf(stored), database.dao().allPlaylists().first())
         }
 
     @Test

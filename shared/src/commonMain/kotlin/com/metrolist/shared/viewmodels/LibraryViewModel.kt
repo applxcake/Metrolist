@@ -365,6 +365,8 @@ class LibraryViewModel(
                     isEditable = entity.isEditable,
                     description = entity.description,
                     isLocal = entity.isLocal || entity.browseId == null,
+                    artworkThumbnails =
+                        if (entity.isLocal || entity.browseId == null) dao.playlistPreviewThumbnails(entity.id) else emptyList(),
                 )
             }
         val episodes =

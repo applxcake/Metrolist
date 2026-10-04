@@ -207,7 +207,7 @@ fun MiniPlayer(
                 .fillMaxWidth()
                 .height(64.dp)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 12.dp else 0.dp)
                 .miniPlayerGestures(
                     layoutDirection = layoutDirection,
                     hapticManager = hapticManager,

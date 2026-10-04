@@ -229,7 +229,7 @@ interface PlaylistDao {
         "SELECT song.thumbnailUrl FROM playlist_song_map " +
             "JOIN song ON song.id = playlist_song_map.songId " +
             "WHERE playlist_song_map.playlistId = :playlistId AND song.thumbnailUrl IS NOT NULL AND song.thumbnailUrl != '' " +
-            "ORDER BY playlist_song_map.position LIMIT 4",
+            "GROUP BY song.thumbnailUrl ORDER BY MIN(playlist_song_map.position) LIMIT 4",
     )
     suspend fun playlistPreviewThumbnails(playlistId: String): List<String>
 }

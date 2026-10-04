@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -185,6 +186,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.defaultOpenTabRoot
@@ -613,15 +615,11 @@ fun MetrolistApp(
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
         val navigationBarContentInset = navigationBarBottomPadding + navigationBarContentHeight
-        val hiddenMiniPlayerBottomOffset =
-            if (isLandscape) {
-                16.dp
-            } else {
-                safeBottomPadding + 12.dp
-            }
+        val miniPlayerBottomSpacing = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 6.dp else 0.dp
+        val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {
-                navigationBarContentInset
+                navigationBarContentInset + miniPlayerBottomSpacing
             } else {
                 hiddenMiniPlayerBottomOffset
             }
@@ -639,7 +637,7 @@ fun MetrolistApp(
             } else {
                 navigationBarBottomPadding
             }
-        val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + 8.dp else 0.dp
+        val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
         val miniPlayerContentInset =
             if (hasBottomNavigation) {
                 hiddenMiniPlayerContentInset +
@@ -691,28 +689,19 @@ fun MetrolistApp(
                             expandedBound = maxHeight,
                             initialAnchor = DISMISSED_ANCHOR,
                         )
-                    // Read the sheet offset inside derivedStateOf so sheet animation frames do not recompose the app root.
-                    val floatingActionsBottomInset =
-                        remember(
-                            playerBottomSheetState,
-                            shouldShowMiniPlayer,
-                            miniPlayerContentInset,
-                            miniPlayerCollapsedBound,
-                            hasBottomNavigation,
-                            shouldShowNavigationBar,
-                            hiddenMiniPlayerBottomOffset,
-                        ) {
-                            derivedStateOf {
-                                if (shouldShowMiniPlayer) {
-                                    (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
-                                        .coerceAtLeast(
-                                            if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
-                                        )
-                                } else {
-                                    miniPlayerContentInset
-                                }
-                            }
+                    val calculateFloatingActionsBottomInset by rememberUpdatedState {
+                        if (shouldShowMiniPlayer) {
+                            (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
+                                .coerceAtLeast(
+                                    if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
+                                )
+                        } else {
+                            miniPlayerContentInset
                         }
+                    }
+                    // Nav entries retain this State; keep its identity stable while updating the inputs.
+                    // Read the sheet offset lazily so animation frames do not recompose the app root.
+                    val floatingActionsBottomInset = remember { derivedStateOf { calculateFloatingActionsBottomInset() } }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }

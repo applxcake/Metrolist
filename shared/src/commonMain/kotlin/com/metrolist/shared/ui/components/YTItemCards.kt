@@ -809,6 +809,7 @@ fun GridCard(
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -819,6 +820,7 @@ fun GridCard(
             icon,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
             cover = cover,
+            localArtwork = localArtwork,
             iconSize = 56.dp,
             cornerRadius = 12.dp,
             shape = artworkShape,
@@ -861,6 +863,7 @@ fun ListCard(
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -872,6 +875,7 @@ fun ListCard(
             modifier = Modifier.size(48.dp).then(artworkModifier),
             iconSize = 24.dp,
             cover = cover,
+            localArtwork = localArtwork,
             cornerRadius = 4.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
@@ -909,10 +913,13 @@ fun Artwork(
     shape: Shape = RoundedCornerShape(cornerRadius),
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
             Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (localArtwork != null) {
+            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize())
         } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {

@@ -689,38 +689,36 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        if (viewModel.canManagePlaylists) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
+        ) {
+            ExtendedFloatingActionButton(
+                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                onClick = { showNewPlaylistMenu = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.new_playlist)) },
+            )
+            DropdownMenu(
+                expanded = showNewPlaylistMenu,
+                onDismissRequest = { showNewPlaylistMenu = false },
             ) {
-                ExtendedFloatingActionButton(
-                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                    onClick = { showNewPlaylistMenu = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_playlist)) },
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.create_playlist)) },
+                    onClick = {
+                        showNewPlaylistMenu = false
+                        showCreateDialog = true
+                    },
                 )
-                DropdownMenu(
-                    expanded = showNewPlaylistMenu,
-                    onDismissRequest = { showNewPlaylistMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.create_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            showCreateDialog = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.import_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            onNavigateToPlaylistImport()
-                        },
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.import_playlist)) },
+                    onClick = {
+                        showNewPlaylistMenu = false
+                        onNavigateToPlaylistImport()
+                    },
+                )
             }
         }
     }

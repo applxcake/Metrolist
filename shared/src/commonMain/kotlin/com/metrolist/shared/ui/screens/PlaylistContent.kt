@@ -43,6 +43,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKey
 import com.metrolist.shared.model.playlistSearchIndices
+import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -66,6 +67,7 @@ data class PlaylistContentText(
 fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
+    artworkSongs: List<SongItem> = songs,
     previewThumbnail: String? = null,
     paginationContent: (@Composable () -> Unit)? = null,
     text: PlaylistContentText,
@@ -101,7 +103,9 @@ fun PlaylistContent(
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
     onMoreOptions: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
+    val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     var isSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     var internalSearchQuery by remember(playlist?.id) { mutableStateOf("") }
     val effectiveQuery = onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
@@ -199,7 +203,8 @@ fun PlaylistContent(
                         }
 
                         PlaylistHeader(
-                            playlist = playlist,
+                            playlist = headerPlaylist,
+                            onEdit = onEdit,
                             cover = cover,
                             previewThumbnail = previewThumbnail,
                             isWide = true,
@@ -375,7 +380,8 @@ fun PlaylistContent(
                     item(key = "header") {
                         Box(itemModifier) {
                             PlaylistHeader(
-                                playlist = playlist,
+                                playlist = headerPlaylist,
+                                onEdit = onEdit,
                                 cover = cover,
                                 previewThumbnail = previewThumbnail,
                                 isWide = false,

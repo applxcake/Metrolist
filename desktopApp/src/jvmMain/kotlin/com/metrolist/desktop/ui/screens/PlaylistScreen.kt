@@ -51,12 +51,12 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
 import com.metrolist.shared.generated.resources.done
+import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
-import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -125,6 +125,17 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         PlaylistContent(
             playlist = playlistInfo,
             songs = displayedSongs,
+            artworkSongs = songs,
+            onEdit =
+                if (isEditable) {
+                    {
+                        editName = playlistInfo?.title.orEmpty()
+                        editDescription = playlistInfo?.description.orEmpty()
+                        showRenameDialog = true
+                    }
+                } else {
+                    null
+                },
             text = playlistContentText(),
             onPlayAll = {
                 if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs)
@@ -312,7 +323,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text(stringResource(Res.string.rename_playlist_dialog_title)) },
+            title = { Text(stringResource(Res.string.edit_playlist)) },
             text = {
                 OutlinedTextField(
                     value = editName,

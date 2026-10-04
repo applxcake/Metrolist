@@ -357,6 +357,17 @@ fun PlaylistScreen(
             } else {
                 PlaylistContent(
                     playlist = playlistInfo,
+                    artworkSongs = songs,
+                    onEdit =
+                        if (isEditablePlaylist) {
+                            {
+                                editName = playlistInfo?.title.orEmpty()
+                                editDescription = playlistInfo?.description.orEmpty()
+                                showRenameDialog = true
+                            }
+                        } else {
+                            null
+                        },
                     previewThumbnail = thumbnailHint,
                     paginationContent =
                         if (page?.hasMore == true) {

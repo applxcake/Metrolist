@@ -256,6 +256,33 @@ suspend fun addSongToStoredPlaylist(
         }
     }
 
+suspend fun createStoredPlaylist(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    name: String,
+): Result<String> =
+    playlistMutation {
+        val normalizedName = name.trim()
+        require(normalizedName.isNotEmpty())
+        if (!repository.canManagePlaylists()) {
+            return@playlistMutation createStoredLocalPlaylist(database, normalizedName).getOrThrow().id
+        }
+        val playlistId = repository.createPlaylist(normalizedName).getOrThrow()
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        database.dao().insert(
+            PlaylistEntity(
+                name = normalizedName,
+                browseId = playlistId.removePrefix("VL"),
+                createdAt = now,
+                lastUpdateTime = now,
+                bookmarkedAt = now,
+                isEditable = true,
+                isAutoSync = true,
+            ),
+        )
+        playlistId
+    }
+
 suspend fun createStoredLocalPlaylist(
     database: MusicDatabase,
     name: String,
