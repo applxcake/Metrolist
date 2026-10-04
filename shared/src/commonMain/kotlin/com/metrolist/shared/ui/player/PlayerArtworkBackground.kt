@@ -5,8 +5,13 @@
 
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -77,8 +82,11 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
 internal fun lerp(
@@ -230,6 +238,8 @@ internal fun FullscreenThumbnailBackground(
     animatedCoverClips: List<YouTubeCanvasClip> = emptyList(),
     useActualDurationForAnimatedCoverClips: Boolean = false,
     onAnimatedCoverError: (String) -> Unit = {},
+    crossfadeNextThumbnailUrl: String? = null,
+    artworkCrossfadeProgress: Float = 0f,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -239,6 +249,14 @@ internal fun FullscreenThumbnailBackground(
             gradientColorStops = gradientColorStops,
             alpha = alpha,
             reduceVisualEffects = reduceVisualEffects,
+            animatedCoverUrl = animatedCoverUrl,
+            animatedCoverHeaders = animatedCoverHeaders,
+            animatedCoverPlaybackResource = animatedCoverPlaybackResource,
+            animatedCoverClips = animatedCoverClips,
+            useActualDurationForAnimatedCoverClips = useActualDurationForAnimatedCoverClips,
+            onAnimatedCoverError = onAnimatedCoverError,
+            crossfadeNextThumbnailUrl = crossfadeNextThumbnailUrl,
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
         )
         return
     }
@@ -305,6 +323,8 @@ internal fun FullscreenThumbnailBackground(
             PlayerBackgroundStyle.LIQUID -> {
                 LiquidBackground(
                     artworkUrl = thumbnailUrl,
+                    nextArtworkUrl = crossfadeNextThumbnailUrl,
+                    progress = artworkCrossfadeProgress,
                     modifier = Modifier.fillMaxSize(),
                     reduceVisualEffects = reduceVisualEffects,
                 )
@@ -316,26 +336,46 @@ internal fun FullscreenThumbnailBackground(
             -> {}
         }
 
+        val isQueueCrossfading = crossfadeNextThumbnailUrl != null && artworkCrossfadeProgress > 0f
+        var lastCompletedCrossfadeThumbnail by remember { mutableStateOf<String?>(null) }
+        if (isQueueCrossfading && artworkCrossfadeProgress >= 0.95f) {
+            lastCompletedCrossfadeThumbnail = crossfadeNextThumbnailUrl
+        } else if (!isQueueCrossfading && thumbnailUrl != lastCompletedCrossfadeThumbnail) {
+            lastCompletedCrossfadeThumbnail = null
+        }
+        val skipReanimation = thumbnailUrl == lastCompletedCrossfadeThumbnail
+
+        val currentCanvasAlpha =
+            if (isQueueCrossfading) {
+                cos(artworkCrossfadeProgress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+            } else if (lastCompletedCrossfadeThumbnail != null && thumbnailUrl != lastCompletedCrossfadeThumbnail) {
+                0f
+            } else {
+                1f
+            }
+
         Crossfade(
             targetState = thumbnailUrl,
-            animationSpec = tween(200),
+            animationSpec = if (skipReanimation) tween(0) else tween(500, easing = M3EmphasizedEasing),
             label = "artworkCrossfade",
         ) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, reduceVisualEffects)
             if (artworkBitmap != null) {
-                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
-                    FullscreenBlurredBackdropCanvas(
+                Box(modifier = Modifier.fillMaxSize().alpha(currentCanvasAlpha)) {
+                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = artworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    }
+
+                    FullscreenSharpArtworkCanvas(
                         artwork = artworkBitmap,
-                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
-                        reduceVisualEffects = reduceVisualEffects,
+                        mirrorSeamFraction = mirrorSeam,
+                        alphaMask = artworkFadeMask,
                     )
                 }
-
-                FullscreenSharpArtworkCanvas(
-                    artwork = artworkBitmap,
-                    mirrorSeamFraction = mirrorSeam,
-                    alphaMask = artworkFadeMask,
-                )
 
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     Box(
@@ -379,28 +419,59 @@ internal fun FullscreenThumbnailBackground(
                 }
             }
         }
+        if (isQueueCrossfading) {
+            val nextArtworkBitmap = rememberFullscreenArtworkBitmap(crossfadeNextThumbnailUrl, reduceVisualEffects)
+            if (nextArtworkBitmap != null) {
+                val nextCanvasAlpha =
+                    sin(artworkCrossfadeProgress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+                Box(modifier = Modifier.fillMaxSize().alpha(nextCanvasAlpha)) {
+                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = nextArtworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    }
 
-        if (animatedCoverUrl != null) {
-            AnimatedCoverVideo(
-                url = animatedCoverUrl,
-                headers = animatedCoverHeaders,
-                playbackResource = animatedCoverPlaybackResource,
-                clips = animatedCoverClips,
-                useActualDurationForClips = useActualDurationForAnimatedCoverClips,
-                onError = { onAnimatedCoverError(animatedCoverUrl) },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(mirrorSeam)
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = animatedCoverFadeMask,
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
-            )
+                    FullscreenSharpArtworkCanvas(
+                        artwork = nextArtworkBitmap,
+                        mirrorSeamFraction = mirrorSeam,
+                        alphaMask = artworkFadeMask,
+                    )
+                }
+            }
+        }
+
+        AnimatedContent(
+            targetState = animatedCoverUrl,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(400, easing = M3EmphasizedEasing)) togetherWith
+                    fadeOut(animationSpec = tween(350, easing = M3EmphasizedEasing))
+            },
+            label = "fullscreenArtworkAnimatedCover",
+        ) { coverUrl ->
+            if (coverUrl != null) {
+                AnimatedCoverVideo(
+                    url = coverUrl,
+                    headers = animatedCoverHeaders,
+                    playbackResource = animatedCoverPlaybackResource,
+                    clips = animatedCoverClips,
+                    useActualDurationForClips = useActualDurationForAnimatedCoverClips,
+                    onError = { onAnimatedCoverError(coverUrl) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(mirrorSeam)
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = animatedCoverFadeMask,
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            },
+                )
+            }
         }
 
         Box(
@@ -431,6 +502,14 @@ private fun LandscapeFullscreenThumbnailBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     reduceVisualEffects: Boolean,
+    animatedCoverUrl: String? = null,
+    animatedCoverHeaders: Map<String, String> = emptyMap(),
+    animatedCoverPlaybackResource: PlaybackResource? = null,
+    animatedCoverClips: List<YouTubeCanvasClip> = emptyList(),
+    useActualDurationForAnimatedCoverClips: Boolean = false,
+    onAnimatedCoverError: (String) -> Unit = {},
+    crossfadeNextThumbnailUrl: String? = null,
+    artworkCrossfadeProgress: Float = 0f,
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
@@ -451,35 +530,84 @@ private fun LandscapeFullscreenThumbnailBackground(
         } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
             LiquidBackground(
                 artworkUrl = thumbnailUrl,
+                nextArtworkUrl = crossfadeNextThumbnailUrl,
+                progress = artworkCrossfadeProgress,
                 modifier = Modifier.fillMaxSize(),
                 reduceVisualEffects = reduceVisualEffects,
             )
         }
 
+        val isLandscapeQueueCrossfading = crossfadeNextThumbnailUrl != null && artworkCrossfadeProgress > 0f
+        var lastLandscapeCompletedCrossfade by remember { mutableStateOf<String?>(null) }
+        if (isLandscapeQueueCrossfading && artworkCrossfadeProgress >= 0.95f) {
+            lastLandscapeCompletedCrossfade = crossfadeNextThumbnailUrl
+        } else if (!isLandscapeQueueCrossfading && thumbnailUrl != lastLandscapeCompletedCrossfade) {
+            lastLandscapeCompletedCrossfade = null
+        }
+        val skipLandscapeReanimation = thumbnailUrl == lastLandscapeCompletedCrossfade
+
+        val currentLandscapeAlpha =
+            if (isLandscapeQueueCrossfading) {
+                cos(artworkCrossfadeProgress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+            } else if (lastLandscapeCompletedCrossfade != null && thumbnailUrl != lastLandscapeCompletedCrossfade) {
+                0f
+            } else {
+                1f
+            }
+
         Crossfade(
             targetState = thumbnailUrl,
-            animationSpec = tween(200),
+            animationSpec = if (skipLandscapeReanimation) tween(0) else tween(500, easing = M3EmphasizedEasing),
             label = "artworkCrossfade",
         ) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, reduceVisualEffects)
             if (artworkBitmap != null) {
-                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                    FullscreenBlurredBackdropCanvas(
-                        artwork = artworkBitmap,
-                        scrimAlpha = BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
-                        reduceVisualEffects = reduceVisualEffects,
-                    )
-                } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
-                    FullscreenBlurredBackdropCanvas(
-                        artwork = artworkBitmap,
-                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
-                        reduceVisualEffects = reduceVisualEffects,
-                    )
-                } else {
-                    FullscreenArtworkBackdropCanvas(
-                        artwork = artworkBitmap,
-                        scrimAlpha = LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA,
-                    )
+                Box(modifier = Modifier.fillMaxSize().alpha(currentLandscapeAlpha)) {
+                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = artworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = artworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    } else {
+                        FullscreenArtworkBackdropCanvas(
+                            artwork = artworkBitmap,
+                            scrimAlpha = LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA,
+                        )
+                    }
+                }
+            }
+        }
+        if (isLandscapeQueueCrossfading) {
+            val nextArtworkBitmap = rememberFullscreenArtworkBitmap(crossfadeNextThumbnailUrl, reduceVisualEffects)
+            if (nextArtworkBitmap != null) {
+                val nextLandscapeAlpha =
+                    sin(artworkCrossfadeProgress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+                Box(modifier = Modifier.fillMaxSize().alpha(nextLandscapeAlpha)) {
+                    if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = nextArtworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
+                        FullscreenBlurredBackdropCanvas(
+                            artwork = nextArtworkBitmap,
+                            scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                            reduceVisualEffects = reduceVisualEffects,
+                        )
+                    } else {
+                        FullscreenArtworkBackdropCanvas(
+                            artwork = nextArtworkBitmap,
+                            scrimAlpha = LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA,
+                        )
+                    }
                 }
             }
         }
@@ -519,6 +647,34 @@ private fun LandscapeFullscreenThumbnailBackground(
                         ),
                     ),
         )
+
+        AnimatedContent(
+            targetState = animatedCoverUrl,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(400, easing = M3EmphasizedEasing)) togetherWith
+                    fadeOut(animationSpec = tween(350, easing = M3EmphasizedEasing))
+            },
+            label = "landscapeFullscreenArtworkAnimatedCover",
+        ) { coverUrl ->
+            if (coverUrl != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clipToBounds(),
+                ) {
+                    AnimatedCoverVideo(
+                        url = coverUrl,
+                        headers = animatedCoverHeaders,
+                        playbackResource = animatedCoverPlaybackResource,
+                        clips = animatedCoverClips,
+                        useActualDurationForClips = useActualDurationForAnimatedCoverClips,
+                        onError = { onAnimatedCoverError(coverUrl) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -799,6 +955,7 @@ private val FullscreenReducedBlurRadius = 32.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
 internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.30f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
+private val M3EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** Vertical gradient behind the player; [animate] slowly cycles through [colors]. */
 @Composable

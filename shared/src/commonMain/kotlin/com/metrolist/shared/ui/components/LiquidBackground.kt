@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +39,14 @@ import androidx.compose.ui.unit.Dp
 import coil3.BitmapImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
+
+private val M3EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private data class LayerArt(
     val painter: Painter,
@@ -53,6 +60,8 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
+    nextArtworkUrl: String? = null,
+    progress: Float = 0f,
 ) {
     val isHighDpi = LocalDensity.current.density >= 2.625f
     val scaleFactor =
@@ -71,34 +80,102 @@ fun LiquidBackground(
             )
         }
 
-    val painter = rememberAsyncImagePainter(model = artworkUrl)
-    val painterState by painter.state.collectAsState()
+    var slot0Url by remember { mutableStateOf(artworkUrl) }
+    var slot1Url by remember { mutableStateOf<String?>(null) }
+    var activeSlot by remember { mutableIntStateOf(0) }
+    val manualAnimatable = remember { Animatable(1f) }
 
-    var activeArt by remember { mutableStateOf<LayerArt?>(null) }
-    var previousArt by remember { mutableStateOf<LayerArt?>(null) }
-    val crossfadeAlpha = remember { Animatable(1f) }
+    val incomingSlot = 1 - activeSlot
+    val incomingUrl = if (incomingSlot == 0) slot0Url else slot1Url
+    val activeUrl = if (activeSlot == 0) slot0Url else slot1Url
 
-    LaunchedEffect(painterState) {
-        val state = painterState
-        if (state is AsyncImagePainter.State.Success) {
-            val newPainter = state.painter
-            val bitmapImage = state.result.image as? BitmapImage
-            val pixelW = bitmapImage?.width?.toFloat()
-            val pixelH = bitmapImage?.height?.toFloat()
-            val newArt = LayerArt(newPainter, pixelW, pixelH)
+    val effectiveActiveSlot =
+        if (artworkUrl != null && artworkUrl == incomingUrl) {
+            incomingSlot
+        } else {
+            activeSlot
+        }
 
-            if (activeArt != null && activeArt?.painter != newPainter) {
-                previousArt = activeArt
-                activeArt = newArt
-                crossfadeAlpha.snapTo(0f)
-                crossfadeAlpha.animateTo(1f, tween(1000))
-                previousArt = null
-            } else if (activeArt == null) {
-                activeArt = newArt
-                crossfadeAlpha.snapTo(1f)
+    val isQueueCrossfading = nextArtworkUrl != null && progress > 0f
+
+    LaunchedEffect(nextArtworkUrl, isQueueCrossfading) {
+        if (isQueueCrossfading && nextArtworkUrl != null) {
+            val targetIncoming = 1 - effectiveActiveSlot
+            if (targetIncoming == 0) {
+                slot0Url = nextArtworkUrl
+            } else {
+                slot1Url = nextArtworkUrl
             }
         }
     }
+
+    LaunchedEffect(artworkUrl) {
+        if (artworkUrl != activeUrl) {
+            if (artworkUrl != null && artworkUrl == incomingUrl) {
+                activeSlot = incomingSlot
+                manualAnimatable.snapTo(1f)
+            } else if (activeUrl != null && artworkUrl != null) {
+                val targetIncoming = 1 - activeSlot
+                if (targetIncoming == 0) {
+                    slot0Url = artworkUrl
+                } else {
+                    slot1Url = artworkUrl
+                }
+                manualAnimatable.snapTo(0f)
+                manualAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(500, easing = M3EmphasizedEasing),
+                )
+                activeSlot = targetIncoming
+            } else {
+                if (activeSlot == 0) slot0Url = artworkUrl else slot1Url = artworkUrl
+                manualAnimatable.snapTo(1f)
+            }
+        }
+    }
+
+    val slot0Painter = rememberAsyncImagePainter(model = slot0Url)
+    val slot0State by slot0Painter.state.collectAsState()
+    val slot1Painter = rememberAsyncImagePainter(model = slot1Url)
+    val slot1State by slot1Painter.state.collectAsState()
+
+    val slot0Art =
+        remember(slot0State) {
+            (slot0State as? AsyncImagePainter.State.Success)?.let { state ->
+                val bitmap = state.result.image as? BitmapImage
+                LayerArt(state.painter, bitmap?.width?.toFloat(), bitmap?.height?.toFloat())
+            }
+        }
+    val slot1Art =
+        remember(slot1State) {
+            (slot1State as? AsyncImagePainter.State.Success)?.let { state ->
+                val bitmap = state.result.image as? BitmapImage
+                LayerArt(state.painter, bitmap?.width?.toFloat(), bitmap?.height?.toFloat())
+            }
+        }
+
+    val (slot0Alpha, slot1Alpha) =
+        when {
+            isQueueCrossfading -> {
+                val p = progress.coerceIn(0f, 1f)
+                val angle = p * (PI.toFloat() / 2f)
+                val aAlpha = cos(angle).coerceIn(0f, 1f)
+                val iAlpha = sin(angle).coerceIn(0f, 1f)
+                if (effectiveActiveSlot == 0) aAlpha to iAlpha else iAlpha to aAlpha
+            }
+
+            manualAnimatable.value < 1f -> {
+                val p = manualAnimatable.value.coerceIn(0f, 1f)
+                val angle = p * (PI.toFloat() / 2f)
+                val aAlpha = cos(angle).coerceIn(0f, 1f)
+                val iAlpha = sin(angle).coerceIn(0f, 1f)
+                if (activeSlot == 0) aAlpha to iAlpha else iAlpha to aAlpha
+            }
+
+            else -> {
+                if (effectiveActiveSlot == 0) 1f to 0f else 0f to 1f
+            }
+        }
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     var rotationTimeMs by remember { mutableLongStateOf(0L) }
@@ -117,11 +194,7 @@ fun LiquidBackground(
                 .fillMaxSize()
                 .clipToBounds(),
     ) {
-        val currentActive = activeArt
-        val currentPrev = previousArt
-        val alphaVal = crossfadeAlpha.value
-
-        if (currentActive != null) {
+        if (slot0Art != null || slot1Art != null) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
 
@@ -203,10 +276,12 @@ fun LiquidBackground(
                         }
                     }
 
-                    if (currentPrev != null && alphaVal < 1f) {
-                        drawLiquidLayer(currentPrev, 1f - alphaVal)
+                    if (slot0Art != null && slot0Alpha > 0f) {
+                        drawLiquidLayer(slot0Art, slot0Alpha)
                     }
-                    drawLiquidLayer(currentActive, alphaVal)
+                    if (slot1Art != null && slot1Alpha > 0f) {
+                        drawLiquidLayer(slot1Art, slot1Alpha)
+                    }
 
                     drawRect(color = Color(0x80000000))
                     drawRect(color = Color(0x0DFFFFFF))

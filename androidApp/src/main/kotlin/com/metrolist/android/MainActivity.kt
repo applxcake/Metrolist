@@ -44,6 +44,20 @@ class MainActivity : ComponentActivity() {
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
     private val isInPipModeState = mutableStateOf(false)
+    private val userInteractionListeners = mutableSetOf<() -> Unit>()
+
+    fun registerUserInteractionListener(listener: () -> Unit) {
+        userInteractionListeners.add(listener)
+    }
+
+    fun unregisterUserInteractionListener(listener: () -> Unit) {
+        userInteractionListeners.remove(listener)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        userInteractionListeners.forEach { it.invoke() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()

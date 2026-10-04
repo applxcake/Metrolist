@@ -60,6 +60,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,6 +91,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -496,6 +500,12 @@ fun MetrolistApp(
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
+        val wantsPlayback by playerConnection.wantsPlaybackState.collectAsState()
+        val playbackState by playerConnection.playbackState.collectAsState()
+        val isPlaybackActive =
+            (isPlaying || wantsPlayback) &&
+                playbackState != PlayerConnection.PlaybackState.ENDED &&
+                currentSong != null
         val hasMedia = currentSong != null
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(Unit) {
@@ -722,11 +732,57 @@ fun MetrolistApp(
                     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
                     val hostView = LocalView.current
                     val keepScreenOn =
-                        (isPlayerExpanded && Settings.shared.keepScreenOnMode.keepsAwake(isPlaying, lyricsVisible)) ||
+                        (isPlayerExpanded && Settings.shared.keepScreenOnMode.keepsAwake(isPlaybackActive, lyricsVisible)) ||
                             (currentRoute in setOf(Screen.PlaylistImport, Screen.BackupRestore) && activeImport?.isRunning == true)
                     DisposableEffect(hostView, keepScreenOn) {
                         hostView.keepScreenOn = keepScreenOn
                         onDispose { hostView.keepScreenOn = false }
+                    }
+
+                    val context = LocalContext.current
+                    val mainActivity = remember(context) { context.findActivity() as? MainActivity }
+                    val window = mainActivity?.window
+                    var lastInteractionTime by remember { mutableLongStateOf(0L) }
+                    var systemBarsHiddenForOledProtection by remember { mutableStateOf(false) }
+                    val isImmersive = Settings.shared.immersivePlayer
+
+                    DisposableEffect(mainActivity, keepScreenOn, isImmersive, isPlayerExpanded) {
+                        if (mainActivity != null && keepScreenOn && !(isImmersive && isPlayerExpanded)) {
+                            val listener = {
+                                lastInteractionTime = System.currentTimeMillis()
+                                if (systemBarsHiddenForOledProtection && window != null) {
+                                    val insetsController = WindowCompat.getInsetsController(window, hostView)
+                                    insetsController.show(WindowInsetsCompat.Type.systemBars())
+                                    systemBarsHiddenForOledProtection = false
+                                }
+                            }
+                            mainActivity.registerUserInteractionListener(listener)
+                            onDispose {
+                                mainActivity.unregisterUserInteractionListener(listener)
+                            }
+                        } else {
+                            onDispose {}
+                        }
+                    }
+
+                    LaunchedEffect(keepScreenOn, lastInteractionTime, isImmersive, isPlayerExpanded) {
+                        if (keepScreenOn && !(isImmersive && isPlayerExpanded) && window != null) {
+                            delay(5_000L.milliseconds)
+                            val insetsController = WindowCompat.getInsetsController(window, hostView)
+                            insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+                            systemBarsHiddenForOledProtection = true
+                        }
+                    }
+
+                    DisposableEffect(keepScreenOn, isImmersive, isPlayerExpanded) {
+                        onDispose {
+                            if (systemBarsHiddenForOledProtection && window != null) {
+                                val insetsController = WindowCompat.getInsetsController(window, hostView)
+                                insetsController.show(WindowInsetsCompat.Type.systemBars())
+                                systemBarsHiddenForOledProtection = false
+                            }
+                        }
                     }
                     LaunchedEffect(isPlayerExpanded) {
                         if (isPlayerExpanded) {

@@ -5,6 +5,9 @@
 
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +18,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +39,9 @@ import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import kotlin.math.max
+
+private val M3EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @Composable
 internal fun PlayerProgressSlider(
@@ -71,7 +78,51 @@ internal fun PlayerProgressSlider(
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
-    val sliderDisplayValue = if (isDraggingSlider) sliderValue else progress
+
+    var lastSongId by remember { mutableStateOf(songId) }
+    var previousSongProgress by remember { mutableFloatStateOf(0f) }
+    val rewindAnimatable = remember { Animatable(0f) }
+    var isRewinding by remember { mutableStateOf(false) }
+
+    LaunchedEffect(songId) {
+        if (songId != lastSongId) {
+            if (lastSongId != null && previousSongProgress > 0.03f && !reduceVisualEffects) {
+                isRewinding = true
+                rewindAnimatable.snapTo(previousSongProgress)
+                rewindAnimatable.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 480, easing = M3EmphasizedEasing),
+                )
+                isRewinding = false
+            }
+            lastSongId = songId
+        }
+    }
+
+    LaunchedEffect(progress) {
+        if (songId == lastSongId && progress < 0.05f && previousSongProgress > 0.85f && !reduceVisualEffects) {
+            isRewinding = true
+            rewindAnimatable.snapTo(previousSongProgress)
+            rewindAnimatable.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 480, easing = M3EmphasizedEasing),
+            )
+            isRewinding = false
+        }
+    }
+
+    if (songId == lastSongId && progress > 0.01f) {
+        previousSongProgress = progress
+    }
+
+    val effectiveProgress =
+        if (isRewinding) {
+            max(rewindAnimatable.value, progress)
+        } else {
+            progress
+        }
+
+    val sliderDisplayValue = if (isDraggingSlider) sliderValue else effectiveProgress
 
     val requestedSliderStyle = Settings.shared.sliderStyle
     val sliderStyle =
@@ -188,8 +239,16 @@ internal fun PlayerProgressSlider(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val displayPositionMs =
+                if (isDraggingSlider) {
+                    (sliderDisplayValue * duration).toLong().coerceAtLeast(0L)
+                } else if (isRewinding) {
+                    currentPosition.coerceAtLeast(0L)
+                } else {
+                    (progress * duration).toLong().coerceAtLeast(0L)
+                }
             Text(
-                text = formatDuration((sliderDisplayValue * duration).toLong()),
+                text = formatDuration(displayPositionMs),
                 style = MaterialTheme.typography.labelMedium,
                 color = textBackgroundColor,
             )

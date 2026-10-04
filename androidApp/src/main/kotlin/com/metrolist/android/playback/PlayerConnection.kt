@@ -37,6 +37,8 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -244,6 +246,8 @@ class PlayerConnection(
 
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
+    private var pendingCompletedNextSong: SongItem? = null
+    private var pendingCompletedTimeoutJob: Job? = null
 
     private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
     override val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
@@ -303,6 +307,9 @@ class PlayerConnection(
             override fun onServiceDisconnected(name: ComponentName?) {
                 musicService?.player?.removePlayerListener(readinessListener)
                 musicService = null
+                pendingCompletedNextSong = null
+                pendingCompletedTimeoutJob?.cancel()
+                pendingCompletedTimeoutJob = null
                 crossfadeStateValue.value = null
                 updatePlaybackState(Player.STATE_IDLE)
                 _isConnected.value = false
@@ -328,6 +335,13 @@ class PlayerConnection(
         scope.launch {
             player.currentSong.collect { song ->
                 _currentSong.value = song
+                val heldState = crossfadeStateValue.value
+                if (heldState != null && heldState.progress >= 1f && heldState.nextSong.id == song?.id) {
+                    pendingCompletedNextSong = null
+                    pendingCompletedTimeoutJob?.cancel()
+                    pendingCompletedTimeoutJob = null
+                    crossfadeStateValue.value = null
+                }
             }
         }
         scope.launch {
@@ -432,7 +446,35 @@ class PlayerConnection(
             player.loadError.collect { _loadError.value = it }
         }
         scope.launch {
-            service.crossfadeState.collect { crossfadeStateValue.value = it }
+            service.crossfadeState.collect { state ->
+                if (state != null) {
+                    if (state.progress >= 0.95f) {
+                        pendingCompletedNextSong = state.nextSong
+                    }
+                    pendingCompletedTimeoutJob?.cancel()
+                    pendingCompletedTimeoutJob = null
+                    crossfadeStateValue.value = state
+                } else {
+                    val completedSong = pendingCompletedNextSong
+                    if (completedSong != null && _currentSong.value?.id != completedSong.id) {
+                        crossfadeStateValue.value = AndroidCrossfadeState(completedSong, 1f)
+                        pendingCompletedTimeoutJob?.cancel()
+                        pendingCompletedTimeoutJob =
+                            scope.launch {
+                                delay(1000)
+                                if (crossfadeStateValue.value?.nextSong?.id == completedSong.id) {
+                                    pendingCompletedNextSong = null
+                                    crossfadeStateValue.value = null
+                                }
+                            }
+                    } else {
+                        pendingCompletedNextSong = null
+                        pendingCompletedTimeoutJob?.cancel()
+                        pendingCompletedTimeoutJob = null
+                        crossfadeStateValue.value = null
+                    }
+                }
+            }
         }
         scope.launch {
             service.isVideoModeActive.collect {

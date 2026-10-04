@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Color
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +49,7 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 
 private const val TAG = "ArtworkVideo"
+private val M3EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @OptIn(UnstableApi::class)
 private fun buildCanvasMediaSource(
@@ -257,6 +261,12 @@ fun AnimatedCoverVideo(
         onStopOrDispose { videoPlayer.pause() }
     }
 
+    val videoAlpha by animateFloatAsState(
+        targetValue = if (hasRenderedFrame) 1f else 0f,
+        animationSpec = tween(400, easing = M3EmphasizedEasing),
+        label = "animatedCoverVideoAlpha",
+    )
+
     key(url) {
         AndroidView(
             factory = {
@@ -268,7 +278,7 @@ fun AnimatedCoverVideo(
             },
             update = { it.player = videoPlayer },
             onRelease = { it.player = null },
-            modifier = modifier.graphicsLayer { alpha = if (hasRenderedFrame) 1f else 0f },
+            modifier = modifier.graphicsLayer { alpha = videoAlpha },
         )
     }
 }

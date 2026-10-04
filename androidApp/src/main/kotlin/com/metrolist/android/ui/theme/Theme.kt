@@ -7,6 +7,8 @@ package com.metrolist.android.ui.theme
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.ktx.animateColorScheme
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
@@ -89,9 +92,15 @@ fun MetrolistTheme(
             }
         }
 
+    val animatedColorScheme =
+        animateColorScheme(
+            colorScheme = colorScheme,
+            animationSpec = { tween(500, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)) },
+        )
+
     // Use MaterialExpressiveTheme
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = animatedColorScheme,
         typography = getAppTypography(),
         shapes = MetrolistShapes,
         motionScheme = MotionScheme.expressive(),

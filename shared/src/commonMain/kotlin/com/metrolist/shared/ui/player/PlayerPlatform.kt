@@ -15,6 +15,8 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 data class PlayerArtworkCrossfade(
     val nextArtworkUrl: String? = null,
     val progress: Float = 0f,
+    val nextTitle: String? = null,
+    val nextArtist: String? = null,
 )
 
 /**

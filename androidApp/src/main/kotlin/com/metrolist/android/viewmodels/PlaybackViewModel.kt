@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -72,9 +73,26 @@ class PlaybackViewModel(
 
     init {
         viewModelScope.launch {
-            currentSong
-                .map { it?.thumbnail }
-                .distinctUntilChanged()
+            var promotedThumbnail: String? = null
+            combine(
+                currentSong,
+                playerConnection.crossfadeState,
+            ) { song, crossfade ->
+                val progress = crossfade?.progress ?: 0f
+                val nextThumb = crossfade?.nextSong?.thumbnail
+                if (progress >= 0.5f && nextThumb != null) {
+                    promotedThumbnail = nextThumb
+                    nextThumb
+                } else if (crossfade == null && promotedThumbnail != null) {
+                    if (song?.thumbnail == promotedThumbnail) {
+                        promotedThumbnail = null
+                    }
+                    promotedThumbnail ?: song?.thumbnail
+                } else {
+                    promotedThumbnail = null
+                    song?.thumbnail
+                }
+            }.distinctUntilChanged()
                 .collectLatest { url ->
                     if (url != null) {
                         extractColor(url)

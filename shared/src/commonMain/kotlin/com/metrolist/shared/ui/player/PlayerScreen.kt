@@ -6,12 +6,16 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -89,6 +93,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -177,8 +182,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
 internal fun Modifier.artworkSwipe(
@@ -205,6 +213,47 @@ internal fun Modifier.artworkSwipe(
                 onDragCancel = { totalDrag = 0f },
             )
         }
+    }
+
+private val M3EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val M3EmphasizedAccelerateEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+private val M3EmphasizedDecelerateEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+private fun playerTextTransition(delayMillis: Int = 0): AnimatedContentTransitionScope<String>.() -> ContentTransform =
+    {
+        (
+            fadeIn(
+                animationSpec =
+                    tween(
+                        durationMillis = 350,
+                        delayMillis = delayMillis,
+                        easing = M3EmphasizedEasing,
+                    ),
+            ) +
+                slideInVertically(
+                    animationSpec =
+                        tween(
+                            durationMillis = 400,
+                            delayMillis = delayMillis,
+                            easing = M3EmphasizedDecelerateEasing,
+                        ),
+                ) { it / 5 }
+        ).togetherWith(
+            fadeOut(
+                animationSpec =
+                    tween(
+                        durationMillis = 220,
+                        easing = M3EmphasizedAccelerateEasing,
+                    ),
+            ) +
+                slideOutVertically(
+                    animationSpec =
+                        tween(
+                            durationMillis = 220,
+                            easing = M3EmphasizedAccelerateEasing,
+                        ),
+                ) { -it / 5 },
+        )
     }
 
 @Composable
@@ -600,7 +649,7 @@ fun PlayerScreen(
         }
     }
 
-    val backgroundColor =
+    val targetBackgroundColor =
         when (playerBackground) {
             PlayerBackgroundStyle.BLURRED_ARTWORK,
             PlayerBackgroundStyle.GRADIENT,
@@ -609,13 +658,35 @@ fun PlayerScreen(
             PlayerBackgroundStyle.LIQUID,
             -> MaterialTheme.colorScheme.surfaceContainer
         }
+    val backgroundColor by animateColorAsState(
+        targetValue = targetBackgroundColor,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "playerBackgroundColor",
+    )
 
-    val (sideButtonContainerColor, sideButtonContentColor) =
+    val targetSideButtonContainerColor =
         if (isCanvasBackdropVisible) {
-            Pair(Color.Black.copy(alpha = 0.2f), Color.White)
+            Color.Black.copy(alpha = 0.2f)
         } else {
-            Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+            MaterialTheme.colorScheme.secondaryContainer
         }
+    val sideButtonContainerColor by animateColorAsState(
+        targetValue = targetSideButtonContainerColor,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "sideButtonContainerColor",
+    )
+
+    val targetSideButtonContentColor =
+        if (isCanvasBackdropVisible) {
+            Color.White
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        }
+    val sideButtonContentColor by animateColorAsState(
+        targetValue = targetSideButtonContentColor,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "sideButtonContentColor",
+    )
 
     val palette = MaterialTheme.colorScheme
 
@@ -632,6 +703,34 @@ fun PlayerScreen(
                 )
             } else {
                 emptyArray()
+            }
+        }
+
+    val animatedColor0 by animateColorAsState(
+        targetValue = gradientColorStops.getOrNull(0)?.second ?: palette.surfaceContainer,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "animatedColor0",
+    )
+    val animatedColor1 by animateColorAsState(
+        targetValue = gradientColorStops.getOrNull(1)?.second ?: palette.surfaceContainer,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "animatedColor1",
+    )
+    val animatedColor2 by animateColorAsState(
+        targetValue = gradientColorStops.getOrNull(2)?.second ?: palette.surfaceContainer,
+        animationSpec = tween(500, easing = M3EmphasizedEasing),
+        label = "animatedColor2",
+    )
+    val animatedGradientColorStops =
+        remember(animatedColor0, animatedColor1, animatedColor2, gradientColorStops.size) {
+            if (gradientColorStops.size >= 3) {
+                arrayOf(
+                    gradientColorStops[0].first to animatedColor0,
+                    gradientColorStops[1].first to animatedColor1,
+                    gradientColorStops[2].first to animatedColor2,
+                )
+            } else {
+                gradientColorStops
             }
         }
 
@@ -769,7 +868,7 @@ fun PlayerScreen(
                             thumbnailUrl = currentSong.displayThumbnail!!,
                             playerBackground = playerBackground,
                             backgroundColor = backgroundColor,
-                            gradientColorStops = gradientColorStops,
+                            gradientColorStops = animatedGradientColorStops,
                             alpha = 1f - lyricsBackgroundAlpha,
                             transitionBounds = fullscreenTransitionBounds,
                             reduceVisualEffects = reduceVisualEffects,
@@ -781,6 +880,8 @@ fun PlayerScreen(
                             animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
                             useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
                             onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                            crossfadeNextThumbnailUrl = crossfadeNextArtworkUrl,
+                            artworkCrossfadeProgress = artworkCrossfadeProgress,
                         )
                     } else if (
                         !showCanvas &&
@@ -790,16 +891,109 @@ fun PlayerScreen(
                         val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                         val blurRadiusPx =
                             if (reduceVisualEffects) PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX
-                        AsyncImage(
-                            url = currentSong.displayThumbnail,
-                            contentDescription = null,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .alpha(if (nativeBlur) 0.6f else 0.22f)
-                                    .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
-                            contentScale = ContentScale.Crop,
-                        )
+                        val isQueueCrossfading = crossfadeNextArtworkUrl != null && artworkCrossfadeProgress > 0f
+
+                        var blurredSlot0Url by remember { mutableStateOf(currentSong.displayThumbnail) }
+                        var blurredSlot1Url by remember { mutableStateOf<String?>(null) }
+                        var blurredActiveSlot by remember { mutableIntStateOf(0) }
+                        val blurredAnimatable = remember { Animatable(1f) }
+
+                        val currentUrl = currentSong.displayThumbnail
+                        val incomingSlot = 1 - blurredActiveSlot
+                        val incomingUrl = if (incomingSlot == 0) blurredSlot0Url else blurredSlot1Url
+                        val activeUrl = if (blurredActiveSlot == 0) blurredSlot0Url else blurredSlot1Url
+
+                        val effectiveBlurredActiveSlot =
+                            if (currentUrl != null && currentUrl == incomingUrl) {
+                                incomingSlot
+                            } else {
+                                blurredActiveSlot
+                            }
+
+                        LaunchedEffect(crossfadeNextArtworkUrl, isQueueCrossfading) {
+                            if (isQueueCrossfading && crossfadeNextArtworkUrl != null) {
+                                val targetIncoming = 1 - effectiveBlurredActiveSlot
+                                if (targetIncoming == 0) {
+                                    blurredSlot0Url = crossfadeNextArtworkUrl
+                                } else {
+                                    blurredSlot1Url = crossfadeNextArtworkUrl
+                                }
+                            }
+                        }
+
+                        LaunchedEffect(currentUrl) {
+                            if (currentUrl != activeUrl) {
+                                if (currentUrl != null && currentUrl == incomingUrl) {
+                                    blurredActiveSlot = incomingSlot
+                                    blurredAnimatable.snapTo(1f)
+                                } else if (activeUrl != null && currentUrl != null) {
+                                    val targetIncoming = 1 - blurredActiveSlot
+                                    if (targetIncoming == 0) {
+                                        blurredSlot0Url = currentUrl
+                                    } else {
+                                        blurredSlot1Url = currentUrl
+                                    }
+                                    blurredAnimatable.snapTo(0f)
+                                    blurredAnimatable.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = tween(500, easing = M3EmphasizedEasing),
+                                    )
+                                    blurredActiveSlot = targetIncoming
+                                } else {
+                                    if (blurredActiveSlot == 0) blurredSlot0Url = currentUrl else blurredSlot1Url = currentUrl
+                                    blurredAnimatable.snapTo(1f)
+                                }
+                            }
+                        }
+
+                        val (slot0Alpha, slot1Alpha) =
+                            when {
+                                isQueueCrossfading -> {
+                                    val p = artworkCrossfadeProgress.coerceIn(0f, 1f)
+                                    val angle = p * (PI.toFloat() / 2f)
+                                    val aAlpha = cos(angle).coerceIn(0f, 1f)
+                                    val iAlpha = sin(angle).coerceIn(0f, 1f)
+                                    if (effectiveBlurredActiveSlot == 0) aAlpha to iAlpha else iAlpha to aAlpha
+                                }
+
+                                blurredAnimatable.value < 1f -> {
+                                    val p = blurredAnimatable.value.coerceIn(0f, 1f)
+                                    val angle = p * (PI.toFloat() / 2f)
+                                    val aAlpha = cos(angle).coerceIn(0f, 1f)
+                                    val iAlpha = sin(angle).coerceIn(0f, 1f)
+                                    if (blurredActiveSlot == 0) aAlpha to iAlpha else iAlpha to aAlpha
+                                }
+
+                                else -> {
+                                    if (effectiveBlurredActiveSlot == 0) 1f to 0f else 0f to 1f
+                                }
+                            }
+
+                        val baseAlpha = if (nativeBlur) 0.6f else 0.22f
+                        if (blurredSlot0Url != null) {
+                            AsyncImage(
+                                url = blurredSlot0Url,
+                                contentDescription = null,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .alpha(baseAlpha * slot0Alpha)
+                                        .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                        if (blurredSlot1Url != null) {
+                            AsyncImage(
+                                url = blurredSlot1Url,
+                                contentDescription = null,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .alpha(baseAlpha * slot1Alpha)
+                                        .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                         Box(
                             modifier =
                                 Modifier
@@ -813,6 +1007,8 @@ fun PlayerScreen(
                     } else if (!showCanvas && playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
                         LiquidBackground(
                             artworkUrl = currentSong.displayThumbnail,
+                            nextArtworkUrl = crossfadeNextArtworkUrl,
+                            progress = artworkCrossfadeProgress,
                             modifier = Modifier.fillMaxSize(),
                             reduceVisualEffects = reduceVisualEffects,
                             isLyricsVisible = uiState.isLyricsVisible,
@@ -821,12 +1017,12 @@ fun PlayerScreen(
 
                     if (
                         !showCanvas && !showFullscreenThumbnailBackground &&
-                        gradientColorStops.isNotEmpty() &&
+                        animatedGradientColorStops.isNotEmpty() &&
                         (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
                     ) {
                         val stops =
                             rememberAnimatedGradientStops(
-                                gradientColorStops = gradientColorStops,
+                                gradientColorStops = animatedGradientColorStops,
                                 animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && !reduceVisualEffects,
                             )
                         Box(
@@ -838,33 +1034,60 @@ fun PlayerScreen(
                     }
 
                     val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || showVideoSurface }
-                    if (canvasBackgroundUrl != null && currentSong?.displayThumbnail != null) {
-                        Box(Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha)) {
-                            AnimatedCoverVideo(
-                                url = canvasBackgroundUrl,
-                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                                playbackResource = selectedMusicVideoCanvas?.resource,
-                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                                onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
-                                onReadyChanged = { ready -> canvasReady = ready },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            if (showCanvas) {
-                                Box(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0f to Color.Black.copy(alpha = 0.65f),
-                                                0.12f to Color.Black.copy(alpha = 0.45f),
-                                                0.3f to Color.Black.copy(alpha = 0.2f),
-                                                0.48f to Color.Black.copy(alpha = 0.2f),
-                                                0.64f to Color.Black.copy(alpha = 0.65f),
-                                                1f to Color.Black.copy(alpha = 0.8f),
-                                            ),
-                                        ),
+                    AnimatedContent(
+                        targetState =
+                            if (canvasBackgroundUrl != null &&
+                                currentSong?.displayThumbnail != null
+                            ) {
+                                canvasBackgroundUrl
+                            } else {
+                                null
+                            },
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(400, easing = M3EmphasizedEasing)) togetherWith
+                                fadeOut(animationSpec = tween(350, easing = M3EmphasizedEasing))
+                        },
+                        label = "fullscreenCanvasCrossfade",
+                    ) { bgUrl ->
+                        if (bgUrl != null) {
+                            val crossfadeAlpha =
+                                if (artworkCrossfadeProgress > 0f) {
+                                    cos(artworkCrossfadeProgress.coerceIn(0f, 1f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+                                } else {
+                                    1f
+                                }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .alpha(1f - lyricsBackgroundAlpha)
+                                    .graphicsLayer { alpha = crossfadeAlpha },
+                            ) {
+                                AnimatedCoverVideo(
+                                    url = bgUrl,
+                                    headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                                    playbackResource = selectedMusicVideoCanvas?.resource,
+                                    clips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                                    useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                                    onError = { failedArtworkUrls = failedArtworkUrls + bgUrl },
+                                    onReadyChanged = { ready -> canvasReady = ready },
+                                    modifier = Modifier.fillMaxSize(),
                                 )
+                                if (showCanvas) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    0f to Color.Black.copy(alpha = 0.65f),
+                                                    0.12f to Color.Black.copy(alpha = 0.45f),
+                                                    0.3f to Color.Black.copy(alpha = 0.2f),
+                                                    0.48f to Color.Black.copy(alpha = 0.2f),
+                                                    0.64f to Color.Black.copy(alpha = 0.65f),
+                                                    1f to Color.Black.copy(alpha = 0.8f),
+                                                ),
+                                            ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -873,7 +1096,7 @@ fun PlayerScreen(
                         playerBackground = playerBackground,
                         thumbnailUrl = currentSong?.displayThumbnail,
                         backgroundColor = backgroundColor,
-                        gradientColorStops = gradientColorStops,
+                        gradientColorStops = animatedGradientColorStops,
                         alpha = lyricsBackgroundAlpha,
                         reduceVisualEffects = reduceVisualEffects,
                     )
@@ -910,6 +1133,8 @@ fun PlayerScreen(
                                 currentSong = currentSong,
                                 crossfadeNextArtworkUrl = crossfadeNextArtworkUrl,
                                 artworkCrossfadeProgress = artworkCrossfadeProgress,
+                                crossfadeNextTitle = artworkCrossfade.nextTitle,
+                                crossfadeNextArtist = artworkCrossfade.nextArtist,
                                 isPlaying = isPlaying,
                                 duration = duration,
                                 isLiked = isLiked,
@@ -946,6 +1171,13 @@ fun PlayerScreen(
                                 showVideoButton = showVideoButton,
                                 isVideoModeActive = isVideoModeActive,
                                 isVideoModeResolving = isVideoModeResolving,
+                                animatedCoverUrl = selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                                animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                                animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
+                                animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                                useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                                onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                                canvasMinimalUi = canvasMinimalUi,
                             )
                         } else {
                             LandscapePlayerContent(
@@ -956,6 +1188,8 @@ fun PlayerScreen(
                                 currentSong = currentSong,
                                 crossfadeNextArtworkUrl = crossfadeNextArtworkUrl,
                                 artworkCrossfadeProgress = artworkCrossfadeProgress,
+                                crossfadeNextTitle = artworkCrossfade.nextTitle,
+                                crossfadeNextArtist = artworkCrossfade.nextArtist,
                                 isPlaying = isPlaying,
                                 duration = duration,
                                 isLiked = isLiked,
@@ -992,6 +1226,13 @@ fun PlayerScreen(
                                 showVideoButton = showVideoButton,
                                 isVideoModeActive = isVideoModeActive,
                                 isVideoModeResolving = isVideoModeResolving,
+                                animatedCoverUrl = selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                                animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                                animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
+                                animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                                useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                                onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                                canvasMinimalUi = canvasMinimalUi,
                             )
                         }
                     } else {
@@ -1384,9 +1625,43 @@ fun PlayerScreen(
                                                     }
 
                                                     if (!uiState.isLyricsVisible && !usesCanvasThumbnail) {
-                                                        selectedAnimatedCover
-                                                            .takeUnless { bottomSheetState.isCollapsed }
-                                                            ?.let { coverUrl ->
+                                                        AnimatedContent(
+                                                            targetState = selectedAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
+                                                            transitionSpec = {
+                                                                fadeIn(animationSpec = tween(400, easing = M3EmphasizedEasing)) togetherWith
+                                                                    fadeOut(animationSpec = tween(350, easing = M3EmphasizedEasing))
+                                                            },
+                                                            label = "playerAnimatedCoverCrossfade",
+                                                        ) { coverUrl ->
+                                                            if (coverUrl != null) {
+                                                                var videoFadedOutByCrossfade by remember { mutableStateOf(false) }
+
+                                                                if (artworkCrossfadeProgress >= 0.95f) {
+                                                                    videoFadedOutByCrossfade = true
+                                                                } else if (
+                                                                    artworkCrossfadeProgress == 0f &&
+                                                                    currentSong?.musicVideoCanvas?.url != coverUrl
+                                                                ) {
+                                                                    videoFadedOutByCrossfade = false
+                                                                }
+
+                                                                val crossfadeAlpha =
+                                                                    when {
+                                                                        videoFadedOutByCrossfade -> {
+                                                                            0f
+                                                                        }
+
+                                                                        artworkCrossfadeProgress > 0f -> {
+                                                                            cos(
+                                                                                artworkCrossfadeProgress.coerceIn(0f, 1f) *
+                                                                                    (PI.toFloat() / 2f),
+                                                                            ).coerceIn(0f, 1f)
+                                                                        }
+
+                                                                        else -> {
+                                                                            1f
+                                                                        }
+                                                                    }
                                                                 AnimatedCoverVideo(
                                                                     url = coverUrl,
                                                                     headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
@@ -1405,9 +1680,11 @@ fun PlayerScreen(
                                                                                 val scale = lerp(0.8f, 1f, bottomSheetState.progress)
                                                                                 scaleX = scale
                                                                                 scaleY = scale
+                                                                                alpha = crossfadeAlpha
                                                                             },
                                                                 )
                                                             }
+                                                        }
                                                     }
                                                 }
                                                 SeekFeedbackOverlay(
@@ -1518,9 +1795,32 @@ fun PlayerScreen(
                                     }
 
                                     Column(modifier = Modifier.weight(1f)) {
+                                        var promotedTitle by remember { mutableStateOf<String?>(null) }
+                                        var promotedArtist by remember { mutableStateOf<String?>(null) }
+
+                                        val nextTitle = artworkCrossfade.nextTitle
+                                        val nextArtist = artworkCrossfade.nextArtist
+                                        val songTitle = currentSong?.title
+                                        val songArtist = currentSong?.artists?.joinToString(", ") { it.name }
+
+                                        if (artworkCrossfadeProgress >= 0.5f && !nextTitle.isNullOrBlank()) {
+                                            promotedTitle = nextTitle
+                                            promotedArtist = nextArtist
+                                        } else if (artworkCrossfadeProgress == 0f && promotedTitle != null) {
+                                            if (songTitle == promotedTitle) {
+                                                promotedTitle = null
+                                                promotedArtist = null
+                                            }
+                                        }
+
+                                        val effectiveTitle =
+                                            promotedTitle ?: songTitle ?: stringResource(Res.string.unknown)
+                                        val effectiveArtist =
+                                            promotedArtist ?: songArtist ?: stringResource(Res.string.unknown_artist)
+
                                         AnimatedContent(
-                                            targetState = currentSong?.title ?: stringResource(Res.string.unknown),
-                                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                            targetState = effectiveTitle,
+                                            transitionSpec = playerTextTransition(),
                                             label = "titleAnimation",
                                         ) { title ->
                                             Text(
@@ -1560,39 +1860,43 @@ fun PlayerScreen(
                                                         ),
                                             )
                                         }
-                                        Text(
-                                            text =
-                                                currentSong?.artists?.joinToString(", ") { it.name }
-                                                    ?: stringResource(Res.string.unknown_artist),
-                                            style =
-                                                if (usesCanvasThumbnail) {
-                                                    MaterialTheme.typography.bodyMedium
-                                                } else {
-                                                    MaterialTheme.typography.titleMedium
-                                                },
-                                            color = textBackgroundColor.copy(alpha = 0.7f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier =
-                                                Modifier
-                                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                                    .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
-                                                        currentSong
-                                                            ?.artists
-                                                            ?.firstOrNull()
-                                                            ?.id
-                                                            ?.let { onNavigateToArtist(it) }
-                                                    }.then(
-                                                        if (usesFullscreenThumbnail) {
-                                                            Modifier.onGloballyPositioned { coordinates ->
-                                                                artistBottomPx =
-                                                                    coordinates.positionInRoot().y + coordinates.size.height
-                                                            }
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ),
-                                        )
+                                        AnimatedContent(
+                                            targetState = effectiveArtist,
+                                            transitionSpec = playerTextTransition(delayMillis = 40),
+                                            label = "artistAnimation",
+                                        ) { artistText ->
+                                            Text(
+                                                text = artistText,
+                                                style =
+                                                    if (usesCanvasThumbnail) {
+                                                        MaterialTheme.typography.bodyMedium
+                                                    } else {
+                                                        MaterialTheme.typography.titleMedium
+                                                    },
+                                                color = textBackgroundColor.copy(alpha = 0.7f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier =
+                                                    Modifier
+                                                        .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                                            currentSong
+                                                                ?.artists
+                                                                ?.firstOrNull()
+                                                                ?.id
+                                                                ?.let { onNavigateToArtist(it) }
+                                                        }.then(
+                                                            if (usesFullscreenThumbnail) {
+                                                                Modifier.onGloballyPositioned { coordinates ->
+                                                                    artistBottomPx =
+                                                                        coordinates.positionInRoot().y + coordinates.size.height
+                                                                }
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
+                                            )
+                                        }
                                     }
                                 }
 
@@ -1832,6 +2136,7 @@ fun PlayerScreen(
                         (useLandscapeLayout || !uiState.isLyricsVisible) &&
                         !canvasMinimalUi
                 if (
+                    currentSong == null &&
                     bottomSheetState.isExpanded &&
                     shouldShowPlayerLoadingScreen(isPlaybackLoading, hasVisibleVideoTransitionIndicator)
                 ) {
