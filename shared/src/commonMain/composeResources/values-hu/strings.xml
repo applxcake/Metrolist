@@ -229,4 +229,10 @@
     <string name="widget_recognizer_channel_desc">Értesítés a widget-ből indított zenefelismerés közben</string>
     <string name="widget_recognizer_notification_text">Hang rögzítése a zenefelismeréshez…</string>
     <string name="language_hinglish">Hinglish (latin írás)</string>
+    <string name="connected_devices">Csatlakoztatott eszközök</string>
+    <string name="available_devices">Elérhető eszközök</string>
+    <string name="no_device_connected">Nincs csatlakoztatott eszköz</string>
+    <string name="no_device_available">Nincs elérhető eszköz</string>
+    <string name="no_device_found">Nem található eszköz</string>
+    <string name="no_compatible_devices">Nem található Google Cast-, FCast-, DLNA- vagy Metrolist-kompatibilis eszköz.</string>
 </resources>

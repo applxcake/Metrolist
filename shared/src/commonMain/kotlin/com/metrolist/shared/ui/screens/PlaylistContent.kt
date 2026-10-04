@@ -49,6 +49,7 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -75,6 +76,7 @@ fun PlaylistContent(
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
+    cover: DrawableResource? = null,
     isFavorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -198,6 +200,7 @@ fun PlaylistContent(
 
                         PlaylistHeader(
                             playlist = playlist,
+                            cover = cover,
                             previewThumbnail = previewThumbnail,
                             isWide = true,
                             onPlayAll = onPlayAll,
@@ -373,6 +376,7 @@ fun PlaylistContent(
                         Box(itemModifier) {
                             PlaylistHeader(
                                 playlist = playlist,
+                                cover = cover,
                                 previewThumbnail = previewThumbnail,
                                 isWide = false,
                                 onPlayAll = onPlayAll,

@@ -375,4 +375,10 @@
     <string name="tempo_and_pitch">Tempo ja helikõrgus</string>
     <string name="playback_pitch">Helikõrgus (pooltoonid)</string>
     <string name="language_hinglish">Hinglish (ladina kiri)</string>
+    <string name="connected_devices">Ühendatud seadmed</string>
+    <string name="available_devices">Saadaolevad seadmed</string>
+    <string name="no_device_connected">Ühtegi seadet pole ühendatud</string>
+    <string name="no_device_available">Ühtegi seadet pole saadaval</string>
+    <string name="no_device_found">Ühtegi seadet ei leitud</string>
+    <string name="no_compatible_devices">Ühtegi Google Casti, FCasti, DLNA või Metrolistiga ühilduvat seadet ei leitud.</string>
 </resources>

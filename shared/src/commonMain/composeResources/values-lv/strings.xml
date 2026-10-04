@@ -49,4 +49,10 @@
     <string name="tempo_and_pitch">Temps un skaņas augstums</string>
     <string name="playback_pitch">Skaņas augstums (pustoņi)</string>
     <string name="language_hinglish">Hinglišs (latīņu raksts)</string>
+    <string name="connected_devices">Pievienotās ierīces</string>
+    <string name="available_devices">Pieejamās ierīces</string>
+    <string name="no_device_connected">Nav pievienotu ierīču</string>
+    <string name="no_device_available">Nav pieejamu ierīču</string>
+    <string name="no_device_found">Neviena ierīce nav atrasta</string>
+    <string name="no_compatible_devices">Nav atrasta neviena ar Google Cast, FCast, DLNA vai Metrolist saderīga ierīce.</string>
 </resources>

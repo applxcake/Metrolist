@@ -198,4 +198,10 @@
     <string name="tempo_and_pitch">ਗਤੀ ਅਤੇ ਸੁਰ ਦੀ ਉਚਾਈ</string>
     <string name="playback_pitch">ਸੁਰ ਦੀ ਉਚਾਈ (ਅੱਧੇ ਸੁਰ)</string>
     <string name="language_hinglish">ਹਿੰਗਲਿਸ਼ (ਲਾਤੀਨੀ ਲਿਪੀ)</string>
+    <string name="connected_devices">ਜੁੜੇ ਹੋਏ ਡਿਵਾਈਸ</string>
+    <string name="available_devices">ਉਪਲਬਧ ਡਿਵਾਈਸ</string>
+    <string name="no_device_connected">ਕੋਈ ਡਿਵਾਈਸ ਜੁੜਿਆ ਨਹੀਂ ਹੈ</string>
+    <string name="no_device_available">ਕੋਈ ਡਿਵਾਈਸ ਉਪਲਬਧ ਨਹੀਂ ਹੈ</string>
+    <string name="no_device_found">ਕੋਈ ਡਿਵਾਈਸ ਨਹੀਂ ਮਿਲਿਆ</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA ਜਾਂ Metrolist ਨਾਲ ਅਨੁਕੂਲ ਕੋਈ ਡਿਵਾਈਸ ਨਹੀਂ ਮਿਲਿਆ।</string>
 </resources>

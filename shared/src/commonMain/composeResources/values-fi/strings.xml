@@ -2012,4 +2012,10 @@
     <string name="history_playlist_weekly">Viikon suosikkikappaleesi</string>
     <string name="player_canvas_desc">Näytä animoidut taustat laajennetussa soittimessa, kun mahdollista.</string>
     <string name="language_hinglish">Hinglish (latinalainen kirjaimisto)</string>
+    <string name="connected_devices">Yhdistetyt laitteet</string>
+    <string name="available_devices">Saatavilla olevat laitteet</string>
+    <string name="no_device_connected">Ei yhdistettyä laitetta</string>
+    <string name="no_device_available">Ei saatavilla olevia laitteita</string>
+    <string name="no_device_found">Laitetta ei löytynyt</string>
+    <string name="no_compatible_devices">Google Cast-, FCast-, DLNA- tai Metrolist-yhteensopivaa laitetta ei löytynyt.</string>
 </resources>

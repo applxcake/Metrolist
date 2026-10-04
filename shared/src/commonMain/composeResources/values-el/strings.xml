@@ -227,4 +227,10 @@
     <string name="tempo_and_pitch">Τέμπο και Τάση</string>
     <string name="playback_pitch">Ύψος τόνου (ημιτόνια)</string>
     <string name="language_hinglish">Χίνγκλις (λατινική γραφή)</string>
+    <string name="connected_devices">Συνδεδεμένες συσκευές</string>
+    <string name="available_devices">Διαθέσιμες συσκευές</string>
+    <string name="no_device_connected">Καμία συνδεδεμένη συσκευή</string>
+    <string name="no_device_available">Καμία διαθέσιμη συσκευή</string>
+    <string name="no_device_found">Δεν βρέθηκε συσκευή</string>
+    <string name="no_compatible_devices">Δεν βρέθηκε συσκευή συμβατή με Google Cast, FCast, DLNA ή Metrolist.</string>
 </resources>

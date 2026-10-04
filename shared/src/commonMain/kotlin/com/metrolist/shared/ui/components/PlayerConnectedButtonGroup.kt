@@ -37,4 +37,5 @@ expect fun PlayerConnectedButtonGroup(
     onDeviceConnectClick: (() -> Unit)? = null,
     isDeviceConnectActive: Boolean = false,
     touchTarget: Dp = 40.dp,
+    sectioned: Boolean = false,
 )

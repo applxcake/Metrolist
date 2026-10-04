@@ -230,4 +230,10 @@
     <string name="widget_recognizer_notification_text">Записване на аудио за да разпознае песен…</string>
     <string name="widget_recognizer_channel_desc">Показва известие при идентифициране на песен от уиджета</string>
     <string name="language_hinglish">Хинглиш (латиница)</string>
+    <string name="connected_devices">Свързани устройства</string>
+    <string name="available_devices">Налични устройства</string>
+    <string name="no_device_connected">Няма свързано устройство</string>
+    <string name="no_device_available">Няма налично устройство</string>
+    <string name="no_device_found">Няма намерено устройство</string>
+    <string name="no_compatible_devices">Не е намерено съвместимо устройство с Google Cast, FCast, DLNA или Metrolist.</string>
 </resources>

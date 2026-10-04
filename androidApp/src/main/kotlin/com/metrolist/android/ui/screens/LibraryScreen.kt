@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -54,7 +56,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -472,16 +473,21 @@ fun LibraryScreen(
                     onSearchToggle = { isSearchOpen = !isSearchOpen },
                     contentMatchedSongs = contentMatchedSongs,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
-                        val shape = RoundedCornerShape(12.dp)
                         Box(
                             Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .combinedClickable(
+                                .then(
+                                    if (isGridView &&
+                                        isLandscape
+                                    ) {
+                                        Modifier.wrapContentWidth(Alignment.Start).width(120.dp)
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    },
+                                ).combinedClickable(
                                     onClick = onClick,
                                     onLongClickLabel = moreOptionsLabel,
                                     onLongClick = { menuItem = hiddenItem to item },
-                                ).padding(6.dp),
+                                ).padding(if (isGridView) 0.dp else 6.dp),
                         ) {
                             itemContent()
                         }

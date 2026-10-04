@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -95,6 +96,8 @@ import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -805,6 +808,7 @@ fun GridCard(
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -814,15 +818,15 @@ fun GridCard(
             thumbnail,
             icon,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
+            cover = cover,
             iconSize = 56.dp,
             cornerRadius = 12.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
         )
-        Spacer(Modifier.height(6.dp))
         Text(
             title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
@@ -833,7 +837,7 @@ fun GridCard(
         if (subtitle.isNotEmpty()) {
             Text(
                 subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -856,6 +860,7 @@ fun ListCard(
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -866,6 +871,7 @@ fun ListCard(
             icon,
             modifier = Modifier.size(48.dp).then(artworkModifier),
             iconSize = 24.dp,
+            cover = cover,
             cornerRadius = 4.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
@@ -902,9 +908,12 @@ fun Artwork(
     cornerRadius: Dp,
     shape: Shape = RoundedCornerShape(cornerRadius),
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        if (thumbnail != null) {
+        if (cover != null) {
+            Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {
             Icon(

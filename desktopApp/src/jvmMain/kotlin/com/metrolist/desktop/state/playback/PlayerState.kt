@@ -1937,8 +1937,7 @@ object PlayerState {
      * Check if user is a guest in a Listen Together room (not the host).
      * Guests should not be able to control playback via UI, but sync operations should work.
      */
-    internal fun isListenTogetherGuest(): Boolean =
-        ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
+    internal fun isListenTogetherGuest(): Boolean = ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
 
     fun playQueueOccurrence(key: Long) {
         val entry =

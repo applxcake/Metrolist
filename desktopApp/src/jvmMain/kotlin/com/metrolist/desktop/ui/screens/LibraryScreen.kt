@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -256,14 +255,12 @@ fun LibraryScreen(
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
-                    val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
                     Box(
                         Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
+                            .then(if (isGridView) Modifier.wrapContentWidth(Alignment.Start).width(120.dp) else Modifier.fillMaxWidth())
                             .cursorContextMenu(contextMenu)
                             .clickable(onClick = onClick)
-                            .padding(6.dp),
+                            .padding(if (isGridView) 0.dp else 6.dp),
                     ) {
                         itemContent()
                     }

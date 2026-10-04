@@ -47,6 +47,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import org.jetbrains.compose.resources.pluralStringResource
@@ -122,6 +123,7 @@ fun StoredPlaylistContent(
         onArtistClick = onArtistClick,
         onBackClick = onBackClick,
         fallbackIcon = icon,
+        cover = libraryCover(id.removePrefix("local:")),
         listState = listState,
         currentSongId = playbackState.currentSong?.id,
         isPlaying = playbackState.isPlaying,

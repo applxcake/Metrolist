@@ -277,10 +277,10 @@ fun PlayerCoreContent(
                             onSkipNext = { PlayerState.skipNext() },
                             buttonHeight = 68.dp,
                             showLabels = true,
-                            sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            sideButtonContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            centerButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            centerButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            sideButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            sideButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            centerButtonContainerColor = MaterialTheme.colorScheme.primary,
+                            centerButtonContentColor = MaterialTheme.colorScheme.onPrimary,
                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                             modifier = Modifier.widthIn(max = 300.dp),
                         )
@@ -296,7 +296,8 @@ fun PlayerCoreContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayerConnectedButtonGroup(
-                    modifier = Modifier.widthIn(max = 280.dp),
+                    modifier = Modifier.weight(1f).padding(end = 4.dp),
+                    sectioned = true,
                     onShuffleClick = null,
                     isShuffled = false,
                     onRepeatClick = null,
@@ -331,15 +332,8 @@ fun PlayerCoreContent(
                             null
                         },
                     isSubtitleActive = PlayerState.isSubtitleActive,
-                    onCastClick =
-                        if (!isListenTogetherGuest) {
-                            { showCastDialog = true }
-                        } else {
-                            null
-                        },
-                    isCasting = castState.isConnected,
-                    onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
-                    isDeviceConnectActive = UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
+                    onDeviceConnectClick = if (!isListenTogetherGuest) ({ showCastDialog = true }) else null,
+                    isDeviceConnectActive = castState.isConnected || deviceConnectState.sessionId != null,
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
                 )
@@ -347,7 +341,7 @@ fun PlayerCoreContent(
                 Box {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                         modifier = Modifier.size(40.dp),
                     ) {
                         IconButton(
@@ -357,7 +351,7 @@ fun PlayerCoreContent(
                             Icon(
                                 MetrolistIcons.Outlined.MoreVert,
                                 contentDescription = stringResource(Res.string.more),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -457,17 +451,9 @@ fun PlayerProgressSection() {
         label = "PlayerProgressDurationColor",
     )
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = formatDuration(displayPosition),
-            style = MaterialTheme.typography.bodySmall,
-            color = textSecondaryColor,
-        )
-
         PlayerSlider(
             value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
             valueProvider = {
@@ -498,7 +484,7 @@ fun PlayerProgressSection() {
             enabled = !isListenTogetherGuest,
             modifier =
                 Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(36.dp)
                     .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
@@ -513,10 +499,9 @@ fun PlayerProgressSection() {
             isFocused = isFocused,
         )
 
-        Text(
-            text = formatDuration(duration),
-            style = MaterialTheme.typography.bodySmall,
-            color = textSecondaryColor,
-        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatDuration(displayPosition), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+            Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+        }
     }
 }

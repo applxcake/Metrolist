@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,22 +61,36 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
-import com.metrolist.shared.deviceconnect.DeviceConnectPicker
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
 import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
+    val playerConnection = LocalPlayerConnection.current
+    val castState = playerConnection?.castState?.collectAsState()?.value ?: CastState()
+    val castDevices =
+        playerConnection
+            ?.castDevices
+            ?.collectAsState()
+            ?.value
+            .orEmpty()
+    DisposableEffect(playerConnection) {
+        playerConnection?.startCastDiscovery()
+        onDispose { playerConnection?.stopCastDiscovery() }
+    }
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
@@ -97,10 +112,14 @@ fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
     }
 
     AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest) {
-        DeviceConnectPicker(
-            state = state,
+        ConnectedDevicesContent(
+            devices = castDevices,
+            castState = castState,
+            onDeviceClick = { playerConnection?.castTo(it) },
+            onDisconnectCast = { playerConnection?.disconnectCast() },
+            deviceState = state,
             syncState = playbackState,
-            onEnable = {
+            onEnableDeviceConnect = {
                 if (permissionGranted || requiredPermission == null) {
                     scope.launch { manager.enable(context.applicationContext) }
                 } else {

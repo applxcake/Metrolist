@@ -223,4 +223,10 @@
     <string name="widget_recognizer_channel_desc">Hiển thị một thông báo trong khi đang nhân dạng bài hát từ widget</string>
     <string name="widget_recognizer_notification_text">Đang ghi âm để nhận dạng bài hát…</string>
     <string name="language_hinglish">Hinglish (chữ Latinh)</string>
+    <string name="connected_devices">Thiết bị đã kết nối</string>
+    <string name="available_devices">Thiết bị khả dụng</string>
+    <string name="no_device_connected">Chưa kết nối thiết bị nào</string>
+    <string name="no_device_available">Không có thiết bị khả dụng</string>
+    <string name="no_device_found">Không tìm thấy thiết bị</string>
+    <string name="no_compatible_devices">Không tìm thấy thiết bị tương thích với Google Cast, FCast, DLNA hoặc Metrolist.</string>
 </resources>

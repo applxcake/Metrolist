@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -28,11 +29,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 data class DetailGalleryItem(
     val id: String,
     val title: String,
     val thumbnail: String?,
+    val cover: DrawableResource? = null,
 )
 
 @Composable
@@ -92,7 +96,14 @@ fun DetailArtGallery(
                         item?.let(onItemSelected)
                     }
 
-            if (item?.thumbnail.isNullOrBlank()) {
+            if (item?.cover != null) {
+                Image(
+                    painterResource(item.cover),
+                    contentDescription = item.title,
+                    modifier = itemModifier,
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (item?.thumbnail.isNullOrBlank()) {
                 Box(
                     modifier = itemModifier.background(MaterialTheme.colorScheme.secondaryContainer),
                     contentAlignment = Alignment.Center,

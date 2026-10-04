@@ -1807,4 +1807,10 @@
     <string name="apple_music_session_sign_in">Faça login com seu Apple ID na janela acima para continuar.</string>
     <string name="import_deezer_session_sign_in">Faça login com sua conta Deezer na janela acima para continuar.</string>
     <string name="language_hinglish">Hinglish (alfabeto latino)</string>
+    <string name="connected_devices">Dispositivos conectados</string>
+    <string name="available_devices">Dispositivos disponíveis</string>
+    <string name="no_device_connected">Nenhum dispositivo conectado</string>
+    <string name="no_device_available">Nenhum dispositivo disponível</string>
+    <string name="no_device_found">Nenhum dispositivo encontrado</string>
+    <string name="no_compatible_devices">Nenhum dispositivo compatível com Google Cast, FCast, DLNA ou Metrolist foi encontrado.</string>
 </resources>

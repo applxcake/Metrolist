@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,10 +51,13 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.highResolutionArtworkUrl
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun PlaylistHeader(
     playlist: PlaylistItem?,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     isWide: Boolean,
     onPlayAll: () -> Unit,
@@ -76,6 +80,7 @@ fun PlaylistHeader(
         isWide -> {
             PlaylistHeaderWide(
                 playlist = playlist,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
@@ -97,6 +102,7 @@ fun PlaylistHeader(
         isMedium -> {
             PlaylistHeaderMedium(
                 playlist = playlist,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
@@ -118,6 +124,7 @@ fun PlaylistHeader(
         else -> {
             PlaylistHeaderCompact(
                 playlist = playlist,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
@@ -140,6 +147,7 @@ fun PlaylistHeader(
 @Composable
 fun PlaylistHeaderMedium(
     playlist: PlaylistItem?,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -165,7 +173,9 @@ fun PlaylistHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+            if (cover != null) {
+                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)))
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = Modifier.size(160.dp),
                     shape = RoundedCornerShape(16.dp),
@@ -245,6 +255,7 @@ fun PlaylistHeaderMedium(
 @Composable
 private fun PlaylistHeaderCompact(
     playlist: PlaylistItem?,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -263,7 +274,10 @@ private fun PlaylistHeaderCompact(
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
     ) {
-        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+        if (cover != null) {
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)))
+            Spacer(Modifier.height(16.dp))
+        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 shape = RoundedCornerShape(20.dp),
@@ -317,6 +331,7 @@ private fun PlaylistHeaderCompact(
 @Composable
 private fun PlaylistHeaderWide(
     playlist: PlaylistItem?,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -337,7 +352,9 @@ private fun PlaylistHeaderWide(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
     ) {
-        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+        if (cover != null) {
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
+        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 shape = RoundedCornerShape(16.dp),

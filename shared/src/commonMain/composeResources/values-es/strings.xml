@@ -2072,4 +2072,10 @@
         <item quantity="other">%1$d descargas fallidas</item>
     </plurals>
     <string name="language_hinglish">Hinglish (alfabeto latino)</string>
+    <string name="connected_devices">Dispositivos conectados</string>
+    <string name="available_devices">Dispositivos disponibles</string>
+    <string name="no_device_connected">Ningún dispositivo conectado</string>
+    <string name="no_device_available">Ningún dispositivo disponible</string>
+    <string name="no_device_found">No se encontró ningún dispositivo</string>
+    <string name="no_compatible_devices">No se encontró ningún dispositivo compatible con Google Cast, FCast, DLNA o Metrolist.</string>
 </resources>

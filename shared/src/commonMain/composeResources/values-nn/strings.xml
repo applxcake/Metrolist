@@ -221,4 +221,10 @@
     <string name="tempo_and_pitch">Snøggleik og tonehøgd</string>
     <string name="playback_pitch">Tonehøgd (halvtonar)</string>
     <string name="language_hinglish">Hinglish (latinsk skrift)</string>
+    <string name="connected_devices">Tilkopla einingar</string>
+    <string name="available_devices">Tilgjengelege einingar</string>
+    <string name="no_device_connected">Inga eining er tilkopla</string>
+    <string name="no_device_available">Inga eining er tilgjengeleg</string>
+    <string name="no_device_found">Fann inga eining</string>
+    <string name="no_compatible_devices">Fann inga eining som er kompatibel med Google Cast, FCast, DLNA eller Metrolist.</string>
 </resources>

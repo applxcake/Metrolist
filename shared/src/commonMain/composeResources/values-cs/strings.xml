@@ -2105,4 +2105,10 @@
     <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné.</string>
     <string name="history_playlist_weekly">Týdenní top skladby</string>
     <string name="language_hinglish">Hinglish (latinka)</string>
+    <string name="connected_devices">Připojená zařízení</string>
+    <string name="available_devices">Dostupná zařízení</string>
+    <string name="no_device_connected">Žádné připojené zařízení</string>
+    <string name="no_device_available">Žádné dostupné zařízení</string>
+    <string name="no_device_found">Nebylo nalezeno žádné zařízení</string>
+    <string name="no_compatible_devices">Nebylo nalezeno zařízení kompatibilní s Google Cast, FCast, DLNA nebo Metrolist.</string>
 </resources>

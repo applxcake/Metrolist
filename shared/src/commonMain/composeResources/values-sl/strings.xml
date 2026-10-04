@@ -356,4 +356,10 @@
     <string name="tempo_and_pitch">Tempo in višina tona</string>
     <string name="playback_pitch">Višina tona (poltoni)</string>
     <string name="language_hinglish">Hingliš (latinica)</string>
+    <string name="connected_devices">Povezane naprave</string>
+    <string name="available_devices">Razpoložljive naprave</string>
+    <string name="no_device_connected">Nobena naprava ni povezana</string>
+    <string name="no_device_available">Ni razpoložljivih naprav</string>
+    <string name="no_device_found">Ni najdenih naprav</string>
+    <string name="no_compatible_devices">Ni najdene naprave, združljive z Google Cast, FCast, DLNA ali Metrolist.</string>
 </resources>

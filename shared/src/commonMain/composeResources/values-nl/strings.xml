@@ -1177,4 +1177,10 @@
     <string name="tempo_and_pitch">Tempo en toonhoogte</string>
     <string name="playback_pitch">Toonhoogte (halve tonen)</string>
     <string name="language_hinglish">Hinglish (Latijns schrift)</string>
+    <string name="connected_devices">Verbonden apparaten</string>
+    <string name="available_devices">Beschikbare apparaten</string>
+    <string name="no_device_connected">Geen apparaat verbonden</string>
+    <string name="no_device_available">Geen apparaat beschikbaar</string>
+    <string name="no_device_found">Geen apparaat gevonden</string>
+    <string name="no_compatible_devices">Geen apparaat gevonden dat compatibel is met Google Cast, FCast, DLNA of Metrolist.</string>
 </resources>

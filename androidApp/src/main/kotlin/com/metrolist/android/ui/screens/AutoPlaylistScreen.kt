@@ -116,6 +116,7 @@ import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
@@ -207,6 +208,7 @@ fun AutoPlaylistScreen(
                 },
                 DetailGalleryItem("SE", autoPlaylistTitle("SE"), null).takeIf { !Settings.shared.hidePodcasts || currentType == "SE" },
             ).filterNot { it.id != currentType && HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.id) in hiddenItemKeys }
+                .map { it.copy(cover = libraryCover(it.id)) }
         }
 
     // Load songs based on type

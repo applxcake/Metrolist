@@ -223,4 +223,10 @@
     <string name="widget_recognizer_channel_desc">ウィジェットから曲を認識している間、通知を表示します</string>
     <string name="widget_recognizer_notification_text">音声を録音中…</string>
     <string name="language_hinglish">ヒングリッシュ（ラテン文字）</string>
+    <string name="connected_devices">接続済みのデバイス</string>
+    <string name="available_devices">利用可能なデバイス</string>
+    <string name="no_device_connected">デバイスが接続されていません</string>
+    <string name="no_device_available">利用可能なデバイスがありません</string>
+    <string name="no_device_found">デバイスが見つかりません</string>
+    <string name="no_compatible_devices">Google Cast、FCast、DLNA、Metrolistに対応するデバイスが見つかりません。</string>
 </resources>

@@ -351,4 +351,10 @@
     <string name="widget_recognizer_channel_desc">يعرض إشعارًا أثناء تحديد أغنية من الأداة</string>
     <string name="widget_recognizer_notification_text">تسجيل الصوت لتحديد الأغنية…</string>
     <string name="language_hinglish">هينغليش (الأبجدية اللاتينية)</string>
+    <string name="connected_devices">الأجهزة المتصلة</string>
+    <string name="available_devices">الأجهزة المتاحة</string>
+    <string name="no_device_connected">لا يوجد جهاز متصل</string>
+    <string name="no_device_available">لا يوجد جهاز متاح</string>
+    <string name="no_device_found">لم يتم العثور على جهاز</string>
+    <string name="no_compatible_devices">لم يتم العثور على جهاز متوافق مع Google Cast أو FCast أو DLNA أو Metrolist.</string>
 </resources>

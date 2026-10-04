@@ -50,4 +50,10 @@
     <string name="tempo_and_pitch">Tempas ir garso aukštis</string>
     <string name="playback_pitch">Garso aukštis (pustoniai)</string>
     <string name="language_hinglish">Hinglišų (lotyniški rašmenys)</string>
+    <string name="connected_devices">Prijungti įrenginiai</string>
+    <string name="available_devices">Pasiekiami įrenginiai</string>
+    <string name="no_device_connected">Nėra prijungtų įrenginių</string>
+    <string name="no_device_available">Nėra pasiekiamų įrenginių</string>
+    <string name="no_device_found">Įrenginių nerasta</string>
+    <string name="no_compatible_devices">Nerasta su „Google Cast“, „FCast“, „DLNA“ ar „Metrolist“ suderinamų įrenginių.</string>
 </resources>

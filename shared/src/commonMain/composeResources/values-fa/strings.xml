@@ -335,4 +335,10 @@
     <string name="tempo_and_pitch">تمپو و زیر و بمی صدا</string>
     <string name="playback_pitch">زیر و بمی صدا (نیم‌پرده)</string>
     <string name="language_hinglish">هینگلیش (خط لاتین)</string>
+    <string name="connected_devices">دستگاه‌های متصل</string>
+    <string name="available_devices">دستگاه‌های در دسترس</string>
+    <string name="no_device_connected">دستگاهی متصل نیست</string>
+    <string name="no_device_available">دستگاهی در دسترس نیست</string>
+    <string name="no_device_found">دستگاهی پیدا نشد</string>
+    <string name="no_compatible_devices">هیچ دستگاه سازگاری با Google Cast، FCast، DLNA یا Metrolist پیدا نشد.</string>
 </resources>

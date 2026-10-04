@@ -120,7 +120,9 @@ internal class YouTubeBrowseOperations(
         title: String? = null,
     ): BrowsePageData =
         try {
-            val setLogin = browseId.startsWith("FEmusic_library") || browseId == "VLSE" || browseId == "VLRDPN"
+            val setLogin =
+                browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_moods_and_genres") || browseId == "VLSE" ||
+                    browseId == "VLRDPN"
             val httpResponse =
                 innerTube.browse(
                     YouTubeClient.WEB_REMIX,

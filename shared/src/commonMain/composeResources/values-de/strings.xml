@@ -2026,4 +2026,10 @@
     <string name="history_playlist_monthly">Monatliche Top-Songs</string>
     <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar.</string>
     <string name="language_hinglish">Hinglish (lateinische Schrift)</string>
+    <string name="connected_devices">Verbundene Geräte</string>
+    <string name="available_devices">Verfügbare Geräte</string>
+    <string name="no_device_connected">Kein Gerät verbunden</string>
+    <string name="no_device_available">Kein Gerät verfügbar</string>
+    <string name="no_device_found">Kein Gerät gefunden</string>
+    <string name="no_compatible_devices">Kein mit Google Cast, FCast, DLNA oder Metrolist kompatibles Gerät gefunden.</string>
 </resources>

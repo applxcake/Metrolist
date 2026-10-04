@@ -2026,4 +2026,10 @@
     <string name="widget_recognizer_channel_desc">Mostra una notificació en reconèixer una cançó amb el widget</string>
     <string name="widget_recognizer_notification_text">Enregistrant so per identificar la cançó…</string>
     <string name="language_hinglish">Hinglish (alfabet llatí)</string>
+    <string name="connected_devices">Dispositius connectats</string>
+    <string name="available_devices">Dispositius disponibles</string>
+    <string name="no_device_connected">Cap dispositiu connectat</string>
+    <string name="no_device_available">Cap dispositiu disponible</string>
+    <string name="no_device_found">No s’ha trobat cap dispositiu</string>
+    <string name="no_compatible_devices">No s’ha trobat cap dispositiu compatible amb Google Cast, FCast, DLNA o Metrolist.</string>
 </resources>

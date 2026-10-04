@@ -205,4 +205,10 @@
     <string name="tempo_and_pitch">Тэмп і вышыня тону</string>
     <string name="playback_pitch">Вышыня тону (паўтоны)</string>
     <string name="language_hinglish">Хінгліш (лацінка)</string>
+    <string name="connected_devices">Падключаныя прылады</string>
+    <string name="available_devices">Даступныя прылады</string>
+    <string name="no_device_connected">Няма падключаных прылад</string>
+    <string name="no_device_available">Няма даступных прылад</string>
+    <string name="no_device_found">Прылады не знойдзены</string>
+    <string name="no_compatible_devices">Сумяшчальныя прылады Google Cast, FCast, DLNA або Metrolist не знойдзены.</string>
 </resources>

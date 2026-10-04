@@ -220,4 +220,10 @@
     <string name="tempo_and_pitch">Tempo og tonehøyde</string>
     <string name="playback_pitch">Tonehøyde (halvtoner)</string>
     <string name="language_hinglish">Hinglish (latinsk skrift)</string>
+    <string name="connected_devices">Tilkoblede enheter</string>
+    <string name="available_devices">Tilgjengelige enheter</string>
+    <string name="no_device_connected">Ingen enhet tilkoblet</string>
+    <string name="no_device_available">Ingen enhet tilgjengelig</string>
+    <string name="no_device_found">Ingen enhet funnet</string>
+    <string name="no_compatible_devices">Ingen enhet som er kompatibel med Google Cast, FCast, DLNA eller Metrolist ble funnet.</string>
 </resources>

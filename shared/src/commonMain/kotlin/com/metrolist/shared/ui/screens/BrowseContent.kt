@@ -1,47 +1,51 @@
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.browse
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
@@ -49,13 +53,12 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.SectionTitle
-import com.metrolist.shared.ui.components.YTGridItem
-import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.components.GenreCard
+import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BrowseContent(
     page: BrowsePageData,
@@ -77,16 +80,38 @@ fun BrowseContent(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
+    val categoriesOnly =
+        page.sections.any { it.items.isNotEmpty() } && page.sections.all { section -> section.items.all { it is BrowseItem } }
+    val shuffleLabel = stringResource(Res.string.shuffle)
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = {
+            TwoRowsTopAppBar(
+                expandedHeight = 128.dp,
+                title = { expanded ->
                     Text(
                         title.orEmpty().ifBlank { stringResource(Res.string.browse) },
-                        fontWeight = FontWeight.Bold,
+                        style = if (expanded) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            if (expanded) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (categoriesOnly) {
+                                            Modifier.padding(end = 8.dp).background(
+                                                MaterialTheme.colorScheme.surfaceContainerLow,
+                                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
+                            } else {
+                                Modifier
+                            },
                     )
                 },
                 navigationIcon = {
@@ -105,7 +130,7 @@ fun BrowseContent(
                 start = contentPadding.calculateLeftPadding(layoutDirection),
                 top = scaffoldPadding.calculateTopPadding() + contentPadding.calculateTopPadding(),
                 end = contentPadding.calculateRightPadding(layoutDirection),
-                bottom = scaffoldPadding.calculateBottomPadding() + contentPadding.calculateBottomPadding(),
+                bottom = scaffoldPadding.calculateBottomPadding() + contentPadding.calculateBottomPadding() + 16.dp,
             )
         when {
             error != null && page.sections.isEmpty() -> {
@@ -120,48 +145,131 @@ fun BrowseContent(
             }
 
             isLoading && page.sections.isEmpty() -> {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    ContainedLoadingIndicator()
+                val loadingLabel = stringResource(Res.string.loading)
+                LazyColumn(
+                    Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
+                    contentPadding = padding,
+                    userScrollEnabled = false,
+                ) {
+                    items(3) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.55f).height(28.dp).clip(RoundedCornerShape(4.dp)))
+                            repeat(4) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             page.sections.all { it.items.isEmpty() } && !hasMore && !isLoadingMore -> {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(Res.string.nothing_to_show),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(Res.string.nothing_to_show), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
             else -> {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (maxWidth < 600.dp) {
-                        CompactBrowseGrid(
-                            page = page,
-                            padding = padding,
-                            layoutDirection = layoutDirection,
-                            isLoadingMore = isLoadingMore,
-                            hasMore = hasMore,
-                            loadMoreError = loadMoreError,
-                            onItemClick = onItemClick,
-                            onItemLongClick = onItemLongClick,
-                            onLoadMore = onLoadMore,
-                            onLoadMoreRetry = onLoadMoreRetry,
-                        )
-                    } else {
-                        WideBrowseList(
-                            page = page,
-                            padding = padding,
-                            isLoadingMore = isLoadingMore,
-                            hasMore = hasMore,
-                            loadMoreError = loadMoreError,
-                            onItemClick = onItemClick,
-                            onItemLongClick = onItemLongClick,
-                            onSectionClick = onSectionClick,
-                            onLoadMore = onLoadMore,
-                            onLoadMoreRetry = onLoadMoreRetry,
-                        )
+                    val isWide = maxWidth > 840.dp
+                    LazyColumn(
+                        Modifier.fillMaxSize().then(
+                            if (categoriesOnly) {
+                                Modifier
+                                    .padding(
+                                        horizontal = 16.dp,
+                                    ).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                        contentPadding = padding,
+                    ) {
+                        if (categoriesOnly) {
+                            item(key = "browse_divider") {
+                                HorizontalDivider(Modifier.padding(horizontal = 30.dp, vertical = 16.dp))
+                            }
+                        }
+                        page.sections.forEachIndexed { sectionIndex, section ->
+                            if (section.items.isEmpty()) return@forEachIndexed
+                            val songs = section.items.toPlayableSongs()
+                            if (section.items.all { it is BrowseItem }) {
+                                item(key = "section_${sectionIndex}_title") {
+                                    Text(
+                                        section.title,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier =
+                                            Modifier
+                                                .padding(
+                                                    horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                                ).padding(top = 15.dp, bottom = 10.dp),
+                                    )
+                                }
+                                section.items.chunked(2).forEachIndexed { row, items ->
+                                    item(key = "section_${sectionIndex}_row_$row") {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                                ).padding(bottom = if (row == (section.items.size - 1) / 2) 0.dp else 3.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        ) {
+                                            items.forEachIndexed { column, item ->
+                                                val lastRow = row == (section.items.size - 1) / 2
+                                                GenreCard(
+                                                    title = item.title,
+                                                    onClick = { onItemClick(item, songs) },
+                                                    shape =
+                                                        RoundedCornerShape(
+                                                            topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
+                                                            topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
+                                                            bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
+                                                            bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
+                                                        ),
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (items.size == 1) Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            } else {
+                                item(key = "section_$sectionIndex") {
+                                    Box(Modifier.padding(vertical = 8.dp)) {
+                                        DefaultHomeShelf(
+                                            shelf = section.toBrowseShelf(sectionIndex),
+                                            shuffleLabel = shuffleLabel,
+                                            onItemClick = { item ->
+                                                if (item is BrowseItem && item.id == section.browseId &&
+                                                    item.params == section.params
+                                                ) {
+                                                    onSectionClick(section)
+                                                } else {
+                                                    onItemClick(item, songs)
+                                                }
+                                            },
+                                            onItemLongClick = onItemLongClick,
+                                            onShuffleSongs = null,
+                                            onLibraryClick = null,
+                                            onSpeedDialItemLongClick = null,
+                                            onSpeedDialItemSecondaryClick = null,
+                                            isWide = isWide,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (isLoadingMore || hasMore) {
+                            item(key = "browse_more") { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) }
+                        }
                     }
                 }
             }
@@ -169,126 +277,17 @@ fun BrowseContent(
     }
 }
 
-@Composable
-private fun CompactBrowseGrid(
-    page: BrowsePageData,
-    padding: PaddingValues,
-    layoutDirection: LayoutDirection,
-    isLoadingMore: Boolean,
-    hasMore: Boolean,
-    loadMoreError: String?,
-    onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onItemLongClick: ((YTItem) -> Unit)?,
-    onLoadMore: () -> Unit,
-    onLoadMoreRetry: () -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding =
-            PaddingValues(
-                start = padding.calculateLeftPadding(layoutDirection) + 16.dp,
-                top = padding.calculateTopPadding() + 16.dp,
-                end = padding.calculateRightPadding(layoutDirection) + 16.dp,
-                bottom = padding.calculateBottomPadding() + 16.dp,
-            ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        page.sections.forEachIndexed { sectionIndex, section ->
-            val songs = section.items.toPlayableSongs()
-            if (page.sections.size > 1 && section.title.isNotBlank()) {
-                item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-            }
-            itemsIndexed(section.items, key = { index, item -> browseItemKey(sectionIndex, index, item) }) { _, item ->
-                YTGridItem(
-                    item = item,
-                    onClick = { onItemClick(item, songs) },
-                    onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                    onShowMenu = onItemLongClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    imageShape = RoundedCornerShape(12.dp),
-                    fillWidth = true,
-                )
-            }
-        }
-        if (isLoadingMore || hasMore) {
-            item(key = "browse_more", span = { GridItemSpan(maxLineSpan) }) {
-                LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry)
-            }
-        }
-    }
-}
-
-@Composable
-private fun WideBrowseList(
-    page: BrowsePageData,
-    padding: PaddingValues,
-    isLoadingMore: Boolean,
-    hasMore: Boolean,
-    loadMoreError: String?,
-    onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onItemLongClick: ((YTItem) -> Unit)?,
-    onSectionClick: (HomeSection) -> Unit,
-    onLoadMore: () -> Unit,
-    onLoadMoreRetry: () -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = padding,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        page.sections.forEachIndexed { sectionIndex, section ->
-            if (section.items.isEmpty()) return@forEachIndexed
-            val songs = section.items.toPlayableSongs()
-            item(key = "section_$sectionIndex") {
-                Column(Modifier.fillMaxWidth().widthIn(max = 1400.dp).padding(vertical = 12.dp)) {
-                    if (section.title.isNotBlank() && (page.sections.size > 1 || page.title.isNullOrBlank())) {
-                        SectionTitle(
-                            title = section.title,
-                            onClick = if (section.browseId != null) ({ onSectionClick(section) }) else null,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                        )
-                    }
-                    if (section.isListStyle || section.items.all { it is SongItem }) {
-                        Column(Modifier.padding(horizontal = 24.dp)) {
-                            section.items.forEach { item ->
-                                YTListItem(
-                                    item = item,
-                                    onClick = { onItemClick(item, songs) },
-                                    onShowMenu = onItemLongClick?.let { callback -> { callback(item) } },
-                                )
-                            }
-                        }
-                    } else {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            section.items.forEach { item ->
-                                YTGridItem(
-                                    item = item,
-                                    onClick = { onItemClick(item, songs) },
-                                    onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                    onShowMenu = onItemLongClick,
-                                    imageSize = 180.dp,
-                                    modifier = Modifier.width(190.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (isLoadingMore || hasMore) {
-            item(key = "browse_more") { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) }
-        }
-        item(key = "browse_bottom_space") { Spacer(Modifier.height(16.dp)) }
-    }
-}
+internal fun HomeSection.toBrowseShelf(index: Int) =
+    HomeShelf(
+        key = "browse_$index",
+        title = title,
+        items = items,
+        style = HomeShelfStyle.SONG_GRID,
+        rows = if (isListStyle || items.all { it is SongItem || it is EpisodeItem }) 4 else 2,
+        headerAction = if (browseId != null) HomeShelfHeaderAction.BROWSE else HomeShelfHeaderAction.NONE,
+        browseId = browseId,
+        params = params,
+    )
 
 @Composable
 private fun LoadMore(
@@ -315,9 +314,3 @@ internal fun List<YTItem>.toPlayableSongs() =
             else -> null
         }
     }
-
-private fun browseItemKey(
-    sectionIndex: Int,
-    itemIndex: Int,
-    item: YTItem,
-): String = "${sectionIndex}_${item.id}_$itemIndex"

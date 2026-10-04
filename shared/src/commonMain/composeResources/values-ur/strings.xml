@@ -48,4 +48,10 @@
     <string name="tempo_and_pitch">رفتار اور آواز کی اونچائی</string>
     <string name="playback_pitch">آواز کی اونچائی (نیم سر)</string>
     <string name="language_hinglish">ہنگلش (لاطینی رسم الخط)</string>
+    <string name="connected_devices">منسلک آلات</string>
+    <string name="available_devices">دستیاب آلات</string>
+    <string name="no_device_connected">کوئی آلہ منسلک نہیں</string>
+    <string name="no_device_available">کوئی آلہ دستیاب نہیں</string>
+    <string name="no_device_found">کوئی آلہ نہیں ملا</string>
+    <string name="no_compatible_devices">Google Cast، FCast، DLNA یا Metrolist کے ساتھ مطابقت رکھنے والا کوئی آلہ نہیں ملا۔</string>
 </resources>

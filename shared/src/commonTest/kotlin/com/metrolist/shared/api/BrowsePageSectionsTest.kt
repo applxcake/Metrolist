@@ -104,6 +104,24 @@ class BrowsePageSectionsTest {
         }
 
     @Test
+    fun moodsAndGenrePagesKeepPersonalizedLoginContext() =
+        runBlocking {
+            for (browseId in listOf("FEmusic_moods_and_genres", "FEmusic_moods_and_genres_category")) {
+                val responses = ArrayDeque(listOf(EMPTY_FIRST_PAGE_PLAYLIST_BROWSE, PLAYLIST_SHELF_CONTINUATION))
+                val engine = responseEngine(responses)
+                val client = client(engine)
+                try {
+                    val innerTube = InnerTube(client).also { it.dataSyncId = "account-sync-id" }
+                    YouTubeRepository(innerTube).getBrowsePageData(browseId)
+                    assertTrue(requestBody(engine, 0).contains("account-sync-id"))
+                    assertTrue(requestBody(engine, 1).contains("account-sync-id"))
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun publicBrowseShelfContinuationStaysAnonymous() =
         runBlocking {
             val responses = ArrayDeque(listOf(EMPTY_FIRST_PAGE_PLAYLIST_BROWSE, PLAYLIST_SHELF_CONTINUATION))

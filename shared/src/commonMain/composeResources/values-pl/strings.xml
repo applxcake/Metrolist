@@ -2103,4 +2103,10 @@
     <string name="widget_recognizer_channel_desc">Wyświetla powiadomienie podczas identyfikowania utworu z widżetu</string>
     <string name="widget_recognizer_notification_text">Nagrywanie dźwięku w celu identyfikacji utworu…</string>
     <string name="language_hinglish">Hinglish (alfabet łaciński)</string>
+    <string name="connected_devices">Połączone urządzenia</string>
+    <string name="available_devices">Dostępne urządzenia</string>
+    <string name="no_device_connected">Brak połączonego urządzenia</string>
+    <string name="no_device_available">Brak dostępnego urządzenia</string>
+    <string name="no_device_found">Nie znaleziono urządzenia</string>
+    <string name="no_compatible_devices">Nie znaleziono urządzenia zgodnego z Google Cast, FCast, DLNA ani Metrolist.</string>
 </resources>

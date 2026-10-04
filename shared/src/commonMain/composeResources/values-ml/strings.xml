@@ -221,4 +221,10 @@
     <string name="tempo_and_pitch">ടെമ്പോയും പിച്ചും</string>
     <string name="playback_pitch">ശ്രുതി (അർദ്ധസ്വരങ്ങൾ)</string>
     <string name="language_hinglish">ഹിംഗ്ലീഷ് (ലാറ്റിൻ ലിപി)</string>
+    <string name="connected_devices">കണക്റ്റ് ചെയ്ത ഉപകരണങ്ങൾ</string>
+    <string name="available_devices">ലഭ്യമായ ഉപകരണങ്ങൾ</string>
+    <string name="no_device_connected">ഉപകരണമൊന്നും കണക്റ്റ് ചെയ്തിട്ടില്ല</string>
+    <string name="no_device_available">ഉപകരണമൊന്നും ലഭ്യമല്ല</string>
+    <string name="no_device_found">ഉപകരണമൊന്നും കണ്ടെത്തിയില്ല</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA അല്ലെങ്കിൽ Metrolist എന്നിവയുമായി പൊരുത്തപ്പെടുന്ന ഉപകരണമൊന്നും കണ്ടെത്തിയില്ല.</string>
 </resources>

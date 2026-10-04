@@ -49,4 +49,10 @@
     <string name="tempo_and_pitch">වේගය සහ ස්වර උස</string>
     <string name="playback_pitch">ස්වර උස (අර්ධ ස්වර)</string>
     <string name="language_hinglish">හිංග්ලිෂ් (ලතින් අක්ෂර)</string>
+    <string name="connected_devices">සම්බන්ධිත උපාංග</string>
+    <string name="available_devices">ලබා ගත හැකි උපාංග</string>
+    <string name="no_device_connected">උපාංගයක් සම්බන්ධ කර නැත</string>
+    <string name="no_device_available">උපාංගයක් ලබා ගත නොහැක</string>
+    <string name="no_device_found">උපාංගයක් හමු නොවීය</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA හෝ Metrolist සමඟ ගැළපෙන උපාංගයක් හමු නොවීය.</string>
 </resources>

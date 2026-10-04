@@ -406,4 +406,10 @@
     <string name="widget_recognizer_channel_desc">在小工具辨識歌曲時顯示通知</string>
     <string name="widget_recognizer_notification_text">錄製音訊以識別歌曲…</string>
     <string name="language_hinglish">印英混合語（拉丁字母）</string>
+    <string name="connected_devices">已連線的裝置</string>
+    <string name="available_devices">可用裝置</string>
+    <string name="no_device_connected">尚未連線任何裝置</string>
+    <string name="no_device_available">沒有可用裝置</string>
+    <string name="no_device_found">找不到裝置</string>
+    <string name="no_compatible_devices">找不到相容 Google Cast、FCast、DLNA 或 Metrolist 的裝置。</string>
 </resources>

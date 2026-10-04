@@ -674,4 +674,10 @@
     <string name="widget_recognizer_channel_desc">Mostra uma notificação quando estiver a identificar uma música com o uso do widget</string>
     <string name="widget_recognizer_notification_text">A gravar aúdio para identificar a música…</string>
     <string name="language_hinglish">Hinglish (alfabeto latino)</string>
+    <string name="connected_devices">Dispositivos ligados</string>
+    <string name="available_devices">Dispositivos disponíveis</string>
+    <string name="no_device_connected">Nenhum dispositivo ligado</string>
+    <string name="no_device_available">Nenhum dispositivo disponível</string>
+    <string name="no_device_found">Nenhum dispositivo encontrado</string>
+    <string name="no_compatible_devices">Não foi encontrado nenhum dispositivo compatível com Google Cast, FCast, DLNA ou Metrolist.</string>
 </resources>

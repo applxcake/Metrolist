@@ -235,7 +235,7 @@ fun LazyListScope.renderHomeShelves(
 }
 
 @Composable
-private fun DefaultHomeShelf(
+internal fun DefaultHomeShelf(
     shelf: HomeShelf,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,

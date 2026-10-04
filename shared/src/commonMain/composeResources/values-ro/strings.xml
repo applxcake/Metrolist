@@ -2080,4 +2080,10 @@
     <string name="settings_history_playlists_desc">Creează playlist-uri săptămânale și lunare din istoricul tău de ascultare. Se actualizează automat și apar în biblioteca ta.</string>
     <string name="player_canvas_desc">Afișează conținutul Canvas animat în playerul extins când este disponibil.</string>
     <string name="language_hinglish">Hinglish (alfabet latin)</string>
+    <string name="connected_devices">Dispozitive conectate</string>
+    <string name="available_devices">Dispozitive disponibile</string>
+    <string name="no_device_connected">Niciun dispozitiv conectat</string>
+    <string name="no_device_available">Niciun dispozitiv disponibil</string>
+    <string name="no_device_found">Niciun dispozitiv găsit</string>
+    <string name="no_compatible_devices">Nu a fost găsit niciun dispozitiv compatibil cu Google Cast, FCast, DLNA sau Metrolist.</string>
 </resources>

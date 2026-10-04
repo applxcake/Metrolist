@@ -709,4 +709,10 @@
     <string name="tempo_and_pitch">Gati aur sur</string>
     <string name="playback_pitch">Sur (semitones)</string>
     <string name="language_hinglish">Hinglish (Latin lipi)</string>
+    <string name="connected_devices">जुड़े हुए डिवाइस</string>
+    <string name="available_devices">उपलब्ध डिवाइस</string>
+    <string name="no_device_connected">कोई डिवाइस जुड़ा नहीं है</string>
+    <string name="no_device_available">कोई डिवाइस उपलब्ध नहीं है</string>
+    <string name="no_device_found">कोई डिवाइस नहीं मिला</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA या Metrolist के साथ संगत कोई डिवाइस नहीं मिला।</string>
 </resources>

@@ -2009,4 +2009,10 @@
     <string name="history_playlist_monthly">Top kanta ng buwan</string>
     <string name="player_canvas_desc">Ipakita ang animated Canvas content sa expanded player kapag available.</string>
     <string name="language_hinglish">Hinglish (sulat Latin)</string>
+    <string name="connected_devices">Mga nakakonektang device</string>
+    <string name="available_devices">Mga available na device</string>
+    <string name="no_device_connected">Walang nakakonektang device</string>
+    <string name="no_device_available">Walang available na device</string>
+    <string name="no_device_found">Walang nahanap na device</string>
+    <string name="no_compatible_devices">Walang nahanap na device na tugma sa Google Cast, FCast, DLNA, o Metrolist.</string>
 </resources>

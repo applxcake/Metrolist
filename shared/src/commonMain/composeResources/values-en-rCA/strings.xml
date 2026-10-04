@@ -47,4 +47,10 @@
     <string name="canvas_source_youtube_music_video">YouTube music video</string>
     <string name="openrouter_auth_instruction">Paste the authorization code shown by OpenRouter in your browser.</string>
     <string name="openrouter_auth_code">Authorization code</string>
+    <string name="connected_devices">Connected devices</string>
+    <string name="available_devices">Available devices</string>
+    <string name="no_device_connected">No device connected</string>
+    <string name="no_device_available">No device available</string>
+    <string name="no_device_found">No device found</string>
+    <string name="no_compatible_devices">No compatible Google Cast, FCast, DLNA, or Metrolist device found.</string>
 </resources>

@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
@@ -90,6 +91,7 @@ import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 enum class LibraryFilter {
@@ -213,9 +215,32 @@ fun LibraryContent(
             }
         }
 
+    val gridCells =
+        remember {
+            object : GridCells {
+                override fun Density.calculateCrossAxisCellSizes(
+                    availableSize: Int,
+                    spacing: Int,
+                ): List<Int> {
+                    val coverSize = 120.dp.roundToPx().coerceAtMost(availableSize)
+                    val count = ((availableSize + spacing) / (coverSize + spacing)).coerceAtLeast(1)
+                    // Leave spare space after the last cover while full-span headers still use the entire width.
+                    return List(count) { index ->
+                        if (index == count - 1) availableSize - (coverSize + spacing) * (count - 1) else coverSize
+                    }
+                }
+            }
+        }
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (compactGrid) 120.dp else 168.dp),
+            columns =
+                if (!isGridView) {
+                    GridCells.Fixed(1)
+                } else if (compactGrid) {
+                    GridCells.Fixed(3)
+                } else {
+                    gridCells
+                },
             state = scrollState,
             modifier = Modifier.fillMaxSize(),
             contentPadding =
@@ -225,8 +250,8 @@ fun LibraryContent(
                     end = 16.dp,
                     bottom = bottomPadding + extraBottomPadding,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "library_header", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryHeader(
@@ -569,6 +594,7 @@ private fun AutoPlaylistItem(
         if (grid) {
             Box(Modifier.fillMaxWidth()) {
                 GridCard(
+                    cover = libraryCover(playlist.type),
                     title = playlist.title,
                     subtitle = playlist.subtitle,
                     thumbnail = null,
@@ -584,6 +610,7 @@ private fun AutoPlaylistItem(
         } else {
             Box(Modifier.fillMaxWidth()) {
                 ListCard(
+                    cover = libraryCover(playlist.type),
                     title = playlist.title,
                     subtitle = playlist.subtitle,
                     thumbnail = null,

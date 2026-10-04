@@ -1431,4 +1431,10 @@
     <string name="widget_recognizer_channel_desc">Affiche une notification lors de l’identification d’un titre à partir du widget</string>
     <string name="widget_recognizer_notification_text">Enregistrement audio pour identifier le titre…</string>
     <string name="language_hinglish">Hinglish (alphabet latin)</string>
+    <string name="connected_devices">Appareils connectés</string>
+    <string name="available_devices">Appareils disponibles</string>
+    <string name="no_device_connected">Aucun appareil connecté</string>
+    <string name="no_device_available">Aucun appareil disponible</string>
+    <string name="no_device_found">Aucun appareil trouvé</string>
+    <string name="no_compatible_devices">Aucun appareil compatible avec Google Cast, FCast, DLNA ou Metrolist n’a été trouvé.</string>
 </resources>

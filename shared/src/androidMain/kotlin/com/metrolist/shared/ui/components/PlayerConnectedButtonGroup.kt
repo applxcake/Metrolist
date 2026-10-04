@@ -76,6 +76,7 @@ actual fun PlayerConnectedButtonGroup(
     onDeviceConnectClick: (() -> Unit)?,
     isDeviceConnectActive: Boolean,
     touchTarget: Dp,
+    sectioned: Boolean,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = touchTarget + 2.dp

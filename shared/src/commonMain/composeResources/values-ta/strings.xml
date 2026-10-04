@@ -221,4 +221,10 @@
     <string name="tempo_and_pitch">டெம்போ மற்றும் சுருதி</string>
     <string name="playback_pitch">சுருதி (அரைச் சுரங்கள்)</string>
     <string name="language_hinglish">ஹிங்லிஷ் (லத்தீன் எழுத்து)</string>
+    <string name="connected_devices">இணைக்கப்பட்ட சாதனங்கள்</string>
+    <string name="available_devices">கிடைக்கும் சாதனங்கள்</string>
+    <string name="no_device_connected">சாதனம் எதுவும் இணைக்கப்படவில்லை</string>
+    <string name="no_device_available">சாதனம் எதுவும் கிடைக்கவில்லை</string>
+    <string name="no_device_found">சாதனம் எதுவும் கண்டறியப்படவில்லை</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA அல்லது Metrolist உடன் இணக்கமான சாதனம் எதுவும் கண்டறியப்படவில்லை.</string>
 </resources>

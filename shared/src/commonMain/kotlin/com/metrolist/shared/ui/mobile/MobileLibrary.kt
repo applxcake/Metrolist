@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -200,7 +198,7 @@ internal fun MobileLibrary(
                 sortType = sortType,
                 manualOrder = manualOrder,
                 topPadding = 12.dp,
-                compactGrid = false,
+                compactGrid = true,
                 onFilterChange = { filter ->
                     selectedFilter = filter
                     Settings.shared.libraryFilter =
@@ -241,15 +239,13 @@ internal fun MobileLibrary(
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
                 itemContainer = { _, ytItem, onClick, content ->
-                    val shape = RoundedCornerShape(12.dp)
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(shape)
                             .combinedClickable(
                                 onClick = onClick,
                                 onLongClick = { ytItem?.let { onItemLongClick?.invoke(it) } },
-                            ).padding(6.dp),
+                            ).padding(if (isGridView) 0.dp else 6.dp),
                     ) {
                         content()
                     }

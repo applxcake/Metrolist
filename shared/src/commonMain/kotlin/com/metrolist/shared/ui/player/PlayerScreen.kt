@@ -153,7 +153,6 @@ import com.metrolist.shared.ui.LocalPlayerImmersiveMode
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
-import com.metrolist.shared.ui.components.CastDeviceDialog
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -370,15 +369,13 @@ fun PlayerScreen(
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
         ?: remember { mutableStateOf(true) }
     val isListenTogetherGuest = platform.isListenTogetherGuest()
-    val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val castState by playerConnection?.castState?.collectAsState() ?: remember {
         mutableStateOf(
             CastState(),
         )
     }
-    var showCastDialog by remember { mutableStateOf(false) }
     var showDeviceConnectSheet by remember { mutableStateOf(false) }
-    val openCastDialog = platform.rememberCastDialogLauncher { showCastDialog = true }
+    val openCastDialog = platform.rememberCastDialogLauncher { showDeviceConnectSheet = true }
     val isVideoModeActive by playerConnection?.isVideoModeActive?.collectAsState()
         ?: remember { mutableStateOf(false) }
     val isVideoModeResolving by playerConnection?.isVideoModeResolving?.collectAsState()
@@ -1855,23 +1852,6 @@ fun PlayerScreen(
                     )
                 ) {
                     LoadingScreen()
-                }
-
-                if (showCastDialog) {
-                    CastDeviceDialog(
-                        devices = castDevices,
-                        state = castState,
-                        onDismiss = { showCastDialog = false },
-                        onStartDiscovery = { playerConnection?.startCastDiscovery() },
-                        onStopDiscovery = { playerConnection?.stopCastDiscovery() },
-                        onDeviceClick = { playerConnection?.castTo(it) },
-                        onDisconnect = { playerConnection?.disconnectCast() },
-                        onDeviceConnectClick = {
-                            showCastDialog = false
-                            showDeviceConnectSheet = true
-                        },
-                        isDeviceConnectActive = platform.isDeviceConnectActive(),
-                    )
                 }
 
                 if (showDeviceConnectSheet) {

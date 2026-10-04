@@ -1441,4 +1441,10 @@
     <string name="widget_recognizer_channel_desc">Menampilkan notifikasi saat mengidentifikasi lagu dari widget</string>
     <string name="widget_recognizer_notification_text">Merekam audio untuk mengidentifikasi lagu…</string>
     <string name="language_hinglish">Hinglish (aksara Latin)</string>
+    <string name="connected_devices">Perangkat terhubung</string>
+    <string name="available_devices">Perangkat tersedia</string>
+    <string name="no_device_connected">Tidak ada perangkat terhubung</string>
+    <string name="no_device_available">Tidak ada perangkat tersedia</string>
+    <string name="no_device_found">Tidak ditemukan perangkat</string>
+    <string name="no_compatible_devices">Tidak ditemukan perangkat yang kompatibel dengan Google Cast, FCast, DLNA, atau Metrolist.</string>
 </resources>

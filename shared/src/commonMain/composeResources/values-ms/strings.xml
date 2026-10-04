@@ -994,4 +994,10 @@
     <string name="widget_recognizer_channel_desc">Memunculkan notifikasi sambil mengenalpasti lagu dari widget</string>
     <string name="widget_recognizer_notification_text">Merekod suara untuk mengenalpasti lagu…</string>
     <string name="language_hinglish">Hinglish (tulisan Latin)</string>
+    <string name="connected_devices">Peranti disambungkan</string>
+    <string name="available_devices">Peranti tersedia</string>
+    <string name="no_device_connected">Tiada peranti disambungkan</string>
+    <string name="no_device_available">Tiada peranti tersedia</string>
+    <string name="no_device_found">Tiada peranti ditemui</string>
+    <string name="no_compatible_devices">Tiada peranti yang serasi dengan Google Cast, FCast, DLNA atau Metrolist ditemui.</string>
 </resources>

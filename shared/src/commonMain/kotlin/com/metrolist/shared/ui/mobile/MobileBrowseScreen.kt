@@ -97,6 +97,7 @@ internal fun MobileBrowseScreen(
                         continuation,
                         isPersonal =
                             destination.id.startsWith("FEmusic_library_") ||
+                                destination.id.startsWith("FEmusic_moods_and_genres") ||
                                 destination.id == "VLSE" ||
                                 destination.id == "VLRDPN",
                     )
