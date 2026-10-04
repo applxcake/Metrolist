@@ -297,11 +297,11 @@ fun ArtistScreenHost(
                     },
                     onPlayNext = {
                         withAlbumSongs(album) { songs ->
-                            songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                            playerConnection?.addToQueue(songs, playNext = true)
                         }
                     },
                     onAddToQueue = {
-                        withAlbumSongs(album) { songs -> songs.forEach { playerConnection?.addToQueue(it) } }
+                        withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs) }
                     },
                     onGoToArtist =
                         album.artists

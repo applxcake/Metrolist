@@ -442,8 +442,7 @@ fun HomeScreen(
         playNext: Boolean,
     ) {
         withCollectionSongs(item) { songs ->
-            val ordered = if (playNext) songs.asReversed() else songs
-            ordered.forEach { playerConnection?.addToQueue(it, playNext) }
+            playerConnection?.addToQueue(songs, playNext)
         }
     }
 

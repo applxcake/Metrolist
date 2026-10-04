@@ -265,9 +265,7 @@ fun LibraryScreen(
         playNext: Boolean,
     ) {
         withSongs(item) { songs ->
-            (if (playNext) songs.asReversed() else songs).forEach {
-                playerConnection?.addToQueue(it, playNext)
-            }
+            playerConnection?.addToQueue(songs, playNext)
         }
     }
 
@@ -349,9 +347,7 @@ fun LibraryScreen(
         playNext: Boolean,
     ) {
         withAutoPlaylistSongs(playlist) { songs ->
-            (if (playNext) songs.asReversed() else songs).forEach {
-                playerConnection?.addToQueue(it, playNext)
-            }
+            playerConnection?.addToQueue(songs, playNext)
         }
     }
 

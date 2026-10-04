@@ -974,7 +974,7 @@ class MediaSessionPlayer(
     ) {
         if (isPlaybackLockedProvider()) return
         resolveMediaItems(mediaItems)?.takeIf { it.isNotEmpty() }?.let { songs ->
-            mutateQueueItems { insertResolvedMediaItems(index, songs) }
+            mutateQueueItems(replacesQueue = musicPlayer.currentSong.value == null) { insertResolvedMediaItems(index, songs) }
         }
     }
 
@@ -983,7 +983,7 @@ class MediaSessionPlayer(
         songs: List<SongItem>,
         startPlaying: Boolean = musicPlayer.wantsPlayback,
     ): Boolean {
-        if (musicPlayer.songQueue.value.isNotEmpty()) {
+        if (musicPlayer.currentSong.value != null && musicPlayer.songQueue.value.isNotEmpty()) {
             musicPlayer.insertQueueItems(index, songs)
             return false
         }

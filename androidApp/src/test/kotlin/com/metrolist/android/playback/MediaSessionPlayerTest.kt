@@ -1247,6 +1247,37 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun `adding after dismissal replaces retained queue and prepares without autoplay`() {
+        val songs = listOf("old", "added", "next").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old"), songs.getValue("added")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val queueChanges = mutableListOf<Boolean>()
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    musicPlayer = backend.player,
+                    repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    mediaItemResolver = { songs[it.mediaId] },
+                    onQueueChanged = queueChanges::add,
+                    scope = scope,
+                )
+            backend.currentSong.value = null
+            backend.playbackState.value = Player.STATE_IDLE
+            adapter.addMediaItems(mutableListOf(mediaItem("added"), mediaItem("next")))
+            assertEquals(listOf("added", "next"), backend.songQueue.value.map(SongItem::id))
+            assertEquals("added", backend.currentSong.value?.id)
+            assertEquals(0, backend.coreCurrentMediaItemIndex)
+            assertEquals(false, backend.lastSetQueueStartPlaying)
+            assertEquals(true, backend.lastSetQueuePreparePlayback)
+            assertEquals(listOf(true), queueChanges)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `empty mutation invalidates delayed recommendation completion`() {
         val backend = RecordingPlaybackPlayer(listOf(song("seed")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())

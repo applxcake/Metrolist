@@ -189,9 +189,9 @@ fun BrowseScreen(
                 context.startActivitySafely(chooser)
             },
             onPlayNext = {
-                withAlbumSongs(album) { songs -> songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } }
+                withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs, playNext = true) }
             },
-            onAddToQueue = { withAlbumSongs(album) { songs -> songs.forEach { playerConnection?.addToQueue(it) } } },
+            onAddToQueue = { withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs) } },
             onGoToArtist =
                 album.artists
                     .firstOrNull()

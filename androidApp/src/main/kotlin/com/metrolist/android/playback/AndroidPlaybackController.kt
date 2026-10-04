@@ -74,11 +74,11 @@ class AndroidPlaybackController(
     override fun startRadio(song: SongItem) = connection.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) {
-        songs.asReversed().forEach(connection::playNext)
+        connection.addToQueue(songs, playNext = true)
     }
 
     override fun addToQueue(songs: List<SongItem>) {
-        songs.forEach(connection::addToQueue)
+        connection.addToQueue(songs)
     }
 
     override fun startSleepTimer(

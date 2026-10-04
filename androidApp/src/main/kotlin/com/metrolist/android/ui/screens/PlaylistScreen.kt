@@ -520,10 +520,10 @@ fun PlaylistScreen(
                                     playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true)
                                 }) { Text(stringResource(R.string.play)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                    selectedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                                    playerConnection?.addToQueue(selectedSongs, playNext = true)
                                 }) { Text(stringResource(R.string.play_next)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                    selectedSongs.forEach { playerConnection?.addToQueue(it) }
+                                    playerConnection?.addToQueue(selectedSongs)
                                 }) { Text(stringResource(R.string.queue)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     downloadSongs(selectedSongs)
@@ -663,8 +663,7 @@ fun PlaylistScreen(
                             all
                                 .sortedForPlaylist(sortType, sortDirection)
                                 .filterForPlaylistSearch(searchQuery)
-                                .asReversed()
-                                .forEach { playerConnection?.addToQueue(it, playNext = true) }
+                                .let { playerConnection?.addToQueue(it, playNext = true) }
                         }
                     },
                     onAddToQueue = {
@@ -672,7 +671,7 @@ fun PlaylistScreen(
                             all
                                 .sortedForPlaylist(sortType, sortDirection)
                                 .filterForPlaylistSearch(searchQuery)
-                                .forEach { playerConnection?.addToQueue(it) }
+                                .let { playerConnection?.addToQueue(it) }
                         }
                     },
                     onRename =

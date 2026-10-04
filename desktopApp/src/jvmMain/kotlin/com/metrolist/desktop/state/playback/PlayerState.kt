@@ -77,6 +77,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
+import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
@@ -2134,6 +2135,7 @@ object PlayerState {
     internal fun playTrackInternal(
         track: SongItem,
         list: List<SongItem>? = null,
+        startPaused: Boolean = false,
     ) {
         cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
@@ -2184,7 +2186,8 @@ object PlayerState {
                 markVideoUnavailable()
                 video.setResolving(true)
                 if (localResource != null) {
-                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, localResource, pendingTransitionId) }
+                    val played =
+                        withContext(Dispatchers.IO) { player.playPending(playableTrack, localResource, pendingTransitionId, startPaused) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
                         Logger.i("PlayerState", "Started local playback")
@@ -2192,7 +2195,8 @@ object PlayerState {
                         video.setResolving(false)
                     }
                 } else if (cachedResource != null) {
-                    val played = withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedResource, pendingTransitionId) }
+                    val played =
+                        withContext(Dispatchers.IO) { player.playPending(playableTrack, cachedResource, pendingTransitionId, startPaused) }
                     if (played) {
                         attachBackgroundVideoResource(playableTrack, generation)
                         Logger.i("PlayerState", "Started cached playback")
@@ -2204,7 +2208,7 @@ object PlayerState {
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         val played =
                             withContext(Dispatchers.IO) {
-                                player.playPending(playableTrack, resource, pendingTransitionId)
+                                player.playPending(playableTrack, resource, pendingTransitionId, startPaused)
                             }
                         if (played) {
                             onTrackPlaybackStarted(playableTrack, resource, generation)
@@ -2512,8 +2516,7 @@ object PlayerState {
         val filteredSongs = BlockedContent.filterSongs(songs)
         if (filteredSongs.isEmpty()) return
 
-        queue.addToQueue(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
-        queueChanged()
+        enqueueSongs(filteredSongs, playNext = false)
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
@@ -2605,8 +2608,32 @@ object PlayerState {
         val filteredSongs = BlockedContent.filterSongs(songs)
         if (filteredSongs.isEmpty()) return
 
-        queue.playNext(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
-        queueChanged()
+        enqueueSongs(filteredSongs, playNext = true)
+    }
+
+    private fun enqueueSongs(
+        songs: List<SongItem>,
+        playNext: Boolean,
+    ) {
+        enqueueOrStartQueue(
+            songs = songs,
+            currentSong = currentTrack,
+            startQueue = { additions, startPlaying ->
+                replaceQueue(additions)
+                val track = queue.currentItem() ?: return@enqueueOrStartQueue
+                updateCurrentTrack(track, startArtworkFetch = true)
+                desiredPlayback.value = startPlaying
+                playTrackInternal(track, emptyList(), startPaused = !startPlaying)
+            },
+            enqueue = { additions ->
+                if (playNext) {
+                    queue.playNext(additions, Settings.shared.preventDuplicateTracksInQueue)
+                } else {
+                    queue.addToQueue(additions, Settings.shared.preventDuplicateTracksInQueue)
+                }
+                queueChanged()
+            },
+        )
     }
 
     fun playNext(song: SongItem) = playNext(listOf(song))

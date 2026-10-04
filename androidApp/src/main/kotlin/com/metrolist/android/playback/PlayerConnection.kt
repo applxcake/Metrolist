@@ -291,7 +291,7 @@ class PlayerConnection(
     private val _playbackState = MutableStateFlow(PlaybackState.IDLE)
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
-    private val pendingQueueAdditions = mutableListOf<Pair<SongItem, Boolean>>()
+    private val pendingQueueAdditions = mutableListOf<Pair<List<SongItem>, Boolean>>()
 
     private val serviceConnection =
         object : ServiceConnection {
@@ -306,7 +306,7 @@ class PlayerConnection(
                 _isConnected.value = true
 
                 observeService(s)
-                pendingQueueAdditions.forEach { (song, playNext) -> s.player.addToQueue(song, playNext) }
+                pendingQueueAdditions.forEach { (songs, playNext) -> s.addToQueue(songs, playNext) }
                 pendingQueueAdditions.clear()
             }
 
@@ -926,45 +926,57 @@ class PlayerConnection(
     override fun addToQueue(
         song: SongItem,
         playNext: Boolean,
+    ) = addToQueue(listOf(song), playNext)
+
+    fun addToQueue(
+        songs: List<SongItem>,
+        playNext: Boolean = false,
     ) {
-        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        val currentQueue = _queueSongs.value
-        val currentIndex = currentQueueIndex() ?: -1
-        val existingIndex =
-            currentQueue.indices.firstOrNull { index ->
-                index > currentIndex &&
-                    currentQueue[index].id == song.id &&
-                    currentQueue[index].queueSourceTitle.isRecommendedQueueSource()
-            }
-        if (existingIndex != null) {
-            if (playNext) {
-                playNext(existingIndex)
-            } else {
-                addToQueue(existingIndex)
-            }
-            return
-        }
-        val preparedSong =
-            if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
-                song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
-            } else {
-                song
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked || songs.isEmpty()) return
+        val preparedSongs =
+            songs.map { song ->
+                if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
+                    song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+                } else {
+                    song
+                }
             }
         val action = if (playNext) DcPlaybackAction.PLAY_NEXT else DcPlaybackAction.ADD
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action, songs = listOf(preparedSong)))) return
-        addToLocalQueue(preparedSong, playNext)
+        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action, songs = preparedSongs))) return
+        val service = musicService
+        if (service == null) {
+            // BIND_AUTO_CREATE starts the service; retain actions until its asynchronous connection completes.
+            pendingQueueAdditions += preparedSongs to playNext
+        } else if (service.player.currentSong.value == null) {
+            service.addToQueue(preparedSongs, playNext)
+        } else {
+            (if (playNext) preparedSongs.asReversed() else preparedSongs).forEach { song ->
+                val state = service.player.queueState.value
+                val existingEntry =
+                    state.entries
+                        .withIndex()
+                        .firstOrNull { (index, entry) ->
+                            index > state.currentIndex && entry.song.id == song.id &&
+                                entry.song.queueSourceTitle.isRecommendedQueueSource()
+                        }?.value
+                if (existingEntry != null) {
+                    if (playNext) playNextQueueEntry(existingEntry.key) else addQueueEntry(existingEntry.key)
+                } else {
+                    service.addToQueue(listOf(song), playNext)
+                }
+            }
+        }
     }
 
     private fun addToLocalQueue(
         song: SongItem,
         playNext: Boolean,
     ) {
-        val player = musicService?.player
-        if (player != null) {
-            player.addToQueue(song, playNext)
+        val service = musicService
+        if (service != null) {
+            service.addToQueue(listOf(song), playNext)
         } else {
-            // BIND_AUTO_CREATE starts the service; retain actions until its asynchronous connection completes.
-            pendingQueueAdditions += song to playNext
+            pendingQueueAdditions += listOf(song) to playNext
         }
     }
 

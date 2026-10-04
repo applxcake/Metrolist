@@ -167,17 +167,13 @@ fun PodcastScreen(
                 onPlayNext =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
-                            it.asReversed().forEach { song ->
-                                playerConnection?.addToQueue(song, true)
-                            }
+                            playerConnection?.addToQueue(it, playNext = true)
                         }
                     },
                 onAddToQueue =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
-                            it.forEach { song ->
-                                playerConnection?.addToQueue(song)
-                            }
+                            playerConnection?.addToQueue(it)
                         }
                     },
                 onShare = {

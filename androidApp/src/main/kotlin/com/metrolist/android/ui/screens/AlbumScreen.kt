@@ -357,8 +357,8 @@ fun AlbumScreen(
                     showMenu = false
                 },
                 onDownload = { withAllSongs(::downloadSongs) },
-                onPlayNext = { withAllSongs { all -> all.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } } },
-                onAddToQueue = { withAllSongs { all -> all.forEach { playerConnection?.addToQueue(it) } } },
+                onPlayNext = { withAllSongs { all -> playerConnection?.addToQueue(all, playNext = true) } },
+                onAddToQueue = { withAllSongs { all -> playerConnection?.addToQueue(all) } },
                 onShare = {
                     context.startActivity(
                         Intent.createChooser(

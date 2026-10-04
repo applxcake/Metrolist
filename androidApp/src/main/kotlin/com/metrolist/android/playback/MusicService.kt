@@ -80,6 +80,8 @@ import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
+import com.metrolist.shared.playback.asManuallyAddedQueueItem
+import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -1429,6 +1431,26 @@ class MusicService :
         finite: Boolean,
         replacement: () -> Unit,
     ) = queueCoordinator.replaceQueueSession(songs, startIndex, queueTitle, finite, replacement)
+
+    fun addToQueue(
+        songs: List<SongItem>,
+        playNext: Boolean,
+    ) {
+        enqueueOrStartQueue(
+            songs = songs,
+            currentSong = player.currentSong.value,
+            startQueue = { additions, startPlaying ->
+                val prepared = additions.map(SongItem::asManuallyAddedQueueItem)
+                replaceQueueSession(prepared, 0, null, finite = true) {
+                    player.setQueue(prepared, startPlaying = startPlaying, preparePlayback = true)
+                    _shuffleModeEnabled.value = player.isShuffleEnabled
+                }
+            },
+            enqueue = { additions ->
+                (if (playNext) additions.asReversed() else additions).forEach { player.addToQueue(it, playNext) }
+            },
+        )
+    }
 
     fun playQueue(
         songs: List<SongItem>,
