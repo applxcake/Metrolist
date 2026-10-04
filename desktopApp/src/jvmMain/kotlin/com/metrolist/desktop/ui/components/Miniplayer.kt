@@ -60,11 +60,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,7 +100,7 @@ fun MiniplayerWindow() {
     if (!PlayerState.showMiniplayer || UiState.showSettings) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
-    val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 120.dp)
+    val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 144.dp)
     val windowState =
         remember {
             WindowState(
@@ -156,7 +153,6 @@ private fun StandardMiniplayer(
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    var progressFocused by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
     var dragStartPosMs by remember { mutableLongStateOf(-1L) }
@@ -230,7 +226,7 @@ private fun StandardMiniplayer(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        .padding(start = 12.dp, end = 12.dp, bottom = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Album Art
@@ -345,7 +341,7 @@ private fun StandardMiniplayer(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .height(24.dp),
+                        .height(48.dp),
             ) {
                 PlayerSlider(
                     value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
@@ -371,16 +367,9 @@ private fun StandardMiniplayer(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .onFocusChanged { progressFocused = it.isFocused }
                             .semantics {
                                 contentDescription = playbackPositionDescription
-                                progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
-                                setProgress { target ->
-                                    PlayerState.seekTo(target.coerceIn(0f, 1f))
-                                    true
-                                }
                             },
-                    isFocused = progressFocused,
                 )
             }
         }
@@ -643,16 +632,10 @@ private fun FocusModeMiniplayer(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(24.dp)
+                                .height(48.dp)
                                 .semantics {
                                     contentDescription = playbackPositionDescription
-                                    progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
-                                    setProgress { target ->
-                                        PlayerState.seekTo(target.coerceIn(0f, 1f))
-                                        true
-                                    }
                                 },
-                        isFocused = hasFocus,
                     )
                 }
             }

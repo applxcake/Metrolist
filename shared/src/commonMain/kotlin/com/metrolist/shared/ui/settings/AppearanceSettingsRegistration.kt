@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
@@ -416,17 +415,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             else -> SliderStyle.valueOf(selected)
                         }
                     settings.sliderStyle = newStyle
-                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
-                slider(
-                    id = "sliderThickness",
-                    title = stringResource(Res.string.slider_track_thickness),
-                    valueLabel = "${settings.sliderTrackThicknessDp.roundToInt()} dp",
-                    value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
-                    range = 2f..10f,
-                    steps = 7,
-                    valueFormatter = { "${it.roundToInt()} dp" },
-                ) { settings.sliderTrackThicknessDp = it }
                 choice(
                     id = "playerBackground",
                     title = stringResource(Res.string.player_background_style),
@@ -632,17 +621,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             else -> SliderStyle.valueOf(selected)
                         }
                     settings.sliderStyle = newStyle
-                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
-                slider(
-                    id = "sliderThickness",
-                    title = stringResource(Res.string.slider_track_thickness),
-                    valueLabel = "${settings.sliderTrackThicknessDp.roundToInt()} dp",
-                    value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
-                    range = 2f..10f,
-                    steps = 7,
-                    valueFormatter = { "${it.roundToInt()} dp" },
-                ) { settings.sliderTrackThicknessDp = it }
             }
         }
     }

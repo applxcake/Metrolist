@@ -36,14 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -424,7 +420,6 @@ fun PlayerProgressSection() {
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
     var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
-    var isFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
@@ -485,18 +480,9 @@ fun PlayerProgressSection() {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
-                    .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
                         contentDescription = playbackPositionDescription
-                        progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
-                        setProgress { target ->
-                            sliderValue = target.coerceIn(0f, 1f)
-                            PlayerState.seekTo(sliderValue)
-                            true
-                        }
                     },
-            isFocused = isFocused,
         )
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -21,6 +21,23 @@ class SettingsTest {
     }
 
     @Test
+    fun playbackStylesRoundTripWithoutChangingLegacyThickness() {
+        for (style in SliderStyle.entries) {
+            val source = Settings(MapSettings(SliderTrackThicknessDpKey to 10f))
+            source.sliderStyle = style
+            val backing = MapSettings()
+            val restored = Settings(backing)
+            restored.importBackupSettings(source.exportBackupSettings())
+
+            assertEquals(style, restored.sliderStyle)
+            restored.sliderStyle = SliderStyle.SLIM
+            restored.sliderStyle = style
+            assertEquals(10f, restored.sliderTrackThicknessDp)
+            assertEquals(style, Settings(backing).sliderStyle)
+        }
+    }
+
+    @Test
     fun unchangedValuesAreNotWrittenAgain() {
         val backing = CountingSettings()
         val preferences = Settings(backing)

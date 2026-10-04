@@ -167,9 +167,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
-import com.metrolist.shared.ui.components.sliders.LinearSlider
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -434,86 +432,21 @@ fun PlayerSlider(
     isPlaying: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
-    isFocused: Boolean = false,
     bufferedValue: Float = 0f,
     enabled: Boolean = true,
     valueProvider: () -> Float = { value },
 ) {
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 32f)
-            .dp
-    val sliderColors =
-        SliderDefaults.colors(
-            activeTrackColor = color,
-            thumbColor = color,
-            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-        )
-    when (style) {
-        SliderStyle.WAVY,
-        SliderStyle.LINEAR_WAVY,
-        -> {
-            WavySlider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                isPlaying = isPlaying,
-                enabled = enabled,
-                colors = sliderColors,
-                strokeWidth = trackThickness,
-                wavelength = 48.dp, // Further increased wavelength to reduce frequency
-                bufferedFraction = bufferedValue,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.SQUIGGLY -> {
-            SquigglySlider(
-                value = value,
-                valueProvider = valueProvider,
-                frameInterval = PlaybackAnimationFrameInterval,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                isPlaying = isPlaying,
-                enabled = enabled,
-                colors = sliderColors,
-                strokeWidth = trackThickness,
-                bufferedFraction = bufferedValue,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.SLIM,
-        SliderStyle.LINEAR,
-        -> {
-            LinearSlider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = enabled,
-                color = color,
-                bufferedFraction = bufferedValue,
-                trackHeight = trackThickness,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = enabled,
-                colors =
-                    SliderDefaults.colors(
-                        activeTrackColor = color,
-                        thumbColor = color,
-                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                    ),
-                modifier = modifier,
-            )
-        }
-    }
+    PlaybackProgressSlider(
+        value = valueProvider(),
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        style = style,
+        isPlaying = isPlaying,
+        enabled = enabled,
+        colors = SliderDefaults.colors(activeTrackColor = color, thumbColor = color),
+        bufferedFraction = bufferedValue,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -605,7 +538,6 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
             isPlaying = PlayerState.isPlaying,
             color = colorScheme.primary,
             modifier = Modifier.weight(1f),
-            isFocused = false,
             bufferedValue = bufferedProgress,
             enabled = !isListenTogetherGuest,
         )

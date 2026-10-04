@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -62,9 +62,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.ui.components.ExpressiveSwitch
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import kotlin.math.roundToInt
@@ -350,73 +348,16 @@ internal fun SliderStylePreview(
             disabledInactiveTrackColor = defaultColors.inactiveTrackColor,
             disabledInactiveTickColor = defaultColors.inactiveTickColor,
         )
-    val thickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
-    val previewModifier = modifier.width(72.dp).height(36.dp).padding(horizontal = 4.dp, vertical = 4.dp)
-    when (style) {
-        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
-            WavySlider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                isPlaying = true,
-                enabled = false,
-                strokeWidth = thickness,
-            )
-        }
-
-        SliderStyle.SQUIGGLY -> {
-            SquigglySlider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                isPlaying = true,
-                enabled = false,
-                strokeWidth = thickness,
-            )
-        }
-
-        SliderStyle.LINEAR, SliderStyle.SLIM -> {
-            Slider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                enabled = false,
-                thumb = {},
-                track = { state ->
-                    PlayerSliderTrack(
-                        sliderState = state,
-                        colors = colors,
-                        trackHeight = thickness,
-                        enabled = false,
-                    )
-                },
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                enabled = false,
-                track = { state ->
-                    PlayerSliderTrack(
-                        sliderState = state,
-                        colors = colors,
-                        trackHeight = thickness,
-                        enabled = false,
-                    )
-                },
-            )
-        }
-    }
+    PlaybackProgressSlider(
+        value = 0.6f,
+        onValueChange = {},
+        onValueChangeFinished = {},
+        modifier = modifier.width(72.dp).clearAndSetSemantics {},
+        style = style,
+        colors = colors,
+        isPlaying = true,
+        enabled = false,
+    )
 }
 
 @Composable
