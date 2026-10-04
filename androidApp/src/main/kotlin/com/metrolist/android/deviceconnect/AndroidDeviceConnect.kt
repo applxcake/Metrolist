@@ -27,8 +27,7 @@ object AndroidDeviceConnect {
     fun intercept(
         command: DcPlaybackCommand,
         expectedQueue: MusicQueueSnapshot? = null,
-    ): Boolean =
-        manager.remote.intercept(command, expectedQueue = expectedQueue) || AndroidListenTogetherManager.isGuestPlaybackLocked
+    ): Boolean = manager.remote.intercept(command, expectedQueue = expectedQueue) || AndroidListenTogetherManager.isGuestPlaybackLocked
 
     internal fun requiredLocalNetworkPermission(): String? = deviceConnectLocalNetworkPermission(Build.VERSION.SDK_INT)
 
