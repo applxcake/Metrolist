@@ -762,8 +762,8 @@ internal fun AppleWordAnimation(
                         }
                     }
                     val ownRemaining = hc.emphasisSpanMs() - (pos - hc.wordStartMs - hc.charDelayMs)
-                    if (pos >= hc.wordStartMs && wordRemaining > 0f) {
-                        if (ownRemaining > 0f) {
+                    if (pos >= hc.wordStartMs) {
+                        if (wordRemaining > 0f && ownRemaining > 0f) {
                             releaseAnim.animateTo(
                                 1f,
                                 tween(
@@ -774,7 +774,11 @@ internal fun AppleWordAnimation(
                         } else {
                             releaseAnim.animateTo(
                                 1f,
-                                tween(durationMillis = 1, delayMillis = (wordRemaining / playbackSpeed).toInt(), easing = LinearEasing),
+                                tween(
+                                    durationMillis = 1000,
+                                    delayMillis = (wordRemaining.coerceAtLeast(0f) / playbackSpeed).toInt(),
+                                    easing = FastOutSlowInEasing,
+                                ),
                             )
                         }
                     } else {
