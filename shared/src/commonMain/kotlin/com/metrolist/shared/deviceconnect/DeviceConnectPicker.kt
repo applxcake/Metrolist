@@ -42,8 +42,8 @@ import com.metrolist.shared.generated.resources.device_connect_grant_permission
 import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair_code_accessibility
 import com.metrolist.shared.generated.resources.device_connect_pair_code_message
-import com.metrolist.shared.generated.resources.device_connect_pair_same_account_message
 import com.metrolist.shared.generated.resources.device_connect_pair_hint
+import com.metrolist.shared.generated.resources.device_connect_pair_same_account_message
 import com.metrolist.shared.generated.resources.device_connect_pair_title
 import com.metrolist.shared.generated.resources.device_connect_paired
 import com.metrolist.shared.generated.resources.device_connect_pairing

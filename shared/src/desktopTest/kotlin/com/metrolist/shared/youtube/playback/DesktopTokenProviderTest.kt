@@ -24,7 +24,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopTokenProviderTest {
-
     @Test
     fun configuredLoopbackProviderIsExternal() {
         val endpoint = DesktopPoTokenEndpoint.parse("http://127.0.0.1:4417/")

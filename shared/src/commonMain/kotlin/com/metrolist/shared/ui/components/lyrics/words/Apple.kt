@@ -1051,7 +1051,15 @@ internal fun AppleWordAnimation(
                             if (scale !=
                                 1.0f
                             ) {
-                                scale(scale, scale, pivot = Offset(drawX + extraPaddingPx + vc.width / 2f, drawY + extraPaddingPx + vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f))
+                                scale(
+                                    scale,
+                                    scale,
+                                    pivot =
+                                        Offset(
+                                            drawX + extraPaddingPx + vc.width / 2f,
+                                            drawY + extraPaddingPx + vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f,
+                                        ),
+                                )
                             }
                         }) {
                             drawText(

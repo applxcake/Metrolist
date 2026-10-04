@@ -61,7 +61,7 @@ internal suspend fun prepareCanvasClips(
             cancellation.ensureActive()
             require(clip.startMs >= 0 && clip.endMs > clip.startMs)
             onSeek(clip.startMs)
-            extractor.seekTo(clip.startMs * 1000, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            extractor.seekTo(clip.startMs * 1000, MediaExtractorCompat.SEEK_TO_CLOSEST_SYNC)
             val startUs = extractor.sampleTime
             check(startUs >= 0 && extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) { "Canvas clip has no keyframe" }
             val endUs = startUs + (clip.endMs - clip.startMs) * 1000

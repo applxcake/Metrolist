@@ -140,7 +140,10 @@ class DeviceConnectRemote(
             }
             if (isFollowing) {
                 val target = state.value.targetId ?: return@enqueue
-                sendChecked(target, DcSyncMessage(DcSyncMessageType.COMMAND, sessionId = expectedSession, command = command, queueRevision = revision))
+                sendChecked(
+                    target,
+                    DcSyncMessage(DcSyncMessageType.COMMAND, sessionId = expectedSession, command = command, queueRevision = revision),
+                )
             } else {
                 handleCommand(localDeviceId(), command, revision)
             }
@@ -235,19 +238,39 @@ class DeviceConnectRemote(
         enqueue {
             if (peerId !in peers) return@enqueue
             when (message.type) {
-                DcSyncMessageType.ATTACH -> handleAttach(peerId, message.auto)
-                DcSyncMessageType.TRANSFER -> handleTransfer(peerId, message)
-                DcSyncMessageType.PULL -> handlePull(peerId, message)
-                DcSyncMessageType.STATE -> receiveState(peerId, message)
-                DcSyncMessageType.UPDATE -> receiveUpdate(peerId, message)
+                DcSyncMessageType.ATTACH -> {
+                    handleAttach(peerId, message.auto)
+                }
+
+                DcSyncMessageType.TRANSFER -> {
+                    handleTransfer(peerId, message)
+                }
+
+                DcSyncMessageType.PULL -> {
+                    handlePull(peerId, message)
+                }
+
+                DcSyncMessageType.STATE -> {
+                    receiveState(peerId, message)
+                }
+
+                DcSyncMessageType.UPDATE -> {
+                    receiveUpdate(peerId, message)
+                }
+
                 DcSyncMessageType.COMMAND -> {
                     if (!isFollowing && peerId in controllers && message.sessionId == state.value.sessionId) {
                         message.command?.let { handleCommand(peerId, it, message.queueRevision) }
                     }
                 }
 
-                DcSyncMessageType.RELEASE -> handleRelease(peerId, message)
-                DcSyncMessageType.ERROR -> handleError(peerId, message)
+                DcSyncMessageType.RELEASE -> {
+                    handleRelease(peerId, message)
+                }
+
+                DcSyncMessageType.ERROR -> {
+                    handleError(peerId, message)
+                }
             }
         }
     }
@@ -403,7 +426,11 @@ class DeviceConnectRemote(
                 current.playback.repeatMode != playback.repeatMode || current.revision != message.revision
         canonical = updated
         controllerAnchorMs = monotonicClockMs()
-        if (changed) applyCanonical(updated, seek = message.seek) else if (applyJob?.isActive != true) correctPosition(updated)
+        if (changed) {
+            applyCanonical(updated, seek = message.seek)
+        } else if (applyJob?.isActive != true) {
+            correctPosition(updated)
+        }
     }
 
     /** Asks the target for a fresh [DcSyncMessageType.STATE]. */
@@ -466,7 +493,12 @@ class DeviceConnectRemote(
             return sendError(peerId, DcSyncError.INVALID_MESSAGE)
         }
         if (isFollowing) {
-            state.value.targetId?.let { send(it, DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = state.value.sessionId, pause = true)) }
+            state.value.targetId?.let {
+                send(
+                    it,
+                    DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = state.value.sessionId, pause = true),
+                )
+            }
             endSession(pause = false)
         }
         val previous = canonical
@@ -815,7 +847,11 @@ class DeviceConnectRemote(
             DcSyncMessage(
                 type = DcSyncMessageType.STATE,
                 sessionId = current.sessionId,
-                snapshot = current.copy(playback = current.playback.copy(positionMs = targetPosition(current)), anchorTimeMs = monotonicClockMs()),
+                snapshot =
+                    current.copy(
+                        playback = current.playback.copy(positionMs = targetPosition(current)),
+                        anchorTimeMs = monotonicClockMs(),
+                    ),
                 queueStateId = current.queueStateId,
             ),
         )

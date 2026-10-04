@@ -891,7 +891,7 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
                 // An update without a session is ignored in every state, so probing cannot disturb a later transfer.
-    val probe = DcSyncMessage(DcSyncMessageType.UPDATE)
+                val probe = DcSyncMessage(DcSyncMessageType.UPDATE)
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) {
                     while (!left.sendPlayback(RIGHT_ID, probe)) delay(10.milliseconds)
                     while (!right.sendPlayback(LEFT_ID, probe)) delay(10.milliseconds)
@@ -1234,7 +1234,10 @@ class DeviceConnectManagerIntegrationTest {
             val localSong = SongItem("local_1", "Local", null, emptyList(), null, duration = 300)
             val leftPort =
                 MemoryPlaybackPort(
-                    DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(localSong), listOf(localSong), 0, originalIndices = listOf(0)), playing = true),
+                    DcLocalPlaybackState(
+                        queue = MusicQueueSnapshot(listOf(localSong), listOf(localSong), 0, originalIndices = listOf(0)),
+                        playing = true,
+                    ),
                 )
             val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
@@ -1248,7 +1251,10 @@ class DeviceConnectManagerIntegrationTest {
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.remote.state.first { it.error == DcSyncError.UNSHAREABLE_QUEUE } }
                 assertFalse(left.remote.isActive)
                 assertTrue(leftPort.audioOutputEnabled.value)
-                assertTrue(rightPort.state.value.queue.displayedItems.isEmpty())
+                assertTrue(
+                    rightPort.state.value.queue.displayedItems
+                        .isEmpty(),
+                )
             } finally {
                 release(left, right)
             }
@@ -1315,7 +1321,6 @@ class DeviceConnectManagerIntegrationTest {
                 release(restored)
             }
         }
-
 }
 
 private fun manager(
