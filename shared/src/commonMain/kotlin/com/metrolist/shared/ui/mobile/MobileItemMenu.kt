@@ -265,6 +265,26 @@ internal fun MobileItemMenu(
 
         is AlbumItem -> {
             val pin = rememberSpeedDialToggle(item, database)
+            var albumSongs by remember(item) { mutableStateOf<List<SongItem>?>(null) }
+            LaunchedEffect(item) {
+                albumSongs =
+                    try {
+                        loadMediaItemSongs(item).filterNot(SongItem::isLocal)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    }
+            }
+            val albumIsDownloaded =
+                !albumSongs.isNullOrEmpty() && albumSongs.orEmpty().all { it.id in downloadedSongIds }
+            val downloadAlbumAction: (() -> Unit)? =
+                albumSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
+                    {
+                        onDismiss()
+                        if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
+                    }
+                }
             ModalBottomSheet(
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
@@ -281,6 +301,9 @@ internal fun MobileItemMenu(
                             album = item,
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
+                            downloadState =
+                                if (albumIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
+                            onDownload = downloadAlbumAction,
                             onPlay = {
                                 onDismiss()
                                 onOpenItem(item)
