@@ -675,8 +675,8 @@
     <string name="ai_same_provider_default">Samma leverantör som standard</string>
     <string name="ai_api_key_label">AI-API-nyckel</string>
     <string name="ai_system_prompt_label">Systeminstruktion</string>
-    <string name="ai_translation_enable">Aktivera AI-översättning</string>
-    <string name="ai_translation_enable_description">Använder cachade översättningar i första hand och slår samman identiska bakgrundsanrop.</string>
+    <string name="ai_translation_enable">Översätt låttexter</string>
+    <string name="ai_translation_enable_description">Visa låttexter på ditt språk under de ursprungliga orden.</string>
     <string name="ai_translation_for_track">AI-översättning av detta spår</string>
     <string name="ai_translation_new_title">Ny AI-översättning av låttext</string>
     <string name="ai_translation_new_desc">Skapa en ny översättning</string>
@@ -833,8 +833,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Identifiera kyrilliska per rad</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Användbart för låtar som blandar flera kyrilliska språk.</string>
     <string name="lyrics_romanization_display">Skärm</string>
-    <string name="lyrics_romanization_enable">Romaniserad text</string>
-    <string name="lyrics_romanization_enable_description">Lägger till lokal romanisering under matchande textrader utan nätverksanrop.</string>
+    <string name="lyrics_romanization_enable">Låttexter med latinska bokstäver</string>
+    <string name="lyrics_romanization_enable_description">Visa med latinska bokstäver hur låttexter på språk som japanska, koreanska eller ryska uttalas.</string>
     <string name="lyrics_romanization_languages_description">Kinesiska rader med enbart hanzi behöver AI-romaniseringsläge för korrekt pinyin.</string>
     <string name="manual">Manuell</string>
     <string name="matching">Motsvarande</string>
@@ -1175,7 +1175,7 @@
     <string name="lyrics_romanize_title">Romanisering</string>
     <string name="settings_ai_lyrics_translation">AI-översättning av låttexter</string>
     <string name="update_available_title">Uppdatering tillgänglig</string>
-    <string name="cast">Sänd</string>
+    <string name="cast">Spela på tv och högtalare</string>
     <string name="cast_to_device">Sänd till en enhet</string>
     <string name="searching_for_cast_devices">Söker efter enheter…</string>
     <string name="no_cast_devices_found">Inga FCast, Google Cast- eller DLNA-enheter hittades</string>
@@ -1597,4 +1597,11 @@
     <string name="no_device_available">Ingen enhet tillgänglig</string>
     <string name="no_device_found">Ingen enhet hittades</string>
     <string name="no_compatible_devices">Ingen enhet som är kompatibel med Google Cast, FCast, DLNA eller Metrolist hittades.</string>
+    <string name="show_player_cast_button">Visa cast-knapp</string>
+    <string name="show_player_video_button">Visa ljud-/videoväljare</string>
+    <string name="onboarding_language_lyrics_description">Välj appens språk och hur låttexter visas.</string>
+    <string name="onboarding_playback_description">Välj om du vill visa videor och spela musik på andra enheter.</string>
+    <string name="app_language_description">Språket som appen visas på.</string>
+    <string name="play_music_videos_description">Visa videon för låtar som har en (använder mer data).</string>
+    <string name="cast_description">Spela musik på din tv, Chromecast eller Sonos-högtalare via samma wifi.</string>
 </resources>

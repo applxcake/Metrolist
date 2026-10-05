@@ -671,8 +671,8 @@
     <string name="ai_same_provider_default">Oletustarjoaja on sama</string>
     <string name="ai_api_key_label">Palvelun API-avain</string>
     <string name="ai_system_prompt_label">Järjestelmän kehote</string>
-    <string name="ai_translation_enable">Ota tekoälykäännökset käyttöön</string>
-    <string name="ai_translation_enable_description">Käyttää ensiksi välimuistissa olevia käännöksiä ja yhdistää useammat taustapyynnöt.</string>
+    <string name="ai_translation_enable">Käännä sanoitukset</string>
+    <string name="ai_translation_enable_description">Näytä sanoitukset omalla kielelläsi alkuperäisten sanojen alla.</string>
     <string name="ai_translation_for_track">Kääännä tämä kappale</string>
     <string name="ai_translation_new_title">Luo uusi tekoälykäännös</string>
     <string name="ai_translation_new_desc">Luo uuden sanoituskäännöksen</string>
@@ -825,8 +825,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Tunnista kyrillinen kirjoitus rivikohtaisesti</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Hyödyllinen kappaleille, joissa sekoittuu useampi kyrillinen kieli.</string>
     <string name="lyrics_romanization_display">Näkymä</string>
-    <string name="lyrics_romanization_enable">Latinalaista sanoitukset</string>
-    <string name="lyrics_romanization_enable_description">Lisää paikallisesti luodun latinalaistetun tekstin sanoitusten alle ilman verkkoa.</string>
+    <string name="lyrics_romanization_enable">Sanoitukset latinalaisin kirjaimin</string>
+    <string name="lyrics_romanization_enable_description">Näytä latinalaisin kirjaimin, miten esimerkiksi japanin-, korean- tai venäjänkieliset sanoitukset lausutaan.</string>
     <string name="lyrics_romanization_languages_description">Kiinalaisilla kirjoitusmerkeillä kirjoitetut rivit tarvitsevat tekoälyä tarkan pinyinin käyttämiseksi.</string>
     <string name="manual">Manuaalinen</string>
     <string name="matching">Etsitään</string>
@@ -1220,7 +1220,7 @@
     <string name="details_desc">Näytä kappaleen tiedot</string>
     <string name="cast_to_device">Striimaa laitteisiin</string>
     <string name="lyrics_romanize_title">Latinalaistaminen</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Toista televisiossa ja kaiuttimissa</string>
     <string name="cast_unsupported_stream">Tällä kappaleella ei ole striimaukseen sopivaa striimiä.</string>
     <string name="username">Käyttäjänimi</string>
     <string name="cache_size_warning_title">Odotahan hetki!</string>
@@ -2018,4 +2018,11 @@
     <string name="no_device_available">Ei saatavilla olevia laitteita</string>
     <string name="no_device_found">Laitetta ei löytynyt</string>
     <string name="no_compatible_devices">Google Cast-, FCast-, DLNA- tai Metrolist-yhteensopivaa laitetta ei löytynyt.</string>
+    <string name="show_player_cast_button">Näytä suoratoistopainike</string>
+    <string name="show_player_video_button">Näytä äänen ja videon valitsin</string>
+    <string name="onboarding_language_lyrics_description">Valitse sovelluksen kieli ja sanoitusten näyttötapa.</string>
+    <string name="onboarding_playback_description">Valitse, näytetäänkö videoita ja toistetaanko musiikkia muilla laitteilla.</string>
+    <string name="app_language_description">Kieli, jolla sovellus näytetään.</string>
+    <string name="play_music_videos_description">Näytä video kappaleista, joilla sellainen on (käyttää enemmän dataa).</string>
+    <string name="cast_description">Toista musiikkia televisiossa, Chromecastissa tai Sonos-kaiuttimissa samassa Wi-Fi-verkossa.</string>
 </resources>

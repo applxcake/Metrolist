@@ -233,4 +233,17 @@
     <string name="no_device_available">Καμία διαθέσιμη συσκευή</string>
     <string name="no_device_found">Δεν βρέθηκε συσκευή</string>
     <string name="no_compatible_devices">Δεν βρέθηκε συσκευή συμβατή με Google Cast, FCast, DLNA ή Metrolist.</string>
+    <string name="show_player_cast_button">Εμφάνιση κουμπιού μετάδοσης</string>
+    <string name="show_player_video_button">Εμφάνιση επιλογέα ήχου και βίντεο</string>
+    <string name="onboarding_language_lyrics_description">Επιλέξτε τη γλώσσα της εφαρμογής και πώς εμφανίζονται οι στίχοι.</string>
+    <string name="onboarding_playback_description">Επιλέξτε αν θα εμφανίζονται βίντεο και αν θα παίζει μουσική σε άλλες συσκευές.</string>
+    <string name="ai_translation_enable">Μετάφραση στίχων</string>
+    <string name="ai_translation_enable_description">Εμφανίζει τους στίχους στη γλώσσα σας κάτω από τις αρχικές λέξεις.</string>
+    <string name="lyrics_romanization_enable">Στίχοι με λατινικά γράμματα</string>
+    <string name="lyrics_romanization_enable_description">Δείχνει με λατινικά γράμματα πώς προφέρονται στίχοι σε γλώσσες όπως τα ιαπωνικά, τα κορεατικά ή τα ρωσικά.</string>
+    <string name="cast">Μουσική σε τηλεόραση και ηχεία</string>
+    <string name="app_language_description">Η γλώσσα στην οποία εμφανίζεται η εφαρμογή.</string>
+    <string name="play_music_videos_description">Εμφανίζει το βίντεο για τραγούδια που έχουν ένα (χρησιμοποιεί περισσότερα δεδομένα).</string>
+    <string name="cast_description">Παίξτε μουσική στην τηλεόραση, στο Chromecast ή σε ηχεία Sonos στο ίδιο Wi-Fi.</string>
+    <string name="app_language">Γλώσσα εφαρμογής</string>
 </resources>

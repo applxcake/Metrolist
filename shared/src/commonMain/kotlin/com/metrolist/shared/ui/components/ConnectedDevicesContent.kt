@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.no_device_available
 import com.metrolist.shared.generated.resources.no_device_connected
 import com.metrolist.shared.generated.resources.no_device_found
 import com.metrolist.shared.generated.resources.scrobble_connecting
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -72,8 +73,8 @@ fun ConnectedDevicesContent(
     permissionRequired: Boolean = false,
     closeButtonModifier: Modifier = Modifier,
 ) {
-    val activeCast = castState.device.takeIf { castState.status != CastConnectionStatus.DISCONNECTED }
-    val availableCast = devices.filterNot { it.id == activeCast?.id }
+    val activeCast = castState.device.takeIf { Settings.shared.castEnabled && castState.status != CastConnectionStatus.DISCONNECTED }
+    val availableCast = devices.filter { Settings.shared.castEnabled && it.id != activeCast?.id }
     val peers = deviceState?.peers.orEmpty().filter { it.state == DeviceConnectManager.PeerState.CONNECTED }
     val activePeer = peers.firstOrNull { it.id == syncState.targetId && it.id != deviceState?.localDeviceId }
     val availablePeers = peers.filterNot { it.id == activePeer?.id }
@@ -186,7 +187,10 @@ fun ConnectedDevicesContent(
                 }
             }
         }
-        castState.error?.let { Text(stringResource(it.stringResource), color = MaterialTheme.colorScheme.error) }
+        castState.error
+            ?.takeIf {
+                Settings.shared.castEnabled
+            }?.let { Text(stringResource(it.stringResource), color = MaterialTheme.colorScheme.error) }
         if (syncState.error != null || syncState.controllerIds.isNotEmpty()) DeviceConnectPlaybackStatus(syncState)
         if (deviceState != null) {
             if (!deviceState.enabled && onEnableDeviceConnect != null) {

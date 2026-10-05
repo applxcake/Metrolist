@@ -635,8 +635,8 @@
     <string name="ai_same_provider_default">Lalai pembekal yang sama</string>
     <string name="ai_api_key_label">Kunci API AI</string>
     <string name="ai_system_prompt_label">Gesaan sistem</string>
-    <string name="ai_translation_enable">Aktifkan terjemahan AI</string>
-    <string name="ai_translation_enable_description">Menggunakan terjemahan dalam cache terlebih dahulu dan menggabungkan permintaan latar belakang yang serupa.</string>
+    <string name="ai_translation_enable">Terjemahkan lirik</string>
+    <string name="ai_translation_enable_description">Paparkan lirik dalam bahasa anda di bawah kata-kata asal.</string>
     <string name="ai_translation_for_track">Terjemahan AI untuk trek ini</string>
     <string name="ai_translation_new_title">Terjemahan lirik AI baharu</string>
     <string name="ai_translation_new_desc">Cipta terjemahan baharu</string>
@@ -792,7 +792,7 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Kesan aksara Sirilik bagi setiap baris</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Berguna untuk lagu yang menggabungkan beberapa bahasa yang menggunakan aksara Cyril.</string>
     <string name="lyrics_romanization_display">Paparan</string>
-    <string name="lyrics_romanization_enable">Lirik dalam tulisan Rumi</string>
+    <string name="lyrics_romanization_enable">Lirik dalam huruf Latin</string>
     <string name="manual">Manual</string>
     <string name="matching">Padanan</string>
     <string name="metadata_refreshed">Metadata disegarkan semula</string>
@@ -1000,4 +1000,14 @@
     <string name="no_device_available">Tiada peranti tersedia</string>
     <string name="no_device_found">Tiada peranti ditemui</string>
     <string name="no_compatible_devices">Tiada peranti yang serasi dengan Google Cast, FCast, DLNA atau Metrolist ditemui.</string>
+    <string name="show_player_cast_button">Tunjukkan butang penghantaran</string>
+    <string name="show_player_video_button">Tunjukkan pemilih audio/video</string>
+    <string name="onboarding_language_lyrics_description">Pilih bahasa aplikasi dan cara lirik dipaparkan.</string>
+    <string name="onboarding_playback_description">Pilih sama ada mahu memaparkan video dan memainkan muzik pada peranti lain.</string>
+    <string name="lyrics_romanization_enable_description">Paparkan cara menyebut lirik dalam huruf Latin untuk bahasa seperti Jepun, Korea atau Rusia.</string>
+    <string name="cast">Mainkan pada TV dan pembesar suara</string>
+    <string name="app_language_description">Bahasa yang digunakan dalam aplikasi.</string>
+    <string name="play_music_videos_description">Paparkan video bagi lagu yang mempunyainya (menggunakan lebih banyak data).</string>
+    <string name="cast_description">Mainkan muzik pada TV, Chromecast atau pembesar suara Sonos yang disambungkan ke Wi-Fi yang sama.</string>
+    <string name="app_language">Bahasa aplikasi</string>
 </resources>

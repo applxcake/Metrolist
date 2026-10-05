@@ -812,30 +812,34 @@ private fun SettingsRootRow(
 }
 
 @Composable
-private fun SettingsItemGroup(
+internal fun SettingsItemGroup(
     group: SettingsGroupRegistration,
     highlightedItemId: String?,
     onSettingValueChanged: () -> Unit,
     onItemClick: (SettingsItemRegistration) -> Unit,
+    horizontalPadding: Dp = 16.dp,
+    showHeading: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = group.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.semantics { heading() },
-            )
-            group.description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (showHeading) {
+            Column(
+                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = group.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                group.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             group.items.forEachIndexed { index, item ->

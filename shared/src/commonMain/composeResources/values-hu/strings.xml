@@ -235,4 +235,17 @@
     <string name="no_device_available">Nincs elérhető eszköz</string>
     <string name="no_device_found">Nem található eszköz</string>
     <string name="no_compatible_devices">Nem található Google Cast-, FCast-, DLNA- vagy Metrolist-kompatibilis eszköz.</string>
+    <string name="show_player_cast_button">Átküldés gomb megjelenítése</string>
+    <string name="show_player_video_button">Hang- és videóválasztó megjelenítése</string>
+    <string name="onboarding_language_lyrics_description">Válaszd ki az alkalmazás nyelvét és a dalszövegek megjelenítését.</string>
+    <string name="onboarding_playback_description">Válaszd ki, hogy szeretnél-e videókat látni és más eszközökön zenét lejátszani.</string>
+    <string name="ai_translation_enable">Dalszövegek fordítása</string>
+    <string name="ai_translation_enable_description">Megjeleníti a dalszöveget a saját nyelveden az eredeti sorok alatt.</string>
+    <string name="lyrics_romanization_enable">Dalszövegek latin betűkkel</string>
+    <string name="lyrics_romanization_enable_description">Latin betűkkel mutatja meg például a japán, koreai vagy orosz dalszövegek kiejtését.</string>
+    <string name="cast">Lejátszás tévén és hangszórókon</string>
+    <string name="app_language_description">Az alkalmazás megjelenítési nyelve.</string>
+    <string name="play_music_videos_description">Megjeleníti a videót azoknál a daloknál, amelyekhez van (több adatot használ).</string>
+    <string name="cast_description">Játssz le zenét az ugyanahhoz a Wi-Fi-hálózathoz csatlakozó tévéden, Chromecastodon vagy Sonos hangszóróidon.</string>
+    <string name="app_language">Alkalmazás nyelve</string>
 </resources>

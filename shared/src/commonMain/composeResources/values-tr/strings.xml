@@ -679,8 +679,8 @@
     <string name="ai_same_provider_default">Aynı sağlayıcı varsayılanı</string>
     <string name="ai_api_key_label">Yapay zekâ API anahtarı</string>
     <string name="ai_system_prompt_label">Sistem istemi</string>
-    <string name="ai_translation_enable">Yapay zekâ çevirisini etkinleştir</string>
-    <string name="ai_translation_enable_description">Önce önbelleğe alınmış çevirileri kullanır ve yinelenen arka plan isteklerini birleştirir.</string>
+    <string name="ai_translation_enable">Şarkı sözlerini çevir</string>
+    <string name="ai_translation_enable_description">Şarkı sözlerini kendi dilinizde, özgün sözlerin altında gösterir.</string>
     <string name="ai_translation_for_track">Bu parça için yapay zekâ çevirisi</string>
     <string name="ai_translation_new_title">Yeni yapay zekâ şarkı sözü çevirisi</string>
     <string name="ai_translation_new_desc">Yeni bir çeviri oluşturun</string>
@@ -837,8 +837,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Satır başına Kiril alfabesini algıla</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Birden fazla Kiril dilini karıştıran şarkılar için kullanışlıdır.</string>
     <string name="lyrics_romanization_display">Görünüm</string>
-    <string name="lyrics_romanization_enable">Şarkı sözlerini latinize et</string>
-    <string name="lyrics_romanization_enable_description">Ağ çağrısı yapmadan eşleşen söz satırlarının altına yerel latin alfabesi okunuşunu ekler.</string>
+    <string name="lyrics_romanization_enable">Sözleri Latin harfleriyle göster</string>
+    <string name="lyrics_romanization_enable_description">Japonca, Korece veya Rusça gibi dillerdeki şarkı sözlerinin okunuşunu Latin harfleriyle gösterir.</string>
     <string name="lyrics_romanization_languages_description">Yalnızca Çince hanzi içeren satırlar, doğru pinyin için yapay zekâ latinleştirme moduna ihtiyaç duyar.</string>
     <string name="manual">Manuel</string>
     <string name="matching">Eşleştiriliyor</string>
@@ -1180,7 +1180,7 @@
     <string name="lyrics_offset">Şarkı Sözü Zaman Kayması</string>
     <string name="settings_ai_lyrics_translation">Yapay Zekâ Şarkı Sözü Çevirisi</string>
     <string name="update_available_title">Güncelleme mevcut</string>
-    <string name="cast">Yayınla</string>
+    <string name="cast">TV ve hoparlörlerde çal</string>
     <string name="cast_to_device">Bir cihaza yayınla</string>
     <string name="searching_for_cast_devices">Cihazlar aranıyor…</string>
     <string name="no_cast_devices_found">FCast, Google Cast veya DLNA cihazı bulunamadı</string>
@@ -2006,4 +2006,11 @@
     <string name="no_device_available">Kullanılabilir cihaz yok</string>
     <string name="no_device_found">Cihaz bulunamadı</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA veya Metrolist ile uyumlu cihaz bulunamadı.</string>
+    <string name="show_player_cast_button">Yayın düğmesini göster</string>
+    <string name="show_player_video_button">Ses/video seçiciyi göster</string>
+    <string name="onboarding_language_lyrics_description">Uygulamanın dilini ve şarkı sözlerinin nasıl görüneceğini seçin.</string>
+    <string name="onboarding_playback_description">Videoların gösterilip gösterilmeyeceğini ve başka cihazlarda müzik çalınıp çalınmayacağını seçin.</string>
+    <string name="app_language_description">Uygulamanın gösterildiği dil.</string>
+    <string name="play_music_videos_description">Videosu olan şarkıların videosunu gösterir (daha fazla veri kullanır).</string>
+    <string name="cast_description">Aynı Wi-Fi ağına bağlı TV, Chromecast veya Sonos hoparlörlerinizde müzik çalın.</string>
 </resources>

@@ -700,8 +700,8 @@
     <string name="ai_same_provider_default">Stejné jako výchozí nastavení poskytovatele</string>
     <string name="ai_api_key_label">AI API klíč</string>
     <string name="ai_system_prompt_label">Systémový prompt</string>
-    <string name="ai_translation_enable">Povolit AI překlad</string>
-    <string name="ai_translation_enable_description">Použít nejprve překlady v mezipaměti a sloučit duplicitní požadavky na pozadí</string>
+    <string name="ai_translation_enable">Překládat texty písní</string>
+    <string name="ai_translation_enable_description">Zobrazí text písně ve vašem jazyce pod původními slovy.</string>
     <string name="ai_translation_for_track">AI překlad pro tuto skladbu</string>
     <string name="ai_translation_new_title">Nový AI překlad textu skladby</string>
     <string name="ai_translation_new_desc">Vytvořit nový překlad</string>
@@ -855,8 +855,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detekovat cyrilici řádek po řádku</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Užitečné pro skladby, které kombinují několik jazyků s cyrilicí.</string>
     <string name="lyrics_romanization_display">Zobrazení</string>
-    <string name="lyrics_romanization_enable">Přepsat text skladby do latinky</string>
-    <string name="lyrics_romanization_enable_description">Přidává lokální přepis do latinky pod odpovídajícími verši bez nutnosti připojení k síti</string>
+    <string name="lyrics_romanization_enable">Texty písní latinkou</string>
+    <string name="lyrics_romanization_enable_description">Ukáže latinkou, jak se vyslovují texty v jazycích jako japonština, korejština nebo ruština.</string>
     <string name="lyrics_romanization_languages_description">Řádky pouze s čínskými znaky vyžadují režím AI pro přepis do latinky pro přesný pinyin.</string>
     <string name="manual">Manuální</string>
     <string name="matching">Hledání shody</string>
@@ -1243,7 +1243,7 @@
     <string name="lyrics_romanize_title">Přepis do latinky</string>
     <string name="settings_ai_lyrics_translation">Překlad textů skladeb pomocí AI</string>
     <string name="update_available_title">Aktualizace je dostupná</string>
-    <string name="cast">Sdílení obrazovky</string>
+    <string name="cast">Přehrávat na TV a reproduktorech</string>
     <string name="cast_to_device">Sdílet obrazovku na zařízení</string>
     <string name="searching_for_cast_devices">Vyhledávají se zařízení…</string>
     <string name="no_cast_devices_found">Nebyla nalezena žádná FCast, Google Cast nebo DLNA zařízení</string>
@@ -2111,4 +2111,11 @@
     <string name="no_device_available">Žádné dostupné zařízení</string>
     <string name="no_device_found">Nebylo nalezeno žádné zařízení</string>
     <string name="no_compatible_devices">Nebylo nalezeno zařízení kompatibilní s Google Cast, FCast, DLNA nebo Metrolist.</string>
+    <string name="show_player_cast_button">Zobrazit tlačítko odesílání</string>
+    <string name="show_player_video_button">Zobrazit přepínač zvuku a videa</string>
+    <string name="onboarding_language_lyrics_description">Vyberte jazyk aplikace a způsob zobrazení textů písní.</string>
+    <string name="onboarding_playback_description">Vyberte, zda zobrazovat videa a přehrávat hudbu na dalších zařízeních.</string>
+    <string name="app_language_description">Jazyk, ve kterém se aplikace zobrazuje.</string>
+    <string name="play_music_videos_description">Zobrazí video u písní, které ho mají (spotřebuje více dat).</string>
+    <string name="cast_description">Přehrává hudbu na televizi, Chromecastu nebo reproduktorech Sonos ve stejné síti Wi-Fi.</string>
 </resources>

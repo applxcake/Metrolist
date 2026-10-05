@@ -472,4 +472,17 @@
     <string name="no_device_available">ఏ పరికరం అందుబాటులో లేదు</string>
     <string name="no_device_found">ఏ పరికరం కనుగొనబడలేదు</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA లేదా Metrolistకు అనుకూలమైన పరికరం కనుగొనబడలేదు.</string>
+    <string name="show_player_cast_button">కాస్ట్ బటన్ చూపించు</string>
+    <string name="show_player_video_button">ఆడియో/వీడియో ఎంపికను చూపించు</string>
+    <string name="onboarding_language_lyrics_description">యాప్ భాషను, పాటల సాహిత్యం కనిపించే విధానాన్ని ఎంచుకోండి.</string>
+    <string name="onboarding_playback_description">వీడియోలు చూపించాలా, ఇతర పరికరాల్లో సంగీతం వినాలా అనేది ఎంచుకోండి.</string>
+    <string name="ai_translation_enable">పాటల సాహిత్యాన్ని అనువదించండి</string>
+    <string name="ai_translation_enable_description">అసలు సాహిత్యం కింద మీ భాషలో పాట సాహిత్యాన్ని చూపించండి.</string>
+    <string name="lyrics_romanization_enable">సాహిత్యాన్ని లాటిన్ అక్షరాల్లో చూపించండి</string>
+    <string name="lyrics_romanization_enable_description">జపనీస్, కొరియన్ లేదా రష్యన్ వంటి భాషల్లోని సాహిత్యాన్ని ఎలా పలకాలో లాటిన్ అక్షరాల్లో చూపించండి.</string>
+    <string name="cast">టీవీ, స్పీకర్లలో వినండి</string>
+    <string name="app_language_description">యాప్ కనిపించే భాష.</string>
+    <string name="play_music_videos_description">వీడియో ఉన్న పాటలకు వీడియో చూపించండి (ఎక్కువ డేటా ఖర్చవుతుంది).</string>
+    <string name="cast_description">అదే వైఫైకి కనెక్ట్ అయిన మీ టీవీ, Chromecast లేదా Sonos స్పీకర్లలో సంగీతం వినండి.</string>
+    <string name="app_language">యాప్ భాష</string>
 </resources>

@@ -59,4 +59,17 @@
     <string name="no_device_available">Ingen enhed tilgængelig</string>
     <string name="no_device_found">Ingen enhed fundet</string>
     <string name="no_compatible_devices">Ingen kompatibel Google Cast-, FCast-, DLNA- eller Metrolist-enhed fundet.</string>
+    <string name="show_player_cast_button">Vis knap til casting</string>
+    <string name="show_player_video_button">Vis lyd-/videovælger</string>
+    <string name="onboarding_language_lyrics_description">Vælg appens sprog, og hvordan sangtekster vises.</string>
+    <string name="onboarding_playback_description">Vælg, om du vil vise videoer og afspille musik på andre enheder.</string>
+    <string name="ai_translation_enable">Oversæt sangtekster</string>
+    <string name="ai_translation_enable_description">Vis sangtekster på dit sprog under de oprindelige ord.</string>
+    <string name="lyrics_romanization_enable">Sangtekster med latinske bogstaver</string>
+    <string name="lyrics_romanization_enable_description">Vis med latinske bogstaver, hvordan sangtekster på sprog som japansk, koreansk eller russisk udtales.</string>
+    <string name="cast">Afspil på tv og højttalere</string>
+    <string name="app_language_description">Det sprog, appen vises på.</string>
+    <string name="play_music_videos_description">Vis videoen til sange, der har en (bruger mere data).</string>
+    <string name="cast_description">Afspil musik på dit tv, Chromecast eller Sonos-højttalere på samme Wi-Fi.</string>
+    <string name="app_language">Appens sprog</string>
 </resources>

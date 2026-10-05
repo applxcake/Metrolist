@@ -30,6 +30,7 @@ import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
+import com.metrolist.shared.constants.CastEnabledKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
@@ -86,6 +87,8 @@ import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
+import com.metrolist.shared.constants.ShowPlayerCastButtonKey
+import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
@@ -201,7 +204,12 @@ class Settings(
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
-    var playerCanvasEnabled by preference(false)
+    var castEnabled by preference(CastEnabledKey, true)
+    var showPlayerCastButton by preference(ShowPlayerCastButtonKey, true)
+    var showPlayerVideoButton by preference(ShowPlayerVideoButtonKey, true)
+
+    val isPlayerCastButtonVisible: Boolean
+        get() = castEnabled && showPlayerCastButton
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
     var sliderStyle by preference(SliderStyle.SQUIGGLY)
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
@@ -224,7 +232,7 @@ class Settings(
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
 
     val isPlayerCanvasEnabled: Boolean
-        get() = playerCanvasEnabled || playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
+        get() = enableAnimatedCovers
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
@@ -252,7 +260,7 @@ class Settings(
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
     var seekDurationSeconds by preference(SeekDurationSecondsKey, 10)
-    var stopMusicOnTaskClear by preference(false)
+    var stopMusicOnTaskClear by preference(true)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,
@@ -685,6 +693,15 @@ class Settings(
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
             settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
         }
+        val canvas = backup.entries.firstOrNull { it.key == "playerCanvasEnabled" }
+        if (canvas != null) {
+            val covers =
+                backup.entries
+                    .firstOrNull { it.key == "enableAnimatedCovers" }
+                    ?.value
+                    ?.toBooleanStrict() ?: false
+            settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
+        }
         preferenceRefreshers.forEach { it() }
     }
 
@@ -707,6 +724,10 @@ class Settings(
                 values
                     .toMutableMap()
                     .also { legacy ->
+                        legacy.remove("playerCanvasEnabled")?.let { canvas ->
+                            legacy["enableAnimatedCovers"] =
+                                (legacyBoolean(canvas) == true) && (legacy["enableAnimatedCovers"]?.let(::legacyBoolean) == true)
+                        }
                         if (legacy.remove("pureBlack")?.let(::legacyBoolean) == true) {
                             legacy["themeMode"] = ThemeMode.PURE_BLACK.name
                         }
@@ -909,6 +930,7 @@ internal val retiredPortableSettingTypes =
         "discordRpcButton1Url" to SettingType.STRING,
         "discordRpcButton2Text" to SettingType.STRING,
         "discordRpcButton2Url" to SettingType.STRING,
+        "playerCanvasEnabled" to SettingType.BOOLEAN,
         "highQualityJapaneseRomanization" to SettingType.BOOLEAN,
         "japaneseDictionaryStatus" to SettingType.STRING,
         "lastLibraryItemsJson" to SettingType.STRING,

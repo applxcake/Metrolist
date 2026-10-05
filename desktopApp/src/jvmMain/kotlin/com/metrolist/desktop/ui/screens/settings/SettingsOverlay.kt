@@ -31,6 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.appLanguageChoices
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryState
@@ -121,18 +122,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             )
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
     val systemLocale = Locale.getDefault()
-    val appLanguageChoices =
-        DesktopLocaleManager.languages().map { language ->
-            SettingsChoice(
-                id = language.tag,
-                label =
-                    when {
-                        language.isSystem -> systemDefaultLabel
-                        language.tag == "hin" -> stringResource(Res.string.language_hinglish)
-                        else -> requireNotNull(language.displayName)
-                    },
-            )
-        }
+    val appLanguageChoices = appLanguageChoices()
     val deviceLanguageLabel = stringResource(Res.string.device_language)
     val lyricsTargetLanguageChoices =
         listOf(SettingsChoice("device", deviceLanguageLabel)) + appLanguageChoices.filterNot { it.id == GlobalYouTube.SYSTEM }

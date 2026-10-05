@@ -15,7 +15,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 10
+private const val LEGACY_MIGRATION_VERSION = 11
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -50,6 +50,7 @@ private val removedUnusedSettingsKeys =
 
 internal val removedLegacyKeys =
     setOf(
+        "playerCanvasEnabled",
         "hidePlayerThumbnail",
         "defaultLibraryChip",
         "newPlayerDesign",
@@ -305,6 +306,16 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
         }
     }
     migrateCanvasThumbnailStyle(settings)
+    if (settings.hasKey("playerCanvasEnabled")) {
+        val canvas =
+            settings.readBooleanOrNull("playerCanvasEnabled")
+                ?: settings.readStringOrNull("playerCanvasEnabled")?.toBooleanStrictOrNull() ?: false
+        val covers =
+            settings.readBooleanOrNull("enableAnimatedCovers")
+                ?: settings.readStringOrNull("enableAnimatedCovers")?.toBooleanStrictOrNull() ?: false
+        settings.putBoolean("enableAnimatedCovers", canvas && covers)
+        settings.remove("playerCanvasEnabled")
+    }
     if (settings.readBooleanOrNull("pureBlack") == true) {
         settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
     }

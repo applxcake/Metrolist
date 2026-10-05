@@ -592,8 +592,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detecteer Cyrillisch per regel</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Handig voor nummers die meerdere Cyrillische talen gebruiken.</string>
     <string name="lyrics_romanization_display">Weergave</string>
-    <string name="lyrics_romanization_enable">Teksten in het Latijnse alfabet weergeven</string>
-    <string name="lyrics_romanization_enable_description">Voegt lokale romanisatie toe onder de bijbehorende songtekstregels zonder dat er een netwerkverbinding nodig is.</string>
+    <string name="lyrics_romanization_enable">Songteksten in Latijnse letters</string>
+    <string name="lyrics_romanization_enable_description">Toon in Latijnse letters hoe je songteksten uitspreekt in talen zoals Japans, Koreaans of Russisch.</string>
     <string name="manual">Manueel</string>
     <string name="matching">Herkenning</string>
     <string name="metadata_refreshed">Metadata herladen</string>
@@ -905,7 +905,7 @@
     <string name="lyrics_romanize_title">Romanisering</string>
     <string name="settings_ai_lyrics_translation">AI vertaling van songteksten</string>
     <string name="update_available_title">Update beschikbaar</string>
-    <string name="cast">Stream</string>
+    <string name="cast">Afspelen op tv en speakers</string>
     <string name="cast_to_device">Naar een apparaat streamen</string>
     <string name="searching_for_cast_devices">Apparaten zoeken…</string>
     <string name="no_cast_devices_found">Geen FCast, Google Cast, of DLNA apparaten gevonden</string>
@@ -1183,4 +1183,13 @@
     <string name="no_device_available">Geen apparaat beschikbaar</string>
     <string name="no_device_found">Geen apparaat gevonden</string>
     <string name="no_compatible_devices">Geen apparaat gevonden dat compatibel is met Google Cast, FCast, DLNA of Metrolist.</string>
+    <string name="show_player_cast_button">Castknop tonen</string>
+    <string name="show_player_video_button">Audio-/videokiezer tonen</string>
+    <string name="onboarding_language_lyrics_description">Kies de taal van de app en hoe songteksten worden getoond.</string>
+    <string name="onboarding_playback_description">Kies of je video’s wilt zien en muziek wilt afspelen op andere apparaten.</string>
+    <string name="ai_translation_enable">Songteksten vertalen</string>
+    <string name="ai_translation_enable_description">Toon songteksten in je eigen taal onder de oorspronkelijke woorden.</string>
+    <string name="app_language_description">De taal waarin de app wordt weergegeven.</string>
+    <string name="play_music_videos_description">Toon de video bij nummers die er een hebben (verbruikt meer data).</string>
+    <string name="cast_description">Speel muziek af op je tv, Chromecast of Sonos-speakers via hetzelfde wifi-netwerk.</string>
 </resources>

@@ -42,6 +42,7 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -105,19 +106,7 @@ fun SettingsScreen(
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
     val systemDefaultLabel = stringResource(R.string.app_language_system)
     val hinglishLabel = stringResource(R.string.language_hinglish)
-    val contentLanguageChoices =
-        remember(systemLocale, systemDefaultLabel, hinglishLabel) {
-            listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-                BuildConfig.BUNDLED_LANGUAGE_TAGS
-                    .split(',')
-                    .asSequence()
-                    .map { tag ->
-                        val locale = Locale.forLanguageTag(tag)
-                        val label = if (tag == "hin") hinglishLabel else locale.getDisplayName(locale).ifBlank { tag }
-                        SettingsChoice(tag, label)
-                    }.sortedBy(SettingsChoice::label)
-                    .toList()
-        }
+    val contentLanguageChoices = rememberAppLanguageChoices()
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +

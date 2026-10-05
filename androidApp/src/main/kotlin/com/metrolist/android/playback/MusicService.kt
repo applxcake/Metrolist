@@ -295,7 +295,7 @@ class MusicService :
         castManager =
             JvmCastManager(
                 scope = serviceScope,
-                mdnsDiscovery = AndroidMdnsCastDiscovery(this),
+                discoveryFactory = { AndroidMdnsCastDiscovery(this) },
                 localAddresses = ::castNetworkAddresses,
                 appVersion = BuildConfig.APP_VERSION,
             )
@@ -454,6 +454,7 @@ class MusicService :
     }
 
     fun castTo(device: CastDevice) {
+        if (!Settings.shared.castEnabled) return
         if (!canStartCast()) return
         val song = player.currentSong.value
         if (song == null) {

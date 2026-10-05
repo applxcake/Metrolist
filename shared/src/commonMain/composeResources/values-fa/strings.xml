@@ -341,4 +341,17 @@
     <string name="no_device_available">دستگاهی در دسترس نیست</string>
     <string name="no_device_found">دستگاهی پیدا نشد</string>
     <string name="no_compatible_devices">هیچ دستگاه سازگاری با Google Cast، FCast، DLNA یا Metrolist پیدا نشد.</string>
+    <string name="show_player_cast_button">نمایش دکمهٔ پخش روی دستگاه</string>
+    <string name="show_player_video_button">نمایش انتخابگر صدا و ویدیو</string>
+    <string name="onboarding_language_lyrics_description">زبان برنامه و شیوهٔ نمایش متن ترانه‌ها را انتخاب کنید.</string>
+    <string name="onboarding_playback_description">انتخاب کنید که ویدئوها نمایش داده شوند و موسیقی از دستگاه‌های دیگر پخش شود یا نه.</string>
+    <string name="ai_translation_enable">ترجمهٔ متن ترانه‌ها</string>
+    <string name="ai_translation_enable_description">متن ترانه را به زبان شما زیر واژه‌های اصلی نشان می‌دهد.</string>
+    <string name="lyrics_romanization_enable">متن ترانه با حروف لاتین</string>
+    <string name="lyrics_romanization_enable_description">تلفظ متن ترانه را برای زبان‌هایی مانند ژاپنی، کره‌ای یا روسی با حروف لاتین نشان می‌دهد.</string>
+    <string name="cast">پخش از تلویزیون و بلندگوها</string>
+    <string name="app_language_description">زبانی که برنامه با آن نمایش داده می‌شود.</string>
+    <string name="play_music_videos_description">ویدئوی آهنگ‌هایی را که ویدئو دارند نشان می‌دهد (اینترنت بیشتری مصرف می‌کند).</string>
+    <string name="cast_description">موسیقی را از تلویزیون، Chromecast یا بلندگوهای Sonos متصل به همان وای‌فای پخش کنید.</string>
+    <string name="app_language">زبان برنامه</string>
 </resources>

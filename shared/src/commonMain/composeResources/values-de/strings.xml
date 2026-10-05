@@ -675,8 +675,8 @@
     <string name="ai_same_provider_default">Standard desselben Anbieters</string>
     <string name="ai_api_key_label">KI-API-Schlüssel</string>
     <string name="ai_system_prompt_label">System-Prompt</string>
-    <string name="ai_translation_enable">KI-Übersetzung aktivieren</string>
-    <string name="ai_translation_enable_description">Verwendet zuerst gecachte Übersetzungen und fasst duplizierte Hintergrundanfragen zusammen.</string>
+    <string name="ai_translation_enable">Liedtexte übersetzen</string>
+    <string name="ai_translation_enable_description">Zeigt Liedtexte in deiner Sprache unter den ursprünglichen Zeilen an.</string>
     <string name="ai_translation_for_track">KI-Übersetzung für diesen Song</string>
     <string name="ai_translation_new_title">Neue KI-Lyrics-Übersetzung</string>
     <string name="ai_translation_new_desc">Erstelle eine neue Übersetzung</string>
@@ -833,8 +833,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen.</string>
     <string name="lyrics_romanization_display">Anzeige</string>
-    <string name="lyrics_romanization_enable">Lyrics romanisieren</string>
-    <string name="lyrics_romanization_enable_description">Fügt lokale Romanisierung unter passenden Zeilen hinzu, ohne Netzwerkaufrufe.</string>
+    <string name="lyrics_romanization_enable">Liedtexte in lateinischen Buchstaben</string>
+    <string name="lyrics_romanization_enable_description">Zeigt in lateinischen Buchstaben, wie Liedtexte etwa auf Japanisch, Koreanisch oder Russisch ausgesprochen werden.</string>
     <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin.</string>
     <string name="manual">Manuell</string>
     <string name="matching">Übereinstimmend</string>
@@ -1176,7 +1176,7 @@
     <string name="lyrics_offset">Lyrics-Offset</string>
     <string name="settings_ai_lyrics_translation">KI-Lyrics-Übersetzung</string>
     <string name="update_available_title">Update verfügbar</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Auf Fernsehern und Lautsprechern abspielen</string>
     <string name="cast_to_device">Auf ein Gerät übertragen</string>
     <string name="searching_for_cast_devices">Suche nach Geräten…</string>
     <string name="no_cast_devices_found">Keine FCast-, Google Cast- oder DLNA-Geräte gefunden</string>
@@ -2032,4 +2032,11 @@
     <string name="no_device_available">Kein Gerät verfügbar</string>
     <string name="no_device_found">Kein Gerät gefunden</string>
     <string name="no_compatible_devices">Kein mit Google Cast, FCast, DLNA oder Metrolist kompatibles Gerät gefunden.</string>
+    <string name="show_player_cast_button">Cast-Schaltfläche anzeigen</string>
+    <string name="show_player_video_button">Audio-/Videoauswahl anzeigen</string>
+    <string name="onboarding_language_lyrics_description">Wähle die Sprache der App und wie Liedtexte angezeigt werden.</string>
+    <string name="onboarding_playback_description">Wähle, ob du Videos sehen und Musik auf anderen Geräten abspielen möchtest.</string>
+    <string name="app_language_description">Die Sprache, in der die App angezeigt wird.</string>
+    <string name="play_music_videos_description">Zeigt bei Liedern mit Musikvideo das Video an (verbraucht mehr Daten).</string>
+    <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab.</string>
 </resources>

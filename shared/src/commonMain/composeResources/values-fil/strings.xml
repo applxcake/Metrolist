@@ -667,8 +667,8 @@
     <string name="ai_same_provider_default">Parehong Default ng Provider</string>
     <string name="ai_api_key_label">AI API key</string>
     <string name="ai_system_prompt_label">System prompt</string>
-    <string name="ai_translation_enable">I-enable ang AI translation</string>
-    <string name="ai_translation_enable_description">Gumagamit muna ng mga cached translation at pinagsasama ang mga duplicate background requests.</string>
+    <string name="ai_translation_enable">Isalin ang liriko</string>
+    <string name="ai_translation_enable_description">Ipakita ang liriko sa iyong wika sa ilalim ng orihinal na mga salita.</string>
     <string name="ai_translation_for_track">AI translation para sa track na ito</string>
     <string name="ai_translation_new_title">Bagong AI lyrics translation</string>
     <string name="ai_translation_new_desc">Gumawa ng bagong translation</string>
@@ -821,8 +821,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Tukuyin ang Cyrillic sa bawat linya</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Kapaki-pakinabang para sa mga kantang pinaghahalo ang ilang wikang Cyrillic.</string>
     <string name="lyrics_romanization_display">Display</string>
-    <string name="lyrics_romanization_enable">Romanize lyrics</string>
-    <string name="lyrics_romanization_enable_description">Nagdaragdag ng lokal na romanization sa ilalim ng mga katugmang linya ng liriko nang walang network calls.</string>
+    <string name="lyrics_romanization_enable">Liriko sa mga titik na Latin</string>
+    <string name="lyrics_romanization_enable_description">Ipakita sa mga titik na Latin kung paano bigkasin ang liriko sa mga wikang gaya ng Hapon, Koreano o Ruso.</string>
     <string name="lyrics_romanization_languages_description">Kailangan ng AI romanization mode ang mga linyang puro Chinese hanzi para sa tumpak na pinyin.</string>
     <string name="manual">Manwal</string>
     <string name="matching">Pagtutugma</string>
@@ -1220,7 +1220,7 @@
     <string name="lyrics_offset">Offset ng lyrics</string>
     <string name="settings_ai_lyrics_translation">AI Translation ng Lyrics</string>
     <string name="update_available_title">May bagong update</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Magpatugtog sa TV at mga speaker</string>
     <string name="cast_to_device">Cast sa device</string>
     <string name="searching_for_cast_devices">Naghahanap ng mga device…</string>
     <string name="no_cast_devices_found">Walang natagpuang mga FCast, Google Cast, o DLNA device</string>
@@ -2015,4 +2015,11 @@
     <string name="no_device_available">Walang available na device</string>
     <string name="no_device_found">Walang nahanap na device</string>
     <string name="no_compatible_devices">Walang nahanap na device na tugma sa Google Cast, FCast, DLNA, o Metrolist.</string>
+    <string name="show_player_cast_button">Ipakita ang button ng pag-cast</string>
+    <string name="show_player_video_button">Ipakita ang pagpili ng audio/video</string>
+    <string name="onboarding_language_lyrics_description">Piliin ang wika ng app at kung paano ipapakita ang liriko.</string>
+    <string name="onboarding_playback_description">Piliin kung magpapakita ng mga video at magpapatugtog ng musika sa ibang mga device.</string>
+    <string name="app_language_description">Ang wikang ginagamit sa app.</string>
+    <string name="play_music_videos_description">Ipakita ang video ng mga kantang mayroon nito (mas maraming data ang nagagamit).</string>
+    <string name="cast_description">Magpatugtog ng musika sa iyong TV, Chromecast o mga Sonos speaker na nakakonekta sa parehong Wi-Fi.</string>
 </resources>

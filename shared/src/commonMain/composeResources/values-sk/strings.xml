@@ -400,7 +400,7 @@
     <string name="add_to_favorites">Pridaj do obľúbených</string>
     <string name="again">Znova</string>
     <string name="api_key">API kľuč</string>
-    <string name="ai_translation_enable">Povoliť AI preklad</string>
+    <string name="ai_translation_enable">Prekladať texty piesní</string>
     <string name="artist">Interpret</string>
     <string name="artist_latest_release">Najnovšie vydanie</string>
     <string name="automatic">Automaticke</string>
@@ -745,4 +745,16 @@
     <string name="no_device_available">Žiadne dostupné zariadenie</string>
     <string name="no_device_found">Nenašlo sa žiadne zariadenie</string>
     <string name="no_compatible_devices">Nenašlo sa zariadenie kompatibilné s Google Cast, FCast, DLNA alebo Metrolist.</string>
+    <string name="show_player_cast_button">Zobraziť tlačidlo prenášania</string>
+    <string name="show_player_video_button">Zobraziť prepínač zvuku a videa</string>
+    <string name="onboarding_language_lyrics_description">Vyberte jazyk aplikácie a spôsob zobrazenia textov piesní.</string>
+    <string name="onboarding_playback_description">Vyberte, či zobrazovať videá a prehrávať hudbu na ďalších zariadeniach.</string>
+    <string name="ai_translation_enable_description">Zobrazí text piesne vo vašom jazyku pod pôvodnými slovami.</string>
+    <string name="lyrics_romanization_enable">Texty piesní latinkou</string>
+    <string name="lyrics_romanization_enable_description">Ukáže latinkou, ako sa vyslovujú texty v jazykoch ako japončina, kórejčina alebo ruština.</string>
+    <string name="cast">Prehrávať na TV a reproduktoroch</string>
+    <string name="app_language_description">Jazyk, v ktorom sa aplikácia zobrazuje.</string>
+    <string name="play_music_videos_description">Zobrazí video pri piesňach, ktoré ho majú (spotrebuje viac dát).</string>
+    <string name="cast_description">Prehráva hudbu na televízore, Chromecaste alebo reproduktoroch Sonos v rovnakej sieti Wi-Fi.</string>
+    <string name="app_language">Jazyk aplikácie</string>
 </resources>

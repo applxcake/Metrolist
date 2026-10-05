@@ -387,6 +387,24 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)),
                 )
             group("desktopPlayerAppearance", stringResource(Res.string.appearance_player)) {
+                switch(
+                    id = "roundedPlayButton",
+                    title = stringResource(Res.string.use_rounded_rect_play_button),
+                    description = stringResource(Res.string.settings_rounded_play_button_description),
+                    checked = settings.useRoundedRectPlayButton,
+                ) { settings.useRoundedRectPlayButton = it }
+                switch(
+                    id = "showPlayerCastButton",
+                    title = stringResource(Res.string.show_player_cast_button),
+                    checked = settings.showPlayerCastButton,
+                    enabled = settings.castEnabled,
+                ) { settings.showPlayerCastButton = it }
+                switch(
+                    id = "showPlayerVideoButton",
+                    title = stringResource(Res.string.show_player_video_button),
+                    checked = settings.showPlayerVideoButton,
+                ) { settings.showPlayerVideoButton = it }
+
                 if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
                     navigation(
                         id = "playerArtwork",
@@ -552,6 +570,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("layout", stringResource(Res.string.layout)) {
+                switch(
+                    id = "showPlayerCastButton",
+                    title = stringResource(Res.string.show_player_cast_button),
+                    checked = settings.showPlayerCastButton,
+                    enabled = settings.castEnabled,
+                ) { settings.showPlayerCastButton = it }
+                switch(
+                    id = "showPlayerVideoButton",
+                    title = stringResource(Res.string.show_player_video_button),
+                    checked = settings.showPlayerVideoButton,
+                ) { settings.showPlayerVideoButton = it }
+
                 choice(
                     id = "playerThumbnailStyle",
                     title = stringResource(Res.string.player_thumbnail_style),
@@ -643,19 +673,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("animatedCovers", stringResource(Res.string.settings_playback)) {
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    switch(
-                        id = "playerCanvasEnabled",
-                        title = stringResource(Res.string.canvas),
-                        description = stringResource(Res.string.player_canvas_desc),
-                        checked = settings.isPlayerCanvasEnabled,
-                    ) {
-                        settings.playerCanvasEnabled = it
-                        if (!it && settings.playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
-                            settings.playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
-                        }
-                    }
-                }
                 switch(
                     id = "animatedCovers",
                     title = stringResource(Res.string.enable_animated_covers),

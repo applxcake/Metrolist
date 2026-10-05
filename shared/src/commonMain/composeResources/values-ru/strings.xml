@@ -703,8 +703,8 @@
     <string name="ai_same_provider_default">По умолчанию того же провайдера</string>
     <string name="ai_api_key_label">AI API ключ</string>
     <string name="ai_system_prompt_label">Системный промпт</string>
-    <string name="ai_translation_enable">Включить AI перевод</string>
-    <string name="ai_translation_enable_description">Сначала использует кэшированные переводы и объединяет дублирующие фоновые запросы.</string>
+    <string name="ai_translation_enable">Переводить тексты песен</string>
+    <string name="ai_translation_enable_description">Показывать текст песни на вашем языке под оригинальными строками.</string>
     <string name="ai_translation_for_track">AI перевод для этого трека</string>
     <string name="ai_translation_new_title">Новый AI перевод текста песен</string>
     <string name="ai_translation_new_desc">Создать новый перевод</string>
@@ -861,8 +861,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Определять кириллицу построчно</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Полезно для песен, смешивающих несколько кириллических языков.</string>
     <string name="lyrics_romanization_display">Отображение</string>
-    <string name="lyrics_romanization_enable">Романизировать текст песни</string>
-    <string name="lyrics_romanization_enable_description">Добавляет локальную романизацию под соответствующими строками текста песни без сетевых запросов.</string>
+    <string name="lyrics_romanization_enable">Тексты песен латиницей</string>
+    <string name="lyrics_romanization_enable_description">Показывать латинскими буквами, как произносятся слова песен, например на японском, корейском или русском языке.</string>
     <string name="lyrics_romanization_languages_description">Строки, содержащие только китайские иероглифы, требуют режимa AI-романизации для точного пиньиня.</string>
     <string name="manual">Вручную</string>
     <string name="matching">Сопоставление</string>
@@ -1249,7 +1249,7 @@
     <string name="lyrics_romanize_title">Романизация</string>
     <string name="settings_ai_lyrics_translation">AI перевод текста песен</string>
     <string name="update_available_title">Доступно обновление</string>
-    <string name="cast">Трансляция</string>
+    <string name="cast">Слушать на телевизоре и колонках</string>
     <string name="cast_to_device">Транслировать на устройство</string>
     <string name="searching_for_cast_devices">Поиск устройств…</string>
     <string name="no_cast_devices_found">FCast, Google Cast, или DLNA устройства не найдены</string>
@@ -2109,4 +2109,11 @@
     <string name="no_device_available">Нет доступных устройств</string>
     <string name="no_device_found">Устройства не найдены</string>
     <string name="no_compatible_devices">Совместимые устройства Google Cast, FCast, DLNA или Metrolist не найдены.</string>
+    <string name="show_player_cast_button">Показывать кнопку трансляции</string>
+    <string name="show_player_video_button">Показывать переключатель аудио и видео</string>
+    <string name="onboarding_language_lyrics_description">Выберите язык приложения и способ показа текстов песен.</string>
+    <string name="onboarding_playback_description">Выберите, показывать ли видео и слушать ли музыку на других устройствах.</string>
+    <string name="app_language_description">Язык, на котором отображается приложение.</string>
+    <string name="play_music_videos_description">Показывать видео для песен, у которых оно есть (расходует больше интернет-трафика).</string>
+    <string name="cast_description">Слушать музыку на телевизоре, Chromecast или колонках Sonos в той же сети Wi-Fi.</string>
 </resources>

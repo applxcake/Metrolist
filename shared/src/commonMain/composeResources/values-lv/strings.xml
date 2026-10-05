@@ -55,4 +55,17 @@
     <string name="no_device_available">Nav pieejamu ierīču</string>
     <string name="no_device_found">Neviena ierīce nav atrasta</string>
     <string name="no_compatible_devices">Nav atrasta neviena ar Google Cast, FCast, DLNA vai Metrolist saderīga ierīce.</string>
+    <string name="show_player_cast_button">Rādīt apraides pogu</string>
+    <string name="show_player_video_button">Rādīt audio/video pārslēgu</string>
+    <string name="onboarding_language_lyrics_description">Izvēlieties lietotnes valodu un dziesmu vārdu rādīšanas veidu.</string>
+    <string name="onboarding_playback_description">Izvēlieties, vai rādīt video un atskaņot mūziku citās ierīcēs.</string>
+    <string name="ai_translation_enable">Tulkot dziesmu vārdus</string>
+    <string name="ai_translation_enable_description">Rādīt dziesmas vārdus jūsu valodā zem oriģinālajiem vārdiem.</string>
+    <string name="lyrics_romanization_enable">Dziesmu vārdi ar latīņu burtiem</string>
+    <string name="lyrics_romanization_enable_description">Rādīt ar latīņu burtiem, kā izrunā dziesmu vārdus tādās valodās kā japāņu, korejiešu vai krievu.</string>
+    <string name="cast">Atskaņot televizorā un skaļruņos</string>
+    <string name="app_language_description">Valoda, kurā tiek rādīta lietotne.</string>
+    <string name="play_music_videos_description">Rādīt video dziesmām, kurām tas ir pieejams (patērē vairāk datu).</string>
+    <string name="cast_description">Atskaņot mūziku televizorā, Chromecast vai Sonos skaļruņos, kas pievienoti tam pašam Wi-Fi tīklam.</string>
+    <string name="app_language">Lietotnes valoda</string>
 </resources>

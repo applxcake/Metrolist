@@ -715,4 +715,17 @@
     <string name="no_device_available">कोई डिवाइस उपलब्ध नहीं है</string>
     <string name="no_device_found">कोई डिवाइस नहीं मिला</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA या Metrolist के साथ संगत कोई डिवाइस नहीं मिला।</string>
+    <string name="show_player_cast_button">Cast button dikhao</string>
+    <string name="show_player_video_button">Audio/video picker dikhao</string>
+    <string name="onboarding_language_lyrics_description">App ki bhasha aur bol dikhane ka tareeka chunein.</string>
+    <string name="onboarding_playback_description">Chunein ki video dikhane hain aur doosre upkaranon par sangeet chalana hai ya nahi.</string>
+    <string name="ai_translation_enable">Gaane ke bol ka anuvaad karein</string>
+    <string name="ai_translation_enable_description">Asli bol ke neeche apni bhasha mein gaane ke bol dekhein.</string>
+    <string name="lyrics_romanization_enable">Bol Latin aksharon mein dikhayein</string>
+    <string name="lyrics_romanization_enable_description">Japani, Koriyai ya Roosi jaisi bhashaon ke bol kaise padhe jaate hain, yeh Latin aksharon mein dikhayein.</string>
+    <string name="cast">TV aur speaker par chalayein</string>
+    <string name="app_language_description">Woh bhasha jismein app dikhaya jaata hai.</string>
+    <string name="play_music_videos_description">Jin gaanon ka video hai, unka video dikhayein (zyada data lagta hai).</string>
+    <string name="cast_description">Usi Wi-Fi se jude apne TV, Chromecast ya Sonos speaker par sangeet chalayein.</string>
+    <string name="app_language">App ki bhasha</string>
 </resources>

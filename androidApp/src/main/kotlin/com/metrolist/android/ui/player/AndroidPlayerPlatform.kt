@@ -51,6 +51,7 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
@@ -108,13 +109,14 @@ class AndroidPlayerPlatform(
         val context = LocalContext.current
         val permissionLauncher =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                if (granted) {
+                if (granted && Settings.shared.castEnabled) {
                     onShowCastDialog()
                 } else {
                     Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
                 }
             }
-        return {
+        return launch@{
+            if (!Settings.shared.castEnabled) return@launch
             if (
                 Build.VERSION.SDK_INT < 37 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED

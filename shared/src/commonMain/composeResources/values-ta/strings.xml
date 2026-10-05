@@ -227,4 +227,17 @@
     <string name="no_device_available">சாதனம் எதுவும் கிடைக்கவில்லை</string>
     <string name="no_device_found">சாதனம் எதுவும் கண்டறியப்படவில்லை</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA அல்லது Metrolist உடன் இணக்கமான சாதனம் எதுவும் கண்டறியப்படவில்லை.</string>
+    <string name="show_player_cast_button">அனுப்பும் பொத்தானைக் காட்டு</string>
+    <string name="show_player_video_button">ஒலி/காணொளித் தேர்வைக் காட்டு</string>
+    <string name="onboarding_language_lyrics_description">செயலியின் மொழியையும் பாடல் வரிகளைக் காட்டும் முறையையும் தேர்ந்தெடுக்கவும்.</string>
+    <string name="onboarding_playback_description">காணொளிகளைக் காட்ட வேண்டுமா, பிற சாதனங்களில் இசையை இயக்க வேண்டுமா எனத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="ai_translation_enable">பாடல் வரிகளை மொழிபெயர்</string>
+    <string name="ai_translation_enable_description">அசல் வரிகளுக்குக் கீழே உங்கள் மொழியில் பாடல் வரிகளைக் காட்டும்.</string>
+    <string name="lyrics_romanization_enable">பாடல் வரிகளை இலத்தீன் எழுத்துகளில் காட்டு</string>
+    <string name="lyrics_romanization_enable_description">ஜப்பானியம், கொரியன் அல்லது ரஷ்யன் போன்ற மொழிகளில் உள்ள பாடல் வரிகளை எப்படி உச்சரிப்பது என்பதை இலத்தீன் எழுத்துகளில் காட்டும்.</string>
+    <string name="cast">டிவியிலும் ஒலிபெருக்கிகளிலும் இயக்கு</string>
+    <string name="app_language_description">செயலி காட்டப்படும் மொழி.</string>
+    <string name="play_music_videos_description">காணொளி உள்ள பாடல்களின் காணொளியைக் காட்டும் (அதிக இணையத் தரவைப் பயன்படுத்தும்).</string>
+    <string name="cast_description">ஒரே வைஃபையில் இணைந்துள்ள உங்கள் டிவி, Chromecast அல்லது Sonos ஒலிபெருக்கிகளில் இசையை இயக்கும்.</string>
+    <string name="app_language">செயலியின் மொழி</string>
 </resources>

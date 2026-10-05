@@ -242,4 +242,17 @@
     <string name="no_device_available">אין מכשיר זמין</string>
     <string name="no_device_found">לא נמצא מכשיר</string>
     <string name="no_compatible_devices">לא נמצא מכשיר תואם ל־Google Cast, ל־FCast, ל־DLNA או ל־Metrolist.</string>
+    <string name="show_player_cast_button">הצגת כפתור העברה</string>
+    <string name="show_player_video_button">הצגת בורר שמע ווידאו</string>
+    <string name="onboarding_language_lyrics_description">בחירת שפת האפליקציה ואופן הצגת מילות השירים.</string>
+    <string name="onboarding_playback_description">בחירה אם להציג סרטונים ולהשמיע מוזיקה במכשירים אחרים.</string>
+    <string name="ai_translation_enable">תרגום מילות שירים</string>
+    <string name="ai_translation_enable_description">הצגת מילות השיר בשפה שלך מתחת למילים המקוריות.</string>
+    <string name="lyrics_romanization_enable">מילות שירים באותיות לטיניות</string>
+    <string name="lyrics_romanization_enable_description">הצגת ההגייה של מילות שירים באותיות לטיניות, בשפות כמו יפנית, קוריאנית או רוסית.</string>
+    <string name="cast">השמעה בטלוויזיה וברמקולים</string>
+    <string name="app_language_description">השפה שבה מוצגת האפליקציה.</string>
+    <string name="play_music_videos_description">הצגת הסרטון של שירים שיש להם סרטון (צורך יותר נתונים).</string>
+    <string name="cast_description">השמעת מוזיקה בטלוויזיה, ב-Chromecast או ברמקולי Sonos המחוברים לאותה רשת Wi-Fi.</string>
+    <string name="app_language">שפת האפליקציה</string>
 </resources>

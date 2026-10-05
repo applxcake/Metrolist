@@ -684,8 +684,8 @@
     <string name="ai_same_provider_default">Același furnizor implicit</string>
     <string name="ai_api_key_label">Cheie API pentru AI</string>
     <string name="ai_system_prompt_label">Prompt de sistem</string>
-    <string name="ai_translation_enable">Activează traduceri cu AI</string>
-    <string name="ai_translation_enable_description">Folosește mai întâi traducerile din cache și combină cererile duplicate de fundal.</string>
+    <string name="ai_translation_enable">Tradu versurile</string>
+    <string name="ai_translation_enable_description">Arată versurile în limba ta sub cuvintele originale.</string>
     <string name="ai_translation_for_track">Traduceri cu AI pentru această piesă</string>
     <string name="ai_translation_new_title">Traducere nouă a versurilor cu AI</string>
     <string name="ai_translation_new_desc">Creează o traducere nouă</string>
@@ -842,8 +842,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectează chirilica pentru fiecare vers</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Util pentru melodiile care combină mai multe limbi chirilice.</string>
     <string name="lyrics_romanization_display">Afișare</string>
-    <string name="lyrics_romanization_enable">Romanizează versurile</string>
-    <string name="lyrics_romanization_enable_description">Adaugă romanizare locală sub versurile potrivite fără a apela la rețea.</string>
+    <string name="lyrics_romanization_enable">Versuri cu litere latine</string>
+    <string name="lyrics_romanization_enable_description">Arată cu litere latine cum se pronunță versurile în limbi precum japoneza, coreeana sau rusa.</string>
     <string name="lyrics_romanization_languages_description">Rândurile exclusiv în hanzi chinezesc necesită modul de romanizare cu AI pentru pinyin precis.</string>
     <string name="manual">Manual</string>
     <string name="matching">Se potrivește</string>
@@ -1208,7 +1208,7 @@
     <string name="lyrics_offset">Decalaj versuri</string>
     <string name="settings_ai_lyrics_translation">Traducere versuri cu AI</string>
     <string name="update_available_title">Actualizare disponibilă</string>
-    <string name="cast">Transmite</string>
+    <string name="cast">Redă pe televizor și difuzoare</string>
     <string name="cast_to_device">Transmite pe un dispozitiv</string>
     <string name="searching_for_cast_devices">Se caută dispozitive…</string>
     <string name="no_cast_devices_found">Nu s-au găsit dispozitive FCast, Google Cast sau DLNA</string>
@@ -2086,4 +2086,11 @@
     <string name="no_device_available">Niciun dispozitiv disponibil</string>
     <string name="no_device_found">Niciun dispozitiv găsit</string>
     <string name="no_compatible_devices">Nu a fost găsit niciun dispozitiv compatibil cu Google Cast, FCast, DLNA sau Metrolist.</string>
+    <string name="show_player_cast_button">Afișează butonul de transmitere</string>
+    <string name="show_player_video_button">Afișează selectorul audio/video</string>
+    <string name="onboarding_language_lyrics_description">Alege limba aplicației și cum sunt afișate versurile.</string>
+    <string name="onboarding_playback_description">Alege dacă vrei să vezi videoclipuri și să redai muzică pe alte dispozitive.</string>
+    <string name="app_language_description">Limba în care este afișată aplicația.</string>
+    <string name="play_music_videos_description">Arată videoclipul melodiilor care au unul (consumă mai multe date).</string>
+    <string name="cast_description">Redă muzică pe televizor, Chromecast sau difuzoare Sonos conectate la aceeași rețea Wi-Fi.</string>
 </resources>

@@ -94,6 +94,8 @@ enum class OnboardingPage {
     MIGRATION_COMPLETE,
     CRASH_REPORTS,
     NOTIFICATIONS,
+    LANGUAGE_LYRICS,
+    PLAYBACK,
     FINISH,
 }
 

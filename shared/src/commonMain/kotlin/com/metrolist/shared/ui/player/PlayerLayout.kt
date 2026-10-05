@@ -239,7 +239,7 @@ internal fun TabletPlayerContent(
                     },
                 )
             }
-            if (!isListenTogetherGuest && platform.supportsCasting) {
+            if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
                 LandscapePlayerCastButton(
                     isCasting = castState.isConnected,
                     textColor = textBackgroundColor,
@@ -743,7 +743,7 @@ internal fun LandscapePlayerContent(
             }
         }
 
-        if (!isListenTogetherGuest && platform.supportsCasting) {
+        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
             LandscapePlayerCastButton(
                 isCasting = castState.isConnected,
                 textColor = textBackgroundColor,

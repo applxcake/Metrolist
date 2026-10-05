@@ -236,4 +236,17 @@
     <string name="no_device_available">Няма налично устройство</string>
     <string name="no_device_found">Няма намерено устройство</string>
     <string name="no_compatible_devices">Не е намерено съвместимо устройство с Google Cast, FCast, DLNA или Metrolist.</string>
+    <string name="show_player_cast_button">Показване на бутона за предаване</string>
+    <string name="show_player_video_button">Показване на превключвателя за аудио и видео</string>
+    <string name="onboarding_language_lyrics_description">Изберете езика на приложението и как да се показват текстовете.</string>
+    <string name="onboarding_playback_description">Изберете дали да се показват видеоклипове и да се пуска музика на други устройства.</string>
+    <string name="ai_translation_enable">Превод на текстовете</string>
+    <string name="ai_translation_enable_description">Показва текста на песента на вашия език под оригиналните думи.</string>
+    <string name="lyrics_romanization_enable">Текстове с латински букви</string>
+    <string name="lyrics_romanization_enable_description">Показва с латински букви как се произнасят текстове на езици като японски, корейски или руски.</string>
+    <string name="cast">Пускане на телевизор и тонколони</string>
+    <string name="app_language_description">Езикът, на който се показва приложението.</string>
+    <string name="play_music_videos_description">Показва видеоклипа на песните, които имат такъв (използва повече данни).</string>
+    <string name="cast_description">Пуска музика на телевизор, Chromecast или тонколони Sonos в същата Wi-Fi мрежа.</string>
+    <string name="app_language">Език на приложението</string>
 </resources>

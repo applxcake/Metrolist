@@ -87,8 +87,8 @@ fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
             ?.collectAsState()
             ?.value
             .orEmpty()
-    DisposableEffect(playerConnection) {
-        playerConnection?.startCastDiscovery()
+    DisposableEffect(playerConnection, Settings.shared.castEnabled) {
+        if (Settings.shared.castEnabled) playerConnection?.startCastDiscovery()
         onDispose { playerConnection?.stopCastDiscovery() }
     }
     val context = LocalContext.current

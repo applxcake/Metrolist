@@ -522,4 +522,17 @@
     <string name="no_device_available">没有可用设备</string>
     <string name="no_device_found">未找到设备</string>
     <string name="no_compatible_devices">未找到兼容 Google Cast、FCast、DLNA 或 Metrolist 的设备。</string>
+    <string name="show_player_cast_button">显示投放按钮</string>
+    <string name="show_player_video_button">显示音频/视频切换器</string>
+    <string name="onboarding_language_lyrics_description">选择应用语言和歌词的显示方式。</string>
+    <string name="onboarding_playback_description">选择是否显示视频，以及是否在其他设备上播放音乐。</string>
+    <string name="ai_translation_enable">翻译歌词</string>
+    <string name="ai_translation_enable_description">在原文下方显示翻译成你所用语言的歌词。</string>
+    <string name="lyrics_romanization_enable">用拉丁字母显示歌词</string>
+    <string name="lyrics_romanization_enable_description">用拉丁字母标出日语、韩语、俄语等歌词的读音。</string>
+    <string name="cast">在电视和音箱上播放</string>
+    <string name="app_language_description">应用显示时使用的语言。</string>
+    <string name="play_music_videos_description">歌曲有视频时显示视频（会消耗更多流量）。</string>
+    <string name="cast_description">在连接同一 Wi-Fi 的电视、Chromecast 或 Sonos 音箱上播放音乐。</string>
+    <string name="app_language">应用语言</string>
 </resources>

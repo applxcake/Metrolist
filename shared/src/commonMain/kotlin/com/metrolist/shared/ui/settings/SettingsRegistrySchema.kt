@@ -420,7 +420,7 @@ internal class SettingsUiRegistryBuilder {
     ) {
         val builder = SettingsPageRegistryBuilder()
         builder.content()
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build())
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build().prioritized(id))
     }
 
     fun customPage(
@@ -440,5 +440,9 @@ internal class SettingsUiRegistryBuilder {
         rootGroups += SettingsRootGroupRegistration(title, pageIds.toList())
     }
 
-    fun build() = SettingsUiRegistry(pages.toList(), rootGroups.toList())
+    fun build(): SettingsUiRegistry {
+        val rootOrder = rootGroups.flatMap { it.pages }
+        val orderedPages = pages.sortedBy { rootOrder.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
+        return SettingsUiRegistry(orderedPages, rootGroups.toList())
+    }
 }

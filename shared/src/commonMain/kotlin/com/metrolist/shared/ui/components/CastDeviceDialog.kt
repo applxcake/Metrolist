@@ -25,6 +25,7 @@ import com.metrolist.shared.generated.resources.dlna
 import com.metrolist.shared.generated.resources.fcast
 import com.metrolist.shared.generated.resources.google_cast
 import com.metrolist.shared.generated.resources.sonos
+import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -42,6 +43,7 @@ fun CastDeviceDialog(
     onEnableDeviceConnect: (() -> Unit)? = null,
     onTransferTo: (String) -> Unit = {},
 ) {
+    if (!Settings.shared.castEnabled) return
     DisposableEffect(Unit) {
         onStartDiscovery()
         onDispose(onStopDiscovery)

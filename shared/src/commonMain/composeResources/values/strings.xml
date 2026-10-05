@@ -1799,9 +1799,9 @@
     <!-- Translators: Field or option label for system prompt in the AI lyrics translation settings. -->
     <string name="ai_system_prompt_label">System prompt</string>
     <!-- Translators: Imperative action label for translation enable in the AI lyrics translation settings. -->
-    <string name="ai_translation_enable">Enable AI translation</string>
+    <string name="ai_translation_enable">Translate lyrics</string>
     <!-- Translators: Supporting text beneath the translation enable option in the AI lyrics translation settings. -->
-    <string name="ai_translation_enable_description">Uses cached translations first and coalesces duplicate background requests.</string>
+    <string name="ai_translation_enable_description">Show lyrics in your language below the original words.</string>
     <!-- Translators: Option or section label for translation for track in the AI lyrics translation settings. -->
     <string name="ai_translation_for_track">AI translation for this track</string>
     <!-- Translators: Heading for translation new in the AI lyrics translation settings. -->
@@ -2178,9 +2178,9 @@
     <!-- Translators: Heading for romanized-lyrics display options. -->
     <string name="lyrics_romanization_display">Display</string>
     <!-- Translators: Option or section label for lyrics romanization enable in the lyrics romanization settings. -->
-    <string name="lyrics_romanization_enable">Romanize lyrics</string>
+    <string name="lyrics_romanization_enable">Show lyrics in Latin letters</string>
     <!-- Translators: Supporting text beneath the lyrics romanization enable option in the lyrics romanization settings. -->
-    <string name="lyrics_romanization_enable_description">Adds local romanization below matching lyric lines without network calls.</string>
+    <string name="lyrics_romanization_enable_description">Show how lyrics sound in Latin letters, for languages such as Japanese, Korean or Russian.</string>
     <!-- Translators: Supporting text beneath the languages option in the lyrics romanization settings. -->
     <string name="lyrics_romanization_languages_description">Chinese hanzi-only lines need AI romanization mode for accurate pinyin.</string>
     <!-- Translators: Option or section label for manual in the Home and browse screens and settings. -->
@@ -2887,7 +2887,7 @@
 
     <!-- Casting -->
     <!-- Translators: Label for cast in the connected-player controls and full player. -->
-    <string name="cast">Cast</string>
+    <string name="cast">Play on TVs and speakers</string>
     <!-- Translators: Label for to device in the casting. -->
     <string name="cast_to_device">Cast to a device</string>
     <!-- Translators: Progress or status message for searching for cast devices in the Cast device dialog. -->
@@ -4916,4 +4916,11 @@
     <string name="no_device_found">No device found</string>
     <string name="no_compatible_devices">No compatible Google Cast, FCast, DLNA, or Metrolist device found.</string>
     <string name="playlist_order_original">Playlist order</string>
+    <string name="show_player_cast_button">Show Cast button</string>
+    <string name="show_player_video_button">Show audio/video picker</string>
+    <string name="onboarding_language_lyrics_description">Choose the app language and how lyrics appear.</string>
+    <string name="onboarding_playback_description">Choose whether to show videos and play music on other devices.</string>
+    <string name="app_language_description">The language used in the app.</string>
+    <string name="play_music_videos_description">Show the video for songs that have one (uses more data).</string>
+    <string name="cast_description">Play music on your TV, Chromecast or Sonos speakers using the same Wi-Fi.</string>
 </resources>

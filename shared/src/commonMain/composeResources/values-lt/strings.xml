@@ -56,4 +56,17 @@
     <string name="no_device_available">Nėra pasiekiamų įrenginių</string>
     <string name="no_device_found">Įrenginių nerasta</string>
     <string name="no_compatible_devices">Nerasta su „Google Cast“, „FCast“, „DLNA“ ar „Metrolist“ suderinamų įrenginių.</string>
+    <string name="show_player_cast_button">Rodyti perdavimo mygtuką</string>
+    <string name="show_player_video_button">Rodyti garso ir vaizdo parinkiklį</string>
+    <string name="onboarding_language_lyrics_description">Pasirinkite programėlės kalbą ir dainų žodžių rodymo būdą.</string>
+    <string name="onboarding_playback_description">Pasirinkite, ar rodyti vaizdo įrašus ir groti muziką kituose įrenginiuose.</string>
+    <string name="ai_translation_enable">Versti dainų žodžius</string>
+    <string name="ai_translation_enable_description">Rodyti dainos žodžius jūsų kalba po originaliais žodžiais.</string>
+    <string name="lyrics_romanization_enable">Žodžiai lotyniškomis raidėmis</string>
+    <string name="lyrics_romanization_enable_description">Rodyti lotyniškomis raidėmis, kaip tariami dainų žodžiai tokiomis kalbomis kaip japonų, korėjiečių ar rusų.</string>
+    <string name="cast">Groti per televizorių ir garsiakalbius</string>
+    <string name="app_language_description">Kalba, kuria rodoma programėlė.</string>
+    <string name="play_music_videos_description">Rodyti vaizdo įrašą toms dainoms, kurios jį turi (naudoja daugiau duomenų).</string>
+    <string name="cast_description">Groti muziką per televizorių, „Chromecast“ ar „Sonos“ garsiakalbius, prijungtus prie to paties „Wi-Fi“ tinklo.</string>
+    <string name="app_language">Programėlės kalba</string>
 </resources>

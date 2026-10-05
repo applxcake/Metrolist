@@ -70,6 +70,7 @@ import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -125,7 +126,10 @@ actual fun PlayerConnectedButtonGroup(
                     isDeviceConnectActive,
                 )
             },
-            onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
+            onCastClick
+                ?.takeIf {
+                    Settings.shared.isPlayerCastButtonVisible
+                }?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
             onLyricsClick?.let {
                 PlayerControlAction(
                     MetrolistIcons.Default.Lyrics,
@@ -137,7 +141,7 @@ actual fun PlayerConnectedButtonGroup(
         )
     val rightActions =
         listOfNotNull(
-            onVideoClick?.let {
+            onVideoClick?.takeIf { Settings.shared.showPlayerVideoButton }?.let {
                 PlayerControlAction(
                     MetrolistIcons.Filled.Movie,
                     stringResource(Res.string.video_viewer),

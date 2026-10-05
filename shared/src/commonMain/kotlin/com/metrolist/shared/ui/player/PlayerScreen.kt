@@ -381,7 +381,7 @@ fun PlayerScreen(
     val isVideoModeResolving by playerConnection?.isVideoModeResolving?.collectAsState()
         ?: remember { mutableStateOf(false) }
     val showVideoButton =
-        platform.supportsVideoPlayback &&
+        Settings.shared.showPlayerVideoButton && platform.supportsVideoPlayback &&
             shouldShowVideoButton(
                 isListenTogetherGuest = isListenTogetherGuest,
                 hideVideoSongs = Settings.shared.hideVideoSongs,
@@ -1246,7 +1246,9 @@ fun PlayerScreen(
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
-                                                    if (!isListenTogetherGuest && platform.supportsCasting) {
+                                                    if (!isListenTogetherGuest && platform.supportsCasting &&
+                                                        Settings.shared.isPlayerCastButtonVisible
+                                                    ) {
                                                         FilledIconButton(
                                                             onClick = {
                                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)

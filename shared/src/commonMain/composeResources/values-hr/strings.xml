@@ -394,4 +394,17 @@
     <string name="no_device_available">Nema dostupnih uređaja</string>
     <string name="no_device_found">Nije pronađen nijedan uređaj</string>
     <string name="no_compatible_devices">Nije pronađen uređaj kompatibilan s uslugama Google Cast, FCast, DLNA ili Metrolist.</string>
+    <string name="show_player_cast_button">Prikaži gumb za emitiranje</string>
+    <string name="show_player_video_button">Prikaži birač zvuka i videa</string>
+    <string name="onboarding_language_lyrics_description">Odaberi jezik aplikacije i način prikaza tekstova pjesama.</string>
+    <string name="onboarding_playback_description">Odaberi želiš li prikazivati videozapise i reproducirati glazbu na drugim uređajima.</string>
+    <string name="ai_translation_enable">Prevedi tekstove pjesama</string>
+    <string name="ai_translation_enable_description">Prikaži tekst pjesme na svojem jeziku ispod izvornih riječi.</string>
+    <string name="lyrics_romanization_enable">Tekstovi pjesama latinicom</string>
+    <string name="lyrics_romanization_enable_description">Prikaži latinicom kako se izgovaraju riječi pjesama na jezicima poput japanskog, korejskog ili ruskog.</string>
+    <string name="cast">Slušaj na TV-u i zvučnicima</string>
+    <string name="app_language_description">Jezik na kojem se prikazuje aplikacija.</string>
+    <string name="play_music_videos_description">Prikaži video za pjesme koje ga imaju (troši više podataka).</string>
+    <string name="cast_description">Reproduciraj glazbu na TV-u, Chromecastu ili Sonos zvučnicima na istoj Wi-Fi mreži.</string>
+    <string name="app_language">Jezik aplikacije</string>
 </resources>

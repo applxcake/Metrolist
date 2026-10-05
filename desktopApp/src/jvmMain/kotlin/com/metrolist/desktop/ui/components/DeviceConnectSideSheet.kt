@@ -51,6 +51,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_picker_title
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -175,8 +176,8 @@ private fun DeviceConnectPanelSurface(
     val syncState by manager.remote.state.collectAsState()
     val castState by PlayerState.castManager.state.collectAsState()
     val castDevices by PlayerState.castManager.devices.collectAsState()
-    DisposableEffect(Unit) {
-        PlayerState.startCastDiscovery()
+    DisposableEffect(Settings.shared.castEnabled) {
+        if (Settings.shared.castEnabled) PlayerState.startCastDiscovery()
         onDispose(PlayerState::stopCastDiscovery)
     }
     val scope = rememberCoroutineScope()

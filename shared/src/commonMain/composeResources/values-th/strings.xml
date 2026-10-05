@@ -229,4 +229,17 @@
     <string name="no_device_available">ไม่มีอุปกรณ์ที่พร้อมใช้งาน</string>
     <string name="no_device_found">ไม่พบอุปกรณ์</string>
     <string name="no_compatible_devices">ไม่พบอุปกรณ์ที่รองรับ Google Cast, FCast, DLNA หรือ Metrolist</string>
+    <string name="show_player_cast_button">แสดงปุ่มแคสต์</string>
+    <string name="show_player_video_button">แสดงตัวเลือกเสียง/วิดีโอ</string>
+    <string name="onboarding_language_lyrics_description">เลือกภาษาของแอปและรูปแบบการแสดงเนื้อเพลง</string>
+    <string name="onboarding_playback_description">เลือกว่าจะแสดงวิดีโอและเล่นเพลงบนอุปกรณ์อื่นหรือไม่</string>
+    <string name="ai_translation_enable">แปลเนื้อเพลง</string>
+    <string name="ai_translation_enable_description">แสดงเนื้อเพลงในภาษาของคุณใต้เนื้อเพลงต้นฉบับ</string>
+    <string name="lyrics_romanization_enable">แสดงเนื้อเพลงด้วยอักษรละติน</string>
+    <string name="lyrics_romanization_enable_description">แสดงคำอ่านเนื้อเพลงด้วยอักษรละติน สำหรับภาษาต่าง ๆ เช่น ญี่ปุ่น เกาหลี หรือรัสเซีย</string>
+    <string name="cast">เล่นบนทีวีและลำโพง</string>
+    <string name="app_language_description">ภาษาที่ใช้แสดงในแอป</string>
+    <string name="play_music_videos_description">แสดงวิดีโอของเพลงที่มีวิดีโอ (ใช้อินเทอร์เน็ตมากขึ้น)</string>
+    <string name="cast_description">เล่นเพลงบนทีวี Chromecast หรือลำโพง Sonos ที่เชื่อมต่อ Wi-Fi เดียวกัน</string>
+    <string name="app_language">ภาษาของแอป</string>
 </resources>

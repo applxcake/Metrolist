@@ -516,7 +516,7 @@
     <string name="local_file">Lokalni fajl</string>
     <string name="lock_queue">Zaključaj red</string>
     <string name="lyrics_romanization_display">Displej</string>
-    <string name="lyrics_romanization_enable">Romanizuj tekst</string>
+    <string name="lyrics_romanization_enable">Текстови песама латиницом</string>
     <string name="manual">Ručno</string>
     <string name="matching">Podudaranje</string>
     <string name="metadata_refreshed">Metapodaci su osveženi</string>
@@ -649,7 +649,7 @@
     <string name="crossfade">Prelaz</string>
     <string name="crossfade_duration">Trajanje prelaza</string>
     <string name="lyrics_romanize_title">Romanizacija</string>
-    <string name="cast">Prebaci ekran</string>
+    <string name="cast">Слушај на ТВ-у и звучницима</string>
     <string name="disconnect_cast">Prekini vezu</string>
     <string name="username">Korisničko ime</string>
     <string name="password">Lozinka</string>
@@ -967,4 +967,14 @@
     <string name="no_device_available">Нема доступних уређаја</string>
     <string name="no_device_found">Ниједан уређај није пронађен</string>
     <string name="no_compatible_devices">Није пронађен уређај компатибилан са Google Cast, FCast, DLNA или Metrolist.</string>
+    <string name="show_player_cast_button">Прикажи дугме за емитовање</string>
+    <string name="show_player_video_button">Прикажи бирач звука и видеа</string>
+    <string name="onboarding_language_lyrics_description">Изабери језик апликације и начин приказа текстова песама.</string>
+    <string name="onboarding_playback_description">Изабери да ли желиш да приказујеш видео-снимке и пушташ музику на другим уређајима.</string>
+    <string name="ai_translation_enable">Преведи текстове песама</string>
+    <string name="ai_translation_enable_description">Прикажи текст песме на свом језику испод изворних речи.</string>
+    <string name="lyrics_romanization_enable_description">Прикажи латиницом како се изговарају речи песама на језицима попут јапанског, корејског или руског.</string>
+    <string name="app_language_description">Језик на ком се приказује апликација.</string>
+    <string name="play_music_videos_description">Прикажи видео за песме које га имају (троши више података).</string>
+    <string name="cast_description">Пуштај музику на телевизору, Chromecast уређају или Sonos звучницима на истој Wi-Fi мрежи.</string>
 </resources>

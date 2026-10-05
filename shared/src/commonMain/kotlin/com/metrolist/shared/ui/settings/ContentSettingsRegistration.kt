@@ -62,6 +62,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                     choice(
                         id = "appLanguage",
                         title = stringResource(Res.string.app_language),
+                        description = stringResource(Res.string.app_language_description),
                         valueLabel = appLanguageChoices.firstOrNull { it.id == settings.appLanguage }?.label ?: settings.appLanguage,
                         choices = appLanguageChoices,
                         selectedChoiceId = settings.appLanguage,

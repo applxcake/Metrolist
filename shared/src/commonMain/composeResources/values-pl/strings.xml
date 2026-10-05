@@ -703,8 +703,8 @@
     <string name="ai_same_provider_default">Domyślny dla tego samego dostawcy</string>
     <string name="ai_api_key_label">Klucz API AI</string>
     <string name="ai_system_prompt_label">Prompt systemowy</string>
-    <string name="ai_translation_enable">Włącz tłumaczenie AI</string>
-    <string name="ai_translation_enable_description">W pierwszej kolejności korzysta z zapisanych tłumaczeń i łączy zduplikowane żądania w tle.</string>
+    <string name="ai_translation_enable">Tłumacz teksty piosenek</string>
+    <string name="ai_translation_enable_description">Pokazuj tekst piosenki w Twoim języku pod oryginalnymi słowami.</string>
     <string name="ai_translation_for_track">Tłumaczenie AI dla tego utworu</string>
     <string name="ai_translation_new_title">Nowe tłumaczenie tekstów przez AI</string>
     <string name="ai_translation_new_desc">Utwórz nowe tłumaczenie</string>
@@ -861,8 +861,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Wykrywaj cyrylicę w każdym wersie</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Przydatne w utwórach łączących kilka języków pisanych cyrylicą.</string>
     <string name="lyrics_romanization_display">Wyświetlanie</string>
-    <string name="lyrics_romanization_enable">Romanizuj tekst</string>
-    <string name="lyrics_romanization_enable_description">Dodaje lokalną romanizację pod pasującymi wersami tekstu bez nawiązywania połączenia z siecią.</string>
+    <string name="lyrics_romanization_enable">Teksty alfabetem łacińskim</string>
+    <string name="lyrics_romanization_enable_description">Pokazuj literami łacińskimi, jak wymawiać teksty w językach takich jak japoński, koreański czy rosyjski.</string>
     <string name="lyrics_romanization_languages_description">Wersy zawierające wyłącznie znaki hanzi wymagają trybu romanizacji AI, aby uzyskać dokładny pinyin.</string>
     <string name="manual">Ręcznie</string>
     <string name="matching">Dopasowanie</string>
@@ -1249,7 +1249,7 @@
     <string name="lyrics_romanize_title">Romanizacja</string>
     <string name="settings_ai_lyrics_translation">Tłumaczenie tekstów AI</string>
     <string name="update_available_title">Dostępna aktualizacja</string>
-    <string name="cast">Rzutowanie</string>
+    <string name="cast">Odtwarzaj na TV i głośnikach</string>
     <string name="cast_to_device">Rzutuj do urządzenia</string>
     <string name="searching_for_cast_devices">Wyszukiwanie urządzeń…</string>
     <string name="no_cast_devices_found">Nie znaleziono urządzeń FCast, Google Cast lub DLNA</string>
@@ -2109,4 +2109,11 @@
     <string name="no_device_available">Brak dostępnego urządzenia</string>
     <string name="no_device_found">Nie znaleziono urządzenia</string>
     <string name="no_compatible_devices">Nie znaleziono urządzenia zgodnego z Google Cast, FCast, DLNA ani Metrolist.</string>
+    <string name="show_player_cast_button">Pokaż przycisk przesyłania</string>
+    <string name="show_player_video_button">Pokaż przełącznik dźwięku i wideo</string>
+    <string name="onboarding_language_lyrics_description">Wybierz język aplikacji i sposób wyświetlania tekstów piosenek.</string>
+    <string name="onboarding_playback_description">Wybierz, czy pokazywać teledyski i odtwarzać muzykę na innych urządzeniach.</string>
+    <string name="app_language_description">Język, w którym wyświetla się aplikacja.</string>
+    <string name="play_music_videos_description">Pokazuj teledysk do piosenek, które go mają (zużywa więcej danych).</string>
+    <string name="cast_description">Odtwarzaj muzykę na telewizorze, Chromecaście lub głośnikach Sonos w tej samej sieci Wi-Fi.</string>
 </resources>

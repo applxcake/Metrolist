@@ -5,6 +5,10 @@
 
 package com.metrolist.shared.constants
 
+val CastEnabledKey = "castEnabled"
+val ShowPlayerCastButtonKey = "showPlayerCastButton"
+val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
+
 val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
 
 val AppIconKey = "appIcon"

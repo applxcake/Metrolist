@@ -1,5 +1,7 @@
 package com.metrolist.shared.cast
 
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -51,10 +53,12 @@ internal class CastOperationLock {
 
 class JvmCastManager(
     private val scope: CoroutineScope,
-    private val mdnsDiscovery: MdnsCastDiscovery,
+    private val discoveryFactory: () -> MdnsCastDiscovery,
     private val localAddresses: () -> List<InetAddress>,
     private val appVersion: String,
+    private val settings: Settings = Settings.shared,
 ) {
+    private var mdnsDiscovery: MdnsCastDiscovery? = null
     private val devicesById = linkedMapOf<String, CastDevice>()
     private val devicesLock = Any()
     private val operationLock = CastOperationLock()
@@ -69,30 +73,49 @@ class JvmCastManager(
     private var proxy: CastProxyServer? = null
     private var mediaGeneration = 0L
 
+    private val enabledJob =
+        scope.launch {
+            snapshotFlow { settings.castEnabled }.collect { enabled ->
+                if (!enabled) {
+                    stopDiscovery()
+                    discoveryJob?.join()
+                    operationLock.withLock { disconnectLocked(stopRemote = true) }
+                    synchronized(devicesLock) {
+                        devicesById.clear()
+                        publishDevices()
+                    }
+                }
+            }
+        }
+
     fun startDiscovery() {
-        if (!discovering.compareAndSet(false, true)) return
+        if (!settings.castEnabled || !discovering.compareAndSet(false, true)) return
         _state.value = _state.value.copy(error = null)
+        val previousDiscovery = discoveryJob
         discoveryJob =
             scope.launch(Dispatchers.IO) {
-                mdnsDiscovery.start(::addDevice, ::removeDevice)
-                while (discovering.get()) {
-                    runCatching { discoverDlna(localAddresses()) }
-                    delay(DISCOVERY_INTERVAL_MS.milliseconds)
+                previousDiscovery?.join()
+                try {
+                    if (!settings.castEnabled || !discovering.get()) return@launch
+                    val discovery = mdnsDiscovery ?: discoveryFactory().also { mdnsDiscovery = it }
+                    discovery.start(::addDevice, ::removeDevice)
+                    while (discovering.get() && settings.castEnabled) {
+                        runCatching { discoverDlna(localAddresses()) }
+                        delay(DISCOVERY_INTERVAL_MS.milliseconds)
+                    }
+                } finally {
+                    withContext(NonCancellable + Dispatchers.IO) { mdnsDiscovery?.stop() }
                 }
             }
     }
 
     fun stopDiscovery() {
-        if (!discovering.compareAndSet(true, false)) return
+        discovering.set(false)
         discoveryJob?.cancel()
-        discoveryJob = null
-        scope.launch(Dispatchers.IO) {
-            mdnsDiscovery.stop()
-        }
     }
 
     fun showError(error: CastError) {
-        _state.value = _state.value.copy(error = error)
+        if (settings.castEnabled) _state.value = _state.value.copy(error = error)
     }
 
     suspend fun cast(
@@ -103,6 +126,7 @@ class JvmCastManager(
         volume: Float,
     ): Boolean =
         operationLock.withLock {
+            if (!settings.castEnabled) return@withLock false
             disconnectLocked(stopRemote = true)
             markMediaActive()
             val nextMediaGeneration = ++mediaGeneration
@@ -135,6 +159,11 @@ class JvmCastManager(
                             }
                         nextProxy to nextSession
                     }
+                if (!settings.castEnabled) {
+                    nextSession.close()
+                    nextProxy.close()
+                    return@withLock false
+                }
                 proxy = nextProxy
                 session = nextSession
                 stage = "load_session"
@@ -156,6 +185,10 @@ class JvmCastManager(
                         hasEnded = false,
                         error = null,
                     )
+                if (!settings.castEnabled) {
+                    disconnectLocked(stopRemote = true)
+                    return@withLock false
+                }
                 observeSessionState(nextSession, device, nextMediaGeneration)
                 true
             } catch (e: CancellationException) {
@@ -181,6 +214,7 @@ class JvmCastManager(
         volume: Float,
     ): Boolean =
         operationLock.withLock {
+            if (!settings.castEnabled) return@withLock false
             val activeSession = session ?: return@withLock false
             val device = _state.value.device ?: return@withLock false
             if (!isCastable(media, device.protocol)) {
@@ -266,12 +300,15 @@ class JvmCastManager(
     }
 
     suspend fun release() {
+        enabledJob.cancelAndJoin()
         stopDiscovery()
+        discoveryJob?.join()
         disconnect()
-        mdnsDiscovery.close()
+        mdnsDiscovery?.close()
     }
 
     fun closeImmediately() {
+        enabledJob.cancel()
         stopDiscovery()
         sessionStateJob?.cancel()
         sessionStateJob = null
@@ -283,7 +320,7 @@ class JvmCastManager(
             runCatching { oldSession?.close() }
             runCatching { oldProxy?.close() }
         }
-        mdnsDiscovery.close()
+        mdnsDiscovery?.close()
         _state.value = CastState()
     }
 
@@ -341,6 +378,7 @@ class JvmCastManager(
     }
 
     private suspend fun controlLocked(block: suspend (CastSession) -> Unit) {
+        if (!settings.castEnabled) return
         val activeSession = session ?: return
         try {
             block(activeSession)
@@ -425,6 +463,7 @@ class JvmCastManager(
     }
 
     private fun addDevice(device: CastDevice) {
+        if (!settings.castEnabled || !discovering.get()) return
         synchronized(devicesLock) {
             devicesById[device.id] = device
             publishDevices()

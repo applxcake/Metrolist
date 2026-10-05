@@ -397,7 +397,7 @@ object PlayerState {
     val castManager =
         JvmCastManager(
             scope = scope,
-            mdnsDiscovery = JmDnsCastDiscovery(castNetworkAddresses),
+            discoveryFactory = { JmDnsCastDiscovery(castNetworkAddresses) },
             localAddresses = castNetworkAddresses,
             appVersion = BuildConfig.APP_VERSION,
         )
@@ -1864,6 +1864,7 @@ object PlayerState {
     }
 
     fun castTo(device: CastDevice) {
+        if (!Settings.shared.castEnabled) return
         if (isListenTogetherGuest() || deviceConnect.isActive) return
         castPlayback.castTo(device) {
             DesktopCastHandoffState(
