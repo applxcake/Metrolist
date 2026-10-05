@@ -129,7 +129,7 @@
     </plurals>
     <string name="undo">Annuler</string>
     <string name="lyrics_not_found">Paroles introuvables</string>
-    <string name="sleep_timer">Minuterie de Sommeil</string>
+    <string name="sleep_timer">Délai de mise en veille</string>
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
     <string name="sleep_timer_fade_out">Fondu de fin</string>
@@ -1497,4 +1497,10 @@
     <string name="settings_artist_sources">Source des images d\'artistes</string>
     <string name="settings_history_playlists_desc">Créé une playlist hebdomadaire et mensuelle à partir de votre historique d\'écoute. Elles s\'actualisent automatiquement et apparaissent dans votre Bibliothèque.</string>
     <string name="history_playlist_monthly">Les plus écoutées ce mois</string>
+    <string name="lyrics_share_content_scale">Échelle : %1$d%</string>
+    <string name="lyrics_share_text_size">Taille du texte : %1$d%</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d sélectionnées</string>
+    <string name="lyrics_share_limit">Vous pouvez sélectionner jusqu\'à %1$d lignes.</string>
+    <string name="loudness_level_quiet">Silencieux (-19 dB)</string>
+    <string name="loudness_level_balanced">Normal (-14 dB)</string>
 </resources>
