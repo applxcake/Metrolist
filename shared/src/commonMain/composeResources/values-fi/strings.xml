@@ -2019,4 +2019,14 @@
     <string name="settings_history_playlists_desc">Luo viikoittaisia ja kuukausittaisia soittolistoja kuunteluhistoriastasi. Ne päivittyvät automaattisesti ja ilmestyvät kirjastoosi.</string>
     <string name="history_playlist_weekly">Viikon suosikkikappaleesi</string>
     <string name="player_canvas_desc">Näytä animoidut taustat laajennetussa soittimessa, kun mahdollista.</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d lataus epäonnistui</item>
+        <item quantity="other">%1$d latausta epäonnistui</item>
+    </plurals>
+    <plurals name="equalizer_profile_count">
+        <item quantity="one">%1$d profiili</item>
+        <item quantity="other">%1$d profiilia</item>
+    </plurals>
+    <string name="eq_disabled">Ei käytössä</string>
+    <string name="no_profiles">Ei taajuuskorjainprofiileja</string>
 </resources>
