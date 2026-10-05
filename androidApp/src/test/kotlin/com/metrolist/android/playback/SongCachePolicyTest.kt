@@ -36,7 +36,6 @@ class SongCachePolicyTest {
                 queue = standardQueue,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -47,7 +46,6 @@ class SongCachePolicyTest {
                 queue = standardQueue,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -58,7 +56,6 @@ class SongCachePolicyTest {
                 queue = standardQueue,
                 autoLoadMore = false,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -69,29 +66,16 @@ class SongCachePolicyTest {
                 queue = standardQueue,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_ONE,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
-        // Repeat mode is ALL with disableLoadMoreWhenRepeatAll = true -> false
+        // Repeat all always preserves the queue, including older preferences.
         assertFalse(
             shouldAutoLoadMore(
                 currentIndex = 4,
                 queue = standardQueue,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_ALL,
-                disableLoadMoreWhenRepeatAll = true,
-            ),
-        )
-
-        // Repeat mode is ALL with disableLoadMoreWhenRepeatAll = false -> true
-        assertTrue(
-            shouldAutoLoadMore(
-                currentIndex = 4,
-                queue = standardQueue,
-                autoLoadMore = true,
-                repeatMode = Player.REPEAT_MODE_ALL,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -102,7 +86,6 @@ class SongCachePolicyTest {
                 queue = emptyList(),
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -113,7 +96,6 @@ class SongCachePolicyTest {
                 queue = standardQueue,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -124,7 +106,6 @@ class SongCachePolicyTest {
                 queue = listOf(createDummySong("song1")),
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
     }
@@ -181,7 +162,6 @@ class SongCachePolicyTest {
                 queue = queueWithSuggested,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
 
@@ -192,7 +172,6 @@ class SongCachePolicyTest {
                 queue = queueWithSuggested,
                 autoLoadMore = true,
                 repeatMode = Player.REPEAT_MODE_OFF,
-                disableLoadMoreWhenRepeatAll = false,
             ),
         )
     }

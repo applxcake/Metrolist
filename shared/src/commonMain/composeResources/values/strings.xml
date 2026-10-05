@@ -1970,6 +1970,7 @@
     <!-- Translators: Label for episode actions in the podcast screen. -->
     <string name="episode_actions">Episode actions</string>
     <!-- Translators: Error message about occurred in the multiple app screens. -->
+    <string name="lyrics_translation_unavailable">Lyrics translation is unavailable</string>
     <string name="error_occurred">An error occurred :(</string>
     <!-- Translators: Imperative action label for expand in the desktop player and full player. -->
     <string name="expand">Expand</string>
@@ -4913,4 +4914,5 @@
     <string name="no_device_available">No device available</string>
     <string name="no_device_found">No device found</string>
     <string name="no_compatible_devices">No compatible Google Cast, FCast, DLNA, or Metrolist device found.</string>
+    <string name="playlist_order_original">Playlist order</string>
 </resources>

@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.isActive
@@ -60,6 +61,7 @@ internal fun SquigglyProgress(
     isPlaying: Boolean,
     isDragging: Boolean,
     animate: Boolean,
+    thickness: Dp,
 ) {
     var phase by remember { mutableFloatStateOf(0f) }
     val flatten = !isPlaying || isDragging
@@ -89,7 +91,7 @@ internal fun SquigglyProgress(
         }
     }
     Canvas(Modifier.fillMaxWidth().height(48.dp)) {
-        val strokeWidth = 5.dp.toPx()
+        val strokeWidth = thickness.toPx()
         val played = progress().coerceIn(0f, 1f)
         val playedX = size.width * played
         val bufferedX = size.width * (bufferedFraction.takeIf { it.isFinite() } ?: played).coerceIn(played, 1f)

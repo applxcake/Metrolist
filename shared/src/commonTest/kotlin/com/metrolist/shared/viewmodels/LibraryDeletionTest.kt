@@ -63,6 +63,22 @@ class LibraryDeletionTest {
     }
 
     @Test
+    fun mergeLibraryItemsMarksDownloadedAccountCollections() {
+        val remote =
+            listOf(
+                PlaylistItem(id = "VLPL1", title = "Account playlist", thumbnail = null),
+                PlaylistItem(id = "PL2", title = "Partial playlist", thumbnail = null),
+                AlbumItem("album", "Album", null, listOf(ArtistTiny("artist", "Artist"))),
+            )
+
+        val merged = mergeLibraryItems(emptyList(), remote, setOf("playlist:PL1", "album:album"))
+
+        assertTrue((merged[0] as PlaylistItem).isDownloaded)
+        assertFalse((merged[1] as PlaylistItem).isDownloaded)
+        assertTrue((merged[2] as AlbumItem).isDownloaded)
+    }
+
+    @Test
     fun mergeLibraryItemsExcludesDuplicates() {
         val local = listOf(PlaylistItem(id = "PL1", title = "Local Playlist", thumbnail = null))
         val remote =

@@ -1,7 +1,6 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +20,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
 
+internal const val CANVAS_CROSSFADE_DURATION_MS = 300
+
 internal data class CanvasLayer(
     val songId: String,
     val url: String,
@@ -36,6 +37,9 @@ internal class CanvasLayers {
     private var active by mutableStateOf<CanvasLayer?>(null)
     private var outgoing by mutableStateOf<CanvasLayer?>(null)
 
+    val isVisible: Boolean
+        get() = active?.key in ready || outgoing?.key in ready
+
     fun select(
         song: SongUiModel?,
         platform: PlayerPlatform,
@@ -48,6 +52,7 @@ internal class CanvasLayers {
                 musicVideoUrl = song.musicVideoCanvas?.url,
                 animatedCoverUrl = song.appleMusicAnimatedCoverUrl,
                 canvasState = song.canvasState,
+                pendingSources = song.pendingCanvasSources,
                 canvasEnabled = Settings.shared.isPlayerCanvasEnabled,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
                 failedUrls = failedUrls + failed.filter { it.first == song.id }.map { it.second },
@@ -84,17 +89,17 @@ internal class CanvasLayers {
         current: CanvasLayer?,
         next: CanvasLayer?,
         previous: CanvasLayer?,
-        durationMs: Int,
         modifier: Modifier = Modifier,
         onFrame: ((ImageBitmap?) -> Unit)? = null,
     ) {
-        if (active?.key != current?.key) {
-            outgoing = active?.takeIf { it.key in ready && current?.key in ready }
+        if (active?.key != current?.key && (current == null || current.key in ready)) {
+            outgoing = active?.takeIf { it.key in ready }
             active = current
         }
-        val fading = outgoing?.takeIf { current?.key in ready }
+        val fading = outgoing
+        val retained = active?.takeUnless { it.key == current?.key || it.key == fading?.key }
         LaunchedEffect(fading?.key) {
-            delay(durationMs.toLong())
+            delay(CANVAS_CROSSFADE_DURATION_MS.toLong())
             outgoing = null
         }
         Box(modifier) {
@@ -104,28 +109,30 @@ internal class CanvasLayers {
                     it.key == fading?.key
                 },
                 previous?.takeUnless { it.key == fading?.key },
+                retained,
                 fading,
             ).distinctBy { it.key }.forEach { layer ->
                 key(layer.key) {
                     val fade by animateFloatAsState(
-                        if (layer.key == fading?.key) 0f else 1f,
-                        if (layer.key == fading?.key) tween(durationMs) else snap(),
+                        if (layer.key in ready && (layer.key == current?.key || layer.key == retained?.key)) 1f else 0f,
+                        tween(CANVAS_CROSSFADE_DURATION_MS),
                     )
                     AnimatedCoverVideo(
                         url = layer.url,
                         cacheKey = layer.cacheKey,
                         videoBytes = layer.video?.videoBytes,
+                        clips = layer.video?.clips.orEmpty(),
                         playbackResource = layer.video?.resource,
                         headers =
                             layer.video
                                 ?.resource
                                 ?.headers
                                 .orEmpty(),
-                        playing = layer.key == current?.key || layer.key == fading?.key,
+                        playing = layer.key == current?.key || layer.key == retained?.key || layer.key == fading?.key,
                         onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
                         onError = { failed = failed + layer.key },
-                        modifier = Modifier.fillMaxSize().alpha(if (layer.key == current?.key || layer.key == fading?.key) fade else 0f),
+                        modifier = Modifier.fillMaxSize().alpha(fade),
                     )
                 }
             }

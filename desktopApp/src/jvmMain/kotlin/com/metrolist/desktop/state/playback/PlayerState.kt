@@ -79,6 +79,7 @@ import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -619,6 +620,20 @@ object PlayerState {
             if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.REPEAT, repeatMode = DcRepeatMode.valueOf(value.name)))) return
             if (isListenTogetherGuest()) return
             localRepeatMode = value
+            if (value == RepeatMode.ALL) {
+                radio.reset()
+                transitions.cancel()
+                queue.removeAt(
+                    queue.items.value.indices
+                        .filter { index ->
+                            index != queue.currentIndex.value &&
+                                queue.items.value[index]
+                                    .queueSourceTitle
+                                    .isRecommendationGeneratedQueueSource()
+                        }.toSet(),
+                )
+                queueChanged()
+            }
         }
     var isSubtitleActive by mutableStateOf(false)
 
@@ -1628,7 +1643,8 @@ object PlayerState {
     }
 
     private fun canLoadRecommendations(song: SongItem): Boolean =
-        !isListenTogetherGuest() && !deviceConnect.isFollowing && !syncSession.finite && queue.currentItem()?.id == song.id
+        repeatMode == RepeatMode.OFF && !isListenTogetherGuest() && !deviceConnect.isFollowing &&
+            !syncSession.finite && queue.currentItem()?.id == song.id
 
     private fun maybePrefetchRecommendationsForCurrentQueue(song: SongItem) {
         if (repeatMode != RepeatMode.OFF || !canLoadRecommendations(song)) return

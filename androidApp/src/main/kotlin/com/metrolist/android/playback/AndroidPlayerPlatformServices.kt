@@ -112,7 +112,15 @@ class AndroidPlayerPlatformServices(
         preload: Boolean,
     ): MusicVideoCanvas {
         val cacheKey = CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}")
-        if (mode != YouTubeCanvasMode.SHORT_CLIPS && !preload) return canvas.copy(cacheKey = cacheKey)
+        if (!preload) {
+            val streamingKey =
+                if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
+                    CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
+                } else {
+                    cacheKey
+                }
+            return canvas.copy(cacheKey = streamingKey)
+        }
         val resource = canvas.resource
         val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
         return coroutineScope {

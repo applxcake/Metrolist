@@ -45,6 +45,7 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.utils.shareLyricsImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -206,6 +207,7 @@ class AndroidPlayerPlatform(
         playbackResource: PlaybackResource?,
         cacheKey: String?,
         videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
@@ -218,6 +220,7 @@ class AndroidPlayerPlatform(
         playbackResource = playbackResource,
         cacheKey = cacheKey,
         playing = playing,
+        clips = clips,
         dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
         onError = onError,
         onReadyChanged = onReadyChanged,

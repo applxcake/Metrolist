@@ -1,8 +1,11 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 internal fun CoroutineScope.launchCanvasFetch(block: suspend CoroutineScope.() -> Unit) =
@@ -14,4 +17,31 @@ internal fun CoroutineScope.launchCanvasFetch(block: suspend CoroutineScope.() -
         } catch (error: Exception) {
             Logger.w("Canvas", "Canvas lookup failed", error)
         }
+    }
+
+internal suspend fun loadCanvasSources(
+    spotify: suspend () -> String?,
+    apple: suspend () -> String?,
+    onResult: (CanvasContentSource, String?) -> Unit,
+): Pair<String?, String?> =
+    coroutineScope {
+        suspend fun load(
+            source: CanvasContentSource,
+            block: suspend () -> String?,
+        ): String? {
+            val result =
+                try {
+                    block()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Logger.w("Canvas", "Artwork source lookup failed", error)
+                    null
+                }
+            onResult(source, result)
+            return result
+        }
+        val spotifyResult = async { load(CanvasContentSource.SPOTIFY_CANVAS, spotify) }
+        val appleResult = async { load(CanvasContentSource.APPLE_MUSIC, apple) }
+        spotifyResult.await() to appleResult.await()
     }

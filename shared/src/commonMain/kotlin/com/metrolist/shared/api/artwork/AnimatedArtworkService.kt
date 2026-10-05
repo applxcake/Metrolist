@@ -555,6 +555,37 @@ class AnimatedArtworkService(
         val seen = mutableSetOf<Long>()
         val allResults = mutableListOf<Pair<AniTunesSearchResult, String>>()
 
+        fun matchingAlbums(): List<Long> {
+            if (cleanAlbum != null && !isVariantTitle) {
+                val albumMatches =
+                    allResults
+                        .filter { (r, _) ->
+                            matchesArtist(r, cleanArtist) && (explicit == null || matchesExplicit(r, explicit, true))
+                        }.filter { (r, _) ->
+                            val collectionName = r.collectionName
+                            collectionName != null &&
+                                (
+                                    stripReleaseSuffixes(normalizeAlbum(collectionName)) != cleanTitle ||
+                                        stripReleaseSuffixes(cleanAlbum) == cleanTitle
+                                ) &&
+                                albumNamesMatch(collectionName, cleanAlbum, strict = albumIsVariant)
+                        }
+                if (albumMatches.isNotEmpty()) {
+                    val exactAlbumMatches =
+                        albumMatches.filter {
+                            it.first.collectionName
+                                ?.let(::normalizeAlbum)
+                                ?.let(::stripArtworkEditionSuffix) == cleanAlbum
+                        }
+                    val candidates = exactAlbumMatches.ifEmpty { albumMatches }
+                    YtLogger.d(TAG, "Resolved animated artwork via album match (${candidates.size} candidates)")
+                    return candidates.mapNotNull { it.first.collectionId }.distinct().take(MAX_COLLECTION_CANDIDATES)
+                }
+            }
+
+            return emptyList()
+        }
+
         // Strategy 1: search by artist + album (covers are per-album)
         if (cleanAlbum != null) {
             val albumQuery = "$artist $cleanAlbum"
@@ -563,6 +594,8 @@ class AnimatedArtworkService(
                 allResults.add(r to "album")
             }
         }
+
+        matchingAlbums().takeIf { it.isNotEmpty() }?.let { return it }
 
         // Strategy 2: search by artist + title
         val titleQuery = "$artist $cleanTitle"
@@ -601,29 +634,7 @@ class AnimatedArtworkService(
             }
         YtLogger.d(TAG, "Total results: ${allResults.size}, artist matches: ${artistMatches.size}")
 
-        if (cleanAlbum != null && !isVariantTitle) {
-            val albumMatches =
-                artistMatches.filter { (r, _) ->
-                    val collectionName = r.collectionName
-                    collectionName != null &&
-                        (
-                            stripReleaseSuffixes(normalizeAlbum(collectionName)) != cleanTitle ||
-                                stripReleaseSuffixes(cleanAlbum) == cleanTitle
-                        ) &&
-                        albumNamesMatch(collectionName, cleanAlbum, strict = albumIsVariant)
-                }
-            if (albumMatches.isNotEmpty()) {
-                val exactAlbumMatches =
-                    albumMatches.filter {
-                        it.first.collectionName
-                            ?.let(::normalizeAlbum)
-                            ?.let(::stripArtworkEditionSuffix) == cleanAlbum
-                    }
-                val candidates = exactAlbumMatches.ifEmpty { albumMatches }
-                YtLogger.d(TAG, "Resolved animated artwork via album match (${candidates.size} candidates)")
-                return candidates.mapNotNull { it.first.collectionId }.distinct().take(MAX_COLLECTION_CANDIDATES)
-            }
-        }
+        matchingAlbums().takeIf { it.isNotEmpty() }?.let { return it }
 
         val titleMatches =
             artistMatches.filter { (r, _) ->

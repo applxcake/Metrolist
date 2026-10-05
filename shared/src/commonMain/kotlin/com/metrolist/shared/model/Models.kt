@@ -66,6 +66,7 @@ data class AlbumItem(
     val playtime: Long? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val isDownloaded: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -106,6 +107,7 @@ data class PlaylistItem(
     val playtime: Long? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val isDownloaded: Boolean = false,
 ) : YTItem()
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =

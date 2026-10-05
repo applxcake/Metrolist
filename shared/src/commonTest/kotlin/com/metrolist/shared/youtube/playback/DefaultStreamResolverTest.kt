@@ -8,11 +8,14 @@ import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -37,6 +40,71 @@ import kotlin.test.assertNotEquals
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
+    @Test
+    fun skipsCoolingClientsAcrossTracksButHonorsManualOverridesAndCooldownExpiry() =
+        runBlocking {
+            var now = 1_000L
+            val health = ClientHealthTracker(nowMs = { now }, persistenceEnabled = false)
+            val hints = ContentHints()
+            val scope = ClientHealthScope.from(hints, authenticated = false)
+            repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
+            val extractor = RecordingStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
+            try {
+                resolver.resolve("first", hints)
+                assertEquals(setOf("TVHTML5_SIMPLY"), extractor.lastExcludedClients)
+                resolver.resolve("second", hints)
+                assertEquals(setOf("TVHTML5_SIMPLY"), extractor.lastExcludedClients)
+                resolver.resolve("manual", hints.copy(playbackClientOverrideId = "TVHTML5_SIMPLY"))
+                assertEquals(emptySet(), extractor.lastExcludedClients)
+                now += 120_000L
+                resolver.resolve("later", hints)
+                assertEquals(emptySet(), extractor.lastExcludedClients)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun coolingClientsRemainAvailableWhenHealthyClientsCannotPlayTheTrack() =
+        runBlocking {
+            val health = ClientHealthTracker(persistenceEnabled = false)
+            val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
+            repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
+            val extractor = FakeStreamExtractor(returnNullWhenExcluded = true)
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
+            try {
+                assertEquals("video", resolver.resolve("video").videoId)
+                assertEquals(2, extractor.calls)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun cooldownFallbackHandlesPlayabilityErrorsWithoutRetryingNetworkFailures() =
+        runBlocking {
+            val health = ClientHealthTracker(persistenceEnabled = false)
+            val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
+            repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
+            for (reason in listOf(StreamResolveException.Reason.NO_PLAYABLE_STREAM, StreamResolveException.Reason.NETWORK)) {
+                val extractor = FakeStreamExtractor(excludedFailure = StreamResolveException(reason, "Failed selection"))
+                val resolver =
+                    DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
+                try {
+                    if (reason == StreamResolveException.Reason.NETWORK) {
+                        assertFailsWith<StreamResolveException> { resolver.resolve("video") }
+                        assertEquals(1, extractor.calls)
+                    } else {
+                        assertEquals("video", resolver.resolve("video").videoId)
+                        assertEquals(2, extractor.calls)
+                    }
+                } finally {
+                    resolver.close()
+                }
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -592,6 +660,7 @@ class DefaultStreamResolverTest {
         private val failure: StreamResolveException? = null,
         private val onExtract: (() -> Unit)? = null,
         private val returnNullWhenExcluded: Boolean = false,
+        private val excludedFailure: StreamResolveException? = null,
         private val ignoreCancellation: Boolean = false,
         private val cancelled: CompletableDeferred<Unit>? = null,
     ) : StreamExtractor {
@@ -609,6 +678,7 @@ class DefaultStreamResolverTest {
             calls++
             onExtract?.invoke()
             failure?.let { throw it }
+            if (excludedClients.isNotEmpty()) excludedFailure?.let { throw it }
             if (returnNullWhenExcluded && excludedClients.isNotEmpty()) return null
             started?.complete(Unit)
             if (ignoreCancellation) {

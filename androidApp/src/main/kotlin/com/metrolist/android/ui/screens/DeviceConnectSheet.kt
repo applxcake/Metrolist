@@ -111,7 +111,14 @@ fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
         }
     }
 
-    AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest) {
+    AdaptiveModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+    ) {
         ConnectedDevicesContent(
             devices = castDevices,
             castState = castState,

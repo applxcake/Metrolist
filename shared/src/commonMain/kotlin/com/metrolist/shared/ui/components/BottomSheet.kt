@@ -32,6 +32,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.NavigationBarAnimationSpec
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -119,12 +119,14 @@ fun BottomSheet(
     isExpandable: Boolean = true,
     isDraggableWhenCollapsed: Boolean = true,
     preserveContentWhenCollapsed: Boolean = false,
+    backHandlerEnabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val mandatoryGestureBottom = WindowInsets.mandatorySystemGestures.getBottom(density)
+    val mandatoryGestureBottom by rememberUpdatedState(WindowInsets.mandatorySystemGestures.getBottom(density))
+    val currentHeaderHeight by rememberUpdatedState(collapsedHeaderHeight)
     val currentPrepareDismissal by rememberUpdatedState(prepareDismissal)
 
     val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
@@ -139,11 +141,11 @@ fun BottomSheet(
 
     val dragGestureModifier =
         if (isExpandable) {
-            Modifier.pointerInput(state, mandatoryGestureBottom, collapsedHeaderHeight) {
+            Modifier.pointerInput(state) {
                 val velocityTracker = VelocityTracker()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val headerHeightPx = with(density) { collapsedHeaderHeight.toPx() }
+                    val headerHeightPx = with(density) { currentHeaderHeight.toPx() }
                     if (state.isCollapsed && down.position.y > headerHeightPx) return@awaitEachGesture
                     val translationY = with(density) { (state.expandedBound - state.value).toPx().coerceAtLeast(0f) }
                     val dragAccepted = down.position.y + translationY < size.height - mandatoryGestureBottom
@@ -160,11 +162,16 @@ fun BottomSheet(
                             change.consume()
                             state.dispatchRawDelta(overSlop)
                         } ?: return@awaitEachGesture
+                    state.isDragging = true
                     val completed =
-                        verticalDrag(drag.id) { change ->
-                            velocityTracker.addPointerInputChange(change)
-                            state.dispatchRawDelta(change.positionChange().y)
-                            change.consume()
+                        try {
+                            verticalDrag(drag.id) { change ->
+                                velocityTracker.addPointerInputChange(change)
+                                state.dispatchRawDelta(change.positionChange().y)
+                                change.consume()
+                            }
+                        } finally {
+                            state.isDragging = false
                         }
                     if (completed) {
                         val velocity = -velocityTracker.calculateVelocity().y
@@ -210,9 +217,7 @@ fun BottomSheet(
                     clip = true
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
     ) {
-        if (handlesBack) {
-            NavigationBackHandler(onBack = state::collapseSoft)
-        }
+        NavigationBackHandler(enabled = backHandlerEnabled && handlesBack, onBack = state::collapseSoft)
 
         // main content
         // When preserveContentWhenCollapsed is true, always compose the content
@@ -274,18 +279,90 @@ class BottomSheetState(
     private val coroutineScope: CoroutineScope,
     private val animatable: Animatable<Dp, AnimationVector1D>,
     private val onAnchorChanged: (Int) -> Unit,
-    val collapsedBound: Dp,
+    initialCollapsedBound: Dp,
 ) : DraggableState by draggableState {
-    val dismissedBound: Dp
-        get() = animatable.lowerBound ?: 0.dp
+    var collapsedBound by mutableStateOf(initialCollapsedBound)
+        private set
+    private var onDismissComplete: (() -> Unit)? = null
+    internal var isDragging = false
 
-    val expandedBound: Dp
-        get() = animatable.upperBound ?: collapsedBound
+    private fun completeDismissal() {
+        val callback = onDismissComplete
+        onDismissComplete = null
+        callback?.invoke()
+    }
+
+    internal suspend fun updateBounds(
+        dismissed: Dp,
+        expanded: Dp,
+        collapsed: Dp,
+        targetAnchor: Int,
+    ) {
+        val target =
+            when (targetAnchor) {
+                EXPANDED_ANCHOR -> expanded
+                COLLAPSED_ANCHOR -> collapsed
+                DISMISSED_ANCHOR -> dismissed
+                else -> error("Unknown BottomSheet anchor")
+            }
+        val wasAnimating = animatable.isRunning
+        // A cancelled resize can leave an idle sheet between anchors; settle it on its anchor.
+        if (dismissedBound == dismissed && expandedBound == expanded && collapsedBound == collapsed) {
+            if (!isDragging && !wasAnimating && value != target) animatable.snapTo(target)
+            return
+        }
+        val velocity = animatable.velocity
+        val resizedValue =
+            when {
+                !isDragging && !wasAnimating -> {
+                    target
+                }
+
+                isDismissed -> {
+                    dismissed
+                }
+
+                isCollapsed -> {
+                    collapsed
+                }
+
+                isExpanded -> {
+                    expanded
+                }
+
+                value < collapsedBound -> {
+                    dismissed + (collapsed - dismissed) *
+                        ((value - dismissedBound) / (collapsedBound - dismissedBound)).coerceIn(0f, 1f)
+                }
+
+                else -> {
+                    collapsed + (expanded - collapsed) * progress.coerceIn(0f, 1f)
+                }
+            }
+        collapsedBound = collapsed
+        dismissedBound = dismissed.coerceAtMost(expanded)
+        expandedBound = expanded
+        animatable.updateBounds(dismissedBound, expanded)
+        animatable.snapTo(resizedValue)
+        if (wasAnimating) {
+            coroutineScope.launch {
+                animatable.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
+                if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
+            }
+        }
+    }
+
+    // Animatable bounds are not snapshot state; mirror them so layers and progress follow resizes.
+    var dismissedBound by mutableStateOf(animatable.lowerBound ?: 0.dp)
+        private set
+
+    var expandedBound by mutableStateOf(animatable.upperBound ?: initialCollapsedBound)
+        private set
 
     val value by animatable.asState()
 
     val isDismissed by derivedStateOf {
-        animatable.lowerBound?.let { abs(value.value - it.value) < 0.5f } ?: false
+        abs(value.value - dismissedBound.value) < 0.5f
     }
 
     val isCollapsed by derivedStateOf {
@@ -293,19 +370,15 @@ class BottomSheetState(
     }
 
     val isExpanded by derivedStateOf {
-        animatable.upperBound?.let { abs(value.value - it.value) < 0.5f } ?: false
+        abs(value.value - expandedBound.value) < 0.5f
     }
 
     val progress by derivedStateOf {
-        val upper = animatable.upperBound
-        if (upper != null) {
-            1f - (upper - animatable.value) / (upper - collapsedBound)
-        } else {
-            0f
-        }
+        if (expandedBound > collapsedBound) (value - collapsedBound) / (expandedBound - collapsedBound) else 0f
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
+        onDismissComplete = null
         onAnchorChanged(COLLAPSED_ANCHOR)
         coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
@@ -313,6 +386,7 @@ class BottomSheetState(
     }
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
+        onDismissComplete = null
         onAnchorChanged(EXPANDED_ANCHOR)
         coroutineScope.launch {
             animatable.upperBound?.let { animatable.animateTo(it, animationSpec) }
@@ -341,11 +415,12 @@ class BottomSheetState(
     }
 
     fun dismiss(onComplete: (() -> Unit)? = null) {
+        onDismissComplete = onComplete
         onAnchorChanged(DISMISSED_ANCHOR)
         coroutineScope.launch {
             animatable.lowerBound?.let {
                 animatable.animateTo(it)
-                onComplete?.invoke()
+                completeDismissal()
             }
         }
     }
@@ -479,34 +554,35 @@ fun rememberBottomSheetState(
     }
     val animatable =
         remember {
-            Animatable(0.dp, Dp.VectorConverter)
-        }
-
-    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
-        val initialValue =
-            when (previousAnchor) {
-                EXPANDED_ANCHOR -> expandedBound
-                COLLAPSED_ANCHOR -> collapsedBound
-                DISMISSED_ANCHOR -> dismissedBound
-                else -> error("Unknown BottomSheet anchor")
+            val initialValue =
+                when (previousAnchor) {
+                    EXPANDED_ANCHOR -> expandedBound
+                    COLLAPSED_ANCHOR -> collapsedBound
+                    DISMISSED_ANCHOR -> dismissedBound
+                    else -> error("Unknown BottomSheet anchor")
+                }
+            Animatable(initialValue, Dp.VectorConverter).apply {
+                updateBounds(dismissedBound.coerceAtMost(expandedBound), expandedBound)
             }
-
-        animatable.updateBounds(dismissedBound.coerceAtMost(expandedBound), expandedBound)
-        coroutineScope.launch {
-            animatable.animateTo(initialValue, NavigationBarAnimationSpec)
         }
-
-        BottomSheetState(
-            draggableState =
-                DraggableState { delta ->
-                    coroutineScope.launch {
-                        animatable.snapTo(animatable.value - with(density) { delta.toDp() })
-                    }
-                },
-            onAnchorChanged = { previousAnchor = it },
-            coroutineScope = coroutineScope,
-            animatable = animatable,
-            collapsedBound = collapsedBound,
-        )
+    val currentDensity by rememberUpdatedState(density)
+    val state =
+        remember(coroutineScope) {
+            BottomSheetState(
+                draggableState =
+                    DraggableState { delta ->
+                        coroutineScope.launch {
+                            animatable.snapTo(animatable.value - with(currentDensity) { delta.toDp() })
+                        }
+                    },
+                onAnchorChanged = { previousAnchor = it },
+                coroutineScope = coroutineScope,
+                animatable = animatable,
+                initialCollapsedBound = collapsedBound,
+            )
+        }
+    LaunchedEffect(dismissedBound, expandedBound, collapsedBound) {
+        state.updateBounds(dismissedBound, expandedBound, collapsedBound, previousAnchor)
     }
+    return state
 }

@@ -53,13 +53,13 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.copy
-import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.lyrics_share_filename
 import com.metrolist.shared.generated.resources.lyrics_share_replace
 import com.metrolist.shared.generated.resources.lyrics_share_save_image
+import com.metrolist.shared.generated.resources.lyrics_translation_unavailable
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -290,7 +290,7 @@ internal fun DesktopLyricsContent(
             noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
             translationErrorText =
                 if (isMatchingTrack && LyricsState.translationFailed) {
-                    stringResource(Res.string.error_occurred)
+                    stringResource(Res.string.lyrics_translation_unavailable)
                 } else {
                     null
                 },

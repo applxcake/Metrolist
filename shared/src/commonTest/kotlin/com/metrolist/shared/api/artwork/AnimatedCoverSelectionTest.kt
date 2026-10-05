@@ -2,9 +2,43 @@ package com.metrolist.shared.api.artwork
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AnimatedCoverSelectionTest {
+    @Test
+    fun pendingPreferredSourcesDoNotFlashLowerPriorityArtwork() {
+        val order = listOf(CanvasContentSource.SPOTIFY_CANVAS, CanvasContentSource.YOUTUBE_MUSIC_VIDEO, CanvasContentSource.APPLE_MUSIC)
+
+        fun selected(
+            pending: Set<CanvasContentSource>,
+            enabled: Set<CanvasContentSource> = CanvasContentSource.entries.toSet(),
+        ) = selectAnimatedCoverUrl(
+            null,
+            "youtube",
+            "apple",
+            CanvasArtworkState.LOADING,
+            true,
+            true,
+            contentOrder = order,
+            enabledSources = enabled,
+            pendingSources = pending,
+        )
+        assertNull(selected(setOf(CanvasContentSource.SPOTIFY_CANVAS)))
+        assertEquals("youtube", selected(emptySet()))
+        assertEquals("youtube", selected(setOf(CanvasContentSource.SPOTIFY_CANVAS), setOf(CanvasContentSource.YOUTUBE_MUSIC_VIDEO)))
+        assertEquals("youtube", selected(setOf(CanvasContentSource.APPLE_MUSIC)))
+    }
+
+    @Test
+    fun hlsPlaylistsRequireSegmentCachingEvenWithQueryParameters() {
+        assertTrue(isHlsArtworkUrl("https://mvod.itunes.apple.com/album/variant.m3u8?token=test"))
+        assertTrue(isHlsArtworkUrl("https://mvod.itunes.apple.com/album/variant.M3U8"))
+        assertFalse(isHlsArtworkUrl("https://canvaz.scdn.co/video.mp4?name=variant.m3u8"))
+        assertFalse(isHlsArtworkUrl("canvas-cache:///song/format"))
+    }
+
     @Test
     fun canvasSelectionRespectsSourceOrderAndUnavailableSpotifyState() {
         assertEquals(

@@ -573,8 +573,35 @@ class DefaultStreamResolver(
                 isUploaded = if (extractVideoId != videoId) false else hints.isUploaded,
             )
 
+        val coolingClients =
+            if (hints.playbackClientOverrideId == null) {
+                clientHealthTracker.clientsInCooldown(ClientHealthScope.from(extractHints, innerTube.hasSapCookieAuth())) - excludedClients
+            } else {
+                emptySet()
+            }
+        // Health scores cannot demote a direct client below the extractor's preferred transport tier.
+        // Try healthy clients first, retaining cooling clients as a last resort for restricted tracks.
+        val preferredStream =
+            try {
+                extractor.extract(extractVideoId, extractHints, excludedClients + coolingClients, audioQuality)
+            } catch (error: StreamResolveException) {
+                if (coolingClients.isEmpty() || error.reason == StreamResolveException.Reason.NETWORK) throw error
+                null
+            }
         val stream =
-            extractor.extract(extractVideoId, extractHints, excludedClients, audioQuality)
+            (
+                preferredStream
+                    ?: if (coolingClients.isNotEmpty()) {
+                        extractor.extract(
+                            extractVideoId,
+                            extractHints,
+                            excludedClients,
+                            audioQuality,
+                        )
+                    } else {
+                        null
+                    }
+            )
                 ?: throw StreamResolveException(
                     reason =
                         if (hints.isExplicit == true) {

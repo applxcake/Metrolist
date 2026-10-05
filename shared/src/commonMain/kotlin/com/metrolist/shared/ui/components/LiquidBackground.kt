@@ -102,12 +102,10 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     var rotationTimeMs by remember { mutableLongStateOf(0L) }
-    if (!reduceVisualEffects) {
-        LaunchedEffect(Unit) {
-            val origin = withFrameMillis { it } - rotationTimeMs
-            while (true) {
-                withPlaybackAnimationFrame(50.milliseconds) { rotationTimeMs = it - origin }
-            }
+    LaunchedEffect(Unit) {
+        val origin = withFrameMillis { it } - rotationTimeMs
+        while (true) {
+            withPlaybackAnimationFrame(50.milliseconds) { rotationTimeMs = it - origin }
         }
     }
 

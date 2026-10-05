@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -93,6 +95,8 @@ import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
+import org.jetbrains.compose.resources.stringResource
 
 enum class LibraryFilter {
     PLAYLISTS,
@@ -669,6 +673,7 @@ private fun LibraryItem(
             is EpisodeItem -> item.author?.displayName.orEmpty()
             else -> ""
         }
+    val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
     val artworkRadius = if (isGridView) 12.dp else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
@@ -699,18 +704,21 @@ private fun LibraryItem(
         val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         if (grid) {
             Column {
-                GridCard(
-                    title = item.displayTitle,
-                    subtitle = subtitle,
-                    thumbnail = item.thumbnail,
-                    localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
-                    icon = null,
-                    isArtist = isArtist,
-                    artworkModifier = artworkModifier,
-                    artworkShape = artworkShape,
-                    titleModifier = titleModifier,
-                    subtitleModifier = subtitleModifier,
-                )
+                Box {
+                    GridCard(
+                        title = item.displayTitle,
+                        subtitle = subtitle,
+                        thumbnail = item.thumbnail,
+                        localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
+                        icon = null,
+                        isArtist = isArtist,
+                        artworkModifier = artworkModifier,
+                        artworkShape = artworkShape,
+                        titleModifier = titleModifier,
+                        subtitleModifier = subtitleModifier,
+                    )
+                    if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                }
                 ManualOrderControls(text, onMoveUp, onMoveDown)
             }
         } else {
@@ -729,6 +737,7 @@ private fun LibraryItem(
                         subtitleModifier = subtitleModifier,
                     )
                 }
+                if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
                 ManualOrderControls(text, onMoveUp, onMoveDown)
             }
         }
@@ -856,3 +865,13 @@ private fun PlaylistItem.isSystemPlaylist(): Boolean =
         id.equals("RDPN", true) || id.equals("VLRDPN", true) || id.equals("SE", true) ||
         id.equals("VLSE", true) || title.equals("Liked Music", true) ||
         title.equals("New Episodes", true) || title.equals("Episodes for Later", true)
+
+@Composable
+private fun DownloadedCollectionIcon(modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = SongStatusIcons.Downloaded,
+        contentDescription = stringResource(Res.string.filter_downloaded),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier.size(20.dp),
+    )
+}

@@ -651,6 +651,7 @@ fun main() {
     try {
         runDesktopApp()
     } catch (error: Throwable) {
+        System.err.println(AppLogger.sanitize(error.stackTraceToString()))
         runBoundedShutdown(
             beginShutdown = { terminate ->
                 DesktopSingleInstance.release()
@@ -700,7 +701,7 @@ private fun runDesktopApp() {
     }
 
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
-    AppLogger.initialize(applicationScope, ::terminateAfterFatalError)
+    AppLogger.initialize(applicationScope, onUncaughtException = ::terminateAfterFatalError)
     AppLogger.setEnabled(settings.enableLogging)
     if (settings.desktopOnboardingComplete) SentryManager.initialize()
 

@@ -37,6 +37,12 @@
     public static **[] values();
 }
 
+# ICU4J builds EnumMaps and resolves units by name while loading relative date data.
+-keepclassmembers enum com.ibm.icu.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Compose internals used by the custom window hit-test bridge.
 -keep class androidx.compose.ui.node.HitTestResult { *; }
 -keep class androidx.compose.ui.node.PointerInputModifierNode { *; }

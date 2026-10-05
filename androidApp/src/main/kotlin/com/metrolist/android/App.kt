@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
@@ -95,8 +96,10 @@ class App :
         super.onCreate()
         val appStart = SystemClock.elapsedRealtime()
         instance = this
-        playbackNetworkMonitor.start()
         AndroidContextProvider.applicationContext = applicationContext
+        if (getProcessName() == "$packageName:restore_restart") return
+        BackupRestoreManager.applyPendingRestore(this)
+        playbackNetworkMonitor.start()
         SongLikeState.initialize()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)

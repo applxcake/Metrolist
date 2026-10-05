@@ -7,7 +7,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
 import com.metrolist.android.R
-import com.metrolist.innertubex.models.YouTubeDataPage
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -21,7 +21,6 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
@@ -208,11 +207,11 @@ internal class AutomotiveMediaLibrary(
     private val database: MusicDatabase,
 ) {
     private data class RemotePlaylistState(
-        val songs: MutableList<SongItem> = mutableListOf(),
-        var continuation: String? = null,
-        var initialized: Boolean = false,
-        var complete: Boolean = false,
-    )
+        var page: PlaylistPage? = null,
+    ) {
+        val songs: List<SongItem> get() = page?.songs.orEmpty()
+        val complete: Boolean get() = page?.hasMore == false
+    }
 
     private val mediaItems = ConcurrentHashMap<String, MediaItem>()
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
@@ -789,22 +788,10 @@ internal class AutomotiveMediaLibrary(
         lock.withLock {
             var requests = 0
             while ((requiredCount == null || state.songs.size < requiredCount) && !state.complete && requests < MAX_REMOTE_PLAYLIST_PAGES) {
-                val previousContinuation = state.continuation
-                val previousSize = state.songs.size
-                val result: YouTubeDataPage<YTItem> =
-                    GlobalYouTubeRepository.instance.getPlaylistPage(
-                        playlistId = playlistId,
-                        continuation = state.continuation.takeIf { state.initialized },
-                    )
-                state.initialized = true
+                val repository = GlobalYouTubeRepository.instance
+                state.page = state.page?.let { repository.continuePlaylistPage(it) }
+                    ?: repository.getPlaylistPageData(playlistId)
                 requests += 1
-                state.songs +=
-                    filterSongs(result.items.filterIsInstance<SongItem>())
-                        .filterNot { candidate -> state.songs.any { it.id == candidate.id } }
-                state.continuation = result.continuation
-                state.complete =
-                    result.continuation == null ||
-                    (state.songs.size == previousSize && result.continuation == previousContinuation)
             }
         }
         return state.songs.toList()

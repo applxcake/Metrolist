@@ -68,6 +68,43 @@ interface CacheDao {
         }
     }
 
+    @Query(
+        """
+        SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
+        JOIN playlist_song_map m ON m.playlistId = p.id
+        LEFT JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
+        GROUP BY p.id
+        HAVING COUNT(*) = COUNT(c.songId)
+          AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
+        UNION
+        SELECT 'album:' || a.id FROM album a
+        JOIN song s ON s.albumId = a.id
+        LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
+        GROUP BY a.id
+        HAVING a.songCount > 0 AND COUNT(c.songId) >= a.songCount AND COUNT(*) = COUNT(c.songId)
+        """,
+    )
+    fun downloadedCollectionKeys(): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
+        JOIN playlist_song_map m ON m.playlistId = p.id
+
+        GROUP BY p.id
+        HAVING COUNT(*) = SUM(CASE WHEN m.songId IN (:songIds) THEN 1 ELSE 0 END)
+          AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
+        UNION
+        SELECT 'album:' || a.id FROM album a
+        JOIN song s ON s.albumId = a.id
+
+        GROUP BY a.id
+        HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
+          AND COUNT(*) = SUM(CASE WHEN s.id IN (:songIds) THEN 1 ELSE 0 END)
+        """,
+    )
+    fun downloadedCollectionKeys(songIds: List<String>): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE songId = :songId")
     suspend fun cachedAudio(songId: String): CachedAudioEntity?

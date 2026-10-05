@@ -14,16 +14,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.FileWriter
 import java.io.OutputStream
 import java.io.PrintStream
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.time.Duration.Companion.milliseconds
 
 object AppLogger {
@@ -36,16 +39,15 @@ object AppLogger {
     private val urlCredentialsRegex = Regex("""(?i)(https?://)[^/@\s]+@""")
     private val ipAddressRegex = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
-    private val baseDir = File(XdgUtils.getXdgStateHome(), "metrolist")
-    private val logDir = File(baseDir, "logs")
-    private val logFile = File(logDir, "app.log")
+    private var logDir = File(XdgUtils.getXdgStateHome(), "metrolist/logs")
+    private val logFile get() = File(logDir, "app.log")
     private val logBuffer = ConcurrentLinkedQueue<LogEntry>()
     private val isInitialized = AtomicBoolean(false)
     private var originalOut: PrintStream? = null
     private var originalErr: PrintStream? = null
     private var flushJob: Job? = null
     private var scope: CoroutineScope? = null
-    private var isEnabled = AtomicBoolean(false)
+    private val detailedLoggingEnabled = AtomicBoolean(false)
 
     private data class LogEntry(
         val timestamp: Long,
@@ -65,11 +67,13 @@ object AppLogger {
 
     fun initialize(
         coroutineScope: CoroutineScope,
+        logDirectory: File = File(XdgUtils.getXdgStateHome(), "metrolist/logs"),
         onUncaughtException: (() -> Unit)? = null,
     ) {
         if (isInitialized.getAndSet(true)) return
 
         scope = coroutineScope
+        logDir = logDirectory
         logDir.mkdirs()
         originalOut = System.out
         originalErr = System.err
@@ -121,7 +125,8 @@ object AppLogger {
         val defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                error("UncaughtException", "Uncaught exception type=${throwable::class.simpleName ?: "Throwable"}")
+                error("UncaughtException", "Uncaught exception type=${throwable::class.simpleName ?: "Throwable"}", throwable)
+                if (!BuildConfig.DEBUG) originalErr?.println(sanitize(getStackTrace(throwable)))
                 flush()
             } finally {
                 if (onUncaughtException != null) {
@@ -131,13 +136,11 @@ object AppLogger {
                 }
             }
         }
+        flush()
     }
 
     fun setEnabled(enabled: Boolean) {
-        isEnabled.set(enabled)
-        if (enabled) {
-            logDir.mkdirs()
-        }
+        detailedLoggingEnabled.set(enabled)
     }
 
     fun shutdown() {
@@ -204,12 +207,13 @@ object AppLogger {
         throwable: Throwable? = null,
     ) {
         if (!isInitialized.get()) return
+        if (!detailedLoggingEnabled.get() && level < Level.WARNING) return
 
         val entry =
             LogEntry(
                 timestamp = System.currentTimeMillis(),
                 level = level,
-                tag = tag,
+                tag = sanitize(tag),
                 message = sanitize(message),
                 throwable = throwable,
             )
@@ -299,7 +303,7 @@ object AppLogger {
         )
 
     private fun formatEntry(entry: LogEntry): String {
-        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(entry.timestamp))
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date(entry.timestamp))
         val levelStr = entry.level.name.take(4)
         val throwableStr =
             if (entry.throwable != null) {
@@ -324,56 +328,33 @@ object AppLogger {
         return sw.toString()
     }
 
+    @Synchronized
     fun flush() {
         if (logBuffer.isEmpty()) return
-        if (!isEnabled.get()) {
-            // Just clear the buffer if logging is disabled
-            logBuffer.clear()
-            return
-        }
-
         try {
-            FileWriter(logFile, true).use { writer ->
-                var entry: LogEntry?
-                while (logBuffer.poll().also { entry = it } != null) {
-                    writer.write(formatEntry(entry ?: continue))
-                    writer.write("\n")
-                }
-            }
-
-            // Check file size and rotate if needed
-            if (logFile.length() > MAX_LOG_SIZE) {
-                rotateLogs()
+            logDir.mkdirs()
+            while (true) {
+                val entry = logBuffer.poll() ?: break
+                // Bound individual entries too, so even an oversized exception cannot exceed the file limit.
+                val bytes = (formatEntry(entry).take(MAX_LOG_SIZE / 4 - 1) + "\n").toByteArray(Charsets.UTF_8)
+                if (logFile.length() + bytes.size > MAX_LOG_SIZE) rotateLogs()
+                logFile.appendBytes(bytes)
             }
         } catch (e: Exception) {
-            originalErr?.println("Failed to flush logs: ${e.message}") ?: System.err.println("Failed to flush logs: ${e.message}")
+            originalErr?.println("Failed to flush logs: ${sanitize(e.toString())}")
         }
     }
 
     private fun rotateLogs() {
-        try {
-            // Delete oldest log if we have too many
-            val oldestLog = File(logDir, "app.log.$MAX_LOG_FILES")
-            if (oldestLog.exists()) {
-                oldestLog.delete()
+        Files.deleteIfExists(File(logDir, "app.log.$MAX_LOG_FILES").toPath())
+        for (index in MAX_LOG_FILES downTo 2) {
+            val previous = File(logDir, "app.log.${index - 1}").toPath()
+            if (Files.exists(previous)) {
+                Files.move(previous, File(logDir, "app.log.$index").toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
-
-            // Rotate existing logs
-            for (i in MAX_LOG_FILES downTo 2) {
-                val oldFile = File(logDir, "app.log.${i - 1}")
-                val newFile = File(logDir, "app.log.$i")
-                if (oldFile.exists()) {
-                    oldFile.renameTo(newFile)
-                }
-            }
-
-            // Move current log to .1
-            if (logFile.exists()) {
-                val rotated = File(logDir, "app.log.1")
-                logFile.renameTo(rotated)
-            }
-        } catch (e: Exception) {
-            originalErr?.println("Failed to rotate logs: ${e.message}") ?: System.err.println("Failed to rotate logs: ${e.message}")
+        }
+        if (logFile.exists()) {
+            Files.move(logFile.toPath(), File(logDir, "app.log.1").toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
@@ -393,9 +374,9 @@ object AppLogger {
 
     fun exportLogs(destination: File): Boolean =
         try {
-            val zipFile = java.util.zip.ZipOutputStream(destination.outputStream())
+            val zipFile = ZipOutputStream(destination.outputStream())
             getLogFiles().forEach { logFile ->
-                val entry = java.util.zip.ZipEntry(logFile.name)
+                val entry = ZipEntry(logFile.name)
                 zipFile.putNextEntry(entry)
                 logFile.inputStream().use { it.copyTo(zipFile) }
                 zipFile.closeEntry()

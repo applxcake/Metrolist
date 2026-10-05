@@ -2,6 +2,7 @@ package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -120,7 +121,8 @@ class DirectCanvasProvider(
             withTimeoutOrNull(8_000) { block() }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            YtLogger.w("Canvas", "Artwork lookup failed (${error::class.simpleName})")
             null
         }
 
@@ -132,7 +134,10 @@ class DirectCanvasProvider(
         duration: Long?,
         login: String,
     ): String? {
-        if (login.isBlank()) return null
+        if (login.isBlank()) {
+            YtLogger.d("Canvas", "Spotify Canvas requires a Spotify sign-in")
+            return null
+        }
         val stored = json.decodeFromString<SpotifySession>(login)
         if (!stored.hasLoginCookie) return null
         SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
@@ -217,7 +222,10 @@ class DirectCanvasProvider(
                     ?.obj("trackUnion")
                     ?.obj("canvas")
                     ?.text("url")
-            if (trustedMedia(canvas, false)) return canvas
+            if (trustedMedia(canvas, false)) {
+                YtLogger.d("Canvas", "Resolved Spotify Canvas")
+                return canvas
+            }
         }
         return null
     }

@@ -41,7 +41,7 @@ import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.playlistLazyItemKey
+import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.components.ExpandableSearchBar
@@ -73,6 +73,7 @@ fun PlaylistContent(
     text: PlaylistContentText,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     onTrackClick: (SongItem, Int) -> Unit,
     onTrackMenuClick: (SongItem, Int) -> Unit,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
@@ -131,6 +132,7 @@ fun PlaylistContent(
             }
         }
     val displayedSongs = displayedIndices.map(songs::get)
+    val songKeys = displayedSongs.playlistLazyItemKeys()
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
     val onAddToLibrary = onFavorite.takeUnless { isFavorite || playlist?.isEditable == true || playlist?.isLocal == true }
 
@@ -145,9 +147,7 @@ fun PlaylistContent(
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
         val songIndexByKey =
-            displayedSongs.withIndex().associate { (index, song) ->
-                playlistSongKey(song, index) to index
-            }
+            songKeys.withIndex().associate { (index, key) -> key to index }
         val reorderableState =
             rememberReorderableLazyListState(listState) { from, to ->
                 val fromIndex = songIndexByKey[from.key]
@@ -210,6 +210,7 @@ fun PlaylistContent(
                             isWide = true,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
+                            onDownload = onDownload,
                             playLabel = text.play,
                             shuffleLabel = text.shuffle,
                             songCountLabel = text.songCount(songs.size),
@@ -274,14 +275,16 @@ fun PlaylistContent(
                             ) {
                                 LazyColumn(
                                     state = listState,
+                                    userScrollEnabled = !reorderableState.isAnyItemDragging,
                                     modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                                 ) {
-                                    itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                                    itemsIndexed(displayedSongs, key = { index, _ -> songKeys[index] }) { index, song ->
                                         PlaylistSongItemRow(
                                             song = song,
                                             index = index,
                                             count = displayedSongs.size,
                                             sourceIndex = displayedIndices[index],
+                                            itemKey = songKeys[index],
                                             currentSongId = currentSongId,
                                             isPlaying = isPlaying,
                                             isDownloaded = song.id in downloadedSongIds,
@@ -343,6 +346,7 @@ fun PlaylistContent(
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,
+                    userScrollEnabled = !reorderableState.isAnyItemDragging,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -387,6 +391,7 @@ fun PlaylistContent(
                                 isWide = false,
                                 onPlayAll = onPlayAll,
                                 onShuffle = onShuffle,
+                                onDownload = onDownload,
                                 playLabel = text.play,
                                 shuffleLabel = text.shuffle,
                                 songCountLabel = text.songCount(songs.size),
@@ -451,12 +456,13 @@ fun PlaylistContent(
                     }
 
                     if (displayedSongs.isNotEmpty()) {
-                        itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                        itemsIndexed(displayedSongs, key = { index, _ -> songKeys[index] }) { index, song ->
                             PlaylistSongItemRow(
                                 song = song,
                                 index = index,
                                 count = displayedSongs.size,
                                 sourceIndex = displayedIndices[index],
+                                itemKey = songKeys[index],
                                 modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
                                 currentSongId = currentSongId,
                                 isPlaying = isPlaying,
@@ -556,7 +562,7 @@ private fun LazyItemScope.PlaylistSongItem(
             key = key,
         ) {
             val dragHandleModifier =
-                Modifier.longPressDraggableHandle(
+                Modifier.draggableHandle(
                     onDragStarted = { _ -> onReorderDragStarted() },
                 )
             SongListItem(
@@ -585,17 +591,13 @@ private fun LazyItemScope.PlaylistSongItem(
     }
 }
 
-private fun playlistSongKey(
-    song: SongItem,
-    index: Int,
-): String = "playlist_song:${song.playlistLazyItemKey(index)}"
-
 @Composable
 private fun LazyItemScope.PlaylistSongItemRow(
     song: SongItem,
     index: Int,
     count: Int,
     sourceIndex: Int,
+    itemKey: String,
     modifier: Modifier = Modifier,
     currentSongId: String?,
     isPlaying: Boolean,
@@ -609,12 +611,12 @@ private fun LazyItemScope.PlaylistSongItemRow(
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
 ) {
-    trackContainer(song, false) {
+    trackContainer(song, reorderableState != null) {
         GroupedListItem(index = index, count = count, modifier = modifier) {
             PlaylistSongItem(
                 song = song,
                 index = index,
-                key = playlistSongKey(song, index),
+                key = itemKey,
                 modifier = Modifier.fillMaxWidth(),
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,

@@ -5,6 +5,18 @@ import kotlin.test.assertEquals
 
 class CollectionSortTest {
     @Test
+    fun completionDatesDetermineDownloadOrderRegardlessOfSourceOrder() {
+        val oldest = song("oldest", "Z", "Z")
+        val newest = song("newest", "A", "A")
+        val middle = song("middle", "M", "M")
+        val metadata = mapOf("oldest" to CollectionMeta(100, 1), "middle" to CollectionMeta(200, 1), "newest" to CollectionMeta(300, 1))
+        for (source in listOf(listOf(middle, oldest, newest), listOf(newest, middle, oldest))) {
+            assertEquals(listOf(newest, middle, oldest), source.presentCollection("", CollectionSort.NEWEST) { metadata[it.id] })
+            assertEquals(listOf(oldest, middle, newest), source.presentCollection("", CollectionSort.OLDEST) { metadata[it.id] })
+        }
+    }
+
+    @Test
     fun filtersAndSortsUsingCollectionMeta() {
         val songs = listOf(song("one", "Beta", "Second"), song("two", "Alpha", "First"))
         val meta =

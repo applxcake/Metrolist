@@ -42,7 +42,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.presentCollection
-import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
@@ -87,7 +87,7 @@ fun StoredPlaylistContent(
         remember(songs, collectionMetadata, query, collectionSort, playlistSort, playlistSortDirection, reorderMode) {
             when {
                 collectionMetadata != null -> songs.presentCollection(query, collectionSort) { collectionMetadata[it.id] }
-                onReorderSongs != null && !reorderMode -> songs.sortedForPlaylist(playlistSort, playlistSortDirection)
+                onReorderSongs != null && !reorderMode -> songs.sortedForLikedPlaylist(playlistSort, playlistSortDirection)
                 else -> songs
             }
         }
@@ -176,8 +176,8 @@ fun StoredPlaylistContent(
                             reorderMode = reorderMode,
                             canReorder = true,
                             reorderEnabled =
-                                playlistSort == PlaylistSongSort.DATE_ADDED &&
-                                    playlistSortDirection == SortDirection.ASCENDING,
+                                playlistSort == PlaylistSongSort.ORIGINAL ||
+                                    (playlistSort == PlaylistSongSort.DATE_ADDED && playlistSortDirection == SortDirection.ASCENDING),
                             onSortChange = {
                                 playlistSort = it
                                 Settings.shared.playlistSongSort = it

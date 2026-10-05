@@ -98,12 +98,16 @@ internal fun CanvasContentOrderSetting(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
+                    )
+                    if (source == CanvasContentSource.SPOTIFY_CANVAS && settings.spotifySession.isBlank()) {
+                        Text(stringResource(Res.string.spotify_session_sign_in), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 IconButton(
                     onClick = {
                         move(source, availableSources[index - 1])

@@ -1,6 +1,8 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.AlbumEntity
+import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongEntity
@@ -27,6 +29,91 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class PlaylistLibraryStatsTest {
+    @Test
+    fun cachingCompleteRemoteMembershipPreservesLibraryAndSongState() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-cache", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                val entity =
+                    PlaylistEntity(id = "stored", browseId = "PLremote", name = "Remote", bookmarkedAt = LocalDateTime(2026, 1, 1, 0, 0))
+                dao.upsert(entity)
+                dao.upsert(SongEntity(id = "one", title = "One", liked = true, totalPlayTime = 123))
+                database.cacheRemotePlaylist(
+                    "VLPLremote",
+                    PlaylistItem("VLPLremote", "Remote", null),
+                    listOf(
+                        SongItem("one", "One", null, emptyList(), null, playlistSetVideoId = "set-one"),
+                        SongItem("two", "Two", null, emptyList(), null, playlistSetVideoId = "set-two"),
+                    ) +
+                        (3..1250).map { index ->
+                            SongItem("song-$index", "Song $index", null, emptyList(), null, playlistSetVideoId = "set-$index")
+                        },
+                )
+                assertEquals(entity.bookmarkedAt, dao.findPlaylistEntity("PLremote")?.bookmarkedAt)
+                assertEquals(1250, dao.findPlaylistEntity("PLremote")?.remoteSongCount)
+                assertEquals(
+                    listOf("set-one", "set-two") + (3..1250).map { "set-$it" },
+                    dao.playlistSongs("stored").first().map { it.map.setVideoId },
+                )
+                assertEquals(true, dao.getSongById("one")?.song?.liked)
+                assertEquals(123L, dao.getSongById("one")?.song?.totalPlayTime)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun downloadedBadgesRequireEveryTrackAndReactToRemoval() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-download-badges", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                dao.upsert(AlbumEntity(id = "album", title = "Album", songCount = 2, duration = 0))
+                dao.upsert(PlaylistEntity(id = "local", name = "Local", isLocal = true))
+                dao.upsert(PlaylistEntity(id = "partial", name = "Partial", browseId = "PLpartial", remoteSongCount = 3))
+                dao.upsert(PlaylistEntity(id = "empty", name = "Empty", isLocal = true))
+                dao.upsert(PlaylistEntity(id = "unknown", name = "Unknown", browseId = "PLunknown"))
+                for ((index, id) in listOf("a", "b").withIndex()) {
+                    dao.upsert(SongEntity(id = id, title = id, albumId = "album"))
+                    dao.insert(PlaylistSongMap(playlistId = "local", songId = id, position = index))
+                    dao.insert(PlaylistSongMap(playlistId = "partial", songId = id, position = index))
+                    dao.insert(PlaylistSongMap(playlistId = "unknown", songId = id, position = index))
+                }
+
+                fun download(id: String) =
+                    CachedAudioEntity(
+                        songId = id,
+                        title = id,
+                        artist = "Artist",
+                        filePath = "/$id",
+                        fileSize = 10,
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "internal",
+                        kind = KIND_DOWNLOAD,
+                    )
+                assertEquals(emptyList(), dao.downloadedCollectionKeys(listOf("a")).first())
+                assertEquals(setOf("album:album", "playlist:local"), dao.downloadedCollectionKeys(listOf("a", "b")).first().toSet())
+                dao.upsert(download("a"))
+                assertEquals(emptyList(), dao.downloadedCollectionKeys().first())
+                dao.upsert(download("b"))
+                assertEquals(setOf("album:album", "playlist:local"), dao.downloadedCollectionKeys().first().toSet())
+                dao.upsert(download("b").copy(kind = "CACHE"))
+                assertEquals(emptyList(), dao.downloadedCollectionKeys().first())
+                dao.upsert(download("b").copy(fileSize = 0))
+                assertEquals(emptyList(), dao.downloadedCollectionKeys().first())
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun loadsCountsAndPlaytimeForAllPlaylistsInOneAggregate() =
         runBlocking {

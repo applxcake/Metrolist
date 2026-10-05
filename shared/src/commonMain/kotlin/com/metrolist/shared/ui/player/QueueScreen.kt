@@ -283,15 +283,13 @@ fun QueueScreen(
         }
     }
 
-    if (backHandlerEnabled) {
-        NavigationBackHandler {
-            if (hasSelection) {
-                onEvent(QueueEvent.ClearSelection)
-            } else if (state.toolbarExpanded) {
-                onEvent(QueueEvent.CollapseToolbar)
-            } else {
-                onDismiss()
-            }
+    NavigationBackHandler(enabled = backHandlerEnabled) {
+        if (hasSelection) {
+            onEvent(QueueEvent.ClearSelection)
+        } else if (state.toolbarExpanded) {
+            onEvent(QueueEvent.CollapseToolbar)
+        } else {
+            onDismiss()
         }
     }
 

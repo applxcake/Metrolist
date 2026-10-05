@@ -3,6 +3,7 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.state.playback.DesktopQueueRadio
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -18,7 +19,7 @@ class DesktopQueueRadioTest {
     fun staleRadioResponseDoesNotMutateQueueOrHistory() =
         runBlocking {
             val seed = song("seed")
-            val next = song("next")
+            val next = song("next").copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX)
             val response = CompletableDeferred<List<SongItem>>()
             val queue = MusicQueue().apply { setQueue(listOf(seed)) }
             var changes = 0

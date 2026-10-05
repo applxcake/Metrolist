@@ -13,6 +13,7 @@ import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
@@ -652,47 +653,7 @@ class PlaylistViewModel(
         playlistInfo: PlaylistItem?,
         songs: List<SongItem>,
     ) {
-        if (playlistInfo == null) return
-        val existing = localPlaylistFor(requestedId)?.playlist
-        if (existing != null && existing.browseId == null) return
-        val localId = existing?.id ?: requestedId
-        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        val entity =
-            PlaylistEntity(
-                id = localId,
-                name = playlistInfo.title,
-                browseId = requestedId.takeUnless { it.startsWith("LP") },
-                createdAt = existing?.createdAt ?: now,
-                lastUpdateTime = now,
-                isEditable = playlistInfo.isEditable || existing?.isEditable == true,
-                bookmarkedAt = existing?.bookmarkedAt,
-                remoteSongCount = songs.size,
-                thumbnailUrl = playlistInfo.thumbnail,
-                isLocal = existing?.isLocal ?: false,
-                isAutoSync = true,
-                description = playlistInfo.description,
-            )
-        database.useWriterConnection { connection ->
-            connection.immediateTransaction {
-                if (existing == null) {
-                    database.dao().insert(entity)
-                } else {
-                    database.dao().update(entity)
-                }
-                database.dao().clearPlaylist(localId)
-                songs.forEachIndexed { index, song ->
-                    upsertSong(song)
-                    database.dao().insert(
-                        PlaylistSongMap(
-                            playlistId = localId,
-                            songId = song.id,
-                            position = index,
-                            setVideoId = song.playlistSetVideoId,
-                        ),
-                    )
-                }
-            }
-        }
+        if (playlistInfo != null) database.cacheRemotePlaylist(requestedId, playlistInfo, songs)
     }
 
     private suspend fun upsertSong(song: SongItem) {

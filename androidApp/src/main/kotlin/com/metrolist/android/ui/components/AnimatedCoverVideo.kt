@@ -43,8 +43,11 @@ import com.metrolist.android.playback.buildVideoMediaSource
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.runYouTubeCanvasPlaybackClock
+import com.metrolist.shared.api.artwork.youtubeCanvasSeekPrerollMs
 import com.metrolist.shared.playback.SeekableMediaSource
+import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -61,6 +64,7 @@ private fun buildCanvasMediaSource(
     mediaSourceFactory: DefaultMediaSourceFactory,
     openSources: MutableList<SeekableMediaSource>,
     cacheKey: String?,
+    clips: List<YouTubeCanvasClip>,
 ): MediaSource =
     if (playbackResource != null && !CanvasCache.isCachedUrl(url)) {
         checkNotNull(
@@ -69,6 +73,7 @@ private fun buildCanvasMediaSource(
                 playbackResource,
                 GlobalYouTube.client,
                 onVideoSourceOpened = { openSources += it },
+                sabrSeekPrerollMs = youtubeCanvasSeekPrerollMs(clips, false) ?: SabrInputStream.DEFAULT_SEEK_PREROLL_MS,
                 cacheDataSource =
                     cacheKey?.let { key ->
                         { upstream ->
@@ -98,6 +103,7 @@ fun AnimatedCoverVideo(
     onReadyChanged: ((Boolean) -> Unit)? = null,
     cacheKey: String? = null,
     playing: Boolean = true,
+    clips: List<YouTubeCanvasClip> = emptyList(),
     dataSourceFactory: DataSource.Factory? = null,
     onFrame: ((ImageBitmap?) -> Unit)? = null,
 ) {
@@ -171,6 +177,7 @@ fun AnimatedCoverVideo(
                             mediaSourceFactory,
                             openSources,
                             cacheKey,
+                            clips,
                         ),
                     )
                     prepare()
@@ -222,10 +229,10 @@ fun AnimatedCoverVideo(
             YtLogger.d(TAG, "Released artwork video player")
         }
     }
-    LaunchedEffect(videoPlayer) {
-        if (playbackResource?.hasSabrVideo == true) {
+    LaunchedEffect(videoPlayer, clips) {
+        if (playbackResource?.hasSabrVideo == true || clips.isNotEmpty()) {
             runYouTubeCanvasPlaybackClock(
-                clips = emptyList(),
+                clips = clips,
                 currentPositionMs = { videoPlayer.currentPosition },
                 isPlaying = { videoPlayer.isPlaying },
                 playWhenReady = { videoPlayer.playWhenReady },

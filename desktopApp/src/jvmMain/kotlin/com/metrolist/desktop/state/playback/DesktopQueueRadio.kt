@@ -3,6 +3,7 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
@@ -86,7 +87,7 @@ internal class DesktopQueueRadio(
                 var changed = false
                 for (song in candidates) {
                     if (song.id in queuedIds || queue.items.value.any { it.id == song.id }) continue
-                    queue.addToQueue(song)
+                    queue.addToQueue(song.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX))
                     queuedIds.add(song.id)
                     changed = true
                 }

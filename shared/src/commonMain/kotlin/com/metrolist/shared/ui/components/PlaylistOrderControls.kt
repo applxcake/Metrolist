@@ -96,7 +96,7 @@ fun PlaylistOrderControls(
                             if (!trailingFocusRequester.requestFocus()) focusManager.clearFocus()
                             onSortDirectionChange(if (ascending) SortDirection.ASCENDING else SortDirection.DESCENDING)
                         },
-                        enabled = !reorderMode,
+                        enabled = !reorderMode && sort != PlaylistSongSort.ORIGINAL,
                         modifier =
                             Modifier
                                 .focusRequester(trailingFocusRequester)
@@ -129,7 +129,7 @@ fun PlaylistOrderControls(
                 expanded = sortMenuExpanded,
                 onDismissRequest = { sortMenuExpanded = false },
             ) {
-                PlaylistSongSort.entries.forEach { option ->
+                text.sortLabels.keys.forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Text(

@@ -1,20 +1,27 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -27,6 +34,90 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
+    @Test
+    fun renderedPlaybackReportsClientHealthOncePerInstanceAndNeverWhilePaused() =
+        runBlocking {
+            assumeAudioOutputAvailable()
+            val reports = CopyOnWriteArrayList<Pair<String?, ContentHints>>()
+            val resolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource = error("Unexpected resolution")
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource = error("Unexpected refresh")
+
+                    override suspend fun reportPlaybackSuccess(
+                        profileId: String?,
+                        hints: ContentHints,
+                    ) {
+                        reports += profileId to hints
+                    }
+                }
+            startKoin { modules(module { single<StreamResolver> { resolver } }) }
+            val file = Files.createTempFile("metrolist-client-health", ".wav")
+            val player = MusicPlayer()
+            try {
+                Files.write(file, silentWav(samples = 8_000 * 40))
+                val song = SongItem("healthy", "Healthy", null, emptyList(), null)
+                val resource = resource(song.id, file.toString()).copy(profileId = "WEB_SABR__po")
+                assertTrue(player.playPaused(song, resource))
+                player.seekTo(30_000L)
+                withTimeout(5_000) { while (player.currentPosition.value < 30_000L) delay(10) }
+                delay(100)
+                assertTrue(reports.isEmpty())
+                player.resume()
+                withTimeout(5_000) { while (reports.isEmpty()) delay(10) }
+                player.pause()
+                player.resume()
+                delay(200)
+                assertEquals(1, reports.size)
+                assertEquals("WEB_SABR__po", reports.single().first)
+                assertFalse(reports.single().second.wantVideo)
+            } finally {
+                player.release()
+                stopKoin()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun crossfadePreparationPreservesPauseAndRejectsCancelledOrStaleRequests() =
+        runBlocking {
+            assumeAudioOutputAvailable()
+            val file = Files.createTempFile("metrolist-crossfade-pause", ".wav")
+            val player = MusicPlayer()
+            try {
+                Files.write(file, silentWav())
+                val current = SongItem("current", "Current", null, emptyList(), null)
+                val next = resource("next", file.toString())
+                assertTrue(player.playPaused(current, resource(current.id, file.toString())))
+                player.isCrossfading = true
+                val token = assertNotNull(player.prepareNextTrack(next))
+                delay(300)
+                assertEquals(0L, player.nextPlayerPosition, "Paused outgoing playback must not consume the incoming intro")
+
+                assertNull(player.prepareNextTrack(resource("cancelled", file.toString()), shouldCommit = { false }))
+                assertNull(player.prepareNextTrack(resource("stale", file.toString()), expectedCurrentPlaybackInstanceId = -1L))
+                player.resume()
+                withTimeout(5_000) { while (player.nextPlayerPosition == 0L) delay(10) }
+                player.pause()
+                assertTrue(player.swapToNext(token, next), "Rejected preparations must not replace the current preload")
+                assertFalse(player.wantsPlayback)
+            } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -644,9 +735,8 @@ class MusicPlayerRestoreTest {
         expiresAt = null,
     )
 
-    private fun silentWav(): ByteArray {
+    private fun silentWav(samples: Int = 8_000): ByteArray {
         val sampleRate = 8_000
-        val samples = 8_000
         val dataSize = samples * 2
         val bytes = ByteArray(44 + dataSize)
 

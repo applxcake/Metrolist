@@ -83,6 +83,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -201,14 +202,12 @@ internal fun shouldAutoLoadMore(
     queue: List<SongItem>,
     autoLoadMore: Boolean,
     repeatMode: Int,
-    disableLoadMoreWhenRepeatAll: Boolean,
 ): Boolean =
     autoLoadMore &&
         queue.isNotEmpty() &&
         currentIndex in queue.indices &&
         !hasUpcomingQueuedTracks(queue, currentIndex) &&
-        repeatMode != Player.REPEAT_MODE_ONE &&
-        !(repeatMode == Player.REPEAT_MODE_ALL && disableLoadMoreWhenRepeatAll)
+        repeatMode == Player.REPEAT_MODE_OFF
 
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
@@ -705,3 +704,8 @@ internal fun automotivePlayerCommands(): Player.Commands =
         .buildUpon()
         .apply { automotiveExtraPlayerCommands.forEach(::add) }
         .build()
+
+internal fun generatedQueueIndicesToRemoveForRepeat(
+    queue: List<SongItem>,
+    currentIndex: Int,
+): List<Int> = queue.indices.filter { it != currentIndex && queue[it].queueSourceTitle.isRecommendationGeneratedQueueSource() }

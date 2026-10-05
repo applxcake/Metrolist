@@ -53,6 +53,15 @@ class PodcastContinuationTest {
             assertNull(page.continuation)
         }
 
+    @Test
+    fun preservesLoadedEpisodesOnContinuationFailure() =
+        runBlocking {
+            val initial =
+                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
+            val page = YouTubePodcastParser.loadContinuations(initial, emptyList()) { error("offline") }
+            assertEquals(initial, page)
+        }
+
     private fun response(
         id: String,
         next: String?,

@@ -39,6 +39,7 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -123,6 +124,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
+            onDownload = { DownloadManager.downloadAll(songs) },
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,

@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
@@ -21,6 +23,7 @@ import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
@@ -51,7 +54,12 @@ internal class UserPlaylistSourceCache {
 
 object LibraryContentState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
-    private val libraryViewModel = LibraryViewModel(AppState.scope, database)
+    private val libraryViewModel =
+        LibraryViewModel(
+            AppState.scope,
+            database,
+            DownloadManager.downloadStates.map { states -> states.filterValues { it == DownloadState.DOWNLOADED }.keys },
+        )
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
         private set
     var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())

@@ -141,8 +141,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val manager =
-        remember(context, database, applicationScope) {
-            BackupRestoreManager(context.applicationContext, database, applicationScope)
+        remember(context, database) {
+            BackupRestoreManager(context.applicationContext, database)
         }
     val playlistImportManager =
         remember(database) {

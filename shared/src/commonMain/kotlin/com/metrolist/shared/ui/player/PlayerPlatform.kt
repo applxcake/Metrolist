@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -81,6 +82,7 @@ interface PlayerPlatform {
         playbackResource: PlaybackResource?,
         cacheKey: String?,
         videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
@@ -168,6 +170,7 @@ internal fun AnimatedCoverVideo(
     playbackResource: PlaybackResource? = null,
     cacheKey: String? = null,
     videoBytes: ByteArray? = null,
+    clips: List<YouTubeCanvasClip> = emptyList(),
     playing: Boolean = true,
     onError: (() -> Unit)? = null,
     onReadyChanged: ((Boolean) -> Unit)? = null,
@@ -178,6 +181,7 @@ internal fun AnimatedCoverVideo(
     playbackResource = playbackResource,
     cacheKey = cacheKey,
     videoBytes = videoBytes,
+    clips = clips,
     playing = playing,
     onError = onError,
     onReadyChanged = onReadyChanged,

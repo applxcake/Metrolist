@@ -416,6 +416,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         }
                     settings.sliderStyle = newStyle
                 }
+                slider(
+                    id = "sliderThickness",
+                    title = stringResource(Res.string.slider_track_thickness),
+                    valueLabel = settings.sliderTrackThicknessDp.roundToInt().toString(),
+                    value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
+                    range = 2f..10f,
+                    steps = 7,
+                    valueFormatter = { it.roundToInt().toString() },
+                ) { settings.sliderTrackThicknessDp = it }
                 choice(
                     id = "playerBackground",
                     title = stringResource(Res.string.player_background_style),
@@ -519,21 +528,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
             )
-        val usesFullscreenThumbnail = selectedThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
         val playerBackgroundChoices =
             buildList {
                 add(SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)))
                 add(SettingsChoice(PlayerBackgroundStyle.SOLID.name, stringResource(Res.string.settings_solid)))
                 add(SettingsChoice(PlayerBackgroundStyle.GRADIENT.name, stringResource(Res.string.gradient)))
-                if (!usesFullscreenThumbnail) {
-                    add(SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)))
-                }
+                add(SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)))
                 add(SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)))
             }
-        val selectedBackground =
-            settings.playerBackgroundStyle.takeUnless {
-                usesFullscreenThumbnail && it == PlayerBackgroundStyle.ANIMATED_GRADIENT
-            } ?: PlayerBackgroundStyle.GRADIENT
+        val selectedBackground = settings.playerBackgroundStyle
         val selectedSliderStyle =
             when (settings.sliderStyle) {
                 SliderStyle.LINEAR -> SliderStyle.SLIM
@@ -558,24 +561,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { selected ->
                     val style = PlayerThumbnailStyle.valueOf(selected)
                     settings.playerThumbnailStyle = style
-                    if (style == PlayerThumbnailStyle.FULLSCREEN &&
-                        settings.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                    ) {
-                        settings.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
-                    }
-                }
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    switch(
-                        id = "playerCanvasEnabled",
-                        title = stringResource(Res.string.canvas),
-                        description = stringResource(Res.string.player_canvas_desc),
-                        checked = settings.isPlayerCanvasEnabled,
-                    ) {
-                        settings.playerCanvasEnabled = it
-                        if (!it && settings.playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
-                            settings.playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
-                        }
-                    }
                 }
                 choice(
                     id = "playerType",
@@ -622,6 +607,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         }
                     settings.sliderStyle = newStyle
                 }
+                slider(
+                    id = "sliderThickness",
+                    title = stringResource(Res.string.slider_track_thickness),
+                    valueLabel = settings.sliderTrackThicknessDp.roundToInt().toString(),
+                    value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
+                    range = 2f..10f,
+                    steps = 7,
+                    valueFormatter = { it.roundToInt().toString() },
+                ) { settings.sliderTrackThicknessDp = it }
             }
         }
     }
@@ -649,6 +643,19 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("animatedCovers", stringResource(Res.string.settings_playback)) {
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "playerCanvasEnabled",
+                        title = stringResource(Res.string.canvas),
+                        description = stringResource(Res.string.player_canvas_desc),
+                        checked = settings.isPlayerCanvasEnabled,
+                    ) {
+                        settings.playerCanvasEnabled = it
+                        if (!it && settings.playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
+                            settings.playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
+                        }
+                    }
+                }
                 switch(
                     id = "animatedCovers",
                     title = stringResource(Res.string.enable_animated_covers),

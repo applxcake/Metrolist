@@ -17,6 +17,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,6 +37,100 @@ class PlaylistSectionsTest {
     fun tearDown() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun loadsPlaylistBeyondOneHundredTracksThroughEveryContinuation() =
+        runBlocking {
+            fun rows(range: IntRange) =
+                range.joinToString(",") { index ->
+                    """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song $index"}]}}}],"playlistItemData":{"videoId":"song-$index"}}}"""
+                }
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${rows(
+                            1..100,
+                        )}],"continuations":[{"nextContinuationData":{"continuation":"page-2"}}]}}]}}}""",
+                        """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[${rows(
+                            101..200,
+                        )}],"continuations":[{"nextContinuationData":{"continuation":"page-3"}}]}}}""",
+                        """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[${rows(201..225)}]}}]}""",
+                    ),
+                )
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(responses.removeFirst(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            client.use {
+                val repository = YouTubeRepository(InnerTube(it))
+                val first = repository.getPlaylistPageData("PLtest")
+                assertEquals(100, first.songs.size)
+                assertTrue(first.hasMore)
+                val complete = repository.completePlaylistPage(first)
+                assertEquals((1..225).map { index -> "song-$index" }, complete.songs.map { song -> song.id })
+                assertFalse(complete.hasMore)
+                assertTrue(responses.isEmpty())
+            }
+        }
+
+    @Test
+    fun playlistMembershipFollowsTracksAlongsideRelatedPlaylistContinuation() =
+        runBlocking {
+            fun rows(range: IntRange) =
+                range.joinToString(",") { index ->
+                    """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song $index"}]}}}],"playlistItemData":{"videoId":"song-$index"}}}"""
+                }
+
+            fun cursor(token: String) =
+                """{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"$token"}}}}"""
+
+            // WEB_REMIX returns independent track and related-playlist cursors on the same page.
+            val initial =
+                """{"contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${rows(
+                    1..100,
+                )},${cursor("tracks-2")}]}}],"continuations":[{"nextContinuationData":{"continuation":"related"}}]}}}}}"""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val token = body["continuation"]?.jsonPrimitive?.content
+                        val response =
+                            when {
+                                token == null -> {
+                                    initial
+                                }
+
+                                token == "related" -> {
+                                    """{"continuationContents":{"sectionListContinuation":{"contents":[]}}}"""
+                                }
+
+                                else -> {
+                                    val page = token.removePrefix("tracks-").toInt()
+                                    val items = rows(((page - 1) * 100 + 1)..minOf(page * 100, 1250))
+                                    val next = if (page < 13) ",${cursor("tracks-${page + 1}")}" else ""
+                                    """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[$items$next]}}]}"""
+                                }
+                            }
+                        respond(response, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            client.use {
+                val repository = YouTubeRepository(InnerTube(it))
+                val first = repository.getPlaylistPageData("PLtest")
+                assertEquals(100, first.songs.size)
+                assertEquals(2, first.pending.size)
+                val complete = repository.completePlaylistPage(first)
+                val expected = (1..1250).map { index -> "song-$index" }
+                assertEquals(expected, complete.songs.map(SongItem::id))
+                assertFalse(complete.hasMore)
+                assertEquals(expected, repository.getPlaylist("PLtest").playlistSongs().map(SongItem::id))
+                assertEquals(expected.toSet(), repository.playlistSongIds("PLtest"))
+                assertTrue(repository.playlistContainsSong("PLtest", "song-1250"))
+                assertFalse(repository.playlistContainsSong("PLtest", "absent"))
+            }
+        }
 
     @Test
     fun playlistSongsExcludesSuggestions() {

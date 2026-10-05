@@ -1,7 +1,9 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -54,5 +56,34 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
                 bookmarkedAt = now,
             ),
         )
+    }
+}
+
+suspend fun MusicDatabase.cacheRemotePlaylist(
+    requestedId: String,
+    playlist: PlaylistItem,
+    songs: List<SongItem>,
+) {
+    val dao = dao()
+    val existing = dao.findPlaylistEntity(requestedId)
+    if (existing != null && existing.browseId == null) return
+    val entity =
+        (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
+            name = playlist.title,
+            browseId = requestedId.removePrefix("VL"),
+            thumbnailUrl = playlist.thumbnail,
+            isEditable = playlist.isEditable || existing?.isEditable == true,
+            remoteSongCount = songs.size,
+            description = playlist.description,
+            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+            isAutoSync = true,
+        )
+    withDatabaseTransaction {
+        dao.upsert(entity)
+        dao.clearPlaylist(entity.id)
+        songs.forEachIndexed { index, song ->
+            dao.upsertHistorySong(song)
+            dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
+        }
     }
 }

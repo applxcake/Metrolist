@@ -99,7 +99,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.presentCollection
-import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItemKey
@@ -268,7 +268,7 @@ fun AutoPlaylistScreen(
                 }
 
                 isLikedCollection && !likedReorderMode -> {
-                    songs.sortedForPlaylist(likedSort, likedSortDirection)
+                    songs.sortedForLikedPlaylist(likedSort, likedSortDirection)
                 }
 
                 else -> {
@@ -349,30 +349,7 @@ fun AutoPlaylistScreen(
                 songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
-                    SongLikeState.refreshLikesFromRemote {
-                        val remoteSongs = mutableListOf<SongItem>()
-                        val seenContinuations = mutableSetOf<String>()
-                        var continuation: String? = null
-                        var pageCount = 0
-                        var complete: Boolean
-
-                        do {
-                            val page =
-                                withContext(Dispatchers.IO) {
-                                    GlobalYouTubeRepository.instance.getPlaylistPage("VLLM", continuation)
-                                }
-                            remoteSongs += page.items.filterIsInstance<SongItem>()
-
-                            continuation = page.continuation?.trim()?.takeIf(String::isNotEmpty)
-                            pageCount++
-                            complete =
-                                continuation == null ||
-                                !seenContinuations.add(continuation) ||
-                                pageCount >= MAX_LIKED_PLAYLIST_PAGES
-                        } while (!complete)
-
-                        remoteSongs.takeIf { continuation == null }
-                    }
+                    SongLikeState.refreshLikesFromRemote()
                 }
             }
 
@@ -639,8 +616,8 @@ fun AutoPlaylistScreen(
                                 reorderMode = likedReorderMode,
                                 canReorder = true,
                                 reorderEnabled =
-                                    likedSort == PlaylistSongSort.DATE_ADDED &&
-                                        likedSortDirection == SortDirection.ASCENDING,
+                                    likedSort == PlaylistSongSort.ORIGINAL ||
+                                        (likedSort == PlaylistSongSort.DATE_ADDED && likedSortDirection == SortDirection.ASCENDING),
                                 onSortChange = {
                                     likedSort = it
                                     Settings.shared.playlistSongSort = it
@@ -791,8 +768,6 @@ fun AutoPlaylistScreen(
         )
     }
 }
-
-private const val MAX_LIKED_PLAYLIST_PAGES = 50
 
 @Composable
 private fun FailedDownloadsBanner(manager: SongDownloadManager) {

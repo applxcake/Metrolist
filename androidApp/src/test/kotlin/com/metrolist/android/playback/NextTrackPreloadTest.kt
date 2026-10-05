@@ -3,6 +3,9 @@ package com.metrolist.android.playback
 import androidx.media3.common.Player
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
+import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,6 +14,19 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 
 class NextTrackPreloadTest {
+    @Test
+    fun repeatAllDropsGeneratedTailButPreservesOriginalQueueAndCurrentTrack() {
+        val songs =
+            listOf(
+                SongItem("a", "A", null, emptyList(), null),
+                SongItem("b", "B", null, emptyList(), null),
+                SongItem("c", "C", null, emptyList(), null, queueSourceTitle = QUEUE_SOURCE_RECOMMENDED),
+                SongItem("d", "D", null, emptyList(), null, queueSourceTitle = QUEUE_SOURCE_AUTO_MIX),
+            )
+        assertEquals(listOf(2, 3), generatedQueueIndicesToRemoveForRepeat(songs, 1))
+        assertEquals(listOf(3), generatedQueueIndicesToRemoveForRepeat(songs, 2))
+    }
+
     @Test
     fun terminalSabrErrorsNeverRetryAndTransientLoadsHaveAFiniteBudget() {
         for (kind in SabrFailureKind.entries) {

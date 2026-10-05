@@ -640,6 +640,7 @@ class AudioPlayer(
         isRunning = false
         isPaused = false
         playbackWasRequested = false
+        renderer?.pause()
         return true
     }
 

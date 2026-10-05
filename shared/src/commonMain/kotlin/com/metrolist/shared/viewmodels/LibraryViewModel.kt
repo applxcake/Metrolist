@@ -30,6 +30,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,12 +65,21 @@ fun shouldRefreshLibrary(
 fun mergeLibraryItems(
     local: List<YTItem>,
     remote: List<YTItem>,
+    downloadedKeys: Set<String> = emptySet(),
 ): List<YTItem> {
     val localByKey = local.associateBy(::libraryItemKey)
     return (remote + local)
         .distinctBy(::libraryItemKey)
-        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]) }
+        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]).withDownloadedState(downloadedKeys) }
 }
+
+// Account playlists and albums are not bookmarked locally, so they only match by their downloaded collection key.
+private fun YTItem.withDownloadedState(downloadedKeys: Set<String>): YTItem =
+    when {
+        this is PlaylistItem && !isDownloaded && "playlist:${id.removePrefix("VL")}" in downloadedKeys -> copy(isDownloaded = true)
+        this is AlbumItem && !isDownloaded && "album:$id" in downloadedKeys -> copy(isDownloaded = true)
+        else -> this
+    }
 
 private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
     when {
@@ -84,6 +94,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is AlbumItem && local is AlbumItem -> {
             copy(
+                isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 duration = local.duration ?: duration,
                 playtime = local.playtime ?: playtime,
@@ -94,6 +105,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is PlaylistItem && local is PlaylistItem -> {
             copy(
+                isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 playtime = local.playtime ?: playtime,
                 libraryAddedAt = local.libraryAddedAt,
@@ -117,8 +129,10 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
+    private val downloadedSongIds: Flow<Set<String>>? = null,
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
+    private var downloadedKeys: Set<String> = emptySet()
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
     private val searchQuery = MutableStateFlow("")
     private val _contentMatchedSongs = MutableStateFlow<List<SongItem>>(emptyList())
@@ -181,6 +195,16 @@ class LibraryViewModel(
         scope.launch {
             database?.dao()?.allPlaylists()?.collect {
                 loadLocal()
+            }
+        }
+        scope.launch {
+            val dao = database?.dao() ?: return@launch
+            if (downloadedSongIds == null) {
+                dao.downloadedCollectionKeys().distinctUntilChanged().collect { loadLocal() }
+            } else {
+                downloadedSongIds.collectLatest { ids ->
+                    dao.downloadedCollectionKeys(ids.toList()).distinctUntilChanged().collect { loadLocal() }
+                }
             }
         }
         scope.launch {
@@ -275,7 +299,7 @@ class LibraryViewModel(
                     } else {
                         loadedLocal
                     }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote))
+                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote, downloadedKeys))
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {
@@ -302,7 +326,7 @@ class LibraryViewModel(
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
-                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted))
+                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
                 } else {
                     local
                 }
@@ -333,6 +357,11 @@ class LibraryViewModel(
                 .filter { entity ->
                     entity.id !in autoPlaylistIds && (entity.bookmarkedAt != null || entity.isLocal)
                 }
+        downloadedKeys =
+            (
+                downloadedSongIds?.first()?.let { dao.downloadedCollectionKeys(it.toList()) }
+                    ?: dao.downloadedCollectionKeys()
+            ).first().toSet()
         val playlistStats =
             playlistEntities
                 .takeIf { it.isNotEmpty() }
@@ -344,6 +373,7 @@ class LibraryViewModel(
                 val stats = playlistStats[entity.id]
                 PlaylistItem(
                     id = entity.browseId ?: entity.id,
+                    isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                     title = entity.name,
                     thumbnail = entity.thumbnailUrl,
                     author = "You",
@@ -404,6 +434,7 @@ class LibraryViewModel(
             dao.albumsLikedByCreateDateAsc().first().map {
                 AlbumItem(
                     id = it.album.id,
+                    isDownloaded = "album:${it.album.id}" in downloadedKeys,
                     title = it.album.title,
                     thumbnail = it.album.thumbnailUrl,
                     artists = it.artists.map { artist -> ArtistTiny(artist.id, artist.name, artist.thumbnailUrl) },

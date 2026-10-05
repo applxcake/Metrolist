@@ -988,7 +988,49 @@ internal fun isArabic(text: String): Boolean {
     return false
 }
 
-internal fun isJoiningScript(text: String): Boolean = isArabic(text)
+internal fun isJoiningScript(text: String): Boolean =
+    isArabic(text) ||
+        text.any {
+            it.category == CharCategory.NON_SPACING_MARK ||
+                it.category == CharCategory.COMBINING_SPACING_MARK ||
+                it.category == CharCategory.ENCLOSING_MARK ||
+                it == '\u200D' || it == '\u200C'
+        }
+
+// Timed syllables may end inside a conjunct. Shape the entire word as one run.
+internal fun shapingWordRanges(words: List<WordTimestamp>): List<IntRange> =
+    buildList {
+        var start = 0
+        while (start < words.size) {
+            var end = start
+            while (end < words.lastIndex && !words[end].hasTrailingSpace &&
+                !words[end].text.lastOrNull().let { it?.isWhitespace() == true } &&
+                !words[end + 1].text.firstOrNull().let { it?.isWhitespace() == true } &&
+                words[end].isBackground == words[end + 1].isBackground
+            ) {
+                end++
+            }
+            if (isJoiningScript(words.subList(start, end + 1).joinToString("") { it.text })) {
+                add(start..end)
+            } else {
+                for (index in start..end) add(index..index)
+            }
+            start = end + 1
+        }
+    }
+
+internal fun mergeShapingWords(
+    words: List<WordTimestamp>,
+    ranges: List<IntRange>,
+): List<WordTimestamp> =
+    ranges.map { range ->
+        val group = words.slice(range)
+        group.first().copy(
+            text = group.joinToString("") { it.text },
+            endTime = group.maxOf { it.endTime },
+            hasTrailingSpace = group.last().hasTrailingSpace,
+        )
+    }
 
 internal fun containsJoiningScript(text: String): Boolean = isJoiningScript(text)
 

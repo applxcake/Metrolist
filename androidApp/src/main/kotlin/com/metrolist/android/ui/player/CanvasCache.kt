@@ -14,6 +14,8 @@ import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.isHlsArtworkUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.currentCoroutineContext
@@ -70,8 +72,9 @@ class CanvasCache(
         durationMs: Long? = null,
     ): DataSource.Factory {
         if (!enabled && upstream != null) return upstream
+        val hls = isHlsArtworkUrl(identity)
         val contentKey = if (upstream != null) "$key/${hash(identity)}" else key
-        if (upstream != null) {
+        if (upstream != null && !hls) {
             cache.applyContentMetadataMutations(
                 contentKey,
                 ContentMetadataMutations()
@@ -82,9 +85,9 @@ class CanvasCache(
         return CacheDataSource
             .Factory()
             .setCache(cache)
-            .setCacheKeyFactory { contentKey }
+            .setCacheKeyFactory { if (hls) it.key ?: it.uri.toString() else contentKey }
             .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
     internal suspend fun preload(
@@ -95,6 +98,8 @@ class CanvasCache(
         mimeType: String? = null,
         durationMs: Long? = null,
     ): Entry? {
+        // HLS needs its playlist URI to resolve and cache each segment independently.
+        if (isHlsArtworkUrl(identity)) return null
         find(key)?.let { return it }
         val limit = synchronized(this) { if (enabled) evictor.limit else 0L }
         if (limit == 0L) return null
@@ -215,7 +220,11 @@ class CanvasCache(
             songId: String,
             source: String,
             quality: String = "",
-        ): String = "canvas-cache:///" + hash("$songId\n$source\n$quality")
+        ): String {
+            // Old Apple entries can contain a playlist cached as a standalone video.
+            val revision = if (source == CanvasContentSource.APPLE_MUSIC.name) "hls-safe" else ""
+            return "canvas-cache:///" + hash("$songId\n$source\n$quality$revision")
+        }
 
         private fun hash(value: String): String = hash(value.toByteArray())
 

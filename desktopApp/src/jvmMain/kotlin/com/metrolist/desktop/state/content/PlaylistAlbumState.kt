@@ -14,8 +14,12 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.cacheRemotePlaylist
+import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -131,7 +135,11 @@ object PlaylistAlbumState {
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.getPlaylist(targetFetchId)
+                            GlobalYouTubeRepository.instance.getPlaylist(targetFetchId, applyContentFilters = false).also { data ->
+                                (data["header"]?.firstOrNull() as? PlaylistItem)?.let { header ->
+                                    database.cacheRemotePlaylist(targetFetchId, header, data.playlistSongs())
+                                }
+                            }
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val isBookmarked =
@@ -239,7 +247,33 @@ object PlaylistAlbumState {
                 try {
                     val result =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.getAlbum(id)
+                            GlobalYouTubeRepository.instance.getAlbum(id)?.also { page ->
+                                database.withDatabaseTransaction {
+                                    val dao = database.dao()
+                                    val existing = dao.album(id).first()?.album
+                                    dao.upsert(
+                                        (
+                                            existing ?: AlbumEntity(
+                                                id = id,
+                                                title = page.album.title,
+                                                songCount = page.songs.size,
+                                                duration =
+                                                    page.songs
+                                                        .sumOf { it.duration ?: 0L }
+                                                        .coerceAtMost(
+                                                            Int.MAX_VALUE.toLong(),
+                                                        ).toInt(),
+                                                thumbnailUrl = page.album.thumbnail,
+                                                playlistId = page.album.playlistId,
+                                                year = page.album.year?.toIntOrNull(),
+                                                explicit = page.album.isExplicit,
+                                                bookmarkedAt = null,
+                                            )
+                                        ).copy(songCount = page.songs.size),
+                                    )
+                                    page.songs.forEach { dao.upsertHistorySong(it) }
+                                }
+                            }
                         }
                     if (selectedAlbumId == id) {
                         unfilteredAlbumPageData = result

@@ -1008,7 +1008,7 @@
     <string name="video">Vídeo</string>
     <string name="video_id">ID do vídeo</string>
     <string name="you">Você</string>
-    <string name="library_filter_owned">Possuído</string>
+    <string name="library_filter_owned">Próprias</string>
     <string name="library_sort_updated">Atualizado</string>
     <string name="library_empty">Sua biblioteca está vazia</string>
     <string name="new_playlist">Nova playlist</string>

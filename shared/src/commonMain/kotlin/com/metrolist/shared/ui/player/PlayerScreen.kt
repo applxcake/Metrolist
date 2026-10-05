@@ -418,13 +418,11 @@ fun PlayerScreen(
         derivedStateOf { bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed }
     }
 
-    if (isPlayerBackHandlerEnabled) {
-        NavigationBackHandler {
-            when {
-                showLyricsOffsetEditor -> showLyricsOffsetEditor = false
-                uiState.isFullscreen -> viewModel.toggleFullscreen()
-                else -> onClose()
-            }
+    NavigationBackHandler(enabled = isPlayerBackHandlerEnabled) {
+        when {
+            showLyricsOffsetEditor -> showLyricsOffsetEditor = false
+            uiState.isFullscreen -> viewModel.toggleFullscreen()
+            else -> onClose()
         }
     }
 
@@ -472,6 +470,9 @@ fun PlayerScreen(
         currentSong?.musicVideoCanvas,
         playerThumbnailStyle,
         Settings.shared.enableAnimatedCovers,
+        Settings.shared.isPlayerCanvasEnabled,
+        Settings.shared.canvasEnabledSources,
+        Settings.shared.canvasContentOrder,
         Settings.shared.youtubeCanvasMode,
         Settings.shared.youtubeCanvasQuality,
         Settings.shared.animatedCoverResolution,
@@ -482,6 +483,9 @@ fun PlayerScreen(
     LaunchedEffect(
         playerThumbnailStyle,
         Settings.shared.enableAnimatedCovers,
+        Settings.shared.isPlayerCanvasEnabled,
+        Settings.shared.canvasEnabledSources,
+        Settings.shared.canvasContentOrder,
         Settings.shared.youtubeCanvasMode,
         Settings.shared.youtubeCanvasQuality,
         Settings.shared.animatedCoverResolution,
@@ -492,7 +496,7 @@ fun PlayerScreen(
     val selectedAnimatedCover = currentCanvasLayer?.url
     val selectedMusicVideoCanvas = currentCanvasLayer?.video
     val canvasCacheKey = currentCanvasLayer?.cacheKey
-    val showCanvas = usesCanvasThumbnail && currentCanvasLayer?.key in canvasLayers.ready
+    val showCanvas = usesCanvasThumbnail && (currentCanvasLayer?.key in canvasLayers.ready || canvasLayers.isVisible)
     LaunchedEffect(currentSong?.id, uiState.nextCanvasSongId, uiState.previousCanvasSongId) {
         canvasLayers.failed =
             canvasLayers.failed
@@ -501,22 +505,7 @@ fun PlayerScreen(
                         it.first == uiState.previousCanvasSongId
                 }.toSet()
     }
-    val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
-    val requestedPlayerBackground =
-        if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-            PlayerBackgroundStyle.GRADIENT
-        } else {
-            selectedPlayerBackground
-        }
-    val playerBackground =
-        if (reduceVisualEffects) {
-            when (requestedPlayerBackground) {
-                PlayerBackgroundStyle.ANIMATED_GRADIENT -> PlayerBackgroundStyle.GRADIENT
-                else -> requestedPlayerBackground
-            }
-        } else {
-            requestedPlayerBackground
-        }
+    val playerBackground = Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
@@ -780,6 +769,7 @@ fun PlayerScreen(
                             animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
                             animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
                             onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
+                            canvasReady = showCanvas,
                             canvasContent =
                                 if (usesCanvasThumbnail && !bottomSheetState.isCollapsed) {
                                     { modifier, onFrame ->
@@ -787,7 +777,6 @@ fun PlayerScreen(
                                             current = currentCanvasLayer,
                                             next = nextCanvasLayer,
                                             previous = previousCanvasLayer,
-                                            durationMs = if (reduceVisualEffects) 0 else canvasFadeDuration,
                                             modifier = modifier,
                                             onFrame = onFrame,
                                         )
@@ -797,7 +786,6 @@ fun PlayerScreen(
                                 },
                         )
                     } else if (
-                        !showCanvas &&
                         (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK || (usesFullscreenThumbnail && showVideoSurface)) &&
                         currentSong?.displayThumbnail != null
                     ) {
@@ -824,7 +812,7 @@ fun PlayerScreen(
                                         ),
                                     ),
                         )
-                    } else if (!showCanvas && playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
+                    } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
                         LiquidBackground(
                             artworkUrl = currentSong.displayThumbnail,
                             modifier = Modifier.fillMaxSize(),
@@ -834,14 +822,14 @@ fun PlayerScreen(
                     }
 
                     if (
-                        !showCanvas && !showFullscreenThumbnailBackground &&
+                        !showFullscreenThumbnailBackground &&
                         gradientColorStops.isNotEmpty() &&
                         (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
                     ) {
                         val stops =
                             rememberAnimatedGradientStops(
                                 gradientColorStops = gradientColorStops,
-                                animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT && !reduceVisualEffects,
+                                animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT,
                             )
                         Box(
                             Modifier
@@ -859,7 +847,6 @@ fun PlayerScreen(
                                 current = currentCanvasLayer,
                                 next = nextCanvasLayer,
                                 previous = previousCanvasLayer,
-                                durationMs = if (reduceVisualEffects) 0 else canvasFadeDuration,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (showCanvas) {
@@ -1761,6 +1748,7 @@ fun PlayerScreen(
                 ) {
                     BottomSheet(
                         state = queueSheetState,
+                        backHandlerEnabled = isPlayerBackHandlerEnabled,
                         modifier = Modifier.fillMaxSize(),
                         isDraggableWhenCollapsed = true,
                         collapsedContentAlpha = { progress -> (1f - progress * 5f).coerceIn(0f, 1f) },

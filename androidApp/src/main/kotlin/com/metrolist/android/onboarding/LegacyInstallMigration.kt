@@ -7,10 +7,8 @@ import com.metrolist.android.backup.createFrameworkDatabaseSnapshot
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.ArtistNameAliases
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -89,7 +87,6 @@ class LegacyInstallMigration(
                 BackupRestoreManager(
                     context = context,
                     database = emptyDatabase,
-                    applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                 )
             try {
                 converter.convertLegacyDatabase(snapshot, current)

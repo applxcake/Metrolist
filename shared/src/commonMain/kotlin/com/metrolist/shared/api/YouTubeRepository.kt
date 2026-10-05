@@ -614,103 +614,21 @@ class YouTubeRepository(
             ).withAlbumMetadata()
     }
 
-    suspend fun getPlaylistPage(
-        playlistId: String,
-        continuation: String? = null,
-    ): YouTubeDataPage<YTItem> {
-        val httpResponse =
-            if (continuation == null) {
-                val browseId = playlistId.toPlaylistBrowseId()
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = browseId,
-                        setLogin = true,
-                    )
-            } else {
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        continuation = continuation,
-                        setLogin = true,
-                    )
-            }
-        check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
-        val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-        val parsed = parseBrowseResponse(response)
-        return YouTubeDataPage(
-            items = BlockedContent.filterItems(parsed.sections.values.flatten()),
-            continuation = parsed.continuation,
-        )
-    }
-
-    suspend fun playlistSongIds(playlistId: String): Set<String> {
-        var continuation: String? = null
-        val seenContinuations = mutableSetOf<String>()
-        val songIds = mutableSetOf<String>()
-        do {
-            val response =
-                if (continuation == null) {
-                    innerTube.browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = playlistId.toPlaylistBrowseId(),
-                        setLogin = true,
-                    )
-                } else {
-                    innerTube.browse(
-                        YouTubeClient.WEB_REMIX,
-                        continuation = continuation,
-                        setLogin = true,
-                    )
-                }
-            check(response.status.isSuccess()) {
-                "Playlist membership check failed with HTTP ${response.status.value}"
-            }
-            val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
-            parsed.sections.values
-                .flatten()
-                .filterIsInstance<SongItem>()
-                .mapTo(songIds, SongItem::id)
-            continuation = parsed.continuation
-        } while (continuation != null && seenContinuations.add(continuation))
-        return songIds
-    }
+    suspend fun playlistSongIds(playlistId: String): Set<String> =
+        completePlaylistPage(getPlaylistPageData(playlistId, applyContentFilters = false), applyContentFilters = false)
+            .songs
+            .mapTo(mutableSetOf(), SongItem::id)
 
     suspend fun playlistContainsSong(
         playlistId: String,
         videoId: String,
     ): Boolean {
-        var continuation: String? = null
-        val seenContinuations = mutableSetOf<String>()
-        do {
-            val response =
-                if (continuation == null) {
-                    innerTube.browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = playlistId.toPlaylistBrowseId(),
-                        setLogin = true,
-                    )
-                } else {
-                    innerTube.browse(
-                        YouTubeClient.WEB_REMIX,
-                        continuation = continuation,
-                        setLogin = true,
-                    )
-                }
-            check(response.status.isSuccess()) {
-                "Playlist membership check failed with HTTP ${response.status.value}"
-            }
-            val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
-            if (parsed.sections.values
-                    .flatten()
-                    .filterIsInstance<SongItem>()
-                    .any { it.id == videoId }
-            ) {
-                return true
-            }
-            continuation = parsed.continuation
-        } while (continuation != null && seenContinuations.add(continuation))
-        return false
+        var page = getPlaylistPageData(playlistId, applyContentFilters = false)
+        while (true) {
+            if (page.songs.any { it.id == videoId }) return true
+            if (!page.hasMore) return false
+            page = continuePlaylistPage(page, applyContentFilters = false)
+        }
     }
 
     suspend fun getPodcast(podcastId: String): PodcastPage? =

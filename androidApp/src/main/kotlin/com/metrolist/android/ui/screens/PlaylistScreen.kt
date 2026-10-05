@@ -99,7 +99,7 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
-import com.metrolist.shared.model.playlistLazyItemKey
+import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
@@ -195,7 +195,7 @@ fun PlaylistScreen(
 
     val displayedIndexByKey =
         remember(displayedSongs) {
-            displayedSongs.mapIndexed { index, song -> playlistSongItemKey(song, index) to index }.toMap()
+            displayedSongs.playlistLazyItemKeys().withIndex().associate { (index, key) -> key to index }
         }
     LaunchedEffect(playlistId, searchQuery) {
         viewModel.cancelSearchLoad()
@@ -356,6 +356,7 @@ fun PlaylistScreen(
                 }
             } else {
                 PlaylistContent(
+                    onDownload = { viewModel.withAllSongs(::downloadSongs) },
                     playlist = playlistInfo,
                     artworkSongs = songs,
                     onEdit =
@@ -1053,10 +1054,5 @@ private fun localizePlaylistFailure(
     }
 
 private fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
-
-internal fun playlistSongItemKey(
-    song: SongItem,
-    index: Int,
-): String = "playlist_song:${song.playlistLazyItemKey(index)}"
 
 private const val PLAYLIST_ARTWORK_PREFETCH_COUNT = 10

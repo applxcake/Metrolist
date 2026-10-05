@@ -767,9 +767,11 @@ class DeviceConnectRemote(
             scope.launch {
                 try {
                     playback.setAudioOutputEnabled(!isFollowing)
-                    playback.apply(snapshot, targetPosition(snapshot)) { generation == applyGeneration && port === playback }
+                    val requestedPosition = targetPosition(snapshot)
+                    playback.apply(snapshot, requestedPosition) { generation == applyGeneration && port === playback }
                     if (generation != applyGeneration) return@launch
-                    if (seek) playback.seekTo(targetPosition(canonical ?: snapshot))
+                    // Loading time advances a controller's mirror clock, but is not played audio on the target.
+                    if (seek) playback.seekTo(if (isFollowing) targetPosition(canonical ?: snapshot) else requestedPosition)
                     correctPosition(canonical ?: snapshot)
                 } catch (cancelled: CancellationException) {
                     throw cancelled

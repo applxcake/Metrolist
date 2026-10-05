@@ -260,12 +260,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 checked = settings.autoLoadMore,
             ) { settings.autoLoadMore = it }
             switch(
-                id = "disableLoadMoreOnRepeatAll",
-                title = stringResource(Res.string.disable_load_more_when_repeat_all),
-                description = stringResource(Res.string.disable_load_more_when_repeat_all_desc),
-                checked = settings.disableLoadMoreWhenRepeatAll,
-            ) { settings.disableLoadMoreWhenRepeatAll = it }
-            switch(
                 id = "rememberShuffleRepeat",
                 title = stringResource(Res.string.remember_shuffle_and_repeat),
                 description = stringResource(Res.string.remember_shuffle_and_repeat_desc),

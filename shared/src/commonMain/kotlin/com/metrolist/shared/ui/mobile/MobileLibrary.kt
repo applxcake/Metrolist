@@ -66,7 +66,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -429,7 +429,7 @@ internal fun MobileSongCollectionScreen(
     val songs =
         remember(baseSongs, isLikedCollection, likedSort, likedSortDirection, likedReorderMode) {
             if (isLikedCollection && !likedReorderMode) {
-                baseSongs.sortedForPlaylist(likedSort, likedSortDirection)
+                baseSongs.sortedForLikedPlaylist(likedSort, likedSortDirection)
             } else {
                 baseSongs
             }
@@ -541,8 +541,8 @@ internal fun MobileSongCollectionScreen(
                                 reorderMode = likedReorderMode,
                                 canReorder = true,
                                 reorderEnabled =
-                                    likedSort == PlaylistSongSort.DATE_ADDED &&
-                                        likedSortDirection == SortDirection.ASCENDING,
+                                    likedSort == PlaylistSongSort.ORIGINAL ||
+                                        (likedSort == PlaylistSongSort.DATE_ADDED && likedSortDirection == SortDirection.ASCENDING),
                                 onSortChange = {
                                     likedSort = it
                                     Settings.shared.playlistSongSort = it

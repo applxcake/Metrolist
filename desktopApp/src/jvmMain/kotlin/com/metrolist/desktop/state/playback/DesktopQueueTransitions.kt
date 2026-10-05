@@ -10,7 +10,9 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -120,21 +122,17 @@ internal class DesktopQueueTransitions(
                     }
                 val token =
                     withContext(Dispatchers.IO) {
-                        player.prepareNextTrack(resource, originalInstanceId, originalResource?.videoId)
+                        val context = currentCoroutineContext()
+                        player.prepareNextTrack(
+                            resource,
+                            originalInstanceId,
+                            originalResource?.videoId,
+                            shouldCommit = { context.isActive },
+                        )
                     } ?: run {
                         abortCrossfade()
                         return@launch
                     }
-                var waited = 0L
-                while (waited < 2000L && player.nextPlayerPosition <= 0L) {
-                    delay(50.milliseconds)
-                    if (!isCrossfading) return@launch
-                    if (player.nextPlayerFailed) {
-                        abortCrossfade()
-                        return@launch
-                    }
-                    waited += 50L
-                }
                 val startPosition = player.currentPosition.value
                 val endPosition = player.duration.value
                 var progress = 0f
@@ -189,7 +187,10 @@ internal class DesktopQueueTransitions(
                 ) {
                     return@launch
                 }
-                val token = player.prepareNextTrack(resource, instanceId, videoId, startPaused = true) ?: return@launch
+                val context = currentCoroutineContext()
+                val token =
+                    player.prepareNextTrack(resource, instanceId, videoId, startPaused = true, shouldCommit = { context.isActive })
+                        ?: return@launch
                 withContext(Dispatchers.Main) {
                     if (preloadInstanceId != instanceId || player.currentPlaybackInstanceId != instanceId) {
                         player.cancelNext()

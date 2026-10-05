@@ -63,6 +63,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
+import com.metrolist.shared.generated.resources.playlist_order_original
 import com.metrolist.shared.generated.resources.playlist_reorder
 import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.podcast
@@ -286,6 +287,7 @@ fun playlistOrderControlsText() =
     PlaylistOrderControlsText(
         sortLabels =
             mapOf(
+                PlaylistSongSort.ORIGINAL to stringResource(Res.string.playlist_order_original),
                 PlaylistSongSort.DATE_ADDED to stringResource(Res.string.sort_by_create_date),
                 PlaylistSongSort.TITLE to stringResource(Res.string.title),
                 PlaylistSongSort.ARTIST to stringResource(Res.string.artist),

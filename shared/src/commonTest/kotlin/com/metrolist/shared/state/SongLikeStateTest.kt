@@ -4,7 +4,10 @@ import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -69,6 +72,26 @@ class SongLikeStateTest {
 
         Settings.shared.dislikedSongIds = ""
         SongLikeState.refreshFromSettings()
+    }
+
+    @Test
+    fun dateSortPreservesRemoteRecencyAfterRestartAndNewLocalLike() {
+        val newestRemote = testSong.copy(id = "newest-remote")
+        val oldestRemote = testSong.copy(id = "oldest-remote")
+        SongLikeState.replaceLikesFromRemote(listOf(newestRemote, oldestRemote))
+        SongLikeState.refreshFromSettings()
+        val localLike = testSong.copy(id = "new-local-like")
+        SongLikeState.addLike(localLike)
+        SongLikeState.refreshFromSettings()
+
+        assertEquals(
+            listOf(localLike, newestRemote, oldestRemote),
+            SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+        )
+        assertEquals(
+            listOf(oldestRemote, newestRemote, localLike),
+            SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING),
+        )
     }
 
     @Test

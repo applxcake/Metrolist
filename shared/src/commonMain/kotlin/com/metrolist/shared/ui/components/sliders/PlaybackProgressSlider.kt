@@ -59,6 +59,10 @@ fun PlaybackProgressSlider(
     colors: SliderColors = SliderDefaults.colors(),
     bufferedFraction: Float = 0f,
 ) {
+    val trackThickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val dragging by interactionSource.collectIsDraggedAsState()
@@ -89,7 +93,7 @@ fun PlaybackProgressSlider(
                     BufferedProgressTrack({ state.value }, bufferedFraction, activeColor, inactiveColor) { trackModifier, trackColor, _ ->
                         SliderDefaults.Track(
                             sliderState = state,
-                            modifier = trackModifier,
+                            modifier = trackModifier.height(trackThickness),
                             enabled = enabled,
                             colors = colors.copy(inactiveTrackColor = trackColor, disabledInactiveTrackColor = trackColor),
                         )
@@ -104,17 +108,18 @@ fun PlaybackProgressSlider(
                         isPlaying = isPlaying,
                         isDragging = dragging,
                         animate = motionEnabled,
+                        thickness = trackThickness,
                     )
                 }
 
                 SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
-                    // Ported from Metrolist's WavySlider: spring amplitude, 4dp stroke and 8dp round thumb.
+                    // Ported from Metrolist's WavySlider: spring amplitude and 8dp round thumb.
                     val amplitude by animateFloatAsState(
                         targetValue = if (isPlaying) 1f else 0f,
                         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
                         label = "amplitude",
                     )
-                    val stroke = with(LocalDensity.current) { Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round) }
+                    val stroke = with(LocalDensity.current) { Stroke(width = trackThickness.toPx(), cap = StrokeCap.Round) }
                     Box(
                         Modifier.fillMaxWidth().height(maxOf(WavyProgressIndicatorDefaults.LinearContainerHeight, 16.dp)),
                         contentAlignment = Alignment.Center,
@@ -156,11 +161,11 @@ fun PlaybackProgressSlider(
                 }
 
                 else -> {
-                    // Metrolist's continuous 10dp PlayerSliderTrack, without discrete slider ticks.
-                    Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                    // Metrolist's continuous PlayerSliderTrack, without discrete slider ticks.
+                    Canvas(Modifier.fillMaxWidth().height(trackThickness)) {
                         val playedX = size.width * state.value
                         val bufferedX = size.width * (bufferedFraction.takeIf { it.isFinite() } ?: state.value).coerceIn(state.value, 1f)
-                        val strokeWidth = 10.dp.toPx()
+                        val strokeWidth = trackThickness.toPx()
                         scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
                             drawLine(inactiveColor, Offset(0f, center.y), Offset(size.width, center.y), strokeWidth, StrokeCap.Round)
                             if (bufferedX > playedX) {
