@@ -748,9 +748,9 @@ fun MobileApp(
                                             if (routeStack.isNotEmpty()) {
                                                 Modifier
                                                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                                                    .padding(bottom = 8.dp)
+                                                    .padding(bottom = 16.dp)
                                             } else {
-                                                Modifier.padding(bottom = 6.dp)
+                                                Modifier.padding(bottom = 12.dp)
                                             },
                                         ).pointerInput(Unit) {
                                             detectVerticalDragGestures { _, dragAmount ->
@@ -891,7 +891,7 @@ fun MobileApp(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .padding(end = 16.dp, bottom = 16.dp),
+                                                    .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
                                         ) {
                                             FloatingActionButton(
                                                 onClick = {

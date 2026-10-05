@@ -615,7 +615,7 @@ fun MetrolistApp(
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
         val navigationBarContentInset = navigationBarBottomPadding + navigationBarContentHeight
-        val miniPlayerBottomSpacing = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 6.dp else 0.dp
+        val miniPlayerBottomSpacing = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 12.dp else 8.dp
         val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {

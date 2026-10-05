@@ -54,11 +54,9 @@ import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
-import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
-import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -277,7 +275,6 @@ internal fun shouldShowVideoButton(
     if (isListenTogetherGuest) return false
     if (hideVideoSongs || !videoPlaybackEnabled) return false
     if (songId == null) return false
-    if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
     if (songId.startsWith("local_")) return false
     return true
 }

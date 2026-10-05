@@ -395,6 +395,8 @@ private fun LibraryHeader(
                 if (!sortType.isAvailableFor(filter)) onSortTypeChange(LibrarySortType.RECENTLY_ADDED)
             },
             label = { text.filterLabels.getValue(it) },
+            // Match Home screen ChipShelf top padding
+            modifier = Modifier.padding(top = 1.dp),
             // LazyVerticalGrid already applies 16.dp of the 18.dp horizontal inset.
             contentPadding = PaddingValues(horizontal = 2.dp),
         )

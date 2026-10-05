@@ -1002,7 +1002,7 @@ fun PlayerScreen(
                                     .windowInsetsPadding(
                                         WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
                                     ).padding(horizontal = 24.dp)
-                                    .padding(top = 16.dp),
+                                    .padding(top = 8.dp),
                         ) {
                             AnimatedContent(
                                 targetState = uiState.isLyricsVisible,
@@ -1723,7 +1723,7 @@ fun PlayerScreen(
 
                                     // Spacer for queue sheet collapsed content
                                     AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
-                                        Spacer(modifier = Modifier.height(QueuePeekHeight + 16.dp))
+                                        Spacer(modifier = Modifier.height(QueuePeekHeight + 28.dp))
                                     }
                                 }
                             }
