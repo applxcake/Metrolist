@@ -55,7 +55,10 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
+import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.cast.JvmCastManager
+import com.metrolist.shared.cast.castAudioQuality
+import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
@@ -458,7 +461,7 @@ class MusicService :
             return
         }
         serviceScope.launch {
-            val resource = resolveCastResource(song)
+            val resource = resolveCastResource(song, device.protocol)
             if (!canStartCast()) return@launch
             if (resource == null) {
                 castManager.showError(CastError.UNSUPPORTED_STREAM)
@@ -491,9 +494,12 @@ class MusicService :
         }
     }
 
-    private suspend fun resolveCastResource(song: SongItem): PlaybackResource? =
+    private suspend fun resolveCastResource(
+        song: SongItem,
+        protocol: CastProtocol?,
+    ): PlaybackResource? =
         player.currentPlaybackResource.value?.takeIf {
-            it.videoId == song.id && !it.isSabr && it.contentLengthBytes != null && it.mimeType != null
+            it.videoId == song.id && !it.isSabr && it.contentLengthBytes != null && it.mimeType != null && it.isPlayableOn(protocol)
         } ?: withContext(Dispatchers.IO) {
             runCatching {
                 streamResolver.resolve(
@@ -502,7 +508,7 @@ class MusicService :
                         playbackClientOverrideId = null,
                         sabrFirst = false,
                     ),
-                    AudioQuality.AUTO,
+                    castAudioQuality(protocol) ?: AudioQuality.AUTO,
                     sourceSong = song,
                 )
             }.getOrNull()
@@ -934,7 +940,7 @@ class MusicService :
         videoMode.clearVideoMode(resetViewerPreference = false)
         val sessionId = queueCoordinator.queueSessionId
         if (remoteState != null) {
-            val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song) }
+            val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song, remoteState.device?.protocol) }
             if (!isCurrentQueueRequest(sessionId, request)) return
             if (resource == null) castManager.showError(CastError.UNSUPPORTED_STREAM)
             val remoteAutoplay = remoteState.isPlaying || remoteState.hasEnded

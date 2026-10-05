@@ -113,7 +113,7 @@ class JvmCastManager(
                     volume = volume.coerceIn(0f, 1f),
                     mediaGeneration = nextMediaGeneration,
                 )
-            if (!isCastable(media)) {
+            if (!isCastable(media, device.protocol)) {
                 _state.value = CastState(error = CastError.UNSUPPORTED_STREAM, mediaGeneration = nextMediaGeneration)
                 return@withLock false
             }
@@ -131,7 +131,7 @@ class JvmCastManager(
                             when (device.protocol) {
                                 CastProtocol.FCAST -> FcastSession(scope, receiverAddress, device.port, appVersion)
                                 CastProtocol.GOOGLE_CAST -> GoogleCastSession(scope, receiverAddress, device.port)
-                                CastProtocol.DLNA -> DlnaSession(scope, requireNotNull(device.endpoint))
+                                CastProtocol.DLNA, CastProtocol.SONOS -> DlnaSession(scope, requireNotNull(device.endpoint))
                             }
                         nextProxy to nextSession
                     }
@@ -183,7 +183,7 @@ class JvmCastManager(
         operationLock.withLock {
             val activeSession = session ?: return@withLock false
             val device = _state.value.device ?: return@withLock false
-            if (!isCastable(media)) {
+            if (!isCastable(media, device.protocol)) {
                 showError(CastError.UNSUPPORTED_STREAM)
                 return@withLock false
             }
@@ -377,8 +377,12 @@ class JvmCastManager(
         )
     }
 
-    private fun isCastable(media: CastMedia): Boolean {
+    private fun isCastable(
+        media: CastMedia,
+        protocol: CastProtocol,
+    ): Boolean {
         val resource = media.resource
+        if (!resource.isPlayableOn(protocol)) return false
         if (resource.isSabr || resource.contentLengthBytes?.let { it <= 0L } != false || resource.mimeType.isNullOrBlank()) return false
         return runCatching { validatedGoogleVideoUrl(resource.url) }.isSuccess
     }
@@ -458,7 +462,7 @@ class JvmCastManager(
                             CastDevice(
                                 id = "dlna:${descriptor.id}",
                                 name = descriptor.name,
-                                protocol = CastProtocol.DLNA,
+                                protocol = if (descriptor.isSonos) CastProtocol.SONOS else CastProtocol.DLNA,
                                 host = uri.host,
                                 port = uri.port.takeIf { it >= 0 } ?: 80,
                                 endpoint = location,
@@ -472,20 +476,23 @@ class JvmCastManager(
     }
 
     private fun searchSsdp(localAddress: Inet4Address): List<String> {
-        val request =
-            "M-SEARCH * HTTP/1.1\r\n" +
-                "HOST: 239.255.255.250:1900\r\n" +
-                "MAN: \"ssdp:discover\"\r\n" +
-                "MX: 2\r\n" +
-                "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
+        val requests =
+            SSDP_SEARCH_TARGETS.map { searchTarget ->
+                (
+                    "M-SEARCH * HTTP/1.1\r\n" +
+                        "HOST: 239.255.255.250:1900\r\n" +
+                        "MAN: \"ssdp:discover\"\r\n" +
+                        "MX: 2\r\n" +
+                        "ST: $searchTarget\r\n\r\n"
+                ).toByteArray(Charsets.US_ASCII)
+            }
         val target = InetSocketAddress("239.255.255.250", 1900)
         val locations = linkedSetOf<String>()
         DatagramSocket(null).use { socket ->
             socket.reuseAddress = true
             socket.bind(InetSocketAddress(localAddress, 0))
             socket.soTimeout = SSDP_TIMEOUT_MS
-            val bytes = request.toByteArray(Charsets.US_ASCII)
-            repeat(2) { socket.send(DatagramPacket(bytes, bytes.size, target)) }
+            repeat(2) { requests.forEach { bytes -> socket.send(DatagramPacket(bytes, bytes.size, target)) } }
             while (true) {
                 val buffer = ByteArray(65_507)
                 val packet = DatagramPacket(buffer, buffer.size)
@@ -506,6 +513,13 @@ class JvmCastManager(
         const val DISCOVERY_INTERVAL_MS = 15_000L
         const val SSDP_TIMEOUT_MS = 3_000
         const val MAX_DLNA_DEVICES = 32
+
+        // Sonos players answer ZonePlayer searches reliably; generic renderers answer MediaRenderer.
+        val SSDP_SEARCH_TARGETS =
+            listOf(
+                "urn:schemas-upnp-org:device:MediaRenderer:1",
+                "urn:schemas-upnp-org:device:ZonePlayer:1",
+            )
     }
 }
 

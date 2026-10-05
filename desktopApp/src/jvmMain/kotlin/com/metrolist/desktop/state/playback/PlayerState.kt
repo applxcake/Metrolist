@@ -34,6 +34,7 @@ import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.JmDnsCastDiscovery
 import com.metrolist.shared.cast.JvmCastManager
+import com.metrolist.shared.cast.castAudioQuality
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
@@ -1847,13 +1848,14 @@ object PlayerState {
     fun stopCastDiscovery() = castManager.stopDiscovery()
 
     private val castPlayback by lazy {
-        DesktopCastPlayback(scope, player, queue, video, castManager) { song, direct ->
-            if (direct) {
+        DesktopCastPlayback(scope, player, queue, video, castManager) { song, castProtocol ->
+            if (castProtocol != null) {
                 fetchPlaybackResource(
                     song.id,
                     song.toContentHints().copy(wantVideo = false),
                     song = song,
                     forceDirect = true,
+                    audioQuality = castAudioQuality(castProtocol),
                 )
             } else {
                 fetchPlaybackResource(song, showError = true)
@@ -2018,6 +2020,7 @@ object PlayerState {
         showError: Boolean = false,
         song: SongItem? = null,
         forceDirect: Boolean = false,
+        audioQuality: AudioQuality? = null,
     ): PlaybackResource? {
         val playbackHints =
             hints.copy(
@@ -2025,7 +2028,7 @@ object PlayerState {
                 playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
                 sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
-        val result = resolvePlaybackResource(videoId, playbackHints, song)
+        val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality)
         val failure = result.failure
         if (showError && failure != null) {
             withContext(Dispatchers.Main) {
@@ -2051,6 +2054,7 @@ object PlayerState {
         videoId: String,
         hints: ContentHints,
         sourceSong: SongItem?,
+        audioQuality: AudioQuality? = null,
     ): PlaybackFetchResult =
         try {
             val resource =
@@ -2060,7 +2064,7 @@ object PlayerState {
                     val resolver =
                         GlobalYouTubeRepository.streamResolver
                             ?: throw IllegalStateException("Stream resolver is not available")
-                    resolver.resolve(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
+                    resolver.resolve(videoId, hints, audioQuality ?: playbackAudioQuality(), sourceSong = sourceSong)
                 }
             PlaybackFetchResult(resource = resource)
         } catch (e: CancellationException) {

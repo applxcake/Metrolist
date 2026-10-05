@@ -2914,6 +2914,7 @@
     <string name="google_cast" translatable="false">Google Cast</string>
     <!-- Translators: Label for DLNA in the Cast device dialog. -->
     <string name="dlna" translatable="false">DLNA</string>
+    <string name="sonos" translatable="false">Sonos</string>
     <!-- Translators: Supporting text beneath the google cast option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for romanize as main in the lyrics. -->
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>

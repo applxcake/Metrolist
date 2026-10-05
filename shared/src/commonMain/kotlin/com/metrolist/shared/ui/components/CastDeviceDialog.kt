@@ -24,6 +24,7 @@ import com.metrolist.shared.generated.resources.cast_unsupported_stream
 import com.metrolist.shared.generated.resources.dlna
 import com.metrolist.shared.generated.resources.fcast
 import com.metrolist.shared.generated.resources.google_cast
+import com.metrolist.shared.generated.resources.sonos
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,6 +75,7 @@ internal fun protocolName(protocol: CastProtocol): String =
             CastProtocol.FCAST -> Res.string.fcast
             CastProtocol.GOOGLE_CAST -> Res.string.google_cast
             CastProtocol.DLNA -> Res.string.dlna
+            CastProtocol.SONOS -> Res.string.sonos
         },
     )
 

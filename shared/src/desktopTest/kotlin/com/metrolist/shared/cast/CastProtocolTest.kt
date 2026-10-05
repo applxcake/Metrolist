@@ -1,5 +1,6 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -12,7 +13,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.SocketException
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -168,6 +171,50 @@ class CastProtocolTest {
         assertEquals("01:02:03", formatDlnaTime(3_723_999L))
         assertEquals(3_723_000L, parseDlnaTime("01:02:03.500"))
         assertNull(parseDlnaTime("01:99:00"))
+    }
+
+    @Test
+    fun sonosRequiresAacWhileOtherReceiversKeepTheirStream() {
+        val opus =
+            PlaybackResource("id", "https://rr1---sn.googlevideo.com/x", emptyMap(), null, null, mimeType = "audio/webm; codecs=\"opus\"")
+        val aac = opus.copy(mimeType = "audio/mp4; codecs=\"mp4a.40.2\"")
+        assertFalse(opus.isPlayableOn(CastProtocol.SONOS))
+        assertTrue(aac.isPlayableOn(CastProtocol.SONOS))
+        assertTrue(opus.isPlayableOn(CastProtocol.DLNA))
+        assertEquals(AudioQuality.MP4, castAudioQuality(CastProtocol.SONOS))
+        assertNull(castAudioQuality(CastProtocol.GOOGLE_CAST))
+    }
+
+    @Test
+    fun sonosDescriptorUsesRoomNameAndEmbeddedRendererServices() {
+        val xml =
+            """<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device>""" +
+                "<deviceType>urn:schemas-upnp-org:device:ZonePlayer:1</deviceType>" +
+                "<friendlyName>192.168.1.20 - Sonos One - RINCON_ABC</friendlyName>" +
+                "<manufacturer>Sonos, Inc.</manufacturer><UDN>uuid:RINCON_ABC</UDN><roomName>Kitchen</roomName>" +
+                "<deviceList><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><serviceList>" +
+                "<service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>" +
+                "<controlURL>/MediaRenderer/RenderingControl/Control</controlURL></service>" +
+                "<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>" +
+                "<controlURL>/MediaRenderer/AVTransport/Control</controlURL></service>" +
+                "</serviceList></device></deviceList></device></root>"
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            thread(isDaemon = true) {
+                server.accept().use { socket ->
+                    val body = xml.toByteArray()
+                    socket.getInputStream().bufferedReader().let { reader ->
+                        while (!reader.readLine().isNullOrEmpty()) Unit
+                    }
+                    socket.getOutputStream().write(
+                        "HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray() + body,
+                    )
+                }
+            }
+            val descriptor = runBlocking { fetchDlnaDescriptor("http://127.0.0.1:${server.localPort}/xml/device_description.xml") }
+            assertTrue(descriptor.isSonos)
+            assertEquals("Kitchen", descriptor.name)
+            assertEquals("http://127.0.0.1:${server.localPort}/MediaRenderer/AVTransport/Control", descriptor.avTransportUrl)
+        }
     }
 
     @Test

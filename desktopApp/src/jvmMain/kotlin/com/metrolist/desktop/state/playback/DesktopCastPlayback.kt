@@ -3,7 +3,9 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
+import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.cast.JvmCastManager
+import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -35,7 +37,8 @@ internal class DesktopCastPlayback(
     private val queue: MusicQueue,
     private val video: DesktopVideoLifecycle,
     private val manager: JvmCastManager,
-    private val fetch: suspend (SongItem, Boolean) -> PlaybackResource?,
+    /** A null protocol fetches for local playback. */
+    private val fetch: suspend (SongItem, CastProtocol?) -> PlaybackResource?,
 ) {
     fun castTo(
         device: CastDevice,
@@ -50,8 +53,8 @@ internal class DesktopCastPlayback(
         scope.launch {
             val resource =
                 player.currentPlaybackResource.value
-                    ?.takeIf { !it.isSabr && it.contentLengthBytes != null && it.mimeType != null }
-                    ?: fetch(song, true)
+                    ?.takeIf { !it.isSabr && it.contentLengthBytes != null && it.mimeType != null && it.isPlayableOn(device.protocol) }
+                    ?: fetch(song, device.protocol)
             if (resource == null) {
                 manager.showError(CastError.UNSUPPORTED_STREAM)
                 return@launch
@@ -88,7 +91,7 @@ internal class DesktopCastPlayback(
         resumePlayback: Boolean,
     ) {
         val song = currentSong() ?: return
-        val resource = withContext(Dispatchers.IO) { fetch(song, false) } ?: return
+        val resource = withContext(Dispatchers.IO) { fetch(song, null) } ?: return
         withContext(Dispatchers.IO) {
             player.playRecovered(
                 song = song,
@@ -116,7 +119,7 @@ internal class DesktopCastPlayback(
         }
         val next = decision.song ?: return null
         if (!decision.action.replacesCastMedia()) return null
-        val resource = withContext(Dispatchers.IO) { fetch(next, true) }
+        val resource = withContext(Dispatchers.IO) { fetch(next, remote.device?.protocol) }
         if (resource == null) {
             manager.showError(CastError.UNSUPPORTED_STREAM)
             return null
