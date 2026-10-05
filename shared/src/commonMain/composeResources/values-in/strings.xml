@@ -1448,4 +1448,7 @@
     <string name="widget_recognizer_channel_name">Pengenalan Musik</string>
     <string name="widget_recognizer_channel_desc">Menampilkan notifikasi saat mengidentifikasi lagu dari widget</string>
     <string name="widget_recognizer_notification_text">Merekam audio untuk mengidentifikasi lagu…</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="other">%1$d unduhan gagal</item>
+    </plurals>
 </resources>
