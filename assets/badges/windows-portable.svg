@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="646" height="250" viewBox="0 0 646 250" role="img">
+  <title>Get Portable Windows Build</title>
+  <rect x="42.5" y="43.5" width="561" height="163" rx="20" fill="#000000" stroke="#A6A6A6" stroke-width="5"/>
+  <g transform="translate(78,78) scale(3.9)"><path fill="#FFFFFF" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></g>
+  <text x="210" y="95" fill="#FFFFFF" font-family="Arial, Liberation Sans, sans-serif" font-size="30" letter-spacing="1.8">GET IT ON</text>
+  <text x="210" y="160" fill="#FFFFFF" font-family="Arial, Liberation Sans, sans-serif" font-size="74" font-weight="700" letter-spacing="-1.5">Windows</text>
+  <text x="210" y="188" fill="#D5D5D5" font-family="Arial, Liberation Sans, sans-serif" font-size="18" letter-spacing=".55">PORTABLE ZIP · X64</text>
+</svg>
