@@ -66,6 +66,8 @@ internal fun MobileAlbumScreen(
     onBack: () -> Unit,
     onArtistClick: (String) -> Unit,
     onAlbumClick: (String) -> Unit,
+    downloadedSongIds: Set<String>,
+    onDownloadSongs: (List<SongItem>) -> Unit,
     onSongMenu: (SongItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +135,10 @@ internal fun MobileAlbumScreen(
                         playbackController.play(shuffled.first(), shuffled)
                     }
                 },
+                onDownload =
+                    page.songs.takeIf { songs -> songs.any { it.id !in downloadedSongIds } }?.let { songs ->
+                        { onDownloadSongs(songs) }
+                    },
                 onFavorite = { AlbumLikeState.toggleAlbumLike(loaded.album, loaded.songs) },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
@@ -141,6 +147,7 @@ internal fun MobileAlbumScreen(
                 onBackClick = onBack,
                 currentSongId = playbackState.currentSong?.id,
                 isPlaying = playbackState.isPlaying,
+                downloadedSongIds = downloadedSongIds,
                 description = page.description,
                 otherVersions = page.otherVersions,
                 contentPadding = PaddingValues(bottom = 88.dp),
@@ -268,6 +275,8 @@ internal fun MobilePlaylistScreen(
     playbackController: PlaybackController,
     onBack: () -> Unit,
     onArtistClick: (String) -> Unit,
+    downloadedSongIds: Set<String>,
+    onDownloadSongs: (List<SongItem>) -> Unit,
     onSongMenu: (SongItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -342,12 +351,17 @@ internal fun MobilePlaylistScreen(
                         playbackController.play(shuffled.first(), shuffled)
                     }
                 },
+                onDownload =
+                    songs.takeIf { list -> list.any { it.id !in downloadedSongIds } }?.let { list ->
+                        { onDownloadSongs(list) }
+                    },
                 onTrackClick = { _, index -> playbackController.playQueue(songs, index) },
                 onTrackMenuClick = { song, _ -> onSongMenu(song) },
                 onBackClick = onBack,
                 onArtistClick = onArtistClick,
                 currentSongId = playbackState.currentSong?.id,
                 isPlaying = playbackState.isPlaying,
+                downloadedSongIds = downloadedSongIds,
                 contentPadding = PaddingValues(bottom = 88.dp),
                 modifier = modifier.fillMaxSize(),
             )

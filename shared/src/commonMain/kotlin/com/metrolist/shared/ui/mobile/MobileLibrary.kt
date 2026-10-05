@@ -274,6 +274,8 @@ internal fun MobileSongCollectionScreen(
     database: MusicDatabase,
     playbackController: PlaybackController,
     onBack: () -> Unit,
+    downloadedSongIds: Set<String>,
+    onDownloadSongs: (List<SongItem>) -> Unit,
     onSongMenu: (SongItem, (() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -511,6 +513,10 @@ internal fun MobileSongCollectionScreen(
                         playbackController.play(shuffled.first(), shuffled)
                     }
                 },
+                onDownload =
+                    songs.takeIf { list -> list.any { !it.isLocal && it.id !in downloadedSongIds } }?.let { list ->
+                        { onDownloadSongs(list) }
+                    },
                 onTrackClick = { _, index -> playbackController.playQueue(songs, index) },
                 onTrackMenuClick = { song, index ->
                     val mapping = playlistEntries.getOrNull(index)?.second

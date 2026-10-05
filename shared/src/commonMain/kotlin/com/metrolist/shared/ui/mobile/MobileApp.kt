@@ -1298,6 +1298,8 @@ fun MobileApp(
                                     playbackController = playbackController,
                                     onBack = ::back,
                                     onSongMenu = { song, remove -> menuItem = song to remove },
+                                    downloadedSongIds = downloadedSongIds,
+                                    onDownloadSongs = onDownloadSongs,
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
@@ -1311,6 +1313,8 @@ fun MobileApp(
                                     onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                     onAlbumClick = { open(MobileRoute.Album(it, "")) },
                                     onSongMenu = { menuItem = it to null },
+                                    downloadedSongIds = downloadedSongIds,
+                                    onDownloadSongs = onDownloadSongs,
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
@@ -1349,6 +1353,8 @@ fun MobileApp(
                                         playbackController = playbackController,
                                         onBack = ::back,
                                         onSongMenu = { song, remove -> menuItem = song to remove },
+                                        downloadedSongIds = downloadedSongIds,
+                                        onDownloadSongs = onDownloadSongs,
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
                                 } else {
@@ -1359,6 +1365,11 @@ fun MobileApp(
                                         onBack = ::back,
                                         onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                         onSongMenu = { menuItem = it to null },
+                                        downloadedSongIds = downloadedSongIds,
+                                        onDownloadSongs = { songs ->
+                                            val remotePlaylistId = route.id.removePrefix("VL")
+                                            if (remotePlaylistId.startsWith("PL")) onDownloadPlaylist(route.id) else onDownloadSongs(songs)
+                                        },
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
                                 }
