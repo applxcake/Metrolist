@@ -17,8 +17,6 @@ class PlaybackBandwidthMeterTest {
         PlaybackBandwidthMeter.reset()
     }
 
-
-
     @Test
     fun recordSampleUpdatesEstimateCorrectly() {
         PlaybackBandwidthMeter.reset()
