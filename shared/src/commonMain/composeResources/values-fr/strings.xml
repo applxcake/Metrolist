@@ -1458,4 +1458,5 @@
         <item quantity="many">%1$d profils</item>
         <item quantity="other">%1$d profils</item>
     </plurals>
+    <string name="history_playlist_weekly">Les plus écoutées cette semaine</string>
 </resources>
