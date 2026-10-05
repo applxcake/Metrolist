@@ -778,7 +778,7 @@ class LyricsRepository(
                         targetLanguage = targetLanguage,
                         apiKey = apiKey,
                         baseUrl = baseUrl,
-                        model = Settings.shared.lyricsAiDetectorModel,
+                        model = Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
                         systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     ).getOrElse { error ->
                         if (error is CancellationException) throw error
@@ -871,7 +871,7 @@ class LyricsRepository(
             Settings.shared.lyricsAiProvider,
             Settings.shared.lyricsAiCredentials(Settings.shared.lyricsAiProvider).second,
             Settings.shared.lyricsAiModel,
-            Settings.shared.lyricsAiDetectorModel,
+            Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
             Settings.shared.lyricsAiSystemPrompt
                 .hashCode()
                 .toString(),

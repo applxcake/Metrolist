@@ -1,5 +1,6 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,6 +9,16 @@ import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class LegacySettingsMigrationTest {
+    @Test
+    fun migratesLegacyOpenRouterModelDefaultToQwen() {
+        val backing = MapSettings()
+        backing.putString("lyricsAiModel", "~google/gemini-flash-latest")
+        backing.putInt("settingsMigrationVersion", 11)
+        migrateLegacySettings(backing)
+        assertEquals(AiProviderPresets.DEFAULT_LYRICS_AI_MODEL, backing.getString("lyricsAiModel", ""))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+    }
+
     @Test
     fun migratesAppearanceKnobsFromLegacyAndPreviouslyMigratedStores() {
         for (version in listOf(0, 8, 9)) {

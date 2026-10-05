@@ -1,5 +1,6 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
@@ -15,7 +16,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 11
+private const val LEGACY_MIGRATION_VERSION = 12
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -295,6 +296,11 @@ private val floatKeys =
 /** Migrates values in-place before [Settings] delegates read them. */
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
+    if (migrationVersion == 11) {
+        migrateLyricsAiDefaultModel(settings)
+        settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
+        return
+    }
     if (migrationVersion >= LEGACY_MIGRATION_VERSION) return
     listOf(DensityScaleKey, EnableLandscapeScalingKey, ForceBottomNavBarKey).forEach { key ->
         val raw = rawLegacyValue(settings, key) ?: return@forEach
@@ -391,6 +397,7 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     }
 
     migrateLyricsProviderFlags(settings)
+    migrateLyricsAiDefaultModel(settings)
 
     settings.remove("similarContent")
     removedLegacyKeys.forEach(settings::remove)
@@ -587,6 +594,16 @@ private fun migrateLyricsProviderFlags(settings: KmpSettings) {
             }
         settings.putString("lyricsEnabledProviders", enabled.joinToString(","))
         converted.keys.forEach(settings::remove)
+    }
+}
+
+private fun migrateLyricsAiDefaultModel(settings: KmpSettings) {
+    val legacyDefaults = setOf("~google/gemini-flash-latest", "google/gemini-flash-latest")
+    settings.readStringOrNull("lyricsAiModel")?.takeIf { it in legacyDefaults }?.let {
+        settings.putString("lyricsAiModel", AiProviderPresets.DEFAULT_LYRICS_AI_MODEL)
+    }
+    settings.readStringOrNull("lyricsAiDetectorModel")?.takeIf { it in legacyDefaults }?.let {
+        settings.putString("lyricsAiDetectorModel", "")
     }
 }
 

@@ -268,7 +268,6 @@ fun AlbumScreen(
                 else -> {
                     albumInfo?.let { info ->
                         AlbumContent(
-                            onDownload = { withAllSongs(::downloadSongs) },
                             album = info,
                             songs = songs,
                             text = albumContentText(),

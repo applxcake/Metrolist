@@ -247,10 +247,15 @@ internal fun lyricsAiProviderLabel(provider: String): String =
         "Perplexity" -> stringResource(Res.string.brand_perplexity)
         "Mistral" -> stringResource(Res.string.brand_mistral)
         "XAi" -> stringResource(Res.string.brand_xai)
+        "OpenCodeZen" -> stringResource(Res.string.brand_opencode_zen)
+        "OpenCodeGo" -> stringResource(Res.string.brand_opencode_go)
+        "Groq" -> stringResource(Res.string.brand_groq)
+        "DeepSeek" -> stringResource(Res.string.brand_deepseek)
+        "Inception" -> stringResource(Res.string.brand_inception)
         "DeepL" -> stringResource(Res.string.brand_deepl)
         "DeepL (keyless)" -> stringResource(Res.string.ai_provider_keyless, stringResource(Res.string.brand_deepl))
         "Google Translate" -> stringResource(Res.string.brand_google_translate)
-        "Custom" -> stringResource(Res.string.sleep_timer_custom)
+        "Custom" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_openai))
         else -> provider
     }
 

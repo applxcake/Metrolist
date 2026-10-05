@@ -130,8 +130,11 @@ class OpenRouterAuthTest {
             settings.lyricsOpenRouterOAuthKey = "oauth-key"
             settings.lyricsAiBaseUrl = "https://untrusted.example/chat"
             assertEquals("oauth-key" to "https://openrouter.ai/api/v1/chat/completions", settings.lyricsAiCredentials("OpenRouter"))
+            settings.setLyricsAiApiKey("OpenRouter", "manual-key") // what the provider picker does before switching
             settings.lyricsAiProvider = "Anthropic"
-            assertEquals("manual-key" to "https://untrusted.example/chat", settings.lyricsAiCredentials("Anthropic"))
+            assertEquals("" to "https://untrusted.example/chat", settings.lyricsAiCredentials("Anthropic"))
+            settings.setLyricsAiApiKey("Anthropic", "anthropic-key")
+            assertEquals("anthropic-key" to "https://untrusted.example/chat", settings.lyricsAiCredentials("Anthropic"))
             assertEquals("oauth-key" to "https://openrouter.ai/api/v1/chat/completions", settings.lyricsAiCredentials("OpenRouter"))
             settings.lyricsOpenRouterOAuthKey = ""
             assertEquals("manual-key" to "https://untrusted.example/chat", settings.lyricsAiCredentials("OpenRouter"))

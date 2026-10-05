@@ -72,7 +72,6 @@ fun AlbumContent(
     isFavorite: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onDownload: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     onArtistClick: (String) -> Unit,
     onTrackClick: (SongItem, Int) -> Unit,
@@ -172,7 +171,6 @@ fun AlbumContent(
                             onArtistClick = onArtistClick,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
-                            onDownload = onDownload,
                             onFavorite = onFavorite,
                             isFavorite = isFavorite,
                             playLabel = text.play,
@@ -248,9 +246,9 @@ fun AlbumContent(
                                                     isDownloaded = song.id in downloadedSongIds,
                                                     onClick = { onTrackClick(song, index) },
                                                     onShowMenu = { onTrackMenuClick(song) },
-                                                    onArtistClick = onArtistClick,
                                                     showThumbnail = false,
                                                     showAlbum = false,
+                                                    clickableMetadata = false,
                                                 )
                                             }
                                         }
@@ -344,7 +342,6 @@ fun AlbumContent(
                                 onArtistClick = onArtistClick,
                                 onPlayAll = onPlayAll,
                                 onShuffle = onShuffle,
-                                onDownload = onDownload,
                                 onFavorite = onFavorite,
                                 isFavorite = isFavorite,
                                 playLabel = text.play,
@@ -405,9 +402,9 @@ fun AlbumContent(
                                         isDownloaded = song.id in downloadedSongIds,
                                         onClick = { onTrackClick(song, index) },
                                         onShowMenu = { onTrackMenuClick(song) },
-                                        onArtistClick = onArtistClick,
                                         showThumbnail = false,
                                         showAlbum = false,
+                                        clickableMetadata = false,
                                     )
                                 }
                             }

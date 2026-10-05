@@ -98,11 +98,18 @@ import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
+import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.reflect.KProperty
@@ -290,17 +297,49 @@ class Settings(
     var lyricsOpenRouterOAuthKey by preference(LyricsOpenRouterOAuthKey, "")
     var lyricsOpenRouterOAuthSession by preference(LyricsOpenRouterOAuthSessionKey, "")
 
+    /** JSON object providerId -> key; the legacy single [lyricsAiApiKey] still serves the provider selected before per-provider keys existed. */
+    var lyricsAiApiKeys by preference("")
+
+    fun lyricsAiApiKeyFor(provider: String): String =
+        lyricsAiApiKeys
+            .takeIf(String::isNotBlank)
+            ?.let {
+                runCatching {
+                    Json
+                        .parseToJsonElement(it)
+                        .jsonObject[provider]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                }.getOrNull()
+            }
+            ?: lyricsAiApiKey.takeIf { provider == lyricsAiProvider && lyricsAiApiKeys.isBlank() }.orEmpty()
+
+    fun setLyricsAiApiKey(
+        provider: String,
+        key: String,
+    ) {
+        val current =
+            lyricsAiApiKeys
+                .takeIf(String::isNotBlank)
+                ?.let { runCatching { Json.parseToJsonElement(it).jsonObject.mapValues { (_, v) -> v.jsonPrimitive.content } }.getOrNull() }
+                ?: lyricsAiApiKey.takeIf(String::isNotBlank)?.let { mapOf(lyricsAiProvider to it) }.orEmpty()
+        lyricsAiApiKeys =
+            JsonObject((current + (provider to key)).filterValues(String::isNotBlank).mapValues { JsonPrimitive(it.value) }).toString()
+    }
+
     fun lyricsAiCredentials(provider: String): Pair<String, String> =
         if (provider == "OpenRouter") {
             lyricsOpenRouterOAuthKey.takeIf(String::isNotBlank)?.let { it to "https://openrouter.ai/api/v1/chat/completions" }
-                ?: (lyricsAiApiKey to lyricsAiBaseUrl)
+                ?: (lyricsAiApiKeyFor(provider) to lyricsAiBaseUrl)
         } else {
-            lyricsAiApiKey to lyricsAiBaseUrl
+            lyricsAiApiKeyFor(provider) to lyricsAiBaseUrl
         }
 
     var lyricsAiBaseUrl by preference("https://openrouter.ai/api/v1/chat/completions")
-    var lyricsAiModel by preference("google/gemini-flash-latest")
-    var lyricsAiDetectorModel by preference("google/gemini-flash-latest")
+    var lyricsAiModel by preference(AiProviderPresets.DEFAULT_LYRICS_AI_MODEL)
+
+    /** Blank means the translation model is also the detector. */
+    var lyricsAiDetectorModel by preference("")
     var lyricsAiTargetLanguage by preference("device")
     var lyricsAiTranslationMode by preference("Literal")
     var lyricsAiActivationMode by preference("Automatic")

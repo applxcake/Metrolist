@@ -50,7 +50,6 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
@@ -94,7 +93,6 @@ fun AlbumScreen(
 
     Box(Modifier.fillMaxSize().cursorContextMenu(songMenu, openOnSecondaryClick = false)) {
         AlbumContent(
-            onDownload = { DownloadManager.downloadAll(songs) },
             album = album,
             songs = displayedSongs,
             searchQuery = searchQuery,
