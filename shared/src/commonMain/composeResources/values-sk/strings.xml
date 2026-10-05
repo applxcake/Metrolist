@@ -739,4 +739,8 @@
     <string name="device_connect_device_type_desktop">Počítač</string>
     <string name="tempo_and_pitch">Tempo a výška tónu</string>
     <string name="playback_pitch">Výška tónu (poltóny)</string>
+    <string name="settings_history_playlists">História počúvania playlistov</string>
+    <string name="settings_history_playlists_desc">Vytvárajte si týždenné a mesačné playlisty na základe histórie počúvania. Automaticky sa aktualizujú a zobrazia vo vašej knižnici.</string>
+    <string name="history_playlist_weekly">Najpočúvanejšie skladby týždňa</string>
+    <string name="history_playlist_monthly">Najpočúvanejšie skladby mesiaca</string>
 </resources>
