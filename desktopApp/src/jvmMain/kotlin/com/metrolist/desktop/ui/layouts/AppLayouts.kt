@@ -51,9 +51,8 @@ import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
 import com.metrolist.desktop.ui.components.DeviceConnectModalSideSheet
 import com.metrolist.desktop.ui.components.DeviceConnectSideSheet
-import com.metrolist.desktop.ui.components.LyricsDrawer
-import com.metrolist.desktop.ui.components.PersistentPlayerDrawer
 import com.metrolist.desktop.ui.components.StandardBottomPlayer
+import com.metrolist.desktop.ui.components.SupportingPlayerDrawer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
@@ -390,13 +389,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
                     modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
                 )
 
-                PersistentPlayerDrawer(
-                    colorScheme = colorScheme,
-                    availableWidth = availableSupportingWidth,
-                    modifier = Modifier.fillMaxHeight(),
-                )
-
-                LyricsDrawer(
+                SupportingPlayerDrawer(
                     colorScheme = colorScheme,
                     availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),

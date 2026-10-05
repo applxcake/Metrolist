@@ -2,7 +2,10 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -13,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -143,25 +147,22 @@ fun VideoFullscreenOverlay(
 
             val drawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
 
-            val animatedQueueWidth by animateDpAsState(
-                targetValue = drawerWidth,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                label = "queueWidth",
-            )
+            val activeDrawerMode =
+                when {
+                    showQueue -> SupportingPaneMode.QUEUE
+                    showLyrics -> SupportingPaneMode.LYRICS
+                    else -> null
+                }
+            val isDrawerOpen = activeDrawerMode != null
+            var displayDrawerMode by remember { mutableStateOf(SupportingPaneMode.QUEUE) }
+            if (activeDrawerMode != null) {
+                displayDrawerMode = activeDrawerMode
+            }
 
-            val animatedLyricsWidth by animateDpAsState(
-                targetValue = drawerWidth,
-                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-                label = "lyricsWidth",
-            )
-
-            val totalActiveDrawerWidth =
-                (if (showQueue) drawerWidth else 0.dp) +
-                    (if (showLyrics) drawerWidth else 0.dp)
             val isOverlayMode =
-                availableWidth < 760.dp || (availableWidth - totalActiveDrawerWidth) < 480.dp
+                availableWidth < 760.dp || (availableWidth - drawerWidth) < 480.dp
 
-            val targetVideoEndPadding = if (isOverlayMode) 0.dp else totalActiveDrawerWidth
+            val targetVideoEndPadding = if (isOverlayMode || !isDrawerOpen) 0.dp else drawerWidth
             val animatedVideoEndPadding by animateDpAsState(
                 targetValue = targetVideoEndPadding,
                 animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
@@ -194,45 +195,70 @@ fun VideoFullscreenOverlay(
                     modifier = Modifier.fillMaxSize().padding(end = animatedVideoEndPadding.coerceAtLeast(0.dp)),
                 )
 
-                Row(
+                AnimatedVisibility(
+                    visible = isDrawerOpen,
                     modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd),
-                    verticalAlignment = Alignment.CenterVertically,
+                    enter =
+                        expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+                        ) +
+                            slideInHorizontally(
+                                initialOffsetX = { it },
+                                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+                            ) + fadeIn(animationSpec = tween(200)),
+                    exit =
+                        shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = tween(durationMillis = 260, easing = EaseInOutCubic),
+                        ) +
+                            slideOutHorizontally(
+                                targetOffsetX = { it },
+                                animationSpec = tween(durationMillis = 260, easing = EaseInOutCubic),
+                            ) + fadeOut(animationSpec = tween(180)),
                 ) {
-                    AnimatedVisibility(
-                        visible = showQueue,
-                        modifier = Modifier.fillMaxHeight(),
-                        enter =
-                            expandHorizontally(
-                                expandFrom = Alignment.End,
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                            ) +
-                                slideInHorizontally(
-                                    initialOffsetX = { it },
-                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                                ) + fadeIn(),
-                        exit =
-                            shrinkHorizontally(
-                                shrinkTowards = Alignment.End,
-                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                            ) +
-                                slideOutHorizontally(
-                                    targetOffsetX = { it },
-                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                                ) + fadeOut(),
+                    Box(
+                        modifier = Modifier.width(drawerWidth).fillMaxHeight(),
                     ) {
-                        DesktopQueueContent(
-                            onDismiss = { UiState.showVideoFullscreenQueue = false },
-                            colorScheme = colorScheme,
-                            modifier = Modifier.width(animatedQueueWidth.coerceAtLeast(0.dp)),
-                        )
-                    }
+                        AnimatedContent(
+                            targetState = displayDrawerMode,
+                            transitionSpec = {
+                                val toLyrics = targetState == SupportingPaneMode.LYRICS
+                                val slideDistance = 32
+                                (
+                                    fadeIn(animationSpec = tween(220, easing = EaseOutCubic)) +
+                                        slideInHorizontally(
+                                            animationSpec = tween(220, easing = EaseOutCubic),
+                                        ) { if (toLyrics) slideDistance else -slideDistance }
+                                ).togetherWith(
+                                    fadeOut(animationSpec = tween(160, easing = EaseInCubic)) +
+                                        slideOutHorizontally(
+                                            animationSpec = tween(160, easing = EaseInCubic),
+                                        ) { if (toLyrics) -slideDistance else slideDistance },
+                                )
+                            },
+                            label = "videoFullscreenDrawerTransition",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { mode ->
+                            when (mode) {
+                                SupportingPaneMode.QUEUE -> {
+                                    DesktopQueueContent(
+                                        onDismiss = { UiState.showVideoFullscreenQueue = false },
+                                        colorScheme = colorScheme,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
 
-                    LyricsDrawer(
-                        drawerOpen = showLyrics,
-                        animatedDrawerWidth = animatedLyricsWidth.coerceAtLeast(0.dp),
-                        colorScheme = colorScheme,
-                        onClose = { UiState.showVideoFullscreenLyrics = false },
-                    )
+                                SupportingPaneMode.LYRICS -> {
+                                    LyricsDrawerSurface(
+                                        colorScheme = colorScheme,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onClose = { UiState.showVideoFullscreenLyrics = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

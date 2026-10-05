@@ -188,45 +188,7 @@ fun PersistentPlayerDrawer(
     availableWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-    val preferredWidth =
-        if (widthClass < 600) {
-            300.dp
-        } else if (widthClass < 960) {
-            320.dp
-        } else {
-            400.dp
-        }
-    val drawerOpen =
-        UiState.showPersistentPlayerDrawer &&
-            PlayerState.currentTrack != null &&
-            availableWidth >= 280.dp
-    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
-    val animatedDrawerWidth by animateDpAsState(
-        targetValue = targetDrawerWidth,
-        animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-        label = "queueDrawerWidth",
-    )
-    AnimatedVisibility(
-        visible = drawerOpen,
-        modifier = modifier.fillMaxHeight(),
-        enter =
-            expandHorizontally(
-                expandFrom = Alignment.End,
-                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-            ) + fadeIn(animationSpec = tween(200)),
-        exit =
-            shrinkHorizontally(
-                shrinkTowards = Alignment.End,
-                animationSpec = tween(durationMillis = 250, easing = EaseOutCubic),
-            ) + fadeOut(animationSpec = tween(150)),
-    ) {
-        DesktopQueueContent(
-            onDismiss = { UiState.showPersistentPlayerDrawer = false },
-            colorScheme = colorScheme,
-            modifier = Modifier.width(animatedDrawerWidth),
-        )
-    }
+    SupportingPlayerDrawer(colorScheme = colorScheme, availableWidth = availableWidth, modifier = modifier)
 }
 
 @Composable
@@ -235,32 +197,7 @@ fun LyricsDrawer(
     availableWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-    val preferredWidth =
-        if (widthClass < 600) {
-            300.dp
-        } else if (widthClass < 960) {
-            320.dp
-        } else {
-            420.dp
-        }
-    val drawerOpen =
-        UiState.showLyricsDrawer &&
-            PlayerState.currentTrack != null &&
-            availableWidth >= 280.dp
-    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
-    val animatedDrawerWidth by animateDpAsState(
-        targetValue = targetDrawerWidth,
-        animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-        label = "lyricsDrawerWidth",
-    )
-    LyricsDrawer(
-        drawerOpen = drawerOpen,
-        animatedDrawerWidth = animatedDrawerWidth,
-        colorScheme = colorScheme,
-        modifier = modifier,
-        onClose = { UiState.showLyricsDrawer = false },
-    )
+    SupportingPlayerDrawer(colorScheme = colorScheme, availableWidth = availableWidth, modifier = modifier)
 }
 
 private fun openCurrentTrackCollection() {

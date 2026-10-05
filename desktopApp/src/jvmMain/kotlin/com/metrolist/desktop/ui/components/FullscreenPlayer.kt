@@ -2,6 +2,9 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseInOutCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -148,130 +151,80 @@ fun FullscreenPlayerView(
                     420.dp
                 }
             val queueDrawerOpen = UiState.showPersistentPlayerDrawer
-            val dockQueue = availableWidth >= 760.dp
-            val queueDrawerWidth =
-                if (queueDrawerOpen) {
-                    minOf(preferredWidth, if (dockQueue) availableWidth - 480.dp else availableWidth)
-                } else {
-                    0.dp
+            val maxW = maxWidth
+            val maxH = maxHeight
+            val isWide = maxW > 900.dp
+            val hasSidePane = (UiState.showLyricsDrawer || UiState.showPersistentPlayerDrawer) && isWide
+            val targetArtworkSize =
+                remember(maxW, maxH, isWide, hasSidePane) {
+                    if (hasSidePane) {
+                        (minOf(maxW / 2, maxH) * 0.48f).coerceIn(300.dp, 480.dp)
+                    } else {
+                        (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 560.dp)
+                    }
                 }
-            val animatedQueueWidth by animateDpAsState(
-                targetValue = queueDrawerWidth,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                label = "queueWidth",
+            val animatedArtworkSize by animateDpAsState(
+                targetValue = targetArtworkSize,
+                animationSpec = tween(durationMillis = 320, easing = EaseOutCubic),
+                label = "animatedArtworkSize",
             )
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().padding(end = if (dockQueue) animatedQueueWidth.coerceAtLeast(0.dp) else 0.dp),
-            ) {
-                val maxW = maxWidth
-                val maxH = maxHeight
-                val isWide = maxW > 900.dp
-                val targetArtworkSize =
-                    remember(maxW, maxH, isWide, UiState.showLyricsDrawer) {
-                        if (UiState.showLyricsDrawer && isWide) {
-                            (minOf(maxW / 2, maxH) * 0.48f).coerceIn(300.dp, 480.dp)
-                        } else {
-                            (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 560.dp)
-                        }
-                    }
-                val animatedArtworkSize by animateDpAsState(
-                    targetValue = targetArtworkSize,
-                    animationSpec =
-                        tween(
-                            durationMillis = 400,
-                            easing =
-                                CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
-                        ),
-                    label = "animatedArtworkSize",
+
+            val content = @Composable {
+                FullscreenContentLayout(
+                    currentTrack = currentTrack,
+                    isPlaying = isPlaying,
+                    artworkSize = animatedArtworkSize,
+                    isWide = isWide,
+                    toggleWindowFullscreen = toggleFullscreen,
+                    closeExpandedPlayer = ::closeExpandedPlayer,
                 )
+            }
 
-                val content = @Composable {
-                    FullscreenContentLayout(
-                        currentTrack = currentTrack,
-                        isPlaying = isPlaying,
-                        artworkSize = animatedArtworkSize,
-                        isWide = isWide,
-                        toggleWindowFullscreen = toggleFullscreen,
-                        closeExpandedPlayer = ::closeExpandedPlayer,
-                    )
-                }
-
-                val closeButton = @Composable {
-                    if (isWide) {
-                        IconButton(
-                            onClick = ::closeExpandedPlayer,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(24.dp)
-                                    .size(48.dp),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Close,
-                                contentDescription = stringResource(Res.string.close_fullscreen_player),
-                                tint = iconTint,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+            val closeButton = @Composable {
+                if (isWide) {
+                    IconButton(
+                        onClick = ::closeExpandedPlayer,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(24.dp)
+                                .size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = stringResource(Res.string.close_fullscreen_player),
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
+            }
 
-                val backButton = @Composable {
-                    if (isWide) {
-                        IconButton(
-                            onClick = {
-                                PlayerState.toggleExpandedMode()
-                            },
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(24.dp)
-                                    .size(48.dp),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.exit_expanded_mode),
-                                tint = iconTint,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+            val backButton = @Composable {
+                if (isWide) {
+                    IconButton(
+                        onClick = {
+                            PlayerState.toggleExpandedMode()
+                        },
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(24.dp)
+                                .size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.exit_expanded_mode),
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
+            }
 
-                when (playerBackgroundStyle) {
-                    PlayerBackgroundStyle.GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(seedColor), animate = false) {
-                            content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(seedColor), animate = true) {
-                            content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-                        Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
-                            AsyncImage(
-                                url = PlayerState.currentArtworkUrl ?: "",
-                                modifier = Modifier.fillMaxSize(),
-                                extractColor = true,
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+            when (playerBackgroundStyle) {
+                PlayerBackgroundStyle.GRADIENT -> {
+                    PlayerGradientBackground(getGradientColors(seedColor), animate = false) {
                         content()
                         if (PlayerState.isFullscreen) {
                             closeButton()
@@ -279,9 +232,10 @@ fun FullscreenPlayerView(
                             backButton()
                         }
                     }
+                }
 
-                    PlayerBackgroundStyle.LIQUID -> {
-                        LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
+                PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
+                    PlayerGradientBackground(getGradientColors(seedColor), animate = true) {
                         content()
                         if (PlayerState.isFullscreen) {
                             closeButton()
@@ -289,20 +243,54 @@ fun FullscreenPlayerView(
                             backButton()
                         }
                     }
+                }
 
-                    PlayerBackgroundStyle.SOLID -> {
-                        Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
-                            content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
-                            }
+                PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                    Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
+                        AsyncImage(
+                            url = PlayerState.currentArtworkUrl ?: "",
+                            modifier = Modifier.fillMaxSize(),
+                            extractColor = true,
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    content()
+                    if (PlayerState.isFullscreen) {
+                        closeButton()
+                    } else {
+                        backButton()
+                    }
+                }
+
+                PlayerBackgroundStyle.LIQUID -> {
+                    LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
+                    content()
+                    if (PlayerState.isFullscreen) {
+                        closeButton()
+                    } else {
+                        backButton()
+                    }
+                }
+
+                PlayerBackgroundStyle.SOLID -> {
+                    Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
+                        content()
+                        if (PlayerState.isFullscreen) {
+                            closeButton()
+                        } else {
+                            backButton()
                         }
                     }
                 }
             }
-            if (queueDrawerOpen && !dockQueue) {
+            val showModalQueue = queueDrawerOpen && !isWide
+            AnimatedVisibility(
+                visible = showModalQueue,
+                enter = fadeIn(animationSpec = tween(200)),
+                exit = fadeOut(animationSpec = tween(200)),
+            ) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -310,38 +298,33 @@ fun FullscreenPlayerView(
                         .clickable { UiState.showPersistentPlayerDrawer = false },
                 )
             }
-            Row(
+            AnimatedVisibility(
+                visible = showModalQueue,
                 modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically,
+                enter =
+                    expandHorizontally(
+                        expandFrom = Alignment.End,
+                        animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+                    ) +
+                        slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+                        ) + fadeIn(animationSpec = tween(200)),
+                exit =
+                    shrinkHorizontally(
+                        shrinkTowards = Alignment.End,
+                        animationSpec = tween(durationMillis = 260, easing = EaseInOutCubic),
+                    ) +
+                        slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = tween(durationMillis = 260, easing = EaseInOutCubic),
+                        ) + fadeOut(animationSpec = tween(180)),
             ) {
-                AnimatedVisibility(
-                    visible = queueDrawerOpen,
-                    modifier = Modifier.fillMaxHeight(),
-                    enter =
-                        expandHorizontally(
-                            expandFrom = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                        ) +
-                            slideInHorizontally(
-                                initialOffsetX = { it },
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                            ) + fadeIn(),
-                    exit =
-                        shrinkHorizontally(
-                            shrinkTowards = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                        ) +
-                            slideOutHorizontally(
-                                targetOffsetX = { it },
-                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                            ) + fadeOut(),
-                ) {
-                    DesktopQueueContent(
-                        onDismiss = { UiState.showPersistentPlayerDrawer = false },
-                        colorScheme = MaterialTheme.colorScheme,
-                        modifier = Modifier.width(animatedQueueWidth.coerceAtLeast(0.dp)),
-                    )
-                }
+                DesktopQueueContent(
+                    onDismiss = { UiState.showPersistentPlayerDrawer = false },
+                    colorScheme = MaterialTheme.colorScheme,
+                    modifier = Modifier.width(minOf(preferredWidth, availableWidth)),
+                )
             }
         }
     }

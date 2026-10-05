@@ -1,8 +1,11 @@
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,6 +13,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,10 +87,23 @@ fun FullscreenContentLayout(
     toggleWindowFullscreen: () -> Unit,
     closeExpandedPlayer: () -> Unit,
 ) {
-    val lyricsFraction by animateFloatAsState(
-        targetValue = if (UiState.showLyricsDrawer) 1f else 0f,
-        animationSpec = tween(450, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
-        label = "lyricsFraction",
+    val activeSideMode =
+        when {
+            UiState.showLyricsDrawer -> SupportingPaneMode.LYRICS
+            UiState.showPersistentPlayerDrawer -> SupportingPaneMode.QUEUE
+            else -> null
+        }
+    val hasSidePane = activeSideMode != null
+
+    var displaySideMode by remember { mutableStateOf(SupportingPaneMode.LYRICS) }
+    if (activeSideMode != null) {
+        displaySideMode = activeSideMode
+    }
+
+    val sideFraction by animateFloatAsState(
+        targetValue = if (hasSidePane) 1f else 0f,
+        animationSpec = tween(320, easing = EaseOutCubic),
+        label = "fullscreenSideFraction",
     )
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
@@ -110,27 +129,68 @@ fun FullscreenContentLayout(
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
 
-                    if (lyricsFraction > 0.001f) {
+                    if (sideFraction > 0.001f) {
                         Box(
                             modifier =
                                 Modifier
-                                    .weight(lyricsFraction)
+                                    .weight(sideFraction)
                                     .fillMaxHeight()
                                     .clipToBounds()
                                     .graphicsLayer {
-                                        alpha = (lyricsFraction * 1.5f).coerceIn(0f, 1f)
-                                        translationX = (1f - lyricsFraction) * 120.dp.toPx()
+                                        alpha = (sideFraction * 1.5f).coerceIn(0f, 1f)
+                                        translationX = (1f - sideFraction) * 60.dp.toPx()
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .width(640.dp)
-                                        .fillMaxHeight()
-                                        .padding(top = 80.dp, bottom = 48.dp, end = 32.dp, start = 16.dp),
-                            ) {
-                                LyricsSection()
+                            AnimatedContent(
+                                targetState = displaySideMode,
+                                transitionSpec = {
+                                    val toLyrics = targetState == SupportingPaneMode.LYRICS
+                                    val slideDistance = 32
+                                    (
+                                        fadeIn(animationSpec = tween(220, easing = EaseOutCubic)) +
+                                            slideInHorizontally(
+                                                animationSpec = tween(220, easing = EaseOutCubic),
+                                            ) { if (toLyrics) slideDistance else -slideDistance }
+                                    ).togetherWith(
+                                        fadeOut(animationSpec = tween(160, easing = EaseInCubic)) +
+                                            slideOutHorizontally(
+                                                animationSpec = tween(160, easing = EaseInCubic),
+                                            ) { if (toLyrics) -slideDistance else slideDistance },
+                                    )
+                                },
+                                label = "fullscreenSideContentTransition",
+                                modifier = Modifier.fillMaxSize(),
+                            ) { mode ->
+                                when (mode) {
+                                    SupportingPaneMode.LYRICS -> {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .width(640.dp)
+                                                    .fillMaxHeight()
+                                                    .padding(top = 80.dp, bottom = 48.dp, end = 32.dp, start = 16.dp),
+                                        ) {
+                                            LyricsSection()
+                                        }
+                                    }
+
+                                    SupportingPaneMode.QUEUE -> {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .width(520.dp)
+                                                    .fillMaxHeight()
+                                                    .padding(top = 80.dp, bottom = 48.dp, end = 32.dp, start = 16.dp),
+                                        ) {
+                                            DesktopQueueContent(
+                                                onDismiss = { UiState.showPersistentPlayerDrawer = false },
+                                                colorScheme = MaterialTheme.colorScheme,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -176,12 +236,12 @@ fun FullscreenContentLayout(
                         visible = UiState.showLyricsDrawer,
                         enter =
                             expandVertically(
-                                animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
-                            ) + fadeIn(spring(dampingRatio = 0.8f, stiffness = 380f)),
+                                animationSpec = tween(280, easing = EaseOutCubic),
+                            ) + fadeIn(tween(200)),
                         exit =
                             shrinkVertically(
-                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                            ) + fadeOut(spring(dampingRatio = 0.88f, stiffness = 450f)),
+                                animationSpec = tween(240, easing = EaseInCubic),
+                            ) + fadeOut(tween(150)),
                     ) {
                         Box(
                             modifier =
