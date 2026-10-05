@@ -2029,4 +2029,12 @@
     </plurals>
     <string name="eq_disabled">Ei käytössä</string>
     <string name="no_profiles">Ei taajuuskorjainprofiileja</string>
+    <string name="import_profile">Tuo profiili</string>
+    <string name="system_equalizer">Järjestelmän taajuskorjain</string>
+    <string name="eq_wizard">AutoEQ-haku</string>
+    <string name="import_from_file">Tuo tiedostosta</string>
+    <string name="wizard_no_models">Mallia ei löytynyt</string>
+    <string name="wizard_multiple_variants">Useampia versioita saatavilla</string>
+    <string name="equalizer_invalid_profile">Tämä tiedosto ei ole parametrinen taajuuskorjaintiedosto</string>
+    <string name="equalizer_autoeq_unavailable">AutoEQ-profiilien lataaminen epäonnistui</string>
 </resources>
