@@ -271,10 +271,6 @@
     <string name="credits_collaborators_section">Col·laboradors</string>
     <string name="community_and_info">Comunitat i Informació</string>
     <string name="devmode_already_active" translatable="true">Devmode ja actiu</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribució</item>
-        <item quantity="other">%1$d contribucions</item>
-    </plurals>
     <string name="about_tab_team">Equip</string>
     <string name="about_tab_info">Informació</string>
     <string name="discord_enable_rich_presence">Habilita Rich Presence de Discord</string>

@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">Panustajad</string>
     <string name="community_and_info">Kogukond &amp; Info</string>
     <string name="devmode_already_active" translatable="true">Devmood juva aktiveeritud</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d panustus</item>
-        <item quantity="other">%1$d panustust</item>
-    </plurals>
     <string name="about_tab_team">Tiim</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Luba Discord\u0027i Rich Presence</string>

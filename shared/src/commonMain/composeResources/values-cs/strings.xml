@@ -281,12 +281,6 @@
     <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="community_and_info">Komunita &amp; Informace</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d přispěvatel</item>
-        <item quantity="few">%1$d přispěvatelé</item>
-        <item quantity="many">%1$d přispěvatelů</item>
-        <item quantity="other">%1$d přispěvatelů</item>
-    </plurals>
     <string name="about_tab_team">Tým</string>
     <string name="about_tab_info">Informace</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>

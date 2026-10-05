@@ -236,9 +236,6 @@
     <string name="credits_collaborators_section">贡献者</string>
     <string name="community_and_info">社区 &amp; 信息</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d 贡献</item>
-    </plurals>
     <string name="about_tab_team">团队</string>
     <string name="about_tab_info">信息</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>

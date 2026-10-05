@@ -27,7 +27,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,11 +81,6 @@ fun AboutScreen(
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-    var contributionCounts by remember { mutableStateOf(baselineContributionCounts) }
-
-    LaunchedEffect(Unit) {
-        contributionCounts = fetchGitHubContributionCounts()
-    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -160,7 +154,6 @@ fun AboutScreen(
                                 }
                             },
                             onContributorClick = { selectedContributor = it },
-                            contributionCounts = contributionCounts,
                         )
                     }
 
@@ -204,7 +197,6 @@ fun AboutScreen(
             onOpenUrl = { url ->
                 runCatching { uriHandler.openUri(url) }
             },
-            contributionCount = contributionCounts[contributor.githubHandle?.lowercase()],
         )
     }
 }

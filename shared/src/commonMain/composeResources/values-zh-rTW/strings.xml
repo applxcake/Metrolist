@@ -252,9 +252,6 @@
     <string name="credits_collaborators_section">貢獻者</string>
     <string name="community_and_info">社群與資訊</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d 開發貢獻</item>
-    </plurals>
     <string name="about_tab_team">團隊</string>
     <string name="about_tab_info">資訊</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>

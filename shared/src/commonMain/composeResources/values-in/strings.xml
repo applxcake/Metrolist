@@ -1048,9 +1048,6 @@
     <string name="block_screenshots_desc">Memblokir tangkapan layar dan perekaman layar. Konten aplikasi juga disembunyikan dari Terbaru dan tampilan non-aman lainnya.</string>
     <string name="theme_palette_style_system_description">Dikendalikan oleh Android saat warna sistem aktif</string>
     <string name="song_cache_location_custom_desc">Folder kustom dipilih via Storage Access Framework</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d kontribusi</item>
-    </plurals>
     <string name="blocked_artists_empty_desc">Blokir artis dari menu pemutar agar lagu dari artis tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>
     <string name="mysterious_fourth_tab_description">Tab lainnya disembunyikan. Buka menu akun untuk membuka Pengaturan dan menampilkan tab tersebut.</string>
     <string name="blocked_songs_empty_desc">Tandai lagu sebagai tidak disukai dari menu pemutar agar lagu tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>

@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="community_and_info">Yhteiso sekä tietoja sovelluksesta</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d parannus</item>
-        <item quantity="other">%1$d parannusta</item>
-    </plurals>
     <string name="about_tab_team">Tiimi</string>
     <string name="about_tab_info">Tietoja</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>

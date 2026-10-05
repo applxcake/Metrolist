@@ -711,10 +711,6 @@
     <!-- Translators: Label for devmode already active in the About screen. -->
     <string name="devmode_already_active" translatable="true">Devmode already active</string>
     <!-- Translators: Pluralized contribution count in the About screen. %1$d is the contribution count. -->
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribution</item>
-        <item quantity="other">%1$d contributions</item>
-    </plurals>
     <!-- Translators: Label for about tab team in the About screen. -->
     <string name="about_tab_team">Team</string>
     <!-- Translators: Label for about tab info in the About screen. -->

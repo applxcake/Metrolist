@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="community_and_info">Komunidad at Impormasyon</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d ambag</item>
-        <item quantity="other">%1$d ambag</item>
-    </plurals>
     <string name="about_tab_team">Team</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>

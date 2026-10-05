@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">Bijdragers</string>
     <string name="community_and_info">Community &amp; info</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d bijdrage</item>
-        <item quantity="other">%1$d bijdrages</item>
-    </plurals>
     <string name="about_tab_team">Groep</string>
     <string name="about_tab_info">Informatie</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>

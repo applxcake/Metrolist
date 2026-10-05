@@ -272,11 +272,6 @@
     <string name="credits_collaborators_section">Contributori</string>
     <string name="community_and_info">Comunità e informazioni</string>
     <string name="devmode_already_active" translatable="true">Modalità sviluppatore già attiva</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribuzione</item>
-        <item quantity="many">%1$d contribuzioni</item>
-        <item quantity="other">%1$d contribuzioni</item>
-    </plurals>
     <string name="about_tab_team">Team</string>
     <string name="about_tab_info">Informazioni</string>
     <string name="discord_enable_rich_presence">Abilita Discord Rich Presence</string>

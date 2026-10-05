@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">योगदानकर्ता</string>
     <string name="community_and_info">समुदाय और जानकारी</string>
     <string name="devmode_already_active" translatable="true">Devmode पहले से ही सक्रिय है</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d योगदान</item>
-        <item quantity="other">%1$d योगदान</item>
-    </plurals>
     <string name="about_tab_team">टीम</string>
     <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence सक्षम करें</string>

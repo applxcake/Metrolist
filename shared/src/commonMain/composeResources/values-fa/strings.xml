@@ -287,10 +287,6 @@
     <string name="credits_collaborators_section">همکاران و دست‌اندرکاران</string>
     <string name="community_and_info">انجمن و اطلاعات</string>
     <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d مشارکت</item>
-        <item quantity="other">%1$d مشارکت‌ها</item>
-    </plurals>
     <string name="about_tab_team">تیم</string>
     <string name="about_tab_info">اطلاعات</string>
     <string name="discord_listen_to_metrolist">شنیدن مترولیست</string>

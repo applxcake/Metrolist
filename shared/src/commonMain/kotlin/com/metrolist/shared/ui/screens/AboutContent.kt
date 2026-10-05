@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
-import com.metrolist.shared.generated.resources.authors_contributions
 import com.metrolist.shared.generated.resources.brand_discord
 import com.metrolist.shared.generated.resources.brand_telegram
 import com.metrolist.shared.generated.resources.community_and_info
@@ -86,77 +85,14 @@ import com.metrolist.shared.generated.resources.discord_rpc_title
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.sponsor_developer
-import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
-
-@Serializable
-private data class GitHubContributorEntry(
-    val login: String,
-    val contributions: Int,
-)
-
-private val githubJson = Json { ignoreUnknownKeys = true }
-
-/** Baseline contribution counts compiled from repository history.
- * Populated dynamically from remote repositories via [fetchGitHubContributionCounts]. */
-val baselineContributionCounts: Map<String, Int> = emptyMap()
-
-/** Fetches the contribution counts for a single GitHub repository.
- * Returns a map of lowercase login to contribution count. */
-private suspend fun fetchRepoContributions(
-    client: HttpClient,
-    repo: String,
-): Map<String, Int> {
-    val url = "https://api.github.com/repos/$repo/contributors?per_page=100"
-    val response =
-        client.get(url) {
-            header("Accept", "application/vnd.github+json")
-            header("X-GitHub-Api-Version", "2022-11-28")
-            header("User-Agent", "MetrolistApp")
-        }
-    return githubJson
-        .decodeFromString<List<GitHubContributorEntry>>(response.bodyAsText())
-        .associate { it.login.lowercase() to it.contributions }
-}
-
-/** Fetches and sums contribution counts across MetrolistGroup/Metrolist (legacy) and
- * MetrolistGroup/Metrolist-KMP (current), returning a map of lowercase GitHub handle
- * to total contribution count. Merges on top of [baselineContributionCounts]. */
-internal suspend fun fetchGitHubContributionCounts(): Map<String, Int> =
-    withContext(Dispatchers.Default) {
-        val result = baselineContributionCounts.toMutableMap()
-        runCatching {
-            val client = createHttpClient()
-            val legacy = runCatching { fetchRepoContributions(client, "MetrolistGroup/Metrolist") }.getOrDefault(emptyMap())
-            val current = runCatching { fetchRepoContributions(client, "MetrolistGroup/Metrolist-KMP") }.getOrDefault(emptyMap())
-
-            val apiMerged =
-                (legacy.keys + current.keys).toSet().associateWith { login ->
-                    (legacy[login] ?: 0) + (current[login] ?: 0)
-                }
-            apiMerged.forEach { (login, count) ->
-                val base = baselineContributionCounts[login] ?: 0
-                result[login] = maxOf(base, count)
-            }
-        }
-        result
-    }
 
 @Composable
 fun rememberAboutScreenText(): AboutScreenText =
@@ -392,7 +328,6 @@ fun TeamTabContent(
     contentPadding: PaddingValues,
     onLogoClick: () -> Unit,
     onContributorClick: (AboutContributor) -> Unit,
-    contributionCounts: Map<String, Int> = emptyMap(),
 ) {
     Box(
         modifier =
@@ -407,7 +342,6 @@ fun TeamTabContent(
             colorScheme = colorScheme,
             onContributorClick = onContributorClick,
             onLogoClick = onLogoClick,
-            contributionCounts = contributionCounts,
         )
     }
 }
@@ -487,9 +421,8 @@ private fun GalaxyOrbitSystem(
     colorScheme: ColorScheme,
     onContributorClick: (AboutContributor) -> Unit,
     onLogoClick: () -> Unit,
-    contributionCounts: Map<String, Int> = emptyMap(),
 ) {
-    val orbits = remember(contributors, contributionCounts) { distributeToOrbits(contributors, contributionCounts) }
+    val orbits = remember(contributors) { distributeToOrbits(contributors) }
     val density = LocalDensity.current
 
     BoxWithConstraints(
@@ -758,15 +691,8 @@ private fun computeOrbitLayout(
     return OrbitLayout(radiiFor(diameter), diameter, counts.toList())
 }
 
-private fun distributeToOrbits(
-    contributors: List<AboutContributor>,
-    contributionCounts: Map<String, Int>,
-): List<List<AboutContributor>> {
-    val byContribution =
-        contributors.sortedByDescending { c ->
-            contributionCounts[c.githubHandle?.lowercase()] ?: 0
-        }
-    val mobile = byContribution.filter { it.orbitLayer == null }
+private fun distributeToOrbits(contributors: List<AboutContributor>): List<List<AboutContributor>> {
+    val mobile = contributors.filter { it.orbitLayer == null }
 
     val total = contributors.size
     val layerCount =
@@ -778,7 +704,7 @@ private fun distributeToOrbits(
         }
 
     val layers = MutableList(layerCount) { mutableListOf<AboutContributor>() }
-    byContribution.filter { it.orbitLayer != null }.forEach { contributor ->
+    contributors.filter { it.orbitLayer != null }.forEach { contributor ->
         val index = ((contributor.orbitLayer ?: 1) - 1).coerceIn(0, layerCount - 1)
         layers[index].add(contributor)
     }
@@ -983,7 +909,6 @@ fun AuthorInfoSheet(
     colorScheme: ColorScheme,
     onDismiss: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    contributionCount: Int? = null,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden)
     val roleLabel =
@@ -1041,16 +966,6 @@ fun AuthorInfoSheet(
                 style = MaterialTheme.typography.bodyLarge,
                 color = colorScheme.onSurfaceVariant,
             )
-
-            if (contributionCount != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = pluralStringResource(Res.plurals.authors_contributions, contributionCount, contributionCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

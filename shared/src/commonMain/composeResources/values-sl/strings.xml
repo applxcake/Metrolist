@@ -280,12 +280,6 @@
     <string name="credits_collaborators_section">Prispevali k projektu</string>
     <string name="community_and_info">Skupnost in informacije</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d prispevek</item>
-        <item quantity="two">%1$d prispevka</item>
-        <item quantity="few">%1$d prispevki</item>
-        <item quantity="other">%1$d prispevkov</item>
-    </plurals>
     <string name="about_tab_team">Ekipa (Team)</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>

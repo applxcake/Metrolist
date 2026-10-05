@@ -281,12 +281,6 @@
     <string name="credits_collaborators_section">Участники</string>
     <string name="community_and_info">Сообщество и Информация</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d участие</item>
-        <item quantity="few">%1$d участия</item>
-        <item quantity="many">%1$d участий</item>
-        <item quantity="other">%1$d участий</item>
-    </plurals>
     <string name="about_tab_team">Команда</string>
     <string name="about_tab_info">Информация</string>
     <string name="discord_enable_rich_presence">Включить Discord Rich Presence</string>

@@ -265,10 +265,6 @@
     <string name="credits_collaborators_section">Medarbetare</string>
     <string name="community_and_info">Gemenskap och information</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d bidrag</item>
-        <item quantity="other">%1$d bidrag</item>
-    </plurals>
     <string name="about_tab_team">Lag</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
