@@ -1951,4 +1951,9 @@
     <string name="import_tidal_selected_count">%1$d selecionado(s)</string>
     <string name="import_connect_amazon_music_account">Entrar na conta do Amazon Music</string>
     <string name="import_amazon_music_session_sign_in">Entre na sua conta do Amazon Music na janela acima para continuar.</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d download falhou</item>
+        <item quantity="many">%1$d de downloads falharam</item>
+        <item quantity="other">%1$d downloads falharam</item>
+    </plurals>
 </resources>
