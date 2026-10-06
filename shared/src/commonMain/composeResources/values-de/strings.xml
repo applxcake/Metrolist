@@ -379,7 +379,7 @@
     <string name="immersive_player_description">Systemleisten ausblenden, während der erweiterte Player geöffnet ist</string>
     <string name="navigation">Navigation</string>
     <string name="song_gestures">Song-Gesten</string>
-    <string name="appearance_enable_swipe_to_change_track">Zum Wechseln des Song-Covers wischen</string>
+    <string name="appearance_enable_swipe_to_change_track">Cover wischen um Song zu wechseln</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Videos im Mini-Player abspielen</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Musikvideos anzeigen, während der Mini-Player minimiert ist</string>
     <string name="appearance_mini_player_swipe_sensitivity">Wischempfindlichkeit</string>
@@ -2098,4 +2098,7 @@
     <string name="max_canvas_cache_size">Maximale Canvas-Cache-Größe</string>
     <string name="clear_canvas_cache">Canvas-Cache leeren</string>
     <string name="clear_canvas_cache_dialog">Gecachte Canvas-Videos löschen? Sie müssen erneut geladen werden, wenn du online bist.</string>
+    <string name="skip_silence_instant">Sofortiges Stilleüberspringen</string>
+    <string name="skip_silence_instant_desc">Nach 2 Sekunden Stille bis zu 15 Sekunden vorspringen. Leise Audio kann übersprungen werden.</string>
+    <string name="share_lyrics">Lyrics teilen</string>
 </resources>
