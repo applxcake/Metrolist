@@ -220,7 +220,7 @@
     <string name="animated_cover_resolution_high">Alta (1080p)</string>
     <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Activa portades animades</string>
-    <string name="enable_animated_covers_desc">Mostra les cobertes animades de Spotify i Apple Music a través de Lyprio quan estiguin disponibles. Usa més emmagatzematge i dades mòbils.</string>
+    <string name="enable_animated_covers_desc">Mostra les cobertes animades de Spotify i Apple Music a través quan estiguin disponibles. Usa més emmagatzematge i dades mòbils.</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
     <string name="queue_youtube_history_when_offline">Empeu l\u0027historial de YouTube sense connexió</string>
     <string name="queue_youtube_history_when_offline_desc">Desa els informes d\u0027escolta en aquest dispositiu i reintenta després de tornar a connectar mentre l\u0027aplicació està en execució. L\u0027historial en pausa no es registra.</string>
@@ -571,7 +571,7 @@
     <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
     <string name="block_ai_slop_artists">Bloqueja els artistes coneguts generats per IA</string>
     <string name="block_ai_slop_artists_desc">Amaga els canals llistats per Override92/AiSList. La llista CC BY-NC 4.0 s\u0027actualitza diàriament i roman disponible offline.</string>
-    <string name="content_filters_artist_display">Visualització de l\u0027artista</string>
+    <string name="content_filters_artist_display">Visualització de l\'artista</string>
     <string name="show_subscriber_count">Mostra el nombre de subscriptors</string>
     <string name="show_subscriber_count_desc">Mostra el nombre de subscriptors de YouTube a les pàgines d\u0027artista</string>
     <string name="show_monthly_listeners">Mostra els escoltautors mensuals</string>
@@ -2033,4 +2033,28 @@
     <string name="widget_recognizer_channel_name">Reconeixement de música</string>
     <string name="widget_recognizer_channel_desc">Mostra una notificació en reconèixer una cançó amb el widget</string>
     <string name="widget_recognizer_notification_text">Enregistrant so per identificar la cançó…</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">La descàrrega de %1$d ha fallat</item>
+        <item quantity="other">Les descàrregues de %1$d han fallat</item>
+    </plurals>
+    <string name="settings_history_playlists">Llistes de l\'historial d\'escolta</string>
+    <string name="settings_history_playlists_desc">Crea llistes de reproducció setmanals i mensuals a partir del teu historial d\'escolta. S\'actualitzen automàticament i apareixen a la teva biblioteca.</string>
+    <string name="history_playlist_weekly">Cançons més escoltades setmanals</string>
+    <string name="history_playlist_monthly">Cançons més escoltades mensuals</string>
+    <string name="player_canvas_desc">Mostra el contingut animat de Canvas al reproductor ampliat quan estigui disponible.</string>
+    <plurals name="equalizer_profile_count">
+        <item quantity="one">%1$d perfil</item>
+        <item quantity="other">%1$d perfils</item>
+    </plurals>
+    <string name="eq_disabled">Deshabilitat</string>
+    <string name="no_profiles">Sense perfils d\'equalitzador</string>
+    <string name="import_profile">Importa perfil</string>
+    <string name="system_equalizer">Equalitzador del sistema</string>
+    <string name="eq_wizard">Assistent AutoEQ</string>
+    <string name="import_from_file">Importa des del fitxer</string>
+    <string name="wizard_no_models">No s\'han trobat models</string>
+    <string name="wizard_multiple_variants">Múltiples variants disponibles</string>
+    <string name="equalizer_invalid_profile">Aquest fitxer no és un perfil d\'EQ paramètric</string>
+    <string name="equalizer_autoeq_unavailable">No s\'han pogut carregar els perfils d\'AutoEQ</string>
+    <string name="skip_silence_instant">Salt instantani de silenci</string>
 </resources>
