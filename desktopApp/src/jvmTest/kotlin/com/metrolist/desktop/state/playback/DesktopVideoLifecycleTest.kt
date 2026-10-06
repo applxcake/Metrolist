@@ -74,4 +74,56 @@ class DesktopVideoLifecycleTest {
                 Dispatchers.resetMain()
             }
         }
+
+    @Test
+    fun podcastEpisodeResolvesVideoOnItsOwnIdWithoutCounterpartLookup() =
+        runBlocking {
+            val previousViewer = UiState.showVideoViewer
+            val previousFullscreen = UiState.showVideoFullscreen
+            UiState.showVideoViewer = true
+            UiState.showVideoFullscreen = false
+            Dispatchers.setMain(Dispatchers.Unconfined)
+            val job = SupervisorJob()
+            val player = MusicPlayer()
+            val song =
+                SongItem(
+                    "episode",
+                    "Episode",
+                    null,
+                    emptyList(),
+                    null,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+                )
+            var requests = 0
+            var unavailable = 0
+            val video =
+                DesktopVideoLifecycle(
+                    scope = CoroutineScope(job + Dispatchers.Default),
+                    player = player,
+                    queue = MusicQueue(),
+                    status = { DesktopVideoPlaybackStatus(song, 1L, { false }, false, 1f, false) },
+                    onUnavailable = { unavailable++ },
+                    fetchSource = { _, wantVideo ->
+                        check(wantVideo)
+                        requests++
+                        null
+                    },
+                )
+            try {
+                withTimeout(5_000L) {
+                    // A missing Koin graph would fail here if the episode still went through counterpart resolution.
+                    video.attachBackgroundResource(song, 1L)
+                    job.children.toList().joinAll()
+                    assertEquals(1, requests)
+                    assertEquals(1, unavailable)
+                }
+            } finally {
+                job.cancelAndJoin()
+                video.close()
+                player.release()
+                UiState.showVideoViewer = previousViewer
+                UiState.showVideoFullscreen = previousFullscreen
+                Dispatchers.resetMain()
+            }
+        }
 }

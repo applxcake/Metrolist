@@ -144,6 +144,8 @@ fun HomeScreen(
     val resources = LocalResources.current
     val uiState by viewModel.shared.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
@@ -257,8 +259,25 @@ fun HomeScreen(
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
             onLibraryClick = onNavigateToLibrary,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
+            onPlayAlbum = { album ->
+                scope.launch {
+                    val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
+                    val albumSongs = page?.songs.orEmpty()
+                    if (albumSongs.isNotEmpty()) {
+                        playerConnection?.playQueue(
+                            albumSongs,
+                            0,
+                            page?.album?.title,
+                            finite = true,
+                            playlistPage = page?.playlistPage,
+                        )
+                    }
+                }
+            },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
+            currentSongId = currentSong?.id,
+            isPlaying = isPlaying,
             isLandscape = isLandscape,
             speedDialSurpriseAtEndOfFirstPage = true,
             listState = listState,

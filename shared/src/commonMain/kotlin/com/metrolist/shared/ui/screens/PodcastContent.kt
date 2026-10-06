@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
@@ -84,6 +85,8 @@ fun PodcastContent(
     onShare: (EpisodeItem) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    currentEpisodeId: String? = null,
+    isPlaying: Boolean = false,
 ) {
     Scaffold(
         modifier = modifier,
@@ -149,6 +152,8 @@ fun PodcastContent(
                     items(page.episodes, key = { it.id }) { episode ->
                         EpisodeRow(
                             episode = episode,
+                            isActive = episode.id == currentEpisodeId,
+                            isPlaying = isPlaying,
                             onClick = { onEpisodeClick(episode) },
                             onToggleSaved = { onToggleEpisodeSaved(episode) },
                             onPlayNext = { onPlayNext(episode) },
@@ -228,13 +233,15 @@ private fun PodcastArtwork(
         url = page.podcast.thumbnail,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size.dp).clip(RoundedCornerShape(24.dp)),
+        modifier = Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)),
     )
 }
 
 @Composable
 private fun EpisodeRow(
     episode: EpisodeItem,
+    isActive: Boolean,
+    isPlaying: Boolean,
     onClick: () -> Unit,
     onToggleSaved: () -> Unit,
     onPlayNext: () -> Unit,
@@ -246,15 +253,22 @@ private fun EpisodeRow(
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AsyncImage(
-                url = episode.thumbnail,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
-            )
+            Box {
+                AsyncImage(
+                    url = episode.thumbnail,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(6.dp)),
+                )
+                SongThumbnailPlayingIndicator(
+                    isActive = isActive,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(6.dp),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     episode.title,

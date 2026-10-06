@@ -120,8 +120,8 @@ import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
-import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.SectionTitle
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -842,7 +842,7 @@ private fun ArtistSectionContent(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },
@@ -853,7 +853,7 @@ private fun ArtistSectionContent(
                 release.thumbnail.orEmpty(),
                 modifier = Modifier.size(imageSize),
                 contentScale = ContentScale.Crop,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(6.dp),
             )
             Column(Modifier.height(imageSize).weight(1f)) {
                 Text(
@@ -967,6 +967,7 @@ private fun ArtistSectionContent(
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,
+                        onAlbumPlay = onPlayItem?.let { play -> { play(item) } },
                         subtitleOverride =
                             when (item) {
                                 is AlbumItem -> {
@@ -1020,11 +1021,11 @@ private fun ArtistSongListItem(
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
             AsyncImage(url = song.thumbnail, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (isCurrent) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                    NowPlayingBars(isPlaying, Color.White)
-                }
-            }
+            SongThumbnailPlayingIndicator(
+                isActive = isCurrent,
+                isPlaying = isPlaying,
+                shape = RoundedCornerShape(4.dp),
+            )
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

@@ -98,6 +98,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
+import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -179,6 +180,7 @@ fun LibraryContent(
     onSearchQueryChange: ((String) -> Unit)? = null,
     onSearchToggle: () -> Unit = {},
     contentMatchedSongs: List<SongItem> = emptyList(),
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
@@ -327,6 +329,7 @@ fun LibraryContent(
                             item = item,
                             isGridView = isGridView,
                             sharedTransitionScope = sharedTransitionScope,
+                            onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
                             onMoveUp =
                                 if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
                                     {
@@ -598,7 +601,7 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val artworkRadius = if (isGridView) 6.dp else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -698,6 +701,7 @@ private fun LibraryItem(
     sharedTransitionScope: SharedTransitionScope?,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val subtitle =
         when (item) {
@@ -711,7 +715,7 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val artworkRadius = if (isGridView) 6.dp else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     AnimatedContent(
@@ -752,6 +756,7 @@ private fun LibraryItem(
                         artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
+                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
                     )
                     if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
@@ -771,6 +776,7 @@ private fun LibraryItem(
                         artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
+                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
                     )
                 }
                 if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))

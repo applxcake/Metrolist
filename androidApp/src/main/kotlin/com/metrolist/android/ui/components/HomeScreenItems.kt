@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -65,7 +66,9 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
+import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -83,8 +86,6 @@ private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
             shape = shape,
         )
 }
-
-val ThumbnailCornerRadius = 4.dp
 
 fun handleItemClick(
     item: YTItem,
@@ -264,6 +265,9 @@ fun YtGridItem(
     useInternalClip: Boolean = true,
     onShowMenu: ((SongItem) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val shape =
         imageShape
@@ -276,8 +280,8 @@ fun YtGridItem(
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(12.dp))
-                .focusedItemBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
                 .then(
                     if (onClick != null || onLongClick != null) {
                         Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
@@ -303,6 +307,20 @@ fun YtGridItem(
                     contentDescription = null,
                     modifier = imageModifier.shadow(8.dp, shape, clip = false),
                     contentScale = ContentScale.Crop,
+                )
+            }
+
+            if (item is SongItem) {
+                SongThumbnailPlayOverlay(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = shape,
+                )
+            }
+            if (item is AlbumItem && onAlbumPlay != null) {
+                AlbumPlayButton(
+                    visible = !isCurrent,
+                    onClick = onAlbumPlay,
                 )
             }
 

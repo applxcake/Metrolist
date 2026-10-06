@@ -232,8 +232,8 @@ private fun StandardMiniplayer(
                 // Album Art
                 AsyncImage(
                     url = PlayerState.currentArtworkUrl ?: "",
-                    modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(8.dp)),
-                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(4.dp)),
+                    shape = RoundedCornerShape(4.dp),
                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
 

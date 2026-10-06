@@ -561,7 +561,9 @@ class DefaultStreamResolver(
             extractVideoId = videoId
             if (sourceSong?.isVideoSong == true) {
                 counterpartSource = "Direct Video Track"
-            } else if (sourceSong != null && !sourceSong.isVideoSong && hints.wantVideo) {
+            } else if (sourceSong != null && !sourceSong.isVideoSong && hints.wantVideo && !sourceSong.isPodcast) {
+                // Non-video songs only reach here when the counterpart lookup already failed; podcasts
+                // keep their video because it is served from the episode id itself.
                 extractWantVideo = false
             }
         }

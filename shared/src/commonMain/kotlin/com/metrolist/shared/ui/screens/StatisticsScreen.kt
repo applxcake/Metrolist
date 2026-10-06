@@ -443,12 +443,12 @@ fun StatisticsDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(items, key = { it.id }) { item ->
-                val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)
+                val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(6.dp)
                 val isTrack = item.id.startsWith("track:")
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .combinedClickable(
                             onClick = { onItemClick(item) },
                             onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
@@ -566,7 +566,7 @@ private fun StatisticsCarousel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(items, key = { it.id }) { item ->
-                    val containerShape = if (item.circularArtwork) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
+                    val containerShape = if (item.circularArtwork) RoundedCornerShape(12.dp) else RoundedCornerShape(8.dp)
                     val isTrack = item.id.startsWith("track:")
                     Column(
                         Modifier
@@ -578,13 +578,13 @@ private fun StatisticsCarousel(
                             .padding(6.dp),
                     ) {
                         Box(
-                            modifier = Modifier.size(138.dp).clip(if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)),
+                            modifier = Modifier.size(138.dp).clip(if (item.circularArtwork) CircleShape else RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             AsyncImage(
                                 url = item.thumbnailUrl,
                                 modifier = Modifier.fillMaxSize(),
-                                shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp),
+                                shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(8.dp),
                             )
                             if (isTrack && onSongMenu != null) {
                                 IconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {

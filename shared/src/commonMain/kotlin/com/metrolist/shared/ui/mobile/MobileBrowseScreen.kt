@@ -131,5 +131,11 @@ internal fun MobileBrowseScreen(
         onRetry = { reloadKey++ },
         loadMoreError = loadMoreError,
         onLoadMoreRetry = ::loadMore,
+        onPlayAlbum = { album ->
+            scope.launch {
+                val songs = runCatching { GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs }.getOrNull().orEmpty()
+                if (songs.isNotEmpty()) onItemClick(songs.first(), songs)
+            }
+        },
     )
 }

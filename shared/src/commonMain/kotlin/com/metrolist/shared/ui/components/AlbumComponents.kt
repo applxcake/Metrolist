@@ -168,7 +168,7 @@ fun AlbumHeaderMedium(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(16.dp)),
+            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop,
         )
         AlbumInfoCard(
@@ -225,7 +225,7 @@ private fun AlbumHeaderCompact(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop,
         )
 
@@ -281,7 +281,7 @@ private fun AlbumHeaderWide(
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(16.dp))

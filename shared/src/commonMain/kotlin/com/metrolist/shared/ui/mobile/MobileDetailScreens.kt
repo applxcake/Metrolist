@@ -477,6 +477,7 @@ internal fun MobilePodcastScreen(
 ) {
     val scope = rememberCoroutineScope()
     val errorText = stringResource(Res.string.unable_to_load_podcast)
+    val playbackState by playbackController.state.collectAsState()
     var page by remember(podcastId) { mutableStateOf<PodcastPage?>(null) }
     var isLoading by remember(podcastId) { mutableStateOf(true) }
     var isSaving by remember(podcastId) { mutableStateOf(false) }
@@ -516,6 +517,8 @@ internal fun MobilePodcastScreen(
         error = errorText.takeIf { loadFailed },
         onBackClick = onBack,
         onRetry = { reloadKey++ },
+        currentEpisodeId = playbackState.currentSong?.id,
+        isPlaying = playbackState.isPlaying,
         onPlay = {
             currentPage?.let { loaded ->
                 val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }

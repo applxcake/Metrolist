@@ -84,13 +84,14 @@ class MusicVideoPlaybackPolicyTest {
                 isLocal = true,
             ),
         )
-        assertFalse(
-            shouldRequestQueueVideo(
-                isVideoSong = false,
-                isVideoModeActive = true,
-                isPodcast = true,
-            ),
-        )
+    }
+
+    @Test
+    fun podcastVideoIsRequestedOnlyWhenTheUserAsksForIt() {
+        // Podcast episodes carry their video on the same id, so audio playback must not force it.
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true))
+        assertTrue(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true, isVideoModeActive = true))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true, isVideoModeActive = false))
     }
 
     @Test

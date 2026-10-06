@@ -45,6 +45,7 @@ import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
@@ -77,6 +78,7 @@ fun BrowseContent(
     onRetry: () -> Unit = {},
     loadMoreError: String? = null,
     onLoadMoreRetry: () -> Unit = onLoadMore,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -261,6 +263,7 @@ fun BrowseContent(
                                             onLibraryClick = null,
                                             onSpeedDialItemLongClick = null,
                                             onSpeedDialItemSecondaryClick = null,
+                                            onPlayAlbum = onPlayAlbum,
                                             isWide = isWide,
                                         )
                                     }

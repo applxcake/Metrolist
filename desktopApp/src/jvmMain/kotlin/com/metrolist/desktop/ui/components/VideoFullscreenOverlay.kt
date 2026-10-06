@@ -599,7 +599,7 @@ private fun FullscreenVideoControls(
                             AsyncImage(
                                 url = track.previewThumbnailUrl,
                                 contentDescription = stringResource(Res.string.thumbnail),
-                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp)) {

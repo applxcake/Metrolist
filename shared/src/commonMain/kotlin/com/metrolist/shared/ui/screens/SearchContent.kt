@@ -99,11 +99,12 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
-import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -196,6 +197,7 @@ fun SearchContent(
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
     itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
+    onAlbumPlay: ((AlbumItem) -> Unit)? = null,
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -285,6 +287,7 @@ fun SearchContent(
                             onShuffleClick = onShuffleClick,
                             onMixClick = onMixClick,
                             itemContainer = itemContainer,
+                            onAlbumPlay = onAlbumPlay,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -901,6 +904,7 @@ private fun SearchResultsList(
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
     itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
+    onAlbumPlay: ((AlbumItem) -> Unit)? = null,
 ) {
     val selectedFilter = uiState.selectedFilter
     val isSearching = uiState.isSearching
@@ -1003,6 +1007,7 @@ private fun SearchResultsList(
                                 onShuffleClick = onShuffleClick,
                                 onMixClick = onMixClick,
                                 itemContainer = itemContainer,
+                                onAlbumPlay = onAlbumPlay,
                                 isWide = isWide,
                             )
                         }
@@ -1040,6 +1045,7 @@ private fun SearchResultsList(
                                         onShuffleClick = onShuffleClick,
                                         onMixClick = onMixClick,
                                         itemContainer = itemContainer,
+                                        onAlbumPlay = onAlbumPlay,
                                         isTopResults = index == 0,
                                         isWide = isWide,
                                     )
@@ -1072,6 +1078,7 @@ private fun TopResultCard(
     onMixClick: (YTItem) -> Unit = {},
     itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit,
     isWide: Boolean = false,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     Surface(
         modifier =
@@ -1119,7 +1126,7 @@ private fun TopResultCard(
                                 Modifier
                                     .weight(0.45f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable { onItemClick(mainItem) }
                                     .padding(24.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1356,7 +1363,7 @@ private fun TopResultCard(
                                     modifier =
                                         Modifier
                                             .size(if (isWide) 120.dp else 80.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(6.dp))
                                             .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1366,6 +1373,16 @@ private fun TopResultCard(
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop,
                                         )
+                                    }
+                                    if (mainItem is SongItem) {
+                                        SongThumbnailPlayingIndicator(
+                                            isActive = mainItem.id == currentSongId,
+                                            isPlaying = isPlaying,
+                                            shape = RoundedCornerShape(6.dp),
+                                        )
+                                    }
+                                    if (mainItem is AlbumItem && onAlbumPlay != null) {
+                                        AlbumPlayButton(visible = true, onClick = onAlbumPlay)
                                     }
                                 }
                                 Spacer(Modifier.width(if (isWide) 24.dp else 16.dp))
@@ -1591,7 +1608,7 @@ private fun TopResultItem(
             modifier =
                 Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
@@ -1603,16 +1620,12 @@ private fun TopResultItem(
                     contentScale = ContentScale.Crop,
                 )
             }
-            if (isCurrentSong) {
-                Box(
-                    modifier =
-                        Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.4f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NowPlayingBars(isPlaying, Color.White)
-                }
+            if (item is SongItem) {
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrentSong,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(6.dp),
+                )
             }
         }
 
@@ -1703,6 +1716,7 @@ private fun SearchResultGroup(
     itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     isTopResults: Boolean = false,
     isWide: Boolean = false,
+    onAlbumPlay: ((AlbumItem) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1730,6 +1744,7 @@ private fun SearchResultGroup(
                 onMixClick = onMixClick,
                 itemContainer = itemContainer,
                 isWide = isWide,
+                onAlbumPlay = onAlbumPlay?.let { play -> { (mainItem as? AlbumItem)?.let(play) } },
             )
 
             // Any remaining items that weren't "related" in the card
@@ -1747,6 +1762,7 @@ private fun SearchResultGroup(
                             onAlbumClick = onAlbumClick,
                             modifier = Modifier.padding(horizontal = 8.dp),
                             isWide = isWide,
+                            onAlbumPlay = onAlbumPlay?.let { play -> { (item as? AlbumItem)?.let(play) } },
                         )
                     }
                 }
@@ -1765,6 +1781,7 @@ private fun SearchResultGroup(
                         onAlbumClick = onAlbumClick,
                         modifier = Modifier.padding(horizontal = 8.dp),
                         isWide = isWide,
+                        onAlbumPlay = onAlbumPlay?.let { play -> { (item as? AlbumItem)?.let(play) } },
                     )
                 }
             }
@@ -1857,6 +1874,7 @@ private fun SearchResultItem(
     onAlbumClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     isWide: Boolean = false,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val isCurrentSong = item is SongItem && item.id == currentSongId
 
@@ -1870,6 +1888,7 @@ private fun SearchResultItem(
         isPlaying = isPlaying,
         modifier = modifier,
         clickableMetadata = isWide,
+        onAlbumPlay = onAlbumPlay,
     )
 }
 

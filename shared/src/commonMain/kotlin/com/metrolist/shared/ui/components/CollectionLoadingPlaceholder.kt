@@ -42,7 +42,7 @@ fun CollectionLoadingPlaceholder(
                 .widthIn(max = 360.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(color),
         ) {
             if (thumbnail != null) AsyncImage(thumbnail, Modifier.fillMaxSize())

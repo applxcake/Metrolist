@@ -64,11 +64,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -101,6 +103,8 @@ fun SpeedDialGrid(
     showSurprise: Boolean = true,
     surpriseAtEndOfFirstPage: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
 ) {
     val enabledItems = items.filter(isItemEnabled)
@@ -153,6 +157,8 @@ fun SpeedDialGrid(
                         onShowMenu = onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
                         onShowSecondaryMenu =
                             onShowSpeedDialSecondaryMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
+                        isCurrent = item.id == currentSongId,
+                        isPlaying = isPlaying,
                         enabled = enabled,
                     )
                 }
@@ -223,6 +229,8 @@ fun SpeedDialGrid(
                                                     onShowSpeedDialSecondaryMenu
                                                         ?.takeIf { enabled }
                                                         ?.let { menu -> { menu(item) } },
+                                                isCurrent = item.id == currentSongId,
+                                                isPlaying = isPlaying,
                                                 enabled = enabled,
                                             )
                                         }
@@ -279,9 +287,11 @@ fun SpeedDialGridItem(
     modifier: Modifier = Modifier,
     onShowMenu: (() -> Unit)? = null,
     onShowSecondaryMenu: (() -> Unit)? = null,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(ThumbnailCornerRadius)
     val artworkShape =
         when (item) {
             is ArtistItem -> artistArtworkShape(item.id)
@@ -330,6 +340,14 @@ fun SpeedDialGridItem(
                         ),
                     ),
         )
+
+        if (item is SongItem || item is EpisodeItem) {
+            SongThumbnailPlayOverlay(
+                isActive = isCurrent,
+                isPlaying = isPlaying,
+                shape = artworkShape,
+            )
+        }
 
         Row(
             modifier =
@@ -404,9 +422,9 @@ fun Dice(
     Box(
         modifier =
             modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(ThumbnailCornerRadius))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
-                .focusedItemBorder(RoundedCornerShape(12.dp))
+                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
                 .combinedClickable(
                     onLongClick = { onShowMenu?.invoke() },
                     onClick = onClick@{

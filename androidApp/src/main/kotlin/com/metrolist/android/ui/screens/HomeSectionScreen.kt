@@ -57,14 +57,19 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -94,6 +99,8 @@ fun HomeSectionScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -199,9 +206,29 @@ fun HomeSectionScreen(
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().tvFocusHighlight(),
-                            imageShape = RoundedCornerShape(12.dp),
+                            imageShape = RoundedCornerShape(6.dp),
                             fillWidth = true,
                             onShowMenu = { selectedMenuSong = it },
+                            isCurrent = item is SongItem && item.id == currentSong?.id,
+                            isPlaying = isPlaying,
+                            onAlbumPlay =
+                                (item as? AlbumItem)?.let { album ->
+                                    {
+                                        scope.launch {
+                                            val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
+                                            val albumSongs = page?.songs.orEmpty()
+                                            if (albumSongs.isNotEmpty()) {
+                                                playerConnection?.playQueue(
+                                                    albumSongs,
+                                                    0,
+                                                    page?.album?.title,
+                                                    finite = true,
+                                                    playlistPage = page?.playlistPage,
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
                         )
                     }
                 }

@@ -144,6 +144,7 @@ import com.metrolist.shared.generated.resources.token_login_token_placeholder
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -337,6 +338,13 @@ fun MobileApp(
     }
 
     fun playVideo(videoId: String) = videoLookup.play(videoId)
+
+    fun playAlbum(album: AlbumItem) {
+        scope.launch {
+            val songs = runCatching { GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs }.getOrNull().orEmpty()
+            if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
+        }
+    }
     var showAccountMenu by remember { mutableStateOf(false) }
 
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
@@ -860,6 +868,9 @@ fun MobileApp(
                                                 onLibraryClick = { selectTab(MobileRoute.Library) },
                                                 onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                                 onAlbumClick = { open(MobileRoute.Album(it, "")) },
+                                                onPlayAlbum = ::playAlbum,
+                                                currentSongId = playerState.currentSong?.id,
+                                                isPlaying = playerState.isPlaying,
                                                 isItemEnabled = isHomeItemEnabled,
                                                 listState = homeListState,
                                                 onLoadMoreRetry = homeViewModel::loadMoreSections,
@@ -991,6 +1002,7 @@ fun MobileApp(
                                     onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
                                     currentSongId = playerState.currentSong?.id,
                                     isPlaying = playerState.isPlaying,
+                                    onAlbumPlay = ::playAlbum,
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
@@ -1002,6 +1014,7 @@ fun MobileApp(
                                     onItemLongClick = { menuItem = it to null },
                                     onAutoPlaylistClick = { type, title -> open(MobileRoute.SongCollection(type, title)) },
                                     onCreatePlaylist = playlistWorkflow::showCreate,
+                                    onPlayAlbum = ::playAlbum,
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }

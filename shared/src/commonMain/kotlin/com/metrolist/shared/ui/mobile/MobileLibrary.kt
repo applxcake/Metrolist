@@ -65,6 +65,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
@@ -127,6 +128,7 @@ internal fun MobileLibrary(
     modifier: Modifier = Modifier,
     onItemLongClick: ((YTItem) -> Unit)? = null,
     onCreatePlaylist: (() -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val hiddenVersion by HiddenLibraryItems.version.collectAsState()
@@ -267,6 +269,7 @@ internal fun MobileLibrary(
                     }
                 },
                 scrollState = rememberLazyGridState(),
+                onPlayAlbum = onPlayAlbum,
                 modifier = Modifier.fillMaxSize(),
             )
         }

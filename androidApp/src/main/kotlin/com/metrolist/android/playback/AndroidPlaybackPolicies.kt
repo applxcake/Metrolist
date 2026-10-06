@@ -304,11 +304,14 @@ internal fun shouldRequestQueueVideo(
     isPodcast: Boolean = false,
     videoPlaybackEnabled: Boolean = true,
 ): Boolean {
-    if (!videoPlaybackEnabled || isLocal || isPodcast) return false
+    if (!videoPlaybackEnabled || isLocal) return false
     return when (isVideoModeActive) {
         true -> true
+
         false -> false
-        null -> isVideoSong
+
+        // Podcast episodes carry their video on the same id, so only request it when the user asks.
+        null -> isVideoSong && !isPodcast
     }
 }
 

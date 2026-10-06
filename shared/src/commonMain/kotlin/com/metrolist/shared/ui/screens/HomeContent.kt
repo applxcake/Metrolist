@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -115,6 +116,9 @@ fun HomeContent(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -154,6 +158,9 @@ fun HomeContent(
                 onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
+                onPlayAlbum = onPlayAlbum,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
                 isItemEnabled = isItemEnabled,
                 shelfContent = shelfContent,
                 onShowSurpriseMenu = onShowSurpriseMenu,
@@ -195,6 +202,9 @@ fun LazyListScope.renderHomeShelves(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
@@ -221,6 +231,9 @@ fun LazyListScope.renderHomeShelves(
                         onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                         onArtistClick = onArtistClick,
                         onAlbumClick = onAlbumClick,
+                        onPlayAlbum = onPlayAlbum,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
                         isItemEnabled = isItemEnabled,
                         onShowSurpriseMenu = onShowSurpriseMenu,
                         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
@@ -246,6 +259,9 @@ internal fun DefaultHomeShelf(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
@@ -299,6 +315,9 @@ internal fun DefaultHomeShelf(
                     onItemLongClick,
                     onArtistClick,
                     onAlbumClick,
+                    onPlayAlbum,
+                    currentSongId,
+                    isPlaying,
                     isItemEnabled,
                     isWide,
                 )
@@ -312,6 +331,8 @@ internal fun DefaultHomeShelf(
                     onSpeedDialItemSecondaryClick,
                     onShowSurpriseMenu,
                     onShowSurpriseSecondaryMenu,
+                    currentSongId,
+                    isPlaying,
                     isItemEnabled,
                     isLandscape,
                     speedDialSurpriseAtEndOfFirstPage,
@@ -326,6 +347,9 @@ internal fun DefaultHomeShelf(
                     onItemLongClick,
                     onArtistClick,
                     onAlbumClick,
+                    onPlayAlbum,
+                    currentSongId,
+                    isPlaying,
                     isItemEnabled,
                     isWide,
                 )
@@ -342,6 +366,9 @@ internal fun DefaultHomeShelf(
                     onItemLongClick,
                     onArtistClick,
                     onAlbumClick,
+                    onPlayAlbum,
+                    currentSongId,
+                    isPlaying,
                     isItemEnabled,
                     isWide,
                 )
@@ -357,6 +384,9 @@ private fun HomeCarouselShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
@@ -366,7 +396,20 @@ private fun HomeCarouselShelf(
         imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
 
     HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else 5.dp, isWide = isWide) { _, item ->
-        CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+        CarouselItem(
+            item,
+            itemWidth,
+            imageSize,
+            isWide,
+            isItemEnabled,
+            onItemClick,
+            onItemLongClick,
+            onArtistClick,
+            onAlbumClick,
+            onPlayAlbum,
+            currentSongId,
+            isPlaying,
+        )
     }
 }
 
@@ -381,6 +424,9 @@ private fun CarouselItem(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)?,
     onAlbumClick: ((String) -> Unit)?,
+    onPlayAlbum: ((AlbumItem) -> Unit)?,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
 ) {
     Box(Modifier.width(itemWidth).clipToBounds()) {
         val enabled = isItemEnabled(item)
@@ -390,6 +436,9 @@ private fun CarouselItem(
             onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
             onArtistClick = onArtistClick.takeIf { enabled },
             onAlbumClick = onAlbumClick.takeIf { enabled },
+            onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
+            isCurrent = item.id == currentSongId,
+            isPlaying = isPlaying,
             enabled = enabled,
             imageSize = imageSize,
             contentPadding = 0.dp,
@@ -407,6 +456,9 @@ private fun HomeGridShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
@@ -433,9 +485,34 @@ private fun HomeGridShelf(
             }
         HomeGallery(shelf, rows, itemWidth, rowHeight, if (useCards) 10.dp else 18.dp, isWide = isWide) { _, item ->
             if (useCards) {
-                CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+                CarouselItem(
+                    item,
+                    itemWidth,
+                    imageSize,
+                    isWide,
+                    isItemEnabled,
+                    onItemClick,
+                    onItemLongClick,
+                    onArtistClick,
+                    onAlbumClick,
+                    onPlayAlbum,
+                    currentSongId,
+                    isPlaying,
+                )
             } else {
-                GridShelfItem(item, itemWidth, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+                GridShelfItem(
+                    item,
+                    itemWidth,
+                    isWide,
+                    isItemEnabled,
+                    onItemClick,
+                    onItemLongClick,
+                    onArtistClick,
+                    onAlbumClick,
+                    onPlayAlbum,
+                    currentSongId,
+                    isPlaying,
+                )
             }
         }
     }
@@ -451,6 +528,9 @@ private fun GridShelfItem(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)?,
     onAlbumClick: ((String) -> Unit)?,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
 ) {
     Box(Modifier.width(itemWidth).clipToBounds()) {
         val enabled = isItemEnabled(item)
@@ -462,6 +542,9 @@ private fun GridShelfItem(
             contentPadding = PaddingValues(0.dp),
             onArtistClick = onArtistClick.takeIf { enabled },
             onAlbumClick = onAlbumClick.takeIf { enabled },
+            onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
+            isCurrent = item.id == currentSongId,
+            isPlaying = isPlaying,
             enabled = enabled,
             clickableMetadata = isWide,
         )
@@ -476,6 +559,8 @@ private fun HomeSpeedDialShelf(
     onShowSpeedDialSecondaryMenu: ((YTItem) -> Unit)?,
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean,
     isLandscape: Boolean = false,
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
@@ -492,6 +577,8 @@ private fun HomeSpeedDialShelf(
         onShowSpeedDialSecondaryMenu = onShowSpeedDialSecondaryMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+        currentSongId = currentSongId,
+        isPlaying = isPlaying,
         isItemEnabled = isItemEnabled,
         isLandscape = isLandscape,
         surpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
@@ -594,6 +681,9 @@ private fun HomeListShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
@@ -609,6 +699,9 @@ private fun HomeListShelf(
                 onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
                 onArtistClick = onArtistClick.takeIf { enabled },
                 onAlbumClick = onAlbumClick.takeIf { enabled },
+                onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
+                isCurrent = item.id == currentSongId,
+                isPlaying = isPlaying,
                 enabled = enabled,
                 clickableMetadata = isWide,
             )

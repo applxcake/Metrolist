@@ -34,6 +34,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isOfficialVideoType
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.playback.PlayerSession
@@ -267,7 +268,7 @@ class PlayerViewModel(
                     isVideoAvailable =
                         if (isNewSong) {
                             song?.let {
-                                it.isVideoSong || it.canSwitchToMusicVideo
+                                it.isVideoSong || it.canSwitchToMusicVideo || it.isPodcast
                             } == true
                         } else {
                             _uiState.value.isVideoAvailable

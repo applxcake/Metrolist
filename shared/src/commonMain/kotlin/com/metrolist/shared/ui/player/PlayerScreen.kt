@@ -14,7 +14,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -629,16 +628,8 @@ fun PlayerScreen(
         label = "lyricsBackgroundAlpha",
     )
 
-    val albumArtCornerRadius by animateDpAsState(
-        targetValue = if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp,
-        animationSpec =
-            spring(
-                stiffness = Spring.StiffnessMediumLow,
-                dampingRatio = Spring.DampingRatioNoBouncy,
-            ),
-        label = "albumArtCornerRadius",
-    )
-    val albumArtShape = RoundedCornerShape(albumArtCornerRadius)
+    // Artwork corners are fixed so dragging the player only scales the artwork and never sharpens it.
+    val albumArtShape = RoundedCornerShape(8.dp)
     val albumArtBoundsTransform =
         remember {
             BoundsTransform { _, _ ->

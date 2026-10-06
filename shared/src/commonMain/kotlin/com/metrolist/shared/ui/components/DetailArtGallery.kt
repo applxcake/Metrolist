@@ -90,7 +90,7 @@ fun DetailArtGallery(
             val itemModifier =
                 Modifier
                     .size(pageSize)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .semantics { selected = item?.id == selectedId }
                     .clickable(enabled = item != null && item.id != selectedId) {
                         item?.let(onItemSelected)

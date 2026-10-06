@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
@@ -266,11 +268,11 @@ fun SongListItem(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
-                }
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(4.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -357,6 +359,7 @@ fun YTGridItem(
     largeText: Boolean = false,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
@@ -369,7 +372,7 @@ fun YTGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(12.dp)
+                else -> RoundedCornerShape(ThumbnailCornerRadius)
             }
 
     Column(
@@ -440,10 +443,18 @@ fun YTGridItem(
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
+                if (item is SongItem || item is EpisodeItem) {
+                    SongThumbnailPlayOverlay(
+                        isActive = isCurrent,
+                        isPlaying = isPlaying,
+                        shape = shape,
+                    )
+                }
+                if (item is AlbumItem && onAlbumPlay != null) {
+                    AlbumPlayButton(
+                        visible = !isCurrent,
+                        onClick = onAlbumPlay,
+                    )
                 }
             }
 
@@ -589,6 +600,7 @@ fun YTListItem(
     enabled: Boolean = true,
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -618,10 +630,18 @@ fun YTListItem(
                     contentScale = ContentScale.Crop,
                 )
             }
-            if (isCurrent) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                    NowPlayingBars(isPlaying, Color.White)
-                }
+            if (item is SongItem || item is EpisodeItem) {
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = shape,
+                )
+            }
+            if (item is AlbumItem && onAlbumPlay != null) {
+                AlbumPlayButton(
+                    visible = !isCurrent,
+                    onClick = onAlbumPlay,
+                )
             }
         }
 
@@ -812,12 +832,13 @@ fun GridCard(
     icon: ImageVector?,
     isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp),
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(6.dp),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -833,6 +854,7 @@ fun GridCard(
             cornerRadius = 12.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
         Text(
             title,
@@ -872,6 +894,7 @@ fun ListCard(
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -887,6 +910,7 @@ fun ListCard(
             cornerRadius = 4.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
@@ -922,6 +946,7 @@ fun Artwork(
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
@@ -938,5 +963,6 @@ fun Artwork(
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
+        overlay?.invoke(this)
     }
 }
