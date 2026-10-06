@@ -2098,4 +2098,12 @@
     <string name="loudness_level_quiet">Silenciós (-19 dB)</string>
     <string name="lyrics_share_limit">Pots seleccionar fins a %1$d línies.</string>
     <string name="lyrics_share_selected_count">%1$d / %2$d seleccionats</string>
+    <string name="lyrics_share_text_size">Mida de text: %1$d%</string>
+    <string name="lyrics_share_content_scale">Escala de contingut: %1$d%</string>
+    <string name="lyrics_share_auto_fit">Restableix a l\'ajust automàtic</string>
+    <string name="lyrics_share_scroll_options">Desplaça\'t per sota de la vista prèvia per personalitzar la teva imatge.</string>
+    <string name="canvas_cache">Memòria cau de Canvas</string>
+    <string name="max_canvas_cache_size">Mida màxima de memòria cau de Canvas</string>
+    <string name="clear_canvas_cache">Netejar memòria cau de Canvas</string>
+    <string name="clear_canvas_cache_dialog">Eliminar els vídeos de Canvas emmagatzemats a la memòria cau? S\'hauran de tornar a carregar quan estiguis en línia.</string>
 </resources>
