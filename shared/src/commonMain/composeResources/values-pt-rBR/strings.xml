@@ -1800,7 +1800,7 @@
     <string name="app_logs">Registros do Aplicativo</string>
     <string name="settings_history_playlists">Playlists do histórico de reprodução</string>
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
-    <string name="playlist_imports_description">Importa playlists de Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
+    <string name="playlist_imports_description">Importe playlists do Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
     <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e notificará você quando terminar.</string>
     <string name="check_for_updates">Verificar atualizações</string>
@@ -1932,4 +1932,23 @@
     <string name="import_apple_music_account_playlists">Escolha da biblioteca do Apple Music</string>
     <string name="import_paste_apple_music_link">Colar um link do Apple Music</string>
     <string name="import_paste_youtube_link">Colar um link do YouTube Music</string>
+    <string name="import_paste_deezer_link">Colar um link do Deezer</string>
+    <string name="import_paste_tidal_prompt">Colar um link do Tidal</string>
+    <string name="import_paste_amazon_prompt">Colar um link do Amazon Music</string>
+    <string name="apple_music_sign_in">Login do Apple Music</string>
+    <string name="apple_music_login_failed">Falha ao fazer login no Apple Music</string>
+    <string name="import_connect_deezer_account">Entrar com uma conta do Deezer</string>
+    <string name="deezer_login_failed">Falha ao fazer login no Deezer</string>
+    <string name="tidal_login_failed">Falha ao fazer login no Tidal</string>
+    <string name="amazon_music_login_failed">Falha ao fazer login no Amazon Music</string>
+    <string name="import_deezer_picker_title">Escolha da sua biblioteca do Deezer</string>
+    <string name="import_deezer_picker_description">Selecione as playlists que você queira importar</string>
+    <string name="import_deezer_selected_count">%1$d selecionado(s)</string>
+    <string name="import_connect_tidal_account">Entrar com uma conta do Tidal</string>
+    <string name="import_tidal_session_sign_in">Entre na sua conta do Tidal na janela acima para continuar.</string>
+    <string name="import_tidal_picker_title">Escolha da biblioteca do Tidal</string>
+    <string name="import_tidal_picker_description">Selecione as playlists que você queira importar</string>
+    <string name="import_tidal_selected_count">%1$d selecionado(s)</string>
+    <string name="import_connect_amazon_music_account">Entrar na conta do Amazon Music</string>
+    <string name="import_amazon_music_session_sign_in">Entre na sua conta do Amazon Music na janela acima para continuar.</string>
 </resources>
