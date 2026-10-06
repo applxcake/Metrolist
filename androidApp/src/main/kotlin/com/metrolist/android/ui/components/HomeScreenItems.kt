@@ -280,8 +280,8 @@ fun YtGridItem(
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(12.dp))
-                .focusedItemBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
                 .then(
                     if (onClick != null || onLongClick != null) {
                         Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)

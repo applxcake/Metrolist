@@ -119,7 +119,7 @@ import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SectionTitle
-import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -1007,7 +1007,7 @@ private fun ArtistSongListItem(
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
             AsyncImage(url = song.thumbnail, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            SongThumbnailPlayOverlay(
+            SongThumbnailPlayingIndicator(
                 isActive = isCurrent,
                 isPlaying = isPlaying,
                 shape = RoundedCornerShape(4.dp),

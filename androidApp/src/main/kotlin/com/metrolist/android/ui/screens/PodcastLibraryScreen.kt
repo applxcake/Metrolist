@@ -62,7 +62,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
-import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
@@ -501,7 +501,7 @@ private fun PodcastLibraryEpisodeRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                SongThumbnailPlayOverlay(
+                SongThumbnailPlayingIndicator(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(8.dp),

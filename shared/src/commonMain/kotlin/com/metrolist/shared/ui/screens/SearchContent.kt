@@ -104,7 +104,7 @@ import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
-import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -1375,7 +1375,7 @@ private fun TopResultCard(
                                         )
                                     }
                                     if (mainItem is SongItem) {
-                                        SongThumbnailPlayOverlay(
+                                        SongThumbnailPlayingIndicator(
                                             isActive = mainItem.id == currentSongId,
                                             isPlaying = isPlaying,
                                             shape = RoundedCornerShape(6.dp),
@@ -1621,7 +1621,7 @@ private fun TopResultItem(
                 )
             }
             if (item is SongItem) {
-                SongThumbnailPlayOverlay(
+                SongThumbnailPlayingIndicator(
                     isActive = isCurrentSong,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(6.dp),

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
@@ -259,7 +260,7 @@ fun SongListItem(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-                SongThumbnailPlayOverlay(
+                SongThumbnailPlayingIndicator(
                     isActive = isCurrent,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(4.dp),
@@ -363,7 +364,7 @@ fun YTGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(6.dp)
+                else -> RoundedCornerShape(ThumbnailCornerRadius)
             }
 
     Column(
@@ -622,7 +623,7 @@ fun YTListItem(
                 )
             }
             if (item is SongItem || item is EpisodeItem) {
-                SongThumbnailPlayOverlay(
+                SongThumbnailPlayingIndicator(
                     isActive = isCurrent,
                     isPlaying = isPlaying,
                     shape = shape,

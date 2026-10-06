@@ -60,7 +60,7 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
@@ -263,7 +263,7 @@ private fun EpisodeRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(72.dp).clip(RoundedCornerShape(6.dp)),
                 )
-                SongThumbnailPlayOverlay(
+                SongThumbnailPlayingIndicator(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(6.dp),

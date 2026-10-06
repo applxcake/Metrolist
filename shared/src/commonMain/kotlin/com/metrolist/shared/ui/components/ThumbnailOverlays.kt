@@ -75,6 +75,26 @@ fun BoxScope.SongThumbnailPlayOverlay(
     }
 }
 
+/**
+ * Playing-only overlay for list rows. Dims the artwork and shows the animated bars while the
+ * track is playing, and renders nothing while it is idle or paused so list rows show no play
+ * badge.
+ */
+@Composable
+fun BoxScope.SongThumbnailPlayingIndicator(
+    isActive: Boolean,
+    isPlaying: Boolean,
+    shape: Shape,
+) {
+    if (!isActive || !isPlaying) return
+    Box(
+        modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = ACTIVE_THUMBNAIL_SCRIM_ALPHA)),
+        contentAlignment = Alignment.Center,
+    ) {
+        NowPlayingBars(isPlaying = true, color = Color.White)
+    }
+}
+
 /** Bottom-end play badge used to distinguish album thumbnails and start the album. */
 @Composable
 fun BoxScope.AlbumPlayButton(
