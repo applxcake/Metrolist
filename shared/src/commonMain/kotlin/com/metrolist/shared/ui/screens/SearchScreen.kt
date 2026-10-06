@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -108,6 +109,7 @@ fun SearchScreen(
     focusRequester: FocusRequester = remember { FocusRequester() },
     showSearchBar: Boolean = true,
     searchBarEndPadding: Dp = 0.dp,
+    onAlbumPlay: ((AlbumItem) -> Unit)? = null,
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -183,6 +185,7 @@ fun SearchScreen(
                     itemContainer = itemContainer,
                     contentPadding = contentPadding,
                     modifier = Modifier.weight(1f),
+                    onAlbumPlay = onAlbumPlay,
                 )
             }
         }

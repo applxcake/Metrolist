@@ -91,6 +91,13 @@ fun BoxScope.AlbumPlayButton(
     }
 }
 
+/**
+ * Overlay slot content for album artwork that renders the play badge when a play handler is
+ * available, or `null` when the artwork belongs to something else (playlist, artist, ...).
+ */
+fun albumPlayOverlay(onClick: (() -> Unit)?): (@Composable BoxScope.() -> Unit)? =
+    onClick?.let { click -> { AlbumPlayButton(visible = true, onClick = click) } }
+
 @Composable
 private fun OverlayPlayBadge(
     onClick: (() -> Unit)? = null,

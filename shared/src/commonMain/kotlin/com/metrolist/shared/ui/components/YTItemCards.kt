@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -590,6 +591,7 @@ fun YTListItem(
     enabled: Boolean = true,
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -624,6 +626,12 @@ fun YTListItem(
                     isActive = isCurrent,
                     isPlaying = isPlaying,
                     shape = shape,
+                )
+            }
+            if (item is AlbumItem && onAlbumPlay != null) {
+                AlbumPlayButton(
+                    visible = !isCurrent,
+                    onClick = onAlbumPlay,
                 )
             }
         }
@@ -821,6 +829,7 @@ fun GridCard(
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -836,6 +845,7 @@ fun GridCard(
             cornerRadius = 12.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
         Text(
             title,
@@ -875,6 +885,7 @@ fun ListCard(
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -890,6 +901,7 @@ fun ListCard(
             cornerRadius = 4.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
@@ -925,6 +937,7 @@ fun Artwork(
     iconModifier: Modifier = Modifier,
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
@@ -941,5 +954,6 @@ fun Artwork(
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
+        overlay?.invoke(this)
     }
 }

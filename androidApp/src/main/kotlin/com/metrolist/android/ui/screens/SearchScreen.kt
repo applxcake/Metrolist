@@ -476,6 +476,7 @@ fun SearchScreen(
                             dismissKeyboardAndFocus()
                             navigator.navigate(Screen.Album(albumId))
                         },
+                        onAlbumPlay = { album -> playerConnection?.playAlbum(album.id, album.title) },
                         itemContainer = itemContainer,
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -92,6 +92,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
+import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -173,6 +174,7 @@ fun LibraryContent(
     onSearchQueryChange: ((String) -> Unit)? = null,
     onSearchToggle: () -> Unit = {},
     contentMatchedSongs: List<SongItem> = emptyList(),
+    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val contentFilterVersion by BlockedContent.version.collectAsState()
     val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
@@ -334,6 +336,7 @@ fun LibraryContent(
                             item = item,
                             isGridView = isGridView,
                             sharedTransitionScope = sharedTransitionScope,
+                            onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
                             onMoveUp =
                                 if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
                                     {
@@ -664,6 +667,7 @@ private fun LibraryItem(
     sharedTransitionScope: SharedTransitionScope?,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val subtitle =
         when (item) {
@@ -718,6 +722,7 @@ private fun LibraryItem(
                         artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
+                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
                     )
                     if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
@@ -737,6 +742,7 @@ private fun LibraryItem(
                         artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
+                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
                     )
                 }
                 if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
