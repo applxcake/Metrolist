@@ -1433,7 +1433,7 @@
     <string name="settings_content_country">País de contenido predeterminado</string>
     <string name="settings_layouts">Diseños</string>
     <string name="settings_app_layout">Diseño de la aplicación</string>
-    <string name="settings_layout_canvas">Lienzo</string>
+    <string name="settings_layout_canvas">Canvas</string>
     <string name="settings_layout_stage">Escenario</string>
     <string name="settings_floating_search">Búsqueda flotante</string>
     <string name="settings_floating_search_description">Abrir búsqueda en una ventana emergente destacada</string>
@@ -2039,17 +2039,17 @@
     <string name="device_connect_pair_title">¿Emparejar con %1$s?</string>
     <string name="device_connect_pair_same_account_message">%1$s utiliza la misma cuenta. ¿Aprobar este dispositivo?</string>
     <string name="animated_cover_resolution_desc">Los clips de una sola resolución utilizan su resolución original.</string>
-    <string name="youtube_canvas_quality">Calidad del fondo de YouTube</string>
-    <string name="youtube_canvas_quality_desc">Resolución de los videos musicales de YouTube que se muestran como fondos de Canvas.</string>
-    <string name="youtube_canvas_mode">Reproducción de Canvas de YouTube</string>
+    <string name="youtube_canvas_quality">Calidad del canvas de YouTube</string>
+    <string name="youtube_canvas_quality_desc">Resolución de los videos musicales de YouTube que se muestran como fondos de canvas.</string>
+    <string name="youtube_canvas_mode">Reproducción de canvas de YouTube</string>
     <string name="youtube_video_canvas">Canvas de vídeo de YouTube</string>
     <string name="play_music_videos">Reproducir vídeos musicales</string>
     <string name="youtube_canvas_mode_short_clips">Clips cortos</string>
     <string name="youtube_canvas_mode_full_video">Video musical completo</string>
-    <string name="canvas_content_order">Orden del contenido de Canvas</string>
+    <string name="canvas_content_order">Orden del contenido de los canvas</string>
     <string name="canvas_content_order_desc">Elige qué fuente de arte animado se prueba primero.</string>
     <string name="canvas_source_youtube_music_video">Video musical de YouTube</string>
-    <string name="canvas">Lienzo</string>
+    <string name="canvas">Canvas</string>
     <string name="seek_duration_description_android">Segundos a saltar al hacer doble toque en la carátula o usando los controles de salto</string>
     <string name="seek_duration_description_skip_controls">Segundos a saltar con los controles de salto</string>
     <string name="seek_feedback_seconds">%1$d s</string>
@@ -2070,7 +2070,7 @@
     <string name="widget_recognizer_channel_desc">Muestra una notificación mientras se identifica una canción desde el widget</string>
     <string name="widget_recognizer_notification_text">Grabando audio para identificar la canción…</string>
     <string name="settings_history_playlists">Listas de reproducción del historial de escucha</string>
-    <string name="player_canvas_desc">Mostrar contenido Canvas animado en el reproductor ampliado cuando esté disponible.</string>
+    <string name="player_canvas_desc">Mostrar canvas animado en el reproductor ampliado cuando esté disponible.</string>
     <string name="history_playlist_weekly">Top Canciones Semanales</string>
     <string name="history_playlist_monthly">Top Canciones Mensuales</string>
     <string name="settings_history_playlists_desc">Crea listas de reproducción semanales y mensuales a partir de tu historial de escucha. Se actualizan automáticamente y aparecen en tu biblioteca.</string>
@@ -2143,5 +2143,5 @@
     <string name="canvas_cache">Caché de canvas</string>
     <string name="max_canvas_cache_size">Tamaño máximo de caché de canvas</string>
     <string name="clear_canvas_cache">Limpiar caché de canvas</string>
-    <string name="clear_canvas_cache_dialog">¿Eliminar videos de Canvas en caché? Tendrán que cargarse de nuevo cuando estés conectado.</string>
+    <string name="clear_canvas_cache_dialog">¿Eliminar videos de canvas en caché? Tendrán que cargarse de nuevo cuando estés conectado.</string>
 </resources>
