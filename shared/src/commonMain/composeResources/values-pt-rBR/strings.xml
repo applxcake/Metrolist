@@ -1956,4 +1956,19 @@
         <item quantity="many">%1$d de downloads falharam</item>
         <item quantity="other">%1$d downloads falharam</item>
     </plurals>
+    <string name="import_amazon_picker_title">Escolha da biblioteca do Amazon Music</string>
+    <string name="import_amazon_picker_description">Seleciona as playlists que você queira importar</string>
+    <string name="import_amazon_selected_count">%1$d selecionado(s)</string>
+    <string name="import_notifier_title">Importando a playlist</string>
+    <string name="import_status_fetching_metadata">Pegando a metadata da playlist…</string>
+    <string name="import_status_fetching_tracks">Carregando faixas: %1$d / %2$s…</string>
+    <string name="import_status_matching_tracks">Correspondendo a faixa %1$d de %2$d: %3$s…</string>
+    <string name="import_status_matching_tracks_short">Correspondendo %1$d de %2$d…</string>
+    <string name="import_status_saving_tracks">Salvando para a biblioteca: %1$d / %2$d…</string>
+    <string name="import_status_completed">Importação completa com sucesso</string>
+    <string name="import_status_failed">Falha na importação</string>
+    <string name="import_notification_channel_name">Importações de playlist</string>
+    <string name="import_notification_channel_desc">Mostre o progresso e resultados das importações de playlist</string>
+    <string name="import_notification_in_progress">Importando \"%1$s\"</string>
+    <string name="import_notification_success">Foi importando com sucesso %1$d músicas para \"%2$s\"</string>
 </resources>
