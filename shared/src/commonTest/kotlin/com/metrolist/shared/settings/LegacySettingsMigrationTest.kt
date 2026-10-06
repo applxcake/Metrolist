@@ -35,7 +35,7 @@ class LegacySettingsMigrationTest {
             assertTrue(settings.forceBottomNavBar)
             migrateLegacySettings(backing)
             assertEquals(0.85f, backing.getFloat("density_scale_factor", 1f))
-            assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+            assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
         }
     }
 
@@ -96,7 +96,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.enableAnimatedCovers)
-        assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -112,7 +112,7 @@ class LegacySettingsMigrationTest {
         assertTrue(settings.enableAnimatedCovers)
         assertTrue(settings.isPlayerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -197,7 +197,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -387,7 +387,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -415,7 +415,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(11, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",

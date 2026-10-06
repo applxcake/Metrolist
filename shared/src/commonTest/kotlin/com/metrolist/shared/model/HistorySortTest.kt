@@ -63,6 +63,32 @@ class HistorySortTest {
     }
 
     @Test
+    fun directionAppliesToAllHistorySortsWithSearch() {
+        val entries =
+            listOf(
+                TestEntry(1, "Alpha", "Artist A", null, 10, 100),
+                TestEntry(2, "Beta", "Artist B", null, 20, 200),
+                TestEntry(3, "Excluded", "Other", null, 30, 300),
+            )
+        for (sort in HistorySortMode.entries) {
+            fun sorted(direction: SortDirection) =
+                entries
+                    .filterAndSortHistory(
+                        "artist",
+                        sort,
+                        TestEntry::title,
+                        TestEntry::artists,
+                        TestEntry::album,
+                        TestEntry::playedAt,
+                        TestEntry::playTimeMs,
+                        direction = direction,
+                    ).map { it.id }
+            assertEquals(listOf(1L, 2L), sorted(SortDirection.ASCENDING))
+            assertEquals(listOf(2L, 1L), sorted(SortDirection.DESCENDING))
+        }
+    }
+
+    @Test
     fun albumFilterMatch() {
         val entries =
             listOf(

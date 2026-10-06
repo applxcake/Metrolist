@@ -239,6 +239,7 @@
     <string name="hidden_playlists_empty">Nessun contenuto della libreria nascosto</string>
     <string name="hidden_playlists_empty_desc">I contenuti che nascondi dalla Libreria compariranno qui.</string>
     <string name="hide_from_library">Nascondi dalla Libreria</string>
+    <string name="hide_from_library_local">Nascondi localmente</string>
     <string name="hide_explicit">Nascondi contenuti espliciti</string>
     <string name="hide_explicit_desc">Nascondi brani espliciti dalla navigazione, ricerca e riproduzione.</string>
     <string name="explicit_only">Mostra solo brani espliciti</string>
@@ -2071,4 +2072,13 @@
     <string name="app_language_description">La lingua in cui viene mostrata l’app.</string>
     <string name="play_music_videos_description">Mostra il video dei brani che ne hanno uno (consuma più dati).</string>
     <string name="cast_description">Riproduci musica sulla TV, su Chromecast o sugli altoparlanti Sonos collegati alla stessa rete Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Ascolti</string>
+    <string name="statistics_chart_less">Meno</string>
+    <string name="statistics_chart_more">Più</string>
+    <string name="statistics_chart_hour">Ora</string>
+    <string name="collection_sort_most_played">Più ascoltati</string>
+    <string name="library_grid_columns">Colonne della griglia della raccolta</string>
+    <string name="artist_play_all">Riproduci tutto</string>
 </resources>

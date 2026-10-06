@@ -209,4 +209,15 @@
     <string name="play_music_videos_description">যেসব গানের ভিডিও আছে সেগুলোর ভিডিও দেখান (বেশি ডেটা ব্যবহার হয়)।</string>
     <string name="cast_description">একই ওয়াই-ফাই ব্যবহার করে আপনার টিভি, Chromecast বা Sonos স্পিকারে গান চালান।</string>
     <string name="app_language">অ্যাপের ভাষা</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">শোনার সংখ্যা</string>
+    <string name="statistics_chart_less">কম</string>
+    <string name="statistics_chart_more">বেশি</string>
+    <string name="statistics_chart_hour">ঘণ্টা</string>
+    <string name="hide_from_library_local">স্থানীয়ভাবে লুকান</string>
+    <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
+    <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
+    <string name="artist_play_all">সব চালান</string>
+    <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
 </resources>

@@ -16,6 +16,20 @@ class DesktopQueueRadioTest {
     private fun song(id: String) = SongItem(id = id, title = id, artists = emptyList(), thumbnail = null, album = null)
 
     @Test
+    fun artistQueueFiltersVideosFromEveryRecommendationBatch() =
+        runBlocking {
+            val seed = song("seed")
+            val audio = song("audio")
+            val video = song("video").copy(musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+            val queue = MusicQueue().apply { setQueue(listOf(seed), recommendationsSongsOnly = true) }
+            val radio = DesktopQueueRadio(this, queue, {}, { listOf(video, audio) }, { false })
+            radio.syncQueue()
+            radio.load(4, seed, false) { true }
+            radio.load(4, seed, false) { true }
+            assertEquals(listOf("seed", "audio"), queue.items.value.map { it.id })
+        }
+
+    @Test
     fun staleRadioResponseDoesNotMutateQueueOrHistory() =
         runBlocking {
             val seed = song("seed")

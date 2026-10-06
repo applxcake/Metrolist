@@ -167,4 +167,26 @@ class DesktopPlaybackLibraryTest {
             assertTrue(result?.isSuccess == true)
             assertEquals(listOf(Triple("LPlocal", "song", true)), additions)
         }
+
+    @Test
+    fun newlyCreatedLocalPlaylistCanReceiveQueueBeforePickerRefresh() =
+        runTest {
+            val songs = listOf("first", "second").map { SongItem(it, it, null, emptyList(), null) }
+            val saved = mutableListOf<String>()
+            val library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("Injected actions do not use a database") },
+                    addSong = { _, song, local ->
+                        assertTrue(local)
+                        saved += song.id
+                        Result.success(Unit)
+                    },
+                )
+            var result: Result<Unit>? = null
+            library.addToPlaylist("LPnew", songs) { result = it }
+            runCurrent()
+            assertTrue(result?.isSuccess == true)
+            assertEquals(listOf("first", "second"), saved)
+        }
 }

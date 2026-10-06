@@ -69,4 +69,17 @@
     <string name="play_music_videos_description">Rodyti vaizdo įrašą toms dainoms, kurios jį turi (naudoja daugiau duomenų).</string>
     <string name="cast_description">Groti muziką per televizorių, „Chromecast“ ar „Sonos“ garsiakalbius, prijungtus prie to paties „Wi-Fi“ tinklo.</string>
     <string name="app_language">Programėlės kalba</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Perklausos</string>
+    <string name="statistics_chart_less">Mažiau</string>
+    <string name="statistics_chart_more">Daugiau</string>
+    <string name="statistics_chart_hour">Valanda</string>
+    <string name="hide_from_library_local">Slėpti vietoje</string>
+    <string name="collection_sort_most_played">Dažniausiai grojamos</string>
+    <string name="library_grid_columns">Bibliotekos tinklelio stulpeliai</string>
+    <string name="artist_play_all">Groti viską</string>
+    <string name="play_next">Leisti kitą</string>
+    <string name="add_to_queue">Pridėti į eilę</string>
+    <string name="remove_from_playlist">Pašalinti iš grojaraščio</string>
 </resources>

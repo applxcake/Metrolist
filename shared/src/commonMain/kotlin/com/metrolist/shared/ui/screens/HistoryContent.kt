@@ -88,6 +88,7 @@ import com.metrolist.shared.generated.resources.yesterday
 import com.metrolist.shared.model.HistoryDateBucket
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.historyDateBucket
 import com.metrolist.shared.model.historyEntryTimeText
 import com.metrolist.shared.model.toggleDisplayedHistorySelection
@@ -111,6 +112,8 @@ fun HistoryContent(
     displayedEntries: List<HistoryEntryUi>,
     query: String,
     sortMode: HistorySortMode,
+    sortDirection: SortDirection,
+    onSortDirectionChange: (SortDirection) -> Unit,
     selectedIds: Set<String>,
     isLoading: Boolean,
     isDeleting: Boolean,
@@ -130,6 +133,7 @@ fun HistoryContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     canRefresh: Boolean = true,
+    onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -253,6 +257,8 @@ fun HistoryContent(
                                     query = query,
                                     onQueryChange = onQueryChange,
                                     sort = sortMode,
+                                    sortDirection = sortDirection,
+                                    onSortDirectionChange = onSortDirectionChange,
                                     onSortChange = onSortChange,
                                     isSelectMode = isSelectMode,
                                     onSelectModeChange = {
@@ -308,6 +314,7 @@ fun HistoryContent(
                                         isSelectMode = isSelectMode,
                                         groupPosition = groupPosition,
                                         onPlay = { onPlay(entry) },
+                                        onSongMenu = onSongMenu?.let { { it(entry) } },
                                         onToggleSelection = { onToggleSelection(entry.id) },
                                         onEdit = { editingEntry = entry },
                                         onDelete = { deletingEntry = entry },

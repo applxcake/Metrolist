@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -114,7 +115,6 @@ data class SharedSettingsHost(
     val fontPrimaryActions: List<SettingsHostAction> = emptyList(),
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
-    val blockAiSlopSourceAction: SettingsHostAction? = null,
     val onClearSearchHistory: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
@@ -167,7 +167,7 @@ data class SettingsItemRegistration(
     val destination: SettingsPageId? = null,
     val onClick: (() -> Unit)? = null,
     val onCheckedChange: ((Boolean) -> Unit)? = null,
-    val secondaryAction: SettingsHostAction? = null,
+    val annotatedDescription: AnnotatedString? = null,
     val onChoiceSelected: ((String) -> Unit)? = null,
     val onSliderChanged: ((Float) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
@@ -250,7 +250,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         description: String? = null,
         checked: Boolean,
         enabled: Boolean = true,
-        secondaryAction: SettingsHostAction? = null,
+        annotatedDescription: AnnotatedString? = null,
         onCheckedChange: (Boolean) -> Unit,
     ) {
         items +=
@@ -261,7 +261,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 control = SettingsControl.SWITCH,
                 enabled = enabled,
                 checked = checked,
-                secondaryAction = secondaryAction,
+                annotatedDescription = annotatedDescription,
                 onCheckedChange = onCheckedChange,
             )
     }

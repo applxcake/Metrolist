@@ -64,7 +64,6 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -89,6 +88,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -198,9 +198,10 @@ fun PlayerMenu(
             }
     }
 
-    AdaptiveModalBottomSheet(
+    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss)
+    MediaMenuBottomSheet(
         onDismissRequest = onDismiss,
-        shape = ComponentShapes.BottomSheetShape,
+        scrollContent = false,
     ) {
         if (showPlaylistChooser) {
             PlaylistChooser(
@@ -404,21 +405,7 @@ fun PlayerMenu(
                     PlayerMenuActionGroup(
                         actions =
                             buildList {
-                                currentSong?.artists?.forEach { artist ->
-                                    artist.id?.let { artistId ->
-                                        add(
-                                            PlayerMenuAction(
-                                                icon = MetrolistIcons.Outlined.Person,
-                                                title = stringResource(R.string.view_artist),
-                                                description = artist.displayName,
-                                                onClick = {
-                                                    onNavigateToArtist(artistId)
-                                                    onDismiss()
-                                                },
-                                            ),
-                                        )
-                                    }
-                                }
+                                artistAction?.let(::add)
                                 currentSong?.albumId?.let { albumId ->
                                     add(
                                         PlayerMenuAction(

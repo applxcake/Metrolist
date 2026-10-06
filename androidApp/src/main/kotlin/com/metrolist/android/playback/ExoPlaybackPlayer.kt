@@ -695,9 +695,10 @@ class ExoPlaybackPlayer(
         startPlaying: Boolean,
         startPositionMs: Long,
         preparePlayback: Boolean,
+        recommendationsSongsOnly: Boolean,
     ) {
         cancelNextInternal()
-        queue.setQueue(songs, startIndex)
+        queue.setQueue(songs, startIndex, recommendationsSongsOnly)
         if (preparePlayback) {
             request(queue.currentSong(), startPositionMs, resumePlayback = startPlaying)
         } else {

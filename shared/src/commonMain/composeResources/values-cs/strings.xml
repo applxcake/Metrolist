@@ -248,6 +248,7 @@
     <string name="hidden_playlists_empty">Žádné skryté položky v knihovně</string>
     <string name="hidden_playlists_empty_desc">Položky skryté ze stránky Knihovny se zobrazí zde.</string>
     <string name="hide_from_library">Skrýt z knihovny</string>
+    <string name="hide_from_library_local">Skrýt místně</string>
     <string name="hide_explicit">Skrýt explicitní obsah</string>
     <string name="hide_explicit_desc">Skrýt explicitní skladby při procházení, vyhledávání a přehrávání.</string>
     <string name="explicit_only">Zobrazit pouze explicitní skladby</string>
@@ -2112,4 +2113,13 @@
     <string name="app_language_description">Jazyk, ve kterém se aplikace zobrazuje.</string>
     <string name="play_music_videos_description">Zobrazí video u písní, které ho mají (spotřebuje více dat).</string>
     <string name="cast_description">Přehrává hudbu na televizi, Chromecastu nebo reproduktorech Sonos ve stejné síti Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Poslechy</string>
+    <string name="statistics_chart_less">Méně</string>
+    <string name="statistics_chart_more">Více</string>
+    <string name="statistics_chart_hour">Hodina</string>
+    <string name="collection_sort_most_played">Nejpřehrávanější</string>
+    <string name="library_grid_columns">Sloupce mřížky knihovny</string>
+    <string name="artist_play_all">Přehrát vše</string>
 </resources>

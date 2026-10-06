@@ -600,9 +600,18 @@ class PlayerConnection(
         queueTitle: String? = null,
         finite: Boolean = false,
         playlistPage: PlaylistPage? = null,
+        songsOnly: Boolean = false,
     ) {
         if (songs.isEmpty()) return
-        playQueue(songs, songs.indices.random(), queueTitle, finite, shuffleModeEnabled = true, playlistPage = playlistPage)
+        playQueue(
+            songs,
+            songs.indices.random(),
+            queueTitle,
+            finite,
+            shuffleModeEnabled = true,
+            playlistPage = playlistPage,
+            songsOnly = songsOnly,
+        )
     }
 
     fun playQueue(
@@ -612,6 +621,7 @@ class PlayerConnection(
         finite: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
+        songsOnly: Boolean = false,
     ) {
         val generation = ++playlistRequestGeneration
         // Synced queue snapshots have no continuation cursor in the wire protocol.
@@ -626,7 +636,7 @@ class PlayerConnection(
                         }
                     if (generation == playlistRequestGeneration) {
                         val additions = BlockedContent.filterSongs(complete.songs.drop(playlistPage.songs.size))
-                        playQueue(songs + additions, startIndex, queueTitle, finite, shuffleModeEnabled)
+                        playQueue(songs + additions, startIndex, queueTitle, finite, shuffleModeEnabled, songsOnly = songsOnly)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -656,6 +666,7 @@ class PlayerConnection(
             finite = finite,
             shuffleModeEnabled = shuffleModeEnabled,
             playlistPage = playlistPage,
+            songsOnly = songsOnly,
         )
     }
 

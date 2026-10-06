@@ -224,4 +224,15 @@
     <string name="play_music_videos_description">Паказваць відэа для песень, у якіх яно ёсць (выкарыстоўвае больш інтэрнэт-трафіку).</string>
     <string name="cast_description">Слухаць музыку на тэлевізары, Chromecast ці калонках Sonos у той жа сетцы Wi-Fi.</string>
     <string name="app_language">Мова праграмы</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Праслухоўванні</string>
+    <string name="statistics_chart_less">Менш</string>
+    <string name="statistics_chart_more">Больш</string>
+    <string name="statistics_chart_hour">Гадзіна</string>
+    <string name="hide_from_library_local">Схаваць лакальна</string>
+    <string name="collection_sort_most_played">Найчасцей прайграваныя</string>
+    <string name="library_grid_columns">Слупкі сеткі бібліятэкі</string>
+    <string name="artist_play_all">Прайграць усё</string>
+    <string name="remove_from_playlist">Выдаліць з плэйліста</string>
 </resources>

@@ -318,7 +318,6 @@ private fun WindowScope.AppContent(
                     .fillMaxSize()
                     .onPointerEvent(PointerEventType.Press) { event ->
                         when (event.button) {
-                            PointerButton.Back -> navigator.goBack()
                             PointerButton.Forward -> navigator.goForward()
                             else -> Unit
                         }

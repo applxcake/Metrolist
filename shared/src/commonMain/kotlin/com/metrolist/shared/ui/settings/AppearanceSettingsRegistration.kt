@@ -163,6 +163,24 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 )
             }
         }
+        group("libraryGrid", stringResource(Res.string.library)) {
+            choice(
+                id = "libraryGridColumns",
+                title =
+                    stringResource(
+                        if (host.platform ==
+                            SettingsPlatform.DESKTOP
+                        ) {
+                            Res.string.display_density
+                        } else {
+                            Res.string.library_grid_columns
+                        },
+                    ),
+                valueLabel = settings.libraryGridColumns.toString(),
+                choices = (2..5).map { SettingsChoice(it.toString(), it.toString()) },
+                selectedChoiceId = settings.libraryGridColumns.toString(),
+            ) { settings.libraryGridColumns = it.toInt() }
+        }
         if (host.platform == SettingsPlatform.ANDROID) {
             val densityChoices =
                 DensityScale.entries.map { scale ->

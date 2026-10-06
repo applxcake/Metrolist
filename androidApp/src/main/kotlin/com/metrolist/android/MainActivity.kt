@@ -37,6 +37,8 @@ import com.metrolist.shared.ui.theme.appearanceDensity
 class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
+        const val ACTION_DOWNLOADS = "com.metrolist.music.action.DOWNLOADS"
+        const val ACTION_LISTEN_TOGETHER = "com.metrolist.music.action.LISTEN_TOGETHER"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
         const val ACTION_UPDATES = "com.metrolist.music.action.UPDATES"
         const val ACTION_LOGIN = "com.metrolist.music.action.LOGIN"

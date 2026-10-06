@@ -240,4 +240,14 @@
     <string name="play_music_videos_description">காணொளி உள்ள பாடல்களின் காணொளியைக் காட்டும் (அதிக இணையத் தரவைப் பயன்படுத்தும்).</string>
     <string name="cast_description">ஒரே வைஃபையில் இணைந்துள்ள உங்கள் டிவி, Chromecast அல்லது Sonos ஒலிபெருக்கிகளில் இசையை இயக்கும்.</string>
     <string name="app_language">செயலியின் மொழி</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">கேட்ட முறைகள்</string>
+    <string name="statistics_chart_less">குறைவு</string>
+    <string name="statistics_chart_more">அதிகம்</string>
+    <string name="statistics_chart_hour">மணி</string>
+    <string name="hide_from_library_local">இந்தச் சாதனத்தில் மறை</string>
+    <string name="collection_sort_most_played">அதிகம் இயக்கப்பட்டவை</string>
+    <string name="library_grid_columns">நூலகக் கட்ட நெடுவரிசைகள்</string>
+    <string name="artist_play_all">அனைத்தையும் இயக்கு</string>
 </resources>

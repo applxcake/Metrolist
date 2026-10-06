@@ -9,6 +9,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
 import com.metrolist.shared.constants.AndroidActiveFontIdKey
@@ -57,7 +58,9 @@ import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
+import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -98,7 +101,6 @@ import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
-import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.get
@@ -552,6 +554,20 @@ class Settings(
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey, "[]")
     var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey, "[]")
     var libraryGridView by preference(true)
+    private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
+    var libraryGridColumns: Int
+        get() = storedLibraryGridColumns.coerceIn(2, 5)
+        set(value) {
+            storedLibraryGridColumns = value.coerceIn(2, 5)
+        }
+    var librarySortDirection by preference(
+        LibrarySortDirectionKey,
+        if (libraryContentSort in setOf(LibraryContentSort.RECENTLY_ADDED, LibraryContentSort.LAST_UPDATED)) {
+            SortDirection.DESCENDING
+        } else {
+            SortDirection.ASCENDING
+        },
+    )
     var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---

@@ -16,9 +16,16 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.utils.OsUtil
+import java.awt.AWTEvent
+import java.awt.Component
 import java.awt.Dialog
+import java.awt.EventQueue
+import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
+import java.awt.Toolkit
+import java.awt.event.MouseEvent
 import javax.swing.text.JTextComponent
 import java.awt.event.KeyEvent as AwtKeyEvent
 
@@ -42,6 +49,22 @@ fun DesktopShortcutLayer(
     toggleWindowFullscreen: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    // Compose gives popup/dialog handlers priority over this window-level fallback.
+    NavigationBackHandler {
+        handleShortcut(
+            ctrl = false,
+            meta = false,
+            shift = false,
+            keyCode = Key.Escape,
+            suppressUnmodified = false,
+            onRefresh = onRefresh,
+            toggleWindowFullscreen = toggleWindowFullscreen,
+            pairingApprovalPending =
+                DesktopDeviceConnect.manager.state.value.pairingRequests
+                    .any { it.requiresApproval },
+            cancelLyricsSelection = LyricsState.cancelSelection.takeUnless { isComposeModalActive() },
+        )
+    }
     DisposableEffect(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen) {
         val dispatcher = installGlobalShortcutDispatcher(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen)
         onDispose { dispatcher.close() }
@@ -59,16 +82,58 @@ private fun installGlobalShortcutDispatcher(
 ): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val dispatcher =
-        java.awt.KeyEventDispatcher { event ->
+        KeyEventDispatcher { event ->
             handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), onRefresh, toggleWindowFullscreen)
+        }
+    val toolkit = Toolkit.getDefaultToolkit()
+    val backButton = backMouseButton(toolkit.javaClass.name)
+    val mouseEventQueue =
+        object : EventQueue() {
+            override fun dispatchEvent(event: AWTEvent) {
+                // Compose processes even consumed AWT mouse events. Replace Back before
+                // component delivery so an outside press cannot also dismiss a popup.
+                if (event is MouseEvent &&
+                    handleBackMouseEvent(event, keyboardFocusManager.focusOwner, backButton) { postEvent(it) }
+                ) {
+                    return
+                }
+                super.dispatchEvent(event)
+            }
+
+            fun close() = pop()
         }
 
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
+    toolkit.systemEventQueue.push(mouseEventQueue)
 
     return AutoCloseable {
+        mouseEventQueue.close()
         keyboardFocusManager.removeKeyEventDispatcher(dispatcher)
     }
 }
+
+// X11 reserves buttons 4-7 for scrolling; AWT removes only vertical wheel buttons 4/5.
+internal fun backMouseButton(toolkitClassName: String): Int = if (toolkitClassName == "sun.awt.X11.XToolkit") 6 else 4
+
+internal fun handleBackMouseEvent(
+    event: MouseEvent,
+    focusOwner: Component?,
+    backButton: Int = 4,
+    dispatchKeyEvent: (AwtKeyEvent) -> Unit,
+): Boolean {
+    if (event.isConsumed || event.button != backButton || focusOwner == null) return false
+    if (event.id !in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) return false
+    event.consume()
+    if (event.id == MouseEvent.MOUSE_PRESSED) {
+        for (id in listOf(AwtKeyEvent.KEY_PRESSED, AwtKeyEvent.KEY_RELEASED)) {
+            dispatchKeyEvent(AwtKeyEvent(focusOwner, id, event.`when`, 0, AwtKeyEvent.VK_ESCAPE, AwtKeyEvent.CHAR_UNDEFINED))
+        }
+    }
+    return true
+}
+
+internal fun shouldDispatchGlobalShortcut(event: AwtKeyEvent): Boolean =
+    !event.isConsumed && event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode != AwtKeyEvent.VK_ESCAPE
 
 private fun handleAwtKeyEvent(
     event: AwtKeyEvent,
@@ -76,7 +141,7 @@ private fun handleAwtKeyEvent(
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
 ): Boolean {
-    if (event.id != AwtKeyEvent.KEY_PRESSED) return false
+    if (!shouldDispatchGlobalShortcut(event)) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val owner = focusManager.focusOwner
     val editableInputActive =
@@ -88,7 +153,6 @@ private fun handleAwtKeyEvent(
         DesktopDeviceConnect.manager.state.value.pairingRequests
             .any { it.requiresApproval }
     val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
-    if (event.keyCode == AwtKeyEvent.VK_ESCAPE && focusManager.activeWindow is Dialog && LyricsState.cancelSelection != null) return false
     if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
         ctrl = event.isControlDown,

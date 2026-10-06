@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
@@ -22,6 +24,7 @@ data class HistoryUiState(
     val displayedEntries: List<HistoryEntry> = emptyList(),
     val query: String = "",
     val sortMode: HistorySortMode = HistorySortMode.NEWEST,
+    val sortDirection: SortDirection = SortDirection.DESCENDING,
     val selectedIds: Set<Long> = emptySet(),
     val isLoading: Boolean = true,
     val isDeleting: Boolean = false,
@@ -86,9 +89,15 @@ class HistoryViewModel(
         _uiState.value =
             _uiState.value.copy(
                 sortMode = sortMode,
+                sortDirection = sortMode.defaultDirection,
                 displayedEntries = emptyList(),
                 selectedIds = emptySet(),
             )
+        refreshPresentation()
+    }
+
+    fun setSortDirection(direction: SortDirection) {
+        _uiState.value = _uiState.value.copy(sortDirection = direction)
         refreshPresentation()
     }
 
@@ -147,6 +156,7 @@ class HistoryViewModel(
                         state.entries.filterAndSortHistory(
                             query = state.query,
                             sortMode = state.sortMode,
+                            direction = state.sortDirection,
                             extractTitle = { it.title },
                             extractArtists = { it.artists },
                             extractAlbum = { it.album },
@@ -156,7 +166,9 @@ class HistoryViewModel(
                         )
                     }
                 val current = _uiState.value
-                if (current.entries === state.entries && current.query == state.query && current.sortMode == state.sortMode) {
+                if (current.entries === state.entries && current.query == state.query && current.sortMode == state.sortMode &&
+                    current.sortDirection == state.sortDirection
+                ) {
                     _uiState.value = current.copy(displayedEntries = displayed)
                 }
             }

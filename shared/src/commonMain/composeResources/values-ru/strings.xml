@@ -248,6 +248,7 @@
     <string name="hidden_playlists_empty">Нет скрытых элементов библиотеки</string>
     <string name="hidden_playlists_empty_desc">Элементы, скрытые из экрана Библиотеки, появятся здесь.</string>
     <string name="hide_from_library">Скрыть из библиотеки</string>
+    <string name="hide_from_library_local">Скрыть локально</string>
     <string name="hide_explicit">Скрывать контент с нецензурной лексикой</string>
     <string name="hide_explicit_desc">Скрывает нецензурные песни при просмотре, поиске и воспроизведении.</string>
     <string name="explicit_only">Показывать только нецензурные песни</string>
@@ -2110,4 +2111,13 @@
     <string name="app_language_description">Язык, на котором отображается приложение.</string>
     <string name="play_music_videos_description">Показывать видео для песен, у которых оно есть (расходует больше интернет-трафика).</string>
     <string name="cast_description">Слушать музыку на телевизоре, Chromecast или колонках Sonos в той же сети Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Прослушивания</string>
+    <string name="statistics_chart_less">Меньше</string>
+    <string name="statistics_chart_more">Больше</string>
+    <string name="statistics_chart_hour">Час</string>
+    <string name="collection_sort_most_played">Чаще всего воспроизводимые</string>
+    <string name="library_grid_columns">Столбцы сетки библиотеки</string>
+    <string name="artist_play_all">Воспроизвести всё</string>
 </resources>

@@ -255,4 +255,14 @@
     <string name="play_music_videos_description">הצגת הסרטון של שירים שיש להם סרטון (צורך יותר נתונים).</string>
     <string name="cast_description">השמעת מוזיקה בטלוויזיה, ב-Chromecast או ברמקולי Sonos המחוברים לאותה רשת Wi-Fi.</string>
     <string name="app_language">שפת האפליקציה</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">האזנות</string>
+    <string name="statistics_chart_less">פחות</string>
+    <string name="statistics_chart_more">יותר</string>
+    <string name="statistics_chart_hour">שעה</string>
+    <string name="hide_from_library_local">הסתרה מקומית</string>
+    <string name="collection_sort_most_played">המושמעים ביותר</string>
+    <string name="library_grid_columns">עמודות ברשת הספרייה</string>
+    <string name="artist_play_all">ניגון הכול</string>
 </resources>

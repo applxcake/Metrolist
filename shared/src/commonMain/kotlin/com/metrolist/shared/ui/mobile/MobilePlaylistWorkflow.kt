@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
@@ -20,8 +21,9 @@ internal class MobilePlaylistWorkflow(
     private val create: suspend (String) -> Result<PlaylistEntity>,
     private val add: suspend (PlaylistEntity, SongItem, Boolean) -> Result<Unit>,
 ) {
-    var song by mutableStateOf<SongItem?>(null)
+    var songs by mutableStateOf<List<SongItem>>(emptyList())
         private set
+    val song: SongItem? get() = songs.firstOrNull()
     var creating by mutableStateOf(false)
         private set
     var name by mutableStateOf("")
@@ -32,16 +34,18 @@ internal class MobilePlaylistWorkflow(
     var duplicate by mutableStateOf<PlaylistEntity?>(null)
         private set
 
-    fun select(song: SongItem) {
+    fun select(song: SongItem) = select(listOf(song))
+
+    fun select(songs: List<SongItem>) {
         if (busy) return
-        this.song = song
+        this.songs = songs.toList()
         failed = false
         duplicate = null
     }
 
     fun dismissSong() {
         if (!busy) {
-            song = null
+            songs = emptyList()
             duplicate = null
             failed = false
         }
@@ -67,14 +71,14 @@ internal class MobilePlaylistWorkflow(
         playlist: PlaylistEntity,
         allowDuplicate: Boolean = false,
     ) {
-        val target = song ?: return
+        if (songs.isEmpty()) return
         if (busy) return
         busy = true
         failed = false
         duplicate = null
         scope.launch {
             try {
-                finishAdd(playlist, target, allowDuplicate)
+                finishAdd(playlist, allowDuplicate)
             } finally {
                 busy = false
             }
@@ -84,7 +88,7 @@ internal class MobilePlaylistWorkflow(
     fun createPlaylist() {
         if (busy || name.isBlank()) return
         val requestedName = name.trim()
-        val target = song
+        val hasSongs = songs.isNotEmpty()
         busy = true
         failed = false
         scope.launch {
@@ -96,7 +100,7 @@ internal class MobilePlaylistWorkflow(
                 }
                 creating = false
                 name = ""
-                if (target != null) finishAdd(playlist, target, false)
+                if (hasSongs) finishAdd(playlist, false)
             } finally {
                 busy = false
             }
@@ -105,14 +109,25 @@ internal class MobilePlaylistWorkflow(
 
     private suspend fun finishAdd(
         playlist: PlaylistEntity,
-        target: SongItem,
         allowDuplicate: Boolean,
     ) {
-        val result = add(playlist, target, allowDuplicate)
-        when {
-            result.isSuccess -> song = null
-            result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> duplicate = playlist
-            else -> failed = true
+        while (songs.isNotEmpty()) {
+            val result = add(playlist, songs.first(), allowDuplicate)
+            when {
+                result.isSuccess -> {
+                    songs = songs.drop(1)
+                }
+
+                result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> {
+                    duplicate = playlist
+                    return
+                }
+
+                else -> {
+                    failed = true
+                    return
+                }
+            }
         }
     }
 }
@@ -131,3 +146,10 @@ internal fun rememberMobilePlaylistWorkflow(
             },
         )
     }
+
+@Composable
+fun rememberSongsPlaylistAdder(database: MusicDatabase): (List<SongItem>) -> Unit {
+    val workflow = rememberMobilePlaylistWorkflow(database, rememberCoroutineScope())
+    MobilePlaylistActions(workflow, database)
+    return workflow::select
+}

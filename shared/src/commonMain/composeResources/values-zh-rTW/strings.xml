@@ -222,6 +222,7 @@
     <string name="hidden_playlists_empty">沒有隱藏的音樂庫項目</string>
     <string name="hidden_playlists_empty_desc">從音樂庫畫面隱藏的項目會在此顯示。</string>
     <string name="hide_from_library">從音樂庫隱藏</string>
+    <string name="hide_from_library_local">在此裝置上隱藏</string>
     <string name="hide_explicit">移除不適當內容</string>
     <string name="action_backup">備份</string>
     <string name="action_restore">還原</string>
@@ -422,4 +423,13 @@
     <string name="play_music_videos_description">歌曲有影片時顯示影片（會消耗更多流量）。</string>
     <string name="cast_description">在連接同一 Wi-Fi 的電視、Chromecast 或 Sonos 喇叭上播放音樂。</string>
     <string name="app_language">應用程式語言</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">聆聽次數</string>
+    <string name="statistics_chart_less">較少</string>
+    <string name="statistics_chart_more">較多</string>
+    <string name="statistics_chart_hour">小時</string>
+    <string name="collection_sort_most_played">播放次數最多</string>
+    <string name="library_grid_columns">音樂庫網格欄數</string>
+    <string name="artist_play_all">全部播放</string>
 </resources>

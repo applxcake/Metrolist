@@ -3,7 +3,6 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +49,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
+import com.metrolist.shared.ui.theme.MdSpacing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
@@ -123,7 +123,7 @@ fun HomeScreen() {
             isLandscape = true,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = MdSpacing.sm, bottom = 32.dp),
             header = {
                 if (uiState.chips.isNotEmpty()) {
                     item(key = "chips") {
@@ -132,7 +132,6 @@ fun HomeScreen() {
                             selectedOption = uiState.selectedChip,
                             onSelectionChange = HomeState::toggleChip,
                             label = { it.title },
-                            modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                 }

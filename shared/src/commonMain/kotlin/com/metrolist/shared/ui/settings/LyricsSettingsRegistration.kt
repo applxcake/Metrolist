@@ -11,9 +11,17 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
@@ -94,24 +102,22 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
-            slider(
+            lyricsStyleSlider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),
-                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
                 value = settings.lyricsTextSize,
                 range = 10f..40f,
                 steps = 29,
-                valueFormatter = { it.roundToInt().toString() },
+                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
             ) { settings.lyricsTextSize = it.roundToInt().toFloat() }
-            slider(
+            lyricsStyleSlider(
                 id = "lyricsLineSpacing",
                 title = stringResource(Res.string.lyrics_line_spacing),
-                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
                 value = settings.lyricsLineSpacing,
                 range = 1f..2.5f,
                 steps = 14,
-                valueFormatter = { "${(it * 10).roundToInt() / 10f}x" },
-            ) { settings.lyricsLineSpacing = ((it * 10).roundToInt() / 10f) }
+                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
+            ) { settings.lyricsLineSpacing = (it * 10).roundToInt() / 10f }
             slider(
                 id = "subtitleTextSize",
                 title = stringResource(Res.string.subtitle_text_size),
@@ -416,6 +422,33 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                     }
                 }
             }
+        }
+    }
+}
+
+private fun SettingsGroupRegistryBuilder.lyricsStyleSlider(
+    id: String,
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    valueLabel: String,
+    onValueChange: (Float) -> Unit,
+) {
+    custom(id, title) { onSettingValueChanged ->
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Slider(
+                value = value,
+                onValueChange = {
+                    onValueChange(it)
+                    onSettingValueChanged()
+                },
+                valueRange = range,
+                steps = steps,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Keine ausgeblendeten Bibliothekselemente</string>
     <string name="hidden_playlists_empty_desc">Elemente, die du aus der Bibliothek ausblendest, werden hier erscheinen.</string>
     <string name="hide_from_library">Aus Bibliothek ausblenden</string>
+    <string name="hide_from_library_local">Lokal ausblenden</string>
     <string name="hide_explicit">Explizite Inhalte ausblenden</string>
     <string name="hide_explicit_desc">Explizite Songs beim Durchsuchen, in der Suche und bei der Wiedergabe ausblenden.</string>
     <string name="explicit_only">Nur explizite Songs anzeigen</string>
@@ -2035,4 +2036,13 @@
     <string name="app_language_description">Die Sprache, in der die App angezeigt wird.</string>
     <string name="play_music_videos_description">Zeigt bei Liedern mit Musikvideo das Video an (verbraucht mehr Daten).</string>
     <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Wiedergaben</string>
+    <string name="statistics_chart_less">Weniger</string>
+    <string name="statistics_chart_more">Mehr</string>
+    <string name="statistics_chart_hour">Stunde</string>
+    <string name="collection_sort_most_played">Meistgespielt</string>
+    <string name="library_grid_columns">Spalten im Bibliotheksraster</string>
+    <string name="artist_play_all">Alle abspielen</string>
 </resources>

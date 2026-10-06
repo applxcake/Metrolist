@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">कुनै लुकाइएका लाइब्रेरी वस्तुहरू छैनन्</string>
     <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रिनबाट लुकाएका वस्तुहरू यहाँ देखिन्छन्।</string>
     <string name="hide_from_library">लाइब्रेरीबाट लुकाउनुहोस्</string>
+    <string name="hide_from_library_local">स्थानीय रूपमा लुकाउनुहोस्</string>
     <string name="hide_explicit">अश्लील सामग्री लुकाउनुहोस्</string>
     <string name="hide_explicit_desc">ब्राउजिङ, खोज र प्लेब्याकबाट अश्लील गीतहरू लुकाउनुहोस्।</string>
     <string name="explicit_only">केवल अश्लील गीतहरू देखाउनुहोस्</string>
@@ -981,4 +982,14 @@
     <string name="app_language_description">एप देखाइने भाषा।</string>
     <string name="play_music_videos_description">भिडियो भएका गीतको भिडियो देखाउनुहोस् (बढी डेटा खर्च हुन्छ)।</string>
     <string name="cast_description">उही वाइफाइमा जोडिएका आफ्नो टिभी, Chromecast वा Sonos स्पिकरमा सङ्गीत बजाउनुहोस्।</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">सुनेको सङ्ख्या</string>
+    <string name="statistics_chart_less">कम</string>
+    <string name="statistics_chart_more">बढी</string>
+    <string name="statistics_chart_hour">घण्टा</string>
+    <string name="collection_sort_most_played">सबैभन्दा धेरै बजाइएका</string>
+    <string name="library_grid_columns">पुस्तकालय ग्रिडका स्तम्भहरू</string>
+    <string name="artist_play_all">सबै बजाउनुहोस्</string>
+    <string name="remove_from_playlist">प्लेलिस्टबाट हटाउनुहोस्</string>
 </resources>

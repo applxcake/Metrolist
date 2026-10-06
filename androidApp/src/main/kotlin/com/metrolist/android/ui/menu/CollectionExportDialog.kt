@@ -27,7 +27,7 @@ import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.utils.csvCell
+import com.metrolist.shared.utils.CollectionExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +41,7 @@ fun CollectionExportDialog(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var format by remember { mutableStateOf(ExportFormat.CSV) }
+    var format by remember { mutableStateOf(CollectionExportFormat.CSV) }
     var exporting by remember { mutableStateOf(false) }
 
     val saveLauncher =
@@ -102,10 +102,34 @@ fun CollectionExportDialog(
         text = {
             Material3MenuGroup(
                 items =
-                    ExportFormat.entries.map { option ->
+                    CollectionExportFormat.entries.map { option ->
                         Material3MenuItemData(
-                            title = { Text(stringResource(option.labelRes)) },
-                            description = { Text(stringResource(option.descriptionRes)) },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        if (option ==
+                                            CollectionExportFormat.CSV
+                                        ) {
+                                            R.string.export_format_csv
+                                        } else {
+                                            R.string.export_format_m3u
+                                        },
+                                    ),
+                                )
+                            },
+                            description = {
+                                Text(
+                                    stringResource(
+                                        if (option ==
+                                            CollectionExportFormat.CSV
+                                        ) {
+                                            R.string.export_format_csv_description
+                                        } else {
+                                            R.string.export_format_m3u_description
+                                        },
+                                    ),
+                                )
+                            },
                             trailingContent = {
                                 RadioButton(selected = format == option, onClick = null)
                             },
@@ -128,46 +152,6 @@ fun CollectionExportDialog(
         },
         dismissButton = { TextButton(enabled = !exporting, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-private enum class ExportFormat(
-    val labelRes: Int,
-    val descriptionRes: Int,
-    val extension: String,
-    val mimeType: String,
-) {
-    CSV(R.string.export_format_csv, R.string.export_format_csv_description, "csv", "text/csv"),
-    M3U(R.string.export_format_m3u, R.string.export_format_m3u_description, "m3u", "audio/x-mpegurl"),
-    ;
-
-    fun render(songs: List<SongItem>): String =
-        when (this) {
-            CSV -> {
-                buildString {
-                    appendLine("Title,Artist,Album,URL")
-                    songs.forEach { song ->
-                        appendLine(
-                            listOf(
-                                song.title,
-                                song.artists.joinToString(", ") { it.name },
-                                song.album?.name.orEmpty(),
-                                "https://music.youtube.com/watch?v=${song.id}",
-                            ).joinToString(",", transform = ::csvCell),
-                        )
-                    }
-                }
-            }
-
-            M3U -> {
-                buildString {
-                    appendLine("#EXTM3U")
-                    songs.forEach { song ->
-                        appendLine("#EXTINF:${song.duration ?: -1},${song.artists.joinToString(", ") { it.name }} - ${song.title}")
-                        appendLine("https://music.youtube.com/watch?v=${song.id}")
-                    }
-                }
-            }
-        }
 }
 
 private fun String.toSafeFilename(): String = replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "playlist" }

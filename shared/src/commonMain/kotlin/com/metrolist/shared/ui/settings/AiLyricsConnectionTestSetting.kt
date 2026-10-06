@@ -46,7 +46,11 @@ internal fun AiLyricsConnectionTestSetting(
             else -> oauthConnected || apiKey.isNotBlank()
         }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Text(stringResource(Res.string.ai_test_connection_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(Res.string.ai_test_connection_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         TextButton(
             onClick = {
                 if (!canRun) {
@@ -90,14 +94,20 @@ internal fun AiLyricsConnectionTestSetting(
             Text(stringResource(if (busy) Res.string.ai_test_connection_running else Res.string.ai_test_connection))
         }
         when {
-            busy -> Text(stringResource(Res.string.ai_test_connection_running), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            error && result == null ->
+            busy -> {
+                Text(stringResource(Res.string.ai_test_connection_running), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            error && result == null -> {
                 Text(
                     if (canRun) stringResource(Res.string.ai_test_connection_failed) else missingCredentials,
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
 
-            result != null -> AiLyricsProbeSummary(result!!)
+            result != null -> {
+                AiLyricsProbeSummary(result!!)
+            }
         }
     }
 }

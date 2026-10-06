@@ -41,12 +41,16 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.defaultDirection
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -69,10 +73,15 @@ fun StoredPlaylistContent(
     extraInfo: (@Composable (Int, SongItem) -> Unit)? = null,
     headerAction: (@Composable () -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
+    playCounts: Map<String, Int> = emptyMap(),
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
+    onDownload: (List<SongItem>) -> Unit,
+    onAddToPlaylist: (List<SongItem>) -> Unit,
+    trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
 ) {
+    var collectionDirection by remember(id) { mutableStateOf(SortDirection.DESCENDING) }
     val playback = LocalPlaybackController.current
     val playbackState by playback.state.collectAsState()
     var query by remember(id) { mutableStateOf("") }
@@ -80,18 +89,44 @@ fun StoredPlaylistContent(
     var playlistSort by remember(id) { mutableStateOf(Settings.shared.playlistSongSort) }
     var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var reorderMode by remember(id) { mutableStateOf(false) }
+    var selectionMode by remember(id) { mutableStateOf(false) }
     var selectedIds by remember(id) { mutableStateOf(emptySet<String>()) }
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val displayedSongs =
-        remember(songs, collectionMetadata, query, collectionSort, playlistSort, playlistSortDirection, reorderMode) {
+        remember(
+            songs,
+            collectionMetadata,
+            playCounts,
+            collectionDirection,
+            query,
+            collectionSort,
+            playlistSort,
+            playlistSortDirection,
+            reorderMode,
+        ) {
             when {
-                collectionMetadata != null -> songs.presentCollection(query, collectionSort) { collectionMetadata[it.id] }
-                onReorderSongs != null && !reorderMode -> songs.sortedForLikedPlaylist(playlistSort, playlistSortDirection)
-                else -> songs
+                collectionMetadata != null -> {
+                    songs.presentCollection(query, collectionSort, collectionDirection) { song ->
+                        collectionMetadata[song.id]?.copy(playCount = playCounts[song.id] ?: 0)
+                    }
+                }
+
+                onReorderSongs != null && !reorderMode -> {
+                    songs
+                        .sortedForLikedPlaylist(
+                            playlistSort,
+                            playlistSortDirection,
+                        ).filterForPlaylistSearch(query)
+                }
+
+                else -> {
+                    songs.filterForPlaylistSearch(query)
+                }
             }
         }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
+    val selectedSongs = displayedSongs.filter { it.id in selectedIds }
     val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
 
     LaunchedEffect(songs) {
@@ -99,6 +134,9 @@ fun StoredPlaylistContent(
     }
 
     PlaylistContent(
+        trackContainer = { song, _, content ->
+            trackContainer(song, reorderMode || selectedIds.isNotEmpty(), content)
+        },
         playlist =
             PlaylistItem(
                 id = id,
@@ -113,13 +151,47 @@ fun StoredPlaylistContent(
             displayedSongs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { playback.play(it, shuffled) } }
         },
         onTrackClick = { song, _ ->
-            if (selectedIds.isNotEmpty() && selectionEnabled) {
+            if (selectionMode || selectedIds.isNotEmpty()) {
                 selectedIds = selectedIds.toggle(song.id)
             } else {
                 playback.play(song, displayedSongs)
             }
         },
         onTrackMenuClick = { song, _ -> onTrackMenu(song) },
+        searchQuery = query,
+        onSearchQueryChange = { query = it },
+        onTrackLongClick = { song ->
+            if (!reorderMode) {
+                selectionMode = true
+                selectedIds = selectedIds + song.id
+            }
+        },
+        selectionControls = {
+            if (selectionMode || selectedIds.isNotEmpty()) {
+                SongSelectionControls(
+                    selectedCount = selectedSongs.size,
+                    allSelected = displayedIds.isNotEmpty() && selectedIds.containsAll(displayedIds),
+                    onDone = {
+                        selectionMode = false
+                        selectedIds = emptySet()
+                    },
+                    onSelectAll = {
+                        selectedIds =
+                            if (selectedIds.containsAll(displayedIds)) selectedIds - displayedIds else selectedIds + displayedIds
+                    },
+                    onPlayNext = { playback.playNext(selectedSongs) },
+                    onAddToQueue = { playback.addToQueue(selectedSongs) },
+                    onDownload = { onDownload(selectedSongs) },
+                    onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                    onRemove =
+                        if (id == "local:liked") {
+                            { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                        } else {
+                            null
+                        },
+                )
+            }
+        },
         onArtistClick = onArtistClick,
         onBackClick = onBackClick,
         fallbackIcon = icon,
@@ -148,7 +220,12 @@ fun StoredPlaylistContent(
                             query = query,
                             onQueryChange = { query = it },
                             sort = collectionSort,
-                            onSortChange = { collectionSort = it },
+                            onSortChange = {
+                                collectionSort = it
+                                collectionDirection = it.defaultDirection
+                            },
+                            sortDirection = collectionDirection,
+                            onSortDirectionChange = { collectionDirection = it },
                             selectedCount = selectedIds.size,
                             selectAllEnabled = displayedIds.isNotEmpty(),
                             allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
@@ -186,7 +263,11 @@ fun StoredPlaylistContent(
                                 playlistSortDirection = it
                                 Settings.shared.playlistSongSortDirection = it
                             },
-                            onReorderModeChange = { reorderMode = it },
+                            onReorderModeChange = {
+                                reorderMode = it
+                                selectionMode = false
+                                selectedIds = emptySet()
+                            },
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
@@ -206,21 +287,26 @@ fun StoredPlaylistContent(
         },
         emptyContent = emptyContent,
         trackTrailingContent =
-            if (selectionEnabled || extraInfo != null) {
+            if (selectionEnabled || selectionMode || extraInfo != null) {
                 { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         extraInfo?.invoke(index, song)
-                        if (selectionEnabled) {
+                        IconButton(onClick = { onTrackMenu(song) }) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
+                        }
+                        if (selectionEnabled || selectionMode) {
                             Checkbox(
                                 checked = song.id in selectedIds,
                                 onCheckedChange = { selectedIds = selectedIds.toggle(song.id) },
                             )
-                            IconButton(onClick = { onRemoveSongs(setOf(song.id)) }) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Delete,
-                                    contentDescription = stringResource(Res.string.remove_from_device_desc),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
+                            if (onRemoveSongs != null) {
+                                IconButton(onClick = { onRemoveSongs(setOf(song.id)) }) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.Delete,
+                                        contentDescription = stringResource(Res.string.remove_from_device_desc),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                             }
                         }
                     }

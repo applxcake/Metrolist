@@ -240,6 +240,7 @@
     <string name="hidden_playlists_empty">Niciun element ascuns din bibliotecă</string>
     <string name="hidden_playlists_empty_desc">Elementele pe care le ascunzi din ecranul Bibliotecă vor apărea aici.</string>
     <string name="hide_from_library">Ascunde din bibliotecă</string>
+    <string name="hide_from_library_local">Ascunde local</string>
     <string name="hide_explicit">Ascunde conținutul explicit</string>
     <string name="hide_explicit_desc">Ascunde melodiile explicite din navigare, căutare și redare.</string>
     <string name="explicit_only">Afișează doar melodii explicite</string>
@@ -2088,4 +2089,13 @@
     <string name="app_language_description">Limba în care este afișată aplicația.</string>
     <string name="play_music_videos_description">Arată videoclipul melodiilor care au unul (consumă mai multe date).</string>
     <string name="cast_description">Redă muzică pe televizor, Chromecast sau difuzoare Sonos conectate la aceeași rețea Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Ascultări</string>
+    <string name="statistics_chart_less">Mai puține</string>
+    <string name="statistics_chart_more">Mai multe</string>
+    <string name="statistics_chart_hour">Oră</string>
+    <string name="collection_sort_most_played">Cele mai redate</string>
+    <string name="library_grid_columns">Coloane în grila bibliotecii</string>
+    <string name="artist_play_all">Redă tot</string>
 </resources>

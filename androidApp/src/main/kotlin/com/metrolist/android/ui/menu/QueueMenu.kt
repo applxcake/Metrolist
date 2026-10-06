@@ -35,13 +35,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.R
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,9 +68,10 @@ fun QueueMenu(
     onRemoveFromQueue: (() -> Unit)? = null,
     onNavigateToListenTogether: (() -> Unit)? = null,
 ) {
-    AdaptiveModalBottomSheet(
+    val artistAction = artistNavigationMenuAction(artists, onGoToArtist, onDismiss)
+    MediaMenuBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        scrollContent = false,
     ) {
         LazyColumn(
             modifier =
@@ -219,28 +220,21 @@ fun QueueMenu(
             }
 
             // Navigation
-            if ((onGoToArtist != null && artists.any { it.id != null }) || (onGoToAlbum != null && !albumName.isNullOrBlank())) {
+            if (artistAction != null || (onGoToAlbum != null && !albumName.isNullOrBlank())) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Material3CardsGroup(
                         items =
                             buildList {
-                                if (onGoToArtist != null) {
-                                    artists.forEach { artist ->
-                                        artist.id?.let { artistId ->
-                                            add(
-                                                Material3CardItem(
-                                                    icon = MetrolistIcons.Outlined.Person,
-                                                    title = { Text(stringResource(R.string.view_artist)) },
-                                                    description = { Text(artist.displayName) },
-                                                    onClick = {
-                                                        onGoToArtist(artistId)
-                                                        onDismiss()
-                                                    },
-                                                ),
-                                            )
-                                        }
-                                    }
+                                artistAction?.let { action ->
+                                    add(
+                                        Material3CardItem(
+                                            icon = action.icon,
+                                            title = { Text(action.title) },
+                                            description = action.description?.let { description -> { Text(description) } },
+                                            onClick = action.onClick,
+                                        ),
+                                    )
                                 }
                                 onGoToAlbum?.let { action ->
                                     albumName?.takeIf { it.isNotBlank() }?.let {

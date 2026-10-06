@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Geen verborgen bibliotheekitems</string>
     <string name="hidden_playlists_empty_desc">Items die je verbergt van je bibliotheek zullen hier verschijnen.</string>
     <string name="hide_from_library">Verberg van bibliotheek</string>
+    <string name="hide_from_library_local">Lokaal verbergen</string>
     <string name="hide_explicit">Expliciete inhoud verbergen</string>
     <string name="hide_explicit_desc">Verberg expliciete muziek van browsen, zoeken en afspelen.</string>
     <string name="explicit_only">Laad alleen expliciete muziek zien</string>
@@ -1188,4 +1189,13 @@
     <string name="app_language_description">De taal waarin de app wordt weergegeven.</string>
     <string name="play_music_videos_description">Toon de video bij nummers die er een hebben (verbruikt meer data).</string>
     <string name="cast_description">Speel muziek af op je tv, Chromecast of Sonos-speakers via hetzelfde wifi-netwerk.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Luisterbeurten</string>
+    <string name="statistics_chart_less">Minder</string>
+    <string name="statistics_chart_more">Meer</string>
+    <string name="statistics_chart_hour">Uur</string>
+    <string name="collection_sort_most_played">Meest afgespeeld</string>
+    <string name="library_grid_columns">Kolommen in het bibliotheekraster</string>
+    <string name="artist_play_all">Alles afspelen</string>
 </resources>

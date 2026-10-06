@@ -55,6 +55,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -415,6 +416,9 @@ class AndroidPlayerPlatform(
             }
         }
     }
+
+    @Composable
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = rememberSongsPlaylistAdder(koinInject())
 
     @Composable
     override fun QueueMenu(

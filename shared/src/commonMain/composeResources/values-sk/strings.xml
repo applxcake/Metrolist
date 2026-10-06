@@ -234,6 +234,7 @@
     <string name="hidden_playlists_empty">Žiadne skryté položky knižnice</string>
     <string name="hidden_playlists_empty_desc">Položky, ktoré skryjete na obrazovke Knižnica, sa zobrazia tu.</string>
     <string name="hide_from_library">Skryť z knižnice</string>
+    <string name="hide_from_library_local">Skryť lokálne</string>
     <string name="hide_explicit">Skryť nevhodný obsah</string>
     <string name="hide_explicit_desc">Skryť skladby s explicitným obsahom pri prehliadaní, vyhľadávaní a prehrávaní.</string>
     <string name="explicit_only">Zobraziť iba explicitivné skladby</string>
@@ -757,4 +758,13 @@
     <string name="play_music_videos_description">Zobrazí video pri piesňach, ktoré ho majú (spotrebuje viac dát).</string>
     <string name="cast_description">Prehráva hudbu na televízore, Chromecaste alebo reproduktoroch Sonos v rovnakej sieti Wi-Fi.</string>
     <string name="app_language">Jazyk aplikácie</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Prehratia</string>
+    <string name="statistics_chart_less">Menej</string>
+    <string name="statistics_chart_more">Viac</string>
+    <string name="statistics_chart_hour">Hodina</string>
+    <string name="collection_sort_most_played">Najprehrávanejšie</string>
+    <string name="library_grid_columns">Stĺpce mriežky knižnice</string>
+    <string name="artist_play_all">Prehrať všetko</string>
 </resources>

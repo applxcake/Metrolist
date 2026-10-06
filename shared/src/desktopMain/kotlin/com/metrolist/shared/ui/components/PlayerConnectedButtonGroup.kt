@@ -118,40 +118,6 @@ actual fun PlayerConnectedButtonGroup(
                 onQueueClick,
                 isQueueActive,
             ),
-            onDeviceConnectClick?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Outlined.Devices,
-                    stringResource(Res.string.device_connect_title),
-                    it,
-                    isDeviceConnectActive,
-                )
-            },
-            onCastClick
-                ?.takeIf {
-                    Settings.shared.isPlayerCastButtonVisible
-                }?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
-            onLyricsClick?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Default.Lyrics,
-                    stringResource(Res.string.lyrics),
-                    it,
-                    isLyricsActive,
-                )
-            },
-        )
-    val rightActions =
-        listOfNotNull(
-            onVideoClick?.takeIf { Settings.shared.showPlayerVideoButton }?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Filled.Movie,
-                    stringResource(Res.string.video_viewer),
-                    it,
-                    isVideoActive,
-                )
-            },
-            onSubtitleClick?.let {
-                PlayerControlAction(MetrolistIcons.Default.ClosedCaption, stringResource(Res.string.subtitles), it, isSubtitleActive)
-            },
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     MetrolistIcons.Outlined.Bedtime,
@@ -167,6 +133,14 @@ actual fun PlayerConnectedButtonGroup(
                     stringResource(Res.string.shuffle),
                     it,
                     isShuffled,
+                )
+            },
+            onLyricsClick?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Default.Lyrics,
+                    stringResource(Res.string.lyrics),
+                    it,
+                    isLyricsActive,
                 )
             },
             onRepeatClick?.let {
@@ -188,6 +162,32 @@ actual fun PlayerConnectedButtonGroup(
                             RepeatMode.OFF -> null
                         },
                 )
+            },
+        )
+    val rightActions =
+        listOfNotNull(
+            onDeviceConnectClick?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Outlined.Devices,
+                    stringResource(Res.string.device_connect_title),
+                    it,
+                    isDeviceConnectActive,
+                )
+            },
+            onCastClick
+                ?.takeIf {
+                    Settings.shared.isPlayerCastButtonVisible
+                }?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
+            onVideoClick?.takeIf { Settings.shared.showPlayerVideoButton }?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Filled.Movie,
+                    stringResource(Res.string.video_viewer),
+                    it,
+                    isVideoActive,
+                )
+            },
+            onSubtitleClick?.let {
+                PlayerControlAction(MetrolistIcons.Default.ClosedCaption, stringResource(Res.string.subtitles), it, isSubtitleActive)
             },
             onMiniplayerClick?.let {
                 PlayerControlAction(
@@ -247,7 +247,7 @@ actual fun PlayerConnectedButtonGroup(
             if (sectioned) {
                 listOf(leftActions, listOf(volumeAction) + rightActions)
             } else {
-                listOf(listOf(volumeAction) + leftActions + rightActions)
+                listOf(leftActions + volumeAction + rightActions)
             }
         groups.forEachIndexed { groupIndex, actions ->
             if (groupIndex > 0) Spacer(Modifier.weight(1f))

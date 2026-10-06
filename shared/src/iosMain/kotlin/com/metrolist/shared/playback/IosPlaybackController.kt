@@ -13,7 +13,9 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.selectRadioQueueChip
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -206,6 +208,7 @@ internal class IosPlaybackController(
     private var currentRadioPlaylistId: String? = null
     private var currentRadioParams: String? = null
     private var isFiniteQueue = false
+    private var recommendationsSongsOnly = false
     private val canAutoLoadMore: Boolean
         get() =
             Settings.shared.autoLoadMore &&
@@ -509,10 +512,12 @@ internal class IosPlaybackController(
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
+        songsOnly: Boolean,
     ) {
         val songs = queue.ifEmpty { listOf(song) }
         val index = songs.indexOfFirst { it === song }.takeIf { it >= 0 } ?: songs.indexOf(song).coerceAtLeast(0)
         clearRadioState()
+        recommendationsSongsOnly = songsOnly
         isFiniteQueue = queue.isNotEmpty()
         requestPlayback(song, songs, index)
         if (queue.size <= 1) bootstrapRecommendations(song.id)
@@ -795,7 +800,14 @@ internal class IosPlaybackController(
             val excludedIds =
                 (player.songQueue.value + activeQueue + retainedSuggestions).mapTo(mutableSetOf()) { it.id } +
                     setOfNotNull(seedSongId, player.currentSong.value?.id, pendingPlayback.value?.song?.id)
-            val recommendations = page.songs.filterNot { it.id in excludedIds }.distinctBy(SongItem::id)
+            val recommendations =
+                buildRadioQueueRecommendations(
+                    page.songs,
+                    excludedIds,
+                    QUEUE_SOURCE_AUTO_MIX,
+                    { false },
+                    songsOnly = recommendationsSongsOnly,
+                )
             val continuation = page.continuation?.takeIf(seenContinuations::add)
             if (recommendations.isNotEmpty() || continuation == null) {
                 return firstPage.copy(songs = recommendations, continuation = continuation)
@@ -1059,7 +1071,11 @@ internal class IosPlaybackController(
         if (queue.displayedItems.isEmpty()) return
         val state =
             IosPersistedPlaybackState(
-                queue = queue.copy(currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)),
+                queue =
+                    queue.copy(
+                        currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices),
+                        recommendationsSongsOnly = recommendationsSongsOnly,
+                    ),
                 positionMs = pending?.startPositionMs ?: player.currentPosition.value,
                 repeatMode = repeatMode.value,
                 queueTitle = queueTitle.value,
@@ -1157,6 +1173,7 @@ internal class IosPlaybackController(
             }
 
             if (queueSnapshot.displayedItems.isEmpty() || queueSnapshot.currentIndex !in queueSnapshot.displayedItems.indices) return
+            recommendationsSongsOnly = queueSnapshot.recommendationsSongsOnly
             currentRadioSeedId = radioSeed
             currentRadioPlaylistId = radioPlaylist
             this.currentRadioParams = radioParams

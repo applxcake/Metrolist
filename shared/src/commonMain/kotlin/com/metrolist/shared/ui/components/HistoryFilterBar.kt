@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -43,9 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.playlist_direction_ascending
+import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
+import org.jetbrains.compose.resources.stringResource
 
 data class HistoryFilterBarText(
     val searchLabel: String,
@@ -65,6 +71,8 @@ fun HistoryFilterBar(
     onQueryChange: (String) -> Unit,
     sort: HistorySortMode,
     onSortChange: (HistorySortMode) -> Unit,
+    sortDirection: SortDirection,
+    onSortDirectionChange: (SortDirection) -> Unit,
     isSelectMode: Boolean,
     onSelectModeChange: (Boolean) -> Unit,
     selectedCount: Int,
@@ -152,7 +160,7 @@ fun HistoryFilterBar(
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
-                            onClick = { onSortChange(sort.next()) },
+                            onClick = { sortExpanded = true },
                         ) {
                             Text(
                                 text = text.sortLabels.getValue(sort),
@@ -163,9 +171,20 @@ fun HistoryFilterBar(
                         }
                     },
                     trailingButton = {
-                        SplitButtonDefaults.TonalTrailingButton(
-                            checked = sortExpanded,
-                            onCheckedChange = { sortExpanded = it },
+                        SplitButtonDefaults.TrailingButton(
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            elevation = ButtonDefaults.filledTonalButtonElevation(),
+                            onClick = {
+                                onSortDirectionChange(
+                                    if (sortDirection ==
+                                        SortDirection.ASCENDING
+                                    ) {
+                                        SortDirection.DESCENDING
+                                    } else {
+                                        SortDirection.ASCENDING
+                                    },
+                                )
+                            },
                             modifier =
                                 Modifier.clip(
                                     RoundedCornerShape(
@@ -178,12 +197,21 @@ fun HistoryFilterBar(
                             shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
                         ) {
                             val rotation by animateFloatAsState(
-                                targetValue = if (sortExpanded) 180f else 0f,
+                                targetValue = if (sortDirection == SortDirection.ASCENDING) 180f else 0f,
                                 label = "History sort arrow",
                             )
                             Icon(
                                 imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-                                contentDescription = text.sortOptions,
+                                contentDescription =
+                                    stringResource(
+                                        if (sortDirection ==
+                                            SortDirection.ASCENDING
+                                        ) {
+                                            Res.string.playlist_direction_descending
+                                        } else {
+                                            Res.string.playlist_direction_ascending
+                                        },
+                                    ),
                                 modifier =
                                     Modifier
                                         .size(SplitButtonDefaults.TrailingIconSize)
@@ -249,9 +277,4 @@ fun HistoryFilterBar(
             }
         }
     }
-}
-
-private fun HistorySortMode.next(): HistorySortMode {
-    val values = HistorySortMode.entries
-    return values[(values.indexOf(this) + 1) % values.size]
 }

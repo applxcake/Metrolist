@@ -1212,7 +1212,13 @@ class LyricsTranslationClient(
 
                 provider.equals("Google Translate", ignoreCase = true) -> {
                     val result = translateWithGoogle(sample, targetLanguage, translationMode).getOrThrow()
-                    AiLyricsProbeResult(translatedSample = result.translatedLines?.firstOrNull()?.trim().orEmpty())
+                    AiLyricsProbeResult(
+                        translatedSample =
+                            result.translatedLines
+                                ?.firstOrNull()
+                                ?.trim()
+                                .orEmpty(),
+                    )
                 }
 
                 else -> {
@@ -1245,7 +1251,11 @@ class LyricsTranslationClient(
                         ).getOrThrow()
                     AiLyricsProbeResult(
                         detectionNeedsTranslation = detection,
-                        translatedSample = translated.translatedLines?.firstOrNull()?.trim().orEmpty(),
+                        translatedSample =
+                            translated.translatedLines
+                                ?.firstOrNull()
+                                ?.trim()
+                                .orEmpty(),
                     )
                 }
             }

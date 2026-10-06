@@ -67,4 +67,17 @@
     <string name="play_music_videos_description">جن گانوں کی ویڈیو ہے ان کی ویڈیو دکھائیں (زیادہ ڈیٹا خرچ ہوتا ہے)۔</string>
     <string name="cast_description">اسی وائی فائی سے جڑے اپنے ٹی وی، Chromecast یا Sonos اسپیکروں پر موسیقی چلائیں۔</string>
     <string name="app_language">ایپ کی زبان</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">سننے کی تعداد</string>
+    <string name="statistics_chart_less">کم</string>
+    <string name="statistics_chart_more">زیادہ</string>
+    <string name="statistics_chart_hour">گھنٹہ</string>
+    <string name="hide_from_library_local">اس آلے پر چھپائیں</string>
+    <string name="collection_sort_most_played">سب سے زیادہ چلائے گئے</string>
+    <string name="library_grid_columns">لائبریری گرڈ کے کالم</string>
+    <string name="artist_play_all">سب چلائیں</string>
+    <string name="play_next">اگلا چلائیں</string>
+    <string name="add_to_queue">قطار میں شامل کریں</string>
+    <string name="remove_from_playlist">پلے لسٹ سے ہٹائیں</string>
 </resources>

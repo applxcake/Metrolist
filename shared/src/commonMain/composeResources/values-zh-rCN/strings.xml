@@ -460,6 +460,7 @@
     <string name="settings_show_secret">显示秘密</string>
     <string name="settings_hide_secret">隐藏秘密</string>
     <string name="hide_from_library">从库中隐藏</string>
+    <string name="hide_from_library_local">在此设备上隐藏</string>
     <string name="back">返回</string>
     <string name="material_you_description">使用生成的 Material 配色方案</string>
     <string name="theme_palette_style_system_description">系统颜色启用时由 Android 控制</string>
@@ -532,4 +533,13 @@
     <string name="play_music_videos_description">歌曲有视频时显示视频（会消耗更多流量）。</string>
     <string name="cast_description">在连接同一 Wi-Fi 的电视、Chromecast 或 Sonos 音箱上播放音乐。</string>
     <string name="app_language">应用语言</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">收听次数</string>
+    <string name="statistics_chart_less">较少</string>
+    <string name="statistics_chart_more">较多</string>
+    <string name="statistics_chart_hour">小时</string>
+    <string name="collection_sort_most_played">播放次数最多</string>
+    <string name="library_grid_columns">音乐库网格列数</string>
+    <string name="artist_play_all">全部播放</string>
 </resources>

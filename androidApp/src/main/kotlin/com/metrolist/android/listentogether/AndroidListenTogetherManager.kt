@@ -1,6 +1,7 @@
 package com.metrolist.android.listentogether
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -57,6 +58,15 @@ object AndroidListenTogetherManager {
         get() = _isGuestPlaybackLocked.value
 
     private var managerObserverJob: Job? = null
+    private var notifications: ListenTogetherNotifications? = null
+
+    fun setScreenVisible(visible: Boolean) {
+        notifications?.screenVisible?.value = visible
+    }
+
+    fun respondToNotification(intent: Intent) {
+        notifications?.respond(intent)
+    }
 
     private fun bindManager(manager: ListenTogetherManager) {
         managerObserverJob?.cancel()
@@ -94,6 +104,7 @@ object AndroidListenTogetherManager {
                 sharedManager ?: createManager(applicationContext).also {
                     sharedManager = it
                     bindManager(it)
+                    notifications = ListenTogetherNotifications(applicationContext, it, scope)
                 }
             }
         AndroidDeviceConnect.manager.remote.transferBlocked = { manager.hasActiveOrPendingRoom }

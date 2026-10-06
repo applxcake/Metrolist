@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
@@ -77,7 +78,13 @@ internal class DesktopQueueRadio(
                 if (!shouldCommit()) return@withLock null
                 val candidates =
                     selectFreshRecommendations(
-                        varyRadioRecommendations(songs),
+                        buildRadioQueueRecommendations(
+                            varyRadioRecommendations(songs),
+                            queuedIds,
+                            QUEUE_SOURCE_AUTO_MIX,
+                            isBlocked,
+                            songsOnly = queue.recommendationsSongsOnly,
+                        ),
                         queuedIds,
                         recentIds,
                         limit,

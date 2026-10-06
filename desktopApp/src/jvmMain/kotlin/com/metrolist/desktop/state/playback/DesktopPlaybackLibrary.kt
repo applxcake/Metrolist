@@ -177,7 +177,7 @@ internal class DesktopPlaybackLibrary(
             val result =
                 try {
                     require(songs.isNotEmpty())
-                    val local = userPlaylists.any { it.id == playlistId && it.isLocal }
+                    val local = playlistId.startsWith("LP") || userPlaylists.any { it.id == playlistId && it.isLocal }
                     for (song in songs) {
                         val addition = addSong(playlistId, song, local)
                         if (addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue

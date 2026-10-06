@@ -68,4 +68,17 @@
     <string name="play_music_videos_description">වීඩියෝ ඇති ගීතවල වීඩියෝ පෙන්වන්න (වැඩි දත්ත ප්‍රමාණයක් වැය වේ).</string>
     <string name="cast_description">එකම Wi-Fi ජාලයට සම්බන්ධ ඔබේ රූපවාහිනිය, Chromecast හෝ Sonos ස්පීකරවල සංගීතය වාදනය කරන්න.</string>
     <string name="app_language">යෙදුමේ භාෂාව</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">සවන් දුන් වාර</string>
+    <string name="statistics_chart_less">අඩු</string>
+    <string name="statistics_chart_more">වැඩි</string>
+    <string name="statistics_chart_hour">පැය</string>
+    <string name="hide_from_library_local">මෙම උපාංගයේ සඟවන්න</string>
+    <string name="collection_sort_most_played">වැඩිපුරම වාදනය කළ</string>
+    <string name="library_grid_columns">පුස්තකාල ජාලයේ තීරු</string>
+    <string name="artist_play_all">සියල්ල වාදනය කරන්න</string>
+    <string name="play_next">ඊළඟට වාදනය කරන්න</string>
+    <string name="add_to_queue">පෝලිමට එක් කරන්න</string>
+    <string name="remove_from_playlist">ධාවන ලැයිස්තුවෙන් ඉවත් කරන්න</string>
 </resources>

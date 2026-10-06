@@ -54,6 +54,31 @@ class CollectionSortTest {
         )
     }
 
+    @Test
+    fun mostPlayedUsesCountsBeyondTopHundredAndKeepsUnplayedSongs() {
+        val songs = (0..110).map { song(it.toString(), "Track $it", "Artist") }
+        val counts = songs.associate { it.id to CollectionMeta(0, 0, playCount = it.id.toInt()) }
+        val sorted = songs.presentCollection("", CollectionSort.MOST_PLAYED) { counts[it.id] }
+        assertEquals(songs.reversed(), sorted)
+        assertEquals(
+            listOf(songs[1], songs[10], songs[11]),
+            songs.presentCollection("Track 1", CollectionSort.MOST_PLAYED, SortDirection.ASCENDING) { counts[it.id] }.take(3),
+        )
+        assertEquals(songs, songs.presentCollection("", CollectionSort.MOST_PLAYED) { null })
+    }
+
+    @Test
+    fun directionReversesEveryCollectionCriterionAfterFiltering() {
+        val songs = listOf(song("one", "Alpha", "Artist A"), song("two", "Beta", "Artist B"), song("three", "Other", "Different"))
+        val meta = mapOf("one" to CollectionMeta(1, 10, 100, 2), "two" to CollectionMeta(2, 20, 200, 3))
+        for (sort in CollectionSort.entries) {
+            val ascending = songs.presentCollection("artist", sort, SortDirection.ASCENDING) { meta[it.id] }
+            val descending = songs.presentCollection("artist", sort, SortDirection.DESCENDING) { meta[it.id] }
+            assertEquals(listOf(songs[0], songs[1]), ascending)
+            assertEquals(ascending.reversed(), descending)
+        }
+    }
+
     private fun song(
         id: String,
         title: String,

@@ -242,4 +242,14 @@
     <string name="play_music_videos_description">동영상이 있는 노래는 동영상을 보여 줘요(데이터를 더 사용해요).</string>
     <string name="cast_description">같은 Wi-Fi에 연결된 TV, Chromecast 또는 Sonos 스피커에서 음악을 재생해요.</string>
     <string name="app_language">앱 언어</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">재생 횟수</string>
+    <string name="statistics_chart_less">적음</string>
+    <string name="statistics_chart_more">많음</string>
+    <string name="statistics_chart_hour">시간</string>
+    <string name="hide_from_library_local">이 기기에서 숨기기</string>
+    <string name="collection_sort_most_played">가장 많이 재생한 순</string>
+    <string name="library_grid_columns">라이브러리 격자 열 수</string>
+    <string name="artist_play_all">모두 재생</string>
 </resources>

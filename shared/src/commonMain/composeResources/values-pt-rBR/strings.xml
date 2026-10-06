@@ -240,6 +240,7 @@
     <string name="hidden_playlists_empty">Nenhum item oculto na biblioteca</string>
     <string name="hidden_playlists_empty_desc">Itens que você ocultar da Biblioteca irão aparecer aqui.</string>
     <string name="hide_from_library">Ocultar da biblioteca</string>
+    <string name="hide_from_library_local">Ocultar localmente</string>
     <string name="hide_explicit">Ocultar conteúdo explícito</string>
     <string name="hide_explicit_desc">Oculte músicas explícitas da navegação, pesquisa, e reprodução.</string>
     <string name="explicit_only">Mostrar apenas músicas explícitas</string>
@@ -1815,4 +1816,13 @@
     <string name="app_language_description">O idioma em que o aplicativo é exibido.</string>
     <string name="play_music_videos_description">Mostra o vídeo das músicas que têm um (consome mais dados).</string>
     <string name="cast_description">Reproduz música na sua TV, Chromecast ou caixas de som Sonos conectados à mesma rede Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Reproduções</string>
+    <string name="statistics_chart_less">Menos</string>
+    <string name="statistics_chart_more">Mais</string>
+    <string name="statistics_chart_hour">Hora</string>
+    <string name="collection_sort_most_played">Mais reproduzidas</string>
+    <string name="library_grid_columns">Colunas da grade da biblioteca</string>
+    <string name="artist_play_all">Reproduzir tudo</string>
 </resources>

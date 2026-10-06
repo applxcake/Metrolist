@@ -1462,7 +1462,8 @@ class MusicService :
         fromRemote: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
-    ) = queueCoordinator.playQueue(songs, startIndex, queueTitle, finite, fromRemote, shuffleModeEnabled, playlistPage)
+        songsOnly: Boolean = false,
+    ) = queueCoordinator.playQueue(songs, startIndex, queueTitle, finite, fromRemote, shuffleModeEnabled, playlistPage, songsOnly)
 
     fun extendPlaylistBeforeSkip(): Boolean = queueCoordinator.extendPlaylistBeforeSkip()
 

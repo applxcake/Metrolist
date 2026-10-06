@@ -238,6 +238,7 @@
     <string name="hidden_playlists_empty">Cap element ocult de la biblioteca</string>
     <string name="hidden_playlists_empty_desc">Els elements que amagues de la pantalla de la biblioteca apareixeran aquí.</string>
     <string name="hide_from_library">Amaga de la biblioteca</string>
+    <string name="hide_from_library_local">Amaga localment</string>
     <string name="hide_explicit">Amaga el contingut explícit</string>
     <string name="hide_explicit_desc">Amaga cançons explícites de la navegació, la cerca i la reproducció.</string>
     <string name="explicit_only">Mostra només cançons explícites</string>
@@ -2035,4 +2036,13 @@
     <string name="app_language_description">L’idioma en què es mostra l’aplicació.</string>
     <string name="play_music_videos_description">Mostra el vídeo de les cançons que en tenen (consumeix més dades).</string>
     <string name="cast_description">Reprodueix música al televisor, al Chromecast o als altaveus Sonos connectats a la mateixa xarxa Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Escoltes</string>
+    <string name="statistics_chart_less">Menys</string>
+    <string name="statistics_chart_more">Més</string>
+    <string name="statistics_chart_hour">Hora</string>
+    <string name="collection_sort_most_played">Més reproduïdes</string>
+    <string name="library_grid_columns">Columnes de la graella de la biblioteca</string>
+    <string name="artist_play_all">Reprodueix-ho tot</string>
 </resources>

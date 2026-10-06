@@ -249,4 +249,14 @@
     <string name="play_music_videos_description">Показва видеоклипа на песните, които имат такъв (използва повече данни).</string>
     <string name="cast_description">Пуска музика на телевизор, Chromecast или тонколони Sonos в същата Wi-Fi мрежа.</string>
     <string name="app_language">Език на приложението</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Слушания</string>
+    <string name="statistics_chart_less">По-малко</string>
+    <string name="statistics_chart_more">Повече</string>
+    <string name="statistics_chart_hour">Час</string>
+    <string name="hide_from_library_local">Скриване локално</string>
+    <string name="collection_sort_most_played">Най-възпроизвеждани</string>
+    <string name="library_grid_columns">Колони в мрежата на библиотеката</string>
+    <string name="artist_play_all">Пускане на всички</string>
 </resources>
