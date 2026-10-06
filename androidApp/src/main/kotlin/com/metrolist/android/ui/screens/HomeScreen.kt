@@ -145,6 +145,8 @@ fun HomeScreen(
     val resources = LocalResources.current
     val uiState by viewModel.shared.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
@@ -276,6 +278,8 @@ fun HomeScreen(
             },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
+            currentSongId = currentSong?.id,
+            isPlaying = isPlaying,
             isLandscape = isLandscape,
             speedDialSurpriseAtEndOfFirstPage = true,
             listState = listState,

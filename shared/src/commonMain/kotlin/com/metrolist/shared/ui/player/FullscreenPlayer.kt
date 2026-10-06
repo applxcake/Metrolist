@@ -168,7 +168,7 @@ fun FullscreenPlayerContent(
                 val videoModifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(24.dp)) else Modifier)
+                        .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(16.dp)) else Modifier)
 
                 if (showVideoSurface) {
                     LocalPlayerPlatform.current.MusicVideoSurface(
@@ -187,8 +187,8 @@ fun FullscreenPlayerContent(
                             Modifier
                                 .fillMaxWidth(if (isSplitScreen) 1f else 0.8f)
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(28.dp))
-                                .shadow(24.dp, RoundedCornerShape(28.dp)),
+                                .clip(RoundedCornerShape(16.dp))
+                                .shadow(24.dp, RoundedCornerShape(16.dp)),
                         contentScale = ContentScale.Crop,
                     )
                 }

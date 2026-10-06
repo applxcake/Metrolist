@@ -828,7 +828,7 @@ private fun ArtistSectionContent(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },

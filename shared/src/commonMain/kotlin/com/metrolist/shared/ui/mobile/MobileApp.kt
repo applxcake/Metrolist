@@ -861,6 +861,8 @@ fun MobileApp(
                                                 onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                                 onAlbumClick = { open(MobileRoute.Album(it, "")) },
                                                 onPlayAlbum = ::playAlbum,
+                                                currentSongId = playerState.currentSong?.id,
+                                                isPlaying = playerState.isPlaying,
                                                 isItemEnabled = isHomeItemEnabled,
                                                 listState = homeListState,
                                                 onLoadMoreRetry = homeViewModel::loadMoreSections,

@@ -434,7 +434,7 @@ fun YTGridItem(
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
-                if (item is SongItem) {
+                if (item is SongItem || item is EpisodeItem) {
                     SongThumbnailPlayOverlay(
                         isActive = isCurrent,
                         isPlaying = isPlaying,
@@ -621,7 +621,7 @@ fun YTListItem(
                     contentScale = ContentScale.Crop,
                 )
             }
-            if (item is SongItem) {
+            if (item is SongItem || item is EpisodeItem) {
                 SongThumbnailPlayOverlay(
                     isActive = isCurrent,
                     isPlaying = isPlaying,

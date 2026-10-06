@@ -189,13 +189,13 @@ fun PlaylistHeaderMedium(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (cover != null) {
-                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)))
+                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(8.dp)))
             } else if (playlist?.isLocal == true) {
-                LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)))
+                LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.size(160.dp).clip(RoundedCornerShape(8.dp)))
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = Modifier.size(160.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -291,15 +291,15 @@ private fun PlaylistHeaderCompact(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
     ) {
         if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)))
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
             Spacer(Modifier.height(16.dp))
         } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)))
+            LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
             Spacer(Modifier.height(16.dp))
         } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -316,7 +316,7 @@ private fun PlaylistHeaderCompact(
             AsyncImage(
                 url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
                 previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.height(16.dp))
@@ -371,13 +371,13 @@ private fun PlaylistHeaderWide(
         horizontalAlignment = Alignment.Start,
     ) {
         if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
         } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
+            LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
         } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -393,7 +393,7 @@ private fun PlaylistHeaderWide(
             AsyncImage(
                 url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                 previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
         }

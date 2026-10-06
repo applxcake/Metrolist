@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +62,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
@@ -78,6 +80,8 @@ fun PodcastLibraryScreen(
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val bottomInset = LocalMiniPlayerBottomInset.current
 
@@ -233,6 +237,8 @@ fun PodcastLibraryScreen(
                         items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
                             PodcastLibraryEpisodeRow(
                                 song = song,
+                                isActive = currentSong?.id == song.song.id,
+                                isPlaying = isPlaying,
                                 onClick = {
                                     playerConnection?.playQueue(
                                         sortedDownloaded.map { it.toSongItem() },
@@ -475,6 +481,8 @@ private fun DownloadSortHeader(
 @Composable
 private fun PodcastLibraryEpisodeRow(
     song: Song,
+    isActive: Boolean,
+    isPlaying: Boolean,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onDownload: (() -> Unit)?,
@@ -486,12 +494,19 @@ private fun PodcastLibraryEpisodeRow(
         shape = RoundedCornerShape(18.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AsyncImage(
-                model = song.song.thumbnailUrl,
-                contentDescription = song.song.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)),
-            )
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(8.dp))) {
+                AsyncImage(
+                    model = song.song.thumbnailUrl,
+                    contentDescription = song.song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                SongThumbnailPlayOverlay(
+                    isActive = isActive,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(8.dp),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     song.song.title,

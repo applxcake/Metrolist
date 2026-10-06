@@ -121,6 +121,8 @@ fun HomeScreen() {
             onArtistClick = ArtistState::fetchArtistData,
             onAlbumClick = PlaylistAlbumState::fetchAlbumData,
             onPlayAlbum = { PlaylistAlbumState.playAlbum(it.id) },
+            currentSongId = PlayerState.currentTrack?.id,
+            isPlaying = PlayerState.isPlaying,
             isLandscape = true,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
