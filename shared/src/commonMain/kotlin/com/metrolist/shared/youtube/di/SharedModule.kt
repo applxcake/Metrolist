@@ -40,7 +40,15 @@ val sharedModule =
             }
         }
         single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
-        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get(), MetrolistInnerTubeLogger, cipherService = get()) }
+        single<YtConfigParser> {
+            YtConfigParserImpl(
+                get(),
+                get(),
+                get(),
+                MetrolistInnerTubeLogger,
+                cipherService = get<YouTubeCipherService>(),
+            )
+        }
 
         single { ClientHealthTracker() }
         single<ClientHealthMonitor> { get<ClientHealthTracker>() }
@@ -53,7 +61,7 @@ val sharedModule =
         single<StreamExtractor> {
             InnerTubeExtractor(
                 configParser = get(),
-                cipherService = get(),
+                cipherService = get<YouTubeCipherService>(),
                 innerTube = get<InnerTube>(),
                 fallbackStrategy = get(),
                 tokenProvider = get<TokenProvider>(),
