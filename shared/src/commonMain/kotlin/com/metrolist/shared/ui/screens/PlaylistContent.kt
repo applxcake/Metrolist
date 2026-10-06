@@ -528,9 +528,9 @@ fun PlaylistContent(
 @Composable
 private fun LazyItemScope.PlaylistSongItem(
     song: SongItem,
-    index: Int,
     key: String,
     modifier: Modifier,
+    container: @Composable (@Composable () -> Unit) -> Unit,
     currentSongId: String?,
     isPlaying: Boolean,
     isDownloaded: Boolean,
@@ -543,28 +543,7 @@ private fun LazyItemScope.PlaylistSongItem(
     onReorderDragStarted: () -> Unit,
 ) {
     if (reorderableState == null) {
-        SongListItem(
-            song = song,
-            index = null,
-            isCurrent = song.id == currentSongId,
-            isPlaying = isPlaying,
-            isDownloaded = isDownloaded,
-            onClick = onClick,
-            onShowMenu = onShowMenu,
-            onLongClick = onLongClick,
-            onArtistClick = onArtistClick,
-            trailingContent = trailingContent,
-            showThumbnail = true,
-        )
-    } else {
-        ReorderableItem(
-            state = reorderableState,
-            key = key,
-        ) {
-            val dragHandleModifier =
-                Modifier.draggableHandle(
-                    onDragStarted = { _ -> onReorderDragStarted() },
-                )
+        container {
             SongListItem(
                 song = song,
                 index = null,
@@ -576,17 +555,42 @@ private fun LazyItemScope.PlaylistSongItem(
                 onLongClick = onLongClick,
                 onArtistClick = onArtistClick,
                 trailingContent = trailingContent,
-                modifier = modifier,
                 showThumbnail = true,
-                leadingContent = {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.DragIndicator,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                    )
-                },
             )
+        }
+    } else {
+        ReorderableItem(
+            state = reorderableState,
+            key = key,
+        ) {
+            val dragHandleModifier =
+                Modifier.draggableHandle(
+                    onDragStarted = { _ -> onReorderDragStarted() },
+                )
+            container {
+                SongListItem(
+                    song = song,
+                    index = null,
+                    isCurrent = song.id == currentSongId,
+                    isPlaying = isPlaying,
+                    isDownloaded = isDownloaded,
+                    onClick = onClick,
+                    onShowMenu = onShowMenu,
+                    onLongClick = onLongClick,
+                    onArtistClick = onArtistClick,
+                    trailingContent = trailingContent,
+                    modifier = modifier,
+                    showThumbnail = true,
+                    leadingContent = {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.DragIndicator,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                        )
+                    },
+                )
+            }
         }
     }
 }
@@ -611,26 +615,26 @@ private fun LazyItemScope.PlaylistSongItemRow(
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
 ) {
-    trackContainer(song, reorderableState != null) {
-        GroupedListItem(index = index, count = count, modifier = modifier) {
-            PlaylistSongItem(
-                song = song,
-                index = index,
-                key = itemKey,
-                modifier = Modifier.fillMaxWidth(),
-                currentSongId = currentSongId,
-                isPlaying = isPlaying,
-                isDownloaded = isDownloaded,
-                onClick = { onTrackClick(song, sourceIndex) },
-                onShowMenu = { onTrackMenuClick(song, sourceIndex) },
-                onLongClick = onTrackLongClick?.let { { it(song) } },
-                onArtistClick = onArtistClick,
-                trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
-                reorderableState = reorderableState,
-                onReorderDragStarted = onReorderDragStarted,
-            )
-        }
-    }
+    PlaylistSongItem(
+        song = song,
+        key = itemKey,
+        modifier = Modifier.fillMaxWidth(),
+        container = { content ->
+            trackContainer(song, reorderableState != null) {
+                GroupedListItem(index = index, count = count, modifier = modifier, content = content)
+            }
+        },
+        currentSongId = currentSongId,
+        isPlaying = isPlaying,
+        isDownloaded = isDownloaded,
+        onClick = { onTrackClick(song, sourceIndex) },
+        onShowMenu = { onTrackMenuClick(song, sourceIndex) },
+        onLongClick = onTrackLongClick?.let { { it(song) } },
+        onArtistClick = onArtistClick,
+        trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
+        reorderableState = reorderableState,
+        onReorderDragStarted = onReorderDragStarted,
+    )
 }
 
 @Composable

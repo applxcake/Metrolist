@@ -159,6 +159,25 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun draggingAcrossMultiplePositionsPersistsTheFinalLikedOrder() {
+        val songs = (0..7).map { testSong.copy(id = "song-$it") }
+        SongLikeState.replaceLikesFromRemote(songs)
+        val moving = songs[1]
+
+        for (target in songs.drop(2)) {
+            SongLikeState.moveLike(moving.id, target.id)
+            assertEquals(moving, SongLikeState.likedSongs[SongLikeState.likedSongs.indexOf(target) + 1])
+        }
+        assertEquals(songs.filterNot { it == moving } + moving, SongLikeState.likedSongs)
+
+        SongLikeState.moveLike(moving.id, songs.first().id)
+        SongLikeState.refreshFromSettings()
+        SongLikeState.replaceLikesFromRemote(songs)
+
+        assertEquals(listOf(moving) + songs.filterNot { it == moving }, SongLikeState.likedSongs)
+    }
+
+    @Test
     fun remoteRefreshPreservesPersistedManualOrder() {
         val first = testSong.copy(id = "first")
         val second = testSong.copy(id = "second")

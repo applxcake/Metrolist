@@ -45,6 +45,22 @@ class PlaylistSongSortingTest {
     }
 
     @Test
+    fun playlistOccurrenceKeysRemainStableThroughoutConsecutiveMoves() {
+        val entries = (0..7).map { songs[it % songs.size].copy(playlistSetVideoId = "entry-$it") }
+        val reordered = entries.toMutableList()
+        val originalKeys = entries.zip(entries.playlistLazyItemKeys()).toMap()
+        val moving = entries[1]
+
+        for (targetIndex in listOf(2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0)) {
+            reordered.add(targetIndex, reordered.removeAt(reordered.indexOf(moving)))
+            val currentKeys = reordered.playlistLazyItemKeys()
+            assertEquals(originalKeys, reordered.zip(currentKeys).toMap())
+            assertEquals(originalKeys.getValue(moving), currentKeys[targetIndex])
+        }
+        assertEquals(listOf(moving) + entries.filterNot { it == moving }, reordered)
+    }
+
+    @Test
     fun supportsEveryPlaylistSortWithoutMutatingInput() {
         assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING).map { it.id })
         assertEquals(listOf("3", "2", "1"), songs.sortedForPlaylist(PlaylistSongSort.TITLE, SortDirection.ASCENDING).map { it.id })
