@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.preserveKnownPlaylistEditability
+import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.add_to_playlist
@@ -42,8 +45,11 @@ import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +66,22 @@ internal fun MobilePlaylistActions(
                     it.id != "LP_WEEKLY_MOST" && it.id != "LP_MONTHLY_MOST"
             }
         }
+    LaunchedEffect(workflow.song != null) {
+        if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
+            try {
+                val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
+                val playlists =
+                    database
+                        .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
+                        .filterIsInstance<PlaylistItem>()
+                database.syncRemotePlaylists(playlists)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Saved playlists remain available when refreshing the remote list fails.
+            }
+        }
+    }
     workflow.song?.let { _ ->
         ModalBottomSheet(
             onDismissRequest = { workflow.dismissSong() },

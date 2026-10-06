@@ -58,3 +58,12 @@ inline fun historyEntryTimeText(
     } else {
         formatRelativeTime()
     }
+
+fun HistoryEntryUi.toSongItem(): SongItem =
+    SongItem(
+        id = songId,
+        title = title,
+        artists = artists.split(", ").filter(String::isNotBlank).map { ArtistTiny(null, it) },
+        album = album?.let { AlbumTiny(null, it) },
+        thumbnail = thumbnailUrl,
+    )

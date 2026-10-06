@@ -505,13 +505,10 @@ class YouTubeRepository(
             ArtistPageResult(emptyMap())
         }
 
-    suspend fun getArtistSongs(channelId: String): List<SongItem> =
-        getArtist(channelId)
-            .sections
-            .values
-            .flatten()
-            .filterIsInstance<SongItem>()
-            .distinctBy { it.id }
+    suspend fun getArtistSongs(
+        channelId: String,
+        page: ArtistPageResult? = null,
+    ): List<SongItem> = loadArtistSongs(page ?: getArtist(channelId), ::getBrowseItems)
 
     suspend fun getPlaylist(
         playlistId: String,

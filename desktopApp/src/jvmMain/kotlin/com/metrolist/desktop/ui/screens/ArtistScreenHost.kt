@@ -83,7 +83,6 @@ fun ArtistScreenHost() {
                         Settings.shared.enableAppleMusicArtistImages &&
                         (!ArtistState.isAppleMusicImageLookupComplete || ArtistState.appleMusicArtworkUrl != null)
                 },
-            monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: ArtistState.artistLastFmListeners,
         )
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
     LaunchedEffect(artist?.id) {
@@ -132,6 +131,7 @@ fun ArtistScreenHost() {
         onLikeSong = PlayerState::toggleLike,
         onBackClick = navigator::goBack,
         onMenuClick = artistMenu::open,
+        onPlayAllClick = ArtistState::playAllArtistSongs,
         onShuffleClick = ArtistState::shuffleArtistSongs,
         onMixClick = ArtistState::startArtistRadio,
         isSubscribed = ArtistState.artistIsSubscribed,

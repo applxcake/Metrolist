@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,6 +88,7 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist_actions
 import com.metrolist.shared.generated.resources.artist_latest_release
+import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
@@ -154,6 +156,7 @@ fun ArtistScreen(
     onLikeSong: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)? = null,
+    onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onRefreshClick: (() -> Unit)? = null,
@@ -197,6 +200,7 @@ fun ArtistScreen(
                 onLikeSong = onLikeSong,
                 onBackClick = onBackClick,
                 onMenuClick = onMenuClick,
+                onPlayAllClick = onPlayAllClick,
                 onShuffleClick = onShuffleClick,
                 onMixClick = onMixClick,
                 onRefreshClick = onRefreshClick,
@@ -303,6 +307,7 @@ private fun ArtistScreenContent(
     onLikeSong: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)?,
+    onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onRefreshClick: (() -> Unit)? = null,
@@ -340,6 +345,7 @@ private fun ArtistScreenContent(
                     onBackClick = onBackClick,
                     onMenuClick = onMenuClick,
                     onRefreshClick = onRefreshClick,
+                    onPlayAllClick = onPlayAllClick,
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
                     onSubscribeClick = onSubscribeClick,
@@ -476,6 +482,7 @@ private fun ArtistHeader(
     onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)?,
     onRefreshClick: (() -> Unit)?,
+    onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onSubscribeClick: () -> Unit,
@@ -518,6 +525,7 @@ private fun ArtistHeader(
                     showSubscribe = showSubscribe,
                     showMonthlyListeners = showMonthlyListeners,
                     showSubscriberCount = showSubscriberCount,
+                    onPlayAllClick = onPlayAllClick,
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
                     onSubscribeClick = onSubscribeClick,
@@ -678,6 +686,7 @@ private fun ArtistHeaderDetails(
     showSubscribe: Boolean,
     showMonthlyListeners: Boolean,
     showSubscriberCount: Boolean,
+    onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onSubscribeClick: () -> Unit,
@@ -709,15 +718,20 @@ private fun ArtistHeaderDetails(
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }
         val buttonPadding = if (isWide) 20.dp else 14.dp
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.weight(1f)) {
+            Box {
                 if (showSubscribe) {
                     ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
                 }
+            }
+            FilledTonalButton(onClick = onPlayAllClick, modifier = Modifier.height(40.dp)) {
+                Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.artist_play_all), maxLines = 1)
             }
             val actionButtonHeight = 40.dp
             SplitButtonLayout(

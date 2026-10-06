@@ -38,7 +38,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
     private val onDownloadSongs: (List<SongItem>) -> Unit,
-    private val onAddToPlaylist: (SongItem) -> Unit,
+    private val onAddToPlaylist: (List<SongItem>) -> Unit,
 ) : PlayerPlatform {
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
@@ -117,7 +117,7 @@ internal class MobilePlayerPlatform(
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
                     onStartRadio = { viewModel.startRadio(song) },
-                    onAddToPlaylist = { onAddToPlaylist(song) },
+                    onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
                     onDownload = { onDownloadSongs(listOf(song)) },
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
@@ -221,6 +221,9 @@ internal class MobilePlayerPlatform(
     override fun rememberSongDownloader(): (List<SongItem>) -> Unit = onDownloadSongs
 
     @Composable
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = onAddToPlaylist
+
+    @Composable
     override fun QueueMenu(
         song: SongItem,
         durationText: String?,
@@ -255,7 +258,7 @@ internal class MobilePlayerPlatform(
                 onGoToAlbum = onGoToAlbum,
                 onAddToPlaylist = {
                     onDismiss()
-                    onAddToPlaylist(song)
+                    onAddToPlaylist(listOf(song))
                 },
             ),
         )

@@ -141,7 +141,9 @@ internal fun DesktopQueueContent(
             queueState.entries.firstOrNull { it.key == entryKey }?.song
         }
 
-    fun selectedSongs() = selectedEntryKeys.mapNotNull(::songFor)
+    fun selectedSongs() =
+        queueState.entries.filter { it.key in selectedEntryKeys }.map { it.song } +
+            suggestedTracks.filter { it.entryKey in selectedEntryKeys }.mapNotNull { songFor(it.entryKey) }
 
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -212,6 +214,14 @@ internal fun DesktopQueueContent(
 
                         is QueueEvent.RemoveTrack -> {
                             PlayerState.removeQueueOccurrence(event.entryKey)?.let { pendingRemoval = it }
+                        }
+
+                        QueueEvent.SelectAll -> {
+                            selectedEntryKeys = queueState.entries.mapTo(mutableSetOf()) { it.key }
+                        }
+
+                        QueueEvent.AddSelectedToPlaylist -> {
+                            PlayerState.showAddToPlaylistSongs = selectedSongs()
                         }
 
                         QueueEvent.ClearSelection -> {

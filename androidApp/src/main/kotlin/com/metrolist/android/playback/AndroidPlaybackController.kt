@@ -54,9 +54,10 @@ class AndroidPlaybackController(
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
+        songsOnly: Boolean,
     ) {
         val songs = queue.ifEmpty { listOf(song) }
-        connection.playQueue(songs, songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+        connection.playQueue(songs, songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0), songsOnly = songsOnly)
     }
 
     override fun togglePlayPause() = connection.togglePlayPause()

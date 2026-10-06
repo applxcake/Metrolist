@@ -240,4 +240,14 @@
     <string name="play_music_videos_description">Vis videoen til songar som har ein (brukar meir data).</string>
     <string name="cast_description">Spel musikk på TV-en, Chromecast eller Sonos-høgtalarar på same Wi-Fi.</string>
     <string name="app_language">Språk i appen</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Avspelingar</string>
+    <string name="statistics_chart_less">Færre</string>
+    <string name="statistics_chart_more">Fleire</string>
+    <string name="statistics_chart_hour">Time</string>
+    <string name="hide_from_library_local">Gøym lokalt</string>
+    <string name="collection_sort_most_played">Mest spelte</string>
+    <string name="library_grid_columns">Kolonnar i bibliotekrutenettet</string>
+    <string name="artist_play_all">Spel alle</string>
 </resources>

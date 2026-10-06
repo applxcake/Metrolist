@@ -95,7 +95,10 @@ import kotlin.math.roundToInt
     ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
-fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
+fun StorageSettingsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToDownloads: () -> Unit,
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -824,6 +827,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     isLast = true,
                 )
             }
+
+            SettingsSubScreenGroup(
+                items = listOf(SettingsSubScreenItem(title = stringResource(R.string.downloads), onClick = onNavigateToDownloads)),
+            )
 
             // ===== DOWNLOADS SECTION =====
             SettingsSubScreenGroup(

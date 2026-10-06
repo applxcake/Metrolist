@@ -21,6 +21,13 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 - Match existing code style; comment only non-obvious logic
 - Do **not** use hardcoded English (`"en"`) or country (`"US"`) defaults. Always derive locale from system locale, user settings, or resource directories. Never silently fall back to English.
 
+## Pull requests
+
+- When a PR fixes an issue, always reference it in the PR body with `fixes: #<issue>` or `resolves: #<issue>`. When an issue is associated with the PR but is not resolved by it, use `related to: #<issue>`.
+- Only when pushing without a PR, put the issue reference in the commit message instead, using the same keywords. When there is a PR, keep the reference in the PR body.
+- Keep the PR body to a few lines of plain prose, without lists. Describe concretely what the PR does. Omit filler, boilerplate, generic claims, and unnecessary commentary.
+- Keep both PR bodies and commit messages clean, factual, and accurate to the actual changes. Never invent work performed, test results, or issue resolutions.
+
 ## Code quality constraints
 
 - **No hardcoded strings.** Never hardcode user-facing strings or UI text in Kotlin code. Always extract strings into `shared/src/commonMain/composeResources/values/strings.xml` and access them via `stringResource(Res.string.<key>)` or `pluralStringResource(Res.plurals.<key>, ...)`. All user-facing strings must be localized across supported languages.

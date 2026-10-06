@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
@@ -123,6 +124,7 @@ import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
+import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
@@ -132,6 +134,7 @@ import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.BrowseScreen
+import com.metrolist.android.ui.screens.DownloadsScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
@@ -716,6 +719,13 @@ fun MetrolistApp(
                         }
                     }
 
+                    val isInPipMode = LocalIsInPipMode.current
+                    val listenTogetherVisible = currentRoute == Screen.ListenTogether && !isPlayerExpandedOrExpanding && !isInPipMode
+                    LifecycleResumeEffect(listenTogetherVisible) {
+                        AndroidListenTogetherManager.setScreenVisible(listenTogetherVisible)
+                        onPauseOrDispose { AndroidListenTogetherManager.setScreenVisible(false) }
+                    }
+
                     // IME resizing can briefly give a collapsed sheet positive progress without opening the player.
                     val isPlayerExpanded = playerBottomSheetState.isExpanded
                     var lyricsVisible by remember { mutableStateOf(false) }
@@ -774,6 +784,18 @@ fun MetrolistApp(
 
                             IncomingDestination.Library -> {
                                 navigationState.topLevelRoute = Screen.Library
+                            }
+
+                            IncomingDestination.Downloads -> {
+                                pendingOpenPlayer = false
+                                if (hasMedia) playerBottomSheetState.collapseSoft()
+                                navigator.navigate(Screen.Downloads)
+                            }
+
+                            IncomingDestination.ListenTogetherRoom -> {
+                                pendingOpenPlayer = false
+                                if (hasMedia) playerBottomSheetState.collapseSoft()
+                                navigator.navigate(Screen.ListenTogether)
                             }
 
                             IncomingDestination.Updates -> {
@@ -891,7 +913,6 @@ fun MetrolistApp(
                         }
                     }
 
-                    val isInPipMode = LocalIsInPipMode.current
                     val isPlayerConnected by playerConnection.isConnected.collectAsState()
                     val videoPlayer = if (isPlayerConnected) playerConnection.videoPlayer else null
                     val playbackResource by playerConnection.currentPlaybackResource.collectAsState()
@@ -957,6 +978,7 @@ fun MetrolistApp(
                                             var showAccountMenu by remember { mutableStateOf(false) }
 
                                             TopAppBar(
+                                                expandedHeight = TabTopBarHeight,
                                                 navigationIcon = {
                                                 },
                                                 title = {
@@ -988,6 +1010,14 @@ fun MetrolistApp(
                                                     )
                                                 },
                                                 actions = {
+                                                    if (navigationState.topLevelRoute == Screen.Library) {
+                                                        IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
+                                                            Icon(
+                                                                MetrolistIcons.Outlined.Download,
+                                                                contentDescription = stringResource(R.string.downloads),
+                                                            )
+                                                        }
+                                                    }
                                                     val pinnedIds = PinnableAppItem.loadPinnedIds()
                                                     PinnableAppItem.entries.forEach { item ->
                                                         val isPinned = item.id in pinnedIds
@@ -1572,6 +1602,10 @@ sealed class IncomingDestination {
 
     object Library : IncomingDestination()
 
+    object Downloads : IncomingDestination()
+
+    object ListenTogetherRoom : IncomingDestination()
+
     object Updates : IncomingDestination()
 
     object Login : IncomingDestination()
@@ -1657,6 +1691,8 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
     return when (action) {
         MainActivity.ACTION_SEARCH -> IncomingDestination.Search(null)
         MainActivity.ACTION_LIBRARY -> IncomingDestination.Library
+        MainActivity.ACTION_DOWNLOADS -> IncomingDestination.Downloads
+        MainActivity.ACTION_LISTEN_TOGETHER -> IncomingDestination.ListenTogetherRoom
         MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
         MainActivity.ACTION_LOGIN -> IncomingDestination.Login
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
@@ -1712,6 +1748,7 @@ fun getEntryProvider(
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
+                topAppBarScrollBehavior = topAppBarScrollBehavior,
                 libraryViewModel = libraryViewModel,
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -2032,8 +2069,15 @@ fun getEntryProvider(
             PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
+        entry<Screen.Downloads>(metadata = navTabMetadata) {
+            DownloadsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
         entry<Screen.Storage>(metadata = navTabMetadata) {
-            StorageSettingsScreen(onNavigateBack = { navigator.goBack() })
+            StorageSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToDownloads = { navigator.navigate(Screen.Downloads) },
+            )
         }
     }
 

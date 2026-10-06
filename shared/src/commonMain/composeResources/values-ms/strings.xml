@@ -219,6 +219,7 @@
     <string name="hidden_playlists_empty">Tiada item pustaka yang disembunyikan</string>
     <string name="hidden_playlists_empty_desc">Item yang anda sembunyikan daripada skrin Perpustakaan akan dipaparkan di sini.</string>
     <string name="hide_from_library">Sembunyikan daripada perpustakaan</string>
+    <string name="hide_from_library_local">Sembunyikan secara setempat</string>
     <string name="hide_explicit">Sembunyikan kandungan eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu dengan kandungan eksplisit daripada paparan pelayaran, carian dan main semula.</string>
     <string name="explicit_only">Tunjukkan lagu eksplisit sahaja</string>
@@ -1010,4 +1011,13 @@
     <string name="play_music_videos_description">Paparkan video bagi lagu yang mempunyainya (menggunakan lebih banyak data).</string>
     <string name="cast_description">Mainkan muzik pada TV, Chromecast atau pembesar suara Sonos yang disambungkan ke Wi-Fi yang sama.</string>
     <string name="app_language">Bahasa aplikasi</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Main balik</string>
+    <string name="statistics_chart_less">Kurang</string>
+    <string name="statistics_chart_more">Lebih</string>
+    <string name="statistics_chart_hour">Jam</string>
+    <string name="collection_sort_most_played">Paling kerap dimainkan</string>
+    <string name="library_grid_columns">Lajur grid pustaka</string>
+    <string name="artist_play_all">Mainkan semua</string>
 </resources>

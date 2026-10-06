@@ -231,6 +231,7 @@
     <string name="hidden_playlists_empty">గ్రంథాలయంలో ఏవి దాచిన విషయాలు లేవు</string>
     <string name="hidden_playlists_empty_desc">విషయాలు గ్రంథాలయం నుండి దాచితె ఇక్కడ కనిపిస్తాయి.</string>
     <string name="hide_from_library">గ్రంథాలయం నుండి దాచండి</string>
+    <string name="hide_from_library_local">ఈ పరికరంలో దాచు</string>
     <string name="hide_explicit">అభ్యంతరకరమైన కంటెంట్‌ను దాచు</string>
     <string name="hide_explicit_desc">బ్రౌజింగ్, శోధన మరియు ప్లేబ్యాక్ నుండి స్పష్ట పాటలను దాచు.</string>
     <string name="explicit_only">స్పష్ట పాటలు మాత్రమే చూపించండి</string>
@@ -481,4 +482,13 @@
     <string name="play_music_videos_description">వీడియో ఉన్న పాటలకు వీడియో చూపించండి (ఎక్కువ డేటా ఖర్చవుతుంది).</string>
     <string name="cast_description">అదే వైఫైకి కనెక్ట్ అయిన మీ టీవీ, Chromecast లేదా Sonos స్పీకర్లలో సంగీతం వినండి.</string>
     <string name="app_language">యాప్ భాష</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">విన్న సార్లు</string>
+    <string name="statistics_chart_less">తక్కువ</string>
+    <string name="statistics_chart_more">ఎక్కువ</string>
+    <string name="statistics_chart_hour">గంట</string>
+    <string name="collection_sort_most_played">ఎక్కువగా ప్లే చేసినవి</string>
+    <string name="library_grid_columns">లైబ్రరీ గ్రిడ్ నిలువు వరుసలు</string>
+    <string name="artist_play_all">అన్నీ ప్లే చేయి</string>
 </resources>

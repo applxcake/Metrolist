@@ -34,6 +34,7 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
@@ -78,13 +79,6 @@ fun ArtistScreenHost(
     var selectedMenuArtist by remember { mutableStateOf<ArtistItem?>(null) }
     var showArtistMenu by remember(artistId) { mutableStateOf(false) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
-    val artistSongs =
-        remember(sections) {
-            sections.values
-                .flatten()
-                .filterIsInstance<SongItem>()
-                .distinctBy { it.id }
-        }
     val displayArtist =
         info?.let { artist ->
             val appleMusicImage = uiState.appleMusicArtworkUrl
@@ -94,7 +88,6 @@ fun ArtistScreenHost(
             artist.copy(
                 banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
                 thumbnail = appleMusicImage ?: artist.thumbnail.takeIf { showYouTubeImage },
-                monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
             )
         }
 
@@ -107,6 +100,18 @@ fun ArtistScreenHost(
         Settings.shared.lastResolvedContentLanguage,
     ) {
         viewModel.shared.refreshAppleMusicArtwork()
+    }
+
+    fun playArtistSongs(shuffle: Boolean) {
+        val artist = displayArtist ?: return
+        scope.launch {
+            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id, ArtistPageResult(sections, sectionBrowseIds))
+            if (shuffle) {
+                playerConnection?.shuffleQueue(songs, artist.title, songsOnly = true)
+            } else {
+                playerConnection?.playQueue(songs, 0, artist.title, shuffleModeEnabled = false, songsOnly = true)
+            }
+        }
     }
 
     fun refresh() = viewModel.shared.refresh {}
@@ -177,13 +182,8 @@ fun ArtistScreenHost(
         onLikeSong = { SongLikeState.toggleLike(it) },
         onBackClick = onBackClick,
         onMenuClick = { showArtistMenu = true },
-        onShuffleClick = {
-            displayArtist?.let { artist ->
-                if (artistSongs.isNotEmpty()) {
-                    playerConnection?.shuffleQueue(artistSongs, artist.title)
-                }
-            }
-        },
+        onPlayAllClick = { playArtistSongs(false) },
+        onShuffleClick = { playArtistSongs(true) },
         onMixClick = {
             displayArtist?.let { artist ->
                 scope.launch {
@@ -219,7 +219,7 @@ fun ArtistScreenHost(
                     onShuffle = {
                         scope.launch {
                             val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id)
-                            playerConnection?.shuffleQueue(songs, artist.title)
+                            playerConnection?.shuffleQueue(songs, artist.title, songsOnly = true)
                         }
                     },
                     onShare = {
@@ -258,11 +258,7 @@ fun ArtistScreenHost(
                 ArtistMenu(
                     artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
                     onDismiss = { showArtistMenu = false },
-                    onShuffle = {
-                        if (artistSongs.isNotEmpty()) {
-                            playerConnection?.shuffleQueue(artistSongs, displayArtist.title)
-                        }
-                    },
+                    onShuffle = { playArtistSongs(true) },
                     onShare = {
                         val chooser =
                             Intent

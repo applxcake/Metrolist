@@ -320,7 +320,7 @@ fun AlbumScreen(
                                 SwipeGestureHandler(
                                     onSwipeLeft = { playerConnection?.addToQueue(song) },
                                     onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                                    enabled = Settings.shared.swipeToSong,
+                                    enabled = playerConnection != null && Settings.shared.swipeToSong,
                                     content = content,
                                 )
                             },

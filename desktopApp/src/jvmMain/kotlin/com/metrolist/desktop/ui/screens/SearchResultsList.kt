@@ -32,6 +32,7 @@ import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.episode
@@ -79,6 +80,9 @@ fun SearchResultsList(
                 },
     ) {
         SearchScreen(
+            itemContainer = { item, content ->
+                if (item is SongItem) SongSwipeActions(item, content = content) else content()
+            },
             uiState = uiState,
             text = searchScreenText(),
             onQueryChange = { SearchState.onQueryChange(it) },
@@ -120,7 +124,7 @@ fun SearchResultsList(
                             ).shuffled()
                             .takeIf { it.isNotEmpty() }
                             ?.let {
-                                PlayerState.playTrack(it.first(), it)
+                                PlayerState.playTrack(it.first(), it, songsOnly = true)
                             }
                     }
                 }

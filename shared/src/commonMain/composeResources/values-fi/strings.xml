@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Ei piilotettuja kohteita kirjastossa</string>
     <string name="hidden_playlists_empty_desc">Kappaleet, jotka piilotat kirjastonäkymästä, ilmestyvät tänne.</string>
     <string name="hide_from_library">Piilota kirjastosta</string>
+    <string name="hide_from_library_local">Piilota paikallisesti</string>
     <string name="hide_explicit">Piilota sopimaton sisältö</string>
     <string name="hide_explicit_desc">Piilota sopimattomat kappaleet hausta, selausnäkymistä ja toistosta.</string>
     <string name="explicit_only">Näytä vain sopimattomat kappaleet</string>
@@ -2021,4 +2022,13 @@
     <string name="app_language_description">Kieli, jolla sovellus näytetään.</string>
     <string name="play_music_videos_description">Näytä video kappaleista, joilla sellainen on (käyttää enemmän dataa).</string>
     <string name="cast_description">Toista musiikkia televisiossa, Chromecastissa tai Sonos-kaiuttimissa samassa Wi-Fi-verkossa.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Kuuntelukerrat</string>
+    <string name="statistics_chart_less">Vähemmän</string>
+    <string name="statistics_chart_more">Enemmän</string>
+    <string name="statistics_chart_hour">Tunti</string>
+    <string name="collection_sort_most_played">Eniten toistetut</string>
+    <string name="library_grid_columns">Kirjastoruudukon sarakkeet</string>
+    <string name="artist_play_all">Toista kaikki</string>
 </resources>

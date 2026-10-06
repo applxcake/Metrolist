@@ -56,6 +56,7 @@ interface PlaybackController {
     fun play(
         song: SongItem,
         queue: List<SongItem> = listOf(song),
+        songsOnly: Boolean = false,
     )
 
     fun playQueue(

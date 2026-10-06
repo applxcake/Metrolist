@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,7 @@ fun HistoryEntryRow(
     onToggleSelection: () -> Unit,
     onEdit: (() -> Unit)? = null,
     onDelete: () -> Unit,
+    onSongMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     groupPosition: HistoryEntryGroupPosition = HistoryEntryGroupPosition.SINGLE,
     editText: String = stringResource(Res.string.edit),
@@ -74,12 +76,14 @@ fun HistoryEntryRow(
         }
 
     Surface(
-        onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(vertical = 1.dp)
-                .semantics {
+                .combinedClickable(
+                    onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
+                    onLongClick = onSongMenu,
+                ).semantics {
                     if (isSelectMode) this.selected = isSelected
                 },
         shape = shape,
@@ -123,8 +127,8 @@ fun HistoryEntryRow(
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
+                        MetrolistIcons.Outlined.Edit,
+                        contentDescription = editText,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -163,6 +167,11 @@ fun HistoryEntryRow(
                             )
                         },
                     )
+                }
+            }
+            onSongMenu?.let { open ->
+                IconButton(onClick = open) {
+                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }
             }
         }

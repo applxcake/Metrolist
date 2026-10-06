@@ -248,6 +248,7 @@
     <string name="hidden_playlists_empty">Brak ukrytych elementów w bibliotece</string>
     <string name="hidden_playlists_empty_desc">Elementy, które ukryjesz na ekranie biblioteki, pojawią się tutaj.</string>
     <string name="hide_from_library">Ukryj w bibliotece</string>
+    <string name="hide_from_library_local">Ukryj lokalnie</string>
     <string name="hide_explicit">Ukryj wulgarne treści</string>
     <string name="hide_explicit_desc">Ukrywaj utwory z treściami wulgarnymi podczas przeglądania, wyszukiwania i odtwarzania.</string>
     <string name="explicit_only">Pokaż tylko utwory z treściami wulgarnymi</string>
@@ -2110,4 +2111,13 @@
     <string name="app_language_description">Język, w którym wyświetla się aplikacja.</string>
     <string name="play_music_videos_description">Pokazuj teledysk do piosenek, które go mają (zużywa więcej danych).</string>
     <string name="cast_description">Odtwarzaj muzykę na telewizorze, Chromecaście lub głośnikach Sonos w tej samej sieci Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Odsłuchania</string>
+    <string name="statistics_chart_less">Mniej</string>
+    <string name="statistics_chart_more">Więcej</string>
+    <string name="statistics_chart_hour">Godzina</string>
+    <string name="collection_sort_most_played">Najczęściej odtwarzane</string>
+    <string name="library_grid_columns">Kolumny siatki biblioteki</string>
+    <string name="artist_play_all">Odtwórz wszystko</string>
 </resources>

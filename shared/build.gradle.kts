@@ -276,6 +276,7 @@ kotlin {
                 api(libs.components.resources)
                 implementation(libs.ui.tooling.preview)
                 implementation(libs.compose.reorderable)
+                implementation(libs.swipe)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.encoding)

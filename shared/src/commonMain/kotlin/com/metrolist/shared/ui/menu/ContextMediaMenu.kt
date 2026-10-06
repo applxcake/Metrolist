@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -360,10 +359,9 @@ private fun MediaContextMenuHeader(
 private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
     val visibleActions = actions.take(3)
     if (visibleActions.isEmpty()) return
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         visibleActions.forEachIndexed { index, action ->
             val shape =
@@ -392,7 +390,7 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
             Surface(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.width(112.dp).heightIn(min = 76.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 76.dp),
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -406,9 +404,9 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         action.title,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

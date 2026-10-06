@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Walang nakatagong item sa library</string>
     <string name="hidden_playlists_empty_desc">Ang mga item na itatago mo sa Library screen ay lilitaw dito.</string>
     <string name="hide_from_library">Itago sa library</string>
+    <string name="hide_from_library_local">Itago sa device na ito</string>
     <string name="hide_explicit">Itago ang malalaswang nilalaman</string>
     <string name="hide_explicit_desc">Itago ang mga explicit na kanta sa pag-browse, search, at playback.</string>
     <string name="explicit_only">Explicit na kanta lang</string>
@@ -2018,4 +2019,13 @@
     <string name="app_language_description">Ang wikang ginagamit sa app.</string>
     <string name="play_music_videos_description">Ipakita ang video ng mga kantang mayroon nito (mas maraming data ang nagagamit).</string>
     <string name="cast_description">Magpatugtog ng musika sa iyong TV, Chromecast o mga Sonos speaker na nakakonekta sa parehong Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Mga pakikinig</string>
+    <string name="statistics_chart_less">Mas kaunti</string>
+    <string name="statistics_chart_more">Mas marami</string>
+    <string name="statistics_chart_hour">Oras</string>
+    <string name="collection_sort_most_played">Pinakamadalas patugtugin</string>
+    <string name="library_grid_columns">Mga column ng grid ng library</string>
+    <string name="artist_play_all">Patugtugin lahat</string>
 </resources>

@@ -58,7 +58,9 @@ import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
+import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -552,6 +554,20 @@ class Settings(
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey, "[]")
     var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey, "[]")
     var libraryGridView by preference(true)
+    private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
+    var libraryGridColumns: Int
+        get() = storedLibraryGridColumns.coerceIn(2, 5)
+        set(value) {
+            storedLibraryGridColumns = value.coerceIn(2, 5)
+        }
+    var librarySortDirection by preference(
+        LibrarySortDirectionKey,
+        if (libraryContentSort in setOf(LibraryContentSort.RECENTLY_ADDED, LibraryContentSort.LAST_UPDATED)) {
+            SortDirection.DESCENDING
+        } else {
+            SortDirection.ASCENDING
+        },
+    )
     var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---

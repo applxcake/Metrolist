@@ -977,4 +977,14 @@
     <string name="app_language_description">Језик на ком се приказује апликација.</string>
     <string name="play_music_videos_description">Прикажи видео за песме које га имају (троши више података).</string>
     <string name="cast_description">Пуштај музику на телевизору, Chromecast уређају или Sonos звучницима на истој Wi-Fi мрежи.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Слушања</string>
+    <string name="statistics_chart_less">Мање</string>
+    <string name="statistics_chart_more">Више</string>
+    <string name="statistics_chart_hour">Сат</string>
+    <string name="hide_from_library_local">Сакриј локално</string>
+    <string name="collection_sort_most_played">Највише пуштано</string>
+    <string name="library_grid_columns">Колоне мреже библиотеке</string>
+    <string name="artist_play_all">Пусти све</string>
 </resources>

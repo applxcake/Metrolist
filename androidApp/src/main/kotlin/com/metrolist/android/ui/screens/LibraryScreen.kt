@@ -19,12 +19,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -58,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -68,6 +64,7 @@ import com.metrolist.android.R
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -209,7 +206,7 @@ fun LibraryScreen(
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
-    var hiddenItemVersion by remember { mutableStateOf(0) }
+    val hiddenItemVersion by HiddenLibraryItems.version.collectAsState()
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
@@ -223,14 +220,7 @@ fun LibraryScreen(
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarOffset =
-        with(LocalDensity.current) {
-            (topAppBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
-        }
-    // The shared TopAppBar is part of the parent Scaffold. Reserve its full 64.dp
-    // height before the filters, then follow its collapse offset while scrolling.
-    val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
+    val topPadding = tabContentTopPadding(topAppBarScrollBehavior)
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsState()
     val moreOptionsLabel = stringResource(R.string.more_options)
     val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
@@ -251,12 +241,23 @@ fun LibraryScreen(
         )
     }
 
+    suspend fun loadSongs(item: YTItem): List<SongItem> {
+        if (item is PlaylistItem && item.isLocal) {
+            return database
+                .dao()
+                .playlistSongs(item.id)
+                .first()
+                .map { it.song.toSongItem() }
+        }
+        return loadMediaItemSongs(item)
+    }
+
     fun withSongs(
         item: YTItem,
         action: (List<SongItem>) -> Unit,
     ) {
         scope.launch {
-            val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+            val songs = runCatching { loadSongs(item) }.getOrDefault(emptyList())
             if (songs.isNotEmpty()) action(songs)
         }
     }
@@ -509,7 +510,6 @@ fun LibraryScreen(
     menuItem?.let { (hiddenItem, item) ->
         val hideFromLibrary = {
             HiddenLibraryItems.hide(hiddenItem)
-            hiddenItemVersion++
             Unit
         }
         val autoPlaylist = autoPlaylists.firstOrNull { item == null && it.type == hiddenItem.id }
@@ -544,7 +544,6 @@ fun LibraryScreen(
                     fallbackIcon = autoPlaylist.icon,
                     loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
                     showSpeedDialAction = false,
-                    hideFromLibraryLabel = stringResource(R.string.hide_from_library),
                 )
             }
 
@@ -617,6 +616,7 @@ fun LibraryScreen(
                     onDelete = { playlistToDelete = item }.takeUnless { isHistoryPlaylist },
                     onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
                     onExport = { exportItem = item },
+                    loadSongs = { loadSongs(item) },
                 )
             }
 
@@ -662,7 +662,7 @@ fun LibraryScreen(
         CollectionExportDialog(
             title = item.title,
             onDismiss = { exportItem = null },
-            loadSongs = { loadMediaItemSongs(item) },
+            loadSongs = { loadSongs(item) },
         )
     }
 
@@ -755,17 +755,17 @@ fun LibraryScreen(
         }
     }
     playlistToDelete?.let { playlist ->
-        val isLocal = playlist.isLocal
+        val deletesPlaylist = playlist.isLocal || playlist.isEditable
         AlertDialog(
             onDismissRequest = { playlistToDelete = null },
             title = {
                 Text(
-                    if (isLocal) stringResource(R.string.delete_playlist_question) else playlist.title,
+                    if (deletesPlaylist) stringResource(R.string.delete_playlist_question) else playlist.title,
                 )
             },
             text = {
                 Text(
-                    stringResource(if (isLocal) R.string.action_cannot_be_undone else R.string.remove_from_library),
+                    stringResource(if (deletesPlaylist) R.string.action_cannot_be_undone else R.string.remove_from_library),
                 )
             },
             confirmButton = {
@@ -777,7 +777,7 @@ fun LibraryScreen(
                         }
                     }
                 }) {
-                    Text(stringResource(if (isLocal) R.string.delete else R.string.remove_from_library))
+                    Text(stringResource(if (deletesPlaylist) R.string.delete else R.string.remove_from_library))
                 }
             },
             dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(R.string.cancel)) } },

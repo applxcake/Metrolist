@@ -91,17 +91,20 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.api.PlaylistRemovalFailedException
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -112,6 +115,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -164,6 +168,8 @@ fun PlaylistScreen(
     val hapticManager = rememberHapticManager()
 
     var showMenu by remember { mutableStateOf(false) }
+    val addToPlaylist = rememberSongsPlaylistAdder(koinInject())
+    var exportSongs by remember { mutableStateOf<List<SongItem>?>(null) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAddSongSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -510,7 +516,7 @@ fun PlaylistScreen(
                                 }) { Text(stringResource(R.string.done)) }
                                 TextButton(onClick = {
                                     selectedSongKeys =
-                                        if (selectedSongKeys.size == displayedSongs.size) {
+                                        if (displayedSongs.isNotEmpty() && displayedSongs.all { occurrenceKey(it) in selectedSongKeys }) {
                                             emptySet()
                                         } else {
                                             displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
@@ -518,8 +524,12 @@ fun PlaylistScreen(
                                 }) {
                                     Text(
                                         stringResource(
-                                            if (selectedSongKeys.size ==
-                                                displayedSongs.size
+                                            if (displayedSongs.isNotEmpty() &&
+                                                displayedSongs.all {
+                                                    occurrenceKey(
+                                                        it,
+                                                    ) in selectedSongKeys
+                                                }
                                             ) {
                                                 R.string.clear
                                             } else {
@@ -540,6 +550,9 @@ fun PlaylistScreen(
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     downloadSongs(selectedSongs)
                                 }) { Text(stringResource(R.string.action_download)) }
+                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { addToPlaylist(selectedSongs) }) {
+                                    Text(stringResource(R.string.add_to_playlist))
+                                }
                                 if (isEditablePlaylist) {
                                     TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                         viewModel.removeSongs(selectedSongs)
@@ -554,10 +567,15 @@ fun PlaylistScreen(
                         if (selectionMode) {
                             { song, _ ->
                                 val key = occurrenceKey(song)
-                                Checkbox(
-                                    checked = key in selectedSongKeys,
-                                    onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = key in selectedSongKeys,
+                                        onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
+                                    )
+                                    IconButton(onClick = { selectedSongForMenu = song }) {
+                                        Icon(MetrolistIcons.Default.MoreVert, stringResource(R.string.more))
+                                    }
+                                }
                             }
                         } else {
                             { song, _ ->
@@ -584,7 +602,9 @@ fun PlaylistScreen(
                                 }
                             },
                             onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                            enabled = canRemove || Settings.shared.swipeToSong,
+                            enabled =
+                                playerConnection != null && !reorderMode && !selectionMode && (canRemove || Settings.shared.swipeToSong),
+                            removeOnSwipeLeft = canRemove,
                             content = content,
                         )
                     },
@@ -697,20 +717,24 @@ fun PlaylistScreen(
                             null
                         },
                     onDelete =
-                        if (isEditablePlaylist && isLocalPlaylist) {
+                        if ((isEditablePlaylist && isLocalPlaylist) || canRemoveFromLibrary) {
                             { showDeleteDialog = true }
                         } else {
                             null
                         },
-                    onHideFromLibrary =
-                        if (canRemoveFromLibrary) {
-                            { showDeleteDialog = true }
-                        } else {
-                            null
-                        },
-                    hideFromLibraryLabel = stringResource(R.string.remove_from_library),
+                    onHideFromLibrary = { HiddenLibraryItems.hide(playlist) }.takeUnless { isHistoryPlaylistId(playlist.id) },
+                    onExport = { viewModel.withAllSongs { exportSongs = it } },
+                    loadSongs = { songs },
                 )
             }
+        }
+
+        exportSongs?.let { collection ->
+            CollectionExportDialog(
+                title = playlistInfo?.title.orEmpty(),
+                onDismiss = { exportSongs = null },
+                loadSongs = { collection },
+            )
         }
 
         if (showRenameDialog) {
@@ -762,12 +786,12 @@ fun PlaylistScreen(
                 title = {
                     Text(
                         stringResource(
-                            if (isLocalPlaylist) R.string.delete_playlist_question else R.string.remove_from_library,
+                            if (isLocalPlaylist || isEditablePlaylist) R.string.delete_playlist_question else R.string.remove_from_library,
                         ),
                     )
                 },
                 text =
-                    if (isLocalPlaylist) {
+                    if (isLocalPlaylist || isEditablePlaylist) {
                         { Text(stringResource(R.string.action_cannot_be_undone)) }
                     } else {
                         null
@@ -791,7 +815,7 @@ fun PlaylistScreen(
                             }
                         },
                     ) {
-                        Text(stringResource(if (isLocalPlaylist) R.string.delete else R.string.remove_from_library))
+                        Text(stringResource(if (isLocalPlaylist || isEditablePlaylist) R.string.delete else R.string.remove_from_library))
                     }
                 },
                 dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) } },

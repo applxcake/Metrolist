@@ -41,6 +41,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -115,7 +118,6 @@ import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
-import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.platform_ios
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
@@ -150,7 +152,6 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
-import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
@@ -168,6 +169,7 @@ import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
 import com.metrolist.shared.ui.components.PinnableAppItem
+import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
@@ -193,7 +195,6 @@ import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
-import com.metrolist.shared.ui.settings.SettingsHostAction
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -204,6 +205,7 @@ import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.settings.applyIosAppLanguage
 import com.metrolist.shared.ui.settings.rememberIosFontActions
 import com.metrolist.shared.ui.settings.rememberIosLogExportAction
+import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
@@ -261,6 +263,11 @@ fun MobileApp(
     ) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val onSwipeFeedback: (String) -> Unit = { message ->
+        snackbarHostState.currentSnackbarData?.dismiss()
+        scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
+    }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
@@ -612,6 +619,7 @@ fun MobileApp(
                 containerColor = MaterialTheme.colorScheme.surface,
             ) {
                 Scaffold(
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                     modifier = Modifier,
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {
@@ -887,7 +895,7 @@ fun MobileApp(
                                                                 selectedOption = homeState.selectedChip,
                                                                 onSelectionChange = homeViewModel::toggleChip,
                                                                 label = { it.title },
-                                                                modifier = Modifier.padding(top = 1.dp),
+                                                                modifier = Modifier.padding(top = MdSpacing.xs + MdSpacing.xxs),
                                                             )
                                                         }
                                                     }
@@ -925,6 +933,9 @@ fun MobileApp(
 
                             MobileRoute.Search -> {
                                 SearchScreen(
+                                    itemContainer = { item, content ->
+                                        if (item is SongItem) SongSwipeActions(item, onSwipeFeedback, content = content) else content()
+                                    },
                                     uiState = searchState,
                                     text = searchScreenText(),
                                     onQueryChange = { query ->
@@ -1027,12 +1038,14 @@ fun MobileApp(
                                     playbackController = playbackController,
                                     onBack = ::back,
                                     formatMonth = formatHistoryMonth,
+                                    onSongMenu = { menuItem = it to null },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
 
                             MobileRoute.Statistics -> {
                                 MobileStatisticsScreen(
+                                    onSongMenu = { menuItem = it to null },
                                     database = database,
                                     playbackController = playbackController,
                                     onBack = ::back,
@@ -1089,12 +1102,6 @@ fun MobileApp(
                                             (artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor)).value.toLong(),
                                         onSeedColorSelected = { appRevision++ },
                                         onClearSearchHistory = searchViewModel::clearSearchHistory,
-                                        blockAiSlopSourceAction =
-                                            SettingsHostAction(
-                                                id = "aiSlopSource",
-                                                title = stringResource(Res.string.open_website),
-                                                onClick = { openUrl(AiSlopBlocklist.CONTRIBUTION_URL) },
-                                            ),
                                         availablePages =
                                             buildSet {
                                                 addAll(
@@ -1304,6 +1311,9 @@ fun MobileApp(
 
                             is MobileRoute.SongCollection -> {
                                 MobileSongCollectionScreen(
+                                    onDownload = onDownloadSongs,
+                                    onAddToPlaylist = playlistWorkflow::select,
+                                    onSwipeFeedback = onSwipeFeedback,
                                     type = route.type,
                                     title = route.title,
                                     localPlaylistId = route.localPlaylistId,
@@ -1318,6 +1328,7 @@ fun MobileApp(
 
                             is MobileRoute.Album -> {
                                 MobileAlbumScreen(
+                                    onSwipeFeedback = onSwipeFeedback,
                                     albumId = route.id,
                                     fallbackTitle = route.title,
                                     playbackController = playbackController,
@@ -1357,6 +1368,9 @@ fun MobileApp(
                                     )
                                 } else if (route.id.isLikedMusicPlaylistId()) {
                                     MobileSongCollectionScreen(
+                                        onDownload = onDownloadSongs,
+                                        onAddToPlaylist = playlistWorkflow::select,
+                                        onSwipeFeedback = onSwipeFeedback,
                                         type = "liked",
                                         title = route.title.ifBlank { likedSongsName },
                                         localPlaylistId = null,
@@ -1369,6 +1383,10 @@ fun MobileApp(
                                     )
                                 } else {
                                     MobilePlaylistScreen(
+                                        onDownload = onDownloadSongs,
+                                        onAddToPlaylist = playlistWorkflow::select,
+                                        database = database,
+                                        onSwipeFeedback = onSwipeFeedback,
                                         playlistId = route.id,
                                         fallbackTitle = route.title,
                                         playbackController = playbackController,

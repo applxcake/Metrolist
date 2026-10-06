@@ -72,4 +72,17 @@
     <string name="play_music_videos_description">Vis videoen til sange, der har en (bruger mere data).</string>
     <string name="cast_description">Afspil musik på dit tv, Chromecast eller Sonos-højttalere på samme Wi-Fi.</string>
     <string name="app_language">Appens sprog</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Afspilninger</string>
+    <string name="statistics_chart_less">Færre</string>
+    <string name="statistics_chart_more">Flere</string>
+    <string name="statistics_chart_hour">Time</string>
+    <string name="hide_from_library_local">Skjul lokalt</string>
+    <string name="collection_sort_most_played">Mest afspillede</string>
+    <string name="library_grid_columns">Kolonner i biblioteksgitteret</string>
+    <string name="artist_play_all">Afspil alle</string>
+    <string name="play_next">Afspil som næste</string>
+    <string name="add_to_queue">Føj til kø</string>
+    <string name="remove_from_playlist">Fjern fra afspilningsliste</string>
 </resources>

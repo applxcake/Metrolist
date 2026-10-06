@@ -10,9 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,7 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.ThumbnailCornerRadius
@@ -113,33 +114,20 @@ fun MetadataLink(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isEmphasized = enabled && id != null && (isFocused || isHovered)
-
-    Text(
-        text = text,
-        style =
-            style.copy(
-                textDecoration = if (isEmphasized) TextDecoration.Underline else TextDecoration.None,
-            ),
-        color = if (isEmphasized) MaterialTheme.colorScheme.primary else color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            modifier.then(
-                if (enabled && id != null && onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = { onClick(id) },
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-    )
+    val linkStyles =
+        TextLinkStyles(
+            focusedStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+            hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+        )
+    val annotatedText =
+        buildAnnotatedString {
+            if (enabled && id != null && onClick != null) {
+                withLink(LinkAnnotation.Clickable(id, linkStyles) { onClick(id) }) { append(text) }
+            } else {
+                append(text)
+            }
+        }
+    MetadataText(annotatedText, modifier, style, color)
 }
 
 @Composable
@@ -177,14 +165,34 @@ fun ArtistSubtitle(
                 if (index < artists.lastIndex) append(", ")
             }
         }
-    Text(
-        text = text,
-        modifier = modifier,
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    MetadataText(text, modifier, style, color)
+}
+
+@Composable
+private fun MetadataText(
+    text: AnnotatedString,
+    modifier: Modifier,
+    style: TextStyle,
+    color: Color,
+) {
+    val configuration = LocalViewConfiguration.current
+    val linkConfiguration =
+        remember(configuration) {
+            object : ViewConfiguration by configuration {
+                // Expanded link touch targets overlap the song's play target above and beside the text.
+                override val minimumTouchTargetSize = DpSize.Zero
+            }
+        }
+    CompositionLocalProvider(LocalViewConfiguration provides linkConfiguration) {
+        Text(
+            text = text,
+            modifier = modifier,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

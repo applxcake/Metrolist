@@ -1660,6 +1660,7 @@ object PlayerState {
         songs: List<SongItem>,
         startIndex: Int = 0,
         resetRecommendations: Boolean = true,
+        songsOnly: Boolean = false,
     ) {
         val startSong = songs.getOrNull(startIndex)
         val filteredSongs = BlockedContent.filterSongs(songs)
@@ -1676,7 +1677,7 @@ object PlayerState {
         }
         val retainShuffle = Settings.shared.persistentShuffleAcrossQueues && shuffleEnabled
         syncSession.resetQueueMetadata()
-        queue.setQueue(filteredSongs, adjustedStartIndex)
+        queue.setQueue(filteredSongs, adjustedStartIndex, recommendationsSongsOnly = songsOnly)
         shuffleEnabled = retainShuffle
         if (retainShuffle) queue.toggleShuffle()
         queueChanged()
@@ -1970,6 +1971,7 @@ object PlayerState {
     fun playTrack(
         track: SongItem,
         list: List<SongItem>? = null,
+        songsOnly: Boolean = false,
     ) {
         val songs = list?.takeIf { it.isNotEmpty() } ?: listOf(track)
         val index = songs.indexOfQueueOccurrence(track).coerceAtLeast(0)
@@ -1994,7 +1996,7 @@ object PlayerState {
             return
         }
 
-        playTrackInternal(track, list)
+        playTrackInternal(track, list, songsOnly = songsOnly || (list === queue.items.value && queue.recommendationsSongsOnly))
     }
 
     internal suspend fun fetchPlaybackResource(
@@ -2157,6 +2159,7 @@ object PlayerState {
         track: SongItem,
         list: List<SongItem>? = null,
         startPaused: Boolean = false,
+        songsOnly: Boolean = false,
     ) {
         cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
@@ -2166,7 +2169,7 @@ object PlayerState {
                 // Set up queue if list is provided (like Android app)
                 if (!list.isNullOrEmpty()) {
                     val startIndex = list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
-                    replaceQueue(list, startIndex)
+                    replaceQueue(list, startIndex, songsOnly = songsOnly)
                     playableTrack = queue
                         .currentItem()
                         ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }

@@ -57,7 +57,6 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
-import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -357,12 +356,6 @@ fun SettingsScreen(
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                             SharedPreferences.shared.dynamicTheme
                     },
-                blockAiSlopSourceAction =
-                    SettingsHostAction(
-                        id = "aiSlopSource",
-                        title = stringResource(R.string.open_website),
-                        onClick = { runCatching { uriHandler.openUri(AiSlopBlocklist.CONTRIBUTION_URL) } },
-                    ),
                 hostChoices =
                     mapOf(
                         SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,

@@ -105,4 +105,82 @@ class MobileWorkflowsTest {
             assertEquals(song, workflow.song)
             assertEquals(listOf(false, true), attempts)
         }
+
+    @Test
+    fun batchSaveRetainsQueueOrderAndDuplicateOccurrences() =
+        runTest {
+            val playlist = PlaylistEntity(id = "LPqueue", name = "Queue")
+            val first = SongItem("first", "First", null, emptyList(), null)
+            val second = first.copy(id = "second")
+            val saved = mutableListOf<SongItem>()
+            val workflow =
+                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, song, _ ->
+                    saved += song
+                    Result.success(Unit)
+                }
+            workflow.select(listOf(first, second, first))
+            workflow.name = "Queue"
+            workflow.createPlaylist()
+            runCurrent()
+            assertEquals(listOf(first, second, first), saved)
+            assertTrue(workflow.songs.isEmpty())
+            assertFalse(workflow.busy)
+        }
+
+    @Test
+    fun batchRetryDoesNotRepeatAlreadySavedPrefix() =
+        runTest {
+            val playlist = PlaylistEntity(id = "LPqueue", name = "Queue")
+            val first = SongItem("first", "First", null, emptyList(), null)
+            val second = first.copy(id = "second")
+            val saved = mutableListOf<String>()
+            var fail = true
+            val workflow =
+                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, song, _ ->
+                    if (song.id == "second" && fail) {
+                        Result.failure(IllegalStateException())
+                    } else {
+                        saved += song.id
+                        Result.success(Unit)
+                    }
+                }
+            workflow.select(listOf(first, second, first))
+            workflow.addTo(playlist)
+            runCurrent()
+            assertEquals(listOf(second, first), workflow.songs)
+            assertEquals(listOf("first"), saved)
+            assertTrue(workflow.failed)
+            fail = false
+            workflow.addTo(playlist)
+            runCurrent()
+            assertEquals(listOf("first", "second", "first"), saved)
+            assertNull(workflow.song)
+            assertFalse(workflow.failed)
+        }
+
+    @Test
+    fun batchDuplicateConfirmationResumesAtBlockedOccurrence() =
+        runTest {
+            val playlist = PlaylistEntity(id = "LPqueue", name = "Queue")
+            val song = SongItem("song", "Song", null, emptyList(), null)
+            val saved = mutableListOf<SongItem>()
+            val workflow =
+                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, target, allowDuplicate ->
+                    if (target in saved && !allowDuplicate) {
+                        Result.failure(PlaylistSongAlreadyPresentException())
+                    } else {
+                        saved += target
+                        Result.success(Unit)
+                    }
+                }
+            workflow.select(listOf(song, song))
+            workflow.addTo(playlist)
+            runCurrent()
+            assertEquals(listOf(song), saved)
+            assertEquals(playlist, workflow.duplicate)
+            workflow.addTo(playlist, allowDuplicate = true)
+            runCurrent()
+            assertEquals(listOf(song, song), saved)
+            assertTrue(workflow.songs.isEmpty())
+        }
 }

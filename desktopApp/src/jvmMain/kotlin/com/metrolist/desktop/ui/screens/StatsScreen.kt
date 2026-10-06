@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.metrolist.desktop.history.AlbumStat
 import com.metrolist.desktop.history.ArtistStat
 import com.metrolist.desktop.history.HistoryRepository
@@ -20,12 +21,17 @@ import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
@@ -41,6 +47,8 @@ import java.time.ZonedDateTime
 
 @Composable
 fun StatsScreen() {
+    val songMenu = rememberCursorContextMenuState()
+    var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var refreshKey by remember { mutableStateOf(0) }
     var topSongs by remember { mutableStateOf<List<HistoryStat>>(emptyList()) }
@@ -116,7 +124,15 @@ fun StatsScreen() {
         }
     }
 
+    menuSong?.let { song ->
+        SongContextMenu(song = song, expanded = songMenu.expanded, offset = songMenu.offset, onDismiss = {
+            songMenu.dismiss()
+            menuSong =
+                null
+        })
+    }
     StatisticsScreen(
+        modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
         state =
             StatisticsUiState(
                 period = period,
@@ -160,6 +176,22 @@ fun StatsScreen() {
                     },
                 isLoading = isLoading,
             ),
+        onSongMenu = { item ->
+            topSongs.firstOrNull { it.songId == item.id.removePrefix("track:") }?.let { stat ->
+                menuSong =
+                    SongItem(
+                        id = stat.songId,
+                        title = stat.title,
+                        artists =
+                            stat.artists.split(", ").map {
+                                ArtistTiny(null, it)
+                            },
+                        thumbnail = stat.thumbnailUrl,
+                        album = null,
+                    )
+                songMenu.open()
+            }
+        },
         onPeriodSelected = { period = it },
         onRefresh = { refreshKey++ },
         showHeader = false,

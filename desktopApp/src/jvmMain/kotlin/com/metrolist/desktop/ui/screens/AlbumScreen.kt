@@ -52,6 +52,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
@@ -93,6 +94,7 @@ fun AlbumScreen(
 
     Box(Modifier.fillMaxSize().cursorContextMenu(songMenu, openOnSecondaryClick = false)) {
         AlbumContent(
+            trackContainer = { song, content -> SongSwipeActions(song, content = content) },
             album = album,
             songs = displayedSongs,
             searchQuery = searchQuery,

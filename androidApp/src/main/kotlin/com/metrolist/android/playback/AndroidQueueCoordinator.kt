@@ -276,6 +276,7 @@ internal class AndroidQueueCoordinator(
         fromRemote: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
+        songsOnly: Boolean = false,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -305,6 +306,7 @@ internal class AndroidQueueCoordinator(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
                 startPlaying = true,
+                recommendationsSongsOnly = songsOnly,
             )
             if (shuffleEnabled) player.toggleShuffle()
             _shuffleModeEnabled.value = player.isShuffleEnabled
@@ -515,6 +517,7 @@ internal class AndroidQueueCoordinator(
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = generatedQueueSourceTitle,
                 isBlocked = { song -> isSongBlocked(song.id) },
+                songsOnly = player.queueSnapshots.value.recommendationsSongsOnly,
             )
         val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
 
@@ -745,6 +748,7 @@ internal class AndroidQueueCoordinator(
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
                 isBlocked = { song -> isSongBlocked(song.id) },
+                songsOnly = player.queueSnapshots.value.recommendationsSongsOnly,
             )
 
         if (rawAdditions.isEmpty()) return false

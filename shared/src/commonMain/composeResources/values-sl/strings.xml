@@ -247,6 +247,7 @@
     <string name="hidden_playlists_empty">Nobenih skritih elementov knjižnice</string>
     <string name="hidden_playlists_empty_desc">Elementi, ki jih skrijete iz knjižnice, se bodo pojavili tukaj.</string>
     <string name="hide_from_library">Skrij iz knjižnice</string>
+    <string name="hide_from_library_local">Skrij lokalno</string>
     <string name="hide_explicit">Skrij neprimerne vsebine</string>
     <string name="hide_explicit_desc">Skrij otroku neprimerne skladbe v brskalniku in predvajanju.</string>
     <string name="explicit_only">Prikaži samo neprimerne skladbe</string>
@@ -369,4 +370,13 @@
     <string name="play_music_videos_description">Prikaži video pri pesmih, ki ga imajo (porabi več podatkov).</string>
     <string name="cast_description">Predvajaj glasbo na televizorju, Chromecastu ali zvočnikih Sonos v istem omrežju Wi-Fi.</string>
     <string name="app_language">Jezik aplikacije</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Poslušanja</string>
+    <string name="statistics_chart_less">Manj</string>
+    <string name="statistics_chart_more">Več</string>
+    <string name="statistics_chart_hour">Ura</string>
+    <string name="collection_sort_most_played">Največkrat predvajano</string>
+    <string name="library_grid_columns">Stolpci mreže knjižnice</string>
+    <string name="artist_play_all">Predvajaj vse</string>
 </resources>

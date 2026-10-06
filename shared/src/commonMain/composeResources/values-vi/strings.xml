@@ -242,4 +242,14 @@
     <string name="play_music_videos_description">Hiện video cho những bài hát có video (dùng nhiều dữ liệu hơn).</string>
     <string name="cast_description">Phát nhạc trên TV, Chromecast hoặc loa Sonos kết nối cùng mạng Wi-Fi.</string>
     <string name="app_language">Ngôn ngữ ứng dụng</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Lượt nghe</string>
+    <string name="statistics_chart_less">Ít hơn</string>
+    <string name="statistics_chart_more">Nhiều hơn</string>
+    <string name="statistics_chart_hour">Giờ</string>
+    <string name="hide_from_library_local">Ẩn trên thiết bị này</string>
+    <string name="collection_sort_most_played">Phát nhiều nhất</string>
+    <string name="library_grid_columns">Số cột lưới thư viện</string>
+    <string name="artist_play_all">Phát tất cả</string>
 </resources>

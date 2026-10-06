@@ -58,7 +58,6 @@ import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
-import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -292,10 +291,10 @@ fun PlayerCoreContent(
                 PlayerConnectedButtonGroup(
                     modifier = Modifier.weight(1f).padding(end = 4.dp),
                     sectioned = true,
-                    onShuffleClick = null,
-                    isShuffled = false,
-                    onRepeatClick = null,
-                    repeatMode = RepeatMode.OFF,
+                    onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
+                    isShuffled = PlayerState.shuffleEnabled,
+                    onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
+                    repeatMode = PlayerState.repeatMode,
                     volume = PlayerState.volume,
                     onVolumeChange = { PlayerState.setVolumeLevel(it) },
                     onQueueClick = UiState::togglePersistentPlayerDrawer,

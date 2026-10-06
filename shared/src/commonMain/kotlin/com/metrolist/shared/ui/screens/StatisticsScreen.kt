@@ -2,10 +2,10 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,11 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -68,6 +65,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_month
@@ -79,9 +77,6 @@ import com.metrolist.shared.generated.resources.statistics_activity
 import com.metrolist.shared.generated.resources.statistics_detailed
 import com.metrolist.shared.generated.resources.statistics_duration_hours_minutes
 import com.metrolist.shared.generated.resources.statistics_duration_minutes
-import com.metrolist.shared.generated.resources.statistics_hour_eleven_pm
-import com.metrolist.shared.generated.resources.statistics_hour_midnight
-import com.metrolist.shared.generated.resources.statistics_hour_noon
 import com.metrolist.shared.generated.resources.statistics_lifetime
 import com.metrolist.shared.generated.resources.statistics_listening_habits
 import com.metrolist.shared.generated.resources.statistics_no_data
@@ -93,25 +88,18 @@ import com.metrolist.shared.generated.resources.statistics_top_albums
 import com.metrolist.shared.generated.resources.statistics_top_artists
 import com.metrolist.shared.generated.resources.statistics_top_tracks
 import com.metrolist.shared.generated.resources.statistics_tracks
-import com.metrolist.shared.generated.resources.statistics_weekday_friday_short
-import com.metrolist.shared.generated.resources.statistics_weekday_monday_short
-import com.metrolist.shared.generated.resources.statistics_weekday_wednesday_short
 import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.statistics.ActivityHeatmap
+import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.utils.carouselScroll
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.time.Clock
 
 enum class StatisticsPeriod {
     WEEK,
@@ -157,6 +145,7 @@ fun StatisticsScreen(
     onRefresh: (() -> Unit)?,
     onItemClick: (StatisticsItem) -> Unit = {},
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
+    onSongMenu: ((StatisticsItem) -> Unit)? = null,
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
@@ -208,6 +197,7 @@ fun StatisticsScreen(
                         onPeriodSelected = onPeriodSelected,
                         onItemClick = onItemClick,
                         onPlayItem = onPlayItem,
+                        onSongMenu = onSongMenu,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         bottomContentPadding = bottomContentPadding,
                     )
@@ -236,6 +226,7 @@ fun StatisticsScreen(
                             onPeriodSelected = onPeriodSelected,
                             onItemClick = onItemClick,
                             onPlayItem = onPlayItem,
+                            onSongMenu = onSongMenu,
                             modifier = Modifier.weight(1f),
                             bottomContentPadding = bottomContentPadding,
                         )
@@ -281,6 +272,7 @@ private fun DetailedPane(
     onPeriodSelected: (StatisticsPeriod) -> Unit,
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
+    onSongMenu: ((StatisticsItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
 ) {
@@ -306,7 +298,7 @@ private fun DetailedPane(
             )
         }
         item {
-            StatisticsCarousel(trackCount(state.totalTracks), state.tracks, onItemClick, onPlayItem)
+            StatisticsCarousel(trackCount(state.totalTracks), state.tracks, onItemClick, onPlayItem, onSongMenu)
         }
         item {
             StatisticsCarousel(albumCount(state.albumCount), state.albums, onItemClick, onPlayItem)
@@ -401,172 +393,13 @@ private fun SummaryCard(
 }
 
 @Composable
-private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
-    val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-
-    val anim = remember { Animatable(0f) }
-    LaunchedEffect(dailyStats) {
-        anim.snapTo(0f)
-        anim.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-        )
-    }
-    val progress = anim.value
-
-    val activityDescription = "${stringResource(Res.string.statistics_activity)}: ${trackCount(dailyStats.values.sum())}"
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = activityDescription
-            },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(
-                stringResource(Res.string.statistics_weekday_monday_short),
-                "",
-                stringResource(Res.string.statistics_weekday_wednesday_short),
-                "",
-                stringResource(Res.string.statistics_weekday_friday_short),
-                "",
-                "",
-            ).forEach { label ->
-                Box(Modifier.size(width = 28.dp, height = 12.dp), contentAlignment = Alignment.CenterStart) {
-                    if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
-            repeat(15) { week ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(7) { day ->
-                        val date = start.plus(week * 7 + day, DateTimeUnit.DAY).toString()
-                        val count = dailyStats[date] ?: 0
-
-                        val weekDelay = week * 0.035f
-                        val cellProgress = ((progress - weekDelay) / (1f - weekDelay)).coerceIn(0f, 1f)
-
-                        val isWiggling = progress < 0.65f
-                        val rawRatio = (count.toFloat() / maxCount).coerceIn(0f, 1f)
-
-                        val targetColor =
-                            if (count == 0) {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                            } else {
-                                lerp(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                    MaterialTheme.colorScheme.primary,
-                                    rawRatio,
-                                )
-                            }
-
-                        val activeColor =
-                            if (isWiggling && (week + day + (progress * 20).toInt()) % 4 == 0) {
-                                val randomAlpha = (0.2f + 0.6f * sin((progress * 12f + week + day).toDouble()).toFloat().coerceIn(0f, 1f))
-                                MaterialTheme.colorScheme.primary.copy(alpha = randomAlpha)
-                            } else {
-                                targetColor
-                            }
-
-                        val color =
-                            lerp(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                                activeColor,
-                                cellProgress,
-                            )
-
-                        Box(
-                            Modifier
-                                .size(12.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(color),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
-    val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-
-    val anim = remember { Animatable(0f) }
-    LaunchedEffect(hourlyStats) {
-        anim.snapTo(0f)
-        anim.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 850, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)),
-        )
-    }
-    val progress = anim.value
-
-    val listeningDescription =
-        "${stringResource(Res.string.statistics_listening_habits)}: ${trackCount(hourlyStats.values.sum())}"
-    Column(
-        modifier =
-            Modifier.clearAndSetSemantics {
-                contentDescription = listeningDescription
-            },
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(124.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            repeat(24) { hour ->
-                val count = hourlyStats[hour] ?: 0
-                val targetFraction = (count.toFloat() / maxCount).coerceIn(0.04f, 1f)
-
-                val hourDelay = hour * 0.015f
-                val barProgress = ((progress - hourDelay) / (1f - hourDelay)).coerceIn(0f, 1f)
-
-                val wiggle =
-                    if (progress < 0.6f) {
-                        val phase = (progress * 16f + hour * 1.4f).toDouble()
-                        (sin(phase).toFloat() * 0.22f * (1f - progress / 0.6f)).coerceAtLeast(-0.03f)
-                    } else {
-                        0f
-                    }
-
-                val currentFraction = ((targetFraction + wiggle) * barProgress).coerceIn(0.04f, 1f)
-
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(currentFraction)
-                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                        .background(
-                            if (count > 0) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            },
-                        ),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(Res.string.statistics_hour_midnight), style = MaterialTheme.typography.labelSmall)
-            Text(stringResource(Res.string.statistics_hour_noon), style = MaterialTheme.typography.labelSmall)
-            Text(stringResource(Res.string.statistics_hour_eleven_pm), style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
-
-@Composable
 fun StatisticsDetailScreen(
     detail: StatisticsDetail,
     items: List<StatisticsItem>,
     onNavigateBack: () -> Unit,
     onItemClick: (StatisticsItem) -> Unit = {},
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
+    onSongMenu: ((StatisticsItem) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
@@ -616,8 +449,10 @@ fun StatisticsDetailScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable { onItemClick(item) }
-                        .padding(4.dp),
+                        .combinedClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
+                        ).padding(4.dp),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
@@ -628,6 +463,11 @@ fun StatisticsDetailScreen(
                             modifier = Modifier.fillMaxSize(),
                             shape = artworkShape,
                         )
+                        if (isTrack && onSongMenu != null) {
+                            IconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                            }
+                        }
                         if (isTrack && onPlayItem != null) {
                             IconButton(
                                 onClick = { onPlayItem(item) },
@@ -697,6 +537,7 @@ private fun StatisticsCarousel(
     items: List<StatisticsItem>,
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
+    onSongMenu: ((StatisticsItem) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -731,7 +572,9 @@ private fun StatisticsCarousel(
                         Modifier
                             .width(150.dp)
                             .clip(containerShape)
-                            .clickable(role = Role.Button) { onItemClick(item) }
+                            .combinedClickable(role = Role.Button, onClick = {
+                                onItemClick(item)
+                            }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)
                             .padding(6.dp),
                     ) {
                         Box(
@@ -743,6 +586,11 @@ private fun StatisticsCarousel(
                                 modifier = Modifier.fillMaxSize(),
                                 shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(8.dp),
                             )
+                            if (isTrack && onSongMenu != null) {
+                                IconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                }
+                            }
                             if (isTrack && onPlayItem != null) {
                                 IconButton(
                                     onClick = { onPlayItem(item) },

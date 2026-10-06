@@ -157,6 +157,7 @@ fun BrowseScreen(
                     playerConnection?.shuffleQueue(
                         GlobalYouTubeRepository.instance.getArtistSongs(artist.id),
                         artist.title,
+                        songsOnly = true,
                     )
                 }
             },

@@ -15,6 +15,7 @@ import com.metrolist.shared.generated.resources.clear_recent_from_searches_quest
 import com.metrolist.shared.generated.resources.clear_recent_searches_question
 import com.metrolist.shared.generated.resources.clear_search_history
 import com.metrolist.shared.generated.resources.clear_section
+import com.metrolist.shared.generated.resources.collection_sort_most_played
 import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
 import com.metrolist.shared.generated.resources.delete
@@ -265,6 +266,7 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
                 CollectionSort.ARTIST to stringResource(Res.string.artist),
                 CollectionSort.SIZE to stringResource(Res.string.file_size),
                 CollectionSort.LAST_USED to stringResource(Res.string.stored_sort_last_used),
+                CollectionSort.MOST_PLAYED to stringResource(Res.string.collection_sort_most_played),
             ),
         sortOptions = stringResource(Res.string.sort_options),
         selectAll = stringResource(Res.string.select_all),

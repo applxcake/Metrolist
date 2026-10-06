@@ -240,4 +240,14 @@
     <string name="play_music_videos_description">വീഡിയോ ഉള്ള പാട്ടുകളുടെ വീഡിയോ കാണിക്കുക (കൂടുതൽ ഡാറ്റ ഉപയോഗിക്കും).</string>
     <string name="cast_description">ഒരേ വൈഫൈയിൽ ബന്ധിപ്പിച്ച ടിവി, Chromecast അല്ലെങ്കിൽ Sonos സ്പീക്കറുകളിൽ പാട്ടുകൾ കേൾക്കുക.</string>
     <string name="app_language">ആപ്പിന്റെ ഭാഷ</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">കേട്ട തവണകൾ</string>
+    <string name="statistics_chart_less">കുറവ്</string>
+    <string name="statistics_chart_more">കൂടുതൽ</string>
+    <string name="statistics_chart_hour">മണിക്കൂർ</string>
+    <string name="hide_from_library_local">ഈ ഉപകരണത്തിൽ മറയ്ക്കുക</string>
+    <string name="collection_sort_most_played">ഏറ്റവും കൂടുതൽ പ്ലേ ചെയ്തത്</string>
+    <string name="library_grid_columns">ലൈബ്രറി ഗ്രിഡിലെ നിരകൾ</string>
+    <string name="artist_play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
 </resources>

@@ -236,6 +236,7 @@
     <string name="hidden_playlists_empty">Gizlenen kütüphane ögesi yok</string>
     <string name="hidden_playlists_empty_desc">Kütüphane ekranından gizlediğiniz ögeler burada görünür.</string>
     <string name="hide_from_library">Kütüphaneden gizle</string>
+    <string name="hide_from_library_local">Yerel olarak gizle</string>
     <string name="hide_explicit">Uygunsuz içeriği gizle</string>
     <string name="hide_explicit_desc">Göz atma, arama ve oynatma sırasında uygunsuz şarkıları gizleyin.</string>
     <string name="explicit_only">Yalnızca uygunsuz şarkıları göster</string>
@@ -2009,4 +2010,13 @@
     <string name="app_language_description">Uygulamanın gösterildiği dil.</string>
     <string name="play_music_videos_description">Videosu olan şarkıların videosunu gösterir (daha fazla veri kullanır).</string>
     <string name="cast_description">Aynı Wi-Fi ağına bağlı TV, Chromecast veya Sonos hoparlörlerinizde müzik çalın.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Dinlemeler</string>
+    <string name="statistics_chart_less">Daha az</string>
+    <string name="statistics_chart_more">Daha fazla</string>
+    <string name="statistics_chart_hour">Saat</string>
+    <string name="collection_sort_most_played">En çok çalınanlar</string>
+    <string name="library_grid_columns">Kitaplık ızgarası sütunları</string>
+    <string name="artist_play_all">Tümünü çal</string>
 </resources>

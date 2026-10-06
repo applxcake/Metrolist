@@ -248,4 +248,14 @@
     <string name="play_music_videos_description">Megjeleníti a videót azoknál a daloknál, amelyekhez van (több adatot használ).</string>
     <string name="cast_description">Játssz le zenét az ugyanahhoz a Wi-Fi-hálózathoz csatlakozó tévéden, Chromecastodon vagy Sonos hangszóróidon.</string>
     <string name="app_language">Alkalmazás nyelve</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Lejátszások</string>
+    <string name="statistics_chart_less">Kevesebb</string>
+    <string name="statistics_chart_more">Több</string>
+    <string name="statistics_chart_hour">Óra</string>
+    <string name="hide_from_library_local">Elrejtés helyileg</string>
+    <string name="collection_sort_most_played">Legtöbbet játszott</string>
+    <string name="library_grid_columns">Könyvtárrács oszlopai</string>
+    <string name="artist_play_all">Összes lejátszása</string>
 </resources>

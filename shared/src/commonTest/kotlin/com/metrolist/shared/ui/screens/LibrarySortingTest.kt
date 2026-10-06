@@ -6,6 +6,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.viewmodels.libraryAccountKey
@@ -14,6 +15,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 class LibrarySortingTest {
+    @Test
+    fun directionChangesOrderingWithoutChangingManualOrder() {
+        val items = listOf(playlist("a", "Alpha", addedAt = 1), playlist("b", "Beta", addedAt = 2))
+        assertEquals(items, sortLibraryItems(items, LibrarySortType.NAME, "", SortDirection.ASCENDING))
+        assertEquals(items.reversed(), sortLibraryItems(items, LibrarySortType.NAME, "", SortDirection.DESCENDING))
+        assertEquals(items, sortLibraryItems(items, LibrarySortType.RECENTLY_ADDED, "", SortDirection.ASCENDING))
+        assertEquals(items.reversed(), sortLibraryItems(items, LibrarySortType.RECENTLY_ADDED, "", SortDirection.DESCENDING))
+        assertEquals(
+            sortLibraryItems(items, LibrarySortType.MANUAL, "", SortDirection.ASCENDING),
+            sortLibraryItems(items, LibrarySortType.MANUAL, "", SortDirection.DESCENDING),
+        )
+    }
+
     @Test
     fun accountCacheKeyIncludesTheSelectedYouTubeProfile() {
         assertNotEquals(

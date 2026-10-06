@@ -22,6 +22,9 @@ import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -38,11 +41,13 @@ internal fun MobileHistoryScreen(
     playbackController: PlaybackController,
     onBack: () -> Unit,
     formatMonth: (Long) -> String,
+    onSongMenu: (SongItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val eventRows by remember(database) { database.dao().events().visibleHistoryEvents() }.collectAsState(emptyList())
     var query by remember { mutableStateOf("") }
+    var sortDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
     var sortMode by remember { mutableStateOf(HistorySortMode.NEWEST) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var isDeleting by remember { mutableStateOf(false) }
@@ -53,10 +58,11 @@ internal fun MobileHistoryScreen(
         selectedIds = selectedIds.intersect(entries.map { it.id }.toSet())
     }
     val displayedEntries =
-        remember(entries, query, sortMode) {
+        remember(entries, query, sortMode, sortDirection) {
             entries.filterAndSortHistory(
                 query = query,
                 sortMode = sortMode,
+                direction = sortDirection,
                 extractTitle = HistoryEntryUi::title,
                 extractArtists = HistoryEntryUi::artists,
                 extractAlbum = HistoryEntryUi::album,
@@ -115,6 +121,8 @@ internal fun MobileHistoryScreen(
         displayedEntries = displayedEntries,
         query = query,
         sortMode = sortMode,
+        sortDirection = sortDirection,
+        onSortDirectionChange = { sortDirection = it },
         selectedIds = selectedIds,
         isLoading = false,
         isDeleting = isDeleting,
@@ -126,7 +134,10 @@ internal fun MobileHistoryScreen(
             },
         canDeleteRemote = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
         onQueryChange = { query = it },
-        onSortChange = { sortMode = it },
+        onSortChange = {
+            sortMode = it
+            sortDirection = it.defaultDirection
+        },
         onRefresh = { failedDeletion?.let { deleteEntries(it.first, it.second) } ?: failedUpdate?.invoke() },
         onPlay = { entry ->
             eventRows
@@ -134,6 +145,13 @@ internal fun MobileHistoryScreen(
                 ?.song
                 ?.toSongItem()
                 ?.let(playbackController::play)
+        },
+        onSongMenu = { entry ->
+            eventRows
+                .firstOrNull { it.event.id.toString() == entry.id }
+                ?.song
+                ?.toSongItem()
+                ?.let(onSongMenu)
         },
         onToggleSelection = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
         onSelectAll = { selectedIds = it },

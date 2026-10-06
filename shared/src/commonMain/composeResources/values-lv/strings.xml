@@ -68,4 +68,17 @@
     <string name="play_music_videos_description">Rādīt video dziesmām, kurām tas ir pieejams (patērē vairāk datu).</string>
     <string name="cast_description">Atskaņot mūziku televizorā, Chromecast vai Sonos skaļruņos, kas pievienoti tam pašam Wi-Fi tīklam.</string>
     <string name="app_language">Lietotnes valoda</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Atskaņošanas reizes</string>
+    <string name="statistics_chart_less">Mazāk</string>
+    <string name="statistics_chart_more">Vairāk</string>
+    <string name="statistics_chart_hour">Stunda</string>
+    <string name="hide_from_library_local">Paslēpt lokāli</string>
+    <string name="collection_sort_most_played">Visvairāk atskaņotās</string>
+    <string name="library_grid_columns">Bibliotēkas režģa kolonnas</string>
+    <string name="artist_play_all">Atskaņot visu</string>
+    <string name="play_next">Atskaņot nākamo</string>
+    <string name="add_to_queue">Pievienot rindai</string>
+    <string name="remove_from_playlist">Noņemt no atskaņošanas saraksta</string>
 </resources>

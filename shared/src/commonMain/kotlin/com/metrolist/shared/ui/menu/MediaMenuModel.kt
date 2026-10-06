@@ -1,10 +1,17 @@
 package com.metrolist.shared.ui.menu
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
@@ -12,7 +19,9 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.add_to_queue_desc
+import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.block_artist
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
@@ -25,6 +34,8 @@ import com.metrolist.shared.generated.resources.edit_song_description
 import com.metrolist.shared.generated.resources.export_album
 import com.metrolist.shared.generated.resources.export_playlist
 import com.metrolist.shared.generated.resources.hide_from_library
+import com.metrolist.shared.generated.resources.hide_from_library_local
+import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.percent_symbol
@@ -57,14 +68,18 @@ import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.ui.components.Material3MenuGroup
+import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.monthlyAudienceText
 import org.jetbrains.compose.resources.stringResource
 
 enum class MediaDownloadState {
@@ -85,6 +100,58 @@ data class MediaMenuModel(
     val primaryActions: List<PlayerMenuAction> = emptyList(),
     val actionGroups: List<List<PlayerMenuAction>> = emptyList(),
 )
+
+@Composable
+fun artistNavigationMenuAction(
+    songArtists: List<ArtistTiny>,
+    onGoToArtist: ((String) -> Unit)?,
+    onDismiss: () -> Unit,
+): PlayerMenuAction? {
+    val viewArtistLabel = stringResource(Res.string.view_artist)
+    val artistsLabel = stringResource(Res.string.artists)
+    val artists = songArtists.filter { !it.id.isNullOrBlank() }.distinctBy { it.id }
+    var choosingArtist by remember(artists) { mutableStateOf(false) }
+    if (choosingArtist && onGoToArtist != null) {
+        AlertDialog(
+            onDismissRequest = { choosingArtist = false },
+            title = { Text(artistsLabel) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Material3MenuGroup(
+                        artists.map { artist ->
+                            Material3MenuItemData(
+                                title = { Text(artist.displayName) },
+                                onClick = {
+                                    choosingArtist = false
+                                    onGoToArtist(requireNotNull(artist.id))
+                                    onDismiss()
+                                },
+                            )
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { choosingArtist = false }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+
+    if (onGoToArtist == null || artists.isEmpty()) return null
+    return PlayerMenuAction(
+        MetrolistIcons.Outlined.Person,
+        if (artists.size > 1) artistsLabel else viewArtistLabel,
+        description = artists.singleOrNull()?.displayName,
+        onClick = {
+            if (artists.size == 1) {
+                onGoToArtist(requireNotNull(artists.single().id))
+                onDismiss()
+            } else {
+                choosingArtist = true
+            }
+        },
+    )
+}
 
 @Composable
 fun songMediaMenuModel(
@@ -133,9 +200,9 @@ fun songMediaMenuModel(
     val blockArtistLabel = stringResource(Res.string.block_artist)
     val editLabel = stringResource(Res.string.edit)
     val editDesc = stringResource(Res.string.edit_song_description)
-    val viewArtistLabel = stringResource(Res.string.view_artist)
     val viewAlbumLabel = stringResource(Res.string.view_album)
     val viewPodcastLabel = stringResource(Res.string.view_podcast)
+    val artistAction = artistNavigationMenuAction(song.artists, onGoToArtist, onDismiss)
 
     val headerActions =
         listOfNotNull(
@@ -237,21 +304,7 @@ fun songMediaMenuModel(
                 },
             ),
             buildList {
-                if (onGoToArtist != null) {
-                    song.artists.forEach { artist ->
-                        artist.id?.let { artistId ->
-                            add(
-                                action(
-                                    MetrolistIcons.Outlined.Person,
-                                    viewArtistLabel,
-                                    onDismiss,
-                                    description = artist.displayName,
-                                    onClick = { onGoToArtist(artistId) },
-                                ),
-                            )
-                        }
-                    }
-                }
+                artistAction?.let(::add)
                 onGoToAlbum?.let {
                     add(
                         action(
@@ -386,7 +439,9 @@ fun artistMediaMenuModel(
 
     return MediaMenuModel(
         title = artist.displayTitle,
-        subtitle = artist.subscribers?.takeIf(String::isNotBlank)?.let { "${stringResource(Res.string.subscribers)}: $it" },
+        subtitle =
+            monthlyAudienceText(artist.monthlyListeners, stringResource(Res.string.monthly_audience_short))
+                ?: artist.subscribers?.takeIf(String::isNotBlank)?.let { "${stringResource(Res.string.subscribers)}: $it" },
         thumbnail = artist.thumbnail,
         fallbackIcon = MetrolistIcons.Outlined.AccountCircle,
         artistId = artist.id,
@@ -469,7 +524,7 @@ fun playlistMediaMenuModel(
         onTogglePin = onTogglePin.takeIf { showPinAction },
         onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
-        hideFromLibraryLabel = hideFromLibraryLabel,
+        hideFromLibraryLabel = hideFromLibraryLabel ?: stringResource(Res.string.hide_from_library_local),
         downloadIsPodcast = false,
         trailingGroups =
             listOf(
@@ -494,7 +549,7 @@ fun playlistMediaMenuModel(
                     onDelete?.let {
                         action(
                             MetrolistIcons.Outlined.Delete,
-                            if (playlist.isLocal) {
+                            if (playlist.isLocal || playlist.isEditable) {
                                 deletePlaylistLabel
                             } else {
                                 removeFromLibraryLabel

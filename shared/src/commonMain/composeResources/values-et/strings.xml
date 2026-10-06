@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Pole peidetud kogu üksuseid</string>
     <string name="hidden_playlists_empty_desc">Üksused mis sa peidad kogust ilmuvad siin.</string>
     <string name="hide_from_library">Peida kogust</string>
+    <string name="hide_from_library_local">Peida kohalikult</string>
     <string name="hide_explicit">Peida ebasobilik sisu</string>
     <string name="hide_explicit_desc">Peida otsene sisu sirvingust, otsingust ning esituselt.</string>
     <string name="explicit_only">Näita ainult otseseid üksuseid</string>
@@ -390,4 +391,13 @@
     <string name="play_music_videos_description">Näita videot lugudel, millel see on olemas (kasutab rohkem andmemahtu).</string>
     <string name="cast_description">Esita muusikat teleris, Chromecastis või Sonose kõlarites sama Wi-Fi võrgu kaudu.</string>
     <string name="app_language">Rakenduse keel</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Kuulamised</string>
+    <string name="statistics_chart_less">Vähem</string>
+    <string name="statistics_chart_more">Rohkem</string>
+    <string name="statistics_chart_hour">Tund</string>
+    <string name="collection_sort_most_played">Enim esitatud</string>
+    <string name="library_grid_columns">Teegi ruudustiku veerud</string>
+    <string name="artist_play_all">Esita kõik</string>
 </resources>

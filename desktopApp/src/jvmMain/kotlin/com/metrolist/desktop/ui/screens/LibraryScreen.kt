@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +131,7 @@ import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
+import com.metrolist.shared.ui.theme.MdSpacing
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -177,7 +179,7 @@ fun LibraryScreen(
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
-    var hiddenItemVersion by remember { mutableStateOf(0) }
+    val hiddenItemVersion by HiddenLibraryItems.version.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
     var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
@@ -203,7 +205,7 @@ fun LibraryScreen(
                 selectedFilter = selectedFilter,
                 sortType = sortType,
                 manualOrder = manualOrder,
-                topPadding = 16.dp,
+                topPadding = MdSpacing.sm,
                 compactGrid = false,
                 onFilterChange = {
                     selectedFilter = it
@@ -266,10 +268,29 @@ fun LibraryScreen(
                     }
                     val hideFromLibrary = {
                         HiddenLibraryItems.hide(hiddenItem)
-                        hiddenItemVersion++
                         Unit
                     }
                     when (item) {
+                        null -> {
+                            val autoPlaylist = autoPlaylists.firstOrNull { it.type == hiddenItem.id }
+                            if (autoPlaylist != null) {
+                                PlaylistContextMenu(
+                                    playlist =
+                                        PlaylistItem(
+                                            id = "auto:${autoPlaylist.type}",
+                                            title = autoPlaylist.title,
+                                            thumbnail = null,
+                                            author = autoPlaylist.subtitle,
+                                        ),
+                                    fallbackIcon = autoPlaylist.icon,
+                                    expanded = contextMenu.expanded,
+                                    offset = contextMenu.offset,
+                                    onHideFromLibrary = hideFromLibrary,
+                                    onDismiss = contextMenu::dismiss,
+                                )
+                            }
+                        }
+
                         is SongItem -> {
                             SongContextMenu(
                                 song = item,
@@ -412,7 +433,6 @@ fun LibraryScreen(
                             Text(item.title, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 HiddenLibraryItems.restore(item.key)
-                                hiddenItemVersion++
                                 if (hiddenItems.size == 1) showHiddenItems = false
                             }) { Text(stringResource(Res.string.restore)) }
                         }
@@ -450,7 +470,7 @@ fun LibraryScreen(
         }
     }
     playlistToDelete?.let { playlist ->
-        val isLocal = playlist.isLocal
+        val deletesPlaylist = playlist.isLocal || playlist.isEditable
         val cancelFocusRequester = remember { FocusRequester() }
         LaunchedEffect(playlist.id) { cancelFocusRequester.requestFocus() }
         AlertDialog(
@@ -460,14 +480,14 @@ fun LibraryScreen(
             },
             title = {
                 Text(
-                    if (isLocal) stringResource(Res.string.delete_playlist_confirm) else playlist.title,
+                    if (deletesPlaylist) stringResource(Res.string.delete_playlist_confirm) else playlist.title,
                 )
             },
             text = {
                 Column {
                     Text(
                         stringResource(
-                            if (isLocal) Res.string.action_cannot_be_undone else Res.string.remove_from_library,
+                            if (deletesPlaylist) Res.string.action_cannot_be_undone else Res.string.remove_from_library,
                         ),
                     )
                     if (playlistDeleteFailed) {
@@ -488,7 +508,7 @@ fun LibraryScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
                 ) {
-                    Text(stringResource(if (isLocal) Res.string.delete else Res.string.remove_from_library))
+                    Text(stringResource(if (deletesPlaylist) Res.string.delete else Res.string.remove_from_library))
                 }
             },
             dismissButton = {
@@ -537,7 +557,7 @@ private fun openLibraryItem(item: YTItem) {
 }
 
 @Composable
-private fun PlaylistNameDialog(
+internal fun PlaylistNameDialog(
     title: String,
     confirmActionLabel: String,
     value: String,

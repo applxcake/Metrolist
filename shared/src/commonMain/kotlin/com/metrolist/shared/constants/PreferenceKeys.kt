@@ -138,3 +138,6 @@ enum class PlaylistSortType {
     SONG_COUNT,
     LAST_UPDATED,
 }
+
+val LibraryGridColumnsKey = "library_grid_columns"
+val LibrarySortDirectionKey = "library_sort_direction"

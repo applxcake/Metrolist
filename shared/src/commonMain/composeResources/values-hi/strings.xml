@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">कोई छुपे लाइब्रेरी आइटम नहीं</string>
     <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रीन से जो आइटम आप छुपाते हैं, वे यहाँ दिखेंगे।</string>
     <string name="hide_from_library">लाइब्रेरी से छुपाएँ</string>
+    <string name="hide_from_library_local">स्थानीय रूप से छिपाएँ</string>
     <string name="hide_explicit">स्पष्ट सामग्री छुपाएं</string>
     <string name="hide_explicit_desc">ब्राउज़िंग, सर्च और प्लेबैक से स्पष्ट गानों को छिपाएँ।</string>
     <string name="explicit_only">केवल स्पष्ट गाने दिखाएँ</string>
@@ -1012,4 +1013,13 @@
     <string name="play_music_videos_description">जिन गानों का वीडियो है, उनका वीडियो दिखाएँ (ज़्यादा डेटा लगता है)।</string>
     <string name="cast_description">उसी वाई-फ़ाई से जुड़े अपने टीवी, Chromecast या Sonos स्पीकर पर संगीत चलाएँ।</string>
     <string name="app_language">ऐप की भाषा</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">सुनने की संख्या</string>
+    <string name="statistics_chart_less">कम</string>
+    <string name="statistics_chart_more">ज़्यादा</string>
+    <string name="statistics_chart_hour">घंटा</string>
+    <string name="collection_sort_most_played">सबसे ज़्यादा चलाए गए</string>
+    <string name="library_grid_columns">लाइब्रेरी ग्रिड के कॉलम</string>
+    <string name="artist_play_all">सभी चलाएँ</string>
 </resources>

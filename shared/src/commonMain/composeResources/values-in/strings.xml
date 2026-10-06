@@ -214,6 +214,7 @@
     <string name="hidden_playlists_empty">Tidak ada item koleksi yang disembunyikan</string>
     <string name="hidden_playlists_empty_desc">Item yang Anda sembunyikan dari layar Koleksi akan muncul di sini.</string>
     <string name="hide_from_library">Sembunyikan dari Koleksi</string>
+    <string name="hide_from_library_local">Sembunyikan secara lokal</string>
     <string name="hide_explicit">Sembunyikan konten eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu eksplisit dari penjelajahan, pencarian, dan pemutaran.</string>
     <string name="explicit_only">Tampilkan lagu eksplisit saja</string>
@@ -1455,4 +1456,13 @@
     <string name="play_music_videos_description">Tampilkan video untuk lagu yang memilikinya (menggunakan lebih banyak data).</string>
     <string name="cast_description">Putar musik di TV, Chromecast, atau pengeras suara Sonos yang terhubung ke Wi-Fi yang sama.</string>
     <string name="app_language">Bahasa aplikasi</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Pemutaran</string>
+    <string name="statistics_chart_less">Lebih sedikit</string>
+    <string name="statistics_chart_more">Lebih banyak</string>
+    <string name="statistics_chart_hour">Jam</string>
+    <string name="collection_sort_most_played">Paling sering diputar</string>
+    <string name="library_grid_columns">Kolom kisi koleksi</string>
+    <string name="artist_play_all">Putar semua</string>
 </resources>

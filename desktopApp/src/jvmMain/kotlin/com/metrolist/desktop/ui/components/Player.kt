@@ -36,7 +36,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -92,6 +91,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -153,7 +154,6 @@ import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.video_stats_resolution
 import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
-import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
@@ -564,15 +564,18 @@ fun StandardBottomPlayer(
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(
+    // This player spans the window. Switch branches during composition, so open popups
+    // are disposed before Compose snapshots its owners for measurement.
+    val windowWidth = LocalWindowInfo.current.containerSize.width
+    val width = with(LocalDensity.current) { windowWidth.toDp() }
+
+    Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .cursorContextMenu(playerMenu)
                 .background(colorScheme.surfaceContainer),
     ) {
-        val width = maxWidth
-
         Column(modifier = Modifier.fillMaxWidth()) {
             StandardPlayerProgress(colorScheme)
 
@@ -1074,7 +1077,7 @@ fun StandardBottomPlayer(
                             isMedium -> 1.1f
                             else -> 1f
                         }
-                    val actionsWeight = 1f
+                    val actionsWeight = if (isMedium) 1.8f else 1f
 
                     if (swapControls) {
                         controlsSection(Modifier.weight(controlsWeight))
@@ -1101,7 +1104,7 @@ fun StandardBottomPlayer(
                             },
                             isLyricsActive = UiState.showLyricsDrawer,
                             isQueueActive = UiState.showPersistentPlayerDrawer,
-                            modifier = Modifier.widthIn(max = 220.dp),
+                            modifier = Modifier.widthIn(max = 300.dp),
                             compact = true,
                             volume = PlayerState.volume,
                             onVolumeChange = { PlayerState.setVolumeLevel(it) },
@@ -1118,9 +1121,7 @@ fun StandardBottomPlayer(
                             isShuffled = PlayerState.shuffleEnabled,
                             onRepeatClick =
                                 if (!isListenTogetherGuest) {
-                                    {
-                                        PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                                    }
+                                    { PlayerState.cycleRepeatMode() }
                                 } else {
                                     null
                                 },

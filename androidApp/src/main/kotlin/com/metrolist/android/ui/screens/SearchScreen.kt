@@ -169,7 +169,7 @@ fun SearchScreen(
             SwipeGestureHandler(
                 onSwipeLeft = { playerConnection?.addToQueue(item) },
                 onSwipeRight = { playerConnection?.addToQueue(item, playNext = true) },
-                enabled = Settings.shared.swipeToSong,
+                enabled = playerConnection != null && Settings.shared.swipeToSong,
                 content = content,
             )
         } else {
@@ -581,7 +581,7 @@ fun SearchScreen(
                         if (item is ArtistItem) {
                             scope.launch {
                                 GlobalYouTubeRepository.instance.getArtistSongs(item.id).takeIf { it.isNotEmpty() }?.let {
-                                    playerConnection?.shuffleQueue(it, item.title)
+                                    playerConnection?.shuffleQueue(it, item.title, songsOnly = true)
                                 }
                             }
                         }
@@ -687,7 +687,7 @@ fun SearchScreen(
                 showArtistMenu = null
                 scope.launch {
                     GlobalYouTubeRepository.instance.getArtistSongs(artist.id).takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.shuffleQueue(it, artist.title)
+                        playerConnection?.shuffleQueue(it, artist.title, songsOnly = true)
                     }
                 }
             },

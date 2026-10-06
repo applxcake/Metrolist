@@ -50,7 +50,8 @@ class DesktopPlaybackController(
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
-    ) = PlayerState.playTrack(song, queue.ifEmpty { listOf(song) })
+        songsOnly: Boolean,
+    ) = PlayerState.playTrack(song, queue.ifEmpty { listOf(song) }, songsOnly = songsOnly)
 
     override fun togglePlayPause() = PlayerState.togglePlay()
 

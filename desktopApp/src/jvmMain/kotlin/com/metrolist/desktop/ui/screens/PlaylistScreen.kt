@@ -18,9 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,8 +45,10 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.add_a_song
@@ -54,6 +58,7 @@ import com.metrolist.shared.generated.resources.delete_playlist_confirm
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.remove_from_library
@@ -63,11 +68,12 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
-import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -124,6 +130,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
+            trackContainer = { song, _, content ->
+                SongSwipeActions(song, enabled = !reorderMode && !selectionMode, content = content)
+            },
             onDownload = { DownloadManager.downloadAll(songs) },
             playlist = playlistInfo,
             songs = displayedSongs,
@@ -160,6 +169,28 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     PlayerState.playTrack(song, displayedSongs)
                 }
             },
+            onTrackLongClick = { song ->
+                if (!reorderMode) {
+                    selectionMode = true
+                    selectedKeys = selectedKeys + occurrenceKey(song)
+                }
+            },
+            trackTrailingContent = { song, _ ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (selectionMode) {
+                        val key = occurrenceKey(song)
+                        Checkbox(checked = key in selectedKeys, onCheckedChange = {
+                            selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
+                        })
+                    }
+                    IconButton(onClick = {
+                        menuSong = song
+                        playlistMenu.open()
+                    }) {
+                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                    }
+                }
+            },
             onTrackMenuClick = { song, _ ->
                 menuSong = song
                 playlistMenu.open()
@@ -172,12 +203,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onArtistClick = ArtistState::fetchArtistData,
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
-            onMoreOptions =
-                if (isEditable || canRemoveFromLibrary) {
-                    { playlistActionsMenu.open() }
-                } else {
-                    null
-                },
+            onMoreOptions = { playlistActionsMenu.open() },
             orderControls = {
                 PlaylistOrderControls(
                     text = playlistOrderControlsText(),
@@ -204,27 +230,32 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             },
             selectionControls = {
                 if (selectionMode) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = {
+                    SongSelectionControls(
+                        selectedCount = selectedSongs.size,
+                        allSelected = displayedSongs.isNotEmpty() && displayedSongs.all { occurrenceKey(it) in selectedKeys },
+                        onDone = {
                             selectionMode = false
                             selectedKeys = emptySet()
-                        }) { Text(stringResource(Res.string.done)) }
-                        if (isEditable && selectedSongs.isNotEmpty()) {
-                            TextButton(onClick = {
-                                PlaylistAlbumState.removeSongs(selectedSongs)
-                                selectedKeys = emptySet()
-                                selectionMode = false
-                            }) { Text(stringResource(Res.string.remove_from_playlist)) }
-                        }
-                    }
+                        },
+                        onSelectAll = {
+                            val keys = displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
+                            selectedKeys = if (selectedKeys.containsAll(keys)) selectedKeys - keys else selectedKeys + keys
+                        },
+                        onPlayNext = { PlayerState.playNext(selectedSongs) },
+                        onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
+                        onDownload = { DownloadManager.downloadAll(selectedSongs) },
+                        onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
+                        onRemove =
+                            if (isEditable) {
+                                {
+                                    PlaylistAlbumState.removeSongs(selectedSongs)
+                                    selectedKeys = emptySet()
+                                    selectionMode = false
+                                }
+                            } else {
+                                null
+                            },
+                    )
                 }
             },
         )
@@ -274,7 +305,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         null
                     },
                 onDelete =
-                    if (isEditable && isLocal) {
+                    if ((isEditable && isLocal) || canRemoveFromLibrary) {
                         {
                             deleteFailed = false
                             showDeleteDialog = true
@@ -282,32 +313,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     } else {
                         null
                     },
-                onHideFromLibrary =
-                    if (canRemoveFromLibrary) {
-                        {
-                            deleteFailed = false
-                            showDeleteDialog = true
-                        }
-                    } else {
-                        null
-                    },
-                hideFromLibraryLabel = stringResource(Res.string.remove_from_library),
+                onHideFromLibrary = { HiddenLibraryItems.hide(playlist) }.takeUnless { isHistoryPlaylistId(playlist.id) },
                 onDismiss = playlistActionsMenu::dismiss,
-                additionalActions =
-                    if (isEditable) {
-                        listOf(
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                title = stringResource(Res.string.add_a_song),
-                                onClick = {
-                                    showAddSongDialog = true
-                                    playlistActionsMenu.dismiss()
-                                },
-                            ),
-                        )
-                    } else {
-                        emptyList()
-                    },
             )
         }
 
@@ -358,15 +365,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             title = {
                 Text(
                     stringResource(
-                        if (isLocal) Res.string.delete_playlist_confirm else Res.string.remove_from_library,
+                        if (isLocal || isEditable) Res.string.delete_playlist_confirm else Res.string.remove_from_library,
                     ),
                 )
             },
             text =
-                if (isLocal || deleteFailed) {
+                if (isLocal || isEditable || deleteFailed) {
                     {
                         Column {
-                            if (isLocal) Text(stringResource(Res.string.action_cannot_be_undone))
+                            if (isLocal || isEditable) Text(stringResource(Res.string.action_cannot_be_undone))
                             if (deleteFailed) {
                                 Text(stringResource(Res.string.error_occurred), color = colorScheme.error)
                             }
@@ -389,7 +396,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
                 ) {
-                    Text(stringResource(if (isLocal) Res.string.delete else Res.string.remove_from_library))
+                    Text(stringResource(if (isLocal || isEditable) Res.string.delete else Res.string.remove_from_library))
                 }
             },
             dismissButton = {
