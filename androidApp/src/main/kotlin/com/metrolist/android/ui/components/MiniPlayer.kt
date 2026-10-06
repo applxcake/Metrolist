@@ -786,13 +786,13 @@ private fun VintageMiniPlayerContent(
             modifier =
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(4.dp)),
         ) {
             if (showVideo) {
                 MusicVideoSurface(
                     player = videoPlayer,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 8.dp,
+                    cornerRadius = 4.dp,
                     fillContainer = true,
                 )
             } else {

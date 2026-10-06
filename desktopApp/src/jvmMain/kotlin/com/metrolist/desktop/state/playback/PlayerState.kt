@@ -63,6 +63,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
@@ -715,7 +716,7 @@ object PlayerState {
     fun requestVideoMode() {
         if (!Settings.shared.musicVideoPlaybackEnabled) return
         val song = currentTrack ?: return
-        if (song.id.startsWith("local_") || song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return
+        if (song.id.startsWith("local_")) return
         if (
             !shouldRefreshVideoForManualRequest(
                 isVideoAvailable = isVideoAvailable,
@@ -774,7 +775,8 @@ object PlayerState {
                 video.setResolving(true)
                 try {
                     val resolved =
-                        resolvedVideo ?: if (song.isVideoSong) {
+                        resolvedVideo ?: if (song.isVideoSong || song.isPodcast) {
+                            // Podcast episodes and video songs expose video on their own id.
                             MusicVideoResult.Found(song.id)
                         } else {
                             withContext(Dispatchers.IO) { musicVideoResolver.resolveMusicVideo(song) } as? MusicVideoResult.Found

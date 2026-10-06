@@ -111,19 +111,17 @@ internal class AndroidVideoModeController(
         val syncQueueRevision = sync.queueRevision
         val syncTrackRevision = sync.trackRevision
         val wasVideoModeActive = _isVideoModeActive.value
-        if (
-            sourceSong.id.startsWith("local_") ||
-            sourceSong.isPodcast
-        ) {
+        if (sourceSong.id.startsWith("local_")) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
-                "mode request ignored videoId=%s wantVideo=%s local=%s podcast=%s",
+                "mode request ignored videoId=%s wantVideo=%s local=%s",
                 sourceSong.id,
                 wantVideo,
                 sourceSong.id.startsWith("local_"),
-                sourceSong.isPodcast,
             )
             return
         }
+        // Podcast episodes expose video on their own id; there is no separate counterpart to resolve.
+        val isPodcastEpisode = sourceSong.isPodcast
         val target =
             PlaybackTarget(
                 songId = sourceSong.id,
@@ -153,7 +151,7 @@ internal class AndroidVideoModeController(
                     var playbackSong = sourceSong
                     var positionMap: CounterpartPositionMap? = null
                     val originalAudio = originalAudioForVideo(sourceSong.id, videoModeSongId, videoModeOriginalAudioSong)
-                    if (wantVideo && !sourceSong.isVideoSong) {
+                    if (wantVideo && !sourceSong.isVideoSong && !isPodcastEpisode) {
                         when (val result = musicVideoResolver.resolveMusicVideo(sourceSong)) {
                             is MusicVideoResult.Found -> {
                                 Timber.tag(MUSIC_VIDEO_TAG).d(

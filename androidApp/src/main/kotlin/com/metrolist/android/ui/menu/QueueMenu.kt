@@ -323,7 +323,7 @@ private fun QueueMenuHeader(
                 modifier =
                     Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .clip(RoundedCornerShape(4.dp)),
                 contentScale = ContentScale.Crop,
             )
         }

@@ -366,7 +366,7 @@ private fun PodcastShowRow(
                 model = podcast.thumbnailUrl,
                 contentDescription = podcast.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -490,7 +490,7 @@ private fun PodcastLibraryEpisodeRow(
                 model = song.song.thumbnailUrl,
                 contentDescription = song.song.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)),
             )
             Column(Modifier.weight(1f)) {
                 Text(

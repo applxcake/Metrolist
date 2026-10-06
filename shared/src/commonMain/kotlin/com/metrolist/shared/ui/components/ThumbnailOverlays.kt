@@ -1,0 +1,115 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
+internal const val OVERLAY_SCRIM_ALPHA = 0.6f
+
+/** Scrim alpha used to dim the active track thumbnail so the badge stays legible. */
+internal const val ACTIVE_THUMBNAIL_SCRIM_ALPHA = 0.6f
+
+/** Centered play badge shown on song thumbnails while the track is not actively playing. */
+@Composable
+fun BoxScope.OverlayPlayButton(visible: Boolean) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.Center),
+    ) {
+        OverlayPlayBadge(iconSize = 20.dp)
+    }
+}
+
+/**
+ * Play/pause overlay for song, video and podcast-episode artwork. Distinguishes them from
+ * albums and playlists: a play badge while idle or paused, animated bars while playing.
+ */
+@Composable
+fun BoxScope.SongThumbnailPlayOverlay(
+    isActive: Boolean,
+    isPlaying: Boolean,
+    shape: Shape,
+) {
+    if (isActive) {
+        Box(
+            modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = ACTIVE_THUMBNAIL_SCRIM_ALPHA)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isPlaying) {
+                NowPlayingBars(isPlaying = true, color = Color.White)
+            } else {
+                Icon(
+                    MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    } else {
+        OverlayPlayButton(visible = true)
+    }
+}
+
+/** Bottom-end play badge used to distinguish album thumbnails and start the album. */
+@Composable
+fun BoxScope.AlbumPlayButton(
+    visible: Boolean,
+    onClick: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+    ) {
+        OverlayPlayBadge(onClick = onClick, iconSize = 24.dp)
+    }
+}
+
+@Composable
+private fun OverlayPlayBadge(
+    onClick: (() -> Unit)? = null,
+    iconSize: Dp = 20.dp,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = OVERLAY_SCRIM_ALPHA))
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Icon(
+            MetrolistIcons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}

@@ -564,7 +564,7 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val artworkRadius = if (isGridView) 6.dp else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -677,7 +677,7 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val artworkRadius = if (isGridView) 6.dp else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     AnimatedContent(

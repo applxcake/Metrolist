@@ -349,7 +349,7 @@ fun MiniPlayer(
                     AsyncImage(
                         url = song.thumbnail,
                         contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)),
                         contentScale = ContentScale.Crop,
                     )
 

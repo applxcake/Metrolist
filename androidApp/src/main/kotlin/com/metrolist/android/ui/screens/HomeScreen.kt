@@ -259,6 +259,21 @@ fun HomeScreen(
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
             onLibraryClick = onNavigateToLibrary,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
+            onPlayAlbum = { album ->
+                scope.launch {
+                    val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
+                    val albumSongs = page?.songs.orEmpty()
+                    if (albumSongs.isNotEmpty()) {
+                        playerConnection?.playQueue(
+                            albumSongs,
+                            0,
+                            page?.album?.title,
+                            finite = true,
+                            playlistPage = page?.playlistPage,
+                        )
+                    }
+                }
+            },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
             isLandscape = isLandscape,

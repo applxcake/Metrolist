@@ -173,7 +173,7 @@ fun FullscreenPlayerContent(
                 if (showVideoSurface) {
                     LocalPlayerPlatform.current.MusicVideoSurface(
                         modifier = videoModifier,
-                        cornerRadius = if (isSplitScreen) 24.dp else 0.dp,
+                        cornerRadius = if (isSplitScreen) 16.dp else 0.dp,
                         showControls = false,
                         useSurfaceView = !isSplitScreen,
                         onFullscreenClick = null,

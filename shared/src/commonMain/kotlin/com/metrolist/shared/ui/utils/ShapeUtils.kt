@@ -15,6 +15,4 @@ import androidx.compose.ui.unit.dp
 fun CornerBasedShape.top(): CornerBasedShape = copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
 
 @Composable
-fun artistArtworkShape(seed: String): Shape {
-    return CircleShape
-}
+fun artistArtworkShape(seed: String): Shape = CircleShape

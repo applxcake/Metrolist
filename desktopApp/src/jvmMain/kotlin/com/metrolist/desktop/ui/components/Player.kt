@@ -155,8 +155,6 @@ import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -619,7 +617,7 @@ fun StandardBottomPlayer(
                             modifier =
                                 Modifier
                                     .songThumbSize(PlayerState.currentTrack, 44.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .hoverable(compactCoverInteractionSource)
                                     .clickable(
                                         indication = null,
@@ -853,7 +851,7 @@ fun StandardBottomPlayer(
                                 modifier =
                                     Modifier
                                         .songThumbSize(PlayerState.currentTrack, 48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .hoverable(standardCoverInteractionSource)
                                         .clickable(
                                             indication = null,
@@ -1174,10 +1172,7 @@ internal fun shouldShowVideoButton(): Boolean {
     if (PlayerState.isListenTogetherGuest()) return false
     if (Settings.shared.hideVideoSongs || !Settings.shared.musicVideoPlaybackEnabled) return false
     if (track == null) return false
-    if (track.isPodcast) return false
     if (track.id.startsWith("local_")) return false
-    val alreadyVideo = isVideoType(track.musicVideoType)
-    if (alreadyVideo || PlayerState.isVideoActive) return true
     return true
 }
 

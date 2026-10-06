@@ -630,7 +630,7 @@ fun PlayerScreen(
     )
 
     val albumArtCornerRadius by animateDpAsState(
-        targetValue = if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp,
+        targetValue = if (usesCanvasThumbnail || uiState.isLyricsVisible) 6.dp else 16.dp,
         animationSpec =
             spring(
                 stiffness = Spring.StiffnessMediumLow,

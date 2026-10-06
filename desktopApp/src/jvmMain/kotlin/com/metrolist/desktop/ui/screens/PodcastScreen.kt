@@ -43,6 +43,8 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             onDownload = { DownloadManager.download(it.toSongItem(page?.podcast?.title)) },
             onShare = { AppState.copyToClipboard("https://music.youtube.com/watch?v=${it.id}") },
             contentPadding = PaddingValues(bottom = 100.dp),
+            currentEpisodeId = PlayerState.currentTrack?.id,
+            isPlaying = PlayerState.isPlaying,
         )
         if (page != null) {
             PodcastContextMenu(

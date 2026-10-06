@@ -56,6 +56,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
             },
             onLoadMore = {},
             hasMore = false,
+            onPlayAlbum = { PlaylistAlbumState.playAlbum(it.id) },
         )
         selectedAlbum.value?.let { album ->
             AlbumContextMenu(

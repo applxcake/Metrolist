@@ -16,6 +16,7 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
@@ -210,6 +211,9 @@ internal class DesktopVideoLifecycle(
         scope.launch(Dispatchers.IO) {
             var resource: PlaybackResource? = null
             if (song.isVideoSong) {
+                resource = fetchSource(song, true)
+            } else if (song.isPodcast) {
+                // Podcast episodes expose video on their own id; there is no counterpart to resolve.
                 resource = fetchSource(song, true)
             } else {
                 val resolved = musicVideoResolver.resolveMusicVideo(song)

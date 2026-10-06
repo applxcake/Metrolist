@@ -258,11 +258,11 @@ fun SongListItem(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
-                }
+                SongThumbnailPlayOverlay(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(4.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -349,6 +349,7 @@ fun YTGridItem(
     largeText: Boolean = false,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
@@ -361,7 +362,7 @@ fun YTGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(12.dp)
+                else -> RoundedCornerShape(6.dp)
             }
 
     Column(
@@ -432,10 +433,18 @@ fun YTGridItem(
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
+                if (item is SongItem) {
+                    SongThumbnailPlayOverlay(
+                        isActive = isCurrent,
+                        isPlaying = isPlaying,
+                        shape = shape,
+                    )
+                }
+                if (item is AlbumItem && onAlbumPlay != null) {
+                    AlbumPlayButton(
+                        visible = !isCurrent,
+                        onClick = onAlbumPlay,
+                    )
                 }
             }
 
@@ -610,10 +619,12 @@ fun YTListItem(
                     contentScale = ContentScale.Crop,
                 )
             }
-            if (isCurrent) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                    NowPlayingBars(isPlaying, Color.White)
-                }
+            if (item is SongItem) {
+                SongThumbnailPlayOverlay(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = shape,
+                )
             }
         }
 
@@ -804,7 +815,7 @@ fun GridCard(
     icon: ImageVector?,
     isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp),
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(6.dp),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,

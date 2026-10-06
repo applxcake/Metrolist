@@ -852,6 +852,15 @@ fun MobileApp(
                                                 onLibraryClick = { selectTab(MobileRoute.Library) },
                                                 onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                                 onAlbumClick = { open(MobileRoute.Album(it, "")) },
+                                                onPlayAlbum = { album ->
+                                                    scope.launch {
+                                                        val songs =
+                                                            runCatching { GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs }
+                                                                .getOrNull()
+                                                                .orEmpty()
+                                                        if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
+                                                    }
+                                                },
                                                 isItemEnabled = isHomeItemEnabled,
                                                 listState = homeListState,
                                                 onLoadMoreRetry = homeViewModel::loadMoreSections,

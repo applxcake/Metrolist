@@ -120,6 +120,7 @@ fun HomeScreen() {
             },
             onArtistClick = ArtistState::fetchArtistData,
             onAlbumClick = PlaylistAlbumState::fetchAlbumData,
+            onPlayAlbum = { PlaylistAlbumState.playAlbum(it.id) },
             isLandscape = true,
             listState = listState,
             modifier = Modifier.fillMaxSize(),

@@ -207,11 +207,11 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                    val cornerRadius = 16.dp.toPx() * (1f - state.progress.coerceIn(0f, 1f))
+                    // Keep the top corners rounded while the sheet is dragged; only the height changes.
                     shape =
                         BottomSheetClipShape(
                             progress = state.progress,
-                            cornerRadius = cornerRadius,
+                            cornerRadius = 16.dp.toPx(),
                             collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
                         )
                     clip = true
