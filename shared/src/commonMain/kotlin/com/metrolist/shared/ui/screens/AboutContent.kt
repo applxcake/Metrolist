@@ -153,6 +153,7 @@ data class AboutContributor(
     val avatarShape: AboutAvatarShape,
     val customAvatarUrl: String? = null,
     val orbitLayer: Int? = null,
+    val favoriteSongVideoId: String? = null,
 ) {
     val id: String = githubHandle ?: name
     val avatarUrl: String =
@@ -163,15 +164,18 @@ data class AboutContributor(
 }
 
 object AboutContributors {
-    val all: List<AboutContributor> =
+    val lead: AboutContributor =
+        AboutContributor(
+            name = "Mo Agamy",
+            role = AboutContributorRole.CREATOR,
+            githubHandle = "mostafaalagamy",
+            sponsorUrl = "https://buymeacoffee.com/mostafaalagamy",
+            avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+            favoriteSongVideoId = "Mh2JWGWvy_Y",
+        )
+
+    val collaborators: List<AboutContributor> =
         listOf(
-            AboutContributor(
-                name = "Mo Agamy",
-                role = AboutContributorRole.CREATOR,
-                githubHandle = "mostafaalagamy",
-                sponsorUrl = "https://buymeacoffee.com/mostafaalagamy",
-                avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
-            ),
             AboutContributor(
                 name = "Nyx",
                 role = AboutContributorRole.ANDROID_LEAD,
@@ -194,6 +198,7 @@ object AboutContributors {
                 githubHandle = "adrielGGmotion",
                 sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
+                favoriteSongVideoId = "m2zUrruKjDQ",
             ),
             AboutContributor(
                 name = "Ibra Al Tabian",
@@ -250,6 +255,8 @@ object AboutContributors {
                 orbitLayer = 1,
             ),
         )
+
+    val all: List<AboutContributor> = listOf(lead) + collaborators
 }
 
 enum class AboutCommunityLinkKind {
@@ -802,7 +809,7 @@ private fun InfoBadge(
 }
 
 @Composable
-private fun CommunitySection(
+internal fun CommunitySection(
     text: AboutScreenText,
     colorScheme: ColorScheme,
     onOpenLink: (AboutCommunityLink) -> Unit,
@@ -1067,3 +1074,6 @@ fun AuthorInfoSheet(
 }
 
 // endregion
+
+@Composable
+fun aboutRoleLabel(contributor: AboutContributor): String = rememberAboutScreenText().roleLabel(contributor.role)

@@ -4964,4 +4964,40 @@
     <string name="collection_sort_most_played">Most played</string>
     <string name="library_grid_columns">Library grid columns</string>
     <string name="artist_play_all">Play all</string>
+
+    <!-- Music Recognition screen -->
+    <!-- Translators: Imperative action label for tap to recognize in the music recognition. -->
+    <string name="tap_to_recognize">Tap to recognize</string>
+    <!-- Translators: Progress or status message for processing in the music recognition. -->
+    <string name="processing">Processing…</string>
+    <!-- Translators: Empty-state message for no match found in the music recognition. -->
+    <string name="no_match_found">No match found</string>
+    <!-- Translators: Error message about recognition error in the music recognition. -->
+    <string name="recognition_error">Recognition error</string>
+    <!-- Translators: Imperative action label for try again in the music recognition. -->
+    <string name="try_again">Try again</string>
+    <!-- Translators: Imperative action label for play on app in the music recognition. -->
+    <string name="play_on_app">Play on Metrolist</string>
+    <!-- Translators: Imperative action label for re-listen in the music recognition. -->
+    <string name="re_listen">Re-listen</string>
+
+    <!-- About screen -->
+    <!-- Translators: Label for credits lead developer in the About screen. -->
+    <string name="credits_lead_developer">Lead developer</string>
+    <!-- Translators: Label for credits collaborator in the About screen. -->
+    <string name="credits_collaborator">Collaborator</string>
+    <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
+    <string name="buy_mo_a_coffee">Buy me a coffee!</string>
+    <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
+    <string name="wanna_play_favorite_song">Want to play their favorite song?</string>
+    <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
+    <string name="stands_with_palestine">This project stands with Palestine 🇵🇸</string>
+    <!-- Translators: Label for credits discord in the About screen. -->
+    <string name="credits_discord">Discord server</string>
+    <!-- Translators: Label for credits telegram in the About screen. -->
+    <string name="credits_telegram">Telegram channel</string>
+    <!-- Translators: Label for about mini player follow artist in the mini player. -->
+    <string name="mini_player_subscribe_artist">Subscribe to artist</string>
+    <!-- Translators: Content description for the artist subscription button in the mini player. -->
+    <string name="mini_player_unsubscribe_artist">Unsubscribe from artist</string>
 </resources>

@@ -5,27 +5,44 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,26 +53,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.about_tab_info
-import com.metrolist.shared.generated.resources.about_tab_team
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
+import com.metrolist.shared.generated.resources.buy_mo_a_coffee
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
+import com.metrolist.shared.generated.resources.sponsor_developer
+import com.metrolist.shared.generated.resources.stands_with_palestine
+import com.metrolist.shared.generated.resources.wanna_play_favorite_song
+import com.metrolist.shared.generated.resources.yeah
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.settings.stringResource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     platformLabel: String,
@@ -71,16 +99,16 @@ fun AboutScreen(
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
-    var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val text = rememberAboutScreenText()
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val uriHandler = LocalUriHandler.current
+    val wannaPlayStr = stringResource(Res.string.wanna_play_favorite_song)
+    val yeahStr = stringResource(Res.string.yeah)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -114,89 +142,411 @@ fun AboutScreen(
             )
         },
     ) { paddingValues ->
-        Box(
+        Column(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GalaxyBackground(colorScheme = colorScheme)
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    SegmentedToggle(
-                        selectedIndex = selectedTab,
-                        labels =
-                            listOf(
-                                stringResource(Res.string.about_tab_team),
-                                stringResource(Res.string.about_tab_info),
-                            ),
-                        onSelected = { selectedTab = it },
+            Spacer(Modifier.height(16.dp))
+
+            // App Header Section
+            ElevatedCard(
+                shape = RoundedCornerShape(32.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                ) {
+                    Image(
+                        painter = logo,
+                        contentDescription = stringResource(Res.string.app_name),
+                        colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
+                        modifier = Modifier.size(64.dp),
+                    )
+
+                    Spacer(Modifier.width(20.dp))
+
+                    Column {
+                        val metrolistName =
+                            appName.ifBlank { stringResource(Res.string.app_name) }
+
+                        Text(
+                            text = metrolistName,
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Black,
+                            color = colorScheme.onSurface,
+                            letterSpacing = (-0.5).sp,
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
+                            InfoBadge(
+                                platformLabel,
+                                colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                colorScheme.onSecondaryContainer,
+                            )
+                            if (BuildConfig.DEBUG) {
+                                InfoBadge(
+                                    stringResource(Res.string.build_type_debug),
+                                    colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                                    colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // Lead Developer Hero Card
+            LeadDeveloperCard(
+                contributor = AboutContributors.lead,
+                colorScheme = colorScheme,
+                uriHandler = uriHandler,
+                onLogoClick = {
+                    if (devtoolsUnlocked) {
+                        coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
+                    } else if (++logoClickCount >= 3) {
+                        logoClickCount = 0
+                        devtoolsUnlocked = true
+                        Settings.shared.devtoolsUnlocked = true
+                        onDevtoolsUnlocked()
+                        coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+                    }
+                },
+                onContributorClick = {
+                    handleEasterEgg(
+                        contributor = AboutContributors.lead,
+                        coroutineScope = coroutineScope,
+                        snackbarHostState = snackbarHostState,
+                        wannaPlayStr = wannaPlayStr,
+                        yeahStr = yeahStr,
+                    )
+                },
+                canPlayFavorite = true,
+            )
+
+            Spacer(Modifier.height(32.dp))
+
+            // Collaborators section
+            AboutContributors.collaborators.forEach { contributor ->
+                Spacer(Modifier.height(4.dp))
+                CollaboratorCard(
+                    contributor = contributor,
+                    colorScheme = colorScheme,
+                    uriHandler = uriHandler,
+                    onContributorClick = {
+                        handleEasterEgg(
+                            contributor = contributor,
+                            coroutineScope = coroutineScope,
+                            snackbarHostState = snackbarHostState,
+                            wannaPlayStr = wannaPlayStr,
+                            yeahStr = yeahStr,
+                        )
+                    },
+                    canPlayFavorite = true,
+                )
+            }
+
+            Spacer(Modifier.height(32.dp))
+
+            // Community & Info
+            CommunitySection(
+                text = text,
+                colorScheme = colorScheme,
+                onOpenLink =
+                    onOpenCommunityLink ?: { link ->
+                        runCatching { uriHandler.openUri(link.url) }
+                        Unit
+                    },
+            )
+
+            Spacer(Modifier.height(48.dp))
+
+            Text(
+                text = stringResource(Res.string.stands_with_palestine),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
+
+private fun handleEasterEgg(
+    contributor: AboutContributor,
+    coroutineScope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    wannaPlayStr: String,
+    yeahStr: String,
+) {
+    if (contributor.favoriteSongVideoId == null) return
+    coroutineScope.launch {
+        val result = snackbarHostState.showSnackbar(wannaPlayStr, actionLabel = yeahStr, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) {
+            // Easter egg intentionally not wired to playback in this cross-platform build.
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun contributorShape(contributor: AboutContributor): Shape? =
+    when (contributor.avatarShape) {
+        AboutAvatarShape.COOKIE_4_SIDED -> MaterialShapes.Cookie4Sided.toShape()
+        AboutAvatarShape.COOKIE_6_SIDED -> MaterialShapes.Cookie6Sided.toShape()
+        AboutAvatarShape.COOKIE_9_SIDED -> MaterialShapes.Cookie9Sided.toShape()
+        AboutAvatarShape.BURST -> MaterialShapes.Cookie12Sided.toShape()
+        AboutAvatarShape.PUFFY_DIAMOND -> MaterialShapes.Cookie4Sided.toShape()
+        AboutAvatarShape.SUNNY -> MaterialShapes.Cookie9Sided.toShape()
+        AboutAvatarShape.GEM -> MaterialShapes.Cookie12Sided.toShape()
+    }
+
+@Composable
+private fun ContributorAvatar(
+    contributor: AboutContributor,
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+    shape: Shape = contributorShape(contributor) ?: CircleShape,
+    contentDescription: String? = null,
+    colorScheme: ColorScheme,
+    onClick: (() -> Unit)? = null,
+) {
+    Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        modifier = modifier.size(sizeDp.dp),
+        shape = shape,
+        color = colorScheme.surfaceContainerHighest,
+        tonalElevation = 4.dp,
+    ) {
+        com.metrolist.shared.ui.components.images.AsyncImage(
+            url = contributor.avatarUrl,
+            contentDescription = contentDescription,
+            shape = shape,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun InfoBadge(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(shape = RoundedCornerShape(8.dp), color = containerColor) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun LeadDeveloperCard(
+    contributor: AboutContributor,
+    colorScheme: ColorScheme,
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+    onLogoClick: () -> Unit,
+    onContributorClick: () -> Unit,
+    canPlayFavorite: Boolean,
+) {
+    ElevatedCard(
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                var leadClickCount by remember(contributor.name) { mutableIntStateOf(0) }
+                ContributorAvatar(
+                    contributor = contributor,
+                    sizeDp = 110,
+                    colorScheme = colorScheme,
+                    contentDescription = contributor.name,
+                    onClick = {
+                        leadClickCount++
+                        if (canPlayFavorite && leadClickCount >= 3) {
+                            leadClickCount = 0
+                            onContributorClick()
+                        }
+                    },
+                )
+
+                Column(verticalArrangement = Arrangement.Center) {
+                    Text(
+                        text = contributor.name,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black,
+                        color = colorScheme.onSurface,
+                        lineHeight = 38.sp,
+                        letterSpacing = (-0.5).sp,
+                    )
+                    Text(
+                        text = aboutRoleLabel(contributor),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
 
-                Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
 
-                when (selectedTab) {
-                    0 -> {
-                        TeamTabContent(
-                            logo = logo,
-                            colorScheme = colorScheme,
-                            contentPadding = contentPadding,
-                            onLogoClick = {
-                                if (devtoolsUnlocked) {
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
-                                } else if (++logoClickCount >= 3) {
-                                    logoClickCount = 0
-                                    devtoolsUnlocked = true
-                                    Settings.shared.devtoolsUnlocked = true
-                                    onDevtoolsUnlocked()
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
-                                }
-                            },
-                            onContributorClick = { selectedContributor = it },
-                        )
-                    }
+            DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
 
-                    1 -> {
-                        InfoTabContent(
-                            appName = appName,
-                            version = version,
-                            platformLabel = platformLabel,
-                            debugLabel = if (BuildConfig.DEBUG) stringResource(Res.string.build_type_debug) else null,
-                            text = text,
-                            colorScheme = colorScheme,
-                            contentPadding = contentPadding,
-                            onOpenCommunityLink =
-                                onOpenCommunityLink ?: { link ->
-                                    runCatching { uriHandler.openUri(link.url) }
-                                    Unit
-                                },
-                            onAppNameClick = {
-                                if (devtoolsUnlocked) {
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
-                                } else if (++logoClickCount >= 3) {
-                                    logoClickCount = 0
-                                    devtoolsUnlocked = true
-                                    Settings.shared.devtoolsUnlocked = true
-                                    onDevtoolsUnlocked()
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
-                                }
-                            },
-                        )
-                    }
+            Spacer(Modifier.height(16.dp))
+
+            contributor.sponsorUrl?.let { sponsorUrl ->
+                Button(
+                    onClick = { uriHandler.openUri(sponsorUrl) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary,
+                        ),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIconsBrand.BuyMeACoffee,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = colorScheme.onPrimary,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(Res.string.buy_mo_a_coffee), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 }
             }
         }
     }
+}
 
-    selectedContributor?.let { contributor ->
-        AuthorInfoSheet(
-            contributor = contributor,
-            colorScheme = colorScheme,
-            onDismiss = { selectedContributor = null },
-            onOpenUrl = { url ->
-                runCatching { uriHandler.openUri(url) }
-            },
-        )
+@Composable
+private fun DeveloperSocials(
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+    contributor: AboutContributor,
+    colorScheme: ColorScheme,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        contributor.githubUrl?.let { githubUrl ->
+            FilledTonalButton(
+                onClick = { uriHandler.openUri(githubUrl) },
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIconsBrand.Github,
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        contributor.websiteUrl?.let { websiteUrl ->
+            FilledTonalButton(
+                onClick = { uriHandler.openUri(websiteUrl) },
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Language,
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollaboratorCard(
+    contributor: AboutContributor,
+    colorScheme: ColorScheme,
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+    onContributorClick: () -> Unit,
+    canPlayFavorite: Boolean,
+) {
+    ElevatedCard(
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                var clickCount by remember(contributor.name) { mutableIntStateOf(0) }
+                ContributorAvatar(
+                    contributor = contributor,
+                    sizeDp = 110,
+                    colorScheme = colorScheme,
+                    contentDescription = contributor.name,
+                    onClick = {
+                        clickCount++
+                        if (canPlayFavorite && clickCount >= 3) {
+                            clickCount = 0
+                            onContributorClick()
+                        }
+                    },
+                )
+
+                Column(verticalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = contributor.name,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black,
+                        color = colorScheme.onSurface,
+                        lineHeight = 38.sp,
+                        letterSpacing = (-0.5).sp,
+                    )
+                    Text(
+                        text = aboutRoleLabel(contributor),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
+
+            if (contributor.sponsorUrl != null) {
+                Spacer(Modifier.height(16.dp))
+                FilledTonalButton(
+                    onClick = { uriHandler.openUri(contributor.sponsorUrl) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        imageVector = MetrolistIconsBrand.BuyMeACoffee,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.sponsor_developer), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }

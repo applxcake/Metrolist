@@ -1,0 +1,104 @@
+package com.metrolist.shared.ui.components
+
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+/**
+ * A floating account dialog shown at the top of the screen when the profile button in the top
+ * app bar is tapped. Mirrors the legacy Metrolist design: full-width surface anchored near the
+ * top with a 28dp corner radius, an 8dp tonal elevation and identical safe padding.
+ */
+@Composable
+fun AccountPopupDialog(
+    onDismiss: () -> Unit,
+    isSignedIn: Boolean,
+    accountName: String?,
+    accountSubtitle: String?,
+    accountImageUrl: String?,
+    onSignIn: () -> Unit,
+    onTokenLogin: () -> Unit,
+    onSwitchChannel: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToStatistics: () -> Unit,
+    onNavigateToIntegrations: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onLogout: (onSuccess: () -> Unit) -> Unit,
+    isLoggingOut: Boolean = false,
+    showHistory: Boolean = true,
+    showStatistics: Boolean = true,
+    showIntegrations: Boolean = true,
+    initialFocusRequester: FocusRequester? = null,
+    focusModifier: @Composable (Shape) -> Modifier = { Modifier },
+    afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = true,
+            ),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { onDismiss() })
+                    },
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Surface(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 72.dp, start = 16.dp, end = 16.dp)
+                        .clip(RoundedCornerShape(28.dp)),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+            ) {
+                AccountMenuContent(
+                    isSignedIn = isSignedIn,
+                    accountName = accountName,
+                    accountSubtitle = accountSubtitle,
+                    accountImageUrl = accountImageUrl,
+                    onDismiss = onDismiss,
+                    onSignIn = onSignIn,
+                    onTokenLogin = onTokenLogin,
+                    onSwitchChannel = onSwitchChannel,
+                    onNavigateToHistory = onNavigateToHistory,
+                    onNavigateToStatistics = onNavigateToStatistics,
+                    onNavigateToIntegrations = onNavigateToIntegrations,
+                    onNavigateToSettings = onNavigateToSettings,
+                    onLogout = { onLogout { onDismiss() } },
+                    isLoggingOut = isLoggingOut,
+                    showHistory = showHistory,
+                    showStatistics = showStatistics,
+                    showIntegrations = showIntegrations,
+                    modifier = Modifier.padding(14.dp),
+                    initialFocusRequester = initialFocusRequester,
+                    focusModifier = focusModifier,
+                    afterMenuContent = afterMenuContent,
+                )
+            }
+        }
+    }
+}

@@ -6,25 +6,43 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,8 +70,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -85,7 +106,6 @@ import com.metrolist.shared.recognition.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.CancellationException
@@ -151,49 +171,54 @@ fun RecognitionScreen(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
             AnimatedContent(
                 targetState = status,
+                transitionSpec = {
+                    (fadeIn() + scaleIn()).togetherWith(fadeOut() + scaleOut())
+                },
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 label = "recognition_status",
             ) { current ->
                 when (current) {
                     RecognitionStatus.Ready -> {
                         if (hasMicrophone) {
-                            ReadyRecognition(::startRecognition)
+                            RecognitionReadyState(onStartRecognition = ::startRecognition)
                         } else {
-                            MessageRecognition(
-                                stringResource(R.string.microphone_unavailable),
-                                stringResource(R.string.device_has_no_microphone),
-                                null,
+                            RecognitionMessageState(
+                                title = stringResource(R.string.microphone_unavailable),
+                                message = stringResource(R.string.device_has_no_microphone),
+                                icon = MetrolistIcons.Rounded.Mic,
+                                onRetry = null,
                             )
                         }
                     }
 
                     RecognitionStatus.Listening -> {
-                        BusyRecognition(
-                            stringResource(R.string.listening),
-                            stringResource(R.string.keep_microphone_close),
+                        RecognitionListeningState(
+                            onCancel = { MusicRecognitionService.reset() },
                         )
                     }
 
                     RecognitionStatus.Processing -> {
-                        BusyRecognition(
-                            stringResource(R.string.matching),
-                            stringResource(R.string.checking_shazam_fingerprint),
-                        )
+                        RecognitionProcessingState()
                     }
 
                     is RecognitionStatus.NoMatch -> {
-                        MessageRecognition(stringResource(R.string.no_match), current.message, ::startRecognition)
+                        RecognitionNoMatchState(
+                            message = current.message,
+                            onTryAgain = ::startRecognition,
+                        )
                     }
 
                     is RecognitionStatus.Error -> {
-                        MessageRecognition(stringResource(R.string.recognition_failed), current.message, ::startRecognition)
+                        RecognitionErrorState(
+                            message = current.message,
+                            onTryAgain = ::startRecognition,
+                        )
                     }
 
                     is RecognitionStatus.Success -> {
@@ -222,12 +247,13 @@ fun RecognitionScreen(
                             }
                         val song = effectiveResult.toSongItem()
                         val isLiked = song != null && SongLikeState.isLiked(song.id)
-                        ResultRecognition(
+                        RecognitionSuccessState(
                             result = effectiveResult,
                             song = song,
                             isLiked = isLiked,
-                            onRetry = ::startRecognition,
                             onPlay = { song?.let { playerConnection?.playSong(it, "") } },
+                            onRetry = ::startRecognition,
+                            onClose = { MusicRecognitionService.reset() },
                             onLike = {
                                 song?.let { s ->
                                     val liked = SongLikeState.toggleLike(s)
@@ -447,194 +473,439 @@ fun RecognitionHistoryContent(
 }
 
 @Composable
-private fun ReadyRecognition(onStart: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Icon(MetrolistIcons.Outlined.Equalizer, null, modifier = Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.recognize_nearby_music), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            stringResource(R.string.recognition_privacy_description),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Button(onClick = onStart, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) {
-            Text(stringResource(R.string.start_listening))
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun BusyRecognition(
-    title: String,
-    description: String,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        ContainedLoadingIndicator(modifier = Modifier.size(72.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(description, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun MessageRecognition(
-    title: String,
-    message: String,
-    onRetry: (() -> Unit)?,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (onRetry !=
-            null
+private fun RecognitionReadyState(onStartRecognition: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(200.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                    Color.Transparent,
+                                ),
+                        ),
+                    ).clickable(onClick = onStartRecognition),
+            contentAlignment = Alignment.Center,
         ) {
-            Button(
-                onClick = onRetry,
-                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-            ) { Text(stringResource(R.string.updates_retry)) }
+            Box(
+                modifier =
+                    Modifier
+                        .size(160.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .tvFocusHighlight(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.Mic,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.tap_to_recognize),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun RecognitionListeningState(onCancel: () -> Unit) {
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.2f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "scale",
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        // Container large enough for scaled animation (200dp * 1.2 = 240dp)
+        Box(
+            modifier = Modifier.size(260.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Outer pulsing ring
+            Box(
+                modifier =
+                    Modifier
+                        .size(200.dp)
+                        .scale(scale)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+            )
+
+            // Inner pulsing ring
+            Box(
+                modifier =
+                    Modifier
+                        .size(180.dp)
+                        .scale(scale * 0.9f)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            )
+
+            // Main button
+            Box(
+                modifier =
+                    Modifier
+                        .size(160.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .tvFocusHighlight(CircleShape)
+                        .clickable(onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.Mic,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.listening),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+
+        OutlinedButton(
+            onClick = onCancel,
+            modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+        ) {
+            Text(stringResource(R.string.cancel))
         }
     }
 }
 
 @Composable
-private fun ResultRecognition(
+private fun RecognitionProcessingState() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        val infiniteTransition = rememberInfiniteTransition(label = "rotate")
+        val rotation by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(2000, easing = LinearEasing),
+                ),
+            label = "rotation",
+        )
+
+        Box(
+            modifier = Modifier.size(160.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(160.dp)
+                        .clip(CircleShape)
+                        .graphicsLayer { rotationZ = rotation }
+                        .border(
+                            width = 4.dp,
+                            brush =
+                                Brush.sweepGradient(
+                                    colors =
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.primary,
+                                        ),
+                                ),
+                            shape = CircleShape,
+                        ),
+            )
+
+            Icon(
+                imageVector = MetrolistIcons.Rounded.MusicNote,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.processing),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun RecognitionSuccessState(
     result: RecognitionResult,
     song: SongItem?,
     isLiked: Boolean,
     onRetry: () -> Unit,
     onPlay: () -> Unit,
+    onClose: () -> Unit,
     onLike: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
-    val useStackedActions = LocalConfiguration.current.fontScale >= 1.3f
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = RoundedCornerShape(28.dp)) {
-        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        // Album art
+        Card(
+            modifier =
+                Modifier
+                    .size(180.dp)
+                    .aspectRatio(1f),
+            shape = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        ) {
             AsyncImage(
                 model = result.coverArtHqUrl ?: result.coverArtUrl,
                 contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(180.dp).clip(RoundedCornerShape(24.dp)),
             )
-            Spacer(Modifier.height(18.dp))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Track info
+        Text(
+            text = result.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Text(
+            text = result.artist,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        result.album?.let { album ->
             Text(
-                result.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                text = album,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                result.artist,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            result.album?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Action buttons - stacked vertically
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Button(
+                onClick = onPlay,
+                enabled = song != null,
+                modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(100.dp)),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.play_on_app))
             }
-            Spacer(Modifier.height(20.dp))
-            if (useStackedActions) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.again)) }
-                    FilledTonalButton(
-                        onClick = onPlay,
-                        enabled = song != null,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.play)) }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.again)) }
-                    FilledTonalButton(
-                        onClick = onPlay,
-                        enabled = song != null,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.play)) }
-                }
+
+            FilledTonalButton(
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(100.dp)),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.Mic,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.re_listen))
             }
-            Spacer(Modifier.height(12.dp))
-            if (useStackedActions) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(
-                        onClick = onLike,
-                        enabled = song != null,
-                        modifier =
-                            Modifier.fillMaxWidth().semantics {
+
+            // Close button
+            OutlinedButton(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(100.dp)),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.close))
+            }
+        }
+
+        if (song != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onLike,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .semantics {
                                 selected = isLiked
-                            },
-                    ) {
-                        Icon(
-                            if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = onAddToPlaylist,
-                        enabled = song != null,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            text = stringResource(R.string.add_to_playlist),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                            }.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(
-                        onClick = onLike,
-                        enabled = song != null,
-                        modifier =
-                            Modifier.weight(1f).semantics {
-                                selected = isLiked
-                            },
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(
-                            if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = onAddToPlaylist,
-                        enabled = song != null,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            text = stringResource(R.string.add_to_playlist),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                FilledTonalButton(
+                    onClick = onAddToPlaylist,
+                    modifier =
+                        Modifier.weight(1f).tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.add_to_playlist),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RecognitionMessageState(
+    title: String,
+    message: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onRetry: (() -> Unit)?,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 32.dp),
+        )
+
+        if (onRetry != null) {
+            Button(
+                onClick = onRetry,
+                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.try_again))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecognitionNoMatchState(
+    message: String,
+    onTryAgain: () -> Unit,
+) {
+    RecognitionMessageState(
+        title = stringResource(R.string.no_match_found),
+        message = message,
+        icon = MetrolistIcons.Outlined.Close,
+        onRetry = onTryAgain,
+    )
+}
+
+@Composable
+private fun RecognitionErrorState(
+    message: String,
+    onTryAgain: () -> Unit,
+) {
+    RecognitionMessageState(
+        title = stringResource(R.string.recognition_error),
+        message = message,
+        icon = MetrolistIcons.Filled.Error,
+        onRetry = onTryAgain,
+    )
 }

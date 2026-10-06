@@ -267,7 +267,7 @@ fun AccountMenu(
 }
 
 @Composable
-private fun AccountMenuContent(
+internal fun AccountMenuContent(
     isSignedIn: Boolean,
     accountName: String?,
     accountSubtitle: String?,
