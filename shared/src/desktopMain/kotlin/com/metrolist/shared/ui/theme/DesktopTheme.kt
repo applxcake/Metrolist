@@ -24,7 +24,9 @@ import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Rect
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 actual fun rememberDynamicColorScheme(
@@ -190,18 +192,25 @@ actual class ThemeColorExtractor {
         val ownedImage =
             when (image) {
                 is Image -> null
-                is Bitmap -> bitmapToImage(image)
+                is Bitmap -> Image.makeFromBitmap(image)
                 else -> throw IllegalArgumentException("Unsupported image type: ${image::class.simpleName}")
             }
         val skiaImage = ownedImage ?: (image as Image)
-        ownedImage.use { ownedImage ->
-            return block(skiaImage)
+        ownedImage.use {
+            // A memory-cache hit can return a much larger cover than a palette request asked for.
+            val scale = (128f / maxOf(skiaImage.width, skiaImage.height)).coerceAtMost(1f)
+            if (scale == 1f) return block(skiaImage)
+            val width = (skiaImage.width * scale).roundToInt().coerceAtLeast(1)
+            val height = (skiaImage.height * scale).roundToInt().coerceAtLeast(1)
+            Bitmap().use { sampled ->
+                sampled.allocPixels(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+                sampled.erase(0)
+                Canvas(sampled).use { canvas ->
+                    canvas.drawImageRect(skiaImage, Rect.makeWH(width.toFloat(), height.toFloat()))
+                }
+                sampled.setImmutable()
+                Image.makeFromBitmap(sampled).use { return block(it) }
+            }
         }
-    }
-
-    private fun bitmapToImage(bitmap: Bitmap): Image {
-        val imageInfo = ImageInfo(bitmap.width, bitmap.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-        val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: throw IllegalStateException("Cannot read bitmap pixels")
-        return Image.makeRaster(imageInfo, pixels, bitmap.rowBytes)
     }
 }

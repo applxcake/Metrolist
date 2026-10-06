@@ -23,10 +23,14 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 object NativeMemoryTrimmer {
     private const val SETTLE_DELAY_MS = 5_000L
+    private const val ARENA_ENV = "MALLOC_ARENA_MAX"
+    private const val LINUX_ARENA_LIMIT = "2"
+    private const val CLOSE_RANGE_CLOEXEC = 1 shl 2
 
     private val explicitRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -57,6 +61,29 @@ object NativeMemoryTrimmer {
                 }
             }
         }.getOrNull()
+    }
+
+    /**
+     * glibc gives each IO thread its own malloc arena, and per-track FFmpeg/HTTP buffers fragment them (~45 MB growth
+     * over 20 tracks). The arena limit is cached before main() runs and jpackage launchers cannot set environment
+     * variables, so the process re-executes itself in place (same PID) with MALLOC_ARENA_MAX before doing any work.
+     */
+    fun limitArenasByReexec() {
+        if (!Platform.isLinux() || System.getenv(ARENA_ENV) != null) return
+        runCatching {
+            fun nulSeparated(path: String) = File(path).readText().split('\u0000').filter(String::isNotEmpty)
+            val argv = nulSeparated("/proc/self/cmdline")
+            if (argv.isEmpty()) return
+            // The original exec environment: the launcher adds private variables in-process that must not be replayed.
+            val env = nulSeparated("/proc/self/environ") + "$ARENA_ENV=$LINUX_ARENA_LIMIT"
+            val libc = Native.load(Platform.C_LIBRARY_NAME, LinuxAllocator::class.java)
+            // Descriptors the JVM already opened (jars) must not leak into the new image; stdio stays.
+            libc.close_range(3, -1, CLOSE_RANGE_CLOEXEC)
+            // Resolve the link so the process name (comm) stays the launcher's, not "exe".
+            val executable = File("/proc/self/exe").toPath().toRealPath().toString()
+            // Only returns on failure; the app then simply continues with default arenas.
+            libc.execve(executable, argv.toTypedArray(), env.toTypedArray())
+        }
     }
 
     fun initialize() {
@@ -98,6 +125,18 @@ object NativeMemoryTrimmer {
 
     private interface LinuxAllocator : Library {
         fun malloc_trim(pad: NativeLong): Int
+
+        fun close_range(
+            first: Int,
+            last: Int,
+            flags: Int,
+        ): Int
+
+        fun execve(
+            path: String,
+            argv: Array<String>,
+            envp: Array<String>,
+        ): Int
     }
 
     private interface WindowsAllocator : Library {

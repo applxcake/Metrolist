@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.di
 
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.shared.db.MusicDatabase
@@ -18,5 +19,15 @@ val composeStateModule =
         single<MusicDatabase> { getDatabaseBuilder().build() }
         single<DatabaseDao> { get<MusicDatabase>().dao() }
         single { DesktopPageBoundTokenRuntime() }
-        single<TokenProvider> { DesktopTokenProvider(get<DesktopPageBoundTokenRuntime>()) }
+        single<TokenProvider> {
+            DesktopTokenProvider(get<DesktopPageBoundTokenRuntime>()) {
+                val queue = PlayerState.queue.snapshots.value
+                queue.displayedItems
+                    .asSequence()
+                    .drop(queue.currentIndex + 1)
+                    .take(2)
+                    .map { it.id }
+                    .toList()
+            }
+        }
     }

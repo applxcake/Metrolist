@@ -36,7 +36,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import coil3.BitmapImage
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -71,7 +74,18 @@ fun LiquidBackground(
             )
         }
 
-    val painter = rememberAsyncImagePainter(model = artworkUrl)
+    val context = LocalPlatformContext.current
+    val request =
+        remember(artworkUrl, context) {
+            // Only the tiny, heavily blurred surface samples this image; foreground art uses its own request.
+            ImageRequest
+                .Builder(context)
+                .data(artworkUrl)
+                .size(256, 256)
+                .precision(Precision.INEXACT)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
     val painterState by painter.state.collectAsState()
 
     var activeArt by remember { mutableStateOf<LayerArt?>(null) }

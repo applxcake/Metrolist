@@ -23,7 +23,7 @@ import java.io.IOException
 import okhttp3.Interceptor as OkHttpInterceptor
 
 private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
-private const val MEMORY_CACHE_BYTES = 64L * 1024 * 1024
+private const val MEMORY_CACHE_BYTES = 16L * 1024 * 1024
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null
@@ -33,40 +33,42 @@ object DesktopImageLoader {
         imageLoader?.let { return it }
         val cacheDir = File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache").also { check(it.mkdirs() || it.isDirectory) }
 
-        val loader =
-            ImageLoader
-                .Builder(context)
-                .components {
-                    add(ArtworkSizingInterceptor)
-                    add(
-                        OkHttpNetworkFetcherFactory(
-                            callFactory = {
-                                OkHttpClient
-                                    .Builder()
-                                    .dns(PublicArtworkDns)
-                                    .addNetworkInterceptor(ResponseSizeLimitInterceptor)
-                                    .build()
-                            },
-                        ),
-                    )
-                }.memoryCache {
-                    MemoryCache
-                        .Builder()
-                        .maxSizeBytes(MEMORY_CACHE_BYTES)
-                        .build()
-                }.diskCache {
-                    DiskCache
-                        .Builder()
-                        .directory(cacheDir.absolutePath.toPath())
-                        .maxSizeBytes(512L * 1024 * 1024)
-                        .build()
-                }.memoryCachePolicy(CachePolicy.ENABLED)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .build()
-
-        imageLoader = loader
-        return loader
+        return build(context, cacheDir).also { imageLoader = it }
     }
+
+    internal fun build(
+        context: PlatformContext,
+        cacheDir: File,
+    ): ImageLoader =
+        ImageLoader
+            .Builder(context)
+            .components {
+                add(ArtworkSizingInterceptor)
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = {
+                            OkHttpClient
+                                .Builder()
+                                .dns(PublicArtworkDns)
+                                .addNetworkInterceptor(ResponseSizeLimitInterceptor)
+                                .build()
+                        },
+                    ),
+                )
+            }.memoryCache {
+                MemoryCache
+                    .Builder()
+                    .maxSizeBytes(MEMORY_CACHE_BYTES)
+                    .build()
+            }.diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(cacheDir.absolutePath.toPath())
+                    .maxSizeBytes(512L * 1024 * 1024)
+                    .build()
+            }.memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .build()
 
     @Synchronized
     fun evictArtwork(url: String?) {

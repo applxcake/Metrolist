@@ -29,14 +29,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -64,11 +68,23 @@ class DesktopTokenProvider internal constructor(
     private val externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
     private val pageBoundRuntime: DesktopPoTokenJavaScriptRuntime? = null,
     private val startManagedServer: (suspend () -> Boolean)? = null,
+    private val upcomingVideoIds: () -> List<String> = { emptyList() },
+    maintenanceScope: CoroutineScope? = null,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    // In-process WebKit stays mapped after the WebView closes (~110 MB on Linux), so try the sidecar first there.
+    private val preferSidecar: Boolean = false,
 ) : TokenProvider {
     constructor() : this(createTokenHttpClient())
 
-    constructor(pageBoundRuntime: DesktopPoTokenJavaScriptRuntime) :
-        this(createTokenHttpClient(), pageBoundRuntime = pageBoundRuntime)
+    constructor(
+        pageBoundRuntime: DesktopPoTokenJavaScriptRuntime,
+        upcomingVideoIds: () -> List<String> = { emptyList() },
+    ) : this(
+        createTokenHttpClient(),
+        pageBoundRuntime = pageBoundRuntime,
+        upcomingVideoIds = upcomingVideoIds,
+        preferSidecar = OsUtil.isLinux,
+    )
 
     companion object {
         private const val TAG = "DesktopTokenProvider"
@@ -85,6 +101,16 @@ class DesktopTokenProvider internal constructor(
     private val mutex = Mutex()
     private val bootstrapScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var bootstrap: Deferred<Boolean>? = null
+    private val maintenanceScope = maintenanceScope ?: bootstrapScope
+    private var pageBoundIdleJob: Job? = null
+
+    @Volatile
+    private var sidecarFailed = false
+    private val activePageBoundRuntime: DesktopPoTokenJavaScriptRuntime?
+        get() = pageBoundRuntime?.takeIf { endpoint.managed && it.available && (!preferSidecar || sidecarFailed) }
+    private val pageBoundTokens = linkedMapOf<String, CachedPageBoundToken>()
+    private var cacheVisitorData: String? = null
+    private var cacheCookie: String? = null
     private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
     private val sidecarClient =
         HttpClient(client.engine) {
@@ -104,12 +130,12 @@ class DesktopTokenProvider internal constructor(
             TokenProviderCapabilities(
                 providers =
                     endpoint.providerKinds(externalProviderKinds) +
-                        if (endpoint.managed && pageBoundRuntime?.available == true) {
+                        if (activePageBoundRuntime != null) {
                             setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION)
                         } else {
                             emptySet()
                         },
-                usesWebView = endpoint.managed && pageBoundRuntime?.available == true,
+                usesWebView = activePageBoundRuntime != null,
             )
     private var process: Process? = null
     private var pageBoundMinter: DesktopPageBoundPoTokenMinter? = null
@@ -133,23 +159,16 @@ class DesktopTokenProvider internal constructor(
                         .now()
                         .toEpochMilliseconds()
                 try {
-                    val runtime = pageBoundRuntime?.takeIf { endpoint.managed && it.available }
-                    if (runtime != null) {
-                        try {
-                            val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
-                            val playerToken = playerRequestToken ?: minter.generate(visitorData).also { playerRequestToken = it }
-                            return@withLock PoTokenResult(
-                                playerRequestToken = playerToken,
-                                streamingDataToken = minter.generate(videoId),
-                                visitorData = visitorData,
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar type=${e::class.simpleName}")
-                        }
+                    activePageBoundRuntime?.let { runtime ->
+                        pageBoundToken(runtime, videoId, visitorData, cookie)?.let { return@withLock it }
                     }
-                    if (!ensureServerRunning()) return@withLock null
+                    if (!ensureServerRunning()) {
+                        val fallback = pageBoundRuntime?.takeIf { preferSidecar && !sidecarFailed && endpoint.managed && it.available }
+                        if (fallback == null) return@withLock null
+                        sidecarFailed = true
+                        YtLogger.w(TAG, "PO token sidecar unavailable, falling back to the page-bound WebView")
+                        return@withLock pageBoundToken(fallback, videoId, visitorData, cookie)
+                    }
                     val cachedPlayerToken =
                         sidecarPlayerRequestToken
                             ?.takeIf {
@@ -207,7 +226,7 @@ class DesktopTokenProvider internal constructor(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime = System.currentTimeMillis()
-                if (endpoint.managed && pageBoundRuntime?.available == true) return@withLock
+                if (activePageBoundRuntime != null) return@withLock
                 if (!ensureServerRunning()) return@withLock
                 try {
                     requestToken("prewarm")
@@ -232,6 +251,9 @@ class DesktopTokenProvider internal constructor(
                 bootstrap = null
                 resetPageBoundMinter()
                 resetSidecarTokenCache()
+                pageBoundIdleJob?.cancel()
+                pageBoundTokens.clear()
+                pageBoundRuntime?.reset()
                 shutdown()
             }
         }
@@ -239,10 +261,99 @@ class DesktopTokenProvider internal constructor(
 
     override suspend fun invalidateAttestation() {
         mutex.withLock {
+            pageBoundIdleJob?.cancel()
+            pageBoundTokens.clear()
             resetPageBoundMinter()
             resetSidecarTokenCache()
             pageBoundRuntime?.reset()
         }
+    }
+
+    /** Must be called with [mutex] held. Returns null after resetting the WebView when minting fails. */
+    private suspend fun pageBoundToken(
+        runtime: DesktopPoTokenJavaScriptRuntime,
+        videoId: String,
+        visitorData: String,
+        cookie: String?,
+    ): PoTokenResult? {
+        if (cacheVisitorData != visitorData || cacheCookie != cookie) {
+            pageBoundTokens.clear()
+            cacheVisitorData = visitorData
+            cacheCookie = cookie
+        }
+        cachedPageBoundToken(videoId)?.let { return it }
+        pageBoundIdleJob?.cancel()
+        return try {
+            try {
+                val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
+                mintPageBoundToken(minter, videoId, visitorData)
+            } finally {
+                schedulePageBoundRelease(runtime, visitorData)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            pageBoundIdleJob?.cancel()
+            resetPageBoundMinter()
+            runtime.reset()
+            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar type=${e::class.simpleName}")
+            null
+        }
+    }
+
+    private data class CachedPageBoundToken(
+        val result: PoTokenResult,
+        val expiresAtMs: Long,
+    )
+
+    private fun cachedPageBoundToken(videoId: String): PoTokenResult? {
+        pageBoundTokens.entries.removeAll { nowMs() >= it.value.expiresAtMs }
+        return pageBoundTokens[videoId]?.result
+    }
+
+    private suspend fun mintPageBoundToken(
+        minter: DesktopPageBoundPoTokenMinter,
+        videoId: String,
+        visitorData: String,
+    ): PoTokenResult {
+        val playerToken = playerRequestToken ?: minter.generate(visitorData).also { playerRequestToken = it }
+        val result = PoTokenResult(playerToken, minter.generate(videoId), visitorData)
+        pageBoundTokens[videoId] = CachedPageBoundToken(result, minter.expiresAtMs)
+        while (pageBoundTokens.size > 32) pageBoundTokens.remove(pageBoundTokens.keys.first())
+        return result
+    }
+
+    private fun schedulePageBoundRelease(
+        runtime: DesktopPoTokenJavaScriptRuntime,
+        visitorData: String,
+    ) {
+        pageBoundIdleJob =
+            maintenanceScope.launch {
+                // Let extraction finish before minting the next two queue entries with the warm VM.
+                delay(1_000)
+                mutex.withLock {
+                    val minter = pageBoundMinter?.takeIf { nowMs() < it.expiresAtMs }
+                    if (minter != null) {
+                        for (videoId in upcomingVideoIds().distinct().take(2)) {
+                            if (cachedPageBoundToken(videoId) != null) continue
+                            try {
+                                withTimeoutOrNull(1_000) { mintPageBoundToken(minter, videoId, visitorData) }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                // Speculative minting must not start the sidecar or disrupt playback.
+                                break
+                            }
+                        }
+                    }
+                }
+                delay(5_000)
+                mutex.withLock {
+                    // Tokens outlive their JavaScript VM; only the minter must be recreated on a miss.
+                    resetPageBoundMinter()
+                    runtime.reset()
+                }
+            }
     }
 
     private suspend fun getOrCreatePageBoundMinter(
@@ -252,7 +363,7 @@ class DesktopTokenProvider internal constructor(
         videoId: String,
     ): DesktopPageBoundPoTokenMinter {
         pageBoundMinter
-            ?.takeIf { !it.isExpired && minterVisitorData == visitorData && minterCookie == cookie }
+            ?.takeIf { nowMs() < it.expiresAtMs && minterVisitorData == visitorData && minterCookie == cookie }
             ?.let { return it }
         resetPageBoundMinter()
         return DesktopPageBoundPoTokenMinter

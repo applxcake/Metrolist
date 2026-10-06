@@ -77,8 +77,15 @@ val desktopMemoryJvmArgs =
         // G1 otherwise allocates worker buffers for the host's entire CPU count, even with this small heap.
         "-XX:ParallelGCThreads=2",
         "-XX:ConcGCThreads=1",
-        // Avoid retaining the native allocation peak of many parallel JIT compiler workers.
-        "-XX:CICompilerCount=2",
+        // C1 only: C2's compiler arenas and profiling data cost ~30 MB of resident memory for little UI benefit.
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=1",
+        "-XX:ReservedCodeCacheSize=32m",
+        // Return freed malloc memory (Skia, JIT, codecs) to the OS instead of keeping it in glibc arenas.
+        "-XX:TrimNativeHeapInterval=5000",
+        "-XX:+UseCompactObjectHeaders",
+        // NIO otherwise caches one unbounded temporary direct buffer per IO thread (1 MiB SABR/cache writes).
+        "-Djdk.nio.maxCachedBufferSize=262144",
         // Bound retained artwork/video textures; Skiko's default GPU cache is 256 MiB.
         "-Dskiko.gpu.resourceCacheLimit=64m",
         "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",

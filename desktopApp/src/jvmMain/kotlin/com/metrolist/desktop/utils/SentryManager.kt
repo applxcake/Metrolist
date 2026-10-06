@@ -17,6 +17,11 @@ private const val APP_LAUNCH_MESSAGE = "app.launch"
 internal fun desktopSentryRelease(version: String): String = "com.metrolist.desktop@$version"
 
 object SentryManager {
+    // Even Sentry.isEnabled() loads the SDK; keep opted-out sessions independent of it.
+    @Volatile
+    var isEnabled: Boolean = false
+        private set
+
     @Synchronized
     fun initialize() {
         applyEnabled(Settings.shared.sentryEnabled)
@@ -36,7 +41,7 @@ object SentryManager {
             shutdown()
             return
         }
-        if (Sentry.isEnabled()) return
+        if (isEnabled) return
 
         Sentry.init { options ->
             configureDesktopSentry(
@@ -45,13 +50,15 @@ object SentryManager {
                 environment = System.getenv("SENTRY_ENVIRONMENT") ?: "production",
             )
         }
+        isEnabled = Sentry.isEnabled()
         Sentry.startSession()
         Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
     }
 
     @Synchronized
     fun shutdown() {
-        if (!Sentry.isEnabled()) return
+        if (!isEnabled) return
+        isEnabled = false
         Sentry.endSession()
         Sentry.close()
     }

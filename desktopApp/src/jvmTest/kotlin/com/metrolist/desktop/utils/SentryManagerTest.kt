@@ -1,5 +1,9 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.desktop.playback.PlaybackErrorReporter
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackErrorContext
+import com.metrolist.shared.playback.PlaybackFailure
 import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.ITransportFactory
@@ -15,6 +19,8 @@ import io.sentry.protocol.SentryStackTrace
 import io.sentry.protocol.SentryThread
 import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
+import java.io.File
+import java.net.URLClassLoader
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -25,6 +31,36 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SentryManagerTest {
+    @Test
+    fun disabledReportingDoesNotLoadTheSdk() {
+        val urls =
+            generateSequence(javaClass.classLoader) { it.parent }
+                .filterIsInstance<URLClassLoader>()
+                .flatMap { it.urLs.asSequence() }
+                .plus(System.getProperty("java.class.path").split(File.pathSeparator).map { File(it).toURI().toURL() })
+                .distinct()
+                .toList()
+        assertTrue(urls.isNotEmpty())
+        val blocked = mutableListOf<String>()
+        val loader =
+            object : URLClassLoader(urls.toTypedArray(), ClassLoader.getPlatformClassLoader()) {
+                override fun loadClass(
+                    name: String,
+                    resolve: Boolean,
+                ): Class<*> {
+                    if (name.startsWith("io.sentry.")) {
+                        blocked.add(name)
+                        throw ClassNotFoundException(name)
+                    }
+                    return super.loadClass(name, resolve)
+                }
+            }
+        loader.use {
+            it.loadClass(DisabledTelemetryProbe::class.java.name).getMethod("run").invoke(null)
+        }
+        assertTrue(blocked.isEmpty(), "Disabled telemetry loaded Sentry classes: $blocked")
+    }
+
     @Test
     fun usesStableDesktopReleaseName() {
         assertEquals("com.metrolist.desktop@14.0.0-a16", desktopSentryRelease("14.0.0-a16"))
@@ -184,5 +220,21 @@ class SentryManagerTest {
                 .data,
         )
         assertEquals(mapOf("playback.video_id" to "stable-id"), event.extras)
+    }
+}
+
+object DisabledTelemetryProbe {
+    @JvmStatic
+    fun run() {
+        check(!SentryManager.isEnabled)
+        SentryManager.shutdown()
+        PlaybackErrorReporter.setActivePlayback(
+            SongItem(id = "test", title = "test", thumbnail = null, artists = emptyList(), album = null),
+            null,
+        )
+        PlaybackErrorReporter.clearActivePlayback()
+        val context = PlaybackErrorContext(stage = "test")
+        PlaybackErrorReporter.report(IllegalStateException("test"), context)
+        PlaybackErrorReporter.report(PlaybackFailure(stage = "test", message = "test"), context)
     }
 }

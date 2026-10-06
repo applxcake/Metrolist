@@ -1,14 +1,58 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ArtworkSeedExtractionTest {
+    @Test
+    fun largeCachedCoversMatchSmallPaletteSamplesAndRemainUsable() {
+        val extractor = ThemeColorExtractor()
+        Bitmap().use { cover ->
+            cover.allocPixels(ImageInfo(2400, 1600, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+            cover.erase(0xFFCC3311.toInt())
+            cover.setImmutable()
+            Bitmap().use { sample ->
+                sample.allocPixels(ImageInfo(96, 64, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+                sample.erase(0xFFCC3311.toInt())
+                sample.setImmutable()
+                assertEquals(extractor.extractSeedColor(sample), extractor.extractSeedColor(cover))
+                assertEquals(
+                    extractor.extractGradientColors(sample, Color.Blue),
+                    extractor.extractGradientColors(cover, Color.Blue),
+                )
+                assertEquals(extractor.isArtworkBright(sample), extractor.isArtworkBright(cover))
+            }
+            assertEquals(2400, cover.width)
+            assertEquals(1600, cover.height)
+            assertEquals(0xFFCC3311.toInt(), cover.getColor(0, 0))
+        }
+    }
+
+    @Test
+    fun largeTransparentAndBrightImagesPreserveAlphaAndBrightness() {
+        val extractor = ThemeColorExtractor()
+        Bitmap().use { bitmap ->
+            bitmap.allocN32Pixels(2000, 1200)
+            bitmap.erase(0)
+            Image.makeFromBitmap(bitmap).use { transparent ->
+                assertEquals(DefaultThemeColor, extractor.extractSeedColor(transparent))
+                assertFalse(extractor.isArtworkBright(transparent))
+            }
+            bitmap.erase(0xFFFFFFFF.toInt())
+            Image.makeFromBitmap(bitmap).use { bright ->
+                assertTrue(extractor.isArtworkBright(bright))
+            }
+        }
+    }
+
     @Test
     fun skiaRgbaWithTransparencyMatchesSharedPixelSelection() {
         val width = 128

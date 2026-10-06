@@ -647,6 +647,7 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    NativeMemoryTrimmer.limitArenasByReexec()
     try {
         runDesktopApp()
     } catch (error: Throwable) {
