@@ -914,7 +914,6 @@
     <string name="settings_storage_used">%1$s käytetty</string>
     <string name="share_album">Jaa albumi</string>
     <string name="share_artist">Jaa artisti</string>
-    <string name="share_export">Jaa vienti</string>
     <string name="share_playlist">Jaa soittolista</string>
     <string name="share_podcast">Jaa podcast</string>
     <string name="share_song">Jaa kappale</string>

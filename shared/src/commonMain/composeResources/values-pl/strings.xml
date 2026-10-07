@@ -948,7 +948,6 @@
     <string name="settings_storage_used">%1$s w użyciu</string>
     <string name="share_album">Udostępnij album</string>
     <string name="share_artist">Udostępnij wykonawcę</string>
-    <string name="share_export">Udostępnij eksport</string>
     <string name="share_playlist">Udostępnij playlistę</string>
     <string name="share_podcast">Udostępnij podcast</string>
     <string name="share_song">Udostępnij utwór</string>

@@ -2024,6 +2024,10 @@
     <string name="export_format_m3u" translatable="false">M3U</string>
     <!-- Translators: Supporting text beneath the export format m3u option in the collection export dialog. -->
     <string name="export_format_m3u_description">Playlist file with YouTube Music links</string>
+    <!-- Translators: Option in the collection export dialog. %1$s is the file extension, e.g. csv or m3u. -->
+    <string name="export_as_format">Export as “%1$s”</string>
+    <!-- Translators: Progress message while a collection is being exported. %1$s is the collection name. -->
+    <string name="exporting_collection">Exporting %1$s</string>
     <!-- Translators: Confirmation message about export saved in the collection export dialog. -->
     <string name="export_saved">Export saved</string>
     <!-- Translators: Option or section label for full screen in the settings and desktop player. -->
@@ -2403,8 +2407,6 @@
     <string name="share_album">Share album</string>
     <!-- Translators: Imperative action label for share artist in the multiple app screens. -->
     <string name="share_artist">Share artist</string>
-    <!-- Translators: Imperative action label for share export in the collection export dialog. -->
-    <string name="share_export">Share export</string>
     <!-- Translators: Imperative action label for share playlist in the multiple app screens. -->
     <string name="share_playlist">Share playlist</string>
     <!-- Translators: Imperative action label for share podcast in the Home screen and Library. -->

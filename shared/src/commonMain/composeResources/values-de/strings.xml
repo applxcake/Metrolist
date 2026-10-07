@@ -922,7 +922,6 @@
     <string name="settings_storage_used">%1$s verwendet</string>
     <string name="share_album">Album teilen</string>
     <string name="share_artist">Künstler teilen</string>
-    <string name="share_export">Export teilen</string>
     <string name="share_playlist">Playlist teilen</string>
     <string name="share_podcast">Podcast teilen</string>
     <string name="share_song">Song teilen</string>

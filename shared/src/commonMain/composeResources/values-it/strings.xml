@@ -1098,7 +1098,6 @@
         <item quantity="other">%1$do fa</item>
     </plurals>
     <string name="music_video_not_found">Nessun video musicale disponibile per questa traccia.</string>
-    <string name="share_export">Condividi esportazione</string>
     <string name="video">Video</string>
     <string name="grid_view">Griglia</string>
     <string name="list_view">Lista</string>

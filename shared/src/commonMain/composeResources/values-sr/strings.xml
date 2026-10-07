@@ -567,7 +567,6 @@
     <string name="settings_storage_used">%1$s korišćeno</string>
     <string name="share_album">Deli album</string>
     <string name="share_artist">Deli izvođača</string>
-    <string name="share_export">Deli izvoz</string>
     <string name="share_playlist">Deli plejlistu</string>
     <string name="share_podcast">Deli podkast</string>
     <string name="share_song">Deli pesmu</string>

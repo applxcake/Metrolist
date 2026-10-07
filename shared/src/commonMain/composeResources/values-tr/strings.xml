@@ -926,7 +926,6 @@
     <string name="settings_storage_used">%1$s kullanıldı</string>
     <string name="share_album">Albümü paylaş</string>
     <string name="share_artist">Sanatçıyı paylaş</string>
-    <string name="share_export">Dışa aktarmayı paylaş</string>
     <string name="share_playlist">Çalma listesini paylaş</string>
     <string name="share_podcast">Podcast’i paylaş</string>
     <string name="share_song">Şarkıyı paylaş</string>

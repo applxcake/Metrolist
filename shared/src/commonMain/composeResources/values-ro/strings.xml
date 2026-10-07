@@ -935,7 +935,6 @@
     <string name="settings_storage_used">%1$s utilizat</string>
     <string name="share_album">Distribuie albumul</string>
     <string name="share_artist">Distribuie artistul</string>
-    <string name="share_export">Distribuie exportul</string>
     <string name="share_playlist">Distribuie playlistul</string>
     <string name="share_podcast">Distribuie podcastul</string>
     <string name="share_song">Distribuie melodia</string>

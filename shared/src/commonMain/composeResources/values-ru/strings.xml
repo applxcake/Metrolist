@@ -948,7 +948,6 @@
     <string name="settings_storage_used">%1$s занято</string>
     <string name="share_album">Поделиться альбомом</string>
     <string name="share_artist">Поделиться исполнителем</string>
-    <string name="share_export">Поделиться экспортом</string>
     <string name="share_playlist">Поделиться плейлистом</string>
     <string name="share_podcast">Поделиться подкастом</string>
     <string name="share_song">Поделиться песней</string>

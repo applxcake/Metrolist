@@ -676,7 +676,6 @@
     <string name="settings_storage_used">%1$s gebruikt</string>
     <string name="share_album">Deel album</string>
     <string name="share_artist">Deel artiest</string>
-    <string name="share_export">Deel export</string>
     <string name="share_playlist">Deel afspeellijst</string>
     <string name="share_podcast">Deel podcast</string>
     <string name="share_song">Deel nummer</string>

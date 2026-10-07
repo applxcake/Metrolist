@@ -935,7 +935,6 @@
     <string name="settings_storage_used">%1$s utilizado</string>
     <string name="share_album">Compartir álbum</string>
     <string name="share_artist">Compartir artista</string>
-    <string name="share_export">Compartir exportación</string>
     <string name="share_playlist">Compartir lista de reproducción</string>
     <string name="share_podcast">Compartir podcast</string>
     <string name="share_song">Compartir canción</string>

@@ -922,7 +922,6 @@
     <string name="settings_storage_used">%1$s används</string>
     <string name="share_album">Dela album</string>
     <string name="share_artist">Dela artist</string>
-    <string name="share_export">Dela export</string>
     <string name="share_playlist">Dela spellista</string>
     <string name="share_podcast">Dela podd</string>
     <string name="share_song">Dela låt</string>

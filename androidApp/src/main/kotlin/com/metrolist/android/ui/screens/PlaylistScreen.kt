@@ -40,10 +40,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -182,6 +180,7 @@ fun PlaylistScreen(
     var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
+    var searchOpen by remember(playlistInfo?.id) { mutableStateOf(false) }
     var sortType by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     val listState = rememberLazyListState()
@@ -338,18 +337,18 @@ fun PlaylistScreen(
                     }
                 },
                 actions = {
-                    FilledTonalIconButton(
-                        onClick = { showMenu = true },
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor =
-                                    if (isTopBarCollapsed) {
-                                        Color.Transparent
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                    },
-                            ),
-                    ) {
+                    if (playlistInfo != null && !reorderMode) {
+                        IconButton(onClick = {
+                            if (searchOpen) searchQuery = ""
+                            searchOpen = !searchOpen
+                        }) {
+                            Icon(
+                                if (searchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                                contentDescription = stringResource(if (searchOpen) R.string.clear_search else R.string.search_songs),
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showMenu = true }) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more))
                     }
                 },
@@ -372,7 +371,6 @@ fun PlaylistScreen(
                 }
             } else {
                 PlaylistContent(
-                    onDownload = { viewModel.withAllSongs(::downloadSongs) },
                     playlist = playlistInfo,
                     loadingHeader =
                         if (playlistInfo == null) {
@@ -472,6 +470,8 @@ fun PlaylistScreen(
                     downloadedSongIds = downloadedSongIds,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
+                    searchOpen = searchOpen,
+                    onSearchOpenChange = { searchOpen = it },
                     reorderMode = reorderMode,
                     onArtistClick = onArtistClick,
                     onReorder = viewModel::moveDisplayedSong,

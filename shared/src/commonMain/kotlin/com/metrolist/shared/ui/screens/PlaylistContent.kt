@@ -108,6 +108,9 @@ fun PlaylistContent(
     onReorderFinished: () -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
+    // Non-null hoists the search toggle out of the header (e.g. into a top bar).
+    searchOpen: Boolean? = null,
+    onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
 ) {
@@ -118,7 +121,9 @@ fun PlaylistContent(
             value = true
         }
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
-    var isSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
+    var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
+    val isSearchOpen = searchOpen ?: internalSearchOpen
+    val setSearchOpen: (Boolean) -> Unit = { if (searchOpen != null) onSearchOpenChange(it) else internalSearchOpen = it }
     var internalSearchQuery by remember(playlist?.id) { mutableStateOf("") }
     val effectiveQuery = onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
     val updateQuery: (String) -> Unit = { newQuery ->
@@ -129,8 +134,8 @@ fun PlaylistContent(
         }
     }
     val toggleSearch: () -> Unit = {
-        isSearchOpen = !isSearchOpen
-        if (!isSearchOpen) {
+        setSearchOpen(!isSearchOpen)
+        if (isSearchOpen) {
             updateQuery("")
         }
     }
@@ -149,7 +154,7 @@ fun PlaylistContent(
 
     LaunchedEffect(reorderMode) {
         if (reorderMode && isSearchOpen) {
-            isSearchOpen = false
+            setSearchOpen(false)
             updateQuery("")
         }
     }
@@ -157,6 +162,12 @@ fun PlaylistContent(
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
+        LaunchedEffect(isSearchOpen) {
+            // Opened from outside the list (top bar) while scrolled away: bring the search bar into view.
+            if (isSearchOpen && !isWide && listState.layoutInfo.visibleItemsInfo.none { it.key == "search_bar" }) {
+                listState.animateScrollToItem(listOfNotNull(onBackClick, header).size + 1)
+            }
+        }
         val songIndexByKey =
             remember(songKeys, reorderMode) {
                 if (reorderMode) songKeys.withIndex().associate { (index, key) -> key to index } else emptyMap()
@@ -249,7 +260,7 @@ fun PlaylistContent(
 
                     // Right Panel: Song List
                     Column(modifier = Modifier.weight(1f)) {
-                        if (loadingHeader == null && searchEnabled && !reorderMode && !isSearchOpen) {
+                        if (loadingHeader == null && searchEnabled && !reorderMode && !isSearchOpen && searchOpen == null) {
                             Box(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                 contentAlignment = Alignment.CenterEnd,
@@ -433,7 +444,7 @@ fun PlaylistContent(
                                     onToggleSearch = toggleSearch,
                                     searchQuery = effectiveQuery,
                                     onSearchQueryChange = updateQuery,
-                                    isSearchAvailable = searchEnabled && !reorderMode,
+                                    isSearchAvailable = searchEnabled && !reorderMode && searchOpen == null,
                                     onMoreOptions = onMoreOptions,
                                 )
                             }
@@ -596,6 +607,7 @@ private fun LazyItemScope.PlaylistSongItem(
                 onArtistClick = onArtistClick,
                 trailingContent = trailingContent,
                 showThumbnail = true,
+                clickableMetadata = false,
             )
         }
     } else {
@@ -621,6 +633,7 @@ private fun LazyItemScope.PlaylistSongItem(
                     trailingContent = trailingContent,
                     modifier = modifier,
                     showThumbnail = true,
+                    clickableMetadata = false,
                     leadingContent = {
                         Icon(
                             imageVector = MetrolistIcons.Outlined.DragIndicator,
@@ -704,6 +717,7 @@ private fun PlaylistSuggestionItemRow(
                 onShowMenu = { onTrackMenuClick(song, offset + index) },
                 onArtistClick = onArtistClick,
                 showThumbnail = true,
+                clickableMetadata = false,
             )
         }
     }

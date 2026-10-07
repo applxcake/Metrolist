@@ -1,32 +1,44 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.menu
 
-import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.metrolist.android.R
-import com.metrolist.android.ui.component.Material3MenuGroup
-import com.metrolist.android.ui.component.Material3MenuItemData
-import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.CollectionExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,116 +53,89 @@ fun CollectionExportDialog(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var format by remember { mutableStateOf(CollectionExportFormat.CSV) }
     var exporting by remember { mutableStateOf(false) }
 
-    val saveLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                exporting = true
-                val success =
-                    runCatching {
-                        val songs = loadSongs()
-                        val text = withContext(Dispatchers.Default) { format.render(songs) }
-                        withContext(Dispatchers.IO) {
-                            context.contentResolver
-                                .openOutputStream(uri)
-                                ?.bufferedWriter()
-                                ?.use { it.write(text) }
-                                ?: error("Could not open export file")
-                        }
-                    }.isSuccess
-                exporting = false
-                Toast
-                    .makeText(
-                        context,
-                        resources.getString(if (success) R.string.export_saved else R.string.export_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                if (success) onDismiss()
-            }
-        }
-
-    fun shareExport() {
+    fun save(
+        format: CollectionExportFormat,
+        uri: Uri,
+    ) {
         scope.launch {
             exporting = true
-            val text = runCatching { format.render(loadSongs()) }.getOrNull()
+            val success =
+                runCatching {
+                    val songs = loadSongs()
+                    val text = withContext(Dispatchers.Default) { format.render(songs) }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver
+                            .openOutputStream(uri)
+                            ?.bufferedWriter()
+                            ?.use { it.write(text) }
+                            ?: error("Could not open export file")
+                    }
+                }.isSuccess
             exporting = false
-            if (text == null) {
-                Toast.makeText(context, resources.getString(R.string.export_failed), Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            val intent =
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, title)
-                    putExtra(Intent.EXTRA_TEXT, text)
-                }
-            context.startActivitySafely(
-                Intent.createChooser(intent, resources.getString(R.string.share_export)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-            )
+            Toast
+                .makeText(
+                    context,
+                    resources.getString(if (success) R.string.export_saved else R.string.export_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             onDismiss()
         }
     }
 
+    // One launcher per format: the document MIME type is fixed when the launcher is created.
+    val saveLaunchers =
+        CollectionExportFormat.entries.associateWith { format ->
+            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { uri ->
+                if (uri != null) save(format, uri)
+            }
+        }
+
+    if (exporting) {
+        BasicAlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        ) {
+            Surface(
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+            ) {
+                Row(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularWavyProgressIndicator()
+                    Text(stringResource(R.string.exporting_collection, title), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+        return
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
         title = { Text(stringResource(R.string.export_collection, title)) },
         text = {
-            Material3MenuGroup(
-                items =
-                    CollectionExportFormat.entries.map { option ->
-                        Material3MenuItemData(
-                            title = {
-                                Text(
-                                    stringResource(
-                                        if (option ==
-                                            CollectionExportFormat.CSV
-                                        ) {
-                                            R.string.export_format_csv
-                                        } else {
-                                            R.string.export_format_m3u
-                                        },
-                                    ),
-                                )
-                            },
-                            description = {
-                                Text(
-                                    stringResource(
-                                        if (option ==
-                                            CollectionExportFormat.CSV
-                                        ) {
-                                            R.string.export_format_csv_description
-                                        } else {
-                                            R.string.export_format_m3u_description
-                                        },
-                                    ),
-                                )
-                            },
-                            trailingContent = {
-                                RadioButton(selected = format == option, onClick = null)
-                            },
-                            onClick = { format = option },
-                        )
-                    },
-            )
-        },
-        confirmButton = {
-            Row {
-                TextButton(enabled = !exporting, onClick = ::shareExport) { Text(stringResource(R.string.share)) }
-                Spacer(Modifier.width(4.dp))
-                TextButton(
-                    enabled = !exporting,
-                    onClick = {
-                        saveLauncher.launch("${title.toSafeFilename()}.${format.extension}")
-                    },
-                ) { Text(stringResource(R.string.save)) }
+            Column(Modifier.fillMaxWidth()) {
+                CollectionExportFormat.entries.forEach { format ->
+                    Text(
+                        text = stringResource(R.string.export_as_format, format.extension),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { saveLaunchers.getValue(format).launch("${title.toSafeFilename()}.${format.extension}") }
+                                .padding(vertical = 12.dp),
+                    )
+                }
             }
         },
-        dismissButton = { TextButton(enabled = !exporting, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {},
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

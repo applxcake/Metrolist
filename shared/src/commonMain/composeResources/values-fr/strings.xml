@@ -1279,7 +1279,6 @@
     <string name="select_track_by_artist">Sélectionner %1$s de %2$s</string>
     <string name="share_album">Partager l\u0027album</string>
     <string name="share_artist">Partager l\u0027artiste</string>
-    <string name="share_export">Partager l\u0027export</string>
     <string name="share_playlist">Partager la playlist</string>
     <string name="share_podcast">Partager le podcast</string>
     <string name="share_song">Partager le titre</string>
