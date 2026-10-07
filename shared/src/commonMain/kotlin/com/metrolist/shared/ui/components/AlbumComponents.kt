@@ -37,6 +37,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 
 @Composable
@@ -168,7 +169,7 @@ fun AlbumHeaderMedium(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
             contentScale = ContentScale.Crop,
         )
         AlbumInfoCard(
@@ -225,7 +226,7 @@ private fun AlbumHeaderCompact(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
         )
 
@@ -281,7 +282,7 @@ private fun AlbumHeaderWide(
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(16.dp))

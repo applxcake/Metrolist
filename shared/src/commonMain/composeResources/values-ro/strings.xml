@@ -265,17 +265,13 @@
     <string name="credits_android_designer">Designer Android</string>
     <string name="credits_wearos_designer">Designer WearOS</string>
     <string name="open_website">Deschide website-ul</string>
-    <string name="open_github_profile">Deschide profilul de GitHub</string>
     <string name="sponsor_developer">Sponsorizează dezvoltatorul</string>
     <string name="credits_view_repo">Vezi depozitul</string>
     <string name="credits_license_name">Licență</string>
     <string name="credits_license_desc">Metrolist este licențiat sub licența GPL-3.0.</string>
     <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Contribuitori</string>
     <string name="community_and_info">Comunitate și informații</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
-    <string name="about_tab_team">Echipă</string>
-    <string name="about_tab_info">Informații</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascultă pe Metrolist</string>
     <string name="discord_login_description">Conectează-ți contul de Discord</string>
@@ -672,7 +668,6 @@
     <string name="added_song">S-a adăugat %1$s</string>
     <string name="added_to_named_playlist">S-a adăugat la %1$s</string>
     <string name="add_to_favorites">Adaugă la favorite</string>
-    <string name="again">Din nou</string>
     <string name="api_key">Cheie API</string>
     <string name="ai_default_json_array_prompt">Prompt JSON-array precis implicit</string>
     <string name="ai_detector_model_automatic_only">Utilizat doar în modul automat</string>
@@ -714,7 +709,6 @@
     <string name="liquid">Lichid</string>
     <string name="browse">Răsfoiește</string>
     <string name="cached_audio">Audio în cache</string>
-    <string name="checking_shazam_fingerprint">Se generează o amprentă și se verifică Shazam.</string>
     <string name="choose_lyrics">Alege versurile</string>
     <string name="clear_recent_from_searches_question">Ștergi melodiile din căutările recente?</string>
     <string name="clear_recent_searches_question">Elimini căutările recente?</string>
@@ -791,7 +785,6 @@
     <string name="home_load_item_failed">Nu s-a putut încărca %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Țineți microfonul aproape de muzică.</string>
     <string name="language_arabic">Arabă</string>
     <string name="language_belarusian">Belarusă</string>
     <string name="language_bulgarian">Bulgară</string>
@@ -847,7 +840,6 @@
     <string name="lyrics_romanization_enable_description">Arată cu litere latine cum se pronunță versurile în limbi precum japoneza, coreeana sau rusa.</string>
     <string name="lyrics_romanization_languages_description">Rândurile exclusiv în hanzi chinezesc necesită modul de romanizare cu AI pentru pinyin precis.</string>
     <string name="manual">Manual</string>
-    <string name="matching">Se potrivește</string>
     <string name="metadata_refreshed">Metadate reîmprospătate</string>
     <string name="microphone_unavailable">Microfon indisponibil</string>
     <string name="mode">Mod</string>
@@ -859,7 +851,6 @@
     <string name="move_up">Mută în sus</string>
     <string name="no_editable_playlists">Niciun playlist editabil</string>
     <string name="no_lyrics_provider_results">Nu s-au găsit rezultate pentru furnizori</string>
-    <string name="no_match">Nicio potrivire</string>
     <string name="no_matches">Nicio potrivire</string>
     <string name="no_newer_metadata">Nu s-au găsit metadate noi</string>
     <string name="no_playable_items">Nu s-au găsit elemente care pot fi redate</string>
@@ -890,7 +881,6 @@
     <string name="recognition_failed_with_code">Recunoaștere eșuată (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permisiunea pentru microfon nu a fost acordată</string>
     <string name="recognition_no_match_try_clearer_section">Nicio potrivire găsită. Încearcă o secțiune mai gălăgioasă sau mai clară.</string>
-    <string name="recognition_privacy_description">Metrolist înregistrează un eșantion local, îl amprentează pe dispozitiv, apoi trimite doar amprenta pentru potrivire.</string>
     <string name="recognition_service_temporarily_unavailable">Serviciul Shazam este momentan indisponibil</string>
     <string name="recognition_too_many_requests">Prea multe cereri de recunoaștere</string>
     <string name="recognize">Recunoaște</string>
@@ -960,7 +950,6 @@
     <string name="song_saved_to_library_description">Salvată în biblioteca ta</string>
     <string name="song_updated">Melodie actualizată</string>
     <string name="source">Sursă</string>
-    <string name="start_listening">Începe să asculți</string>
     <string name="start_typing_to_search_music">Începe să cauți pentru a căuta muzica ta</string>
     <string name="statistics_activity">Activitate</string>
     <string name="statistics_detailed">Detaliat</string>

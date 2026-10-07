@@ -257,17 +257,13 @@
     <string name="credits_android_designer">Android designer</string>
     <string name="credits_wearos_designer">WearOS designer</string>
     <string name="open_website">Bukasn ang website</string>
-    <string name="open_github_profile">Buksan ang GitHub profile</string>
     <string name="sponsor_developer">Sponsor developer</string>
     <string name="credits_view_repo">Tignan ang repository</string>
     <string name="credits_license_name">Lisensya</string>
     <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng lisensyang GPL-3.0.</string>
     <string name="yeah">Oo!</string>
-    <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="community_and_info">Komunidad at Impormasyon</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
-    <string name="about_tab_team">Team</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Makinig sa Metrolist</string>
     <string name="discord_login_description">Ikonekta ang iyong Discord account</string>
@@ -651,7 +647,6 @@
     <string name="added_song">Na-add %1$s</string>
     <string name="added_to_named_playlist">Idinagdag sa %1$s</string>
     <string name="add_to_favorites">Idagdag sa mga paborito</string>
-    <string name="again">Ulit</string>
     <string name="api_key">API key</string>
     <string name="ai_default_json_array_prompt">Default precise JSON-array prompt</string>
     <string name="ai_detector_model_automatic_only">Ginagamit lamang sa automatic mode</string>
@@ -693,7 +688,6 @@
     <string name="liquid">Liquid</string>
     <string name="browse">Mag-browse</string>
     <string name="cached_audio">Naka-cache na audio</string>
-    <string name="checking_shazam_fingerprint">Pagbuo ng fingerprint at pagsuri sa Shazam.</string>
     <string name="choose_lyrics">Pumili ng liriko</string>
     <string name="clear_recent_from_searches_question">I-clear ang mga kanta mula sa mga kamakailang paghahanap?</string>
     <string name="clear_recent_searches_question">I-clear ang mga kamakailang paghahanap?</string>
@@ -766,7 +760,6 @@
     <string name="history_sort_listening_time">Tagal ng pakikinig</string>
     <string name="home_load_item_failed">Hindi ma-load ang %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Panatilihing malapit ang mikropono sa musika.</string>
     <string name="language_arabic">Arabic</string>
     <string name="language_belarusian">Belarusian</string>
     <string name="language_bulgarian">Bulgarian</string>
@@ -822,7 +815,6 @@
     <string name="lyrics_romanization_enable_description">Ipakita sa mga titik na Latin kung paano bigkasin ang liriko sa mga wikang gaya ng Hapon, Koreano o Ruso.</string>
     <string name="lyrics_romanization_languages_description">Kailangan ng AI romanization mode ang mga linyang puro Chinese hanzi para sa tumpak na pinyin.</string>
     <string name="manual">Manwal</string>
-    <string name="matching">Pagtutugma</string>
     <string name="metadata_refreshed">Na-refresh ang metadata</string>
     <string name="microphone_unavailable">Hindi available ang mikropono</string>
     <string name="mode">Mode</string>
@@ -834,7 +826,6 @@
     <string name="move_up">Ilipat pataas</string>
     <string name="no_editable_playlists">Walang mae-edit na playlist</string>
     <string name="no_lyrics_provider_results">Walang nakitang resulta ng provider</string>
-    <string name="no_match">Walang tugma</string>
     <string name="no_matches">Walang tugma</string>
     <string name="no_newer_metadata">Walang nakitang mas bagong metadata</string>
     <string name="no_playable_items">Walang nakitang item na puwedeng i-play</string>
@@ -865,7 +856,6 @@
     <string name="recognition_failed_with_code">Nabigo ang pagkilala (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Hindi ibinigay ang pahintulot sa mikropono</string>
     <string name="recognition_no_match_try_clearer_section">Walang natagpuang tugma. Subukan ang mas malakas o mas malinaw na bahagi.</string>
-    <string name="recognition_privacy_description">Nagre-record ang Metrolist ng maikling local sample, gagawan ng fingerprint sa mismong device, at ang fingerprint lang ang ipinapadala para sa pag-match.</string>
     <string name="recognition_service_temporarily_unavailable">Ang Shazam service ay pansamantalang hindi available</string>
     <string name="recognition_too_many_requests">Masyadong maraming recognition requests</string>
     <string name="recognize">Kilalanin</string>
@@ -935,7 +925,6 @@
     <string name="song_saved_to_library_description">Naka-save sa iyong library</string>
     <string name="song_updated">Na-update ang kanta</string>
     <string name="source">Source</string>
-    <string name="start_listening">Simulan ang pakikinig</string>
     <string name="start_typing_to_search_music">Magsimulang mag-type para maghanap ng musika</string>
     <string name="statistics_activity">Aktibidad</string>
     <string name="statistics_detailed">Detalyado</string>

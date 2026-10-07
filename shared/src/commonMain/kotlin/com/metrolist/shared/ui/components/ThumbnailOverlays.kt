@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 internal const val OVERLAY_SCRIM_ALPHA = 0.6f
@@ -54,7 +55,9 @@ fun BoxScope.SongThumbnailPlayOverlay(
     isPlaying: Boolean,
     shape: Shape,
 ) {
-    if (isActive) {
+    if (Settings.shared.uiEnhancements) {
+        NowPlayingBarsOverlay(isActive, isPlaying)
+    } else if (isActive) {
         Box(
             modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = ACTIVE_THUMBNAIL_SCRIM_ALPHA)),
             contentAlignment = Alignment.Center,
@@ -86,6 +89,10 @@ fun BoxScope.SongThumbnailPlayingIndicator(
     isPlaying: Boolean,
     shape: Shape,
 ) {
+    if (Settings.shared.uiEnhancements) {
+        NowPlayingBarsOverlay(isActive, isPlaying)
+        return
+    }
     if (!isActive || !isPlaying) return
     Box(
         modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = ACTIVE_THUMBNAIL_SCRIM_ALPHA)),
@@ -95,12 +102,25 @@ fun BoxScope.SongThumbnailPlayingIndicator(
     }
 }
 
+/** Overlay used by the UI enhancements style: dimmed bars on the current track, nothing otherwise. */
+@Composable
+private fun BoxScope.NowPlayingBarsOverlay(
+    isActive: Boolean,
+    isPlaying: Boolean,
+) {
+    if (!isActive) return
+    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+        NowPlayingBars(isPlaying, Color.White)
+    }
+}
+
 /** Bottom-end play badge used to distinguish album thumbnails and start the album. */
 @Composable
 fun BoxScope.AlbumPlayButton(
     visible: Boolean,
     onClick: () -> Unit,
 ) {
+    if (Settings.shared.uiEnhancements) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),

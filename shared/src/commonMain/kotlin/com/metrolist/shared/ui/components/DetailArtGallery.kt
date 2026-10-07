@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -90,7 +91,7 @@ fun DetailArtGallery(
             val itemModifier =
                 Modifier
                     .size(pageSize)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(uiEnhanced(8.dp, 22.dp)))
                     .semantics { selected = item?.id == selectedId }
                     .clickable(enabled = item != null && item.id != selectedId) {
                         item?.let(onItemSelected)

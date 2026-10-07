@@ -120,6 +120,7 @@ import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
@@ -1070,7 +1071,7 @@ private fun AddSongResultRow(
                 modifier =
                     Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp))),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.width(12.dp))

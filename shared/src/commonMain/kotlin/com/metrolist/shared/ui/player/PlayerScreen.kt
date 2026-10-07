@@ -14,6 +14,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -168,6 +169,7 @@ import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -630,8 +632,17 @@ fun PlayerScreen(
             }
         }
 
-    // Artwork corners are fixed so dragging the player only scales the artwork and never sharpens it.
-    val albumArtShape = RoundedCornerShape(8.dp)
+    // The Mo style keeps artwork corners fixed so dragging the player only scales the artwork.
+    val albumArtCornerRadius by animateDpAsState(
+        targetValue = uiEnhanced(8.dp, if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp),
+        animationSpec =
+            spring(
+                stiffness = Spring.StiffnessMediumLow,
+                dampingRatio = Spring.DampingRatioNoBouncy,
+            ),
+        label = "albumArtCornerRadius",
+    )
+    val albumArtShape = RoundedCornerShape(albumArtCornerRadius)
     val albumArtBoundsTransform =
         remember {
             BoundsTransform { _, _ ->
@@ -1034,7 +1045,7 @@ fun PlayerScreen(
                                         .windowInsetsPadding(
                                             WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
                                         ).padding(horizontal = 24.dp)
-                                        .padding(top = 8.dp),
+                                        .padding(top = uiEnhanced(8.dp, 16.dp)),
                             ) {
                                 AnimatedContent(
                                     targetState = uiState.isLyricsVisible,
@@ -1768,7 +1779,7 @@ fun PlayerScreen(
 
                                         // Spacer for queue sheet collapsed content
                                         AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
-                                            Spacer(modifier = Modifier.height(QueuePeekHeight + 28.dp))
+                                            Spacer(modifier = Modifier.height(QueuePeekHeight + uiEnhanced(28.dp, 16.dp)))
                                         }
                                     }
                                 }

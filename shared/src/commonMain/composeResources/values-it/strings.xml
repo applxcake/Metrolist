@@ -264,17 +264,13 @@
     <string name="credits_android_designer">Designer Android</string>
     <string name="credits_wearos_designer">Designer WearOS</string>
     <string name="open_website">Visita sito web</string>
-    <string name="open_github_profile">Apri profilo GitHub</string>
     <string name="sponsor_developer">Sostieni sviluppatore</string>
     <string name="credits_view_repo">Visita repository</string>
     <string name="credits_license_name">Licenza</string>
     <string name="credits_license_desc">Metrolist è concesso sotto licenza GPL-3.0.</string>
     <string name="yeah">Oh sì!</string>
-    <string name="credits_collaborators_section">Contributori</string>
     <string name="community_and_info">Comunità e informazioni</string>
     <string name="devmode_already_active" translatable="true">Modalità sviluppatore già attiva</string>
-    <string name="about_tab_team">Team</string>
-    <string name="about_tab_info">Informazioni</string>
     <string name="discord_enable_rich_presence">Abilita Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascolta su Metrolist</string>
     <string name="discord_login_description">Connetti il tuo account Discord</string>
@@ -663,7 +659,6 @@
     <string name="added_song">%1$s aggiunti</string>
     <string name="added_to_named_playlist">Aggiunto a %1$s</string>
     <string name="add_to_favorites">Aggiungi ai preferiti</string>
-    <string name="again">Di nuovo</string>
     <string name="api_key">Chiave API</string>
     <string name="ai_default_json_array_prompt">Prompt predefinito in formato array JSON</string>
     <string name="ai_detector_model_automatic_only">Usato solo in modalità automatica</string>
@@ -703,7 +698,6 @@
     <string name="liquid">Liquido</string>
     <string name="browse">Naviga</string>
     <string name="cached_audio">Audio nella cache</string>
-    <string name="checking_shazam_fingerprint">Generando l\u0027impronta audio e controllando Shazam.</string>
     <string name="choose_lyrics">Scegli testo</string>
     <string name="clear_recent_from_searches_question">Cancellare i brani dalle ricerche recenti?</string>
     <string name="clear_recent_searches_question">Cancellare le ricerche recenti?</string>
@@ -831,7 +825,6 @@
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_android_phone">Smartphone Android</string>
     <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
-    <string name="keep_microphone_close">Tieni il microfono vicino alla musica.</string>
     <string name="language_bulgarian">Bulgaro</string>
     <string name="language_chinese">Cinese</string>
     <string name="language_punjabi">Punjabi</string>
@@ -887,12 +880,10 @@
     <string name="lyrics_romanization_languages_description">Le frasi con solo caratteri hanzi necessitano della romanizzazione con IA per un pinyin accurato.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Rileva il cirillico per frase</string>
     <string name="manual">Manuale</string>
-    <string name="matching">Ricerca corrispondenza</string>
     <string name="mode">Modalità</string>
     <string name="more">Di più</string>
     <string name="more_actions">Più azioni</string>
     <string name="no_lyrics_provider_results">Nessun provider trovato</string>
-    <string name="no_match">Nessuna corrispondenza</string>
     <string name="no_newer_metadata">Nessun nuovo metadato trovato</string>
     <string name="no_playable_items">Nessun elemento riproducibile trovato</string>
     <string name="no_song_selected">Nessun brano selezionato</string>
@@ -915,7 +906,6 @@
     <string name="recent_from_searches">Dalle ricerche recenti</string>
     <string name="recognition_failed_with_code">Riconoscimento non riuscito (%1$d)</string>
     <string name="recognition_no_match_try_clearer_section">Nessuna corrispondenza. Prova con una parte più nitida o a volume più alto.</string>
-    <string name="recognition_privacy_description">Metrolist registra un breve campione in locale, ne crea un\u0027impronta in locale e invia solo quest\u0027ultima per il riconoscimento.</string>
     <string name="recognition_too_many_requests">Troppe richieste di riconoscimento</string>
     <string name="recognize_nearby_music">Riconosci musica nella vicinanze</string>
     <string name="recommended">Raccomandato</string>
@@ -1040,7 +1030,6 @@
     <string name="subscribers">Iscritti</string>
     <string name="recognition">Riconoscimento</string>
     <string name="song_saved_to_library_description">Salvato nella tua libreria</string>
-    <string name="start_listening">Avvia l\u0027ascolto</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="start_typing_to_search_music">Inizia a digitare per cercare la tua musica</string>
     <string name="statistics_duration_minutes">%1$dm</string>

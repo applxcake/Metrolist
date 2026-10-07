@@ -272,17 +272,13 @@
     <string name="credits_android_designer">Oblikovalec za Android</string>
     <string name="credits_wearos_designer">WearOS oblikovalec</string>
     <string name="open_website">Odpri spletno stran</string>
-    <string name="open_github_profile">Odpri GitHub profil</string>
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
     <string name="credits_view_repo">Ogled Repozitorija</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
     <string name="yeah">Veš da!</string>
-    <string name="credits_collaborators_section">Prispevali k projektu</string>
     <string name="community_and_info">Skupnost in informacije</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
-    <string name="about_tab_team">Ekipa (Team)</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte Metrolist</string>
     <string name="discord_login_description">Povežite svoj Discord račun</string>

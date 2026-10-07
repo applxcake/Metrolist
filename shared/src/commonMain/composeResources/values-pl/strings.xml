@@ -273,17 +273,13 @@
     <string name="credits_android_designer">Projektant wersji na Androida</string>
     <string name="credits_wearos_designer">Projektant wersji dla WearOS</string>
     <string name="open_website">Strona</string>
-    <string name="open_github_profile">GitHub</string>
     <string name="sponsor_developer">Wesprzyj</string>
     <string name="credits_view_repo">Wyświetl repozytorium</string>
     <string name="credits_license_name">Licencja</string>
     <string name="credits_license_desc">Aplikacja Metrolist jest dostępna na licencji GPL-3.0.</string>
     <string name="yeah">Jasne!</string>
-    <string name="credits_collaborators_section">Współtwórcy</string>
     <string name="community_and_info">Społeczność i informacje</string>
     <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
-    <string name="about_tab_team">Zespół</string>
-    <string name="about_tab_info">Informacje</string>
     <string name="discord_enable_rich_presence">Włącz Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Słucha Metrolist</string>
     <string name="discord_login_description">Połącz konto Discord</string>
@@ -685,7 +681,6 @@
     <string name="added_song">Dodano %1$s</string>
     <string name="added_to_named_playlist">Dodano do %1$s</string>
     <string name="add_to_favorites">Dodaj do ulubionych</string>
-    <string name="again">Jeszcze raz</string>
     <string name="api_key">Klucz API</string>
     <string name="ai_default_json_array_prompt">Domyślny precyzyjny prompt w formacie tablicy JSON</string>
     <string name="ai_detector_model_automatic_only">Używane wyłącznie w trybie automatycznym</string>
@@ -727,7 +722,6 @@
     <string name="liquid">Płynny</string>
     <string name="browse">Przeglądaj</string>
     <string name="cached_audio">Utwór w pamięci podręcznej</string>
-    <string name="checking_shazam_fingerprint">Generowanie sygnatury i sprawdzanie w Shazam.</string>
     <string name="choose_lyrics">Wybierz teksty</string>
     <string name="clear_recent_from_searches_question">Wyczyścić utwory z ostatnich wyszukiwań?</string>
     <string name="clear_recent_searches_question">Wyczyścić ostatnie wyszukiwania?</string>
@@ -804,7 +798,6 @@
     <string name="home_load_item_failed">Nie udało się wczytać %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Trzymaj mikrofon blisko źródła dźwięku.</string>
     <string name="language_arabic">Arabski</string>
     <string name="language_belarusian">Białoruski</string>
     <string name="language_bulgarian">Bułgarski</string>
@@ -860,7 +853,6 @@
     <string name="lyrics_romanization_enable_description">Pokazuj literami łacińskimi, jak wymawiać teksty w językach takich jak japoński, koreański czy rosyjski.</string>
     <string name="lyrics_romanization_languages_description">Wersy zawierające wyłącznie znaki hanzi wymagają trybu romanizacji AI, aby uzyskać dokładny pinyin.</string>
     <string name="manual">Ręcznie</string>
-    <string name="matching">Dopasowanie</string>
     <string name="metadata_refreshed">Metadane zostały odświeżone</string>
     <string name="microphone_unavailable">Mikrofon jest niedostępny</string>
     <string name="mode">Tryb</string>
@@ -872,7 +864,6 @@
     <string name="move_up">Przesuń w górę</string>
     <string name="no_editable_playlists">Brak edytowalnych playlist</string>
     <string name="no_lyrics_provider_results">Nie znaleziono wyników od dostawców</string>
-    <string name="no_match">Brak dopasowania</string>
     <string name="no_matches">Brak dopasowań</string>
     <string name="no_newer_metadata">Nie znaleziono nowszych metadanych</string>
     <string name="no_playable_items">Nie znaleziono elementów do odtworzenia</string>
@@ -903,7 +894,6 @@
     <string name="recognition_failed_with_code">Błąd rozpoznawania ­­(%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Nie przyznano uprawnienia dostępu do mikrofonu</string>
     <string name="recognition_no_match_try_clearer_section">Nie znaleziono dopasowania. Spróbuj odtworzyć głośniejszy lub wyraźniejszy fragment.</string>
-    <string name="recognition_privacy_description">Metrolist nagrywa krótką lokalną próbkę, tworzy jej cyfrową sygnaturę na urządzeniu, a następnie wysyła do dopasowania wyłącznie samą sygnaturę.</string>
     <string name="recognition_service_temporarily_unavailable">Usługa Shazam jest tymczasowo niedostępna</string>
     <string name="recognition_too_many_requests">Zbyt wiele żądań rozpoznawania</string>
     <string name="recognize">Rozpoznaj</string>
@@ -973,7 +963,6 @@
     <string name="song_saved_to_library_description">Zapisano w bibliotece</string>
     <string name="song_updated">Zaktualizowano utwór</string>
     <string name="source">Źródło</string>
-    <string name="start_listening">Rozpocznij odtwarzanie</string>
     <string name="start_typing_to_search_music">Zacznij pisać, aby wyszukać utwory</string>
     <string name="statistics_activity">Aktywność</string>
     <string name="statistics_detailed">Szczegółowo</string>

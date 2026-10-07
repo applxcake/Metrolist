@@ -42,6 +42,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
+import com.metrolist.shared.ui.theme.uiEnhanced
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -317,7 +318,7 @@ private fun QueueMenuHeader(
                 modifier =
                     Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp))),
                 contentScale = ContentScale.Crop,
             )
         }

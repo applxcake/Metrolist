@@ -273,17 +273,13 @@
     <string name="credits_android_designer">Vývojář pro pro Android</string>
     <string name="credits_wearos_designer">Vývojář pro WearOS</string>
     <string name="open_website">Otevřít stránku</string>
-    <string name="open_github_profile">Otevřít GitHub profil</string>
     <string name="sponsor_developer">Podpořit vývojáře</string>
     <string name="credits_view_repo">Zobrazit repozitář</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0 licencí.</string>
     <string name="yeah">Ano!</string>
-    <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="community_and_info">Komunita &amp; Informace</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
-    <string name="about_tab_team">Tým</string>
-    <string name="about_tab_info">Informace</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslouchej Metrolist</string>
     <string name="discord_login_description">Připoj svůj Discord účet</string>
@@ -682,7 +678,6 @@
     <string name="added_song">Přidáno %1$s</string>
     <string name="added_to_named_playlist">Přidáno do %1$s</string>
     <string name="add_to_favorites">Přidat do oblíbených</string>
-    <string name="again">Opakovat</string>
     <string name="api_key">API klíč</string>
     <string name="ai_default_json_array_prompt">Výchozí přesný prompt pro JSON pole</string>
     <string name="ai_detector_model_automatic_only">Použít pouze v automatickém režimu</string>
@@ -724,7 +719,6 @@
     <string name="liquid">Kapalný</string>
     <string name="browse">Procházet</string>
     <string name="cached_audio">Audio v mezipaměti</string>
-    <string name="checking_shazam_fingerprint">Generování digitálního otisku a kontrolování Shazamu.</string>
     <string name="choose_lyrics">Vybrat text skladby</string>
     <string name="clear_recent_from_searches_question">Vymazat skladby z nedávného vyhledávání?</string>
     <string name="clear_recent_searches_question">Vymazat nedávná vyhledávání?</string>
@@ -798,7 +792,6 @@
     <string name="history_sort_listening_time">Čas poslechu</string>
     <string name="home_load_item_failed">Nepodařilo se načíst %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Drž mikrofon blízko skladby.</string>
     <string name="language_arabic">Arabština</string>
     <string name="language_belarusian">Běloruština</string>
     <string name="language_bulgarian">Bulharština</string>
@@ -854,7 +847,6 @@
     <string name="lyrics_romanization_enable_description">Ukáže latinkou, jak se vyslovují texty v jazycích jako japonština, korejština nebo ruština.</string>
     <string name="lyrics_romanization_languages_description">Řádky pouze s čínskými znaky vyžadují režím AI pro přepis do latinky pro přesný pinyin.</string>
     <string name="manual">Manuální</string>
-    <string name="matching">Hledání shody</string>
     <string name="metadata_refreshed">Metadata obnoveny</string>
     <string name="microphone_unavailable">Mikrofon není dostupný</string>
     <string name="mode">Režim</string>
@@ -866,7 +858,6 @@
     <string name="move_up">Posunout nahoru</string>
     <string name="no_editable_playlists">Žádné upravitelné playlisty</string>
     <string name="no_lyrics_provider_results">Nebyly nalezeny žádné výsledky poskytovatele</string>
-    <string name="no_match">Žádná shoda</string>
     <string name="no_matches">Žádné shody</string>
     <string name="no_newer_metadata">Nebyla nalezena novější metadata</string>
     <string name="no_playable_items">Nebyly nalezeny přehratelné položky</string>
@@ -897,7 +888,6 @@
     <string name="recognition_failed_with_code">Rozpoznávání selhalo (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Oprávnění k mikrofonu nebylo uděleno</string>
     <string name="recognition_no_match_try_clearer_section">Nebyla nalezena žádná shoda. Zkus hlasitější nebo čistější část.</string>
-    <string name="recognition_privacy_description">Metrolist nahrává krátký lokální ukázku, vytvoří digitální podpis na zařízení a poté odešle pouze digitální podpis pro nalezení shody.</string>
     <string name="recognition_service_temporarily_unavailable">Služba Shazam dočasně nedostupná</string>
     <string name="recognition_too_many_requests">Příliš mnoho požadávků na rozpozvávání</string>
     <string name="recognize">Rozpoznat</string>
@@ -967,7 +957,6 @@
     <string name="song_saved_to_library_description">Uloženo do tvé knihovny</string>
     <string name="song_updated">Skladba aktualizována</string>
     <string name="source">Zdroj</string>
-    <string name="start_listening">Začít poslouchat</string>
     <string name="start_typing_to_search_music">Začni psát pro vyhledávání tvých skladeb</string>
     <string name="statistics_activity">Aktivita</string>
     <string name="statistics_detailed">Podrobné</string>

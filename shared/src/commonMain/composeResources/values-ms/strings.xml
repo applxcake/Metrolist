@@ -244,17 +244,13 @@
     <string name="credits_android_designer">Pereka Android</string>
     <string name="credits_wearos_designer">Pereka WearOS</string>
     <string name="open_website">Buka laman web</string>
-    <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Pembangun penaja</string>
     <string name="credits_view_repo">Lihat Repositori</string>
     <string name="credits_license_name">Lesen</string>
     <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
     <string name="yeah">Ya!</string>
-    <string name="credits_collaborators_section">Penyumbang</string>
     <string name="community_and_info">Komuniti &amp; Maklumat</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
-    <string name="about_tab_team">Pasukan</string>
-    <string name="about_tab_info">Maklumat</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>
     <string name="discord_login_description">Sambungkan akaun Discord anda</string>
@@ -623,7 +619,6 @@
     <string name="added_song">Ditambah %1$s</string>
     <string name="added_to_named_playlist">Ditambah pada %1$s</string>
     <string name="add_to_favorites">Tambah ke kegemaran</string>
-    <string name="again">Sekali lagi</string>
     <string name="api_key">Kunci API</string>
     <string name="ai_default_json_array_prompt">Gesaan tatasusunan JSON tepat lalai</string>
     <string name="ai_detector_model_automatic_only">Digunakan hanya dalam mod automatik</string>
@@ -665,7 +660,6 @@
     <string name="liquid">Cecair</string>
     <string name="browse">Layari</string>
     <string name="cached_audio">Audio yang disimpan dalam cache</string>
-    <string name="checking_shazam_fingerprint">Menjana cap jari dan menyemak Shazam.</string>
     <string name="choose_lyrics">Pilih lirik</string>
     <string name="clear_recent_from_searches_question">Padam carian terkini?</string>
     <string name="clear_recent_searches_question">Kosongkan carian terkini?</string>
@@ -741,7 +735,6 @@
     <string name="home_load_item_failed">Tidak dapat memuatkan %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Dekatkan mikrofon dengan muzik.</string>
     <string name="language_arabic">Bahasa Arab</string>
     <string name="language_belarusian">Bahasa Belarus</string>
     <string name="language_bulgarian">Bahasa Bulgaria</string>
@@ -795,7 +788,6 @@
     <string name="lyrics_romanization_display">Paparan</string>
     <string name="lyrics_romanization_enable">Lirik dalam huruf Latin</string>
     <string name="manual">Manual</string>
-    <string name="matching">Padanan</string>
     <string name="metadata_refreshed">Metadata disegarkan semula</string>
     <string name="microphone_unavailable">Mikrofon tidak tersedia</string>
     <string name="mode">Mod</string>
@@ -807,7 +799,6 @@
     <string name="move_up">Bergerak ke atas</string>
     <string name="no_editable_playlists">Tiada senarai main yang boleh diedit</string>
     <string name="no_lyrics_provider_results">Tiada hasil pembekal ditemui</string>
-    <string name="no_match">Tiada padanan</string>
     <string name="no_matches">Tiada padanan</string>
     <string name="no_newer_metadata">Tiada metadata yang lebih baharu ditemui</string>
     <string name="no_playable_items">Tiada item yang boleh dimainkan ditemui</string>
@@ -838,7 +829,6 @@
     <string name="recognition_failed_with_code">Pengecaman gagal (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Kebenaran mikrofon tidak diberikan</string>
     <string name="recognition_no_match_try_clearer_section">Tiada padanan ditemui. Cuba bahagian yang lebih kuat atau lebih jelas.</string>
-    <string name="recognition_privacy_description">Metrolist merekodkan sampel tempatan yang pendek, cap jari pada peranti, kemudian hanya menghantar cap jari untuk padanan.</string>
     <string name="recognition_service_temporarily_unavailable">Perkhidmatan Shazam tidak tersedia buat sementara waktu</string>
     <string name="recognition_too_many_requests">Terlalu banyak permintaan pengecaman</string>
     <string name="recognize">Mengiktiraf</string>

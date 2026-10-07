@@ -273,17 +273,13 @@
     <string name="credits_android_designer">Android-дизайнер</string>
     <string name="credits_wearos_designer">WearOS-дизайнер</string>
     <string name="open_website">Открыть веб-сайт</string>
-    <string name="open_github_profile">Открыть GitHub</string>
     <string name="sponsor_developer">Спонсировать разработчика</string>
     <string name="credits_view_repo">Посмотреть репозиторий</string>
     <string name="credits_license_name">Лицензия</string>
     <string name="credits_license_desc">Metrolist распространяется под лицензией GPL-3.0.</string>
     <string name="yeah">Да!</string>
-    <string name="credits_collaborators_section">Участники</string>
     <string name="community_and_info">Сообщество и Информация</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
-    <string name="about_tab_team">Команда</string>
-    <string name="about_tab_info">Информация</string>
     <string name="discord_enable_rich_presence">Включить Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Слушает в Metrolist</string>
     <string name="discord_login_description">Подключите свой аккаунт Discord</string>
@@ -685,7 +681,6 @@
     <string name="added_song">Добавлено %1$s</string>
     <string name="added_to_named_playlist">Добавлено в %1$s</string>
     <string name="add_to_favorites">Добавлено в Избранное</string>
-    <string name="again">Снова</string>
     <string name="api_key">API ключ</string>
     <string name="ai_default_json_array_prompt">По умолчанию точный промпт JSON-массива</string>
     <string name="ai_detector_model_automatic_only">Используется только в автоматическом режиме</string>
@@ -727,7 +722,6 @@
     <string name="liquid">Жидкий</string>
     <string name="browse">Обзор</string>
     <string name="cached_audio">Кэшированное аудио</string>
-    <string name="checking_shazam_fingerprint">Генерация отпечатка и проверка в Shazam.</string>
     <string name="choose_lyrics">Выбрать текст песни</string>
     <string name="clear_recent_from_searches_question">Очистить песни из недавних поисков?</string>
     <string name="clear_recent_searches_question">Очистить недавние поиски?</string>
@@ -804,7 +798,6 @@
     <string name="home_load_item_failed">Не удалось загрузить %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Держите микрофон рядом с музыкой.</string>
     <string name="language_arabic">Арабский</string>
     <string name="language_belarusian">Белорусский</string>
     <string name="language_bulgarian">Болгарский</string>
@@ -860,7 +853,6 @@
     <string name="lyrics_romanization_enable_description">Показывать латинскими буквами, как произносятся слова песен, например на японском, корейском или русском языке.</string>
     <string name="lyrics_romanization_languages_description">Строки, содержащие только китайские иероглифы, требуют режимa AI-романизации для точного пиньиня.</string>
     <string name="manual">Вручную</string>
-    <string name="matching">Сопоставление</string>
     <string name="metadata_refreshed">Метаданные обновлены</string>
     <string name="microphone_unavailable">Микрофон недоступен</string>
     <string name="mode">Режим</string>
@@ -872,7 +864,6 @@
     <string name="move_up">Переместить вверх</string>
     <string name="no_editable_playlists">Нет редактируемых плейлистов</string>
     <string name="no_lyrics_provider_results">Результаты провайдера не найдены</string>
-    <string name="no_match">Нет совпадений</string>
     <string name="no_matches">Нет совпадений</string>
     <string name="no_newer_metadata">Новые метаданные не обнаружены</string>
     <string name="no_playable_items">Не найдено воспроизводимых элементов</string>
@@ -903,7 +894,6 @@
     <string name="recognition_failed_with_code">Ошибка распознавания (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Разрешение на микрофон не предоставлено</string>
     <string name="recognition_no_match_try_clearer_section">Ничего не найдено. Попробуйте более громкий или чёткий фрагмент.</string>
-    <string name="recognition_privacy_description">Metrolist записывает короткий локальный фрагмент, создаёт его отпечаток на устройстве, затем отправляет только отпечаток для сопоставления.</string>
     <string name="recognition_service_temporarily_unavailable">Сервис Shazam временно недоступен</string>
     <string name="recognition_too_many_requests">Слишком много запросов распознавания</string>
     <string name="recognize">Распознать</string>
@@ -973,7 +963,6 @@
     <string name="song_saved_to_library_description">Сохранено в вашу библиотеку</string>
     <string name="song_updated">Песня обновлена</string>
     <string name="source">Источник</string>
-    <string name="start_listening">Начать прослушивание</string>
     <string name="start_typing_to_search_music">Начните вводить для поиска вашей музыки</string>
     <string name="statistics_activity">Активность</string>
     <string name="statistics_detailed">Детально</string>

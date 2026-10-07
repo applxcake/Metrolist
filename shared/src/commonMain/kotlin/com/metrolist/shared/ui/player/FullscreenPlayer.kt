@@ -100,6 +100,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
@@ -170,12 +171,21 @@ fun FullscreenPlayerContent(
                 val videoModifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(16.dp)) else Modifier)
+                        .then(
+                            if (isSplitScreen) {
+                                Modifier
+                                    .aspectRatio(
+                                        16 / 9f,
+                                    ).clip(RoundedCornerShape(uiEnhanced(16.dp, 24.dp)))
+                            } else {
+                                Modifier
+                            },
+                        )
 
                 if (showVideoSurface) {
                     LocalPlayerPlatform.current.MusicVideoSurface(
                         modifier = videoModifier,
-                        cornerRadius = if (isSplitScreen) 16.dp else 0.dp,
+                        cornerRadius = if (isSplitScreen) uiEnhanced(16.dp, 24.dp) else 0.dp,
                         showControls = false,
                         useSurfaceView = !isSplitScreen,
                         onFullscreenClick = null,
@@ -189,8 +199,8 @@ fun FullscreenPlayerContent(
                             Modifier
                                 .fillMaxWidth(if (isSplitScreen) 1f else 0.8f)
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .shadow(24.dp, RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(uiEnhanced(16.dp, 28.dp)))
+                                .shadow(24.dp, RoundedCornerShape(uiEnhanced(16.dp, 28.dp))),
                         contentScale = ContentScale.Crop,
                     )
                 }

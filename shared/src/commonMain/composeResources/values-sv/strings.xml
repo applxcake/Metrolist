@@ -257,17 +257,13 @@
     <string name="credits_android_designer">Android-designer</string>
     <string name="credits_wearos_designer">WearOS-designer</string>
     <string name="open_website">Öppna hemsida</string>
-    <string name="open_github_profile">Öppna GitHub-profil</string>
     <string name="sponsor_developer">Sponsorutvecklare</string>
     <string name="credits_view_repo">Visa arkiv</string>
     <string name="credits_license_name">Licens</string>
     <string name="credits_license_desc">Metrolist är licensierad under GPL-3.0-licensen.</string>
     <string name="yeah">Ja!</string>
-    <string name="credits_collaborators_section">Medarbetare</string>
     <string name="community_and_info">Gemenskap och information</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
-    <string name="about_tab_team">Lag</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Lyssna på Metrolist</string>
     <string name="discord_login_description">Anslut ditt Discord-konto</string>
@@ -659,7 +655,6 @@
     <string name="added_song">Lade till %1$s</string>
     <string name="added_to_named_playlist">Tillagd till %1$s</string>
     <string name="add_to_favorites">Lägg till i favoriter</string>
-    <string name="again">Igen</string>
     <string name="api_key">API-nyckel</string>
     <string name="ai_default_json_array_prompt">Standarduppmaning för precis JSON-array</string>
     <string name="ai_detector_model_automatic_only">Används endast i automatiskt läge</string>
@@ -701,7 +696,6 @@
     <string name="liquid">Flytande</string>
     <string name="browse">Bläddra</string>
     <string name="cached_audio">Cachat ljud</string>
-    <string name="checking_shazam_fingerprint">Generera ett fingeravtryck och kontrollera mot Shazam.</string>
     <string name="choose_lyrics">Välj låttext</string>
     <string name="clear_recent_from_searches_question">Rensa låtar från senaste sökningar?</string>
     <string name="clear_recent_searches_question">Rensa senaste sökningar?</string>
@@ -778,7 +772,6 @@
     <string name="home_load_item_failed">Kunde inte ladda %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Håll mikrofonen nära musiken.</string>
     <string name="language_arabic">Arabiska</string>
     <string name="language_belarusian">Vitrysk</string>
     <string name="language_bulgarian">Bulgariska</string>
@@ -834,7 +827,6 @@
     <string name="lyrics_romanization_enable_description">Visa med latinska bokstäver hur låttexter på språk som japanska, koreanska eller ryska uttalas.</string>
     <string name="lyrics_romanization_languages_description">Kinesiska rader med enbart hanzi behöver AI-romaniseringsläge för korrekt pinyin.</string>
     <string name="manual">Manuell</string>
-    <string name="matching">Motsvarande</string>
     <string name="metadata_refreshed">Metadata uppdaterad</string>
     <string name="microphone_unavailable">Mikrofonen ej tillgänglig</string>
     <string name="mode">Läge</string>
@@ -846,7 +838,6 @@
     <string name="move_up">Flytta upp</string>
     <string name="no_editable_playlists">Inga redigerbara spellistor</string>
     <string name="no_lyrics_provider_results">Inga resultat för leverantörer hittades</string>
-    <string name="no_match">Ingen träff</string>
     <string name="no_matches">Inga träffar</string>
     <string name="no_newer_metadata">Ingen nyare metadata hittades</string>
     <string name="no_playable_items">Inga uppspelningsbara objekt hittades</string>
@@ -877,7 +868,6 @@
     <string name="recognition_failed_with_code">Identifieringen misslyckades (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Tillåtelse för mikrofon har inte beviljats</string>
     <string name="recognition_no_match_try_clearer_section">Ingen träff hittades. Prova ett högre eller tydligare avsnitt.</string>
-    <string name="recognition_privacy_description">Metrolist spelar in ett kort lokalt ljudklipp, skapar ett digitalt fingeravtryck av det direkt på enheten och skickar sedan endast fingeravtrycket för matchning.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam-tjänsten är tillfälligt otillgänglig</string>
     <string name="recognition_too_many_requests">För många igenkänningsförfrågningar</string>
     <string name="recognize">Identifiera</string>
@@ -947,7 +937,6 @@
     <string name="song_saved_to_library_description">Sparad i ditt bibliotek</string>
     <string name="song_updated">Låt uppdaterad</string>
     <string name="source">Källa</string>
-    <string name="start_listening">Börja lyssna</string>
     <string name="start_typing_to_search_music">Börja skriva för att söka bland din musik</string>
     <string name="statistics_activity">Aktivitet</string>
     <string name="statistics_detailed">Detaljerad</string>

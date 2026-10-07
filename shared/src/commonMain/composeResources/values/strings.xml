@@ -692,8 +692,6 @@
     <!-- Translators: Label for sponsor android development; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for open website in the About screen. -->
     <string name="open_website">Open website</string>
-    <!-- Translators: Imperative action label for open github profile in the About screen. -->
-    <string name="open_github_profile">Open GitHub profile</string>
     <!-- Translators: Label for sponsor developer in the About screen. -->
     <string name="sponsor_developer">Sponsor developer</string>
     <!-- Translators: Label for credits collaborator; retained for translation compatibility but not currently referenced by app code. -->
@@ -710,8 +708,6 @@
     <!-- Translators: Confirmation prompt for wanna play favorite song; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
     <string name="yeah">Yeah!</string>
-    <!-- Translators: Label for credits collaborators section in the About screen. -->
-    <string name="credits_collaborators_section">Contributors</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <string name="community_and_info">Community &amp; Info</string>
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
@@ -719,10 +715,6 @@
     <!-- Translators: Label for devmode already active in the About screen. -->
     <string name="devmode_already_active" translatable="true">Devmode already active</string>
     <!-- Translators: Pluralized contribution count in the About screen. %1$d is the contribution count. -->
-    <!-- Translators: Label for about tab team in the About screen. -->
-    <string name="about_tab_team">Team</string>
-    <!-- Translators: Label for about tab info in the About screen. -->
-    <string name="about_tab_info">Info</string>
 
     <!-- Discord Settings -->
     <!-- Translators: Imperative action label for enable rich presence in the Discord integration. -->
@@ -921,6 +913,10 @@
     <string name="material_you" translatable="false">Material You</string>
     <!-- Translators: Supporting text beneath the material you option in the settings. -->
     <string name="material_you_description">Use a generated Material color scheme</string>
+    <!-- Translators: Title of the appearance switch that toggles the refreshed artwork and thumbnail design. -->
+    <string name="ui_enhancements">UI enhancements</string>
+    <!-- Translators: Supporting text for the UI enhancements switch in appearance settings. -->
+    <string name="ui_enhancements_description">Rounder artwork, expressive artist shapes and playing indicators instead of play buttons</string>
     <!-- Translators: Option or section label for song artwork colors in the settings. -->
     <string name="song_artwork_colors">Colors from song artwork</string>
     <!-- Translators: Supporting text beneath the song artwork colors option in the settings. -->
@@ -1739,8 +1735,6 @@
     <string name="added_to_named_playlist">Added to %1$s</string>
     <!-- Translators: Imperative action label for add to favorites in the multiple app screens. -->
     <string name="add_to_favorites">Add to favorites</string>
-    <!-- Translators: Label for again in the music recognition. -->
-    <string name="again">Again</string>
     <!-- Translators: Label for API key; retained for translation compatibility but not currently referenced by app code. -->
     <string name="api_key">API key</string>
     <!-- Translators: Option or section label for default json array prompt in the AI lyrics translation settings. -->
@@ -1900,8 +1894,6 @@
     <string name="build_type_debug" translatable="false">Debug</string>
     <!-- Translators: Label for cached audio in the song details. -->
     <string name="cached_audio">Cached audio</string>
-    <!-- Translators: Progress or status message for checking shazam fingerprint in the music recognition. -->
-    <string name="checking_shazam_fingerprint">Generating a fingerprint and checking Shazam.</string>
     <!-- Translators: Imperative action label for choose lyrics in the player menu and lyrics view. -->
     <string name="choose_lyrics">Choose lyrics</string>
     <!-- Translators: Confirmation prompt for clearing songs shown from recent searches in the Home and browse screens. -->
@@ -2086,8 +2078,6 @@
     <!-- Translators: Label for increase in the Android app. -->
     <!-- Translators: Label for itag in the song details. -->
     <string name="itag">Itag</string>
-    <!-- Translators: Message explaining keep microphone close in the music recognition. -->
-    <string name="keep_microphone_close">Keep the microphone close to the music.</string>
     <!-- Translators: Option or section label for Arabic in the app language settings. -->
     <string name="language_arabic">Arabic</string>
     <!-- Translators: Option or section label for Belarusian in the app language settings. -->
@@ -2226,8 +2216,6 @@
     <string name="lyrics_romanization_languages_description">Chinese hanzi-only lines need AI romanization mode for accurate pinyin</string>
     <!-- Translators: Option or section label for manual in the Home and browse screens and settings. -->
     <string name="manual">Manual</string>
-    <!-- Translators: Label for matching in the music recognition. -->
-    <string name="matching">Matching</string>
     <!-- Translators: Label for metadata refreshed in the Home screen. -->
     <string name="metadata_refreshed">Metadata refreshed</string>
     <!-- Translators: Error message about microphone unavailable in the music recognition. -->
@@ -2250,8 +2238,6 @@
     <string name="no_editable_playlists">No editable playlists</string>
     <!-- Translators: Empty-state message for no lyrics provider results in the lyrics view. -->
     <string name="no_lyrics_provider_results">No provider results found</string>
-    <!-- Translators: Empty-state message for no match in the music recognition. -->
-    <string name="no_match">No match</string>
     <!-- Translators: Empty-state message for no matches in the music recognition. -->
     <string name="no_matches">No matches</string>
     <!-- Translators: Empty-state message for no newer metadata in the Home screen. -->
@@ -2320,8 +2306,6 @@
     <string name="recognition_microphone_permission_not_granted">Microphone permission not granted</string>
     <!-- Translators: Message explaining no match try clearer section in the music recognition. -->
     <string name="recognition_no_match_try_clearer_section">No match found. Try a louder or clearer section.</string>
-    <!-- Translators: Supporting text beneath the privacy option in the music recognition. -->
-    <string name="recognition_privacy_description">Metrolist records a short local sample, fingerprints it on-device, then sends only the fingerprint for matching.</string>
     <!-- Translators: Error message about service temporarily unavailable in the music recognition. -->
     <string name="recognition_service_temporarily_unavailable">Shazam service temporarily unavailable</string>
     <!-- Translators: Label for too many requests in the music recognition. -->
@@ -2475,8 +2459,6 @@
     <!-- Translators: Label for sort value; retained for translation compatibility but not currently referenced by app code. %1$s is the active sort option. -->
     <!-- Translators: Label for source in the song details. -->
     <string name="source">Source</string>
-    <!-- Translators: Imperative action label for start listening in the music recognition. -->
-    <string name="start_listening">Start listening</string>
     <!-- Translators: Imperative action label for start typing to search music in the Home and browse screens. -->
     <string name="start_typing_to_search_music">Start typing to search your music</string>
     <!-- Translators: Label for activity in the listening statistics. -->
@@ -4991,20 +4973,12 @@
     <string name="re_listen">Re-listen</string>
 
     <!-- About screen -->
-    <!-- Translators: Label for credits lead developer in the About screen. -->
-    <string name="credits_lead_developer">Lead developer</string>
-    <!-- Translators: Label for credits collaborator in the About screen. -->
-    <string name="credits_collaborator">Collaborator</string>
     <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
     <string name="buy_mo_a_coffee">Buy me a coffee!</string>
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
     <string name="wanna_play_favorite_song">Want to play their favorite song?</string>
     <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
     <string name="stands_with_palestine">This project stands with Palestine 🇵🇸</string>
-    <!-- Translators: Label for credits discord in the About screen. -->
-    <string name="credits_discord">Discord server</string>
-    <!-- Translators: Label for credits telegram in the About screen. -->
-    <string name="credits_telegram">Telegram channel</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->
     <string name="mini_player_subscribe_artist">Subscribe to artist</string>
     <!-- Translators: Content description for the artist subscription button in the mini player. -->

@@ -107,6 +107,7 @@ import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
@@ -644,7 +645,7 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius = if (isGridView) 6.dp else 4.dp
+    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -756,7 +757,7 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius = if (isGridView) 6.dp else 4.dp
+    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     LibraryCardLayout(

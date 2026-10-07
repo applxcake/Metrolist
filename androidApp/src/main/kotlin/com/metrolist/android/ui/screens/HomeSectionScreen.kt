@@ -65,6 +65,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import kotlinx.coroutines.Dispatchers
@@ -206,7 +207,7 @@ fun HomeSectionScreen(
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().tvFocusHighlight(),
-                            imageShape = RoundedCornerShape(6.dp),
+                            imageShape = RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
                             fillWidth = true,
                             onShowMenu = { selectedMenuSong = it },
                             isCurrent = item is SongItem && item.id == currentSong?.id,

@@ -169,6 +169,7 @@ import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatFileSize
 import kotlinx.coroutines.delay
@@ -620,7 +621,7 @@ fun StandardBottomPlayer(
                             modifier =
                                 Modifier
                                     .songThumbSize(PlayerState.currentTrack, 44.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
                                     .hoverable(compactCoverInteractionSource)
                                     .clickable(
                                         indication = null,
@@ -854,7 +855,7 @@ fun StandardBottomPlayer(
                                 modifier =
                                     Modifier
                                         .songThumbSize(PlayerState.currentTrack, 48.dp)
-                                        .clip(RoundedCornerShape(4.dp))
+                                        .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
                                         .hoverable(standardCoverInteractionSource)
                                         .clickable(
                                             indication = null,

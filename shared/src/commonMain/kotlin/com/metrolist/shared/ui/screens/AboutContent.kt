@@ -5,65 +5,26 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.brand_discord
@@ -72,7 +33,6 @@ import com.metrolist.shared.generated.resources.community_and_info
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
-import com.metrolist.shared.generated.resources.credits_collaborators_section
 import com.metrolist.shared.generated.resources.credits_creator
 import com.metrolist.shared.generated.resources.credits_desktop_developer
 import com.metrolist.shared.generated.resources.credits_desktop_lead
@@ -84,24 +44,14 @@ import com.metrolist.shared.generated.resources.credits_view_repo
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
-import com.metrolist.shared.generated.resources.open_github_profile
-import com.metrolist.shared.generated.resources.open_website
-import com.metrolist.shared.generated.resources.sponsor_developer
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
 import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
 
 @Composable
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
-        contributors = sharedStringResource(Res.string.credits_collaborators_section),
         communityAndInfo = sharedStringResource(Res.string.community_and_info),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
@@ -114,8 +64,6 @@ fun rememberAboutScreenText(): AboutScreenText =
         lyricsUiServicesRole = sharedStringResource(Res.string.credits_lyrics_ui_services),
         androidDesignerRole = sharedStringResource(Res.string.credits_android_designer),
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
-        openGithubProfile = sharedStringResource(Res.string.open_github_profile),
-        sponsorDeveloper = sharedStringResource(Res.string.sponsor_developer),
         discord = sharedStringResource(Res.string.brand_discord),
         telegram = sharedStringResource(Res.string.brand_telegram),
         viewRepository = sharedStringResource(Res.string.credits_view_repo),
@@ -155,10 +103,8 @@ data class AboutContributor(
     val sponsorUrl: String? = null,
     val avatarShape: AboutAvatarShape,
     val customAvatarUrl: String? = null,
-    val orbitLayer: Int? = null,
     val favoriteSongVideoId: String? = null,
 ) {
-    val id: String = githubHandle ?: name
     val avatarUrl: String =
         customAvatarUrl
             ?: githubHandle?.let { "https://github.com/$it.png" }
@@ -255,11 +201,8 @@ object AboutContributors {
                 role = AboutContributorRole.ANDROID_DESIGNER,
                 githubHandle = "showtc",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
-                orbitLayer = 1,
             ),
         )
-
-    val all: List<AboutContributor> = listOf(lead) + collaborators
 }
 
 enum class AboutCommunityLinkKind {
@@ -284,7 +227,6 @@ val aboutCommunityLinks: List<AboutCommunityLink> =
 
 data class AboutScreenText(
     val title: String,
-    val contributors: String,
     val communityAndInfo: String,
     val creatorRole: String,
     val androidLeadRole: String,
@@ -297,8 +239,6 @@ data class AboutScreenText(
     val lyricsUiServicesRole: String,
     val androidDesignerRole: String,
     val wearOsDesignerRole: String,
-    val openGithubProfile: String,
-    val sponsorDeveloper: String,
     val discord: String,
     val telegram: String,
     val viewRepository: String,
@@ -327,481 +267,6 @@ data class AboutScreenText(
             AboutCommunityLinkKind.REPOSITORY -> viewRepository
             AboutCommunityLinkKind.LICENSE -> license
         }
-}
-
-// region Team Tab
-
-@Composable
-fun TeamTabContent(
-    logo: Painter,
-    colorScheme: ColorScheme,
-    contentPadding: PaddingValues,
-    onLogoClick: () -> Unit,
-    onContributorClick: (AboutContributor) -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        GalaxyOrbitSystem(
-            contributors = AboutContributors.all,
-            logo = logo,
-            colorScheme = colorScheme,
-            onContributorClick = onContributorClick,
-            onLogoClick = onLogoClick,
-        )
-    }
-}
-
-@Composable
-internal fun GalaxyBackground(colorScheme: ColorScheme) {
-    val stars = remember { generateGalaxyStars(count = 120) }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        drawRect(color = colorScheme.surface)
-
-                        drawCircle(
-                            brush =
-                                Brush.radialGradient(
-                                    0.0f to colorScheme.primary.copy(alpha = 0.06f),
-                                    0.4f to colorScheme.primaryContainer.copy(alpha = 0.03f),
-                                    1.0f to Color.Transparent,
-                                    center = Offset(size.width * 0.3f, size.height * 0.4f),
-                                    radius = size.width * 0.5f,
-                                ),
-                            center = Offset(size.width * 0.3f, size.height * 0.4f),
-                            radius = size.width * 0.5f,
-                        )
-
-                        drawCircle(
-                            brush =
-                                Brush.radialGradient(
-                                    0.0f to colorScheme.tertiary.copy(alpha = 0.04f),
-                                    0.5f to colorScheme.tertiaryContainer.copy(alpha = 0.02f),
-                                    1.0f to Color.Transparent,
-                                    center = Offset(size.width * 0.7f, size.height * 0.6f),
-                                    radius = size.width * 0.4f,
-                                ),
-                            center = Offset(size.width * 0.7f, size.height * 0.6f),
-                            radius = size.width * 0.4f,
-                        )
-
-                        stars.forEach { star ->
-                            drawCircle(
-                                color = Color.White.copy(alpha = star.alpha),
-                                radius = star.sizeDp.dp.toPx(),
-                                center = Offset(star.x * size.width, star.y * size.height),
-                            )
-                        }
-                    },
-        )
-    }
-}
-
-private data class GalaxyStar(
-    val x: Float,
-    val y: Float,
-    val sizeDp: Float,
-    val alpha: Float,
-)
-
-private fun generateGalaxyStars(count: Int): List<GalaxyStar> =
-    List(count) { index ->
-        val random = kotlin.random.Random(index * 4999 + 31)
-        GalaxyStar(
-            x = random.nextFloat(),
-            y = random.nextFloat(),
-            sizeDp = 0.5f + random.nextFloat() * 1.5f,
-            alpha = 0.1f + random.nextFloat() * 0.5f,
-        )
-    }
-
-@Composable
-private fun GalaxyOrbitSystem(
-    contributors: List<AboutContributor>,
-    logo: Painter,
-    colorScheme: ColorScheme,
-    onContributorClick: (AboutContributor) -> Unit,
-    onLogoClick: () -> Unit,
-) {
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val motionEnabled = !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
-    val orbits = remember(contributors) { distributeToOrbits(contributors) }
-    val density = LocalDensity.current
-
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        val maxWidthPx = constraints.maxWidth.toFloat()
-        val maxHeightPx = constraints.maxHeight.toFloat()
-        val maxRadiusPx = min(maxWidthPx, maxHeightPx) / 2f
-
-        val layout =
-            computeOrbitLayout(
-                maxRadiusPx = maxRadiusPx,
-                logoHalfPx = with(density) { 50.dp.toPx() },
-                ringCounts = orbits.map { it.size },
-                targetDiameterPx = with(density) { 64.dp.toPx() },
-                minDiameterPx = with(density) { 40.dp.toPx() },
-                clearancePx = with(density) { 20.dp.toPx() },
-            )
-
-        val displayOrbits =
-            remember(orbits, layout.ringCounts) {
-                val flat = orbits.flatten()
-                val result = mutableListOf<List<AboutContributor>>()
-                var cursor = 0
-                for (count in layout.ringCounts) {
-                    result.add(flat.subList(cursor, cursor + count))
-                    cursor += count
-                }
-                result
-            }
-
-        displayOrbits.forEachIndexed { orbitIndex, _ ->
-            OrbitalTrack(
-                radius = with(density) { layout.radiiPx[orbitIndex].toDp() },
-                colorScheme = colorScheme,
-            )
-        }
-
-        Box(
-            modifier =
-                Modifier
-                    .size(100.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.surfaceContainerHigh)
-                    .clickable(onClick = onLogoClick)
-                    .drawBehind {
-                        drawCircle(
-                            brush =
-                                Brush.radialGradient(
-                                    0.0f to colorScheme.primary.copy(alpha = 0.3f),
-                                    0.5f to colorScheme.primary.copy(alpha = 0.1f),
-                                    1.0f to Color.Transparent,
-                                    radius = size.width * 1.5f,
-                                ),
-                            radius = size.width * 1.5f,
-                        )
-                    },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = logo,
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = 1.15f
-                            scaleY = 1.15f
-                        },
-            )
-        }
-
-        displayOrbits.forEachIndexed { orbitIndex, orbitContributors ->
-            val avatarD = with(density) { layout.avatarDiameterPx.toDp() }
-            val durationMillis = (40000 + orbitIndex * 15000)
-            val reversed = orbitIndex % 2 == 1
-            val phaseOffset = orbitIndex * 30f
-
-            val angle = remember { Animatable(0f) }
-            val targetAngle = if (reversed) -360f else 360f
-            LaunchedEffect(motionEnabled) {
-                if (motionEnabled && angle.value != targetAngle) {
-                    angle.animateTo(targetAngle, tween(durationMillis, easing = LinearEasing))
-                }
-            }
-
-            val angleStep = 360f / orbitContributors.size
-
-            orbitContributors.forEachIndexed { indexInOrbit, contributor ->
-                val radiusPx = layout.radiiPx[orbitIndex]
-
-                ContributorAvatar(
-                    contributor = contributor,
-                    colorScheme = colorScheme,
-                    avatarDiameter = avatarD,
-                    modifier =
-                        Modifier.graphicsLayer {
-                            val rad = (angle.value + phaseOffset + indexInOrbit * angleStep) * PI / 180.0
-                            translationX = radiusPx * cos(rad).toFloat()
-                            translationY = radiusPx * sin(rad).toFloat()
-                        },
-                    onClick = { onContributorClick(contributor) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContributorAvatar(
-    contributor: AboutContributor,
-    colorScheme: ColorScheme,
-    avatarDiameter: Dp,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val glowDiameter = avatarDiameter + 4.dp
-    val imageDiameter = avatarDiameter - 6.dp
-    Box(
-        modifier =
-            modifier
-                .size(avatarDiameter)
-                .clip(CircleShape)
-                .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(glowDiameter)
-                    .clip(CircleShape)
-                    .background(
-                        brush =
-                            Brush.radialGradient(
-                                0.0f to colorScheme.primary.copy(alpha = 0.4f),
-                                0.7f to colorScheme.primary.copy(alpha = 0.15f),
-                                1.0f to Color.Transparent,
-                            ),
-                    ),
-        )
-
-        AsyncImage(
-            url = contributor.avatarUrl,
-            modifier =
-                Modifier
-                    .size(imageDiameter)
-                    .clip(CircleShape),
-            contentDescription = contributor.name,
-            shape = CircleShape,
-        )
-    }
-}
-
-@Composable
-private fun OrbitalTrack(
-    radius: Dp,
-    colorScheme: ColorScheme,
-) {
-    Box(
-        modifier =
-            Modifier
-                .size(radius * 2)
-                .drawBehind {
-                    drawCircle(
-                        color = colorScheme.onSurface.copy(alpha = 0.06f),
-                        center = center,
-                        radius = radius.toPx(),
-                        style =
-                            Stroke(
-                                width = 1.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 8.dp.toPx())),
-                            ),
-                    )
-                },
-    )
-}
-
-private data class OrbitLayout(
-    val radiiPx: FloatArray,
-    val avatarDiameterPx: Float,
-    val ringCounts: List<Int>,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other == null || this::class != other::class) return false
-
-        other as OrbitLayout
-
-        if (avatarDiameterPx != other.avatarDiameterPx) return false
-        if (!radiiPx.contentEquals(other.radiiPx)) return false
-        if (ringCounts != other.ringCounts) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = avatarDiameterPx.hashCode()
-        result = 31 * result + radiiPx.contentHashCode()
-        result = 31 * result + ringCounts.hashCode()
-        return result
-    }
-}
-
-private fun computeOrbitLayout(
-    maxRadiusPx: Float,
-    logoHalfPx: Float,
-    ringCounts: List<Int>,
-    targetDiameterPx: Float,
-    minDiameterPx: Float,
-    clearancePx: Float,
-): OrbitLayout {
-    require(ringCounts.isNotEmpty() && ringCounts.all { it >= 1 })
-    require(targetDiameterPx >= minDiameterPx && minDiameterPx > 0f)
-
-    val counts = ringCounts.toMutableList()
-
-    fun sameRingChord(
-        radius: Float,
-        count: Int,
-    ): Float = 2f * radius * sin(PI.toFloat() / count)
-
-    fun radiiFor(diameter: Float): FloatArray {
-        val initialRadius = logoHalfPx + clearancePx + diameter / 2f
-        val step = diameter + clearancePx
-        return FloatArray(counts.size) { i -> initialRadius + i * step }
-    }
-
-    fun feasible(diameter: Float): Boolean {
-        val radii = radiiFor(diameter)
-        if (radii.last() + diameter / 2f + clearancePx > maxRadiusPx) return false
-        for (i in counts.indices) {
-            if (sameRingChord(radii[i], counts[i]) < diameter) return false
-        }
-        return true
-    }
-
-    var diameter = targetDiameterPx
-    while (diameter > minDiameterPx && !feasible(diameter)) {
-        diameter -= 2f
-    }
-    while (counts.size > 1 && !feasible(diameter)) {
-        val last = counts.removeAt(counts.size - 1)
-        counts[counts.size - 1] = counts[counts.size - 1] + last
-        diameter = targetDiameterPx
-        while (diameter > minDiameterPx && !feasible(diameter)) {
-            diameter -= 2f
-        }
-    }
-    val absoluteFloor = minDiameterPx * 0.25f
-    while (!feasible(diameter)) {
-        diameter -= 1f
-        if (diameter <= absoluteFloor) break
-    }
-
-    return OrbitLayout(radiiFor(diameter), diameter, counts.toList())
-}
-
-private fun distributeToOrbits(contributors: List<AboutContributor>): List<List<AboutContributor>> {
-    val mobile = contributors.filter { it.orbitLayer == null }
-
-    val total = contributors.size
-    val layerCount =
-        when {
-            total <= 6 -> 1
-            total <= 11 -> 2
-            total <= 18 -> 3
-            else -> 4
-        }
-
-    val layers = MutableList(layerCount) { mutableListOf<AboutContributor>() }
-    contributors.filter { it.orbitLayer != null }.forEach { contributor ->
-        val index = ((contributor.orbitLayer ?: 1) - 1).coerceIn(0, layerCount - 1)
-        layers[index].add(contributor)
-    }
-
-    val targetPerLayer = (total + layerCount - 1) / layerCount
-    var cursor = 0
-    layers.forEachIndexed { index, list ->
-        val need = targetPerLayer - list.size
-        if (need > 0) {
-            val take = minOf(need, mobile.size - cursor)
-            if (take > 0) {
-                layers[index] = (list + mobile.subList(cursor, cursor + take)).toMutableList()
-                cursor += take
-            }
-        }
-    }
-
-    return layers.map { it.toList() }
-}
-
-// endregion
-
-// region Info Tab
-
-@Composable
-fun InfoTabContent(
-    appName: String,
-    version: String,
-    platformLabel: String,
-    debugLabel: String?,
-    text: AboutScreenText,
-    colorScheme: ColorScheme,
-    contentPadding: PaddingValues,
-    onOpenCommunityLink: (AboutCommunityLink) -> Unit,
-    onAppNameClick: () -> Unit = {},
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(contentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = appName,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black,
-            color = colorScheme.onSurface,
-            letterSpacing = (-0.5).sp,
-            modifier = Modifier.clickable(onClick = onAppNameClick),
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
-            InfoBadge(
-                platformLabel,
-                colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                colorScheme.onSecondaryContainer,
-            )
-            if (debugLabel != null) {
-                InfoBadge(
-                    debugLabel,
-                    colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                    colorScheme.onTertiaryContainer,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        CommunitySection(
-            text = text,
-            colorScheme = colorScheme,
-            onOpenLink = onOpenCommunityLink,
-        )
-    }
-}
-
-@Composable
-private fun InfoBadge(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-) {
-    Surface(shape = RoundedCornerShape(8.dp), color = containerColor) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
 }
 
 @Composable
@@ -900,176 +365,6 @@ private fun AboutSection(
         }
     }
 }
-
-// endregion
-
-// region Info Sheet
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AuthorInfoSheet(
-    contributor: AboutContributor,
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    onOpenUrl: (String) -> Unit,
-) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
-    val roleLabel =
-        when (contributor.role) {
-            AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
-            AboutContributorRole.ANDROID_LEAD -> sharedStringResource(Res.string.credits_android_lead)
-            AboutContributorRole.DESKTOP_LEAD -> sharedStringResource(Res.string.credits_desktop_lead)
-            AboutContributorRole.DISCORD_RICH_PRESENCE -> sharedStringResource(Res.string.discord_rpc_title)
-            AboutContributorRole.ANDROID_DEVELOPMENT -> sharedStringResource(Res.string.credits_android_developer)
-            AboutContributorRole.DESKTOP_DEVELOPMENT -> sharedStringResource(Res.string.credits_desktop_developer)
-            AboutContributorRole.MACOS_DEVELOPMENT -> sharedStringResource(Res.string.credits_macos_developer)
-            AboutContributorRole.WINDOWS_DEVELOPMENT -> sharedStringResource(Res.string.credits_windows_developer)
-            AboutContributorRole.LYRICS_UI_SERVICES -> sharedStringResource(Res.string.credits_lyrics_ui_services)
-            AboutContributorRole.ANDROID_DESIGNER -> sharedStringResource(Res.string.credits_android_designer)
-            AboutContributorRole.WEAROS_DESIGNER -> sharedStringResource(Res.string.credits_wearos_designer)
-        }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colorScheme.surfaceContainerLow,
-        dragHandle = null,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            AsyncImage(
-                url = contributor.avatarUrl,
-                modifier =
-                    Modifier
-                        .size(80.dp)
-                        .clip(CircleShape),
-                contentDescription = contributor.name,
-                shape = CircleShape,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = contributor.name,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = roleLabel,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                contributor.websiteUrl?.let { url ->
-                    Surface(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { onOpenUrl(url) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = colorScheme.tertiaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.Language,
-                                contentDescription = null,
-                                tint = colorScheme.onTertiaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = sharedStringResource(Res.string.open_website),
-                                color = colorScheme.onTertiaryContainer,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                contributor.githubUrl?.let { url ->
-                    Surface(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { onOpenUrl(url) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = colorScheme.primaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIconsBrand.Github,
-                                contentDescription = null,
-                                tint = colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = sharedStringResource(Res.string.open_github_profile),
-                                color = colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                contributor.sponsorUrl?.let { url ->
-                    Surface(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { onOpenUrl(url) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = colorScheme.secondaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = sharedStringResource(Res.string.sponsor_developer),
-                                color = colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// endregion
 
 @Composable
 fun aboutRoleLabel(contributor: AboutContributor): String = rememberAboutScreenText().roleLabel(contributor.role)

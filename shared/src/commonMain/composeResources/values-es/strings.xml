@@ -265,17 +265,13 @@
     <string name="credits_android_designer">Diseñador de Android</string>
     <string name="credits_wearos_designer">Diseñador de WearOS</string>
     <string name="open_website">Abrir sitio web</string>
-    <string name="open_github_profile">Abrir perfil de GitHub</string>
     <string name="sponsor_developer">Desarrollador patrocinador</string>
     <string name="credits_view_repo">Ver repositorio</string>
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist esta licenciado bajo la licencia GPL-3.0.</string>
     <string name="yeah">¡Si!</string>
-    <string name="credits_collaborators_section">Contribuidores</string>
     <string name="community_and_info">Comunidad e información</string>
     <string name="devmode_already_active" translatable="true">Modo desarrollador ya activo</string>
-    <string name="about_tab_team">Equipo</string>
-    <string name="about_tab_info">Información</string>
     <string name="discord_enable_rich_presence">Activar Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Escuchar en Metrolist</string>
     <string name="discord_login_description">Conecta tu cuenta de Discord</string>
@@ -672,7 +668,6 @@
     <string name="added_song">Añadido %1$s</string>
     <string name="added_to_named_playlist">Añadido a %1$s</string>
     <string name="add_to_favorites">Añadir a favoritos</string>
-    <string name="again">De nuevo</string>
     <string name="api_key">Clave de API</string>
     <string name="ai_default_json_array_prompt">Prompt de array JSON preciso predeterminado</string>
     <string name="ai_detector_model_automatic_only">Usado solo en modo automático</string>
@@ -714,7 +709,6 @@
     <string name="liquid">Líquido</string>
     <string name="browse">Explorar</string>
     <string name="cached_audio">Audio en caché</string>
-    <string name="checking_shazam_fingerprint">Generando una huella digital y revisando Shazam.</string>
     <string name="choose_lyrics">Seleccionar letras</string>
     <string name="clear_recent_from_searches_question">¿Borrar búsquedas recientes?</string>
     <string name="clear_recent_searches_question">¿Borrar búsquedas recientes?</string>
@@ -791,7 +785,6 @@
     <string name="home_load_item_failed">No se pudo cargar %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Mantenga el micrófono cerca de la música.</string>
     <string name="language_arabic">Árabe</string>
     <string name="language_belarusian">Bielorruso</string>
     <string name="language_bulgarian">Búlgaro</string>
@@ -847,7 +840,6 @@
     <string name="lyrics_romanization_enable_description">Muestra en letras latinas cómo suenan las letras en idiomas como japonés, coreano o ruso.</string>
     <string name="lyrics_romanization_languages_description">Las líneas exclusivamente en kanji chino necesitan el modo de romanización con IA para un pinyin preciso.</string>
     <string name="manual">Manual</string>
-    <string name="matching">Coincidencia</string>
     <string name="metadata_refreshed">Metadatos actualizados</string>
     <string name="microphone_unavailable">Micrófono no disponible</string>
     <string name="mode">Modo</string>
@@ -859,7 +851,6 @@
     <string name="move_up">Subir</string>
     <string name="no_editable_playlists">No hay listas de reproducción editables</string>
     <string name="no_lyrics_provider_results">No se encontraron proveedores</string>
-    <string name="no_match">No hay coincidencia</string>
     <string name="no_matches">No hay coincidencias</string>
     <string name="no_newer_metadata">No se encontraron los metadatos más nuevos</string>
     <string name="no_playable_items">No se encontraron elementos reproducibles</string>
@@ -890,7 +881,6 @@
     <string name="recognition_failed_with_code">Error de reconocimiento (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permiso de micrófono no concedido</string>
     <string name="recognition_no_match_try_clearer_section">No se encontró ninguna coincidencia. Intenta con una sección más alta o más clara.</string>
-    <string name="recognition_privacy_description">Metrolist registra una breve muestra local, le toma las huellas digitales en el dispositivo y luego envía solo la huella digital para compararla.</string>
     <string name="recognition_service_temporarily_unavailable">El servicio Shazam no está disponible temporalmente</string>
     <string name="recognition_too_many_requests">Demasiadas solicitudes de reconocimiento</string>
     <string name="recognize">Reconocer</string>
@@ -960,7 +950,6 @@
     <string name="song_saved_to_library_description">Guardado en tu biblioteca</string>
     <string name="song_updated">Canción actualizada</string>
     <string name="source">Proveedores</string>
-    <string name="start_listening">Empezar a escuchar</string>
     <string name="start_typing_to_search_music">Empieza a escribir para buscar tu música</string>
     <string name="statistics_activity">Actividad</string>
     <string name="statistics_detailed">Detallado</string>

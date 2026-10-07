@@ -257,17 +257,13 @@
     <string name="credits_android_designer">Android-suunnittelija</string>
     <string name="credits_wearos_designer">WearOS-suunnittelija</string>
     <string name="open_website">Nettisivut</string>
-    <string name="open_github_profile">GitHub-profiili</string>
     <string name="sponsor_developer">Sponsoroi kehittäjää</string>
     <string name="credits_view_repo">Näytä repositorio</string>
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
     <string name="yeah">Toki!</string>
-    <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="community_and_info">Yhteiso sekä tietoja sovelluksesta</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
-    <string name="about_tab_team">Tiimi</string>
-    <string name="about_tab_info">Tietoja</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>
     <string name="discord_login_description">Yhdistä Discord-tilisi</string>
@@ -655,7 +651,6 @@
     <string name="added_song">Lisätty %1$s</string>
     <string name="added_to_named_playlist">Lisätty listaan %1$s</string>
     <string name="add_to_favorites">Lisää suosikkeihin</string>
-    <string name="again">Uudelleen</string>
     <string name="api_key">API-avain</string>
     <string name="ai_default_json_array_prompt">Alkuperäinen tarkan JSON-taulukon syöte</string>
     <string name="ai_detector_model_automatic_only">Käytetään vain automaattisessa tilassa</string>
@@ -697,7 +692,6 @@
     <string name="liquid">Neste</string>
     <string name="browse">Selaa</string>
     <string name="cached_audio">Välimuistissa oleva kappale</string>
-    <string name="checking_shazam_fingerprint">Luodaan sormenjälkeä ja etsitään Shazamista.</string>
     <string name="choose_lyrics">Valitse sanoitukset</string>
     <string name="clear_recent_from_searches_question">Haluatko poistaa haetut kappaleet?</string>
     <string name="clear_recent_searches_question">Haluatko poistaa äskeiset haut?</string>
@@ -770,7 +764,6 @@
     <string name="history_sort_listening_time">Kuunteluaika</string>
     <string name="home_load_item_failed">%1$s ei latautunut</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Pidä mikrofoni lähellä musiikkia.</string>
     <string name="language_arabic">Arabia</string>
     <string name="language_belarusian">Valkovenäjä</string>
     <string name="language_bulgarian">Bulgaria</string>
@@ -826,7 +819,6 @@
     <string name="lyrics_romanization_enable_description">Näytä latinalaisin kirjaimin, miten esimerkiksi japanin-, korean- tai venäjänkieliset sanoitukset lausutaan.</string>
     <string name="lyrics_romanization_languages_description">Kiinalaisilla kirjoitusmerkeillä kirjoitetut rivit tarvitsevat tekoälyä tarkan pinyinin käyttämiseksi.</string>
     <string name="manual">Manuaalinen</string>
-    <string name="matching">Etsitään</string>
     <string name="metadata_refreshed">Metatiedot päivitetty</string>
     <string name="microphone_unavailable">Mikrofonia ei löydy</string>
     <string name="mode">Tila</string>
@@ -838,7 +830,6 @@
     <string name="move_up">Siirrä ylöspäin</string>
     <string name="no_editable_playlists">Muokattavia soittolistoja ei ole</string>
     <string name="no_lyrics_provider_results">Sanoituspalveluista ei löytytynyt tuloksia</string>
-    <string name="no_match">Vastaavuuksia ei löytynyt</string>
     <string name="no_matches">Ei vastaavuuksia</string>
     <string name="no_newer_metadata">Uudempia metatietoja ei löytynyt</string>
     <string name="no_playable_items">Toistettavia kappaleita ei löytynyt</string>
@@ -869,7 +860,6 @@
     <string name="recognition_failed_with_code">Tunnistus epäonnistui (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofonin käyttöoikeus puuttuu</string>
     <string name="recognition_no_match_try_clearer_section">Vastaavuuksia ei löytynyt. Kokeile äänekkäämpää tai selkeämpää kohtaa.</string>
-    <string name="recognition_privacy_description">Metrolist tallentaa lyhyen paikallisen nauhoitteen, luo sille sormenjäljen ja lähettää sitten sormenjäljen muihin verrattavaksi.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam ei hetkellisesti ole saatavilla</string>
     <string name="recognition_too_many_requests">Liian monta tunnistuspyyntöä</string>
     <string name="recognize">Tunnista</string>
@@ -939,7 +929,6 @@
     <string name="song_saved_to_library_description">Tallennettu kirjastoosi</string>
     <string name="song_updated">Kappale päivitetty</string>
     <string name="source">Lähde</string>
-    <string name="start_listening">Ala kuuntelemaan</string>
     <string name="start_typing_to_search_music">Kirjoita jotain hakeaksesi musiikkia</string>
     <string name="statistics_activity">Toiminta</string>
     <string name="statistics_detailed">Yksityiskohtainen</string>

@@ -63,6 +63,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.ArtistNameAliases
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
@@ -73,6 +74,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.CoroutineScope
 
@@ -274,14 +276,14 @@ fun YtGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(ThumbnailCornerRadius)
+                else -> RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 4.dp))
             }
 
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
+                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .then(
                     if (onClick != null || onLongClick != null) {
                         Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
@@ -310,7 +312,7 @@ fun YtGridItem(
                 )
             }
 
-            if (item is SongItem) {
+            if (item is SongItem && !Settings.shared.uiEnhancements) {
                 SongThumbnailPlayOverlay(
                     isActive = isCurrent,
                     isPlaying = isPlaying,

@@ -43,6 +43,7 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
@@ -317,6 +318,8 @@ internal fun DefaultHomeShelf(
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
+    // Only the Mo style highlights the current track in home shelves.
+    val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
     Column(Modifier.fillMaxWidth()) {
         HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
 
@@ -329,7 +332,7 @@ internal fun DefaultHomeShelf(
                     onArtistClick,
                     onAlbumClick,
                     onPlayAlbum,
-                    currentSongId,
+                    activeSongId,
                     isPlaying,
                     isItemEnabled,
                     isWide,
@@ -344,7 +347,7 @@ internal fun DefaultHomeShelf(
                     onSpeedDialItemSecondaryClick,
                     onShowSurpriseMenu,
                     onShowSurpriseSecondaryMenu,
-                    currentSongId,
+                    activeSongId,
                     isPlaying,
                     isItemEnabled,
                     isLandscape,
@@ -361,7 +364,7 @@ internal fun DefaultHomeShelf(
                     onArtistClick,
                     onAlbumClick,
                     onPlayAlbum,
-                    currentSongId,
+                    activeSongId,
                     isPlaying,
                     isItemEnabled,
                     isWide,
@@ -380,7 +383,7 @@ internal fun DefaultHomeShelf(
                     onArtistClick,
                     onAlbumClick,
                     onPlayAlbum,
-                    currentSongId,
+                    activeSongId,
                     isPlaying,
                     isItemEnabled,
                     isWide,

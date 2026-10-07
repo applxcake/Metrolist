@@ -257,17 +257,13 @@
     <string name="credits_android_designer">Android ontwerper</string>
     <string name="credits_wearos_designer">WearOS designer</string>
     <string name="open_website">Open website</string>
-    <string name="open_github_profile">Open GitHub profiel</string>
     <string name="sponsor_developer">Sponsor ontwikkelaar</string>
     <string name="credits_view_repo">Zie Repository</string>
     <string name="credits_license_name">Licensie</string>
     <string name="credits_license_desc">Metrolist valt onder de GPL-3.0-licentie.</string>
     <string name="yeah">Ja!</string>
-    <string name="credits_collaborators_section">Bijdragers</string>
     <string name="community_and_info">Community &amp; info</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
-    <string name="about_tab_team">Groep</string>
-    <string name="about_tab_info">Informatie</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>
     <string name="discord_listen_to_metrolist">Luister naar Metrolist</string>
     <string name="discord_login_description">Connecteer je Discord account</string>
@@ -479,7 +475,6 @@
     <string name="blurred_artwork">Vervaagd kunstwerk</string>
     <string name="browse">Bladeren</string>
     <string name="cached_audio">Audio in de cache</string>
-    <string name="checking_shazam_fingerprint">Een vingerafdruk genereren en Shazam nakijken.</string>
     <string name="choose_lyrics">Kies songtekst</string>
     <string name="clear_recent_from_searches_question">Nummers uit recente zoekopdrachten verwijderen?</string>
     <string name="clear_recent_searches_question">Recente zoekopdrachten verwijderen?</string>
@@ -542,7 +537,6 @@
     <string name="history_remove_item_message">Verwijder %1$s van jouw luistergeschiedenis.</string>
     <string name="history_sort_listening_time">Luister tijd</string>
     <string name="home_load_item_failed">Kon %1$s niet laden</string>
-    <string name="keep_microphone_close">Houd de microfoon dicht bij de muziek.</string>
     <string name="language_arabic">Arabisch</string>
     <string name="language_belarusian">Wit-Russisch</string>
     <string name="language_bulgarian">Bulgaars</string>
@@ -592,7 +586,6 @@
     <string name="lyrics_romanization_enable">Songteksten in Latijnse letters</string>
     <string name="lyrics_romanization_enable_description">Toon in Latijnse letters hoe je songteksten uitspreekt in talen zoals Japans, Koreaans of Russisch.</string>
     <string name="manual">Manueel</string>
-    <string name="matching">Herkenning</string>
     <string name="metadata_refreshed">Metadata herladen</string>
     <string name="microphone_unavailable">Microfoon onbereikbaar</string>
     <string name="mode">Modus</string>
@@ -604,7 +597,6 @@
     <string name="move_up">Naarboven bewegen</string>
     <string name="no_editable_playlists">Geen aanpasbare afspeellijsten</string>
     <string name="no_lyrics_provider_results">Geen aanbieder gevonden</string>
-    <string name="no_match">Geen overeenkomst</string>
     <string name="no_matches">Geen overeenkomsten</string>
     <string name="no_newer_metadata">Geen nieuwere metadata gevonden</string>
     <string name="no_playable_items">Geen afspeelbare items gevonden</string>
@@ -700,7 +692,6 @@
     <string name="song_saved_to_library_description">Opgeslagen in je bibliotheek</string>
     <string name="song_updated">Nummer geüpdate</string>
     <string name="source">Bron</string>
-    <string name="start_listening">Start met luisteren</string>
     <string name="start_typing_to_search_music">Start met typen om je muziek op te zoeken</string>
     <string name="statistics_activity">Activiteit</string>
     <string name="statistics_detailed">Gedetailleerd</string>

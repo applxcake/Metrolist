@@ -59,10 +59,12 @@ import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
@@ -233,7 +235,7 @@ private fun PodcastArtwork(
         url = page.podcast.thumbnail,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)),
+        modifier = Modifier.size(size.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 24.dp))),
     )
 }
 
@@ -253,7 +255,7 @@ private fun EpisodeRow(
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(uiEnhanced(16.dp, 20.dp)),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box {
@@ -261,10 +263,10 @@ private fun EpisodeRow(
                     url = episode.thumbnail,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(6.dp)),
+                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(uiEnhanced(6.dp, 16.dp))),
                 )
                 SongThumbnailPlayingIndicator(
-                    isActive = isActive,
+                    isActive = isActive && !Settings.shared.uiEnhancements,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(6.dp),
                 )

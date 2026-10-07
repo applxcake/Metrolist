@@ -64,6 +64,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -374,7 +375,7 @@ private fun PodcastShowRow(
                 model = podcast.thumbnailUrl,
                 contentDescription = podcast.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -496,7 +497,7 @@ private fun PodcastLibraryEpisodeRow(
         shape = RoundedCornerShape(18.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(72.dp).clip(RoundedCornerShape(8.dp))) {
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 14.dp)))) {
                 AsyncImage(
                     model = song.song.thumbnailUrl,
                     contentDescription = song.song.title,
@@ -504,7 +505,7 @@ private fun PodcastLibraryEpisodeRow(
                     modifier = Modifier.fillMaxSize(),
                 )
                 SongThumbnailPlayingIndicator(
-                    isActive = isActive,
+                    isActive = isActive && !Settings.shared.uiEnhancements,
                     isPlaying = isPlaying,
                     shape = RoundedCornerShape(8.dp),
                 )

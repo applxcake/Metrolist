@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.valentinilk.shimmer.shimmer
 
@@ -48,7 +49,7 @@ fun CollectionLoadingPlaceholder(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp)))
                 .background(color),
         ) {
             if (thumbnail != null) AsyncImage(thumbnail, Modifier.fillMaxSize())

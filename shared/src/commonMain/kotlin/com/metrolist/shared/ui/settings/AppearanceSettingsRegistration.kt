@@ -114,6 +114,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 checked = settings.materialYouEnabled,
             ) { settings.materialYouEnabled = it }
             switch(
+                id = "uiEnhancements",
+                title = stringResource(Res.string.ui_enhancements),
+                description = stringResource(Res.string.ui_enhancements_description),
+                checked = settings.uiEnhancements,
+            ) { settings.uiEnhancements = it }
+            switch(
                 id = "dynamicTheme",
                 title = stringResource(Res.string.song_artwork_colors),
                 description = stringResource(Res.string.song_artwork_colors_description),

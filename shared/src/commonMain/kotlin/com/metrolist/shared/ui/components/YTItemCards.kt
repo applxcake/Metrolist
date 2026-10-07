@@ -99,6 +99,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
@@ -387,7 +388,7 @@ fun YTGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(ThumbnailCornerRadius)
+                else -> RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
             }
 
     Column(
@@ -846,7 +847,7 @@ fun GridCard(
     icon: ImageVector?,
     isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(6.dp),
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,

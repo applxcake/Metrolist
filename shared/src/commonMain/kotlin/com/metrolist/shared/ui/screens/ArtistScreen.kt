@@ -126,6 +126,7 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -842,7 +843,7 @@ private fun ArtistSectionContent(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp)))
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },
@@ -853,7 +854,7 @@ private fun ArtistSectionContent(
                 release.thumbnail.orEmpty(),
                 modifier = Modifier.size(imageSize),
                 contentScale = ContentScale.Crop,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
             )
             Column(Modifier.height(imageSize).weight(1f)) {
                 Text(

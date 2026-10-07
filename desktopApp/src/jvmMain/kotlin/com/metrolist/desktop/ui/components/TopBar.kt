@@ -163,6 +163,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -583,7 +584,14 @@ fun WindowScope.TopBarWithPlayer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Box(modifier = Modifier.songThumbSize(currentTrack, 32.dp).clip(RoundedCornerShape(4.dp))) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .songThumbSize(
+                                                    currentTrack,
+                                                    32.dp,
+                                                ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp))),
+                                    ) {
                                         AsyncImage(
                                             url = PlayerState.currentArtworkUrl ?: "",
                                             modifier = Modifier.fillMaxSize(),

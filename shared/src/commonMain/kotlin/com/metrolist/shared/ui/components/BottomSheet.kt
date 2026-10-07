@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -218,11 +219,17 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                    // Keep the top corners rounded while the sheet is dragged; only the height changes.
+                    // The Mo style keeps the top corners rounded while the sheet is dragged.
                     shape =
                         BottomSheetClipShape(
                             progress = state.progress,
-                            cornerRadius = if (state.isSettledExpanded) 0f else 16.dp.toPx(),
+                            cornerRadius =
+                                if (state.isSettledExpanded) {
+                                    0f
+                                } else {
+                                    16.dp.toPx() *
+                                        uiEnhanced(1f, 1f - state.progress.coerceIn(0f, 1f))
+                                },
                             collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
                             uniformCorners = reduceVisualEffects,
                         )

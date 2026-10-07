@@ -256,9 +256,6 @@
     <string name="credits_view_repo">Pogledaj repozitorij</string>
     <string name="credits_license_name">Licenca</string>
     <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Saradnici</string>
-    <string name="about_tab_team">Tim</string>
-    <string name="about_tab_info">Informacije</string>
     <string name="discord_rich_presence">Bogata prisutnost</string>
     <string name="discord_state">Status</string>
     <string name="discord_button2_text_default">Poseti Metrolist</string>
@@ -412,7 +409,6 @@
     <string name="device_connect_grant_permission">Dodeli dozvolu</string>
     <string name="add">Dodaj</string>
     <string name="added_song">Pesma %1$s je dodata</string>
-    <string name="again">Ponovo</string>
     <string name="api_key">API ključ</string>
     <string name="ai_prompt">Upit</string>
     <string name="ai_provider_default">Podrazumevano od provajdera</string>
@@ -518,7 +514,6 @@
     <string name="lyrics_romanization_display">Displej</string>
     <string name="lyrics_romanization_enable">Текстови песама латиницом</string>
     <string name="manual">Ručno</string>
-    <string name="matching">Podudaranje</string>
     <string name="metadata_refreshed">Metapodaci su osveženi</string>
     <string name="microphone_unavailable">Mikrofon nije dostupan</string>
     <string name="mode">Mod</string>
@@ -527,7 +522,6 @@
     <string name="more_options">Više opcija</string>
     <string name="move_down">Idi dole</string>
     <string name="move_up">Idi gore</string>
-    <string name="no_match">Nema podudaranja</string>
     <string name="no_matches">Bez podudaranja</string>
     <string name="ok">OK</string>
     <string name="play_latest">Pusti najnovije</string>
@@ -575,7 +569,6 @@
     <string name="recognition">Prepoznavanje</string>
     <string name="song_updated">Pesma ažurirana</string>
     <string name="source">Izvor</string>
-    <string name="start_listening">Počni slušati</string>
     <string name="statistics_activity">Aktivnost</string>
     <string name="statistics_detailed">Detaljno</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>

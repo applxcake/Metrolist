@@ -70,6 +70,7 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.offscreenCompat
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
@@ -850,7 +851,7 @@ internal val LandscapePlayerHorizontalPadding = 28.dp
 internal val LandscapePlayerVerticalPadding = 20.dp
 internal val LandscapePlayerPaneGap = 56.dp
 internal val LandscapePlayerArtworkSize = 392.dp
-internal val LandscapePlayerArtworkCornerRadius = 16.dp
+internal val LandscapePlayerArtworkCornerRadius get() = uiEnhanced(16.dp, 28.dp)
 private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
 internal const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 100f
 internal const val PLAYER_BACKGROUND_REDUCED_BLUR_RADIUS_PX = 36f

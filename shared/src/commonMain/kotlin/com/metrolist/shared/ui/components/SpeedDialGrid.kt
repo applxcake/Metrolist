@@ -79,9 +79,11 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
@@ -306,7 +308,7 @@ fun SpeedDialGridItem(
     isPlaying: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(ThumbnailCornerRadius)
+    val shape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
     val artworkShape =
         when (item) {
             is ArtistItem -> artistArtworkShape(item.id)
@@ -356,7 +358,7 @@ fun SpeedDialGridItem(
                     ),
         )
 
-        if (item is SongItem || item is EpisodeItem) {
+        if (!Settings.shared.uiEnhancements && (item is SongItem || item is EpisodeItem)) {
             SongThumbnailPlayOverlay(
                 isActive = isCurrent,
                 isPlaying = isPlaying,
@@ -460,9 +462,9 @@ fun Dice(
     Box(
         modifier =
             modifier
-                .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
-                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
+                .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .combinedClickable(
                     onLongClick = { onShowMenu?.invoke() },
                     onClick = onClick@{

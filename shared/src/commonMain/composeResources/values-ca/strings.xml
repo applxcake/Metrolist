@@ -263,17 +263,13 @@
     <string name="credits_android_designer">Dissenyador d\u0027Android</string>
     <string name="credits_wearos_designer">Dissenyador de WearOS</string>
     <string name="open_website">Obre el lloc web</string>
-    <string name="open_github_profile">Obre el perfil de GitHub</string>
     <string name="sponsor_developer">Patrocina el desenvolupador</string>
     <string name="credits_view_repo">Veure el repositori</string>
     <string name="credits_license_name">Llicència</string>
     <string name="credits_license_desc">Metrolist està sota la llicència GPL-3.0.</string>
     <string name="yeah">Sí!</string>
-    <string name="credits_collaborators_section">Col·laboradors</string>
     <string name="community_and_info">Comunitat i Informació</string>
     <string name="devmode_already_active" translatable="true">Devmode ja actiu</string>
-    <string name="about_tab_team">Equip</string>
-    <string name="about_tab_info">Informació</string>
     <string name="discord_enable_rich_presence">Habilita Rich Presence de Discord</string>
     <string name="discord_listen_to_metrolist">Escolta Metrolist</string>
     <string name="discord_login_description">Connecta el teu compte de Discord</string>
@@ -664,7 +660,6 @@
     <string name="added_song">Afegit %1$s</string>
     <string name="added_to_named_playlist">Afegit a %1$s</string>
     <string name="add_to_favorites">Afegir als favorits</string>
-    <string name="again">De nou</string>
     <string name="api_key">clau API</string>
     <string name="ai_default_json_array_prompt">Indicació JSON-array precisa per defecte</string>
     <string name="ai_detector_model_automatic_only">Només s\u0027utilitza en mode automàtic</string>
@@ -706,7 +701,6 @@
     <string name="liquid">Líquid</string>
     <string name="browse">Explora</string>
     <string name="cached_audio">Àudio en cau</string>
-    <string name="checking_shazam_fingerprint">Generant l\u0027empremta i comprovant Shazam.</string>
     <string name="choose_lyrics">Tria lletra</string>
     <string name="clear_recent_from_searches_question">Esborrar cançons de les cerques recents?</string>
     <string name="clear_recent_searches_question">Esborrar cerques recents?</string>
@@ -779,7 +773,6 @@
     <string name="history_sort_listening_time">Temps d\u0027escolta</string>
     <string name="home_load_item_failed">No s\u0027ha pogut carregar %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Mantén el micròfon a prop de la música.</string>
     <string name="language_arabic">Àrab</string>
     <string name="language_belarusian">Bielorús</string>
     <string name="language_bulgarian">Búlgar</string>
@@ -835,7 +828,6 @@
     <string name="lyrics_romanization_enable_description">Mostra amb caràcters llatins com sonen les lletres en idiomes com el japonès, el coreà o el rus.</string>
     <string name="lyrics_romanization_languages_description">Les línies només de hanzi xinès requereixen el mode de romanització IA per a un pinyin precís.</string>
     <string name="manual">Manual</string>
-    <string name="matching">Coincidència</string>
     <string name="metadata_refreshed">Metadades actualitzades</string>
     <string name="microphone_unavailable">Micròfon no disponible</string>
     <string name="mode">Mode</string>
@@ -847,7 +839,6 @@
     <string name="move_up">Puja</string>
     <string name="no_editable_playlists">Cap llista de reproducció editable</string>
     <string name="no_lyrics_provider_results">No s\u0027han trobat resultats del proveïdor</string>
-    <string name="no_match">Cap coincidència</string>
     <string name="no_matches">Cap coincidència</string>
     <string name="no_newer_metadata">No s\u0027han trobat metadades més noves</string>
     <string name="no_playable_items">No s\u0027han trobat elements reproduïbles</string>
@@ -878,7 +869,6 @@
     <string name="recognition_failed_with_code">No s\u0027ha pogut reconèixer (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permís de micròfon no concedit</string>
     <string name="recognition_no_match_try_clearer_section">No s\u0027ha trobat cap coincidència. Proveu un fragment més fort o clar.</string>
-    <string name="recognition_privacy_description">Metrolist enregistra una mostra breu local, en genera l\u0027empremta a l\u0027aparell i només envia l\u0027empremta per a la comparació.</string>
     <string name="recognition_service_temporarily_unavailable">Servei de Shazam temporalment no disponible</string>
     <string name="recognition_too_many_requests">Massa sol·licituds de reconeixement</string>
     <string name="recognize">Reconeix</string>
@@ -948,7 +938,6 @@
     <string name="song_saved_to_library_description">Guardat a la teva biblioteca</string>
     <string name="song_updated">Cançó actualitzada</string>
     <string name="source">Origen</string>
-    <string name="start_listening">Comença a escoltar</string>
     <string name="start_typing_to_search_music">Comença a escriure per buscar la teva música</string>
     <string name="statistics_activity">Activitat</string>
     <string name="statistics_detailed">Detallat</string>

@@ -261,17 +261,13 @@
     <string name="credits_android_designer">Android Tasarımcısı</string>
     <string name="credits_wearos_designer">WearOS Tasarımcısı</string>
     <string name="open_website">Web sitesini aç</string>
-    <string name="open_github_profile">GitHub profilini aç</string>
     <string name="sponsor_developer">Geliştiriciye destek ol</string>
     <string name="credits_view_repo">Depoyu Görüntüle</string>
     <string name="credits_license_name">Lisans</string>
     <string name="credits_license_desc">Metrolist, GPL-3.0 lisansı altında lisanslanmıştır.</string>
     <string name="yeah">Evet!</string>
-    <string name="credits_collaborators_section">Katkıda Bulunanlar</string>
     <string name="community_and_info">Topluluk ve Bilgi</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
-    <string name="about_tab_team">Ekip</string>
-    <string name="about_tab_info">Bilgi</string>
     <string name="discord_enable_rich_presence">Discord Zengin Durumunu Etkinleştir</string>
     <string name="discord_listen_to_metrolist">Metrolist Dinliyor</string>
     <string name="discord_login_description">Discord hesabınızı bağlayın</string>
@@ -663,7 +659,6 @@
     <string name="added_song">%1$s eklendi</string>
     <string name="added_to_named_playlist">%1$s listesine eklendi</string>
     <string name="add_to_favorites">Favorilere ekle</string>
-    <string name="again">Tekrar</string>
     <string name="api_key">API anahtarı</string>
     <string name="ai_default_json_array_prompt">Varsayılan hassas JSON dizisi istemi</string>
     <string name="ai_detector_model_automatic_only">Yalnızca otomatik modda kullanılır</string>
@@ -705,7 +700,6 @@
     <string name="liquid">Akışkan (Liquid)</string>
     <string name="browse">Göz At</string>
     <string name="cached_audio">Önbelleğe alınan ses</string>
-    <string name="checking_shazam_fingerprint">Parmak izi oluşturuluyor ve Shazam kontrol ediliyor.</string>
     <string name="choose_lyrics">Şarkı sözü seçin</string>
     <string name="clear_recent_from_searches_question">Son aramalar temizlensin mi?</string>
     <string name="clear_recent_searches_question">Son aramalar temizlensin mi?</string>
@@ -782,7 +776,6 @@
     <string name="home_load_item_failed">%1$s yüklenemedi</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Mikrofonu müziğe yakın tutun.</string>
     <string name="language_arabic">Arapça</string>
     <string name="language_belarusian">Belarusça</string>
     <string name="language_bulgarian">Bulgarca</string>
@@ -838,7 +831,6 @@
     <string name="lyrics_romanization_enable_description">Japonca, Korece veya Rusça gibi dillerdeki şarkı sözlerinin okunuşunu Latin harfleriyle gösterir.</string>
     <string name="lyrics_romanization_languages_description">Yalnızca Çince hanzi içeren satırlar, doğru pinyin için yapay zekâ latinleştirme moduna ihtiyaç duyar.</string>
     <string name="manual">Manuel</string>
-    <string name="matching">Eşleştiriliyor</string>
     <string name="metadata_refreshed">Meta veriler yenilendi</string>
     <string name="microphone_unavailable">Mikrofon kullanılamıyor</string>
     <string name="mode">Mod</string>
@@ -850,7 +842,6 @@
     <string name="move_up">Yukarı taşı</string>
     <string name="no_editable_playlists">Düzenlenebilir çalma listesi yok</string>
     <string name="no_lyrics_provider_results">Sağlayıcı sonucu bulunamadı</string>
-    <string name="no_match">Eşleşme yok</string>
     <string name="no_matches">Eşleşme bulunamadı</string>
     <string name="no_newer_metadata">Daha yeni meta veri bulunamadı</string>
     <string name="no_playable_items">Oynatılabilir öge bulunamadı</string>
@@ -881,7 +872,6 @@
     <string name="recognition_failed_with_code">Tanıma başarısız oldu (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofon izni verilmedi</string>
     <string name="recognition_no_match_try_clearer_section">Eşleşme bulunamadı. Daha yüksek sesli veya daha net bir bölüm deneyin.</string>
-    <string name="recognition_privacy_description">Metrolist kısa bir yerel örnek kaydeder, cihaz üzerinde parmak izini çıkarır ve eşleştirme için yalnızca parmak izini gönderir.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam hizmeti geçici olarak kullanılamıyor</string>
     <string name="recognition_too_many_requests">Çok fazla tanıma isteği</string>
     <string name="recognize">Tanı</string>
@@ -951,7 +941,6 @@
     <string name="song_saved_to_library_description">Kütüphanenize kaydedildi</string>
     <string name="song_updated">Şarkı güncellendi</string>
     <string name="source">Kaynak</string>
-    <string name="start_listening">Dinlemeye başla</string>
     <string name="start_typing_to_search_music">Müziğinizi aramak için yazmaya başlayın</string>
     <string name="statistics_activity">Etkinlik</string>
     <string name="statistics_detailed">Ayrıntılı</string>

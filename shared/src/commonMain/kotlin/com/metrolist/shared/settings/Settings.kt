@@ -186,6 +186,7 @@ class Settings(
 
     // --- Appearance & Theme ---
     var materialYouEnabled by preference(true)
+    var uiEnhancements by preference(true)
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
     var selectedThemeColor by preference(0L)
