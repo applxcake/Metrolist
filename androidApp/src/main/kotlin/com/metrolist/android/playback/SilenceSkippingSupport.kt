@@ -5,10 +5,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import com.metrolist.shared.playback.InstantSilenceDetector
 import com.metrolist.shared.playback.instantSilenceSeekTarget
 import com.metrolist.shared.settings.Settings
@@ -23,6 +25,10 @@ import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.pow
+
+private const val MUSIC_MINIMUM_SILENCE_DURATION_US = 500_000L
+private const val MUSIC_SILENCE_THRESHOLD_DB = -50.0
 
 internal class SilenceSkippingSupport(
     context: Context,
@@ -42,7 +48,7 @@ internal class SilenceSkippingSupport(
                     // PCM16 keeps the equalizer and silence processors active, including with libopus.
                     .setEnableFloatOutput(false)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                    .setAudioProcessors(arrayOf(EqualizerAudioProcessor(), *extraProcessors, detector))
+                    .setAudioProcessorChain(musicAudioProcessorChain(EqualizerAudioProcessor(), *extraProcessors, detector))
                     .build()
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 
@@ -71,6 +77,19 @@ internal class SilenceSkippingSupport(
 
     fun close() = scope.cancel()
 }
+
+internal fun musicAudioProcessorChain(vararg processors: AudioProcessor): DefaultAudioSink.DefaultAudioProcessorChain =
+    DefaultAudioSink.DefaultAudioProcessorChain(
+        arrayOf(*processors),
+        SilenceSkippingAudioProcessor(
+            MUSIC_MINIMUM_SILENCE_DURATION_US,
+            SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
+            SilenceSkippingAudioProcessor.DEFAULT_MAX_SILENCE_TO_KEEP_DURATION_US,
+            SilenceSkippingAudioProcessor.DEFAULT_MIN_VOLUME_TO_KEEP_PERCENTAGE,
+            (Short.MAX_VALUE * 10.0.pow(MUSIC_SILENCE_THRESHOLD_DB / 20.0)).toInt().toShort(),
+        ),
+        SonicAudioProcessor(),
+    )
 
 internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
     @Volatile var enabled = false
