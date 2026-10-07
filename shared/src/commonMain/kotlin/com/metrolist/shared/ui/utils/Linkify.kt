@@ -7,7 +7,7 @@ data class LinkSegment(
     val url: String? = null,
 )
 
-private val URL_REGEX = Regex("""(?:https?:)?//[^\s<>"']+""")
+private val URL_REGEX = Regex("""(?:https?:)?//[^\s<>"]+""")
 
 fun String.toLinkSegments(): List<LinkSegment> {
     if (isBlank()) return emptyList()
@@ -16,7 +16,10 @@ fun String.toLinkSegments(): List<LinkSegment> {
     URL_REGEX.findAll(this).forEach { match ->
         val matchStart = match.range.first
         val matchEnd = match.range.last + 1
-        val (url, trailingPunctuation) = extractCleanUrlAndTrailing(substring(matchStart, matchEnd))
+        val rawUrl = substring(matchStart, matchEnd)
+        val closingQuote = if (matchStart > 0 && this[matchStart - 1] == '\'' && rawUrl.endsWith("'")) "'" else ""
+        val (url, trailingUrlPunctuation) = extractCleanUrlAndTrailing(rawUrl.removeSuffix(closingQuote))
+        val trailingPunctuation = trailingUrlPunctuation + closingQuote
         val label = linkLabel(url)
         val plainBeforeEnd =
             if (matchStart > 0 && this[matchStart - 1] == '(' && trailingPunctuation.startsWith(")")) {
