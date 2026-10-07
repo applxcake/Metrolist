@@ -1362,7 +1362,7 @@
     <string name="restore_confirm_message">To przywróci Twoje dane aplikacji z kopii zapasowej.</string>
     <string name="uploading">Przesyłanie…</string>
     <string name="upload_failed">Błąd przesyłania</string>
-    <string name="onboarding_welcome_description">Witamy w Metrolist. Dostosuj ustawienia prywatności oraz uprawnienia systemowe przed pierwszym odtworzeniem muzyki.</string>
+    <string name="onboarding_welcome_description">Dostosuj ustawienia prywatności oraz uprawnienia systemowe przed pierwszym odtworzeniem muzyki.</string>
     <string name="onboarding_migration_title">Twoja biblioteka v13 jest tutaj</string>
     <string name="onboarding_migration_description">Znaleziono niezależną bazę danych Metrolist. Przenieś playlisty, historię, polubienia oraz dane biblioteki w tym samym miejscu. Oryginał będzie można odzyskać w przypadku niepowodzenia migracji.</string>
     <string name="onboarding_migration_complete_title">Twoje konto zostało przeniesione</string>
