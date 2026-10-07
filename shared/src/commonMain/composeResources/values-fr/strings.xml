@@ -1621,4 +1621,21 @@
     <string name="account_user_icon">Utilisateur</string>
     <string name="account_logout_confirm">Êtes-vous sûr de vouloir vous déconnecter ?</string>
     <string name="account_logout_webview_failed">Déconnexion effectuée, mais le profil d\'authentification WebView n\'a pas pu être supprimé.</string>
+    <string name="account_webview_remove_failed">Le profil d\'authentification WebView n\'a pas pu être supprimé.</string>
+    <string name="account_retry_cleanup">Réessayer le nettoyage</string>
+    <string name="account_login_with_token_hint">Appuyer pour voir ou modifier les jetons</string>
+    <string name="account_downloading_update">Téléchargement de la version %1$s</string>
+    <string name="account_update_available">Version %1$s disponible</string>
+    <string name="spotify_login_title">Connexion - Spotify</string>
+    <string name="spotify_login_unavailable">Connexion à Spotify indisponible</string>
+    <string name="spotify_webview_not_writable">La connexion à Spotify est indisponible parce que le profil d\'authentification WebView ne peut être édité.</string>
+    <string name="spotify_session_read_failed">Impossible d\'accéder à la session Spotify.</string>
+    <string name="spotify_session_sign_in">Connectez-vous à Spotify pour continuer</string>
+    <string name="spotify_login_sign_in">Connexion à Spotify</string>
+    <string name="spotify_login_waiting">En attente de la connexion à Spotify</string>
+    <string name="spotify_import_review">Vérification (%1$d)</string>
+    <string name="spotify_import_error_no_matched_songs">Aucunes correspondances trouvées pour les titres de cette playlist.</string>
+    <string name="settings_layouts">Dispositions</string>
+    <string name="settings_app_layout">Disposition de l\'application</string>
+    <string name="settings_layout_canvas">Canvas</string>
 </resources>
