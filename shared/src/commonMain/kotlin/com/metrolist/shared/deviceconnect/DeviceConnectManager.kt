@@ -740,6 +740,9 @@ class DeviceConnectManager
         internal suspend fun reportDiscoveredDeviceForTest(device: DiscoveredDevice): Boolean =
             onDeviceDiscovered(device, discoveryGeneration)
 
+        internal suspend fun hasSessionForTest(deviceId: String): Boolean =
+            stateMutex.withLock { connections.values.any { it.device.id == deviceId } }
+
         /** Starts a real protocol session without binding sockets or discovery. */
         internal suspend fun attachChannelForTest(
             channel: DeviceChannel,

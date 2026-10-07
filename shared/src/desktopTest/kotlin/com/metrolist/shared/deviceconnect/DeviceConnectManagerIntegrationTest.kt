@@ -649,6 +649,10 @@ class DeviceConnectManagerIntegrationTest {
                 firstLink.awaitClosed()
                 left.awaitState { it.pairingRequests.isEmpty() }
                 right.awaitState { it.pairingRequests.isEmpty() }
+                // A session that has not processed its close yet still competes in the duplicate-link tie-break.
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
+                    while (left.hasSessionForTest(RIGHT_ID) || right.hasSessionForTest(LEFT_ID)) delay(10.milliseconds)
+                }
 
                 connect(left, right)
                 val currentRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
