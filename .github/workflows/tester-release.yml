@@ -62,22 +62,20 @@ jobs:
           is_forward_version() {
             local previous="$1"
             local current="$2"
-            local previous_major previous_minor previous_patch previous_channel previous_pre
-            local current_major current_minor current_patch current_channel current_pre
+            local previous_major previous_minor previous_patch previous_suffix
+            local current_major current_minor current_patch current_suffix
 
-            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([ab])([0-9]+))?$ ]] || return 1
+            [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || return 1
             previous_major="${BASH_REMATCH[1]}"
             previous_minor="${BASH_REMATCH[2]}"
             previous_patch="${BASH_REMATCH[3]}"
-            previous_channel="${BASH_REMATCH[5]}"
-            previous_pre="${BASH_REMATCH[6]}"
+            previous_suffix="${BASH_REMATCH[4]}"
 
-            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([ab])([0-9]+))?$ ]] || return 1
+            [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || return 1
             current_major="${BASH_REMATCH[1]}"
             current_minor="${BASH_REMATCH[2]}"
             current_patch="${BASH_REMATCH[3]}"
-            current_channel="${BASH_REMATCH[5]}"
-            current_pre="${BASH_REMATCH[6]}"
+            current_suffix="${BASH_REMATCH[4]}"
 
             if ((10#$current_major != 10#$previous_major)); then
               ((10#$current_major > 10#$previous_major))
@@ -91,13 +89,19 @@ jobs:
               ((10#$current_patch > 10#$previous_patch))
               return
             fi
-            [[ -n "$previous_channel" ]] || return 1
-            [[ -z "$current_channel" ]] && return 0
-            if [[ "$current_channel" != "$previous_channel" ]]; then
-              [[ "$current_channel" > "$previous_channel" ]]
+            [[ "$current_suffix" != "$previous_suffix" ]] || return 1
+            [[ -z "$previous_suffix" || -z "$current_suffix" ]] && return 0
+            if [[ "$previous_suffix" =~ ^-([ab])([0-9]+)$ && "$current_suffix" =~ ^-([ab])([0-9]+)$ ]]; then
+              local previous_channel="${previous_suffix:1:1}" current_channel="${current_suffix:1:1}"
+              if [[ "$previous_channel" != "$current_channel" ]]; then
+                [[ "$current_channel" > "$previous_channel" ]]
+                return
+              fi
+              ((10#${current_suffix:2} > 10#${previous_suffix:2}))
               return
             fi
-            ((10#$current_pre > 10#$previous_pre))
+            # Custom suffixes have no ordering; a changed label marks a new tester build.
+            return 0
           }
 
           find_previous_release_base() {
@@ -117,7 +121,7 @@ jobs:
           }
 
           version="$(read_version < gradle.properties)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[ab][0-9]+$ ]]; then
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
             {
               echo "should-release=false"
               echo "version=$version"

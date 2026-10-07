@@ -63,12 +63,12 @@ if ! command -v xcodebuild &>/dev/null; then
 fi
 
 app_version="$(awk -F= '$1 == "appVersion" { print $2; exit }' gradle.properties)"
-if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[ab]([0-9]+))?$ ]]; then
-  echo "Error: appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-[ab]N: $app_version"
+if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]]; then
+  echo "Error: appVersion must use MAJOR.MINOR.PATCH with an optional alphanumeric suffix: $app_version"
   exit 1
 fi
 marketing_version="${BASH_REMATCH[1]}"
-build_version="${BASH_REMATCH[3]:-1}"
+build_version="$marketing_version"
 
 echo "=================================================="
 echo " Building Metrolist iOS ($configuration - Mode: $mode)"

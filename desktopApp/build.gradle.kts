@@ -632,8 +632,8 @@ compose.desktop {
             packageName = "Metrolist"
             // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
             val versionMatch =
-                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[ab](\d+))?$""").matchEntire(appVersion)
-                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-[ab]N: $appVersion")
+                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9][A-Za-z0-9._-]*)?$""").matchEntire(appVersion)
+                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH with an optional alphanumeric suffix: $appVersion")
             val versionComponents =
                 versionMatch.groupValues.slice(1..3).map { component ->
                     component.toIntOrNull()
@@ -645,17 +645,10 @@ compose.desktop {
             packageVersion =
                 if (platform == "win") {
                     val (major, minor, patch) = versionComponents
-                    val alphaNumber = versionMatch.groupValues.getOrNull(4)?.toIntOrNull()
-                    val build =
-                        providers.gradleProperty("windowsPackageBuild").orNull?.toIntOrNull()
-                            ?: alphaNumber ?: patch
-                    if (major !in 0..255 || minor !in 0..255 || build !in 0..65535) {
-                        throw GradleException(
-                            "Windows package version must fit MAJOR(0..255).MINOR(0..255).BUILD(0..65535): " +
-                                "$major.$minor.$build",
-                        )
+                    if (major !in 0..255 || minor !in 0..255) {
+                        throw GradleException("Windows package version must fit MAJOR(0..255).MINOR(0..255): $major.$minor.$patch")
                     }
-                    "$major.$minor.$build"
+                    "$major.$minor.$patch"
                 } else {
                     versionComponents.joinToString(".")
                 }
