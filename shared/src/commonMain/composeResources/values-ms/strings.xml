@@ -244,13 +244,17 @@
     <string name="credits_android_designer">Pereka Android</string>
     <string name="credits_wearos_designer">Pereka WearOS</string>
     <string name="open_website">Buka laman web</string>
+    <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Pembangun penaja</string>
     <string name="credits_view_repo">Lihat Repositori</string>
     <string name="credits_license_name">Lesen</string>
     <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
     <string name="yeah">Ya!</string>
+    <string name="credits_collaborators_section">Penyumbang</string>
     <string name="community_and_info">Komuniti &amp; Maklumat</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
+    <string name="about_tab_team">Pasukan</string>
+    <string name="about_tab_info">Maklumat</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>
     <string name="discord_login_description">Sambungkan akaun Discord anda</string>

@@ -273,13 +273,17 @@
     <string name="credits_android_designer">Vývojář pro pro Android</string>
     <string name="credits_wearos_designer">Vývojář pro WearOS</string>
     <string name="open_website">Otevřít stránku</string>
+    <string name="open_github_profile">Otevřít GitHub profil</string>
     <string name="sponsor_developer">Podpořit vývojáře</string>
     <string name="credits_view_repo">Zobrazit repozitář</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0 licencí.</string>
     <string name="yeah">Ano!</string>
+    <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="community_and_info">Komunita &amp; Informace</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
+    <string name="about_tab_team">Tým</string>
+    <string name="about_tab_info">Informace</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslouchej Metrolist</string>
     <string name="discord_login_description">Připoj svůj Discord účet</string>

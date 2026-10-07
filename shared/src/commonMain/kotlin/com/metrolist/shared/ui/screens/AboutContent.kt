@@ -11,18 +11,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -33,6 +40,7 @@ import com.metrolist.shared.generated.resources.community_and_info
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
+import com.metrolist.shared.generated.resources.credits_collaborators_section
 import com.metrolist.shared.generated.resources.credits_creator
 import com.metrolist.shared.generated.resources.credits_desktop_developer
 import com.metrolist.shared.generated.resources.credits_desktop_lead
@@ -44,6 +52,10 @@ import com.metrolist.shared.generated.resources.credits_view_repo
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
+import com.metrolist.shared.generated.resources.open_github_profile
+import com.metrolist.shared.generated.resources.open_website
+import com.metrolist.shared.generated.resources.sponsor_developer
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
@@ -52,6 +64,7 @@ import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
+        contributors = sharedStringResource(Res.string.credits_collaborators_section),
         communityAndInfo = sharedStringResource(Res.string.community_and_info),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
@@ -203,6 +216,8 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             ),
         )
+
+    val all: List<AboutContributor> = listOf(lead) + collaborators
 }
 
 enum class AboutCommunityLinkKind {
@@ -227,6 +242,7 @@ val aboutCommunityLinks: List<AboutCommunityLink> =
 
 data class AboutScreenText(
     val title: String,
+    val contributors: String,
     val communityAndInfo: String,
     val creatorRole: String,
     val androidLeadRole: String,
@@ -368,3 +384,165 @@ private fun AboutSection(
 
 @Composable
 fun aboutRoleLabel(contributor: AboutContributor): String = rememberAboutScreenText().roleLabel(contributor.role)
+
+// region Info Sheet
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AuthorInfoSheet(
+    contributor: AboutContributor,
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
+    val roleLabel =
+        when (contributor.role) {
+            AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
+            AboutContributorRole.ANDROID_LEAD -> sharedStringResource(Res.string.credits_android_lead)
+            AboutContributorRole.DESKTOP_LEAD -> sharedStringResource(Res.string.credits_desktop_lead)
+            AboutContributorRole.DISCORD_RICH_PRESENCE -> sharedStringResource(Res.string.discord_rpc_title)
+            AboutContributorRole.ANDROID_DEVELOPMENT -> sharedStringResource(Res.string.credits_android_developer)
+            AboutContributorRole.DESKTOP_DEVELOPMENT -> sharedStringResource(Res.string.credits_desktop_developer)
+            AboutContributorRole.MACOS_DEVELOPMENT -> sharedStringResource(Res.string.credits_macos_developer)
+            AboutContributorRole.WINDOWS_DEVELOPMENT -> sharedStringResource(Res.string.credits_windows_developer)
+            AboutContributorRole.LYRICS_UI_SERVICES -> sharedStringResource(Res.string.credits_lyrics_ui_services)
+            AboutContributorRole.ANDROID_DESIGNER -> sharedStringResource(Res.string.credits_android_designer)
+            AboutContributorRole.WEAROS_DESIGNER -> sharedStringResource(Res.string.credits_wearos_designer)
+        }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colorScheme.surfaceContainerLow,
+        dragHandle = null,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AsyncImage(
+                url = contributor.avatarUrl,
+                modifier =
+                    Modifier
+                        .size(80.dp)
+                        .clip(CircleShape),
+                contentDescription = contributor.name,
+                shape = CircleShape,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = contributor.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onSurface,
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = roleLabel,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                contributor.websiteUrl?.let { url ->
+                    Surface(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenUrl(url) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = colorScheme.tertiaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.Language,
+                                contentDescription = null,
+                                tint = colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = sharedStringResource(Res.string.open_website),
+                                color = colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                contributor.githubUrl?.let { url ->
+                    Surface(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenUrl(url) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = colorScheme.primaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIconsBrand.Github,
+                                contentDescription = null,
+                                tint = colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = sharedStringResource(Res.string.open_github_profile),
+                                color = colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                contributor.sponsorUrl?.let { url ->
+                    Surface(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenUrl(url) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = colorScheme.secondaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = sharedStringResource(Res.string.sponsor_developer),
+                                color = colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// endregion

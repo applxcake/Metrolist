@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Android ontwerper</string>
     <string name="credits_wearos_designer">WearOS designer</string>
     <string name="open_website">Open website</string>
+    <string name="open_github_profile">Open GitHub profiel</string>
     <string name="sponsor_developer">Sponsor ontwikkelaar</string>
     <string name="credits_view_repo">Zie Repository</string>
     <string name="credits_license_name">Licensie</string>
     <string name="credits_license_desc">Metrolist valt onder de GPL-3.0-licentie.</string>
     <string name="yeah">Ja!</string>
+    <string name="credits_collaborators_section">Bijdragers</string>
     <string name="community_and_info">Community &amp; info</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
+    <string name="about_tab_team">Groep</string>
+    <string name="about_tab_info">Informatie</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>
     <string name="discord_listen_to_metrolist">Luister naar Metrolist</string>
     <string name="discord_login_description">Connecteer je Discord account</string>

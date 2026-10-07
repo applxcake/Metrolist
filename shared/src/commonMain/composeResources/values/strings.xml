@@ -692,6 +692,8 @@
     <!-- Translators: Label for sponsor android development; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for open website in the About screen. -->
     <string name="open_website">Open website</string>
+    <!-- Translators: Imperative action label for open github profile in the About screen. -->
+    <string name="open_github_profile">Open GitHub profile</string>
     <!-- Translators: Label for sponsor developer in the About screen. -->
     <string name="sponsor_developer">Sponsor developer</string>
     <!-- Translators: Label for credits collaborator; retained for translation compatibility but not currently referenced by app code. -->
@@ -708,6 +710,8 @@
     <!-- Translators: Confirmation prompt for wanna play favorite song; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
     <string name="yeah">Yeah!</string>
+    <!-- Translators: Label for credits collaborators section in the About screen. -->
+    <string name="credits_collaborators_section">Contributors</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <string name="community_and_info">Community &amp; Info</string>
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
@@ -715,6 +719,10 @@
     <!-- Translators: Label for devmode already active in the About screen. -->
     <string name="devmode_already_active" translatable="true">Devmode already active</string>
     <!-- Translators: Pluralized contribution count in the About screen. %1$d is the contribution count. -->
+    <!-- Translators: Label for about tab team in the About screen. -->
+    <string name="about_tab_team">Team</string>
+    <!-- Translators: Label for about tab info in the About screen. -->
+    <string name="about_tab_info">Info</string>
 
     <!-- Discord Settings -->
     <!-- Translators: Imperative action label for enable rich presence in the Discord integration. -->

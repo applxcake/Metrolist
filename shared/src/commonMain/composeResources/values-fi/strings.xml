@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Android-suunnittelija</string>
     <string name="credits_wearos_designer">WearOS-suunnittelija</string>
     <string name="open_website">Nettisivut</string>
+    <string name="open_github_profile">GitHub-profiili</string>
     <string name="sponsor_developer">Sponsoroi kehittäjää</string>
     <string name="credits_view_repo">Näytä repositorio</string>
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
     <string name="yeah">Toki!</string>
+    <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="community_and_info">Yhteiso sekä tietoja sovelluksesta</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
+    <string name="about_tab_team">Tiimi</string>
+    <string name="about_tab_info">Tietoja</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>
     <string name="discord_login_description">Yhdistä Discord-tilisi</string>

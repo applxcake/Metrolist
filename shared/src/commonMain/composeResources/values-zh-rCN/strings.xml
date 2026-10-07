@@ -227,13 +227,17 @@
     <string name="credits_lyrics_ui_services">歌词界面及服务</string>
     <string name="credits_android_designer">Android 设计师</string>
     <string name="open_website">打开网站</string>
+    <string name="open_github_profile">打开 GitHub 个人资料</string>
     <string name="sponsor_developer">赞助开发者</string>
     <string name="credits_view_repo">查看仓库</string>
     <string name="credits_license_name">许可</string>
     <string name="credits_license_desc">Metrolist 采用 GPL-3.0 许可证授权。</string>
     <string name="yeah">耶！</string>
+    <string name="credits_collaborators_section">贡献者</string>
     <string name="community_and_info">社区 &amp; 信息</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
+    <string name="about_tab_team">团队</string>
+    <string name="about_tab_info">信息</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>
     <string name="discord_login_description">连接您的 Discord 账号</string>
     <string name="discord_button1_text_default">在 YouTube Music 上收听</string>

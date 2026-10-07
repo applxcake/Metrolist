@@ -256,13 +256,17 @@
     <string name="credits_android_designer">Android నిర్మాత</string>
     <string name="credits_wearos_designer">WearOS నిర్మాత</string>
     <string name="open_website">వెబ్‌సైట్ ని తీయండి</string>
+    <string name="open_github_profile">GitHub ప్రొఫైల్‌ను తీయండి</string>
     <string name="sponsor_developer">డెవలపర్‌కి మద్దతు ఇవ్వండి</string>
     <string name="credits_view_repo">రిపోజిటరీ చూడండి</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
     <string name="yeah">అవును!</string>
+    <string name="credits_collaborators_section">సహకారులు</string>
     <string name="community_and_info">సమాజం మరియు సమాచారం</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
+    <string name="about_tab_team">బృందం</string>
+    <string name="about_tab_info">సమాచారం</string>
     <string name="discord_enable_rich_presence">Discord మీద ఏమి వింటున్నారో చూపించండి</string>
     <string name="discord_listen_to_metrolist">Metrolist ని వినండీ</string>
     <string name="discord_login_description">మీ Discord Account ను చేర్చండి</string>

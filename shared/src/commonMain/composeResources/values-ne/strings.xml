@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Android डिजाइनर</string>
     <string name="credits_wearos_designer">WearOS डिजाइनर</string>
     <string name="open_website">वेबसाइट खोल्नुहोस्</string>
+    <string name="open_github_profile">GitHub प्रोफाइल खोल्नुहोस्</string>
     <string name="sponsor_developer">विकासकर्तालाई प्रायोजन गर्नुहोस्</string>
     <string name="credits_view_repo">रिपोजिटरी हेर्नुहोस्</string>
     <string name="credits_license_name">लाइसेन्स</string>
     <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ।</string>
     <string name="yeah">हो!</string>
+    <string name="credits_collaborators_section">योगदानकर्ताहरू</string>
     <string name="community_and_info">समुदाय र सूचना</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
+    <string name="about_tab_team">टीम</string>
+    <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>
     <string name="discord_listen_to_metrolist">Metrolist सुन्नुहोस</string>
     <string name="discord_login_description">आफ्नो Discord खाता जोड्नुहोस्</string>

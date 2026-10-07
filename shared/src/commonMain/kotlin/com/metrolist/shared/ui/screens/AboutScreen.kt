@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,24 +23,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -53,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -62,26 +61,23 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.about_tab_info
+import com.metrolist.shared.generated.resources.about_tab_team
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
-import com.metrolist.shared.generated.resources.buy_mo_a_coffee
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
-import com.metrolist.shared.generated.resources.sponsor_developer
 import com.metrolist.shared.generated.resources.stands_with_palestine
-import com.metrolist.shared.generated.resources.wanna_play_favorite_song
-import com.metrolist.shared.generated.resources.yeah
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.settings.stringResource
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,8 +104,22 @@ fun AboutScreen(
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
     val uriHandler = LocalUriHandler.current
-    val wannaPlayStr = stringResource(Res.string.wanna_play_favorite_song)
-    val yeahStr = stringResource(Res.string.yeah)
+    var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val teamTabTitle = stringResource(Res.string.about_tab_team)
+    val infoTabTitle = stringResource(Res.string.about_tab_info)
+
+    fun handleLogoClick() {
+        if (devtoolsUnlocked) {
+            coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
+        } else if (++logoClickCount >= 3) {
+            logoClickCount = 0
+            devtoolsUnlocked = true
+            Settings.shared.devtoolsUnlocked = true
+            onDevtoolsUnlocked()
+            coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+        }
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -154,150 +164,74 @@ fun AboutScreen(
         ) {
             Spacer(Modifier.height(16.dp))
 
-            // App Header Section
-            ElevatedCard(
-                shape = RoundedCornerShape(32.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                ) {
-                    Image(
-                        painter = logo,
-                        contentDescription = stringResource(Res.string.app_name),
-                        colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
-                        modifier = Modifier.size(64.dp),
-                    )
-
-                    Spacer(Modifier.width(20.dp))
-
-                    Column {
-                        val metrolistName =
-                            appName.ifBlank { stringResource(Res.string.app_name) }
-
-                        Text(
-                            text = metrolistName,
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Black,
-                            color = colorScheme.onSurface,
-                            letterSpacing = (-0.5).sp,
-                        )
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
-                            InfoBadge(
-                                platformLabel,
-                                colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                                colorScheme.onSecondaryContainer,
-                            )
-                            if (BuildConfig.DEBUG) {
-                                InfoBadge(
-                                    stringResource(Res.string.build_type_debug),
-                                    colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                                    colorScheme.onTertiaryContainer,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // Lead Developer Hero Card
-            LeadDeveloperCard(
-                contributor = AboutContributors.lead,
-                colorScheme = colorScheme,
-                uriHandler = uriHandler,
-                onLogoClick = {
-                    if (devtoolsUnlocked) {
-                        coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
-                    } else if (++logoClickCount >= 3) {
-                        logoClickCount = 0
-                        devtoolsUnlocked = true
-                        Settings.shared.devtoolsUnlocked = true
-                        onDevtoolsUnlocked()
-                        coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
-                    }
-                },
-                onContributorClick = {
-                    handleEasterEgg(
-                        contributor = AboutContributors.lead,
-                        coroutineScope = coroutineScope,
-                        snackbarHostState = snackbarHostState,
-                        wannaPlayStr = wannaPlayStr,
-                        yeahStr = yeahStr,
-                    )
-                },
-                canPlayFavorite = true,
-            )
-
-            Spacer(Modifier.height(32.dp))
-
-            // Collaborators section
-            AboutContributors.collaborators.forEach { contributor ->
-                Spacer(Modifier.height(4.dp))
-                CollaboratorCard(
-                    contributor = contributor,
-                    colorScheme = colorScheme,
-                    uriHandler = uriHandler,
-                    onContributorClick = {
-                        handleEasterEgg(
-                            contributor = contributor,
-                            coroutineScope = coroutineScope,
-                            snackbarHostState = snackbarHostState,
-                            wannaPlayStr = wannaPlayStr,
-                            yeahStr = yeahStr,
-                        )
-                    },
-                    canPlayFavorite = true,
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text(teamTabTitle) },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text(infoTabTitle) },
                 )
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Community & Info
-            CommunitySection(
-                text = text,
-                colorScheme = colorScheme,
-                onOpenLink =
-                    onOpenCommunityLink ?: { link ->
-                        runCatching { uriHandler.openUri(link.url) }
-                        Unit
-                    },
-            )
+            if (selectedTab == 0) {
+                // Every contributor, lead included, as one compact row each.
+                // Details open in a bottom sheet instead of a full card.
+                CollaboratorsList(
+                    contributors = AboutContributors.all,
+                    text = text,
+                    colorScheme = colorScheme,
+                    onContributorClick = { selectedContributor = it },
+                )
+            } else {
+                AppHeaderCard(
+                    logo = logo,
+                    appName = appName,
+                    version = version,
+                    platformLabel = platformLabel,
+                    colorScheme = colorScheme,
+                    onLogoClick = ::handleLogoClick,
+                )
 
-            Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(24.dp))
 
-            Text(
-                text = stringResource(Res.string.stands_with_palestine),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = colorScheme.onSurfaceVariant,
-            )
+                CommunitySection(
+                    text = text,
+                    colorScheme = colorScheme,
+                    onOpenLink =
+                        onOpenCommunityLink ?: { link ->
+                            runCatching { uriHandler.openUri(link.url) }
+                            Unit
+                        },
+                )
+
+                Spacer(Modifier.height(48.dp))
+
+                Text(
+                    text = stringResource(Res.string.stands_with_palestine),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = colorScheme.onSurfaceVariant,
+                )
+            }
 
             Spacer(Modifier.height(48.dp))
         }
     }
-}
 
-private fun handleEasterEgg(
-    contributor: AboutContributor,
-    coroutineScope: CoroutineScope,
-    snackbarHostState: SnackbarHostState,
-    wannaPlayStr: String,
-    yeahStr: String,
-) {
-    if (contributor.favoriteSongVideoId == null) return
-    coroutineScope.launch {
-        val result = snackbarHostState.showSnackbar(wannaPlayStr, actionLabel = yeahStr, duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) {
-            // Easter egg intentionally not wired to playback in this cross-platform build.
-        }
+    selectedContributor?.let { contributor ->
+        AuthorInfoSheet(
+            contributor = contributor,
+            colorScheme = colorScheme,
+            onDismiss = { selectedContributor = null },
+            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+        )
     }
 }
 
@@ -342,6 +276,73 @@ private fun ContributorAvatar(
 }
 
 @Composable
+private fun AppHeaderCard(
+    logo: Painter,
+    appName: String,
+    version: String,
+    platformLabel: String,
+    colorScheme: ColorScheme,
+    onLogoClick: () -> Unit,
+) {
+    ElevatedCard(
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+        ) {
+            Image(
+                painter = logo,
+                contentDescription = stringResource(Res.string.app_name),
+                colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
+                modifier =
+                    Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onLogoClick),
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                text = appName.ifBlank { stringResource(Res.string.app_name) },
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Black,
+                color = colorScheme.onSurface,
+                letterSpacing = (-0.5).sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                InfoBadge(
+                    platformLabel,
+                    colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    colorScheme.onSecondaryContainer,
+                )
+                if (BuildConfig.DEBUG) {
+                    Spacer(Modifier.width(8.dp))
+                    InfoBadge(
+                        stringResource(Res.string.build_type_debug),
+                        colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                        colorScheme.onTertiaryContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun InfoBadge(
     label: String,
     containerColor: Color,
@@ -359,195 +360,66 @@ private fun InfoBadge(
 }
 
 @Composable
-private fun LeadDeveloperCard(
-    contributor: AboutContributor,
+private fun CollaboratorsList(
+    contributors: List<AboutContributor>,
+    text: AboutScreenText,
     colorScheme: ColorScheme,
-    uriHandler: androidx.compose.ui.platform.UriHandler,
-    onLogoClick: () -> Unit,
-    onContributorClick: () -> Unit,
-    canPlayFavorite: Boolean,
+    onContributorClick: (AboutContributor) -> Unit,
 ) {
-    ElevatedCard(
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                var leadClickCount by remember(contributor.name) { mutableIntStateOf(0) }
-                ContributorAvatar(
-                    contributor = contributor,
-                    sizeDp = 72,
-                    colorScheme = colorScheme,
-                    contentDescription = contributor.name,
-                    onClick = {
-                        leadClickCount++
-                        if (canPlayFavorite && leadClickCount >= 3) {
-                            leadClickCount = 0
-                            onContributorClick()
-                        }
-                    },
-                )
-
-                Column(verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = contributor.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        lineHeight = 24.sp,
-                        letterSpacing = (-0.3).sp,
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = text.contributors,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+            color = colorScheme.primary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            contributors.forEachIndexed { index, contributor ->
+                val shape =
+                    RoundedCornerShape(
+                        topStart = if (index == 0) 20.dp else 5.dp,
+                        topEnd = if (index == 0) 20.dp else 5.dp,
+                        bottomStart = if (index == contributors.lastIndex) 20.dp else 5.dp,
+                        bottomEnd = if (index == contributors.lastIndex) 20.dp else 5.dp,
                     )
-                    Text(
-                        text = aboutRoleLabel(contributor),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
-
-            Spacer(Modifier.height(10.dp))
-
-            contributor.sponsorUrl?.let { sponsorUrl ->
-                Button(
-                    onClick = { uriHandler.openUri(sponsorUrl) },
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.primary,
-                            contentColor = colorScheme.onPrimary,
-                        ),
+                    shape = shape,
+                    color = colorScheme.surfaceContainer,
+                    onClick = { onContributorClick(contributor) },
                 ) {
-                    Icon(
-                        imageVector = MetrolistIconsBrand.BuyMeACoffee,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(Res.string.buy_mo_a_coffee), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeveloperSocials(
-    uriHandler: androidx.compose.ui.platform.UriHandler,
-    contributor: AboutContributor,
-    colorScheme: ColorScheme,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        contributor.githubUrl?.let { githubUrl ->
-            FilledTonalButton(
-                onClick = { uriHandler.openUri(githubUrl) },
-                modifier = Modifier.weight(1f).height(40.dp),
-            ) {
-                Icon(
-                    imageVector = MetrolistIconsBrand.Github,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        contributor.websiteUrl?.let { websiteUrl ->
-            FilledTonalButton(
-                onClick = { uriHandler.openUri(websiteUrl) },
-                modifier = Modifier.weight(1f).height(40.dp),
-            ) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.Language,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollaboratorCard(
-    contributor: AboutContributor,
-    colorScheme: ColorScheme,
-    uriHandler: androidx.compose.ui.platform.UriHandler,
-    onContributorClick: () -> Unit,
-    canPlayFavorite: Boolean,
-) {
-    ElevatedCard(
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                var clickCount by remember(contributor.name) { mutableIntStateOf(0) }
-                ContributorAvatar(
-                    contributor = contributor,
-                    sizeDp = 72,
-                    colorScheme = colorScheme,
-                    contentDescription = contributor.name,
-                    onClick = {
-                        clickCount++
-                        if (canPlayFavorite && clickCount >= 3) {
-                            clickCount = 0
-                            onContributorClick()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ContributorAvatar(
+                            contributor = contributor,
+                            sizeDp = 48,
+                            colorScheme = colorScheme,
+                            contentDescription = contributor.name,
+                            onClick = null,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = contributor.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface,
+                            )
+                            Text(
+                                text = text.roleLabel(contributor.role),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                            )
                         }
-                    },
-                )
-
-                Column(verticalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = contributor.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        lineHeight = 24.sp,
-                        letterSpacing = (-0.3).sp,
-                    )
-                    Text(
-                        text = aboutRoleLabel(contributor),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
-
-            if (contributor.sponsorUrl != null) {
-                Spacer(Modifier.height(10.dp))
-                FilledTonalButton(
-                    onClick = { uriHandler.openUri(contributor.sponsorUrl) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIconsBrand.BuyMeACoffee,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.sponsor_developer), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }

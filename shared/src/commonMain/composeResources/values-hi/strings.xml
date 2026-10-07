@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Android डिज़ाइनर</string>
     <string name="credits_wearos_designer">WearOS डिज़ाइनर</string>
     <string name="open_website">वेबसाइट खोलें</string>
+    <string name="open_github_profile">GitHub प्रोफ़ाइल खोलें</string>
     <string name="sponsor_developer">डेवलपर को प्रायोजित करें</string>
     <string name="credits_view_repo">रिपॉज़िटरी देखें</string>
     <string name="credits_license_name">लाइसेंस</string>
     <string name="credits_license_desc">Metrolist GPL-3.0 लाइसेंस के तहत लाइसेंसित है।</string>
     <string name="yeah">हाँ!</string>
+    <string name="credits_collaborators_section">योगदानकर्ता</string>
     <string name="community_and_info">समुदाय और जानकारी</string>
     <string name="devmode_already_active" translatable="true">Devmode पहले से ही सक्रिय है</string>
+    <string name="about_tab_team">टीम</string>
+    <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence सक्षम करें</string>
     <string name="discord_listen_to_metrolist">Metrolist सुनें</string>
     <string name="discord_login_description">अपना Discord अकाउंट कनेक्ट करें</string>

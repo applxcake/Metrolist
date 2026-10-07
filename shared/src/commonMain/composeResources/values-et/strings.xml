@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Androidi disainer</string>
     <string name="credits_wearos_designer">WearOS\u0027i disainer</string>
     <string name="open_website">Ava veebisait</string>
+    <string name="open_github_profile">Ava GitHub\u0027i profiil</string>
     <string name="sponsor_developer">Sponsoreeri arendajat</string>
     <string name="credits_view_repo">Kuva GitHub\u0027i hoidla</string>
     <string name="credits_license_name">Litsents</string>
     <string name="credits_license_desc">Metrolist on litsentsitud GPL-3.0 litsentsi all.</string>
     <string name="yeah">Jah!</string>
+    <string name="credits_collaborators_section">Panustajad</string>
     <string name="community_and_info">Kogukond &amp; Info</string>
     <string name="devmode_already_active" translatable="true">Devmood juva aktiveeritud</string>
+    <string name="about_tab_team">Tiim</string>
+    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Luba Discord\u0027i Rich Presence</string>
     <string name="discord_listen_to_metrolist">Kuula Metrolist\u0027i</string>
     <string name="discord_login_description">Ühenda oma Discord\u0027i konto</string>

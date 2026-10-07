@@ -257,13 +257,17 @@
     <string name="credits_android_designer">Android designer</string>
     <string name="credits_wearos_designer">WearOS designer</string>
     <string name="open_website">Bukasn ang website</string>
+    <string name="open_github_profile">Buksan ang GitHub profile</string>
     <string name="sponsor_developer">Sponsor developer</string>
     <string name="credits_view_repo">Tignan ang repository</string>
     <string name="credits_license_name">Lisensya</string>
     <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng lisensyang GPL-3.0.</string>
     <string name="yeah">Oo!</string>
+    <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="community_and_info">Komunidad at Impormasyon</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
+    <string name="about_tab_team">Team</string>
+    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Makinig sa Metrolist</string>
     <string name="discord_login_description">Ikonekta ang iyong Discord account</string>

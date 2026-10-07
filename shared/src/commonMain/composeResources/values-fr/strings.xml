@@ -265,13 +265,17 @@
     <string name="credits_android_designer">Designer·euse Android</string>
     <string name="credits_wearos_designer">Designer·euse WearOS</string>
     <string name="open_website">Ouvrir le site web</string>
+    <string name="open_github_profile">Ouvrir la page GitHub</string>
     <string name="sponsor_developer">Sponsoriser le·a développeur·euse</string>
     <string name="credits_view_repo">Voir le dépôt</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist est distribué sous la licence GPL-3.0.</string>
     <string name="yeah">Ouais !</string>
+    <string name="credits_collaborators_section">Contributeur·rice·s</string>
     <string name="community_and_info">Communauté et informations</string>
     <string name="devmode_already_active" translatable="true">Mode développement déjà actif</string>
+    <string name="about_tab_team">Équipe</string>
+    <string name="about_tab_info">Infos</string>
     <string name="discord_enable_rich_presence">Activer Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Écoute Metrolist</string>
     <string name="discord_login_description">Connectez votre compte Discord</string>

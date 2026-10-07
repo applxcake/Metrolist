@@ -279,12 +279,16 @@
     <string name="credits_android_designer">طراح رابط کاربری اندروید</string>
     <string name="credits_wearos_designer">طراح رابط کاربری نسخه ساعت هوشمند</string>
     <string name="open_website">ورود به وبسایت</string>
+    <string name="open_github_profile">ورود به صفحه گیت‌هاب</string>
     <string name="credits_view_repo">مشاهده مخزن‌کد</string>
     <string name="credits_license_name">مجوز</string>
     <string name="credits_license_desc">نرم‌افزار مترولیست تحت گواهینامه GPL-3.0 مجوزدهی شده است.</string>
     <string name="yeah">آره!</string>
+    <string name="credits_collaborators_section">همکاران و دست‌اندرکاران</string>
     <string name="community_and_info">انجمن و اطلاعات</string>
     <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
+    <string name="about_tab_team">تیم</string>
+    <string name="about_tab_info">اطلاعات</string>
     <string name="discord_listen_to_metrolist">شنیدن مترولیست</string>
     <string name="discord_login_description">اتصال به حساب دیسکورد</string>
     <string name="discord_state">حالت</string>

@@ -265,13 +265,17 @@
     <string name="credits_android_designer">Designer Android</string>
     <string name="credits_wearos_designer">Designer WearOS</string>
     <string name="open_website">Deschide website-ul</string>
+    <string name="open_github_profile">Deschide profilul de GitHub</string>
     <string name="sponsor_developer">Sponsorizează dezvoltatorul</string>
     <string name="credits_view_repo">Vezi depozitul</string>
     <string name="credits_license_name">Licență</string>
     <string name="credits_license_desc">Metrolist este licențiat sub licența GPL-3.0.</string>
     <string name="yeah">Da!</string>
+    <string name="credits_collaborators_section">Contribuitori</string>
     <string name="community_and_info">Comunitate și informații</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
+    <string name="about_tab_team">Echipă</string>
+    <string name="about_tab_info">Informații</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascultă pe Metrolist</string>
     <string name="discord_login_description">Conectează-ți contul de Discord</string>
