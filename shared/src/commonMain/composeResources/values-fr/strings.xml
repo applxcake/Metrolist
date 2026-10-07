@@ -1638,4 +1638,12 @@
     <string name="settings_layouts">Dispositions</string>
     <string name="settings_app_layout">Disposition de l\'application</string>
     <string name="settings_layout_canvas">Canvas</string>
+    <string name="settings_system_window_frame_description">Utilise les bordures de fenêtre par défaut du système au lieu de bordures personnalisées. Nécessite un redémarrage.</string>
+    <string name="settings_system_window_frame">Cadre de fenêtre système</string>
+    <string name="settings_disable_wayland_fix">Désactiver la correction de mise à l\'échelle Wayland</string>
+    <string name="settings_disable_wayland_fix_description">Désactive la détection automatique de la mise à l\'échelle pour les sessions Wayland. Nécessite un redémarrage.</string>
+    <string name="settings_crop_album_art">Recarder les pochettes d\'albums</string>
+    <string name="settings_crop_album_art_description">Recadre les pochettes d\'albums pour correspondre à l\'interface du lecteur</string>
+    <string name="settings_swap_player_controls">Inverser les boutons du lecteur et les informations du titre</string>
+    <string name="settings_swap_player_controls_description">Place les commandes multimédias au centre et les informations du titre à gauche</string>
 </resources>
