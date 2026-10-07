@@ -2109,7 +2109,7 @@ class ExoPlaybackPlayer(
         val position = getRealtimePositionMs()
         _currentPosition.value = position
         _bufferedPosition.value = exo.bufferedPosition.coerceAtLeast(0L)
-        _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
+        _duration.value = playbackDurationMs(exo.duration, currentSongValue, currentInstance > 0L)
         val now = SystemClock.elapsedRealtime()
         if (reportSample &&
             (

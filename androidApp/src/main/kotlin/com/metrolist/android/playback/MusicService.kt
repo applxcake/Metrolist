@@ -267,8 +267,7 @@ class MusicService :
     private var lastPersistenceState: PersistPlayerState? = null
     private val playbackPersistenceRequests = Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
 
-    @Volatile
-    private var restoringPersistedPlayback = false
+    private val playbackPersistenceLifecycle = PlaybackPersistenceLifecycle()
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -402,7 +401,8 @@ class MusicService :
 
         playbackRestoreJob =
             serviceScope.launch {
-                restorePersistedPlayback()
+                playbackPersistenceLifecycle.restore { restorePersistedPlayback() }
+                savePlaybackState()
                 AndroidDeviceConnect.manager.remote.attach(syncPlayback.port)
             }
         startPlaybackPersistence()
@@ -1356,6 +1356,11 @@ class MusicService :
             }
         }
         serviceScope.launch {
+            combine(player.isPlaying, player.currentPosition) { playing, position -> position.takeUnless { playing } }
+                .distinctUntilChanged()
+                .collect { position -> if (position != null) savePlaybackState() }
+        }
+        serviceScope.launch {
             combine(player.queueSnapshots, repeatMode) { queue, repeat -> queue to repeat }
                 .distinctUntilChanged()
                 .collect { savePlaybackState() }
@@ -1368,10 +1373,10 @@ class MusicService :
     }
 
     private fun buildPersistPlayerState(): PersistPlayerState? =
-        if (restoringPersistedPlayback) null else queueCoordinator.buildPersistPlayerState()
+        if (playbackPersistenceLifecycle.restoring) null else queueCoordinator.buildPersistPlayerState()
 
     private fun savePlaybackState() {
-        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return
+        if (!playbackPersistenceLifecycle.canSave(Settings.shared.persistentQueue)) return
         val state = buildPersistPlayerState()
         if (!shouldPersistPlaybackState(lastPersistenceState, state)) return
         lastPersistenceState = state
@@ -1379,7 +1384,7 @@ class MusicService :
     }
 
     private fun saveFinalPlaybackState(): Job? {
-        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return finalPlaybackPersistence
+        if (!playbackPersistenceLifecycle.canSave(Settings.shared.persistentQueue)) return finalPlaybackPersistence
         val request = playbackPersistenceWriter.request(buildPersistPlayerState())
         // The final checkpoint must outlive serviceScope cancellation, but must not serialize or fsync on main.
         finalPlaybackPersistence =
@@ -1396,7 +1401,6 @@ class MusicService :
             return
         }
         val expectedQueueSessionId = queueCoordinator.queueSessionId
-        restoringPersistedPlayback = true
         try {
             finalPlaybackPersistence?.join()
             val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
@@ -1426,8 +1430,6 @@ class MusicService :
         } catch (e: Exception) {
             Timber.e(e, "Failed to restore playback")
             Settings.shared.pendingContinuePlayback = false
-        } finally {
-            restoringPersistedPlayback = false
         }
     }
 
