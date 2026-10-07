@@ -80,7 +80,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
@@ -154,15 +153,18 @@ import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.state.rememberArtistSubscription
+import com.metrolist.shared.state.toggleArtistSubscription
 import com.metrolist.shared.storage.isAvailableCachedAudio
 import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
-import com.metrolist.shared.ui.components.AccountMenu
+import com.metrolist.shared.ui.components.AccountPopupDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
@@ -708,7 +710,7 @@ fun MobileApp(
                                             }
                                         }
                                         if (showAccountMenu) {
-                                            AccountMenu(
+                                            AccountPopupDialog(
                                                 isSignedIn = authManager.isLoggedIn,
                                                 accountName = authManager.accountName,
                                                 accountSubtitle =
@@ -732,8 +734,6 @@ fun MobileApp(
                                                 showHistory = true,
                                                 showStatistics = true,
                                                 showIntegrations = true,
-                                                modal = true,
-                                                menuMaxWidth = Dp.Infinity,
                                             )
                                         }
                                     }
@@ -776,6 +776,10 @@ fun MobileApp(
                                             }
                                         },
                             ) {
+                                val artistId = song.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
+                                val artistName = song.artists.firstOrNull()?.displayName ?: ""
+                                val isArtistSubscribed =
+                                    rememberArtistSubscription(database, artistId)
                                 MiniPlayer(
                                     song = song,
                                     isPlaying = playbackState.isPlaying,
@@ -784,6 +788,14 @@ fun MobileApp(
                                     durationMs = playbackState.durationMs,
                                     isLiked = isLiked,
                                     onLike = { SongLikeState.toggleLike(song) },
+                                    artistId = artistId,
+                                    isArtistSubscribed = isArtistSubscribed,
+                                    onSubscribeToggle =
+                                        if (artistId != null) {
+                                            { toggleArtistSubscription(scope, database, artistId, artistName) }
+                                        } else {
+                                            null
+                                        },
                                     onTogglePlay = playbackController::togglePlayPause,
                                     onSkipNext = playbackController::skipToNext,
                                     onSkipPrevious = playbackController::skipToPrevious,

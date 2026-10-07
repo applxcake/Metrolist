@@ -102,6 +102,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
@@ -109,6 +110,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.state.rememberArtistSubscription
+import com.metrolist.shared.state.toggleArtistSubscription
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
@@ -126,6 +129,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.absoluteValue
@@ -522,6 +526,13 @@ internal fun MiniPlayerCard(
                 )
             }
 
+            val subscribeDatabase: MusicDatabase = koinInject()
+            val subscribeArtistId = currentSong.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
+            val subscribeArtistName = currentSong.artists.firstOrNull()?.displayName ?: ""
+            val isArtistSubscribed = rememberArtistSubscription(subscribeDatabase, subscribeArtistId)
+            val subscribeScope = rememberCoroutineScope()
+            val subscribeHaptics = rememberHapticManager()
+
             MiniPlayerContent(
                 currentSong = currentSong,
                 artworkUrl = artworkUrl,
@@ -541,6 +552,17 @@ internal fun MiniPlayerCard(
                 isListenTogetherGuest = isListenTogetherGuest,
                 isMuted = isMuted,
                 onLike = onLike,
+                artistId = subscribeArtistId,
+                isArtistSubscribed = isArtistSubscribed,
+                onSubscribeToggle =
+                    if (subscribeArtistId != null) {
+                        {
+                            subscribeHaptics.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            toggleArtistSubscription(subscribeScope, subscribeDatabase, subscribeArtistId, subscribeArtistName)
+                        }
+                    } else {
+                        null
+                    },
                 videoPlayer = videoPlayer,
                 showVideo = showVideo,
             )
@@ -595,6 +617,9 @@ private fun MiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
+    artistId: String?,
+    isArtistSubscribed: Boolean,
+    onSubscribeToggle: (() -> Unit)?,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -615,6 +640,9 @@ private fun MiniPlayerContent(
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onLike = onLike,
+            artistId = artistId,
+            isArtistSubscribed = isArtistSubscribed,
+            onSubscribeToggle = onSubscribeToggle,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -656,6 +684,9 @@ private fun ModernMiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
+    artistId: String?,
+    isArtistSubscribed: Boolean,
+    onSubscribeToggle: (() -> Unit)?,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -717,12 +748,64 @@ private fun ModernMiniPlayerContent(
 
         Spacer(modifier = Modifier.width(12.dp))
 
+        if (artistId != null && onSubscribeToggle != null) {
+            MiniPlayerSubscribeButton(
+                isSubscribed = isArtistSubscribed,
+                onClick = onSubscribeToggle,
+                borderColor = buttonBorderColor,
+                activeColor = primaryColor,
+                idleColor = secondaryContentColor,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
         MiniPlayerLikeButton(
             songId = currentSong.id,
             isLiked = isLiked,
             buttonBorderColor = buttonBorderColor,
             contentColor = secondaryContentColor,
             onLike = onLike,
+        )
+    }
+}
+
+@Composable
+private fun MiniPlayerSubscribeButton(
+    isSubscribed: Boolean,
+    onClick: () -> Unit,
+    borderColor: Color,
+    activeColor: Color,
+    idleColor: Color,
+) {
+    val label =
+        stringResource(
+            if (isSubscribed) R.string.mini_player_unsubscribe_artist else R.string.mini_player_subscribe_artist,
+        )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 1.dp,
+                    color = if (isSubscribed) activeColor.copy(alpha = 0.5f) else borderColor,
+                    shape = CircleShape,
+                ).background(
+                    color = if (isSubscribed) activeColor.copy(alpha = 0.1f) else Color.Transparent,
+                    shape = CircleShape,
+                ).tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
+                .testTag("mini_player_subscribe")
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = label
+                },
+    ) {
+        Icon(
+            imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Add,
+            contentDescription = null,
+            tint = if (isSubscribed) activeColor else idleColor,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
