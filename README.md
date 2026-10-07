@@ -315,6 +315,4 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 **This project stands with Palestine 🇵🇸**
 
-**This project supports the LGBTQ+ community 🏳️‍🌈🏳️‍⚧️**
-
 </div>
