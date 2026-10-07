@@ -2130,4 +2130,22 @@
     <string name="csv_column_label">Columna %1$d</string>
     <string name="csv_named_column">Columna %1$d: %2$s</string>
     <string name="csv_url_column">URL o ID de YouTube</string>
+    <string name="csv_mapping_hint">Seleccione una columna de título o URL de YouTube. El artista y el álbum son opcionales. Utilice una columna diferente para cada campo.</string>
+    <string name="display_density">Densidad de pantalla</string>
+    <string name="enable_landscape_scaling">Escalado de paisaje</string>
+    <string name="enable_landscape_scaling_desc">Escalar la interfaz en modo paisaje para pantallas más grandes</string>
+    <string name="force_bottom_navbar">Forzar la barra de navegación inferior</string>
+    <string name="density_large">Grande (125%)</string>
+    <string name="density_slightly_large">Ligeramente grande (115%)</string>
+    <string name="density_native">Nativo (100%)</string>
+    <string name="density_slightly_compact">Ligeramente Compacto (85%)</string>
+    <string name="density_compact">Compacto (75%)</string>
+    <string name="density_very_compact">Muy Compacto (65%)</string>
+    <string name="density_ultra_compact">Ultra Compacto (55%)</string>
+    <string name="loudness_level">Nivel de sonoridad</string>
+    <string name="loudness_level_aggressive">Agresivo (-7 dB)</string>
+    <string name="loudness_level_loud">Fuerte (-11 dB)</string>
+    <string name="loudness_level_balanced">Equilibrado (-14 dB)</string>
+    <string name="loudness_level_quiet">Suave (-19 dB)</string>
+    <string name="lyrics_share_limit">Puedes seleccionar hasta %1$d líneas.</string>
 </resources>
