@@ -145,6 +145,7 @@ fun AutoPlaylistScreen(
     type: String,
     onBackClick: () -> Unit = {},
     onArtistClick: ((String) -> Unit)? = null,
+    onOpenDownloadQueue: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
@@ -634,32 +635,40 @@ fun AutoPlaylistScreen(
                 orderControls = {
                     when {
                         isStoredCollection -> {
-                            if (currentType == "downloaded") FailedDownloadsBanner(songDownloadManager)
-                            CollectionFilterBar(
-                                text = collectionFilterBarText(),
-                                query = collectionQuery,
-                                onQueryChange = { collectionQuery = it },
-                                sort = collectionSort,
-                                onSortChange = {
-                                    collectionSort = it
-                                    collectionDirection = it.defaultDirection
-                                },
-                                sortDirection = collectionDirection,
-                                onSortDirectionChange = { collectionDirection = it },
-                                selectedCount = selectedSongIds.size,
-                                selectAllEnabled = displayedSongIds.isNotEmpty(),
-                                allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
-                                onSelectAll = {
-                                    selectedSongIds =
-                                        if (displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains)) {
-                                            selectedSongIds - displayedSongIds
-                                        } else {
-                                            selectedSongIds + displayedSongIds
-                                        }
-                                },
-                                onRemoveSelected = { showSelectedRemovalConfirmation = true },
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                            )
+                            Column {
+                                if (currentType == "downloaded") {
+                                    DownloadQueuePanel(
+                                        manager = songDownloadManager,
+                                        onSeeAll = onOpenDownloadQueue,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                    )
+                                }
+                                CollectionFilterBar(
+                                    text = collectionFilterBarText(),
+                                    query = collectionQuery,
+                                    onQueryChange = { collectionQuery = it },
+                                    sort = collectionSort,
+                                    onSortChange = {
+                                        collectionSort = it
+                                        collectionDirection = it.defaultDirection
+                                    },
+                                    sortDirection = collectionDirection,
+                                    onSortDirectionChange = { collectionDirection = it },
+                                    selectedCount = selectedSongIds.size,
+                                    selectAllEnabled = displayedSongIds.isNotEmpty(),
+                                    allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
+                                    onSelectAll = {
+                                        selectedSongIds =
+                                            if (displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains)) {
+                                                selectedSongIds - displayedSongIds
+                                            } else {
+                                                selectedSongIds + displayedSongIds
+                                            }
+                                    },
+                                    onRemoveSelected = { showSelectedRemovalConfirmation = true },
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                )
+                            }
                         }
 
                         isLikedCollection -> {
@@ -814,37 +823,6 @@ fun AutoPlaylistScreen(
             },
             dismissButton = { TextButton(onClick = { showSelectedRemovalConfirmation = false }) { Text(stringResource(R.string.cancel)) } },
         )
-    }
-}
-
-@Composable
-private fun FailedDownloadsBanner(manager: SongDownloadManager) {
-    val failed = remember(Settings.shared.downloadQueueJson) { manager.failedDownloads() }
-    if (failed.isEmpty()) return
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                pluralStringResource(R.plurals.downloads_failed_banner, failed.size, failed.size),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            failed.forEach {
-                Text(
-                    listOfNotNull(it.song.title, it.error).joinToString(": "),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(Modifier.align(Alignment.End)) {
-                TextButton(onClick = manager::dismissFailed) { Text(stringResource(R.string.dismiss)) }
-                TextButton(onClick = manager::retryFailed) { Text(stringResource(R.string.retry)) }
-            }
-        }
     }
 }
 

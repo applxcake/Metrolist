@@ -254,14 +254,6 @@ class SongDownloadManager(
             true
         }
 
-    class FailedDownload(
-        val song: SongItem,
-        val error: String?,
-    )
-
-    fun failedDownloads(): List<FailedDownload> =
-        queuedRequests().filter { it.state == DownloadQueueState.FAILED }.map { FailedDownload(it.song, it.lastError) }
-
     fun retryFailed() = retryFailed(null)
 
     fun retryFailed(songId: String?) {

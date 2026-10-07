@@ -2031,6 +2031,7 @@ fun getEntryProvider(
                 type = autoPlaylist.type,
                 onBackClick = { navigator.goBack() },
                 onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
             )
         }
 
