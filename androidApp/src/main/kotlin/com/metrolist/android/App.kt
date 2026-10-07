@@ -12,6 +12,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.webkit.WebView
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.backup.BackupRestoreManager
@@ -52,9 +53,9 @@ import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import okhttp3.OkHttp
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -89,7 +90,12 @@ class App :
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(base))
+        if (getProcessName() == "${base.packageName}:potoken") {
+            super.attachBaseContext(base)
+            WebView.setDataDirectorySuffix("potoken")
+        } else {
+            super.attachBaseContext(AppLocale.wrap(base))
+        }
     }
 
     override fun onCreate() {
@@ -97,6 +103,13 @@ class App :
         val appStart = SystemClock.elapsedRealtime()
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
+        if (getProcessName() == "$packageName:potoken") {
+            // AndroidX Startup providers run only in the main process.
+            OkHttp.initialize(this)
+            // BotGuard owns its client; no Settings, YouTube client, or app services are needed.
+            if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
+            return
+        }
         if (getProcessName() == "$packageName:restore_restart") return
         BackupRestoreManager.applyPendingRestore(this)
         playbackNetworkMonitor.start()
@@ -133,7 +146,7 @@ class App :
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
-        get<CoroutineScope>().launch(start = CoroutineStart.UNDISPATCHED) {
+        get<CoroutineScope>().launch {
             val cache = PreprocessedPlayerCache(cacheDir.resolve("ejs"))
             get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
         }

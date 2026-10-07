@@ -19,6 +19,8 @@ object AiSlopBlocklist {
     private const val MAX_RESPONSE_CHARACTERS = 524_288
     private const val REFRESH_INTERVAL_MS = 24L * 60L * 60L * 1_000L
 
+    private val channelIdPattern = Regex("UC[A-Za-z0-9_-]{20,24}")
+
     private var entries: Set<String> = parse(Settings.shared.aiSlopBlocklistCache)
 
     suspend fun refresh(force: Boolean = false) {
@@ -68,7 +70,7 @@ object AiSlopBlocklist {
         text
             .lineSequence()
             .map(String::trim)
-            .filter { it.startsWith("@") || it.matches(Regex("UC[A-Za-z0-9_-]{20,24}")) }
+            .filter { it.startsWith("@") || it.matches(channelIdPattern) }
             .map(String::lowercase)
             .toSet()
 

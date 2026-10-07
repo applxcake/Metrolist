@@ -16,6 +16,38 @@ import kotlin.test.assertNotEquals
 
 class LibrarySortingTest {
     @Test
+    fun presentationFiltersBeforeSortingAndAddsContentMatchesOnlyForSearch() {
+        val items = listOf(playlist("z", "Zulu"), playlist("a", "Alpha"))
+        val match = SongItem("track", "Needle", null, emptyList(), null)
+        assertEquals(
+            items.reversed(),
+            prepareLibraryItems(
+                items,
+                LibraryFilter.PLAYLISTS,
+                emptySet(),
+                LibrarySortType.NAME,
+                "",
+                SortDirection.ASCENDING,
+                "",
+                listOf(match),
+            ),
+        )
+        assertEquals(
+            listOf(items[0], match),
+            prepareLibraryItems(
+                items,
+                LibraryFilter.PLAYLISTS,
+                emptySet(),
+                LibrarySortType.NAME,
+                "",
+                SortDirection.ASCENDING,
+                "Zulu",
+                listOf(match, match),
+            ),
+        )
+    }
+
+    @Test
     fun directionChangesOrderingWithoutChangingManualOrder() {
         val items = listOf(playlist("a", "Alpha", addedAt = 1), playlist("b", "Beta", addedAt = 2))
         assertEquals(items, sortLibraryItems(items, LibrarySortType.NAME, "", SortDirection.ASCENDING))

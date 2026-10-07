@@ -13,11 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -32,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -41,12 +42,14 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
 enum class HomeShelfStyle {
@@ -124,20 +127,20 @@ fun HomeContent(
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     shelves: List<HomeShelf>? = null,
-    shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     onLoadMoreRetry: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     header: (LazyListScope.() -> Unit)? = null,
+    shelfCache: HomeShelfCache? = null,
 ) {
+    val localShelfCache = remember { HomeShelfCache() }
+    val useLazyListShelves = rememberReduceVisualEffects()
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
         val effectiveShelves =
-            shelves ?: remember(uiState, text, isWide) {
-                HomeShelfBuilder.build(uiState, text, maxWidth)
-            }
+            shelves ?: (shelfCache ?: localShelfCache).build(uiState, text, maxWidth)
 
         LazyColumn(
             state = listState,
@@ -149,6 +152,7 @@ fun HomeContent(
 
             renderHomeShelves(
                 shelves = effectiveShelves,
+                useLazyListShelves = useLazyListShelves,
                 shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
@@ -162,7 +166,6 @@ fun HomeContent(
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
                 isItemEnabled = isItemEnabled,
-                shelfContent = shelfContent,
                 onShowSurpriseMenu = onShowSurpriseMenu,
                 onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                 isLandscape = isLandscape,
@@ -193,6 +196,7 @@ fun HomeContent(
 
 fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
+    useLazyListShelves: Boolean,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
@@ -206,41 +210,85 @@ fun LazyListScope.renderHomeShelves(
     currentSongId: String? = null,
     isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
-    shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
-    items(shelves, key = { it.key }, contentType = { it.style }) { shelf ->
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                if (!shelfContent(shelf)) {
-                    DefaultHomeShelf(
-                        shelf = shelf,
-                        shuffleLabel = shuffleLabel,
-                        onItemClick = onItemClick,
-                        onItemLongClick = onItemLongClick,
-                        onShuffleSongs = onShuffleSongs,
-                        onLibraryClick = onLibraryClick,
-                        onSpeedDialItemLongClick = onSpeedDialItemLongClick,
-                        onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        onPlayAlbum = onPlayAlbum,
-                        currentSongId = currentSongId,
-                        isPlaying = isPlaying,
-                        isItemEnabled = isItemEnabled,
-                        onShowSurpriseMenu = onShowSurpriseMenu,
-                        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
-                        isLandscape = isLandscape,
-                        speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
-                        isWide = isWide,
-                    )
+    // On low-end GPUs, cache each feed item as a texture so vertical scrolling composites a few layers
+    // instead of replaying every image, clip and text draw per frame.
+    val staticItemLayer =
+        if (useLazyListShelves) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier
+    shelves.forEach { shelf ->
+        if (useLazyListShelves && shelf.style == HomeShelfStyle.SONG_LIST) {
+            item(key = "${shelf.key}_header", contentType = "shelf_header") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Column(if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
+                    }
+                }
+            }
+            itemsIndexed(
+                items = shelf.items,
+                key = { _, item -> "${shelf.key}_${canonicalHomeItemId(item)}" },
+                contentType = { _, item -> item::class },
+            ) { index, item ->
+                Box(
+                    Modifier
+                        .then(staticItemLayer)
+                        .fillMaxWidth()
+                        .padding(bottom = if (index == shelf.items.lastIndex) 16.dp else 0.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(
+                        (if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth())
+                            .padding(horizontal = if (isWide) 24.dp else 16.dp),
+                    ) {
+                        HomeListItem(
+                            item,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            onAlbumClick,
+                            onPlayAlbum,
+                            currentSongId,
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+        } else {
+            item(key = shelf.key, contentType = shelf.style) {
+                Box(
+                    modifier = Modifier.then(staticItemLayer).fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                        DefaultHomeShelf(
+                            shelf = shelf,
+                            shuffleLabel = shuffleLabel,
+                            onItemClick = onItemClick,
+                            onItemLongClick = onItemLongClick,
+                            onShuffleSongs = onShuffleSongs,
+                            onLibraryClick = onLibraryClick,
+                            onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                            onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            onPlayAlbum = onPlayAlbum,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            isItemEnabled = isItemEnabled,
+                            onShowSurpriseMenu = onShowSurpriseMenu,
+                            onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+                            isLandscape = isLandscape,
+                            speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
+                            isWide = isWide,
+                        )
+                    }
                 }
             }
         }
@@ -270,42 +318,7 @@ internal fun DefaultHomeShelf(
     isWide: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        val songs = shelf.items.filterIsInstance<SongItem>().filter(isItemEnabled)
-        SectionTitle(
-            title = shelf.headerTitle ?: shelf.title,
-            label = shelf.label,
-            thumbnailUrl = shelf.thumbnail,
-            isArtistEndpoint = shelf.headerArtistId != null,
-            artworkSeed = shelf.headerArtistId.orEmpty(),
-            modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
-            onClick =
-                if (shelf.items.size > 3) {
-                    when (shelf.headerAction) {
-                        HomeShelfHeaderAction.BROWSE -> {
-                            shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->
-                                { onItemClick(BrowseItem(id, shelf.title, params = shelf.params)) }
-                            }
-                        }
-
-                        HomeShelfHeaderAction.LIBRARY -> {
-                            onLibraryClick
-                        }
-
-                        else -> {
-                            null
-                        }
-                    }
-                } else {
-                    null
-                },
-            shuffleLabel = shuffleLabel,
-            onShuffleClick =
-                onShuffleSongs?.takeIf { shelf.headerAction == HomeShelfHeaderAction.SHUFFLE && songs.isNotEmpty() }?.let { shuffle ->
-                    { shuffle(songs.shuffled()) }
-                },
-            isWide = isWide,
-        )
-        Spacer(Modifier.height(10.dp))
+        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
@@ -375,6 +388,54 @@ internal fun DefaultHomeShelf(
             }
         }
     }
+}
+
+@Composable
+private fun HomeShelfHeader(
+    shelf: HomeShelf,
+    shuffleLabel: String,
+    onItemClick: (YTItem) -> Unit,
+    onShuffleSongs: ((List<SongItem>) -> Unit)?,
+    onLibraryClick: (() -> Unit)?,
+    isItemEnabled: (YTItem) -> Boolean,
+    isWide: Boolean,
+) {
+    val songs = shelf.items.filterIsInstance<SongItem>().filter(isItemEnabled)
+    SectionTitle(
+        title = shelf.headerTitle ?: shelf.title,
+        label = shelf.label,
+        thumbnailUrl = shelf.thumbnail,
+        isArtistEndpoint = shelf.headerArtistId != null,
+        artworkSeed = shelf.headerArtistId.orEmpty(),
+        modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+        onClick =
+            if (shelf.items.size > 3) {
+                when (shelf.headerAction) {
+                    HomeShelfHeaderAction.BROWSE -> {
+                        shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->
+                            { onItemClick(BrowseItem(id, shelf.title, params = shelf.params)) }
+                        }
+                    }
+
+                    HomeShelfHeaderAction.LIBRARY -> {
+                        onLibraryClick
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            } else {
+                null
+            },
+        shuffleLabel = shuffleLabel,
+        onShuffleClick =
+            onShuffleSongs?.takeIf { shelf.headerAction == HomeShelfHeaderAction.SHUFFLE && songs.isNotEmpty() }?.let { shuffle ->
+                { shuffle(songs.shuffled()) }
+            },
+        isWide = isWide,
+    )
+    Spacer(Modifier.height(10.dp))
 }
 
 @Composable
@@ -692,19 +753,46 @@ private fun HomeListShelf(
         verticalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp),
     ) {
         shelf.items.forEach { item ->
-            val enabled = isItemEnabled(item)
-            YTListItem(
-                item = item,
-                onClick = { onItemClick(item) },
-                onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                onArtistClick = onArtistClick.takeIf { enabled },
-                onAlbumClick = onAlbumClick.takeIf { enabled },
-                onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
-                isCurrent = item.id == currentSongId,
-                isPlaying = isPlaying,
-                enabled = enabled,
-                clickableMetadata = isWide,
+            HomeListItem(
+                item,
+                onItemClick,
+                onItemLongClick,
+                onArtistClick,
+                onAlbumClick,
+                onPlayAlbum,
+                currentSongId,
+                isPlaying,
+                isItemEnabled,
+                isWide,
             )
         }
     }
+}
+
+@Composable
+private fun HomeListItem(
+    item: YTItem,
+    onItemClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onArtistClick: ((String) -> Unit)?,
+    onAlbumClick: ((String) -> Unit)?,
+    onPlayAlbum: ((AlbumItem) -> Unit)?,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    isItemEnabled: (YTItem) -> Boolean,
+    isWide: Boolean,
+) {
+    val enabled = isItemEnabled(item)
+    YTListItem(
+        item = item,
+        onClick = { onItemClick(item) },
+        onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+        onArtistClick = onArtistClick.takeIf { enabled },
+        onAlbumClick = onAlbumClick.takeIf { enabled },
+        onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
+        isCurrent = item.id == currentSongId,
+        isPlaying = isPlaying,
+        enabled = enabled,
+        clickableMetadata = isWide,
+    )
 }

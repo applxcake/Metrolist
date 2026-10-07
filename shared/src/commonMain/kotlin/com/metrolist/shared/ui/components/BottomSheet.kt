@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -73,6 +75,7 @@ private class BottomSheetClipShape(
     private val progress: Float,
     private val cornerRadius: Float,
     private val collapsedHeaderHeightPx: Float,
+    private val uniformCorners: Boolean,
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -87,7 +90,11 @@ private class BottomSheetClipShape(
                 collapsedHeaderHeightPx + (size.height - collapsedHeaderHeightPx) * p
             }
         val rect = Rect(0f, 0f, size.width, visibleHeight.coerceIn(0f, size.height))
-        return if (cornerRadius > 0f) {
+        return if (cornerRadius > 0f && uniformCorners) {
+            // A uniform radius stays a native round-rect outline; top-only corners become a path clip,
+            // which re-rasterizes the full-screen sheet every frame on weak GPUs.
+            Outline.Rounded(RoundRect(rect, CornerRadius(cornerRadius)))
+        } else if (cornerRadius > 0f) {
             Outline.Rounded(
                 RoundRect(
                     rect = rect,
@@ -123,6 +130,9 @@ fun BottomSheet(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    // Per-draw alpha avoids a full-screen offscreen buffer per faded layer during the sheet animation.
+    val fadeStrategy = if (reduceVisualEffects) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val mandatoryGestureBottom by rememberUpdatedState(WindowInsets.mandatorySystemGestures.getBottom(density))
@@ -191,6 +201,7 @@ fun BottomSheet(
         modifier =
             modifier
                 .graphicsLayer {
+                    compositingStrategy = fadeStrategy
                     // background fades during about 10%-61% progress
                     alpha = (1.4f * (state.progress.coerceAtLeast(0.1f) - 0.1f).pow(0.5f)).coerceIn(0f, 1f)
                 }.fillMaxSize(),
@@ -211,18 +222,17 @@ fun BottomSheet(
                     shape =
                         BottomSheetClipShape(
                             progress = state.progress,
-                            cornerRadius = 16.dp.toPx(),
+                            cornerRadius = if (state.isSettledExpanded) 0f else 16.dp.toPx(),
                             collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
+                            uniformCorners = reduceVisualEffects,
                         )
                     clip = true
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
     ) {
         NavigationBackHandler(enabled = backHandlerEnabled && handlesBack, onBack = state::collapseSoft)
 
-        // main content
-        // When preserveContentWhenCollapsed is true, always compose the content
-        // to preserve remember state across collapse/expand cycles (e.g., for
-        // animated covers that need to keep ExoPlayer instances alive).
+        // Preserved content must gate its own collectors and effects while hidden.
+        // Keep its measured shell ready, but never place or draw it while collapsed.
         // Do not mount expanded content while sliding between dismissed and collapsed.
         if (!state.isDismissed && (preserveContentWhenCollapsed || (isOpening && !state.isCollapsed))) {
             Box(
@@ -230,27 +240,32 @@ fun BottomSheet(
                     Modifier
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
-                            if (state.isCollapsed) {
-                                layout(0, 0) { }
-                            } else {
-                                layout(placeable.width, placeable.height) {
-                                    placeable.placeRelative(0, 0)
-                                }
+                            layout(placeable.width, placeable.height) {
+                                if (!state.isCollapsed && !state.isDismissed) placeable.placeRelative(0, 0)
                             }
                         }.fillMaxSize()
                         .focusProperties { canFocus = state.isExpanded }
                         .graphicsLayer {
+                            // Mid-motion the content is static: cache it as a texture and only fade/translate that.
+                            compositingStrategy =
+                                if (state.progress > 0f && state.progress < 1f) CompositingStrategy.Offscreen else fadeStrategy
                             alpha = contentAlpha(state.progress).coerceIn(0f, 1f)
                         },
                 content = content,
             )
         }
 
-        if (!state.isExpanded && !state.isDismissed) {
+        if (!state.isDismissed) {
             val collapsedModifier =
                 Modifier
-                    .focusProperties { canFocus = false }
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) {
+                            if (!state.isExpanded) placeable.placeRelative(0, 0)
+                        }
+                    }.focusProperties { canFocus = false }
                     .graphicsLayer {
+                        compositingStrategy = fadeStrategy
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(
                         if (isCollapsedContentClickable) {
@@ -284,7 +299,9 @@ class BottomSheetState(
     var collapsedBound by mutableStateOf(initialCollapsedBound)
         private set
     private var onDismissComplete: (() -> Unit)? = null
-    internal var isDragging = false
+    internal var isDragging by mutableStateOf(false)
+
+    val isSettledExpanded by derivedStateOf { value == expandedBound && !isDragging && !animatable.isRunning }
 
     private fun completeDismissal() {
         val callback = onDismissComplete

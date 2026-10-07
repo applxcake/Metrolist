@@ -61,7 +61,10 @@ internal class BotGuardPoTokenMinter private constructor(
     private val requestCounter = AtomicLong()
     private val pendingTokens = ConcurrentHashMap<String, CancellableContinuation<String>>()
     private val exceptionHandler = CoroutineExceptionHandler { _, error -> failInitialization(error) }
-    private var expiresAtMs = Long.MAX_VALUE
+
+    @Volatile
+    var expiresAtMs = Long.MAX_VALUE
+        private set
 
     @Volatile
     private var initializationStage = "asset"

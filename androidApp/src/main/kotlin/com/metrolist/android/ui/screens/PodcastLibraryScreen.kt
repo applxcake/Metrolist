@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -80,15 +80,17 @@ fun PodcastLibraryScreen(
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
-    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+    val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val bottomInset = LocalMiniPlayerBottomInset.current
 
-    val subscribedPodcasts by database.dao().subscribedPodcasts().collectAsState(initial = emptyList())
-    val savedEpisodes by database.dao().savedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
-    val downloadedEpisodes by database.dao().downloadedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
-    val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsState(initial = emptyList())
+    val subscribedPodcasts by database.dao().subscribedPodcasts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedEpisodes by database.dao().savedPodcastEpisodesByCreateDateAsc().collectAsStateWithLifecycle(initialValue = emptyList())
+    val downloadedEpisodes by database.dao().downloadedPodcastEpisodesByCreateDateAsc().collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedTab by remember { mutableStateOf(PodcastLibraryTab.EPISODES) }
     var downloadSort by remember { mutableStateOf(DownloadSort.CREATE_DATE) }

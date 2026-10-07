@@ -58,6 +58,7 @@ internal fun MobilePlaylistActions(
     workflow: MobilePlaylistWorkflow,
     database: MusicDatabase,
 ) {
+    if (workflow.song == null && !workflow.creating && workflow.duplicate == null) return
     val userPlaylists by database.dao().allPlaylists().collectAsState(emptyList())
     val editablePlaylists =
         remember(userPlaylists) {

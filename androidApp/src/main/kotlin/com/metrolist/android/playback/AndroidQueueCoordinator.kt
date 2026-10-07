@@ -109,7 +109,7 @@ internal class AndroidQueueCoordinator(
         return PersistPlayerState(
             playWhenReady = player.isPlaying.value,
             currentMediaItemIndex = currentIndex,
-            currentPosition = player.currentPosition.value,
+            currentPosition = player.getRealtimePositionMs(),
             queueSongs = persistedQueue.displayedItems,
             queueSnapshot = persistedQueue,
             playbackState = if (player.isPlaying.value) 3 else 1,

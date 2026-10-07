@@ -66,12 +66,27 @@ class SongLikeStateTest {
         SongLikeState.refreshFromSettings()
 
         assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
+        assertEquals(setOf(restored.id), SongLikeState.likedSongIds)
+        assertTrue(SongLikeState.isLiked(restored.id))
+        assertFalse(SongLikeState.isLiked(previous.id))
         assertEquals(setOf("restored-disliked-song"), SongLikeState.dislikedSongIds)
         assertFalse(SongLikeState.applyRemoteRefresh(pendingGeneration, listOf(previous), pendingSnapshot))
         assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
 
         Settings.shared.dislikedSongIds = ""
         SongLikeState.refreshFromSettings()
+    }
+
+    @Test
+    fun cachedLikeIdsFollowReplacementRemovalAndEmptySnapshots() {
+        val second = testSong.copy(id = "second")
+        SongLikeState.replaceLikesLocally(listOf(testSong, second))
+        assertEquals(setOf(testSong.id, second.id), SongLikeState.likedSongIds)
+        SongLikeState.replaceLikesFromRemote(listOf(second))
+        assertFalse(SongLikeState.isLiked(testSong.id))
+        assertTrue(SongLikeState.isLiked(second.id))
+        SongLikeState.replaceLikesFromRemote(emptyList())
+        assertEquals(emptySet(), SongLikeState.likedSongIds)
     }
 
     @Test

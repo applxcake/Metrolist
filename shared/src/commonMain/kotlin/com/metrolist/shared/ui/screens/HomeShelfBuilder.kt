@@ -17,8 +17,9 @@ object HomeShelfBuilder {
         state: HomeUiState,
         text: HomeContentText,
         pageWidth: Dp,
-    ): List<HomeShelf> =
-        buildList {
+    ): List<HomeShelf> {
+        val sectionVisibility = Settings.shared.getHomeSectionVisibilityMap()
+        return buildList {
             val seenItemKeys = mutableSetOf<String>()
             val seenShelfTitles = mutableSetOf<String>()
 
@@ -242,7 +243,7 @@ object HomeShelfBuilder {
             }
 
             state.sections
-                .filter { it.hasTitle && Settings.shared.shouldShowHomeSection(it.title) }
+                .filter { it.hasTitle && (sectionVisibility[it.title] != false) }
                 .forEachIndexed { index, section ->
                     val sectionTitleKey = section.title.trim().lowercase()
                     if (seenShelfTitles.add(sectionTitleKey)) {
@@ -343,10 +344,50 @@ object HomeShelfBuilder {
                 }
             }
         }.filterRenderable(pageWidth)
-            .filter { Settings.shared.shouldShowHomeSection(it.title) }
+            .filter { sectionVisibility[it.title] != false }
+    }
 }
 
 internal fun List<HomeShelf>.filterRenderable(pageWidth: Dp): List<HomeShelf> =
     filter { shelf ->
         shelf.items.isNotEmpty()
     }
+
+/** One presentation per Home view model; localized text and section settings invalidate it. */
+class HomeShelfCache {
+    private var state: HomeUiState? = null
+    private var text: HomeContentText? = null
+    private var visibility: String? = null
+    private var shelves: List<HomeShelf> = emptyList()
+
+    fun build(
+        state: HomeUiState,
+        text: HomeContentText,
+        pageWidth: Dp,
+    ): List<HomeShelf> {
+        val content =
+            state.copy(
+                isLoading = false,
+                isRefreshing = false,
+                isContentLoading = false,
+                isAllContentPending = false,
+                isLoadingMore = false,
+                loadMoreError = false,
+                error = null,
+            )
+        val visibility = Settings.shared.homeSectionVisibility
+        if (this.state != content || this.text != text || this.visibility != visibility) {
+            shelves = HomeShelfBuilder.build(content, text, pageWidth)
+            this.state = content
+            this.text = text
+            this.visibility = visibility
+        }
+        return shelves
+    }
+
+    fun clear() {
+        state = null
+        text = null
+        shelves = emptyList()
+    }
+}

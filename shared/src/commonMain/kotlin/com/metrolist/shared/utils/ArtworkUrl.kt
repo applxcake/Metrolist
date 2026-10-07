@@ -1,6 +1,8 @@
 package com.metrolist.shared.utils
 
 import coil3.ImageLoader
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 private const val DEFAULT_ARTWORK_SIZE_PX = 544
 private const val CANONICAL_ARTWORK_SIZE_PX = 1200
@@ -9,7 +11,40 @@ private const val MAX_ARTWORK_SIZE_PX = 2400
 private val GoogleArtworkSizeSuffix = Regex("=(?:s(\\d+)|w(\\d+)(?:-[^-?#=]+)*-h\\d+)([^?#]*)")
 private val YouTubeVideoArtworkPath = Regex("/vi(?:_webp)?/[^/?#]+/(?:mqdefault|hqdefault|sddefault|hq720)\\.(?:jpg|webp)")
 
-fun canonicalArtworkUrl(url: String): String {
+// Bounded by entry count; URL revisions and requested sizes are part of the key.
+internal class ArtworkUrlCache(
+    private val capacity: Int = 512,
+) {
+    private val lock = SynchronizedObject()
+    private val values = LinkedHashMap<Pair<String, Int?>, String>()
+
+    fun get(
+        url: String,
+        size: Int?,
+        compute: () -> String,
+    ): String {
+        val key = url to size
+        synchronized(lock) {
+            values.remove(key)?.let {
+                values[key] = it
+                return it
+            }
+        }
+        val result = compute()
+        synchronized(lock) {
+            values[key] = result
+            if (values.size > capacity) values.remove(values.keys.first())
+        }
+        return result
+    }
+}
+
+private val artworkUrls = ArtworkUrlCache()
+private val canonicalUrls = ArtworkUrlCache()
+
+fun canonicalArtworkUrl(url: String): String = canonicalUrls.get(url, null) { canonicalArtworkUrlUncached(url) }
+
+private fun canonicalArtworkUrlUncached(url: String): String {
     val requestedSize =
         GoogleArtworkSizeSuffix
             .find(url)
@@ -18,13 +53,43 @@ fun canonicalArtworkUrl(url: String): String {
     return sizedArtworkUrl(url, canonicalSize)
 }
 
+fun bucketedArtworkUrl(
+    url: String,
+    resolvedSizePx: Int,
+): String =
+    sizedArtworkUrl(
+        url,
+        when {
+            resolvedSizePx <= 256 -> 256
+            resolvedSizePx <= DEFAULT_ARTWORK_SIZE_PX -> DEFAULT_ARTWORK_SIZE_PX
+            resolvedSizePx <= CANONICAL_ARTWORK_SIZE_PX -> CANONICAL_ARTWORK_SIZE_PX
+            else -> MAX_ARTWORK_SIZE_PX
+        },
+    )
+
+/** Smallest acceptable source first, including canonical pre-bucketing cache entries. */
+fun artworkCacheCandidates(
+    url: String,
+    resolvedSizePx: Int,
+): List<String> {
+    val requested = bucketedArtworkUrl(url, resolvedSizePx)
+    return (
+        listOf(requested) +
+            listOf(256, DEFAULT_ARTWORK_SIZE_PX, CANONICAL_ARTWORK_SIZE_PX, MAX_ARTWORK_SIZE_PX)
+                .filter { it >= resolvedSizePx }
+                .map { sizedArtworkUrl(url, it) }
+    ).distinct()
+}
+
 fun highResolutionArtworkUrl(url: String): String = sizedArtworkUrl(url, MAX_ARTWORK_SIZE_PX)
 
 fun String?.withArtworkCacheRevision(revision: Long): String? = this?.substringBefore('#')?.let { "$it#metrolist-refresh=$revision" }
 
 fun ImageLoader.evictArtworkCache(url: String?) {
     if (url.isNullOrBlank()) return
-    val cacheKeys = setOf(url, canonicalArtworkUrl(url))
+    val cacheKeys =
+        setOf(url, canonicalArtworkUrl(url)) +
+            listOf(256, DEFAULT_ARTWORK_SIZE_PX, CANONICAL_ARTWORK_SIZE_PX, MAX_ARTWORK_SIZE_PX).map { sizedArtworkUrl(url, it) }
     memoryCache?.let { cache ->
         cache.keys.filter { it.key in cacheKeys }.forEach(cache::remove)
     }
@@ -32,6 +97,11 @@ fun ImageLoader.evictArtworkCache(url: String?) {
 }
 
 fun sizedArtworkUrl(
+    url: String,
+    requestedSizePx: Int?,
+): String = artworkUrls.get(url, requestedSizePx) { sizedArtworkUrlUncached(url, requestedSizePx) }
+
+private fun sizedArtworkUrlUncached(
     url: String,
     requestedSizePx: Int?,
 ): String {

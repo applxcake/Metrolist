@@ -37,6 +37,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -55,6 +57,29 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun `current media item cache reuses objects and invalidates metadata and queue identity`() {
+        val cache = MediaSessionItemCache()
+        val original = song("track")
+        val first = cache.get(original, 1L)
+        assertSame(first, cache.get(original, 1L))
+        val edited = cache.get(original.copy(customTitle = "Changed"), 1L)
+        assertEquals("Changed", edited?.mediaMetadata?.title)
+        assertNotSame(first, edited)
+        val moved = cache.get(original, 2L)
+        assertNotSame(first, moved)
+        assertEquals(null, cache.get(null))
+    }
+
+    @Test
+    fun `notification clock tolerates sampling jitter but invalidates seeks and pause`() {
+        assertTrue(notificationClockUnchanged(10_000, 10_090))
+        assertTrue(notificationClockUnchanged(null, null))
+        assertFalse(notificationClockUnchanged(10_000, 12_000))
+        assertFalse(notificationClockUnchanged(10_000, null))
+        assertFalse(notificationClockUnchanged(null, 10_000))
     }
 
     @Test
@@ -362,7 +387,7 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `local lifecycle callbacks preserve connected cast state`() {
+    fun `local lifecycle changes preserve cast state without redundant callbacks`() {
         val backend =
             RecordingPlaybackPlayer(listOf(song("song"))).apply {
                 playbackState.value = Player.STATE_READY
@@ -380,16 +405,19 @@ class MediaSessionPlayerTest {
                 remotePlaybackState = remoteState,
                 scope = scope,
             )
-        var isPlaying = false
-        var wantsPlayback = false
-        var playbackState = Player.STATE_IDLE
+        var isPlaying = adapter.isPlaying
+        var wantsPlayback = adapter.playWhenReady
+        var playbackState = adapter.playbackState
+        var callbacks = 0
         adapter.addListener(
             object : Player.Listener {
                 override fun onIsPlayingChanged(value: Boolean) {
+                    callbacks++
                     isPlaying = value
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
+                    callbacks++
                     playbackState = state
                 }
 
@@ -397,6 +425,7 @@ class MediaSessionPlayerTest {
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
+                    callbacks++
                     wantsPlayback = playWhenReady
                 }
             },
@@ -409,6 +438,12 @@ class MediaSessionPlayerTest {
         assertEquals(true, wantsPlayback)
         assertEquals(Player.STATE_READY, playbackState)
 
+        assertEquals(0, callbacks)
+        remoteState.value = remoteState.value.copy(isPlaying = false)
+        assertFalse(isPlaying)
+        assertFalse(wantsPlayback)
+        assertEquals(Player.STATE_READY, playbackState)
+        assertTrue(callbacks > 0)
         scope.cancel()
     }
 

@@ -43,6 +43,9 @@ interface PlayerSession {
     val castDevices: StateFlow<List<CastDevice>>
     val castState: StateFlow<CastState>
 
+    /** Fine progress is needed only while the full player or lyrics are visible. */
+    fun setProgressUiActive(active: Boolean) {}
+
     fun currentPositionMs(): Long
 
     fun togglePlayPause()

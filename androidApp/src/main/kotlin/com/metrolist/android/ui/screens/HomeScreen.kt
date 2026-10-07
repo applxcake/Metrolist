@@ -34,18 +34,17 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -63,6 +62,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -84,7 +87,6 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.HomeViewModel
-import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -106,6 +108,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.tv.RequestTvFocus
@@ -114,7 +117,9 @@ import com.metrolist.shared.utils.evictArtworkCache
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
@@ -135,24 +140,29 @@ fun HomeScreen(
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
-    topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
-    scrollToTopEvents: Flow<Unit> = emptyFlow(),
+    scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
-    libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
+    val rootActive = LocalRootContentActive.current
+    val rootLifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val resources = LocalResources.current
-    val uiState by viewModel.shared.uiState.collectAsState()
+    val uiState by viewModel.shared.uiState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
-    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+    val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
     val scope = rememberCoroutineScope()
-    val networkState by PlaybackNetworkStateStore.state.collectAsState()
-    val cachedAudio by database.dao().cachedAudio().collectAsState(initial = emptyList())
-    val cachedSongIds = remember(cachedAudio) { cachedAudio.mapTo(mutableSetOf()) { it.songId } }
+    val networkState by PlaybackNetworkStateStore.state.collectAsStateWithLifecycle()
+    val cachedSongIds by remember(database) {
+        database
+            .dao()
+            .cachedAudioIds()
+            .map { it.toSet() }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         !isOffline || item !is SongItem || item.isLocal || item.id in cachedSongIds
@@ -160,8 +170,14 @@ fun HomeScreen(
 
     val listState = rememberLazyListState()
 
+    var lastScrollToTopEvent by rememberSaveable { mutableStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
-        scrollToTopEvents.collect { listState.scrollToItem(0) }
+        scrollToTopEvents.collect { event ->
+            if (event != lastScrollToTopEvent) {
+                lastScrollToTopEvent = event
+                listState.scrollToItem(0)
+            }
+        }
     }
 
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
@@ -169,7 +185,6 @@ fun HomeScreen(
     var exportItem by remember { mutableStateOf<YTItem?>(null) }
     var albumToAdd by remember { mutableStateOf<AlbumItem?>(null) }
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
-    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
     val authManager = remember { AuthManager() }
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
@@ -195,32 +210,28 @@ fun HomeScreen(
 
     val selectedChip = uiState.selectedChip
 
-    LaunchedEffect(Unit) {
-        snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo
-                .lastOrNull()
-                ?.index
-        }.collect { lastVisibleIndex ->
-            val len = listState.layoutInfo.totalItemsCount
-            if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
-                viewModel.shared.loadMoreSections()
+    LaunchedEffect(rootLifecycle) {
+        rootLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            snapshotFlow {
+                listState.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index
+            }.collect { lastVisibleIndex ->
+                val len = listState.layoutInfo.totalItemsCount
+                if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
+                    viewModel.shared.loadMoreSections()
+                }
             }
-        }
-    }
-
-    LaunchedEffect(uiState.isLoading, uiState.isRefreshing, uiState.hasNoHomeContent()) {
-        if (!uiState.isLoading && !uiState.isRefreshing && !uiState.hasNoHomeContent()) {
-            libraryViewModel.refreshAfterHomeLoaded()
         }
     }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
-    val topPadding = tabContentTopPadding(topAppBarScrollBehavior)
+    val topPadding = tabContentTopPadding()
 
     val initialTvFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(initialTvFocusRequester, enabled = !showTopRefreshIndicator)
+    RequestTvFocus(initialTvFocusRequester, enabled = rootActive && !showTopRefreshIndicator)
 
     fun shuffleHomeContent() {
         if (playerConnection == null) {
@@ -242,6 +253,7 @@ fun HomeScreen(
         val sharedText = homeContentText()
         HomeContent(
             uiState = uiState,
+            shelfCache = viewModel.shared.shelfCache,
             text = sharedText,
             onItemClick = { item ->
                 handleItemClick(
@@ -299,7 +311,7 @@ fun HomeScreen(
                                 isRefreshing = true
                                 viewModel.shared.refresh { isRefreshing = false }
                             },
-                            enabled = !showTopRefreshIndicator,
+                            enabled = rootActive && !showTopRefreshIndicator,
                             modifier =
                                 Modifier
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -463,7 +475,7 @@ fun HomeScreen(
         }
     }
 
-    selectedMenuItem?.let { item ->
+    selectedMenuItem?.takeIf { rootActive }?.let { item ->
         when (item) {
             is SongItem, is EpisodeItem -> {
                 val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
@@ -610,11 +622,11 @@ fun HomeScreen(
         }
     }
 
-    detailsSong?.let { song ->
+    detailsSong?.takeIf { rootActive }?.let { song ->
         SongDetailsSheet(song = song, onDismiss = { detailsSong = null })
     }
 
-    exportItem?.let { item ->
+    exportItem?.takeIf { rootActive }?.let { item ->
         CollectionExportDialog(
             title = item.title,
             onDismiss = { exportItem = null },
@@ -622,7 +634,10 @@ fun HomeScreen(
         )
     }
 
-    albumToAdd?.let { album ->
+    albumToAdd?.takeIf { rootActive }?.let { album ->
+        val editablePlaylists by remember(database) {
+            database.dao().editablePlaylistsByCreateDateAsc()
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
         AdaptiveModalBottomSheet(onDismissRequest = { albumToAdd = null }) {
             PlaylistChooser(
                 playlists = editablePlaylists,
@@ -664,7 +679,7 @@ fun HomeScreen(
         }
     }
 
-    if (showSpeedDialSurpriseMenu) {
+    if (rootActive && showSpeedDialSurpriseMenu) {
         HomeSpeedDialSurpriseMenu(
             isPinned = uiState.speedDialSurprisePinned,
             onDismiss = { showSpeedDialSurpriseMenu = false },

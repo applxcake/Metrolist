@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -16,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -52,7 +54,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,11 +73,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -93,11 +98,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -174,7 +181,6 @@ import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
-import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
@@ -226,6 +232,7 @@ import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -305,7 +312,6 @@ fun MetrolistApp(
     )
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
-    val libraryViewModel: LibraryViewModel = koinViewModel()
     val friendsViewModel: FriendsViewModel = koinViewModel()
 
     // Keep the friends feed warm while the app is visible, stop polling in the background.
@@ -343,6 +349,15 @@ fun MetrolistApp(
             },
         pureBlack = pureBlack,
     ) {
+        val composeView = LocalView.current
+        DisposableEffect(composeView) {
+            // Onboarding and the splash keep the window background until the app can paint itself.
+            val listener = composeView.doOnPreDraw { context.findActivity()?.window?.setBackgroundDrawable(null) }
+            onDispose { listener.removeListener() }
+        }
+        val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+        val horizontalSystemBars = WindowInsets.navigationBars
+        val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
         DeviceConnectPairingHost(
             state = deviceConnectState,
@@ -360,7 +375,7 @@ fun MetrolistApp(
         val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
-                MutableSharedFlow<Unit>(
+                MutableSharedFlow<Long>(
                     replay = 1,
                     extraBufferCapacity = 1,
                     onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -368,17 +383,20 @@ fun MetrolistApp(
             }
         val libraryScrollToTopEvents =
             remember {
-                MutableSharedFlow<Unit>(
+                MutableSharedFlow<Long>(
                     replay = 1,
                     extraBufferCapacity = 1,
                     onBufferOverflow = BufferOverflow.DROP_OLDEST,
                 )
             }
 
+        var scrollToTopSequence by rememberSaveable { mutableStateOf(0L) }
+
         fun requestScrollToTop(screen: Screen) {
+            scrollToTopSequence += 1
             when (screen) {
-                Screen.Home -> homeScrollToTopEvents.tryEmit(Unit)
-                Screen.Library -> libraryScrollToTopEvents.tryEmit(Unit)
+                Screen.Home -> homeScrollToTopEvents.tryEmit(scrollToTopSequence)
+                Screen.Library -> libraryScrollToTopEvents.tryEmit(scrollToTopSequence)
                 else -> Unit
             }
         }
@@ -582,15 +600,14 @@ fun MetrolistApp(
             }
         }
 
-        // Uncollapse the header when switching tabs
-        LaunchedEffect(navigationState.topLevelRoute) {
-            topAppBarScrollBehavior.state.resetHeightOffset()
-        }
-
-        // Uncollapse the header when navigating back from a sub-screen
-        LaunchedEffect(currentRoute) {
+        val reduceNavigationEffects = rememberReduceVisualEffects()
+        LaunchedEffect(navigationState.topLevelRoute, currentRoute) {
             if (currentRoute in topLevelScreens || currentRoute == Screen.Search) {
-                topAppBarScrollBehavior.state.resetHeightOffset()
+                if (reduceNavigationEffects) {
+                    topAppBarScrollBehavior.state.heightOffset = 0f
+                } else {
+                    topAppBarScrollBehavior.state.resetHeightOffset()
+                }
             }
         }
 
@@ -613,7 +630,8 @@ fun MetrolistApp(
         val navigationVisibilityProgress by
             animateFloatAsState(
                 targetValue = if (shouldShowNavigationBar) 1f else 0f,
-                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                // Read in composition at the app root, so animating it recomposes every screen per frame.
+                animationSpec = if (reduceNavigationEffects) snap() else spring(dampingRatio = 0.9f, stiffness = 700f),
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
@@ -659,10 +677,13 @@ fun MetrolistApp(
                 0.dp
             }
         val menuState = remember { MenuState() }
-        val navigationEnter = navigationEnterTransition()
-        val navigationExit = navigationExitTransition()
+        val navigationEnter = navigationEnterTransition(reduceNavigationEffects)
+        val navigationExit = navigationExitTransition(reduceNavigationEffects)
+        // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
+        val overscrollFactory = if (reduceNavigationEffects) null else LocalOverscrollFactory.current
 
         CompositionLocalProvider(
+            LocalOverscrollFactory provides overscrollFactory,
             LocalNavigator provides navigator,
             LocalPlaybackController provides playbackController,
             LocalPlayerConnection provides playerConnection,
@@ -674,7 +695,15 @@ fun MetrolistApp(
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().drawBehind {
+                    // The navigation/player roots paint the content; only side system-bar gutters remain here.
+                    val left = horizontalSystemBars.getLeft(this, layoutDirection).toFloat()
+                    val right = horizontalSystemBars.getRight(this, layoutDirection).toFloat()
+                    if (left > 0f) drawRect(appBackground, size = Size(left, size.height))
+                    if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+                },
+            ) {
                 val rootColumnScope = this
                 ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
@@ -958,8 +987,25 @@ fun MetrolistApp(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { alpha = if (isInPipMode) 0f else 1f }
-                                    .then(
+                                    .graphicsLayer {
+                                        // While the player sheet moves, this static tree is cached as one texture instead of
+                                        // re-issuing every draw call per frame.
+                                        compositingStrategy =
+                                            if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
+                                                CompositingStrategy.Offscreen
+                                            } else {
+                                                CompositingStrategy.Auto
+                                            }
+                                        // Every player style paints an opaque surface beneath its artwork.
+                                        alpha =
+                                            if (isInPipMode ||
+                                                (playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded)
+                                            ) {
+                                                0f
+                                            } else {
+                                                1f
+                                            }
+                                    }.then(
                                         if (isPlayerExpandedOrExpanding) {
                                             Modifier.semantics { hideFromAccessibility() }
                                         } else {
@@ -969,7 +1015,7 @@ fun MetrolistApp(
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 Scaffold(
-                                    containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                    containerColor = Color.Transparent,
                                     contentWindowInsets = WindowInsets(0),
                                     topBar = {
                                         if (shouldShowTopBar) {
@@ -1203,40 +1249,67 @@ fun MetrolistApp(
                                                             },
                                                         ),
                                             ) {
-                                                NavDisplay(
-                                                    entries =
-                                                        navigationState.toEntries(
-                                                            getEntryProvider(
-                                                                navigator,
-                                                                authManager,
-                                                                context,
-                                                                coroutineScope,
-                                                                pendingSearchQuery,
-                                                                libraryViewModel,
-                                                                topAppBarScrollBehavior,
-                                                                floatingActionsBottomInset,
-                                                                homeScrollToTopEvents,
-                                                                libraryScrollToTopEvents,
-                                                                onSearchResultsVisible = { searchResultsVisible = it },
+                                                val navEntryProvider =
+                                                    remember(
+                                                        navigator,
+                                                        authManager,
+                                                        context,
+                                                        coroutineScope,
+                                                        pendingSearchQuery,
+                                                        floatingActionsBottomInset,
+                                                        homeScrollToTopEvents,
+                                                        libraryScrollToTopEvents,
+                                                    ) {
+                                                        getEntryProvider(
+                                                            navigator,
+                                                            authManager,
+                                                            context,
+                                                            coroutineScope,
+                                                            pendingSearchQuery,
+                                                            floatingActionsBottomInset,
+                                                            homeScrollToTopEvents,
+                                                            libraryScrollToTopEvents,
+                                                            onSearchResultsVisible = { searchResultsVisible = it },
+                                                        )
+                                                    }
+                                                if (reduceNavigationEffects) {
+                                                    RetainedRootNavDisplay(
+                                                        navigationState = navigationState,
+                                                        entryProvider =
+                                                        navEntryProvider,
+                                                        onBack = {
+                                                            if (!navigator.goBack()) {
+                                                                onExitApp()
+                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                val target = resolveAndPersistStartupScreen()
+                                                                navigationState.startRoute = target
+                                                                navigator.navigate(target)
+                                                            }
+                                                        },
+                                                    )
+                                                } else {
+                                                    NavDisplay(
+                                                        entries =
+                                                            navigationState.toEntries(
+                                                                navEntryProvider,
                                                             ),
-                                                        ),
-                                                    onBack = {
-                                                        if (!navigator.goBack()) {
-                                                            onExitApp()
-                                                        } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                            val target = resolveAndPersistStartupScreen()
-                                                            navigationState.startRoute = target
-                                                            navigator.navigate(target)
-                                                        }
-                                                    },
-                                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                                                    transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                    popTransitionSpec = { navigationEnter togetherWith navigationExit },
-                                                    predictivePopTransitionSpec = {
-                                                        navigationEnter togetherWith navigationExit
-                                                    },
-                                                )
+                                                        onBack = {
+                                                            if (!navigator.goBack()) {
+                                                                onExitApp()
+                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                val target = resolveAndPersistStartupScreen()
+                                                                navigationState.startRoute = target
+                                                                navigator.navigate(target)
+                                                            }
+                                                        },
+                                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                        transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                        popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                        predictivePopTransitionSpec = {
+                                                            navigationEnter togetherWith navigationExit
+                                                        },
+                                                    )
+                                                }
                                             }
 
                                             installedReleaseNotes?.let { release ->
@@ -1273,7 +1346,11 @@ fun MetrolistApp(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.5f)),
+                                                .drawBehind {
+                                                    if (!playerBackgroundOpaque || !playerBottomSheetState.isSettledExpanded) {
+                                                        drawRect(Color.Black.copy(alpha = 0.5f))
+                                                    }
+                                                },
                                     )
                                 }
                             },
@@ -1311,7 +1388,9 @@ fun MetrolistApp(
                                 }
                             },
                         ) {
+                            val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
                             PlayerScreen(
+                                isScreenVisible = playerLifecycleState == Lifecycle.State.RESUMED,
                                 viewModel = playerViewModel,
                                 bottomSheetState = playerBottomSheetState,
                                 requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
@@ -1738,18 +1817,14 @@ fun getEntryProvider(
     context: Context,
     scope: CoroutineScope,
     pendingSearchQuery: String?,
-    libraryViewModel: LibraryViewModel,
-    topAppBarScrollBehavior: TopAppBarScrollBehavior,
     floatingActionsBottomInset: State<Dp>,
-    homeScrollToTopEvents: SharedFlow<Unit>,
-    libraryScrollToTopEvents: SharedFlow<Unit>,
+    homeScrollToTopEvents: SharedFlow<Long>,
+    libraryScrollToTopEvents: SharedFlow<Long>,
     onSearchResultsVisible: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
-                topAppBarScrollBehavior = topAppBarScrollBehavior,
-                libraryViewModel = libraryViewModel,
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
@@ -1803,9 +1878,7 @@ fun getEntryProvider(
 
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
-                viewModel = libraryViewModel,
                 floatingActionsBottomInset = floatingActionsBottomInset,
-                topAppBarScrollBehavior = topAppBarScrollBehavior,
                 scrollToTopEvents = libraryScrollToTopEvents,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },

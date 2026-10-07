@@ -113,6 +113,9 @@ interface CacheDao {
     @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY cachedAt DESC")
     fun cachedAudioByKind(kind: String): Flow<List<CachedAudioEntity>>
 
+    @Query("SELECT songId FROM cached_audio")
+    fun cachedAudioIds(): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM cached_audio ORDER BY cachedAt DESC")
     fun cachedAudio(): Flow<List<CachedAudioEntity>>

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -264,9 +266,10 @@ fun QueueScreen(
     backHandlerEnabled: Boolean = true,
     reorderEnabled: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    session: QueueSession? = null,
     headerActions: @Composable RowScope.() -> Unit = {},
 ) {
-    val lazyListState = rememberLazyListState()
+    val lazyListState = session?.listState ?: rememberLazyListState()
     val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
@@ -285,9 +288,10 @@ fun QueueScreen(
             ?: -1
 
     LaunchedEffect(currentListIndex) {
-        if (!hasScrolledToCurrent && currentListIndex >= 0) {
+        if (!(session?.hasScrolledToCurrent ?: hasScrolledToCurrent) && currentListIndex >= 0) {
             lazyListState.scrollToItem(currentListIndex)
             hasScrolledToCurrent = true
+            session?.hasScrolledToCurrent = true
         }
     }
 
@@ -1166,6 +1170,29 @@ private fun ExplicitTag(
     )
 }
 
+@Stable
+class QueueSession internal constructor(
+    val listState: LazyListState,
+) {
+    internal var hasScrolledToCurrent by mutableStateOf(false)
+    internal var selectedEntryKeys by mutableStateOf(setOf<Long>())
+    internal var reorderableTracks by mutableStateOf(listOf<QueueTrack>())
+    internal var trackMenuEntryKey by mutableStateOf<Long?>(null)
+    internal var pendingReorder by mutableStateOf<Pair<Long, Long>?>(null)
+    internal var awaitingReorder by mutableStateOf(false)
+    internal var pendingRemovals by mutableStateOf(emptyList<QueueRemoval>())
+}
+
+@Composable
+fun rememberQueueSession(viewModel: PlayerViewModel): QueueSession {
+    val listState = rememberLazyListState()
+    val session = remember(viewModel) { QueueSession(listState) }
+    DisposableEffect(viewModel, session) {
+        onDispose { viewModel.discardQueueUndo(session.pendingRemovals) }
+    }
+    return session
+}
+
 @Composable
 fun QueueScreen(
     onClose: () -> Unit,
@@ -1175,19 +1202,17 @@ fun QueueScreen(
     onNavigateToListenTogether: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel,
+    session: QueueSession = rememberQueueSession(viewModel),
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
-    var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
-    var trackMenuEntryKey by remember { mutableStateOf<Long?>(null) }
-    var pendingReorder by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    var awaitingReorder by remember { mutableStateOf(false) }
-    var pendingRemovals by remember { mutableStateOf(emptyList<QueueRemoval>()) }
-    DisposableEffect(viewModel) {
-        onDispose { viewModel.discardQueueUndo(pendingRemovals) }
-    }
+    var selectedEntryKeys by session::selectedEntryKeys
+    var reorderableTracks by session::reorderableTracks
+    var trackMenuEntryKey by session::trackMenuEntryKey
+    var pendingReorder by session::pendingReorder
+    var awaitingReorder by session::awaitingReorder
+    var pendingRemovals by session::pendingRemovals
     val platform = LocalPlayerPlatform.current
     val isListenTogetherGuest = platform.isListenTogetherGuest()
     val canControlPlayback = !isListenTogetherGuest
@@ -1353,6 +1378,7 @@ fun QueueScreen(
 
     QueueScreen(
         state = state,
+        session = session,
         isListenTogetherGuest = isListenTogetherGuest,
         onEvent = { event ->
             if (!canControlPlayback &&

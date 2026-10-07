@@ -17,6 +17,7 @@ class LibraryViewModel(
     private val sharedViewModel =
         LibraryViewModel(viewModelScope, database)
     val uiState = sharedViewModel.uiState
+    val presentation = sharedViewModel.presentation
     val contentMatchedSongs = sharedViewModel.contentMatchedSongs
 
     fun setSearchQuery(query: String) = sharedViewModel.setSearchQuery(query)

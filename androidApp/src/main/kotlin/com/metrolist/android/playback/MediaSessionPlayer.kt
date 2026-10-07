@@ -75,6 +75,30 @@ private fun SongItem.toMediaItem(queueEntryKey: Long? = null): MediaItem =
                 .build(),
         ).build()
 
+internal class MediaSessionItemCache {
+    private var song: SongItem? = null
+    private var entryKey: Long? = null
+    private var revision = -1L
+    private var aliases: String? = null
+    private var item: MediaItem? = null
+
+    fun get(
+        song: SongItem?,
+        entryKey: Long? = null,
+    ): MediaItem? {
+        if (this.song !== song || this.entryKey != entryKey || revision != SongMetadataState.revision.value ||
+            aliases != Settings.shared.artistNameAliasesJson
+        ) {
+            this.song = song
+            this.entryKey = entryKey
+            revision = SongMetadataState.revision.value
+            aliases = Settings.shared.artistNameAliasesJson
+            item = song?.let(SongMetadataState::apply)?.toMediaItem(entryKey)
+        }
+        return item
+    }
+}
+
 internal fun mediaSessionTimeline(
     entries: List<MusicQueueEntry>,
     currentIndex: Int,
@@ -274,8 +298,11 @@ class MediaSessionPlayer(
     }
 
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
+    private var publishedPlaybackState: Triple<Boolean, Int, Boolean>? = null
     private val remoteVolumeTracker = RemoteVolumeTracker(remotePlaybackState?.value?.volume)
     private val timelineCache = MediaSessionTimelineCache()
+    private val currentItemCache = MediaSessionItemCache()
+    private val metadataItemCache = MediaSessionItemCache()
     private val timelineDurationPublicationTracker = TimelineDurationPublicationTracker()
     private val castTimelineDurationPublicationTracker = CastTimelineDurationPublicationTracker()
 
@@ -316,12 +343,19 @@ class MediaSessionPlayer(
                 musicPlayer.wantsPlaybackState,
                 musicPlayer.playbackStateFlow,
                 musicPlayer.playbackTransitionPending,
-            ) { _, _, _, _ -> Unit }
-                .collectLatest {
+            ) { _, _, _, _ -> Triple(isPlaying, playbackState, playWhenReady) }
+                .distinctUntilChanged()
+                .collect { state ->
+                    val previous = publishedPlaybackState
+                    publishedPlaybackState = state
                     listeners.forEach {
-                        it.onIsPlayingChanged(isPlaying)
-                        it.onPlaybackStateChanged(playbackState)
-                        it.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                        if (previous?.first != state.first) it.onIsPlayingChanged(state.first)
+                        if (previous?.second != state.second) it.onPlaybackStateChanged(state.second)
+                        if (previous?.third !=
+                            state.third
+                        ) {
+                            it.onPlayWhenReadyChanged(state.third, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                        }
                     }
                 }
         }
@@ -582,24 +616,15 @@ class MediaSessionPlayer(
                 ?.toMediaItem()
             ?: MediaItem.EMPTY
 
-    override fun getCurrentMediaItem(): MediaItem? =
-        musicPlayer.queueState.value.entries
-            .getOrNull(getCurrentMediaItemIndex())
-            ?.let { SongMetadataState.apply(it.song).toMediaItem(it.key) }
-            ?: musicPlayer.currentSong.value
-                ?.let(SongMetadataState::apply)
-                ?.toMediaItem()
-
-    override fun getMediaMetadata(): MediaMetadata {
-        val song = musicPlayer.currentSong.value?.let(SongMetadataState::apply) ?: return MediaMetadata.EMPTY
-        return MediaMetadata
-            .Builder()
-            .setTitle(song.title)
-            .setArtist(song.artists.joinToString { it.displayName })
-            .setAlbumTitle(song.album?.name)
-            .setArtworkUri(song.thumbnail?.let(::canonicalArtworkUrl)?.toUri())
-            .build()
+    override fun getCurrentMediaItem(): MediaItem? {
+        val entry =
+            musicPlayer.queueState.value.entries
+                .getOrNull(getCurrentMediaItemIndex())
+        return currentItemCache.get(entry?.song ?: musicPlayer.currentSong.value, entry?.key)
     }
+
+    override fun getMediaMetadata(): MediaMetadata =
+        metadataItemCache.get(musicPlayer.currentSong.value)?.mediaMetadata ?: MediaMetadata.EMPTY
 
     override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
 

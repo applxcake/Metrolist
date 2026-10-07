@@ -114,6 +114,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
+import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import com.russhwolf.settings.Settings as KmpSettings
 
@@ -178,7 +179,7 @@ class Settings(
     var hideShortSongs by preference(HideShortSongsKey, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey, 30)
     var blockAiSlopArtists by preference(BlockAiSlopArtistsKey, true)
-    var aiSlopBlocklistCache by preference(AiSlopBlocklistCacheKey, "")
+    var aiSlopBlocklistCache by blobPreference(AiSlopBlocklistCacheKey)
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
@@ -250,7 +251,7 @@ class Settings(
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
-    var persistentPlaybackState by preference("")
+    var persistentPlaybackState by blobPreference("persistentPlaybackState")
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
@@ -501,7 +502,7 @@ class Settings(
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
-    var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey, "")
+    var playbackClientHealthJson by blobPreference(PlaybackClientHealthJsonKey)
 
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
@@ -572,7 +573,7 @@ class Settings(
 
     // --- Complex Logic & Helpers ---
     var homeSectionVisibility by preference("")
-    var lastHomePageJson by preference("")
+    var lastHomePageJson by blobPreference("lastHomePageJson")
 
     // Desktop-specific settings
     var enableSystemWindowFrame by preference(false)
@@ -592,6 +593,25 @@ class Settings(
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
+
+    // These payloads have no reactive UI consumers. Read on demand instead of retaining a second copy in Compose state.
+    private fun blobPreference(key: String): ReadWriteProperty<Settings, String> {
+        settingTypes[key] = SettingType.STRING
+        return object : ReadWriteProperty<Settings, String> {
+            override fun getValue(
+                thisRef: Settings,
+                property: KProperty<*>,
+            ): String = settings.getString(key, "")
+
+            override fun setValue(
+                thisRef: Settings,
+                property: KProperty<*>,
+                value: String,
+            ) {
+                settings.putString(key, value)
+            }
+        }
+    }
 
     private fun preference(defaultValue: String) = preference(null, defaultValue)
 
@@ -757,6 +777,7 @@ class Settings(
                     ?.toBooleanStrict() ?: false
             settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
         }
+        (settings as? FlushableSettings)?.flush()
         preferenceRefreshers.forEach { it() }
     }
 
@@ -853,7 +874,7 @@ class Settings(
                     .sortedBy(PortableSetting::key),
         )
 
-    private fun getHomeSectionVisibilityMap(): Map<String, Boolean> =
+    internal fun getHomeSectionVisibilityMap(): Map<String, Boolean> =
         homeSectionVisibility.split(",").filter { it.contains(":") }.associate { entry ->
             val parts = entry.split(":", limit = 2)
             parts[0] to (parts.getOrNull(1) == "true")

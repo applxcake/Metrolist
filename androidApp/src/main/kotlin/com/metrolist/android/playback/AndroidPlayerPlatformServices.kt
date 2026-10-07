@@ -1,7 +1,9 @@
 package com.metrolist.android.playback
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.media3.datasource.DefaultHttpDataSource
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -24,6 +26,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.viewmodels.PlayerArtworkColors
 import com.metrolist.shared.viewmodels.PlayerPlatformServices
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
@@ -31,9 +34,11 @@ import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AndroidPlayerPlatformServices(
     private val context: Context,
@@ -42,6 +47,20 @@ class AndroidPlayerPlatformServices(
 ) : PlayerPlatformServices {
     override val supportsCanvasPreloading = true
 
+    override fun onMemoryPressure(trim: () -> Unit) {
+        context.registerComponentCallbacks(
+            object : ComponentCallbacks2 {
+                override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+                override fun onLowMemory() = trim()
+
+                override fun onTrimMemory(level: Int) {
+                    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trim()
+                }
+            },
+        )
+    }
+
     override suspend fun extractArtworkColors(
         songId: String,
         thumbnailUrl: String,
@@ -49,13 +68,12 @@ class AndroidPlayerPlatformServices(
         val request =
             ImageRequest
                 .Builder(context)
-                .data(thumbnailUrl)
-                .size(100, 100)
+                .data(canonicalArtworkUrl(thumbnailUrl))
+                .size(128, 128)
                 .allowHardware(false)
-                .memoryCacheKey("gradient_$songId")
                 .build()
         val result = imageLoader.execute(request) as? SuccessResult ?: return null
-        return PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor)
+        return withContext(Dispatchers.Default) { PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor) }
     }
 
     override fun shareText(text: String) {
@@ -158,7 +176,7 @@ class AndroidPlayerPlatformServices(
                     return@coroutineScope if (entry !=
                         null
                     ) {
-                        localMusicVideoCanvas(songId, entry.url, entry.mimeType, entry.durationMs, cacheKey)
+                        canvas.copy(cacheKey = cacheKey, cachedUrl = entry.url)
                     } else {
                         canvas.copy(cacheKey = cacheKey)
                     }
@@ -173,7 +191,18 @@ class AndroidPlayerPlatformServices(
                         cache = CanvasCache.get(context),
                         cacheKey = cacheKey,
                     )
-                localMusicVideoCanvas(songId, cacheKey, prepared.mimeType, prepared.durationMs, cacheKey).copy(videoBytes = prepared.bytes)
+                val cached = CanvasCache.get(context).find(cacheKey)
+                if (cached != null) {
+                    canvas.copy(cacheKey = cacheKey, cachedUrl = cached.url)
+                } else {
+                    localMusicVideoCanvas(
+                        songId,
+                        cacheKey,
+                        prepared.mimeType,
+                        prepared.durationMs,
+                        cacheKey,
+                    ).copy(videoBytes = prepared.bytes)
+                }
             } finally {
                 closeOnCancellation.cancel()
             }

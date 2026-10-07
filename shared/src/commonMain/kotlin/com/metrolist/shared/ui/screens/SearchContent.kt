@@ -83,6 +83,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.model.AlbumItem
@@ -112,6 +115,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
@@ -1791,8 +1795,11 @@ private fun SearchResultGroup(
 
 @Composable
 private fun SearchResultsShimmer() {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val animate = !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
+
     Column(
-        modifier = Modifier.fillMaxWidth().shimmer(),
+        modifier = Modifier.fillMaxWidth().then(if (animate) Modifier.shimmer() else Modifier),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         repeat(3) { sectionIndex ->

@@ -65,6 +65,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -136,12 +137,11 @@ import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchContentText
 import com.metrolist.shared.ui.screens.searchScreenText
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.parseYouTubeUrl
-import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,7 +151,6 @@ fun SearchScreen(
     initialQuery: String? = null,
     onSearchResultsVisible: (Boolean) -> Unit = {},
     searchViewModel: SearchViewModel = koinViewModel(),
-    playerViewModel: PlayerViewModel = koinInject(),
 ) {
     val searchUiState by searchViewModel.shared.uiState.collectAsState()
     val query = searchUiState.query
@@ -162,8 +161,9 @@ fun SearchScreen(
         onSearchResultsVisible(isQuerySubmitted)
     }
 
-    val playerUiState by playerViewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { item, content ->
         if (item is SongItem) {
             SwipeGestureHandler(
@@ -379,7 +379,10 @@ fun SearchScreen(
         }
     }
 
-    val backProgress = if (isQuerySubmitted && predictiveBackInProgress) predictiveBackProgress else 0f
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    val showPredictivePreview by remember(isQuerySubmitted) {
+        derivedStateOf { isQuerySubmitted && predictiveBackInProgress && predictiveBackProgress > 0f }
+    }
 
     LaunchedEffect(isQuerySubmitted, suppressNextContentTransition) {
         if (!isQuerySubmitted && suppressNextContentTransition) {
@@ -406,7 +409,7 @@ fun SearchScreen(
                 } else {
                     (fullWindowWidth - maxWidth).coerceAtLeast(0.dp)
                 }
-            if (backProgress > 0f) {
+            if (showPredictivePreview) {
                 Column(
                     modifier =
                         Modifier
@@ -415,8 +418,8 @@ fun SearchScreen(
                             .windowInsetsPadding(WindowInsets.statusBars)
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .graphicsLayer {
-                                alpha = backProgress
-                                val scale = 0.96f + (0.04f * backProgress)
+                                alpha = predictiveBackProgress
+                                val scale = if (reduceVisualEffects) 1f else 0.96f + (0.04f * predictiveBackProgress)
                                 scaleX = scale
                                 scaleY = scale
                             },
@@ -465,8 +468,8 @@ fun SearchScreen(
                         onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
                         onFilterSelected = {},
                         onLoadMore = {},
-                        currentSongId = playerUiState.currentSong?.id,
-                        isPlaying = playerUiState.isPlaying,
+                        currentSongId = currentSong?.id,
+                        isPlaying = isPlaying,
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
                         onArtistClick = { artistId ->
                             dismissKeyboardAndFocus()
@@ -496,10 +499,11 @@ fun SearchScreen(
                                 Modifier
                             },
                         ).graphicsLayer {
-                            if (backProgress > 0f) {
+                            if (isQuerySubmitted && predictiveBackInProgress) {
+                                val backProgress = predictiveBackProgress
                                 translationX = size.width * 0.32f * backProgress
                                 alpha = 1f - (0.28f * backProgress)
-                                val scale = 1f - (0.04f * backProgress)
+                                val scale = if (reduceVisualEffects) 1f else 1f - (0.04f * backProgress)
                                 scaleX = scale
                                 scaleY = scale
                             }
@@ -565,8 +569,8 @@ fun SearchScreen(
                         if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
                     },
                     onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
-                    currentSongId = playerUiState.currentSong?.id,
-                    isPlaying = playerUiState.isPlaying,
+                    currentSongId = currentSong?.id,
+                    isPlaying = isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
                     onArtistClick = { artistId ->
                         dismissKeyboardAndFocus()

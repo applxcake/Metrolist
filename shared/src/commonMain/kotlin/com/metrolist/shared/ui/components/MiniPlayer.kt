@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -68,6 +67,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.loading
@@ -110,7 +112,11 @@ fun MiniPlayer(
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
+    isVisible: Boolean = true,
 ) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
+    val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
     val cornerRadius = if (isModern) 32.dp else 16.dp
 
@@ -138,8 +144,10 @@ fun MiniPlayer(
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(horizontal = 12.dp)
-                .graphicsLayer { translationX = dragOffsetX }
-                .pointerInput(canSkipNext, canSkipPrevious) {
+                .graphicsLayer {
+                    translationX = dragOffsetX
+                    alpha = if (isVisible) 1f else 0f
+                }.pointerInput(canSkipNext, canSkipPrevious) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             if (dragOffsetX < -80f && canSkipNext) {
@@ -248,7 +256,7 @@ fun MiniPlayer(
                             contentScale = ContentScale.Crop,
                         )
 
-                        if (isLoading) {
+                        if (isLoading && active) {
                             val loadingText = stringResource(Res.string.loading)
                             LoadingIndicator(
                                 modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
@@ -284,7 +292,7 @@ fun MiniPlayer(
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
 
                         Text(
@@ -294,7 +302,7 @@ fun MiniPlayer(
                             lineHeight = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                     }
 
@@ -332,7 +340,7 @@ fun MiniPlayer(
                         }
                     } else {
                         IconButton(onClick = onTogglePlay, enabled = !isLoading) {
-                            if (isLoading) {
+                            if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
                                 LoadingIndicator(
                                     modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
@@ -383,7 +391,7 @@ fun MiniPlayer(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                         Text(
                             text = song.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: "",
@@ -391,7 +399,7 @@ fun MiniPlayer(
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                     }
 
@@ -403,7 +411,7 @@ fun MiniPlayer(
                             onClick = onTogglePlay,
                             enabled = !isLoading,
                         ) {
-                            if (isLoading) {
+                            if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
                                 LoadingIndicator(
                                     modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },

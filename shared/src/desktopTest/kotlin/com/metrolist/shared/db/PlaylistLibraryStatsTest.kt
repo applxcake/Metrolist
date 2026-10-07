@@ -10,10 +10,12 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.hydrateSongLibraryTimestamps
 import com.metrolist.shared.viewmodels.mergeLibraryItems
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -23,12 +25,56 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class PlaylistLibraryStatsTest {
+    @BeforeTest
+    fun isolateSettings() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun restoreSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun batchedPreviewsMatchSinglePlaylistQueriesWithDuplicatesAndMissingArtwork() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-batch-previews", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                for (id in listOf("first", "second", "empty")) {
+                    dao.upsert(PlaylistEntity(id = id, name = id, isLocal = true))
+                }
+                val thumbnails = listOf(null, "", "one", "one", "two", "three", "four", "five")
+                for ((index, thumbnail) in thumbnails.withIndex()) {
+                    dao.upsert(SongEntity(id = "song-$index", title = "$index", thumbnailUrl = thumbnail))
+                    dao.insert(PlaylistSongMap(playlistId = "first", songId = "song-$index", position = index))
+                    dao.insert(PlaylistSongMap(playlistId = "second", songId = "song-$index", position = thumbnails.lastIndex - index))
+                }
+                val batch =
+                    dao
+                        .playlistPreviewThumbnails(listOf("first", "second", "empty") + (0..260).map { "unused-$it" })
+                        .groupBy({ it.playlistId }, { it.thumbnailUrl })
+                assertEquals(listOf("one", "two", "three", "four"), batch["first"])
+                assertEquals(listOf("five", "four", "three", "two"), batch["second"])
+                for (id in listOf("first", "second", "empty")) {
+                    assertEquals(dao.playlistPreviewThumbnails(id), batch[id].orEmpty())
+                }
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun cachingCompleteRemoteMembershipPreservesLibraryAndSongState() =
         runBlocking {

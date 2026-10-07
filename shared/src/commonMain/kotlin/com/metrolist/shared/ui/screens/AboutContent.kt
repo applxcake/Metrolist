@@ -5,10 +5,8 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,6 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.brand_discord
@@ -88,6 +90,7 @@ import com.metrolist.shared.generated.resources.sponsor_developer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -429,6 +432,8 @@ private fun GalaxyOrbitSystem(
     onContributorClick: (AboutContributor) -> Unit,
     onLogoClick: () -> Unit,
 ) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val motionEnabled = !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
     val orbits = remember(contributors) { distributeToOrbits(contributors) }
     val density = LocalDensity.current
 
@@ -510,27 +515,17 @@ private fun GalaxyOrbitSystem(
             val reversed = orbitIndex % 2 == 1
             val phaseOffset = orbitIndex * 30f
 
-            val transition = rememberInfiniteTransition(label = "orbit_$orbitIndex")
-            val angle by
-                transition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = if (reversed) -360f else 360f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation =
-                                tween(
-                                    durationMillis = durationMillis,
-                                    easing = LinearEasing,
-                                ),
-                        ),
-                    label = "angle_$orbitIndex",
-                )
+            val angle = remember { Animatable(0f) }
+            val targetAngle = if (reversed) -360f else 360f
+            LaunchedEffect(motionEnabled) {
+                if (motionEnabled && angle.value != targetAngle) {
+                    angle.animateTo(targetAngle, tween(durationMillis, easing = LinearEasing))
+                }
+            }
 
             val angleStep = 360f / orbitContributors.size
 
             orbitContributors.forEachIndexed { indexInOrbit, contributor ->
-                val contributorAngle = angle + phaseOffset + indexInOrbit * angleStep
-                val rad = contributorAngle * PI / 180.0
                 val radiusPx = layout.radiiPx[orbitIndex]
 
                 ContributorAvatar(
@@ -539,6 +534,7 @@ private fun GalaxyOrbitSystem(
                     avatarDiameter = avatarD,
                     modifier =
                         Modifier.graphicsLayer {
+                            val rad = (angle.value + phaseOffset + indexInOrbit * angleStep) * PI / 180.0
                             translationX = radiusPx * cos(rad).toFloat()
                             translationY = radiusPx * sin(rad).toFloat()
                         },

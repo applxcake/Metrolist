@@ -150,6 +150,8 @@ internal fun rememberMobilePlaylistWorkflow(
 @Composable
 fun rememberSongsPlaylistAdder(database: MusicDatabase): (List<SongItem>) -> Unit {
     val workflow = rememberMobilePlaylistWorkflow(database, rememberCoroutineScope())
-    MobilePlaylistActions(workflow, database)
+    if (workflow.song != null || workflow.creating || workflow.duplicate != null) {
+        MobilePlaylistActions(workflow, database)
+    }
     return workflow::select
 }

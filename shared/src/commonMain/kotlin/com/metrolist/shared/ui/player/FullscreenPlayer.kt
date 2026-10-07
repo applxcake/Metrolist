@@ -127,7 +127,7 @@ fun FullscreenPlayerContent(
     onOpenCast: () -> Unit,
     isCasting: Boolean,
 ) {
-    val currentPosition by viewModel.currentPosition.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
 
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
@@ -138,7 +138,9 @@ fun FullscreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         // Background
-        if (currentSong?.displayThumbnail != null) {
+        if (rememberReduceVisualEffects()) {
+            StaticPlayerPaletteBackground(emptyArray())
+        } else if (currentSong?.displayThumbnail != null && LocalPlayerContentActive.current) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
@@ -221,7 +223,7 @@ fun FullscreenPlayerContent(
                                 isCasting = isCasting,
                             )
                         }
-                    } else if (uiState.isQueueVisible) {
+                    } else if (uiState.isQueueVisible && LocalPlayerContentActive.current) {
                         QueueScreen(
                             onClose = { viewModel.setQueueVisible(false) },
                             onNavigateToArtist = onNavigateToArtist,
@@ -310,9 +312,10 @@ private fun FullscreenControlsOverlay(
     val playPauseFocusRequester = remember { FocusRequester() }
     var remoteInteractionVersion by remember { mutableIntStateOf(0) }
 
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
-    LaunchedEffect(isPlaying, isPlaybackLoading, visible, remoteInteractionVersion) {
-        if (isPlaying && !isPlaybackLoading && visible) {
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    val contentActive = LocalPlayerContentActive.current
+    LaunchedEffect(isPlaying, isPlaybackLoading, visible, remoteInteractionVersion, contentActive) {
+        if (isPlaying && !isPlaybackLoading && visible && contentActive) {
             delay(5000.milliseconds)
             onVisibilityChange(false)
         }
@@ -326,7 +329,7 @@ private fun FullscreenControlsOverlay(
         }
     }
 
-    val currentPosition by viewModel.currentPosition.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
 
     val platform = LocalPlayerPlatform.current
     val reduceVisualEffects = rememberReduceVisualEffects()
@@ -429,7 +432,7 @@ private fun FullscreenControlsOverlay(
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
-                        isLoading = isPlaybackLoading,
+                        isLoading = isPlaybackLoading && contentActive,
                         playText = stringResource(Res.string.play),
                         pauseText = stringResource(Res.string.pause),
                         onSkipPrevious = onSkipPrevious,

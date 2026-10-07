@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,11 +66,13 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.offscreenCompat
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -93,6 +97,27 @@ internal data class FullscreenTransitionBounds(
 )
 
 @Composable
+internal fun StaticPlayerPaletteBackground(
+    gradientColorStops: Array<Pair<Float, Color>>,
+    modifier: Modifier = Modifier,
+) {
+    val palette = MaterialTheme.colorScheme
+    val stops =
+        remember(gradientColorStops, palette) {
+            gradientColorStops.ifEmpty {
+                arrayOf(0f to palette.primaryContainer, 0.5f to palette.tertiaryContainer, 1f to palette.surfaceContainer)
+            }
+        }
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(colorStops = stops),
+            ).background(Color.Black.copy(alpha = if (gradientColorStops.isEmpty()) 0.55f else 0.3f)),
+    )
+}
+
+@Composable
 internal fun LyricsPlayerBackground(
     playerBackground: PlayerBackgroundStyle,
     thumbnailUrl: String?,
@@ -102,6 +127,10 @@ internal fun LyricsPlayerBackground(
     reduceVisualEffects: Boolean,
 ) {
     if (alpha <= 0f) return
+    if (reduceVisualEffects && playerBackground != PlayerBackgroundStyle.SOLID) {
+        StaticPlayerPaletteBackground(gradientColorStops, Modifier.fillMaxSize().alpha(alpha))
+        return
+    }
     when (playerBackground) {
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
             if (thumbnailUrl != null) {
@@ -134,13 +163,17 @@ internal fun LyricsPlayerBackground(
                     Modifier
                         .fillMaxSize()
                         .alpha(alpha)
-                        .background(
-                            if (stops.isNotEmpty()) {
-                                Brush.verticalGradient(colorStops = stops)
-                            } else {
-                                Brush.verticalGradient(listOf(backgroundColor, backgroundColor))
-                            },
-                        ).background(Color.Black.copy(alpha = 0.2f)),
+                        .drawBehind {
+                            drawRect(
+                                if (gradientColorStops.isNotEmpty()) {
+                                    Brush.verticalGradient(
+                                        colorStops = stops(),
+                                    )
+                                } else {
+                                    Brush.verticalGradient(listOf(backgroundColor, backgroundColor))
+                                },
+                            )
+                        }.background(Color.Black.copy(alpha = 0.2f)),
             )
         }
 
@@ -160,6 +193,7 @@ internal fun LyricsPlayerBackground(
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize().alpha(alpha),
                     reduceVisualEffects = reduceVisualEffects,
+                    animate = LocalPlayerBackgroundAnimating.current,
                     isLyricsVisible = true,
                 )
             } else {
@@ -181,7 +215,7 @@ private fun LyricsBlurredArtworkBackground(
     alpha: Float,
     reduceVisualEffects: Boolean,
 ) {
-    val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     val blurRadiusPx = if (reduceVisualEffects) LYRICS_BACKGROUND_REDUCED_BLUR_RADIUS_PX else LYRICS_BACKGROUND_BLUR_RADIUS_PX
     AsyncImage(
         url = thumbnailUrl,
@@ -227,12 +261,29 @@ internal fun FullscreenThumbnailBackground(
     animatedCoverUrl: String? = null,
     animatedCoverHeaders: Map<String, String> = emptyMap(),
     animatedCoverPlaybackResource: PlaybackResource? = null,
+    animatedCoverClips: List<YouTubeCanvasClip> = emptyList(),
     animatedCoverCacheKey: String? = null,
     animatedCoverVideoBytes: ByteArray? = null,
     onAnimatedCoverError: (String) -> Unit = {},
     canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
     canvasReady: Boolean = false,
 ) {
+    if (reduceVisualEffects) {
+        Box(Modifier.fillMaxSize().alpha(alpha)) {
+            StaticPlayerPaletteBackground(gradientColorStops)
+            AsyncImage(
+                url = thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier.fillMaxWidth().fillMaxHeight(0.65f).drawWithContent {
+                        drawContent()
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, backgroundColor)))
+                    },
+            )
+        }
+        return
+    }
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
             thumbnailUrl = thumbnailUrl,
@@ -289,11 +340,11 @@ internal fun FullscreenThumbnailBackground(
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             -> {
                 val stops = rememberAnimatedGradientStops(gradientColorStops, playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
-                if (stops.isNotEmpty()) {
+                if (gradientColorStops.isNotEmpty()) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(Brush.verticalGradient(colorStops = stops)),
+                            .drawBehind { drawRect(Brush.verticalGradient(colorStops = stops())) },
                     )
                 }
             }
@@ -303,6 +354,7 @@ internal fun FullscreenThumbnailBackground(
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     reduceVisualEffects = reduceVisualEffects,
+                    animate = LocalPlayerBackgroundAnimating.current,
                 )
             }
 
@@ -327,7 +379,7 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
-                Box(Modifier.fillMaxSize().alpha(1f - videoVisible)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = 1f - videoVisible }) {
                     FullscreenSharpArtworkCanvas(
                         artwork = artworkBitmap,
                         mirrorSeamFraction = mirrorSeam,
@@ -383,9 +435,10 @@ internal fun FullscreenThumbnailBackground(
             val videoModifier =
                 Modifier
                     .fillMaxSize()
-                    .alpha(if (canvasContent != null) 1f else videoVisible)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
+                    .graphicsLayer {
+                        this.alpha = if (canvasContent != null) 1f else videoVisible
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }.drawWithContent {
                         drawContent()
                         drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
                     }
@@ -398,6 +451,7 @@ internal fun FullscreenThumbnailBackground(
                     videoBytes = animatedCoverVideoBytes,
                     headers = animatedCoverHeaders,
                     playbackResource = animatedCoverPlaybackResource,
+                    clips = animatedCoverClips,
                     onError = {
                         coverReady = false
                         onAnimatedCoverError(animatedCoverUrl)
@@ -449,11 +503,11 @@ private fun LandscapeFullscreenThumbnailBackground(
     ) {
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
             val stops = rememberAnimatedGradientStops(gradientColorStops, playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
-            if (stops.isNotEmpty()) {
+            if (gradientColorStops.isNotEmpty()) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Brush.horizontalGradient(colorStops = stops)),
+                        .drawBehind { drawRect(Brush.horizontalGradient(colorStops = stops())) },
                 )
             }
         } else if (playerBackground == PlayerBackgroundStyle.LIQUID) {
@@ -461,6 +515,7 @@ private fun LandscapeFullscreenThumbnailBackground(
                 artworkUrl = thumbnailUrl,
                 modifier = Modifier.fillMaxSize(),
                 reduceVisualEffects = reduceVisualEffects,
+                animate = LocalPlayerBackgroundAnimating.current,
             )
         }
 
@@ -665,7 +720,7 @@ private fun FullscreenBlurredBackdropCanvas(
             }
         val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
         Box(
             modifier =
@@ -710,7 +765,7 @@ private fun FullscreenMirroredBlurCanvas(
             }
         val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
         Box(
             modifier =
@@ -817,7 +872,12 @@ fun PlayerGradientBackground(
     content: @Composable () -> Unit = {},
 ) {
     val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate)
-    Box(modifier.fillMaxSize().then(if (stops.isEmpty()) Modifier else Modifier.background(Brush.verticalGradient(colorStops = stops)))) {
+    Box(
+        modifier.fillMaxSize().drawBehind {
+            val colorStops = stops()
+            if (colorStops.isNotEmpty()) drawRect(Brush.verticalGradient(colorStops = colorStops))
+        },
+    ) {
         content()
     }
 }
@@ -833,13 +893,15 @@ internal fun playerGradientStops(colors: List<Color>): Array<Pair<Float, Color>>
 internal fun rememberAnimatedGradientStops(
     gradientColorStops: Array<Pair<Float, Color>>,
     animate: Boolean,
-): Array<Pair<Float, Color>> {
-    if (!animate) return gradientColorStops
-    if (gradientColorStops.size < 2) return gradientColorStops
+): () -> Array<Pair<Float, Color>> {
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    if (!animate || reduceVisualEffects || gradientColorStops.size < 2) return { gradientColorStops }
+    val motionEnabled = LocalPlayerBackgroundAnimating.current
 
     val colors = remember(gradientColorStops) { gradientColorStops.map { it.second } }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(colors) {
+    LaunchedEffect(colors, motionEnabled) {
+        if (!motionEnabled) return@LaunchedEffect
         var lastUpdateTime = withFrameMillis { it }
         while (true) {
             delay(50.milliseconds)
@@ -851,20 +913,22 @@ internal fun rememberAnimatedGradientStops(
         }
     }
 
-    val baseIndex = gradientPhase.toInt()
-    val fraction = gradientPhase - baseIndex
+    return {
+        val baseIndex = gradientPhase.toInt()
+        val fraction = gradientPhase - baseIndex
 
-    fun colorAt(offset: Int): Color {
-        val start = colors[(baseIndex + offset) % colors.size]
-        val stop = colors[(baseIndex + offset + 1) % colors.size]
-        return interpolatePlayerGradientColor(start, stop, fraction)
+        fun colorAt(offset: Int): Color {
+            val start = colors[(baseIndex + offset) % colors.size]
+            val stop = colors[(baseIndex + offset + 1) % colors.size]
+            return interpolatePlayerGradientColor(start, stop, fraction)
+        }
+
+        arrayOf(
+            0.0f to colorAt(0),
+            0.5f to colorAt(1),
+            1.0f to colorAt(2),
+        )
     }
-
-    return arrayOf(
-        0.0f to colorAt(0),
-        0.5f to colorAt(1),
-        1.0f to colorAt(2),
-    )
 }
 
 internal const val ALBUM_ART_SHARED_KEY = "player_album_art"

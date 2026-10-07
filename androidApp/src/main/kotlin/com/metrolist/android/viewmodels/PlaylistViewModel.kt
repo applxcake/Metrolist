@@ -3,6 +3,8 @@ package com.metrolist.android.viewmodels
 import android.content.Context
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.immediateTransaction
@@ -24,10 +26,12 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PlaylistPresentation
+import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
-import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
@@ -39,6 +43,7 @@ import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -46,6 +51,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.util.IdentityHashMap
 import kotlin.time.Clock
 
 class PlaylistViewModel(
@@ -76,9 +82,6 @@ class PlaylistViewModel(
     private val _playlistTrackCount = mutableStateOf(0)
     val playlistTrackCount: State<Int> = _playlistTrackCount
 
-    private val _libraryPlaylists = mutableStateOf<List<PlaylistItem>>(emptyList())
-    val libraryPlaylists: State<List<PlaylistItem>> = _libraryPlaylists
-
     private val _isFavorite = mutableStateOf(false)
     val isFavorite: State<Boolean> = _isFavorite
 
@@ -100,11 +103,56 @@ class PlaylistViewModel(
     private var remoteMovePreparationGeneration = 0L
     private val mutationMutex = Mutex()
     private val reorderMutex = mutationMutex
-    private var playlistLoadJob: kotlinx.coroutines.Job? = null
+    private var playlistLoadJob: Job? = null
+
+    val presentationOptions = mutableStateOf(PlaylistPresentationOptions())
+    private val _presentation = mutableStateOf(PlaylistPresentation())
+    val presentation: State<PlaylistPresentation> = _presentation
+    var sourceIndices: Map<SongItem, Int> = emptyMap()
+        private set
+
+    private var preparedSongs: List<SongItem>? = null
+    private var preparedOptions: PlaylistPresentationOptions? = null
+
+    private suspend fun publishLoadedSongs(
+        songs: List<SongItem>,
+        suggestions: List<SongItem> = emptyList(),
+        metadata: () -> Unit,
+    ) {
+        val options = presentationOptions.value
+        val loaded =
+            withContext(Dispatchers.Default) {
+                prepareLoadedPlaylist(BlockedContent.filterSongs(songs), BlockedContent.filterSongs(suggestions), options)
+            }
+        Snapshot.withMutableSnapshot {
+            metadata()
+            _songs.value = loaded.songs
+            _suggestions.value = loaded.suggestions
+            if (presentationOptions.value == options) {
+                sourceIndices = loaded.sourceIndices
+                _presentation.value = loaded.presentation
+                preparedSongs = loaded.songs
+                preparedOptions = options
+            }
+            _isLoading.value = false
+        }
+    }
 
     init {
+        viewModelScope.launch {
+            snapshotFlow { _songs.value to presentationOptions.value }.collectLatest { (songs, options) ->
+                if (songs === preparedSongs && options == preparedOptions) return@collectLatest
+                val (prepared, indices) =
+                    withContext(Dispatchers.Default) {
+                        preparePlaylistPresentation(songs, options) to
+                            IdentityHashMap<SongItem, Int>().apply { songs.forEachIndexed { index, song -> put(song, index) } }
+                    }
+                if (_songs.value !== songs || presentationOptions.value != options) return@collectLatest
+                sourceIndices = indices
+                _presentation.value = prepared
+            }
+        }
         loadPlaylist()
-        loadLibraryPlaylistsAsync()
         loadDownloadedSongIds()
     }
 
@@ -130,17 +178,17 @@ class PlaylistViewModel(
                         val id = playlistId ?: return@launch
 
                         if (id == "liked") {
-                            _playlistInfo.value =
-                                PlaylistItem(
-                                    id = "liked",
-                                    title = resources.getString(R.string.liked_songs),
-                                    author = resources.getString(R.string.you),
-                                    thumbnail = SongLikeState.likedSongs.firstOrNull()?.thumbnail,
-                                )
-                            _playlistTrackCount.value = SongLikeState.likedSongs.size
-                            _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                            _suggestions.value = emptyList()
-                            _isLoading.value = false
+                            val liked = SongLikeState.likedSongs.toList()
+                            publishLoadedSongs(liked) {
+                                _playlistInfo.value =
+                                    PlaylistItem(
+                                        id = "liked",
+                                        title = resources.getString(R.string.liked_songs),
+                                        author = resources.getString(R.string.you),
+                                        thumbnail = liked.firstOrNull()?.thumbnail,
+                                    )
+                                _playlistTrackCount.value = liked.size
+                            }
                             return@launch
                         }
 
@@ -171,14 +219,12 @@ class PlaylistViewModel(
                             data["header"]
                                 ?.filterIsInstance<PlaylistItem>()
                                 ?.firstOrNull()
-                        _playlistInfo.value = playlistInfo
-                        _page.value = page
-
                         val songs = data.playlistSongs()
-                        _playlistTrackCount.value = songs.size
-                        _songs.value = BlockedContent.filterSongs(songs)
-                        _suggestions.value = BlockedContent.filterSongs(data.playlistSuggestions())
-                        _isLoading.value = false
+                        publishLoadedSongs(songs, data.playlistSuggestions()) {
+                            _playlistInfo.value = playlistInfo
+                            _page.value = page
+                            _playlistTrackCount.value = songs.size
+                        }
                         // Never replace a complete offline playlist with an unfinished page.
                         if (!page.hasMore) cachePlaylist(id, playlistInfo, songs)
                     } catch (e: CancellationException) {
@@ -244,10 +290,10 @@ class PlaylistViewModel(
                                 GlobalYouTubeRepository.instance.continuePlaylistPage(page, applyContentFilters = false)
                             }
                         if (_page.value !== page) return@withLock
-                        _page.value = next
-                        _playlistTrackCount.value = next.songs.size
-                        _songs.value = BlockedContent.filterSongs(next.songs)
-                        _suggestions.value = BlockedContent.filterSongs(next.sections.playlistSuggestions())
+                        publishLoadedSongs(next.songs, next.sections.playlistSuggestions()) {
+                            _page.value = next
+                            _playlistTrackCount.value = next.songs.size
+                        }
                         if (!next.hasMore) cachePlaylist(_playlistId.value ?: return@withLock, _playlistInfo.value, next.songs)
                     }
                 } catch (e: CancellationException) {
@@ -268,9 +314,10 @@ class PlaylistViewModel(
                 GlobalYouTubeRepository.instance.completePlaylistPage(initial, applyContentFilters = false)
             }
         cachePlaylist(_playlistId.value ?: return _songs.value, _playlistInfo.value, page.songs)
-        _page.value = page
-        _songs.value = BlockedContent.filterSongs(page.songs)
-        _playlistTrackCount.value = page.songs.size
+        publishLoadedSongs(page.songs, page.sections.playlistSuggestions()) {
+            _page.value = page
+            _playlistTrackCount.value = page.songs.size
+        }
         return _songs.value
     }
 
@@ -299,23 +346,25 @@ class PlaylistViewModel(
                 ?: (if (preferBrowseId) database.dao().playlistByBrowseId(id).first() else null)
                 ?: return false
         val playlistSongs = database.dao().playlistSongs(playlist.id).first()
-        _playlistTrackCount.value = playlistSongs.size
-        _isFavorite.value = playlist.playlist.bookmarkedAt != null
-        _playlistInfo.value =
-            PlaylistItem(
-                id = playlist.playlist.browseId ?: playlist.id,
-                title = playlist.title,
-                thumbnail = playlist.thumbnailUrl,
-                author = resources.getString(R.string.you),
-                songCount = playlist.songCount.toString(),
-                isEditable = playlist.playlist.isEditable,
-                description = playlist.playlist.description,
-                isLocal = playlist.playlist.isLocal || playlist.playlist.browseId == null,
-            )
-        _songs.value =
-            BlockedContent.filterSongs(
-                playlistSongs.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) },
-            )
+        val songs =
+            withContext(Dispatchers.Default) {
+                playlistSongs.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) }
+            }
+        publishLoadedSongs(songs) {
+            _playlistTrackCount.value = playlistSongs.size
+            _isFavorite.value = playlist.playlist.bookmarkedAt != null
+            _playlistInfo.value =
+                PlaylistItem(
+                    id = playlist.playlist.browseId ?: playlist.id,
+                    title = playlist.title,
+                    thumbnail = playlist.thumbnailUrl,
+                    author = resources.getString(R.string.you),
+                    songCount = playlist.songCount.toString(),
+                    isEditable = playlist.playlist.isEditable,
+                    description = playlist.playlist.description,
+                    isLocal = playlist.playlist.isLocal || playlist.playlist.browseId == null,
+                )
+        }
         return true
     }
 
@@ -481,11 +530,22 @@ class PlaylistViewModel(
                         description = playlist.description,
                     ),
                 )
-                loadLibraryPlaylists()
             } catch (e: Exception) {
                 _isFavorite.value = !bookmarked
             }
         }
+    }
+
+    fun moveDisplayedSong(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val displayed = presentation.value.songs
+        val moving = displayed.getOrNull(fromIndex) ?: return
+        val target = displayed.getOrNull(toIndex) ?: return
+        // Preparation may still be catching up with the previous drag move.
+        val source = _songs.value
+        moveSong(source.indexOfFirst { it === moving }, source.indexOfFirst { it === target })
     }
 
     fun moveSong(
@@ -640,7 +700,7 @@ class PlaylistViewModel(
     private fun loadDownloadedSongIds() {
         viewModelScope.launch {
             database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { cached ->
-                _downloadedSongIds.value = cached.map { it.songId }.toSet()
+                _downloadedSongIds.value = withContext(Dispatchers.Default) { cached.mapTo(mutableSetOf()) { it.songId } }
             }
         }
     }
@@ -653,7 +713,7 @@ class PlaylistViewModel(
         playlistInfo: PlaylistItem?,
         songs: List<SongItem>,
     ) {
-        if (playlistInfo != null) database.cacheRemotePlaylist(requestedId, playlistInfo, songs)
+        if (playlistInfo != null) withContext(Dispatchers.IO) { database.cacheRemotePlaylist(requestedId, playlistInfo, songs) }
     }
 
     private suspend fun upsertSong(song: SongItem) {
@@ -680,57 +740,7 @@ class PlaylistViewModel(
             database.dao().upsert(SongArtistMap(songId = song.id, artistId = artistId, position = index))
         }
     }
-
-    private fun loadLibraryPlaylistsAsync() {
-        viewModelScope.launch {
-            loadLibraryPlaylists()
-        }
-    }
-
-    private suspend fun loadLibraryPlaylists() {
-        val localPlaylists =
-            database.dao().bookmarkedPlaylists().first().map { playlist ->
-                PlaylistItem(
-                    id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
-                    title = playlist.name,
-                    thumbnail = playlist.thumbnailUrl,
-                    author = resources.getString(R.string.you),
-                    songCount = playlist.remoteSongCount?.toString(),
-                    isEditable = playlist.isEditable,
-                )
-            }
-        runCatching {
-            localPlaylists +
-                GlobalYouTubeRepository.instance
-                    .getLibrary()
-                    .items
-                    .filterIsInstance<PlaylistItem>()
-                    .filter { it.isEditable }
-                    .filterNot { it.isHiddenLibraryPlaylist() }
-        }.onSuccess { playlists ->
-            _libraryPlaylists.value =
-                deduplicatePlaylists(playlists)
-                    .filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
-        }.onFailure {
-            _libraryPlaylists.value =
-                localPlaylists.filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
-        }
-    }
-
-    private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
-        id.equals("LM", ignoreCase = true) ||
-            id.equals("VLLM", ignoreCase = true) ||
-            id.startsWith("LM:") ||
-            id.equals("RDPN", ignoreCase = true) ||
-            id.equals("VLRDPN", ignoreCase = true) ||
-            id.equals("SE", ignoreCase = true) ||
-            id.equals("VLSE", ignoreCase = true) ||
-            title.equals("Liked Music", ignoreCase = true) ||
-            title.equals("New Episodes", ignoreCase = true) ||
-            title.equals("Episodes for Later", ignoreCase = true)
 }
-
-internal fun deduplicatePlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> = playlists.distinctBy { it.id.removePrefix("VL") }
 
 internal suspend fun Job.joinSuccessfully(): Boolean {
     join()
@@ -747,3 +757,22 @@ private data class PendingRemoteMove(
     val setVideoId: String,
     val successorSetVideoId: String?,
 )
+
+internal data class LoadedPlaylist(
+    val songs: List<SongItem>,
+    val suggestions: List<SongItem>,
+    val presentation: PlaylistPresentation,
+    val sourceIndices: Map<SongItem, Int>,
+)
+
+internal suspend fun prepareLoadedPlaylist(
+    songs: List<SongItem>,
+    suggestions: List<SongItem>,
+    options: PlaylistPresentationOptions,
+): LoadedPlaylist =
+    LoadedPlaylist(
+        songs,
+        suggestions,
+        preparePlaylistPresentation(songs, options),
+        IdentityHashMap<SongItem, Int>().apply { songs.forEachIndexed { index, song -> put(song, index) } },
+    )

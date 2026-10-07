@@ -39,10 +39,11 @@ internal fun PlayerProgressSlider(
     songId: String? = null,
     showTimers: Boolean = true,
 ) {
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val playbackSpeed by viewModel.playbackSpeed.collectAsState()
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
-    val isProgressAnimating = isPlaying && !isPlaybackLoading && !reduceVisualEffects
+    val active = LocalPlayerContentActive.current
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
+    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive()
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    val isProgressAnimating = active && isPlaying && !isPlaybackLoading && !reduceVisualEffects
     val progress =
         if (duration > 0L) {
             (
@@ -58,7 +59,7 @@ internal fun PlayerProgressSlider(
         } else {
             0f
         }
-    val bufferedProgress by viewModel.bufferedProgress.collectAsState()
+    val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
@@ -83,6 +84,7 @@ internal fun PlayerProgressSlider(
         enabled = canSeek,
         isPlaying = isPlaying && !isPlaybackLoading,
         bufferedFraction = bufferedProgress,
+        animate = active && !reduceVisualEffects,
     )
 
     if (showTimers) {

@@ -178,16 +178,19 @@ internal fun AnimatedCoverVideo(
     onError: (() -> Unit)? = null,
     onReadyChanged: ((Boolean) -> Unit)? = null,
     onFrame: ((ImageBitmap?) -> Unit)? = null,
-) = LocalPlayerPlatform.current.AnimatedCoverVideo(
-    url = url,
-    headers = headers,
-    playbackResource = playbackResource,
-    cacheKey = cacheKey,
-    videoBytes = videoBytes,
-    clips = clips,
-    playing = playing,
-    onError = onError,
-    onReadyChanged = onReadyChanged,
-    onFrame = onFrame,
-    modifier = modifier,
-)
+) {
+    if (!LocalPlayerContentActive.current) return
+    LocalPlayerPlatform.current.AnimatedCoverVideo(
+        url = url,
+        headers = headers,
+        playbackResource = playbackResource,
+        cacheKey = cacheKey,
+        videoBytes = videoBytes,
+        clips = clips,
+        playing = playing && LocalPlayerVideoPlaying.current,
+        onError = onError,
+        onReadyChanged = onReadyChanged,
+        onFrame = onFrame,
+        modifier = modifier,
+    )
+}

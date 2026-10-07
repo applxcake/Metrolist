@@ -11,11 +11,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
@@ -87,17 +88,17 @@ internal class CanvasLayers {
     @Composable
     fun Render(
         current: CanvasLayer?,
-        next: CanvasLayer?,
-        previous: CanvasLayer?,
         modifier: Modifier = Modifier,
         onFrame: ((ImageBitmap?) -> Unit)? = null,
     ) {
+        if (!LocalPlayerContentActive.current) return
+        val reduceVisualEffects = rememberReduceVisualEffects()
         if (active?.key != current?.key && (current == null || current.key in ready)) {
-            outgoing = active?.takeIf { it.key in ready }
+            outgoing = active?.takeIf { !reduceVisualEffects && it.key in ready }
             active = current
         }
         val fading = outgoing
-        val retained = active?.takeUnless { it.key == current?.key || it.key == fading?.key }
+        val retained = active?.takeUnless { reduceVisualEffects || it.key == current?.key || it.key == fading?.key }
         LaunchedEffect(fading?.key) {
             delay(CANVAS_CROSSFADE_DURATION_MS.toLong())
             outgoing = null
@@ -105,10 +106,6 @@ internal class CanvasLayers {
         Box(modifier) {
             listOfNotNull(
                 current,
-                next?.takeUnless {
-                    it.key == fading?.key
-                },
-                previous?.takeUnless { it.key == fading?.key },
                 retained,
                 fading,
             ).distinctBy { it.key }.forEach { layer ->
@@ -132,7 +129,7 @@ internal class CanvasLayers {
                         onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
                         onError = { failed = failed + layer.key },
-                        modifier = Modifier.fillMaxSize().alpha(fade),
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },
                     )
                 }
             }

@@ -59,7 +59,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +69,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,10 +101,10 @@ import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.db.isHistoryPlaylistId
+import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
-import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -119,6 +122,7 @@ import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -126,7 +130,6 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
-import java.util.IdentityHashMap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
@@ -166,6 +169,7 @@ fun PlaylistScreen(
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
+    val reduceVisualEffects = rememberReduceVisualEffects()
 
     var showMenu by remember { mutableStateOf(false) }
     val addToPlaylist = rememberSongsPlaylistAdder(koinInject())
@@ -188,21 +192,15 @@ fun PlaylistScreen(
             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
     val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
     val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
-    val displayedSongs =
-        remember(songs, sortType, sortDirection, reorderMode, searchQuery) {
-            val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortType, sortDirection)
-            ordered.filterForPlaylistSearch(searchQuery)
-        }
+    SideEffect {
+        viewModel.presentationOptions.value = PlaylistPresentationOptions(sortType, sortDirection, reorderMode, searchQuery)
+    }
+    val presentation by viewModel.presentation
+    val displayedSongs = presentation.songs
+    val displayedIndexByKey = presentation.indexByKey
 
-    val sourceIndices =
-        remember(songs) { IdentityHashMap<SongItem, Int>().apply { songs.forEachIndexed { index, song -> put(song, index) } } }
+    fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(viewModel.sourceIndices[song] ?: 0)
 
-    fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(sourceIndices[song] ?: 0)
-
-    val displayedIndexByKey =
-        remember(displayedSongs) {
-            displayedSongs.playlistLazyItemKeys().withIndex().associate { (index, key) -> key to index }
-        }
     LaunchedEffect(playlistId, searchQuery) {
         viewModel.cancelSearchLoad()
         if (searchQuery.isNotBlank()) {
@@ -230,37 +228,49 @@ fun PlaylistScreen(
             if (errorMessage == null) viewModel.loadMore(lastVisible)
         }
     }
-    val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
+    val selectedSongs =
+        remember(displayedSongs, selectedSongKeys) {
+            if (selectedSongKeys.isEmpty()) emptyList() else displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
+        }
     val suggestionsTitle = stringResource(R.string.suggestions)
 
     LaunchedEffect(playlistId, songs) {
         if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
     }
 
-    LaunchedEffect(songs, imageLoader, context) {
+    val artworkLookahead = if (reduceVisualEffects) 2 else PLAYLIST_ARTWORK_PREFETCH_COUNT
+    LaunchedEffect(presentation, imageLoader, context, artworkLookahead) {
+        if (reduceVisualEffects) withFrameNanos { }
         snapshotFlow {
             val lastVisibleSongIndex =
                 listState.layoutInfo.visibleItemsInfo
                     .mapNotNull { displayedIndexByKey[it.key] }
                     .maxOrNull()
                     ?: -1
+            if (lastVisibleSongIndex < 0) return@snapshotFlow emptyList<String>()
             displayedSongs
                 .asSequence()
                 .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
-                .take(PLAYLIST_ARTWORK_PREFETCH_COUNT)
+                .take(artworkLookahead)
                 .mapNotNull { it.thumbnail }
                 .distinct()
                 .toList()
         }.distinctUntilChanged()
             .collectLatest { urls ->
-                urls.forEach { url ->
-                    imageLoader.enqueue(
-                        ImageRequest
-                            .Builder(context)
-                            .data(url)
-                            .size(128, 128)
-                            .build(),
-                    )
+                val requests =
+                    urls.map { url ->
+                        imageLoader.enqueue(
+                            ImageRequest
+                                .Builder(context)
+                                .data(url)
+                                .size(128, 128)
+                                .build(),
+                        )
+                    }
+                try {
+                    awaitCancellation()
+                } finally {
+                    requests.forEach { it.dispose() }
                 }
             }
     }
@@ -288,7 +298,7 @@ fun PlaylistScreen(
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scrollBehavior = if (isLandscape) appBarScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
-    val isTopBarCollapsed = scrollBehavior.state.overlappedFraction > 0.5f
+    val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
@@ -353,9 +363,9 @@ fun PlaylistScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (playlistInfo == null && (isLoading || errorMessage == null)) {
+            if (!reduceVisualEffects && playlistInfo == null && (isLoading || errorMessage == null)) {
                 CollectionLoadingPlaceholder(thumbnailHint, Modifier.padding(top = paddingValues.calculateTopPadding()))
-            } else if (playlistInfo == null) {
+            } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(errorMessage ?: stringResource(R.string.error_unknown))
                     TextButton(onClick = { viewModel.loadPlaylist() }) { Text(stringResource(R.string.retry)) }
@@ -364,6 +374,12 @@ fun PlaylistScreen(
                 PlaylistContent(
                     onDownload = { viewModel.withAllSongs(::downloadSongs) },
                     playlist = playlistInfo,
+                    loadingHeader =
+                        if (playlistInfo == null) {
+                            { CollectionLoadingPlaceholder(thumbnailHint) }
+                        } else {
+                            null
+                        },
                     artworkSongs = songs,
                     onEdit =
                         if (isEditablePlaylist) {
@@ -393,6 +409,7 @@ fun PlaylistScreen(
                             null
                         },
                     songs = displayedSongs,
+                    preparedSongKeys = presentation.keys,
                     text = playlistContentText(),
                     onPlayAll = {
                         if (displayedSongs.isNotEmpty()) {
@@ -457,7 +474,7 @@ fun PlaylistScreen(
                     onSearchQueryChange = { searchQuery = it },
                     reorderMode = reorderMode,
                     onArtistClick = onArtistClick,
-                    onReorder = viewModel::moveSong,
+                    onReorder = viewModel::moveDisplayedSong,
                     onReorderDragStarted = {
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                     },

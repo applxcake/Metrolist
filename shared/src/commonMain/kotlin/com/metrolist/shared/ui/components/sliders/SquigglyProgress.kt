@@ -26,6 +26,7 @@ package com.metrolist.shared.ui.components.sliders
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,19 +70,23 @@ internal fun SquigglyProgress(
     val heightFraction by animateFloatAsState(
         targetValue = if (flatten) 0f else 1f,
         animationSpec =
-            tween(
-                durationMillis = if (flatten) 150 else 200,
-                delayMillis = if (flatten) 0 else 30,
-                easing = LinearEasing,
-            ),
+            if (!animate) {
+                snap()
+            } else {
+                tween(
+                    durationMillis = if (flatten) 150 else 200,
+                    delayMillis = if (flatten) 0 else 30,
+                    easing = LinearEasing,
+                )
+            },
         label = "heightFraction",
     )
     val wavelength = 80f
     val lineAmplitude = 6f
     val transitionLength = 1.5f * wavelength
     val path = remember { Path() }
-    LaunchedEffect(isPlaying, animate) {
-        if (!isPlaying || !animate) return@LaunchedEffect
+    LaunchedEffect(isPlaying, animate, isDragging) {
+        if (!isPlaying || !animate || isDragging) return@LaunchedEffect
         var previousFrame = withFrameMillis { it }
         while (isActive) {
             withFrameMillis { time ->

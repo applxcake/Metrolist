@@ -13,6 +13,7 @@ import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
+import com.metrolist.shared.ui.screens.HomeShelfCache
 import com.metrolist.shared.ui.screens.HomeShelfHeaderAction
 import com.metrolist.shared.ui.screens.HomeShelfStyle
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
@@ -21,6 +22,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class HomeSectionCategorizationTest {
@@ -32,6 +35,33 @@ class HomeSectionCategorizationTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun shelfCacheSurvivesLoadingUpdatesButInvalidatesContentTextAndVisibility() {
+        val cache = HomeShelfCache()
+        val state = HomeUiState(speedDialItems = listOf(song("one")))
+        val text = dummyText()
+        val initial = cache.build(state, text, 360.dp)
+        assertSame(initial, cache.build(state.copy(isLoadingMore = true), text, 720.dp))
+        val translated = text.copy(speedDial = "Szybkie wybieranie")
+        val localized = cache.build(state, translated, 360.dp)
+        assertNotSame(initial, localized)
+        assertEquals(translated.speedDial, localized.single().title)
+        val updated = cache.build(state.copy(speedDialItems = listOf(song("two"))), translated, 360.dp)
+        assertEquals(
+            "two",
+            updated
+                .single()
+                .items
+                .single()
+                .id,
+        )
+        Settings.shared.homeSectionVisibility = "${translated.speedDial}:false"
+        assertTrue(cache.build(state, translated, 360.dp).isEmpty())
+        cache.clear()
+        Settings.shared.homeSectionVisibility = ""
+        assertEquals(initial, cache.build(state, text, 360.dp))
     }
 
     @Test

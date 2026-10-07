@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -478,6 +479,7 @@ private fun ExpandablePlaylistTitle(
     playlistId: String? = null,
     collapsedMaxLines: Int = 2,
 ) {
+    val reduceVisualEffects = rememberReduceVisualEffects()
     var isExpanded by remember(playlistId, title) { mutableStateOf(false) }
     var canExpand by remember(playlistId, title) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -494,7 +496,7 @@ private fun ExpandablePlaylistTitle(
         },
         modifier =
             modifier
-                .animateContentSize()
+                .then(if (reduceVisualEffects) Modifier else Modifier.animateContentSize())
                 .border(
                     width = if (isFocused) 3.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,

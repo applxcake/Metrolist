@@ -320,6 +320,11 @@ kotlin {
                 implementation(libs.multiplatform.settings.test)
             }
         }
+        getByName("androidHostTest") {
+            dependencies {
+                implementation("org.robolectric:robolectric:4.17")
+            }
+        }
         getByName("androidDeviceTest") {
             dependencies {
                 implementation(libs.androidx.test.runner)

@@ -781,6 +781,7 @@ fun MobileApp(
                                 val isArtistSubscribed =
                                     rememberArtistSubscription(database, artistId)
                                 MiniPlayer(
+                                    isVisible = !showPlayer,
                                     song = song,
                                     isPlaying = playbackState.isPlaying,
                                     isLoading = playbackState.isLoading,
@@ -1485,7 +1486,9 @@ fun MobileApp(
                 )
             }
 
-            MobilePlaylistActions(playlistWorkflow, database)
+            if (playlistWorkflow.song != null || playlistWorkflow.creating || playlistWorkflow.duplicate != null) {
+                MobilePlaylistActions(playlistWorkflow, database)
+            }
 
             if (YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(

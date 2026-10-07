@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -15,12 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
+import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -34,11 +37,13 @@ fun CrossfadeArtwork(
     contentDescription: String?,
     contentScale: ContentScale,
     modifier: Modifier,
+    animate: Boolean = true,
 ) {
     val crossfadeProgress = if (nextUrl == null) 0f else progress.coerceIn(0f, 1f)
     Box(modifier, contentAlignment = Alignment.Center) {
         LoadingArtwork(
             url = currentUrl,
+            animate = animate,
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = Modifier.matchParentSize().alpha(1f - crossfadeProgress),
@@ -46,6 +51,7 @@ fun CrossfadeArtwork(
         if (crossfadeProgress > 0f) {
             LoadingArtwork(
                 url = nextUrl,
+                animate = animate,
                 contentDescription = null,
                 contentScale = contentScale,
                 modifier = Modifier.matchParentSize().alpha(crossfadeProgress),
@@ -60,6 +66,7 @@ private fun LoadingArtwork(
     contentDescription: String?,
     contentScale: ContentScale,
     modifier: Modifier,
+    animate: Boolean = true,
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
@@ -78,7 +85,14 @@ private fun LoadingArtwork(
     val loaded = state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error || url.isNullOrBlank()
     val imageAlpha by animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
-        animationSpec = tween(220),
+        animationSpec =
+            if (!animate || (state as? AsyncImagePainter.State.Success)?.result?.dataSource ==
+                DataSource.MEMORY_CACHE
+            ) {
+                snap()
+            } else {
+                tween(220)
+            },
         label = "miniPlayerArtworkFade",
     )
     Box(modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
@@ -86,7 +100,7 @@ private fun LoadingArtwork(
             painter = painter,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            modifier = Modifier.fillMaxSize().alpha(imageAlpha),
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },
         )
         if (state is AsyncImagePainter.State.Error) {
             Icon(
@@ -96,6 +110,6 @@ private fun LoadingArtwork(
                 modifier = Modifier.size(28.dp),
             )
         }
-        if (!loaded) ContainedLoadingIndicator(Modifier.size(32.dp).alpha(1f - imageAlpha))
+        if (!loaded && animate) ContainedLoadingIndicator(Modifier.size(32.dp).alpha(1f - imageAlpha))
     }
 }

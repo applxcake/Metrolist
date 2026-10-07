@@ -13,24 +13,8 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-
-@Composable
-internal fun textFitsWidth(
-    text: String,
-    style: TextStyle,
-    width: Int,
-): Boolean =
-    !rememberTextMeasurer()
-        .measure(
-            text = text,
-            style = style,
-            constraints = Constraints(maxWidth = width),
-            maxLines = 1,
-            softWrap = false,
-        ).hasVisualOverflow
 
 /**
  * Shows [text] when it fits the available width, otherwise [compactText]. Built on a plain [Layout]

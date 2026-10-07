@@ -21,13 +21,15 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
@@ -42,8 +44,11 @@ import com.metrolist.shared.repository.LYRICS_PREVIEW_VIDEO_ID
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.CancellationException
 import org.koin.mp.KoinPlatform
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 @Composable
@@ -69,13 +74,21 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
     val duration = maxOf(LYRICS_PREVIEW_DURATION_MS, document?.song?.durationMs ?: 0L, lyrics.maxOfOrNull { it.endTime ?: it.time } ?: 0L)
     var seekPosition by remember(result) { mutableLongStateOf(lyrics.firstOrNull { it.text.isNotBlank() }?.time ?: 0L) }
     var position by remember(result) { mutableLongStateOf(seekPosition) }
-    LaunchedEffect(result, seekPosition, duration) {
-        if (result == null) return@LaunchedEffect
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val frameInterval = if (rememberReduceVisualEffects()) 100.milliseconds else 50.milliseconds
+    var previewPlaying by remember { mutableStateOf(false) }
+    LaunchedEffect(result, seekPosition, duration, lifecycleState, frameInterval) {
+        if (result == null || lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
-        while (true) {
-            withFrameMillis {
-                position = (seekPosition + started.elapsedNow().inWholeMilliseconds) % duration
-            }
+        previewPlaying = true
+        try {
+            do {
+                withPlaybackAnimationFrame(frameInterval) {
+                    position = (seekPosition + started.elapsedNow().inWholeMilliseconds).coerceAtMost(duration)
+                }
+            } while (position < duration)
+        } finally {
+            previewPlaying = false
         }
     }
     val noLyrics = stringResource(Res.string.lyrics_not_found)
@@ -125,7 +138,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                             songwriters = document?.song?.songwriters.orEmpty(),
                             provider = result?.providerName,
                             currentPosition = position,
-                            isPlaying = true,
+                            isPlaying = previewPlaying,
                             onSeek = { seekPosition = it },
                             textColor = MaterialTheme.colorScheme.onSurface,
                             songId = LYRICS_PREVIEW_VIDEO_ID,

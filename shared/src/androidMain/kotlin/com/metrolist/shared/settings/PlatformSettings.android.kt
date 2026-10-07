@@ -32,5 +32,5 @@ internal actual fun defaultKmpSettings(): KmpSettings {
         } ?: error("AndroidContextProvider.applicationContext must be assigned in Application.onCreate before Settings.shared is used")
     val store = appContext.metrolistPreferencesDataStore
     val plaintextSettings = DataStoreSettings(store).toBlockingSettings()
-    return AndroidSecureSettings(appContext, plaintextSettings)
+    return AndroidFileSettings(appContext, AndroidSecureSettings(appContext, plaintextSettings))
 }

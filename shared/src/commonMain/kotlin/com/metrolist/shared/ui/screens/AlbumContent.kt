@@ -237,7 +237,12 @@ fun AlbumContent(
                                         }
                                     }
                                 } else {
-                                    itemsIndexed(displayedSongs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                                    itemsIndexed(displayedSongs, key = {
+                                        index,
+                                        song,
+                                        ->
+                                        "${song.id}_$index"
+                                    }, contentType = { _, _ -> "song" }) { index, song ->
                                         trackContainer(song) {
                                             GroupedListItem(index = index, count = displayedSongs.size) {
                                                 SongListItem(
@@ -278,7 +283,7 @@ fun AlbumContent(
                                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                                             modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                         ) {
-                                            items(otherVersions, key = { it.id }) { other ->
+                                            items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                                 OtherVersionItem(
                                                     album = other,
                                                     onClick = { onAlbumClick(other.id) },
@@ -390,7 +395,12 @@ fun AlbumContent(
                             }
                         }
                     } else {
-                        itemsIndexed(displayedSongs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                        itemsIndexed(displayedSongs, key = {
+                            index,
+                            song,
+                            ->
+                            "${song.id}_$index"
+                        }, contentType = { _, _ -> "song" }) { index, song ->
                             trackContainer(song) {
                                 GroupedListItem(
                                     index = index,
@@ -438,7 +448,7 @@ fun AlbumContent(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                 ) {
-                                    items(otherVersions, key = { it.id }) { other ->
+                                    items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                         OtherVersionItem(
                                             album = other,
                                             onClick = { onAlbumClick(other.id) },

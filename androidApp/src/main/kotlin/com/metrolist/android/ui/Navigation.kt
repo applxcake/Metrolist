@@ -1,5 +1,6 @@
 package com.metrolist.android.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -159,15 +160,15 @@ fun MetrolistNavigationScaffold(
                 if (shouldScrollToTop) onScrollToTop(screen)
             }
         },
-        modifier = modifier,
+        modifier = modifier.background(containerColor),
         navigationVisible = navigationVisible,
         navigationSuiteType = navigationSuiteType,
         navigationSuiteColors =
             NavigationSuiteDefaults.colors(
-                navigationBarContainerColor = containerColor,
-                navigationRailContainerColor = containerColor,
+                navigationBarContainerColor = Color.Transparent,
+                navigationRailContainerColor = Color.Transparent,
             ),
-        containerColor = containerColor,
+        containerColor = Color.Transparent,
         navigationItemVerticalArrangement = Arrangement.Center,
         itemModifier = { screen ->
             val index = screens.indexOf(screen)

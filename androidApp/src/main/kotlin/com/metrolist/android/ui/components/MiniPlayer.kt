@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -91,6 +90,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.util.UnstableApi
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -116,6 +118,7 @@ import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.haptics.HapticFeedbackManager
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -200,10 +203,14 @@ fun MiniPlayer(
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
     val swipeThreshold = 100f * sensitivityFactor
 
-    val arcAlpha by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.5f,
-        label = "arcAlpha",
-    )
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
+    val marqueeModifier = rememberTrackMarquee(song.id, miniPlayerActive, 10_000L)
+    val arcAlpha =
+        animateFloatAsState(
+            targetValue = if (isPlaying) 1f else 0.5f,
+            label = "arcAlpha",
+        )
 
     Box(
         modifier =
@@ -230,10 +237,11 @@ fun MiniPlayer(
     ) {
         MiniPlayerCard(
             currentSong = song,
+            marqueeModifier = marqueeModifier,
             nextArtworkUrl = crossfadeState?.nextSong?.thumbnail,
             artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
             isPlaying = isPlaying,
-            isPlaybackLoading = isPlaybackLoading,
+            isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },
             bufferedProgress = { bufferedProgress.value },
             arcAlpha = arcAlpha,
@@ -274,7 +282,7 @@ fun MiniPlayer(
                     hasVideo = playbackResource?.hasVideo == true,
                     presentationAllowed =
                         Settings.shared.playVideosInMiniPlayer &&
-                            (bottomSheetState == null || bottomSheetState.isCollapsed),
+                            miniPlayerActive,
                 ),
             focusRequester = cardFocusRequester,
         )
@@ -362,13 +370,14 @@ private fun onHorizontalDragEnd(
 @Composable
 internal fun MiniPlayerCard(
     currentSong: SongItem,
+    marqueeModifier: Modifier,
     nextArtworkUrl: String? = null,
     artworkCrossfadeProgress: Float = 0f,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
     bufferedProgress: () -> Float = { 0f },
-    arcAlpha: Float,
+    arcAlpha: State<Float>,
     dragOffset: State<Offset>,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
@@ -535,6 +544,7 @@ internal fun MiniPlayerCard(
 
             MiniPlayerContent(
                 currentSong = currentSong,
+                marqueeModifier = marqueeModifier,
                 artworkUrl = artworkUrl,
                 nextArtworkUrl = nextArtworkUrl,
                 artworkCrossfadeProgress = artworkCrossfadeProgress,
@@ -600,13 +610,14 @@ internal fun MiniPlayerCard(
 @Composable
 private fun MiniPlayerContent(
     currentSong: SongItem,
+    marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
     artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
-    arcAlpha: Float,
+    arcAlpha: State<Float>,
     contentColor: Color,
     secondaryContentColor: Color,
     buttonBorderColor: Color,
@@ -626,6 +637,7 @@ private fun MiniPlayerContent(
     if (miniPlayerType == MiniPlayerType.MODERN) {
         ModernMiniPlayerContent(
             currentSong = currentSong,
+            marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
             nextArtworkUrl = nextArtworkUrl,
             artworkCrossfadeProgress = artworkCrossfadeProgress,
@@ -649,6 +661,7 @@ private fun MiniPlayerContent(
     } else {
         VintageMiniPlayerContent(
             currentSong = currentSong,
+            marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
             nextArtworkUrl = nextArtworkUrl,
             artworkCrossfadeProgress = artworkCrossfadeProgress,
@@ -670,13 +683,14 @@ private fun MiniPlayerContent(
 @Composable
 private fun ModernMiniPlayerContent(
     currentSong: SongItem,
+    marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
     artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
-    arcAlpha: Float,
+    arcAlpha: State<Float>,
     contentColor: Color,
     secondaryContentColor: Color,
     buttonBorderColor: Color,
@@ -732,7 +746,7 @@ private fun ModernMiniPlayerContent(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier = marqueeModifier,
             )
 
             Text(
@@ -742,7 +756,7 @@ private fun ModernMiniPlayerContent(
                 lineHeight = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier = marqueeModifier,
             )
         }
 
@@ -842,6 +856,7 @@ private fun MiniPlayerLikeButton(
 @Composable
 private fun VintageMiniPlayerContent(
     currentSong: SongItem,
+    marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
     artworkCrossfadeProgress: Float,
@@ -902,7 +917,7 @@ private fun VintageMiniPlayerContent(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier = marqueeModifier,
             )
 
             Text(
@@ -911,7 +926,7 @@ private fun VintageMiniPlayerContent(
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier = marqueeModifier,
             )
         }
 
@@ -978,7 +993,7 @@ private fun PlayButtonWithProgress(
     primaryColor: Color,
     outlineColor: Color,
     onClick: () -> Unit,
-    arcAlpha: Float = 1f,
+    arcAlpha: State<Float>,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -997,7 +1012,7 @@ private fun PlayButtonWithProgress(
                     val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
 
                     drawArc(
-                        color = trackColor.copy(alpha = trackColor.alpha * arcAlpha),
+                        color = trackColor.copy(alpha = trackColor.alpha * arcAlpha.value),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -1006,7 +1021,7 @@ private fun PlayButtonWithProgress(
                         style = stroke,
                     )
                     drawArc(
-                        color = primaryColor.copy(alpha = primaryColor.alpha * arcAlpha),
+                        color = primaryColor.copy(alpha = primaryColor.alpha * arcAlpha.value),
                         startAngle = -90f,
                         sweepAngle = 360f * progress().coerceIn(0f, 1f),
                         useCenter = false,

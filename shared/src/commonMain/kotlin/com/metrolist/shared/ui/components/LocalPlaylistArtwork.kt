@@ -1,13 +1,13 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,7 +22,7 @@ fun LocalPlaylistArtwork(
     thumbnails: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(
+    Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
@@ -30,7 +30,7 @@ fun LocalPlaylistArtwork(
             Icon(
                 imageVector = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = null,
-                modifier = Modifier.size(maxWidth / 3),
+                modifier = Modifier.fillMaxWidth(1f / 3f).aspectRatio(1f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {

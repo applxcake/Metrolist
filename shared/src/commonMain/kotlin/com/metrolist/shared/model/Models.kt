@@ -112,7 +112,15 @@ data class PlaylistItem(
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =
     if (isLocal) {
-        copy(artworkThumbnails = songs.mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }.distinct().take(4))
+        copy(
+            artworkThumbnails =
+                songs
+                    .asSequence()
+                    .mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }
+                    .distinct()
+                    .take(4)
+                    .toList(),
+        )
     } else {
         this
     }

@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.components.sliders
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 
 /** Metrolist's slider visuals with native seeking on every platform and in style previews. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -58,6 +60,7 @@ fun PlaybackProgressSlider(
     style: SliderStyle = Settings.shared.sliderStyle,
     colors: SliderColors = SliderDefaults.colors(),
     bufferedFraction: Float = 0f,
+    animate: Boolean = true,
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -68,9 +71,9 @@ fun PlaybackProgressSlider(
     val dragging by interactionSource.collectIsDraggedAsState()
     val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
-    // Heap-size heuristics must not disable the chosen slider's animations.
+    val reduceVisualEffects = rememberReduceVisualEffects()
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionEnabled = motionScale > 0f
+    val motionEnabled = animate && !reduceVisualEffects && motionScale > 0f
 
     Slider(
         value = value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
@@ -116,7 +119,7 @@ fun PlaybackProgressSlider(
                     // Ported from Metrolist's WavySlider: spring amplitude and 8dp round thumb.
                     val amplitude by animateFloatAsState(
                         targetValue = if (isPlaying) 1f else 0f,
-                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                        animationSpec = if (animate) ProgressIndicatorDefaults.ProgressAnimationSpec else snap(),
                         label = "amplitude",
                     )
                     val stroke = with(LocalDensity.current) { Stroke(width = trackThickness.toPx(), cap = StrokeCap.Round) }
@@ -140,7 +143,7 @@ fun PlaybackProgressSlider(
                                 gapSize = 12.dp,
                                 amplitude = { progress -> if (progress > 0f) amplitude else 0f },
                                 waveSpeed =
-                                    if (motionEnabled &&
+                                    if (motionEnabled && isPlaying && !dragging &&
                                         !isBuffer
                                     ) {
                                         WavyProgressIndicatorDefaults.LinearDeterminateWavelength

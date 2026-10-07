@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,6 +28,44 @@ class BottomSheetStateTest {
                 frame += 16_000_000L
                 return onFrame(frame)
             }
+        }
+
+    @Test
+    fun expensiveContentIsActiveOnlyAfterExpansionFinishesAndWhileNotDragging() =
+        runTest(frameClock) {
+            val position = Animatable(100.dp, Dp.VectorConverter).apply { updateBounds(0.dp, 900.dp) }
+            val state = BottomSheetState(DraggableState {}, this, position, {}, 100.dp)
+            assertFalse(state.isSettledExpanded)
+            state.expandSoft()
+            runCurrent()
+            assertFalse(state.isSettledExpanded)
+            advanceUntilIdle()
+            assertTrue(state.isSettledExpanded)
+
+            state.isDragging = true
+            assertFalse(state.isSettledExpanded)
+            state.isDragging = false
+            assertTrue(state.isSettledExpanded)
+
+            state.collapseSoft()
+            runCurrent()
+            assertFalse(state.isSettledExpanded)
+            advanceUntilIdle()
+            assertTrue(state.isCollapsed)
+            assertFalse(state.isSettledExpanded)
+        }
+
+    @Test
+    fun nearlyExpandedSheetDoesNotOccludeTheContentBehindIt() =
+        runTest {
+            val position = Animatable(899.75.dp, Dp.VectorConverter).apply { updateBounds(0.dp, 900.dp) }
+            val state = BottomSheetState(DraggableState {}, this, position, {}, 100.dp)
+            assertTrue(state.isExpanded)
+            assertFalse(state.isSettledExpanded)
+            position.snapTo(900.dp)
+            assertTrue(state.isSettledExpanded)
+            state.isDragging = true
+            assertFalse(state.isSettledExpanded)
         }
 
     @Test

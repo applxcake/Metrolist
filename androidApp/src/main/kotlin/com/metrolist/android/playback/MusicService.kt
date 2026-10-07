@@ -120,6 +120,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.inject
@@ -179,6 +180,8 @@ class MusicService :
     MediaLibraryService(),
     KoinComponent {
     companion object {
+        private val playbackPersistenceWriter = PlaybackPersistenceWriter { Settings.shared.persistentPlaybackState = it }
+        private var finalPlaybackPersistence: Job? = null
         private const val TAG = "MusicService"
         private const val MUSIC_VIDEO_TAG = "MusicVideo"
         const val ACTION_OPEN_PLAYER = "action_open_player"
@@ -261,8 +264,7 @@ class MusicService :
     private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
     private val healthyQueueRequestIds = linkedSetOf<Long>()
 
-    private val playbackPersistenceWriter =
-        PlaybackPersistenceWriter { Settings.shared.persistentPlaybackState = it }
+    private var lastPersistenceState: PersistPlayerState? = null
     private val playbackPersistenceRequests = Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
 
     @Volatile
@@ -682,12 +684,19 @@ class MusicService :
         transitions.observe(sleepTimerController)
         queueCoordinator.observeAutoLoadMore()
         serviceScope.launch {
-            combine(player.currentPosition, player.currentPlaybackResource, player.currentSong) { position, resource, song ->
-                Triple(position, resource, song)
-            }.collectLatest { (position, resource, song) ->
+            combine(
+                player.currentPosition
+                    .map {
+                        it >= HEALTHY_PLAYBACK_THRESHOLD_MS
+                    }.distinctUntilChanged(),
+                player.currentPlaybackResource,
+                player.currentSong,
+            ) { healthy, resource, song ->
+                Triple(healthy, resource, song)
+            }.collectLatest { (healthy, resource, song) ->
                 val requestId = player.latestQueuePlaybackRequestId
                 if (
-                    position >= HEALTHY_PLAYBACK_THRESHOLD_MS &&
+                    healthy &&
                     resource != null &&
                     song != null &&
                     requestId !in healthyQueueRequestIds
@@ -1330,7 +1339,11 @@ class MusicService :
     private fun startPlaybackPersistence() {
         serviceScope.launch(Dispatchers.IO) {
             for (request in playbackPersistenceRequests) {
-                playbackPersistenceWriter.write(request)
+                try {
+                    playbackPersistenceWriter.write(request)
+                } catch (error: Exception) {
+                    Timber.e(error, "Failed to persist playback")
+                }
             }
         }
         serviceScope.launch {
@@ -1350,7 +1363,7 @@ class MusicService :
         serviceScope.launch {
             snapshotFlow { Settings.shared.persistentQueue }
                 .distinctUntilChanged()
-                .collect { savePlaybackStateSync() }
+                .collect { saveFinalPlaybackState() }
         }
     }
 
@@ -1359,12 +1372,22 @@ class MusicService :
 
     private fun savePlaybackState() {
         if (restoringPersistedPlayback && Settings.shared.persistentQueue) return
-        playbackPersistenceRequests.trySend(playbackPersistenceWriter.request(buildPersistPlayerState()))
+        val state = buildPersistPlayerState()
+        if (!shouldPersistPlaybackState(lastPersistenceState, state)) return
+        lastPersistenceState = state
+        playbackPersistenceRequests.trySend(playbackPersistenceWriter.request(state))
     }
 
-    private fun savePlaybackStateSync() {
-        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return
-        playbackPersistenceWriter.writeCurrent(buildPersistPlayerState())
+    private fun saveFinalPlaybackState(): Job? {
+        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return finalPlaybackPersistence
+        val request = playbackPersistenceWriter.request(buildPersistPlayerState())
+        // The final checkpoint must outlive serviceScope cancellation, but must not serialize or fsync on main.
+        finalPlaybackPersistence =
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { playbackPersistenceWriter.write(request) }
+                    .onFailure { Timber.e(it, "Failed to persist playback") }
+            }
+        return finalPlaybackPersistence
     }
 
     private suspend fun restorePersistedPlayback() {
@@ -1372,14 +1395,15 @@ class MusicService :
             Settings.shared.pendingContinuePlayback = false
             return
         }
-        val raw = Settings.shared.persistentPlaybackState
-        if (raw.isBlank()) {
-            Settings.shared.pendingContinuePlayback = false
-            return
-        }
         val expectedQueueSessionId = queueCoordinator.queueSessionId
         restoringPersistedPlayback = true
         try {
+            finalPlaybackPersistence?.join()
+            val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
+            if (raw.isBlank()) {
+                Settings.shared.pendingContinuePlayback = false
+                return
+            }
             val persistedState =
                 withContext(Dispatchers.Default) {
                     playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
@@ -1651,14 +1675,19 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        savePlaybackStateSync()
+        val checkpoint = saveFinalPlaybackState()
         if (Settings.shared.stopMusicOnTaskClear) {
-            pauseAllPlayersAndStopSelf()
+            serviceScope.launch {
+                checkpoint?.join()
+                pauseAllPlayersAndStopSelf()
+            }
         }
     }
 
     override fun onDestroy() {
-        savePlaybackStateSync()
+        // Android has no suspending destruction callback; wait for IO before releasing the final snapshot.
+        val checkpoint = saveFinalPlaybackState()
+        runBlocking { checkpoint?.join() }
         isRunning = false
         if (Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()

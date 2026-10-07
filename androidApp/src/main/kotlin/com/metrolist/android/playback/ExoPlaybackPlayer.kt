@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.audiofx.AudioEffect
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -27,7 +28,6 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -114,9 +114,6 @@ private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
 private const val MAX_SWITCH_RETARGETS = 3
 private const val STATE_UPDATE_INTERVAL_MS = 100L
-private const val BACKGROUND_POLL_INTERVAL_MS = 500L
-private const val PLAYBACK_TARGET_BUFFER_BYTES =
-    DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE_FOR_LOCAL_PLAYBACK + DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
 
 internal fun queuePlaybackSongToRetry(
     selectedSong: SongItem?,
@@ -243,15 +240,6 @@ internal fun shouldEnableVideoTrackAfterWarmup(
         hasSurface = hasSurface,
     )
 
-internal fun createPlaybackLoadControl(bufferForPlaybackMs: Int = 2_000) =
-    DefaultLoadControl
-        .Builder()
-        .setBufferDurationsMs(10_000, 20_000, bufferForPlaybackMs, 5_000)
-        .setTargetBufferBytes(PLAYBACK_TARGET_BUFFER_BYTES)
-        .setPrioritizeTimeOverSizeThresholds(false)
-        .setBackBuffer(5_000, true)
-        .build()
-
 internal enum class AndroidPlaybackPlayerRole(
     val handlesAudioFocus: Boolean,
 ) {
@@ -366,6 +354,14 @@ class ExoPlaybackPlayer(
     private var queueTrackChangePending = false
     private var speculativeQueueReplacementPreparation = false
     private var progressJob: Job? = null
+    private val progressUiActive = MutableStateFlow(false)
+    private var lastReportingSampleAtMs = Long.MIN_VALUE
+    private var lastReportedInstance = 0L
+
+    override fun setProgressUiActive(active: Boolean) {
+        progressUiActive.value = active
+    }
+
     private var sleepTimerGain = 1f
     private var transitionGain = 1f
     private var nextTransitionGain = 0f
@@ -538,17 +534,31 @@ class ExoPlaybackPlayer(
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
-                // Only tick at UI rate while an activity is visible; background playback needs no 40Hz position updates.
+                // A visible mini player needs only coarse samples; lyrics and the expanded slider opt into fine polling.
                 val appVisible =
                     ProcessLifecycleOwner
                         .get()
                         .lifecycle.currentStateFlow
                         .map { it.isAtLeast(Lifecycle.State.STARTED) }
-                combine(_isPlaying, appVisible, ::Pair).distinctUntilChanged().collectLatest { (isPlaying, visible) ->
+                        .combine(progressUiActive) { visible, active -> visible && active }
+                combine(_isPlaying, appVisible, _playbackSpeed) { isPlaying, visible, speed ->
+                    Triple(isPlaying, visible, speed)
+                }.combine(snapshotFlow { Settings.shared.crossfadeEnabled to Settings.shared.crossfadeDuration }) { playback, crossfade ->
+                    playback to crossfade
+                }.collectLatest { (playback, crossfade) ->
+                    val (isPlaying, visible, speed) = playback
                     updateProgressState(reportSample = true)
                     // UI consumers interpolate between samples per frame; faster publishing redraws the window on every tick.
-                    val pollIntervalMs = if (visible) STATE_UPDATE_INTERVAL_MS else BACKGROUND_POLL_INTERVAL_MS
                     while (isPlaying) {
+                        val pollIntervalMs =
+                            playbackPollIntervalMs(
+                                fineProgressActive = visible,
+                                positionMs = exo.currentPosition,
+                                durationMs = exo.duration,
+                                playbackSpeed = speed,
+                                crossfadeEnabled = crossfade.first,
+                                crossfadeDurationMs = (crossfade.second * 1_000f).toLong().coerceAtLeast(1_000L),
+                            )
                         delay(pollIntervalMs.milliseconds)
                         updateProgressState(reportSample = true)
                     }
@@ -2100,7 +2110,17 @@ class ExoPlaybackPlayer(
         _currentPosition.value = position
         _bufferedPosition.value = exo.bufferedPosition.coerceAtLeast(0L)
         _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
-        if (reportSample) {
+        val now = SystemClock.elapsedRealtime()
+        if (reportSample &&
+            (
+                lastReportedInstance != currentInstance ||
+                    lastReportingSampleAtMs == Long.MIN_VALUE ||
+                    now - lastReportingSampleAtMs >= 1_000L ||
+                    !exo.isPlaying
+            )
+        ) {
+            lastReportingSampleAtMs = now
+            lastReportedInstance = currentInstance
             reportingPositionForSample(currentInstance, position)?.let { reportingPosition ->
                 playbackReporter.onPlaybackSample(
                     playbackInstanceId = currentInstance,

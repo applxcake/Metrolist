@@ -311,6 +311,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
+    testImplementation("org.robolectric:robolectric:4.17")
     testImplementation(libs.multiplatform.settings.test)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
 

@@ -1,17 +1,21 @@
 package com.metrolist.shared.youtube.playback
 
 import android.content.Context
+import android.os.SystemClock
 import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class AndroidTokenProvider(
-    private val context: Context,
+    context: Context,
 ) : TokenProvider {
     override val capabilities =
         TokenProviderCapabilities(
@@ -21,10 +25,9 @@ class AndroidTokenProvider(
 
     private val mutex = Mutex()
     private val resultCache = mutableMapOf<String, CachedResult>()
-    private var minter: BotGuardPoTokenMinter? = null
+    private val remote by lazy { RemotePoTokenMinter(context) }
     private var minterVisitorData: String? = null
     private var minterCookie: String? = null
-    private var playerRequestToken: String? = null
     private var unavailableVisitorData: String? = null
     private var unavailableCookie: String? = null
     private var unavailableUntilMs = 0L
@@ -34,110 +37,77 @@ class AndroidTokenProvider(
         visitorData: String,
         cookie: String?,
     ): PoTokenResult? =
-        mutex.withLock {
-            if (minter?.let { it.isDead || it.isExpired } == true) {
-                resetMinter()
-            }
-            val nowMs = System.currentTimeMillis()
-            val elapsedNowMs = android.os.SystemClock.elapsedRealtime()
-            resultCache[videoId]
-                ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
-                ?.let {
-                    YtLogger.d(TAG, "getPoToken cache hit target=video")
-                    return@withLock it.result
+        withContext(Dispatchers.Main.immediate) {
+            mutex.withLock {
+                val nowMs = System.currentTimeMillis()
+                resultCache.entries.removeAll { nowMs >= it.value.expiresAtMs }
+                val elapsedNowMs = SystemClock.elapsedRealtime()
+                resultCache[videoId]
+                    ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
+                    ?.let {
+                        YtLogger.d(TAG, "getPoToken cache hit target=video")
+                        return@withLock it.result
+                    }
+                if (
+                    visitorData == unavailableVisitorData &&
+                    cookie == unavailableCookie &&
+                    elapsedNowMs < unavailableUntilMs
+                ) {
+                    YtLogger.d(TAG, "getPoToken unavailable cooldown hit target=video")
+                    return@withLock null
                 }
-            if (
-                visitorData == unavailableVisitorData &&
-                cookie == unavailableCookie &&
-                elapsedNowMs < unavailableUntilMs
-            ) {
-                YtLogger.d(TAG, "getPoToken unavailable cooldown hit target=video")
-                return@withLock null
-            }
 
-            try {
-                val activeMinter = getOrCreateMinter(visitorData, cookie, videoId)
-                val sessionToken =
-                    playerRequestToken
-                        ?: activeMinter.generate(visitorData).also { playerRequestToken = it }
-                val videoToken = activeMinter.generate(videoId)
-                val result =
-                    PoTokenResult(
-                        playerRequestToken = sessionToken,
-                        streamingDataToken = videoToken,
-                        visitorData = visitorData,
+                try {
+                    if (minterVisitorData != visitorData || minterCookie != cookie) resetMinter()
+                    val minted = remote.mint(videoId, visitorData, cookie)
+                    minterVisitorData = visitorData
+                    minterCookie = cookie
+                    val result = minted.result
+                    clearFailureCooldown()
+                    resultCache[videoId] =
+                        CachedResult(
+                            visitorData = visitorData,
+                            cookie = cookie,
+                            result = result,
+                            expiresAtMs = minOf(nowMs + TOKEN_CACHE_TTL_MS, minted.expiresAtMs),
+                        )
+                    YtLogger.d(
+                        TAG,
+                        "getPoToken success target=video elapsed=${SystemClock.elapsedRealtime() - elapsedNowMs}ms",
                     )
-                clearFailureCooldown()
-                resultCache[videoId] =
-                    CachedResult(
-                        visitorData = visitorData,
-                        cookie = cookie,
-                        result = result,
-                        expiresAtMs = nowMs + TOKEN_CACHE_TTL_MS,
+                    result
+                } catch (error: CancellationException) {
+                    resetMinter()
+                    throw error
+                } catch (error: Exception) {
+                    YtLogger.w(
+                        TAG,
+                        "getPoToken failed target=video elapsed=${SystemClock.elapsedRealtime() - elapsedNowMs}ms type=${error::class.simpleName}",
                     )
-                YtLogger.d(
-                    TAG,
-                    "getPoToken success target=video elapsed=${android.os.SystemClock.elapsedRealtime() - elapsedNowMs}ms",
-                )
-                result
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                YtLogger.w(
-                    TAG,
-                    "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - elapsedNowMs}ms type=${error::class.simpleName}",
-                )
-                resetMinter()
-                unavailableVisitorData = visitorData
-                unavailableCookie = cookie
-                unavailableUntilMs = android.os.SystemClock.elapsedRealtime() + FAILURE_COOLDOWN_MS
-                null
+                    resetMinter()
+                    unavailableVisitorData = visitorData
+                    unavailableCookie = cookie
+                    unavailableUntilMs = SystemClock.elapsedRealtime() + FAILURE_COOLDOWN_MS
+                    null
+                }
             }
         }
 
     override suspend fun close() {
-        mutex.withLock {
-            resetMinter()
-            clearFailureCooldown()
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            mutex.withLock {
+                resetMinter()
+                clearFailureCooldown()
+            }
         }
     }
 
-    override suspend fun invalidateAttestation() {
-        mutex.withLock {
-            resetMinter()
-            clearFailureCooldown()
-        }
-    }
-
-    private suspend fun getOrCreateMinter(
-        visitorData: String,
-        cookie: String?,
-        videoId: String,
-    ): BotGuardPoTokenMinter {
-        val existing = minter
-        if (
-            existing != null &&
-            !existing.isDead &&
-            !existing.isExpired &&
-            minterVisitorData == visitorData &&
-            minterCookie == cookie
-        ) {
-            return existing
-        }
-        resetMinter()
-        return BotGuardPoTokenMinter.create(context, visitorData, cookie, videoId).also {
-            minter = it
-            minterVisitorData = visitorData
-            minterCookie = cookie
-        }
-    }
+    override suspend fun invalidateAttestation() = close()
 
     private fun resetMinter() {
-        minter?.close()
-        minter = null
+        remote.close()
         minterVisitorData = null
         minterCookie = null
-        playerRequestToken = null
         resultCache.clear()
     }
 

@@ -5,9 +5,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 class AndroidPlaybackController(
@@ -49,7 +51,7 @@ class AndroidPlaybackController(
             isLoading,
             ->
             state.copy(castState = castState, castDevices = castDevices, isLoading = isLoading)
-        }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(0), PlaybackUiState())
 
     override fun play(
         song: SongItem,

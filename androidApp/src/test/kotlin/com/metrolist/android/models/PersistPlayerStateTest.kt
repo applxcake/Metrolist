@@ -2,6 +2,9 @@ package com.metrolist.android.models
 
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +15,34 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 class PersistPlayerStateTest {
+    @Test
+    fun joinedIoCheckpointFinishesStorageBeforeTeardownAndRejectsOlderQueuedWrites() =
+        runBlocking {
+            val writeStarted = CountDownLatch(1)
+            val releaseWrite = CountDownLatch(1)
+            var stored = ""
+            val writer =
+                PlaybackPersistenceWriter {
+                    writeStarted.countDown()
+                    check(releaseWrite.await(5, TimeUnit.SECONDS))
+                    stored = it
+                }
+            val older = writer.request(persistedState("old"))
+            val finalState = persistedState("final").copy(currentPosition = 12_345)
+            val request = writer.request(finalState)
+            val checkpoint = launch(Dispatchers.IO) { writer.write(request) }
+            try {
+                assertTrue(writeStarted.await(5, TimeUnit.SECONDS))
+                assertFalse(checkpoint.isCompleted)
+                assertEquals("", stored)
+            } finally {
+                releaseWrite.countDown()
+            }
+            checkpoint.join()
+            writer.write(older)
+            assertEquals(finalState, playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
+        }
+
     @Test
     fun requestDoesNotWaitForSlowStorageWrite() {
         val writeStarted = CountDownLatch(1)

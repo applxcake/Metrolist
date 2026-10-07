@@ -13,7 +13,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
@@ -58,8 +59,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.ThumbnailCornerRadius
@@ -114,17 +118,20 @@ fun MetadataLink(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    if (!enabled || id == null || onClick == null) {
+        Text(text, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val currentClick = rememberUpdatedState(onClick)
     val linkStyles =
         TextLinkStyles(
             focusedStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
             hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
         )
     val annotatedText =
-        buildAnnotatedString {
-            if (enabled && id != null && onClick != null) {
-                withLink(LinkAnnotation.Clickable(id, linkStyles) { onClick(id) }) { append(text) }
-            } else {
-                append(text)
+        remember(text, id, enabled, linkStyles) {
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Clickable(id, linkStyles) { currentClick.value(id) }) { append(text) }
             }
         }
     MetadataText(annotatedText, modifier, style, color)
@@ -139,6 +146,12 @@ fun ArtistSubtitle(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     clickable: Boolean = true,
 ) {
+    if (!clickable || onArtistClick == null) {
+        val text = remember(artists, ArtistNameAliases.aliases) { artists.joinToString { it.displayName } }
+        Text(text, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val currentClick = rememberUpdatedState(onArtistClick)
     val linkStyles =
         TextLinkStyles(
             style = SpanStyle(color = color),
@@ -146,23 +159,25 @@ fun ArtistSubtitle(
             hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
         )
     val text =
-        buildAnnotatedString {
-            artists.forEachIndexed { index, artist ->
-                val artistId = artist.id
-                if (clickable && artistId != null && onArtistClick != null) {
-                    withLink(
-                        LinkAnnotation.Clickable(
-                            tag = artistId,
-                            styles = linkStyles,
-                            linkInteractionListener = { onArtistClick(artistId) },
-                        ),
-                    ) {
+        remember(artists, linkStyles, ArtistNameAliases.aliases) {
+            buildAnnotatedString {
+                artists.forEachIndexed { index, artist ->
+                    val artistId = artist.id
+                    if (artistId != null) {
+                        withLink(
+                            LinkAnnotation.Clickable(
+                                tag = artistId,
+                                styles = linkStyles,
+                                linkInteractionListener = { currentClick.value(artistId) },
+                            ),
+                        ) {
+                            append(artist.displayName)
+                        }
+                    } else {
                         append(artist.displayName)
                     }
-                } else {
-                    append(artist.displayName)
+                    if (index < artists.lastIndex) append(", ")
                 }
-                if (index < artists.lastIndex) append(", ")
             }
         }
     MetadataText(text, modifier, style, color)
@@ -773,52 +788,51 @@ private fun SongSubtitle(
     modifier: Modifier,
     showCount: Boolean = true,
 ) {
-    val artistText =
-        song.artists.joinToString { it.displayName }.ifEmpty {
-            stringResource(
-                when {
-                    song.isOfficialMusicVideo -> Res.string.music_video_type
-                    song.isVideoSong -> Res.string.video_type
-                    else -> Res.string.song_type
-                },
-            )
-        }
     val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
-    BoxWithConstraints(modifier) {
-        val suffix =
-            if (textFitsWidth(
-                    "$artistText • $fullSuffix",
-                    style,
-                    constraints.maxWidth,
-                )
-            ) {
-                fullSuffix
-            } else {
-                fullSuffix.withoutPlaybackCountLabel()
-            }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val compactSuffix = fullSuffix.withoutPlaybackCountLabel()
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Layout(
+        modifier = modifier,
+        content = {
             if (song.artists.isNotEmpty()) {
-                ArtistSubtitle(song.artists, onArtistClick, Modifier.weight(1f, fill = false), style, clickable = clickable)
+                ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
             } else {
                 Text(
-                    artistText,
-                    Modifier.weight(1f, fill = false),
+                    stringResource(
+                        when {
+                            song.isOfficialMusicVideo -> Res.string.music_video_type
+                            song.isVideoSong -> Res.string.video_type
+                            else -> Res.string.song_type
+                        },
+                    ),
                     style = style,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = color,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (suffix.isNotEmpty()) {
+            for (suffix in listOf(fullSuffix, compactSuffix)) {
                 Text(
-                    " • $suffix",
+                    if (suffix.isEmpty()) "" else " • $suffix",
                     style = style,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = color,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
+        val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
+        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else measurables[2].measure(loose)
+        val artist = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - suffix.width).coerceAtLeast(0)))
+        val width = constraints.constrainWidth(artist.width + suffix.width)
+        val height = constraints.constrainHeight(maxOf(artist.height, suffix.height))
+        layout(width, height) {
+            artist.placeRelative(0, (height - artist.height) / 2)
+            suffix.placeRelative(artist.width, (height - suffix.height) / 2)
         }
     }
 }

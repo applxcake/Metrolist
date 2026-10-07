@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -146,6 +147,13 @@ class PlayerConnection(
     }
 
     private var musicService: MusicService? = null
+    private var progressUiActive = false
+
+    override fun setProgressUiActive(active: Boolean) {
+        progressUiActive = active
+        musicService?.player?.setProgressUiActive(active)
+    }
+
     private var queueUndo: QueueUndo? = null
     private var playlistRequestGeneration = 0L
     private val readinessListener =
@@ -330,6 +338,7 @@ class PlayerConnection(
 
     private fun observeService(service: MusicService) {
         val player = service.player
+        player.setProgressUiActive(progressUiActive)
         updatePlaybackState(player.playbackState)
         player.addPlayerListener(readinessListener)
         wantsPlaybackMutableState.value = player.wantsPlayback
@@ -361,25 +370,13 @@ class PlayerConnection(
             player.playbackPitch.collect { _playbackPitchFlow.value = it }
         }
         scope.launch {
-            player.currentPosition.collect {
+            combine(player.currentPosition, player.duration, player.bufferedPosition) { position, duration, buffered ->
+                Triple(position, duration, buffered)
+            }.flowOn(Dispatchers.Default).collect { (position, duration, buffered) ->
                 if (!_castState.value.isConnected) {
-                    _currentPosition.value = it
-                    updateProgress()
-                }
-            }
-        }
-        scope.launch {
-            player.duration.collect {
-                if (!_castState.value.isConnected) {
-                    _duration.value = it
-                    updateProgress()
-                }
-            }
-        }
-        scope.launch {
-            player.bufferedPosition.collect {
-                if (!_castState.value.isConnected) {
-                    _bufferedPosition.value = it
+                    _currentPosition.value = position
+                    _duration.value = duration
+                    _bufferedPosition.value = buffered
                     updateProgress()
                 }
             }

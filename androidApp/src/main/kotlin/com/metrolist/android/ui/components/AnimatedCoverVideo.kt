@@ -1,13 +1,18 @@
 package com.metrolist.android.ui.components
 
 import android.content.Context
-import android.graphics.Color
-import android.view.LayoutInflater
+import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.view.Gravity
+import android.view.Surface
 import android.view.TextureView
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -15,19 +20,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -37,8 +40,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
-import com.metrolist.android.R
 import com.metrolist.android.playback.buildVideoMediaSource
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.player.CanvasCache
@@ -51,8 +52,13 @@ import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.concurrent.CopyOnWriteArrayList
 
 private const val TAG = "ArtworkVideo"
 
@@ -107,177 +113,287 @@ fun AnimatedCoverVideo(
     dataSourceFactory: DataSource.Factory? = null,
     onFrame: ((ImageBitmap?) -> Unit)? = null,
 ) {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val currentOnError = rememberUpdatedState(onError)
     val currentOnReadyChanged = rememberUpdatedState(onReadyChanged)
     val currentOnFrame = rememberUpdatedState(onFrame)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var textureView by remember(url, playbackResource) { mutableStateOf<TextureView?>(null) }
-    val openSources =
-        remember(url, headers, playbackResource, cacheKey, dataSourceFactory) {
-            mutableListOf<SeekableMediaSource>()
-        }
-    val videoPlayer =
-        remember(url, headers, playbackResource, cacheKey, dataSourceFactory) {
-            val mediaSourceFactory =
-                DefaultMediaSourceFactory(context).setDataSourceFactory(
-                    when {
-                        dataSourceFactory != null -> {
-                            dataSourceFactory
-                        }
+    val session = remember(url, headers, playbackResource, cacheKey, dataSourceFactory, clips) { ArtworkVideoSession() }
+    var hasRenderedFrame by remember(session) { mutableStateOf(false) }
+    var videoAspectRatio by remember(session) { mutableStateOf(1f) }
 
-                        CanvasCache.isCachedUrl(url) -> {
-                            CanvasCache.get(context).factory(url, null)
-                        }
-
-                        cacheKey != null && playbackResource == null -> {
-                            CanvasCache.get(context).factory(
-                                cacheKey,
-                                DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers),
-                                identity = url,
-                            )
-                        }
-
-                        else -> {
-                            AnimatedCoverCache.createDataSourceFactory(context, headers)
-                        }
-                    },
-                )
-            val trackSelector =
-                DefaultTrackSelector(context).apply {
-                    parameters =
-                        buildUponParameters()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
-                            .build()
-                }
-            val loadControl =
-                DefaultLoadControl
-                    .Builder()
-                    .setBufferDurationsMs(10_000, 30_000, 1_000, 2_000)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build()
-            val builder =
-                ExoPlayer
-                    .Builder(context)
-                    .setTrackSelector(trackSelector)
-                    .setLoadControl(loadControl)
-            builder.setMediaSourceFactory(mediaSourceFactory)
-            val player = builder.build()
-            try {
-                player.apply {
-                    volume = 0f
-                    repeatMode = Player.REPEAT_MODE_ALL
-                    setMediaSource(
-                        buildCanvasMediaSource(
-                            context,
-                            url,
-                            playbackResource,
-                            mediaSourceFactory,
-                            openSources,
-                            cacheKey,
-                            clips,
-                        ),
-                    )
-                    prepare()
-                    YtLogger.d(TAG, "Prepared artwork video player")
-                }
-            } catch (error: Exception) {
-                YtLogger.e(TAG, "Artwork video preparation failed", error)
-                player.release()
-                openSources.forEach(SeekableMediaSource::close)
-                null
-            }
-        }
-
-    if (videoPlayer == null) {
-        LaunchedEffect(url, playbackResource) {
-            currentOnReadyChanged.value?.invoke(false)
-            currentOnError.value?.invoke()
-        }
-        return
-    }
-
-    var hasRenderedFrame by remember(videoPlayer) { mutableStateOf(false) }
-    DisposableEffect(videoPlayer) {
-        val listener =
-            object : Player.Listener {
-                override fun onRenderedFirstFrame() {
-                    YtLogger.d(TAG, "Rendered first artwork video frame")
-                    if (!hasRenderedFrame) {
-                        hasRenderedFrame = true
-                        currentOnReadyChanged.value?.invoke(true)
-                    }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
-                    hasRenderedFrame = false
-                    currentOnFrame.value?.invoke(null)
-                    currentOnReadyChanged.value?.invoke(false)
-                    currentOnError.value?.invoke()
-                }
-            }
-        videoPlayer.addListener(listener)
+    DisposableEffect(session) {
+        session.prepare(
+            context,
+            url,
+            headers,
+            playbackResource,
+            cacheKey,
+            clips,
+            dataSourceFactory,
+            onReady = {
+                hasRenderedFrame = true
+                currentOnReadyChanged.value?.invoke(true)
+            },
+            onAspectRatio = { videoAspectRatio = it },
+            onError = {
+                hasRenderedFrame = false
+                currentOnReadyChanged.value?.invoke(false)
+                currentOnError.value?.invoke()
+            },
+        )
         onDispose {
             currentOnReadyChanged.value?.invoke(false)
             currentOnFrame.value?.invoke(null)
-            videoPlayer.removeListener(listener)
-            videoPlayer.release()
-            openSources.forEach(SeekableMediaSource::close)
-            YtLogger.d(TAG, "Released artwork video player")
+            session.release()
         }
     }
-    LaunchedEffect(videoPlayer, clips) {
-        if (playbackResource?.hasSabrVideo == true || clips.isNotEmpty()) {
-            runYouTubeCanvasPlaybackClock(
-                clips = clips,
-                currentPositionMs = { videoPlayer.currentPosition },
-                isPlaying = { videoPlayer.isPlaying },
-                playWhenReady = { videoPlayer.playWhenReady },
-                isEnded = { videoPlayer.playbackState == Player.STATE_ENDED },
-                updatePlaybackPosition = { position -> openSources.forEach { it.updatePlaybackPosition(position) } },
-                seekTo = videoPlayer::seekTo,
-            )
-        }
+    LifecycleStartEffect(session, playing) {
+        session.setPlaying(playing)
+        onStopOrDispose { session.setPlaying(false) }
     }
-    LifecycleStartEffect(videoPlayer, playing) {
-        videoPlayer.playWhenReady = playing
-        onStopOrDispose { videoPlayer.pause() }
-    }
+    key(session) {
+        AndroidView(
+            factory = { viewContext ->
+                AspectRatioFrameLayout(viewContext).apply {
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    addView(
+                        TextureView(viewContext).apply {
+                            isOpaque = false
+                            surfaceTextureListener =
+                                object : TextureView.SurfaceTextureListener {
+                                    override fun onSurfaceTextureAvailable(
+                                        texture: SurfaceTexture,
+                                        width: Int,
+                                        height: Int,
+                                    ) {
+                                        session.attachSurface(Surface(texture))
+                                    }
 
-    LaunchedEffect(videoPlayer, textureView, onFrame != null, hasRenderedFrame, lifecycle) {
-        if (onFrame == null || !hasRenderedFrame) return@LaunchedEffect
-        val texture = textureView ?: return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) {
-                // Sample the existing decoder at low resolution; the blur does not need full-rate frames.
-                if (texture.isAvailable && texture.width > 0 && texture.height > 0) {
-                    val width = (64L * texture.width / maxOf(texture.width, texture.height)).toInt().coerceAtLeast(1)
-                    val height = (64L * texture.height / maxOf(texture.width, texture.height)).toInt().coerceAtLeast(1)
-                    runCatching { texture.getBitmap(width, height) }
-                        .getOrNull()
-                        ?.let { currentOnFrame.value?.invoke(it.asImageBitmap()) }
+                                    override fun onSurfaceTextureSizeChanged(
+                                        texture: SurfaceTexture,
+                                        width: Int,
+                                        height: Int,
+                                    ) = Unit
+
+                                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+
+                                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                        // Keep the texture alive until the decoder has detached on its own looper.
+                                        session.detachSurface(texture)
+                                        return false
+                                    }
+                                }
+                        },
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            Gravity.CENTER,
+                        ),
+                    )
                 }
-                delay(500L)
+            },
+            update = { it.setAspectRatio(videoAspectRatio) },
+            modifier = modifier.clipToBounds().graphicsLayer { alpha = if (hasRenderedFrame) 1f else 0f },
+        )
+    }
+}
+
+// Serial ownership also ensures a discarded low-end cover releases its decoder before the next prepares.
+private object ArtworkVideoThread {
+    val handler = Handler(HandlerThread("ArtworkVideo").apply { start() }.looper)
+    val dispatcher = handler.asCoroutineDispatcher()
+}
+
+@OptIn(UnstableApi::class)
+private class ArtworkVideoSession {
+    private val handler = ArtworkVideoThread.handler
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + ArtworkVideoThread.dispatcher)
+    private val openSources = CopyOnWriteArrayList<SeekableMediaSource>()
+    private var player: ExoPlayer? = null
+    private var surface: Surface? = null
+    private var playing = false
+    private var released = false
+
+    // Main-thread callbacks must not revive a disposed composition.
+    @Volatile
+    private var disposed = false
+
+    fun prepare(
+        context: Context,
+        url: String,
+        headers: Map<String, String>,
+        playbackResource: PlaybackResource?,
+        cacheKey: String?,
+        clips: List<YouTubeCanvasClip>,
+        dataSourceFactory: DataSource.Factory?,
+        onReady: () -> Unit,
+        onAspectRatio: (Float) -> Unit,
+        onError: () -> Unit,
+    ) {
+        fun notify(action: () -> Unit) {
+            mainHandler.post { if (!disposed) action() }
+        }
+        handler.post {
+            if (disposed || released) return@post
+            try {
+                val factory =
+                    DefaultMediaSourceFactory(context).setDataSourceFactory(
+                        when {
+                            dataSourceFactory != null -> {
+                                dataSourceFactory
+                            }
+
+                            CanvasCache.isCachedUrl(url) -> {
+                                CanvasCache.get(context).factory(url, null)
+                            }
+
+                            cacheKey != null && playbackResource == null -> {
+                                CanvasCache.get(context).factory(
+                                    cacheKey,
+                                    DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers),
+                                    identity = url,
+                                )
+                            }
+
+                            else -> {
+                                AnimatedCoverCache.createDataSourceFactory(context, headers)
+                            }
+                        },
+                    )
+                val selector =
+                    DefaultTrackSelector(context).apply {
+                        parameters =
+                            buildUponParameters()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
+                                .build()
+                    }
+                val videoPlayer =
+                    ExoPlayer
+                        .Builder(context)
+                        .setLooper(handler.looper)
+                        .setTrackSelector(selector)
+                        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(10_000, 30_000, 1_000, 2_000).build())
+                        .setMediaSourceFactory(factory)
+                        .build()
+                player = videoPlayer
+                val sources =
+                    canvasPlaybackSources(
+                        url,
+                        playbackResource,
+                        cacheKey,
+                        clips,
+                        cachedAvailable = !CanvasCache.isCachedUrl(url) || CanvasCache.get(context).find(url) != null,
+                    )
+                var fallback = sources.second
+                var clockJob: Job? = null
+
+                fun prepareSource(source: CanvasPlaybackSource) {
+                    clockJob?.cancel()
+                    openSources.forEach(SeekableMediaSource::close)
+                    openSources.clear()
+                    videoPlayer.setMediaSource(
+                        buildCanvasMediaSource(context, source.url, playbackResource, factory, openSources, source.cacheKey, source.clips),
+                    )
+                    videoPlayer.prepare()
+                    if (!CanvasCache.isCachedUrl(source.url) && (playbackResource?.hasSabrVideo == true || source.clips.isNotEmpty())) {
+                        clockJob =
+                            scope.launch {
+                                runYouTubeCanvasPlaybackClock(
+                                    clips = source.clips,
+                                    currentPositionMs = { videoPlayer.currentPosition },
+                                    isPlaying = { videoPlayer.isPlaying },
+                                    playWhenReady = { videoPlayer.playWhenReady },
+                                    isEnded = { videoPlayer.playbackState == Player.STATE_ENDED },
+                                    updatePlaybackPosition = { position -> openSources.forEach { it.updatePlaybackPosition(position) } },
+                                    seekTo = videoPlayer::seekTo,
+                                )
+                            }
+                    }
+                }
+                videoPlayer.addListener(
+                    object : Player.Listener {
+                        override fun onRenderedFirstFrame() = notify(onReady)
+
+                        override fun onVideoSizeChanged(videoSize: VideoSize) {
+                            if (videoSize.height >
+                                0
+                            ) {
+                                notify { onAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height) }
+                            }
+                        }
+
+                        override fun onPlayerError(error: PlaybackException) {
+                            val recovery = fallback
+                            fallback = null
+                            if (recovery != null) {
+                                // Prepared clips may be evicted after preloading or even after opening the player.
+                                prepareSource(recovery)
+                            } else {
+                                YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
+                                notify(onError)
+                            }
+                        }
+                    },
+                )
+                videoPlayer.volume = 0f
+                videoPlayer.repeatMode = Player.REPEAT_MODE_ALL
+                videoPlayer.setVideoSurface(surface)
+                videoPlayer.playWhenReady = playing
+                prepareSource(sources.first)
+            } catch (error: Exception) {
+                YtLogger.e(TAG, "Artwork video preparation failed", error)
+                releasePlayer()
+                notify(onError)
             }
         }
     }
 
-    key(url) {
-        AndroidView(
-            factory = {
-                (LayoutInflater.from(it).inflate(R.layout.music_video_player_view, null, false) as PlayerView).apply {
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    setShutterBackgroundColor(Color.TRANSPARENT)
-                    player = videoPlayer
-                    textureView = videoSurfaceView as? TextureView
-                }
-            },
-            update = { it.player = videoPlayer },
-            onRelease = { it.player = null },
-            modifier = modifier.graphicsLayer { alpha = if (hasRenderedFrame) 1f else 0f },
-        )
+    fun setPlaying(value: Boolean) {
+        handler.post {
+            playing = value
+            player?.playWhenReady = value
+        }
+    }
+
+    fun attachSurface(value: Surface) {
+        handler.post {
+            if (disposed || released) {
+                value.release()
+            } else {
+                player?.setVideoSurface(value)
+                surface?.release()
+                surface = value
+            }
+        }
+    }
+
+    fun detachSurface(texture: SurfaceTexture) {
+        handler.post {
+            player?.clearVideoSurface()
+            surface?.release()
+            surface = null
+            texture.release()
+        }
+    }
+
+    fun release() {
+        disposed = true
+        handler.post {
+            released = true
+            releasePlayer()
+            surface?.release()
+            surface = null
+        }
+    }
+
+    private fun releasePlayer() {
+        scope.cancel()
+        player?.release()
+        player = null
+        openSources.forEach(SeekableMediaSource::close)
+        openSources.clear()
     }
 }

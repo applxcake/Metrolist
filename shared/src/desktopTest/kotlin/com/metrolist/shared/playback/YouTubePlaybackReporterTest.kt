@@ -17,6 +17,7 @@ import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,6 +49,44 @@ class YouTubePlaybackReporterTest {
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun productionReporterDrainsInOrderWithoutDispatchingWorkToUiScope() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        synchronized(requests) { requests += request.url }
+                        respond("", HttpStatusCode.NoContent)
+                    },
+                )
+            val uiDispatcher =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) {
+                        error("Reporting consumers must not dispatch onto the UI scope")
+                    }
+                }
+            val scope = CoroutineScope(SupervisorJob() + uiDispatcher)
+            try {
+                val reporter = YouTubePlaybackReporter.create(scope, YouTubeRepository(InnerTube(client)))
+                val resource = trackedResource("background-consumer")
+                reporter.onPlaybackSample(1L, resource, 0L, true, true, 1f)
+                reporter.onPlaybackSample(1L, resource, 1_000L, true, true, 1f)
+                reporter.onPlaybackStopped(1L, 1_000L)
+                withTimeout(5.seconds) { reporter.awaitPendingPings() }
+                val recorded = synchronized(requests) { requests.toList() }
+                assertEquals(listOf("/api/stats/playback", "/api/stats/watchtime"), recorded.map { it.encodedPath })
+                assertEquals("0.0", recorded.last().parameters["st"])
+                assertEquals("1.0", recorded.last().parameters["et"])
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
 
     @Test
     fun overlappingPlayersReportSeparateListensAndCloseEachOnce() =

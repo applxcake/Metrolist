@@ -1,0 +1,31 @@
+package com.metrolist.android.ui.components
+
+import com.metrolist.android.ui.player.CanvasCache
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.youtube.playback.PlaybackResource
+
+internal data class CanvasPlaybackSource(
+    val url: String,
+    val cacheKey: String?,
+    val clips: List<YouTubeCanvasClip>,
+)
+
+internal fun canvasPlaybackSources(
+    url: String,
+    resource: PlaybackResource?,
+    cacheKey: String?,
+    clips: List<YouTubeCanvasClip>,
+    cachedAvailable: Boolean,
+): Pair<CanvasPlaybackSource, CanvasPlaybackSource?> {
+    if (!CanvasCache.isCachedUrl(url)) return CanvasPlaybackSource(url, cacheKey, clips) to null
+    val originalUrl =
+        resource
+            ?.let {
+                if (it.hasSabrVideo) "metrolist://sabr-video/${it.videoId}" else it.videoUrl
+            }?.takeUnless { CanvasCache.isCachedUrl(it) || it.isBlank() }
+    // Prepared clips have their own continuous timeline. The original stream uses the original clip offsets
+    // and must never write full-video bytes into the prepared-clip cache entry.
+    val recovery = originalUrl?.let { CanvasPlaybackSource(it, null, clips) }
+    if (!cachedAvailable && recovery != null) return recovery to null
+    return CanvasPlaybackSource(url, cacheKey, emptyList()) to recovery
+}
