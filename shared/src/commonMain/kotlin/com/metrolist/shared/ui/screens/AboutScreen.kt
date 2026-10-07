@@ -369,16 +369,16 @@ private fun LeadDeveloperCard(
         shape = RoundedCornerShape(32.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 var leadClickCount by remember(contributor.name) { mutableIntStateOf(0) }
                 ContributorAvatar(
                     contributor = contributor,
-                    sizeDp = 110,
+                    sizeDp = 72,
                     colorScheme = colorScheme,
                     contentDescription = contributor.name,
                     onClick = {
@@ -393,26 +393,26 @@ private fun LeadDeveloperCard(
                 Column(verticalArrangement = Arrangement.Center) {
                     Text(
                         text = contributor.name,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface,
-                        lineHeight = 38.sp,
-                        letterSpacing = (-0.5).sp,
+                        lineHeight = 24.sp,
+                        letterSpacing = (-0.3).sp,
                     )
                     Text(
                         text = aboutRoleLabel(contributor),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
 
             DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
 
             contributor.sponsorUrl?.let { sponsorUrl ->
                 Button(
@@ -428,11 +428,10 @@ private fun LeadDeveloperCard(
                     Icon(
                         imageVector = MetrolistIconsBrand.BuyMeACoffee,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(Res.string.buy_mo_a_coffee), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(Res.string.buy_mo_a_coffee), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
@@ -452,24 +451,26 @@ private fun DeveloperSocials(
         contributor.githubUrl?.let { githubUrl ->
             FilledTonalButton(
                 onClick = { uriHandler.openUri(githubUrl) },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).height(40.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIconsBrand.Github,
                     contentDescription = null,
                     tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
         contributor.websiteUrl?.let { websiteUrl ->
             FilledTonalButton(
                 onClick = { uriHandler.openUri(websiteUrl) },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).height(40.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Language,
                     contentDescription = null,
                     tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -488,16 +489,16 @@ private fun CollaboratorCard(
         shape = RoundedCornerShape(32.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 var clickCount by remember(contributor.name) { mutableIntStateOf(0) }
                 ContributorAvatar(
                     contributor = contributor,
-                    sizeDp = 110,
+                    sizeDp = 72,
                     colorScheme = colorScheme,
                     contentDescription = contributor.name,
                     onClick = {
@@ -512,27 +513,27 @@ private fun CollaboratorCard(
                 Column(verticalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
                     Text(
                         text = contributor.name,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface,
-                        lineHeight = 38.sp,
-                        letterSpacing = (-0.5).sp,
+                        lineHeight = 24.sp,
+                        letterSpacing = (-0.3).sp,
                     )
                     Text(
                         text = aboutRoleLabel(contributor),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
 
             DeveloperSocials(uriHandler = uriHandler, contributor = contributor, colorScheme = colorScheme)
 
             if (contributor.sponsorUrl != null) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 FilledTonalButton(
                     onClick = { uriHandler.openUri(contributor.sponsorUrl) },
                     modifier = Modifier.fillMaxWidth(),
@@ -541,10 +542,10 @@ private fun CollaboratorCard(
                     Icon(
                         imageVector = MetrolistIconsBrand.BuyMeACoffee,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.sponsor_developer), fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.sponsor_developer), fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
             }
         }
