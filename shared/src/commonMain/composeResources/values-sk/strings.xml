@@ -744,4 +744,5 @@
     <string name="history_playlist_weekly">Najpočúvanejšie skladby týždňa</string>
     <string name="history_playlist_monthly">Najpočúvanejšie skladby mesiaca</string>
     <string name="lyrics_provider_unison_description">Crowdsourcingové priraďovanie zdrojov na základe ID na YouTube alebo metadát, ktoré umožňuje získať text piesne synchronizovaný po slovách, po riadkoch alebo vo čistom texte.</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML synchronizovaný na úrovni slov, obsahujúci úlohy spevákov, sprievodné vokály a transliterácie, ak sú k dispozícii.</string>
 </resources>
