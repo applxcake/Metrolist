@@ -7,25 +7,28 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.SharedContentState
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -45,7 +48,6 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,23 +59,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.display_density
 import com.metrolist.shared.generated.resources.filter_downloaded
-import com.metrolist.shared.generated.resources.library_grid_columns
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.model.AlbumItem
@@ -90,19 +89,18 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.LibraryGridPinch
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.settings.orderLibraryItems
 import com.metrolist.shared.settings.swapLibraryItems
-import com.metrolist.shared.ui.components.Artwork
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.albumPlayOverlay
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -195,6 +193,7 @@ fun LibraryContent(
     val reduceVisualEffects = rememberReduceVisualEffects()
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
+    val gridGap = if (isGridView) (14 - gridColumns * 2).dp else 8.dp
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
     val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
     val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
@@ -247,139 +246,167 @@ fun LibraryContent(
             ContainedLoadingIndicator(Modifier.align(Alignment.Center))
             return@Box
         }
-        LazyVerticalGrid(
-            columns =
-                if (!isGridView) {
-                    GridCells.Fixed(1)
-                } else if (compactGrid) {
-                    GridCells.Fixed(gridColumns)
+        LookaheadScope {
+            // Lazy grids animate placement themselves; bounds animate size without chasing scroll.
+            val boundsAnimation =
+                if (reduceVisualEffects) {
+                    Modifier
                 } else {
-                    GridCells.Adaptive((360f / gridColumns).dp)
-                },
-            state = scrollState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    top = topPadding,
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding + extraBottomPadding,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
-                LibraryHeader(
-                    text = text,
-                    selectedFilter = effectiveFilter,
-                    isGridView = isGridView,
-                    gridDensityLabel = stringResource(if (compactGrid) Res.string.library_grid_columns else Res.string.display_density),
-                    sortType = effectiveSortType,
-                    isSearchOpen = isSearchOpen,
-                    onSearchToggle = onSearchToggle,
-                    onFilterChange = onFilterChange,
-                    onGridViewChange = onGridViewChange,
-                    onSortTypeChange = onSortTypeChange,
-                )
-            }
-            if (onSearchQueryChange != null) {
-                item(key = "library_search", span = { GridItemSpan(maxLineSpan) }) {
-                    ExpandableSearchBar(
-                        visible = isSearchOpen,
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        onClose = onSearchToggle,
-                        placeholder = text.searchPlaceholder,
-                        modifier = Modifier.padding(top = 8.dp),
+                    Modifier.animateBounds(
+                        lookaheadScope = this,
+                        boundsTransform = { _, _ ->
+                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                        },
                     )
                 }
-            }
-            items(
-                count = searchedAutoPlaylists.size,
-                key = { "auto_${searchedAutoPlaylists[it].type}" },
-                contentType = { "auto_playlist" },
-                span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
-            ) { index ->
-                val playlist = searchedAutoPlaylists[index]
-                itemContainer(
-                    HiddenLibraryItem(HiddenLibraryItemType.AUTO, playlist.type, playlist.title, subtitle = playlist.subtitle),
-                    null,
-                    { onAutoPlaylistClick(playlist.type) },
-                ) {
-                    AutoPlaylistItem(playlist, isGridView, sharedTransitionScope)
+            LazyVerticalGrid(
+                columns =
+                    if (!isGridView) {
+                        GridCells.Fixed(1)
+                    } else if (compactGrid) {
+                        GridCells.Fixed(gridColumns)
+                    } else {
+                        GridCells.Adaptive((360f / gridColumns).dp)
+                    },
+                state = scrollState,
+                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView),
+                contentPadding =
+                    PaddingValues(
+                        top = topPadding,
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = bottomPadding + extraBottomPadding,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(gridGap),
+                verticalArrangement = Arrangement.spacedBy(gridGap),
+            ) {
+                item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
+                    LibraryHeader(
+                        text = text,
+                        selectedFilter = effectiveFilter,
+                        isGridView = isGridView,
+                        sortType = effectiveSortType,
+                        isSearchOpen = isSearchOpen,
+                        onSearchToggle = onSearchToggle,
+                        onFilterChange = onFilterChange,
+                        onGridViewChange = onGridViewChange,
+                        onSortTypeChange = onSortTypeChange,
+                    )
                 }
-            }
-            if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty()) {
-                item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        if (isLoading) {
-                            Column(
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                ContainedLoadingIndicator()
-                                Text(text.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        } else {
-                            Text(
-                                if (searchQuery.isNotBlank()) text.searchNoResults else text.empty,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
+                if (onSearchQueryChange != null) {
+                    item(key = "library_search", span = { GridItemSpan(maxLineSpan) }) {
+                        ExpandableSearchBar(
+                            visible = isSearchOpen,
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClose = onSearchToggle,
+                            placeholder = text.searchPlaceholder,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+                items(
+                    count = searchedAutoPlaylists.size,
+                    key = { "auto_${searchedAutoPlaylists[it].type}" },
+                    contentType = { "auto_playlist" },
+                    span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
+                ) { index ->
+                    val playlist = searchedAutoPlaylists[index]
+                    Box(
+                        Modifier
+                            .then(if (reduceVisualEffects) Modifier else Modifier.animateItem())
+                            .then(boundsAnimation),
+                    ) {
+                        itemContainer(
+                            HiddenLibraryItem(HiddenLibraryItemType.AUTO, playlist.type, playlist.title, subtitle = playlist.subtitle),
+                            null,
+                            { onAutoPlaylistClick(playlist.type) },
+                        ) {
+                            AutoPlaylistItem(playlist, isGridView, sharedTransitionScope)
                         }
                     }
                 }
-            } else {
-                items(
-                    count = searchedItems.size,
-                    key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}_$index" },
-                    contentType = { index -> searchedItems[index]::class },
-                    span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
-                ) { index ->
-                    val item = searchedItems[index]
-                    itemContainer(
-                        HiddenLibraryItem.from(item),
-                        item,
-                        { onItemClick(item) },
-                    ) {
-                        LibraryItem(
-                            text = text,
-                            item = item,
-                            isGridView = isGridView,
-                            sharedTransitionScope = sharedTransitionScope,
-                            onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
-                            onMoveUp =
-                                if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
-                                    {
-                                        onManualOrderChange(
-                                            swapLibraryItems(
-                                                orderableItems,
-                                                manualOrder,
-                                                HiddenLibraryItem.from(item).key,
-                                                HiddenLibraryItem.from(searchedItems[index - 1]).key,
-                                            ),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            onMoveDown =
-                                if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index < searchedItems.lastIndex) {
-                                    {
-                                        onManualOrderChange(
-                                            swapLibraryItems(
-                                                orderableItems,
-                                                manualOrder,
-                                                HiddenLibraryItem.from(item).key,
-                                                HiddenLibraryItem.from(searchedItems[index + 1]).key,
-                                            ),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                        )
+                if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty()) {
+                    item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                            if (isLoading) {
+                                Column(
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    ContainedLoadingIndicator()
+                                    Text(text.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            } else {
+                                Text(
+                                    if (searchQuery.isNotBlank()) text.searchNoResults else text.empty,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(
+                        count = searchedItems.size,
+                        key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}_$index" },
+                        contentType = { index -> searchedItems[index]::class },
+                        span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
+                    ) { index ->
+                        val item = searchedItems[index]
+                        Box(
+                            Modifier
+                                .then(if (reduceVisualEffects) Modifier else Modifier.animateItem())
+                                .then(boundsAnimation),
+                        ) {
+                            itemContainer(
+                                HiddenLibraryItem.from(item),
+                                item,
+                                { onItemClick(item) },
+                            ) {
+                                LibraryItem(
+                                    text = text,
+                                    item = item,
+                                    isGridView = isGridView,
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
+                                    onMoveUp =
+                                        if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
+                                            {
+                                                onManualOrderChange(
+                                                    swapLibraryItems(
+                                                        orderableItems,
+                                                        manualOrder,
+                                                        HiddenLibraryItem.from(item).key,
+                                                        HiddenLibraryItem.from(searchedItems[index - 1]).key,
+                                                    ),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    onMoveDown =
+                                        if (sortType == LibrarySortType.MANUAL &&
+                                            searchQuery.isBlank() &&
+                                            index < searchedItems.lastIndex
+                                        ) {
+                                            {
+                                                onManualOrderChange(
+                                                    swapLibraryItems(
+                                                        orderableItems,
+                                                        manualOrder,
+                                                        HiddenLibraryItem.from(item).key,
+                                                        HiddenLibraryItem.from(searchedItems[index + 1]).key,
+                                                    ),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -387,13 +414,30 @@ fun LibraryContent(
     }
 }
 
+private fun Modifier.libraryGridPinch(enabled: Boolean): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var pinch: LibraryGridPinch? = null
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                    val activePinch = pinch ?: LibraryGridPinch(Settings.shared.libraryGridColumns).also { pinch = it }
+                    Settings.shared.libraryGridColumns = activePinch.zoomBy(event.calculateZoom())
+                }
+                // Keep ownership until both fingers lift, including the final up, to cancel tile clicks.
+                if (pinch != null) event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryHeader(
     text: LibraryContentText,
     selectedFilter: LibraryFilter?,
     isGridView: Boolean,
-    gridDensityLabel: String,
     sortType: LibrarySortType,
     isSearchOpen: Boolean,
     onSearchToggle: () -> Unit,
@@ -544,27 +588,6 @@ private fun LibraryHeader(
                             )
                         },
                     )
-                }
-            }
-        }
-        if (isGridView) {
-            var densityExpanded by remember { mutableStateOf(false) }
-            Box(Modifier.align(Alignment.End)) {
-                TextButton(onClick = { densityExpanded = true }) {
-                    Text(gridDensityLabel)
-                    Spacer(Modifier.width(8.dp))
-                    Text(Settings.shared.libraryGridColumns.toString())
-                }
-                DropdownMenu(expanded = densityExpanded, onDismissRequest = { densityExpanded = false }) {
-                    (2..5).forEach { columns ->
-                        DropdownMenuItem(
-                            text = { Text(columns.toString()) },
-                            onClick = {
-                                Settings.shared.libraryGridColumns = columns
-                                densityExpanded = false
-                            },
-                        )
-                    }
                 }
             }
         }

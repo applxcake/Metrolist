@@ -19,6 +19,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -183,7 +184,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         },
                     ),
                 valueLabel = settings.libraryGridColumns.toString(),
-                choices = (2..5).map { SettingsChoice(it.toString(), it.toString()) },
+                choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
                 selectedChoiceId = settings.libraryGridColumns.toString(),
             ) { settings.libraryGridColumns = it.toInt() }
         }

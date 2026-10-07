@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -56,6 +58,7 @@ import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.hide_from_library_local
 import com.metrolist.shared.generated.resources.library_empty
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.more_options
@@ -89,6 +92,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
@@ -256,16 +260,30 @@ internal fun MobileLibrary(
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
-                itemContainer = { _, ytItem, onClick, content ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = onClick,
-                                onLongClick = { ytItem?.let { onItemLongClick?.invoke(it) } },
-                            ).padding(if (isGridView) 0.dp else 6.dp),
-                    ) {
-                        content()
+                itemContainer = { hiddenItem, ytItem, onClick, content ->
+                    var autoMenuExpanded by remember { mutableStateOf(false) }
+                    val onMenuClick: (() -> Unit)? =
+                        if (ytItem == null) {
+                            { autoMenuExpanded = true }
+                        } else {
+                            onItemLongClick?.let { callback -> { callback(ytItem) } }
+                        }
+                    Box {
+                        LibraryItemContainer(
+                            isGridView = isGridView,
+                            onMenuClick = onMenuClick,
+                            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
+                            content = content,
+                        )
+                        DropdownMenu(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.hide_from_library_local)) },
+                                onClick = {
+                                    HiddenLibraryItems.hide(hiddenItem)
+                                    autoMenuExpanded = false
+                                },
+                            )
+                        }
                     }
                 },
                 scrollState = rememberLazyGridState(),

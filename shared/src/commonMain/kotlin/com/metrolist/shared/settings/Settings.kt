@@ -558,9 +558,9 @@ class Settings(
     var libraryGridView by preference(true)
     private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
     var libraryGridColumns: Int
-        get() = storedLibraryGridColumns.coerceIn(2, 5)
+        get() = storedLibraryGridColumns.coerceIn(LibraryGridColumnsRange)
         set(value) {
-            storedLibraryGridColumns = value.coerceIn(2, 5)
+            storedLibraryGridColumns = value.coerceIn(LibraryGridColumnsRange)
         }
     var librarySortDirection by preference(
         LibrarySortDirectionKey,

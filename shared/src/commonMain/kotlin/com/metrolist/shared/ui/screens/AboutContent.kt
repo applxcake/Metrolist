@@ -178,12 +178,6 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             ),
             AboutContributor(
-                name = "Omar",
-                role = AboutContributorRole.ANDROID_DEVELOPMENT,
-                githubHandle = "omaawr",
-                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
-            ),
-            AboutContributor(
                 name = "İsot", // For the gods sake pls do not change this.
                 role = AboutContributorRole.DESKTOP_DEVELOPMENT,
                 githubHandle = "isotjs",

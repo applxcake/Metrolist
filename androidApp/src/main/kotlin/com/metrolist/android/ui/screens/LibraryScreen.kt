@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -98,6 +96,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -497,21 +496,15 @@ fun LibraryScreen(
                     onSearchToggle = { isSearchOpen = !isSearchOpen },
                     contentMatchedSongs = contentMatchedSongs,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
-                        Box(
-                            Modifier
-                                .then(
-                                    if (isGridView &&
-                                        isLandscape
-                                    ) {
-                                        Modifier.wrapContentWidth(Alignment.Start).width(120.dp)
-                                    } else {
-                                        Modifier.fillMaxWidth()
-                                    },
-                                ).combinedClickable(
+                        LibraryItemContainer(
+                            isGridView = isGridView,
+                            onMenuClick = { menuItem = hiddenItem to item },
+                            modifier =
+                                Modifier.combinedClickable(
                                     onClick = onClick,
                                     onLongClickLabel = moreOptionsLabel,
                                     onLongClick = { menuItem = hiddenItem to item },
-                                ).padding(if (isGridView) 0.dp else 6.dp),
+                                ),
                         ) {
                             itemContent()
                         }

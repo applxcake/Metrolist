@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -120,6 +118,7 @@ import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -257,12 +256,10 @@ fun LibraryScreen(
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
-                    Box(
-                        Modifier
-                            .then(if (isGridView) Modifier.wrapContentWidth(Alignment.Start).width(120.dp) else Modifier.fillMaxWidth())
-                            .cursorContextMenu(contextMenu)
-                            .clickable(onClick = onClick)
-                            .padding(if (isGridView) 0.dp else 6.dp),
+                    LibraryItemContainer(
+                        isGridView = isGridView,
+                        onMenuClick = contextMenu::open,
+                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = onClick),
                     ) {
                         itemContent()
                     }
