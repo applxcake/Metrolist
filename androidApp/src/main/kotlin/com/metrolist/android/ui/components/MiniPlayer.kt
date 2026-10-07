@@ -104,6 +104,9 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.constants.MiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
@@ -182,6 +185,7 @@ fun MiniPlayer(
     val context = LocalContext.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val layoutDirection = LocalLayoutDirection.current
+    val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
 
     val dragOffset = remember { mutableStateOf(Offset.Zero) }
     var offsetResetJob by remember { mutableStateOf<Job?>(null) }
@@ -216,10 +220,16 @@ fun MiniPlayer(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 12.dp else 0.dp)
-                .miniPlayerGestures(
+                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
+                .then(
+                    if (isModern) {
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = ModernMiniPlayerHorizontalPadding)
+                    } else {
+                        Modifier
+                    },
+                ).miniPlayerGestures(
                     layoutDirection = layoutDirection,
                     hapticManager = hapticManager,
                     dragOffset = dragOffset,
@@ -448,13 +458,13 @@ internal fun MiniPlayerCard(
             label = "miniPlayerScale",
         )
 
-    val cornerRadius = if (isModern) 32.dp else 16.dp
+    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
                 .graphicsLayer {
                     translationX = dragOffset.value.x
                     scaleX = animatedScale.value
@@ -713,7 +723,7 @@ private fun ModernMiniPlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         PlayButtonWithProgress(
             isPlaying = isPlaying,
@@ -732,7 +742,7 @@ private fun ModernMiniPlayerContent(
             arcAlpha = arcAlpha,
         )
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
         Column(
             modifier = Modifier.weight(1f),

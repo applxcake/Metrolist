@@ -85,8 +85,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -186,8 +188,8 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
-import com.metrolist.shared.constants.NavigationBarHeight
-import com.metrolist.shared.constants.SlimNavBarHeight
+import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
+import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.model.ArtistTiny
@@ -612,16 +614,8 @@ fun MetrolistApp(
         }
 
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val navigationBarContentHeight =
-            when (navigationSuiteType) {
-                NavigationSuiteType.NavigationBar -> NavigationBarHeight
-
-                NavigationSuiteType.ShortNavigationBarCompact,
-                NavigationSuiteType.ShortNavigationBarMedium,
-                -> SlimNavBarHeight
-
-                else -> 0.dp
-            }
+        val density = LocalDensity.current
+        var navigationBarContentInset by remember { mutableStateOf(0.dp) }
         val safeBottomPadding =
             maxOf(
                 WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
@@ -635,16 +629,16 @@ fun MetrolistApp(
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
-        val navigationBarContentInset = navigationBarBottomPadding + navigationBarContentHeight
-        val miniPlayerBottomSpacing = if (Settings.shared.miniPlayerType == MiniPlayerType.MODERN) 12.dp else 8.dp
-        val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
+        val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
+        val miniPlayerBottomSpacing = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp
+        val hiddenMiniPlayerBottomOffset = if (isModernMiniPlayer) safeBottomPadding + miniPlayerBottomSpacing else 0.dp
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {
                 navigationBarContentInset + miniPlayerBottomSpacing
             } else {
                 hiddenMiniPlayerBottomOffset
             }
-        val miniPlayerHeight = MiniPlayerHeight
+        val miniPlayerHeight = if (isModernMiniPlayer) ModernMiniPlayerHeight else MiniPlayerHeight
         val miniPlayerCollapsedBound =
             if (!shouldShowMiniPlayer) {
                 0.dp
@@ -1215,7 +1209,15 @@ fun MetrolistApp(
                                             )
                                         }
                                     },
-                                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                    modifier =
+                                        Modifier
+                                            .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                            .onSizeChanged { size ->
+                                                if (hasBottomNavigation && shouldShowNavigationBar) {
+                                                    navigationBarContentInset =
+                                                        (maxHeight - with(density) { size.height.toDp() }).coerceAtLeast(0.dp)
+                                                }
+                                            },
                                 ) { scaffoldPadding ->
                                     // Routes place content below their own headers; do not apply the Scaffold padding twice.
                                     Box(
@@ -1339,7 +1341,7 @@ fun MetrolistApp(
                                             1f
                                         },
                                     ),
-                            collapsedHeaderHeight = MiniPlayerHeight,
+                            collapsedHeaderHeight = miniPlayerHeight,
                             background = {
                                 if (hasMedia && !playerBottomSheetState.isCollapsed) {
                                     Box(

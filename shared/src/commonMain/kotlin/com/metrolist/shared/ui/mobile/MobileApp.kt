@@ -86,6 +86,7 @@ import coil3.compose.LocalPlatformContext
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account
@@ -151,6 +152,7 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.displayName
@@ -756,19 +758,19 @@ fun MobileApp(
                         playbackState.currentSong?.let { song ->
                             val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
                             val isLiked = likedSongs.any { it.id == song.id }
+                            val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .then(
-                                            if (routeStack.isNotEmpty()) {
-                                                Modifier
-                                                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                                                    .padding(bottom = 16.dp)
+                                            if (isModernMiniPlayer && routeStack.isNotEmpty()) {
+                                                Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                                             } else {
-                                                Modifier.padding(bottom = 12.dp)
+                                                Modifier
                                             },
-                                        ).pointerInput(Unit) {
+                                        ).padding(bottom = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp)
+                                        .pointerInput(Unit) {
                                             detectVerticalDragGestures { _, dragAmount ->
                                                 if (dragAmount < -15f) {
                                                     setPlayerVisible(true)

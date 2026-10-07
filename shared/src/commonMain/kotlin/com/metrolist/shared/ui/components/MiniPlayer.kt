@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.constants.MiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.loading
@@ -118,7 +121,7 @@ fun MiniPlayer(
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
-    val cornerRadius = if (isModern) 32.dp else 16.dp
+    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
     val useSolidBlack = bgStyle == "SOLID_BLACK"
@@ -142,8 +145,8 @@ fun MiniPlayer(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp)
+                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
+                .padding(horizontal = if (isModern) ModernMiniPlayerHorizontalPadding else 0.dp)
                 .graphicsLayer {
                     translationX = dragOffsetX
                     alpha = if (isVisible) 1f else 0f
@@ -212,7 +215,7 @@ fun MiniPlayer(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     // Play Button with Circular Progress Arc
                     val trackColor = buttonBorderColor.copy(alpha = 0.2f)
