@@ -607,7 +607,22 @@ class PlayerViewModel(
         animatedCoverRequestKey = null
     }
 
-    private fun fetchMusicVideoCanvas(song: SongItem) {
+    fun retryMusicVideoCanvas(
+        songId: String,
+        url: String,
+    ) {
+        val current = _uiState.value.currentSong ?: return
+        if (current.id != songId || current.musicVideoCanvas?.url != url) return
+        val song = playerConnection.currentSong.value?.takeIf { it.id == songId } ?: return
+        _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
+        canvasPreloader.forget(songId)
+        fetchMusicVideoCanvas(song, refresh = true)
+    }
+
+    private fun fetchMusicVideoCanvas(
+        song: SongItem,
+        refresh: Boolean = false,
+    ) {
         musicVideoCanvasFetchJob?.cancel()
         _uiState.value =
             _uiState.value.copy(
@@ -620,7 +635,8 @@ class PlayerViewModel(
             viewModelScope.launchCanvasFetch {
                 val canvas =
                     try {
-                        loadMusicVideoCanvas(song)
+                        if (refresh) delay(5_000L)
+                        retryCanvasLookup { loadMusicVideoCanvas(song, refresh = refresh) }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
@@ -646,6 +662,7 @@ class PlayerViewModel(
     private suspend fun loadMusicVideoCanvas(
         song: SongItem,
         preload: Boolean = false,
+        refresh: Boolean = false,
     ): MusicVideoCanvas? {
         if (!Settings.shared.isPlayerCanvasEnabled ||
             !Settings.shared.enableAnimatedCovers ||
@@ -657,7 +674,7 @@ class PlayerViewModel(
         val songId = song.id
         val mode = Settings.shared.youtubeCanvasMode
         val quality = Settings.shared.youtubeCanvasQuality
-        val cached = withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, mode, quality) }
+        val cached = if (refresh) null else withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, mode, quality) }
         if (cached != null) return cached
         val resolved =
             withContext(Dispatchers.IO) {
@@ -675,22 +692,19 @@ class PlayerViewModel(
             } else {
                 withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(resolved.videoId) }
             } ?: return null
+        // Resolver failures propagate so retryCanvasLookup can retry them; null means no video.
         val resource =
-            try {
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.streamResolver?.resolve(
-                        target.id,
-                        platform.musicVideoCanvasHints(target).let { hints ->
-                            hints.copy(maxVideoHeight = quality.targetHeight ?: hints.maxVideoHeight)
-                        },
-                        AudioQuality.AUTO,
-                        sourceSong = target,
-                    )
+            withContext(Dispatchers.IO) {
+                val resolver = GlobalYouTubeRepository.streamResolver ?: return@withContext null
+                val hints =
+                    platform.musicVideoCanvasHints(target).let { hints ->
+                        hints.copy(maxVideoHeight = quality.targetHeight ?: hints.maxVideoHeight)
+                    }
+                if (refresh) {
+                    resolver.refresh(target.id, hints, AudioQuality.AUTO, sourceSong = target)
+                } else {
+                    resolver.resolve(target.id, hints, AudioQuality.AUTO, sourceSong = target)
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
             }?.takeIf { it.hasVideo } ?: return null
         val durationMs =
             target.duration.toDurationMillis()?.takeIf { it > 0L }

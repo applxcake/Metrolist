@@ -30,7 +30,6 @@ internal class DesktopQueueTransitions(
     private var crossfadeJob: Job? = null
     var isCrossfading = false
         private set
-    private var consumeStaleEof = false
     private var pendingEof = false
     private var originalSong: SongItem? = null
     private var originalResource: PlaybackResource? = null
@@ -74,10 +73,6 @@ internal class DesktopQueueTransitions(
             pendingEof = true
             return true
         }
-        if (consumeStaleEof) {
-            consumeStaleEof = false
-            return true
-        }
         val token = preloadToken
         val song = preloadSong
         val resource = preloadResource
@@ -87,10 +82,12 @@ internal class DesktopQueueTransitions(
             preloadResource = null
             preloadJob = null
             player.setNextVolume(100f)
-            if (player.swapToNext(token, resource)) {
-                player.setCurrentSong(song, resource)
+            if (player.swapToNext(token, resource) {
+                    queue.getNext()
+                    player.setCurrentSong(song, resource)
+                }
+            ) {
                 onSongChanged(song, resource)
-                queue.getNext()
                 return true
             }
             player.cancelNext()
@@ -156,21 +153,21 @@ internal class DesktopQueueTransitions(
                 }
                 player.setTransitionVolume(0f)
                 player.setNextVolume(100f)
-                if (player.nextPlayerFailed || !withContext(Dispatchers.IO) { player.swapToNext(token, resource) }) {
+                if (player.nextPlayerFailed ||
+                    !player.swapToNext(token, resource) {
+                        queue.getNext()
+                        player.setCurrentSong(next, resource)
+                    }
+                ) {
                     abortCrossfade()
                     return@launch
                 }
-                player.setCurrentSong(next, resource)
                 onSongChanged(next, resource)
-                queue.getNext()
                 isCrossfading = false
                 originalSong = null
                 originalResource = null
                 originalInstanceId = 0L
                 pendingEof = false
-                consumeStaleEof = true
-                delay(500.milliseconds)
-                consumeStaleEof = false
             }
     }
 
@@ -209,7 +206,6 @@ internal class DesktopQueueTransitions(
         isCrossfading = false
         player.isCrossfading = false
         crossfadeJob = null
-        consumeStaleEof = false
         originalSong?.let { player.setCurrentSong(it, originalResource) }
         originalSong = null
         originalResource = null

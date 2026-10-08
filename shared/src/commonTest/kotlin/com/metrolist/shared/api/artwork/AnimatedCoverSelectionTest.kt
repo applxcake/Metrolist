@@ -8,6 +8,23 @@ import kotlin.test.assertTrue
 
 class AnimatedCoverSelectionTest {
     @Test
+    fun appleMusicRemainsCoverArtworkWhenCanvasModeSelectsIt() {
+        val selected =
+            selectAnimatedCoverUrl(
+                canvasUrl = null,
+                musicVideoUrl = null,
+                animatedCoverUrl = "canvas-cache:///apple",
+                canvasState = CanvasArtworkState.UNAVAILABLE,
+                canvasEnabled = true,
+                animatedCoversEnabled = true,
+            )
+        assertEquals("canvas-cache:///apple", selected)
+        assertEquals(CanvasContentSource.APPLE_MUSIC, animatedArtworkSource(checkNotNull(selected), null, null))
+        assertEquals(CanvasContentSource.SPOTIFY_CANVAS, animatedArtworkSource("spotify", "spotify", "youtube"))
+        assertEquals(CanvasContentSource.YOUTUBE_MUSIC_VIDEO, animatedArtworkSource("youtube", "spotify", "youtube"))
+    }
+
+    @Test
     fun pendingPreferredSourcesDoNotFlashLowerPriorityArtwork() {
         val order = listOf(CanvasContentSource.SPOTIFY_CANVAS, CanvasContentSource.YOUTUBE_MUSIC_VIDEO, CanvasContentSource.APPLE_MUSIC)
 

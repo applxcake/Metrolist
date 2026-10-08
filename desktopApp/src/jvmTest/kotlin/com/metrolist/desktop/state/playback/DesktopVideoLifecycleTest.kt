@@ -5,6 +5,8 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.VideoFrame
+import com.metrolist.shared.playback.VideoPixelFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,9 +19,47 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopVideoLifecycleTest {
+    @Test
+    fun previousTrackFrameIsHiddenImmediatelyWhileNextVideoLoads() {
+        val job = SupervisorJob()
+        val player = MusicPlayer()
+        var song = SongItem("A", "A", null, emptyList(), null)
+        val video =
+            DesktopVideoLifecycle(
+                scope = CoroutineScope(Dispatchers.Unconfined + job),
+                player = player,
+                queue = MusicQueue(),
+                status = { DesktopVideoPlaybackStatus(song, 1L, { true }, true, 1f, true) },
+                onUnavailable = {},
+                fetchSource = { _, _ -> null },
+            )
+        try {
+            val frame = VideoFrame(1, 1, VideoPixelFormat.BGRA)
+            video.javaClass
+                .getDeclaredMethod("setVideoFrame", VideoFrame::class.java)
+                .apply { isAccessible = true }
+                .invoke(video, frame)
+            video.javaClass
+                .getDeclaredMethod("setVideoFrameSongId", String::class.java)
+                .apply { isAccessible = true }
+                .invoke(video, "A")
+            assertSame(frame, video.videoFrame)
+            song = song.copy(id = "B")
+            assertNull(video.videoFrame)
+            video.stopVideo()
+            assertNull(video.videoFrame)
+        } finally {
+            job.cancel()
+            video.close()
+            player.release()
+        }
+    }
+
     @Test
     fun audioPlaybackDoesNotResolveVideoUntilAViewerIsRequested() =
         runBlocking {

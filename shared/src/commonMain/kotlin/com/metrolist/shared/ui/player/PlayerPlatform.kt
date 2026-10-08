@@ -187,7 +187,7 @@ internal fun AnimatedCoverVideo(
         cacheKey = cacheKey,
         videoBytes = videoBytes,
         clips = clips,
-        playing = playing && LocalPlayerVideoPlaying.current,
+        playing = playing,
         onError = onError,
         onReadyChanged = onReadyChanged,
         onFrame = onFrame,

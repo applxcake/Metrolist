@@ -131,3 +131,14 @@ fun selectAnimatedCoverUrl(
 }
 
 fun isHlsArtworkUrl(url: String): Boolean = runCatching { Url(url).encodedPath.endsWith(".m3u8", ignoreCase = true) }.getOrDefault(false)
+
+fun animatedArtworkSource(
+    url: String,
+    spotifyUrl: String?,
+    musicVideoUrl: String?,
+): CanvasContentSource =
+    when (url) {
+        spotifyUrl -> CanvasContentSource.SPOTIFY_CANVAS
+        musicVideoUrl -> CanvasContentSource.YOUTUBE_MUSIC_VIDEO
+        else -> CanvasContentSource.APPLE_MUSIC
+    }

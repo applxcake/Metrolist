@@ -15,9 +15,14 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AnimatedCoverLoopTest {
@@ -59,10 +64,31 @@ class AnimatedCoverLoopTest {
                     ),
                 )
                 assertEquals(videoPath, player.currentUrl)
-                player.setVolume(0f)
-                player.play()
-
-                assertTrue(looped.await(8, TimeUnit.SECONDS), "Animated cover did not render a second cycle")
+                val readingStats = AtomicBoolean(true)
+                val statsFailure = AtomicReference<Throwable?>()
+                val statsReader =
+                    thread {
+                        try {
+                            while (readingStats.get()) {
+                                assertEquals("64x64", player.getStats().videoResolution)
+                                player.getBufferedPositionMs()
+                                Thread.sleep(1)
+                            }
+                        } catch (error: Throwable) {
+                            statsFailure.set(error)
+                        }
+                    }
+                try {
+                    player.setVolume(0f)
+                    player.play()
+                    assertTrue(looped.await(8, TimeUnit.SECONDS), "Animated cover did not render a second cycle")
+                    player.close()
+                } finally {
+                    readingStats.set(false)
+                    statsReader.join(1_000)
+                }
+                assertFalse(statsReader.isAlive)
+                assertNull(statsFailure.get())
             } finally {
                 player.close()
             }

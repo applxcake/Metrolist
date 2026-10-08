@@ -194,10 +194,12 @@ class MusicPlayer constructor() {
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
                 var sampledSong: SongItem? = null
+                var sampledInstanceId = 0L
                 var bufferedPosition = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
                         sampledSong = _currentSong.value
+                        sampledInstanceId = currentPlaybackInstanceId
                         val preloadPlayer = nextPlayer
                         val preloadResource = nextPlaybackResource
                         val preloadReporter = nextPlaybackReporter
@@ -288,10 +290,14 @@ class MusicPlayer constructor() {
                         profileId = resource?.profileId,
                     )
                 }
-                _isPlaying.value = playing
-                _currentPosition.value = position
-                _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
-                _duration.value = duration
+                synchronized(playerLock) {
+                    if (sampledInstanceId == currentPlaybackInstanceId) {
+                        _isPlaying.value = playing
+                        _currentPosition.value = position
+                        _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
+                        _duration.value = duration
+                    }
+                }
                 if (duration > 0L) {
                     queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
                         if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
@@ -1137,6 +1143,12 @@ class MusicPlayer constructor() {
             transitionGain = 1f
             nextTransitionGain = 0f
             applyPlaybackGains()
+            beforeResume()
+            _currentPosition.value = next.getCurrentPosition()
+            _bufferedPosition.value = next.getBufferedPositionMs()
+            _duration.value = next.getDuration()
+            // A paused gapless preload resumes right after this block; publish the resumed state now.
+            _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }
         previousPlayer?.closeAsync()
         isCrossfading = false
@@ -1146,7 +1158,6 @@ class MusicPlayer constructor() {
                 retirePlaybackReporter(reporter)
             }
         }
-        beforeResume()
         if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
     }

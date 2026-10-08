@@ -354,13 +354,8 @@ class ExoPlaybackPlayer(
     private var queueTrackChangePending = false
     private var speculativeQueueReplacementPreparation = false
     private var progressJob: Job? = null
-    private val progressUiActive = MutableStateFlow(false)
     private var lastReportingSampleAtMs = Long.MIN_VALUE
     private var lastReportedInstance = 0L
-
-    override fun setProgressUiActive(active: Boolean) {
-        progressUiActive.value = active
-    }
 
     private var sleepTimerGain = 1f
     private var transitionGain = 1f
@@ -534,13 +529,12 @@ class ExoPlaybackPlayer(
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
-                // A visible mini player needs only coarse samples; lyrics and the expanded slider opt into fine polling.
+                // Foreground progress includes the mini player, even when the expanded player is closed.
                 val appVisible =
                     ProcessLifecycleOwner
                         .get()
                         .lifecycle.currentStateFlow
                         .map { it.isAtLeast(Lifecycle.State.STARTED) }
-                        .combine(progressUiActive) { visible, active -> visible && active }
                 combine(_isPlaying, appVisible, _playbackSpeed) { isPlaying, visible, speed ->
                     Triple(isPlaying, visible, speed)
                 }.combine(snapshotFlow { Settings.shared.crossfadeEnabled to Settings.shared.crossfadeDuration }) { playback, crossfade ->

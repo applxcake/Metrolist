@@ -6,11 +6,13 @@ import org.junit.Test
 
 class PlaybackPollingPolicyTest {
     @Test
-    fun navigationAndMiniPlayerStayCoarseWhileVisibleLyricsPollFinely() {
+    fun foregroundMiniPlayerAndExpandedPlayerPollFinelyWhileBackgroundStaysCoarse() {
         assertEquals(1_000L, interval(position = 20_000))
         assertEquals(1_000L, interval(position = 59_900, enabled = false))
         assertEquals(1_000L, interval(position = 20_000, duration = -1))
-        assertEquals(100L, interval(position = 20_000, fineProgressActive = true, enabled = false))
+        for (position in listOf(20_000L, 59_900L)) {
+            assertEquals(100L, interval(position = position, fineProgressActive = true, enabled = false))
+        }
         assertEquals(100L, interval(position = 58_500, speed = 2f))
         assertEquals(1_000L, interval(position = 56_000, speed = 2f))
     }

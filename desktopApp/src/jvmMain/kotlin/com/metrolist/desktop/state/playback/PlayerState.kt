@@ -292,8 +292,8 @@ internal fun nextDesktopCrossfadeProgress(
     hasEnded: Boolean,
 ): Float =
     when {
-        isPlaying -> maxOf(previousProgress, mediaProgress)
         hasEnded -> 1f
+        isPlaying -> maxOf(previousProgress, mediaProgress)
         else -> previousProgress
     }
 

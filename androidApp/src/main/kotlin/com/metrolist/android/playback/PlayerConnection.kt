@@ -147,12 +147,6 @@ class PlayerConnection(
     }
 
     private var musicService: MusicService? = null
-    private var progressUiActive = false
-
-    override fun setProgressUiActive(active: Boolean) {
-        progressUiActive = active
-        musicService?.player?.setProgressUiActive(active)
-    }
 
     private var queueUndo: QueueUndo? = null
     private var playlistRequestGeneration = 0L
@@ -338,7 +332,6 @@ class PlayerConnection(
 
     private fun observeService(service: MusicService) {
         val player = service.player
-        player.setProgressUiActive(progressUiActive)
         updatePlaybackState(player.playbackState)
         player.addPlayerListener(readinessListener)
         wantsPlaybackMutableState.value = player.wantsPlayback

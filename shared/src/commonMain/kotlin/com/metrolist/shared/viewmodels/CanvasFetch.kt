@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun CoroutineScope.launchCanvasFetch(block: suspend CoroutineScope.() -> Unit) =
@@ -45,3 +46,18 @@ internal suspend fun loadCanvasSources(
         val appleResult = async { load(CanvasContentSource.APPLE_MUSIC, apple) }
         spotifyResult.await() to appleResult.await()
     }
+
+// A null result means the song has no canvas; only failed lookups are retried.
+internal suspend fun <T : Any> retryCanvasLookup(load: suspend () -> T?): T? {
+    repeat(3) { attempt ->
+        if (attempt > 0) delay(30_000L)
+        try {
+            return load()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w("Canvas", "Canvas lookup failed", error)
+        }
+    }
+    return null
+}

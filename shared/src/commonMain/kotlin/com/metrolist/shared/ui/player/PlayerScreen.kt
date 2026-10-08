@@ -365,10 +365,6 @@ fun PlayerScreen(
 
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
-    DisposableEffect(playerConnection, isPlayerSettled) {
-        playerConnection?.setProgressUiActive(isPlayerSettled)
-        onDispose { playerConnection?.setProgressUiActive(false) }
-    }
     val isPlaybackLoading by playerConnection?.isPlaybackLoading?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(false) }
     val volume by playerConnection?.volume?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -475,7 +471,6 @@ fun PlayerScreen(
 
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
-    val usesCanvasThumbnail = Settings.shared.isPlayerCanvasEnabled
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
     var failedArtworkUrls by remember(
         currentSong?.id,
@@ -491,7 +486,7 @@ fun PlayerScreen(
     ) {
         mutableStateOf(emptySet<String>())
     }
-    val canvasLayers = remember { CanvasLayers() }
+    val canvasLayers = remember(currentSong?.id) { CanvasLayers() }
     LaunchedEffect(
         playerThumbnailStyle,
         Settings.shared.enableAnimatedCovers,
@@ -502,7 +497,9 @@ fun PlayerScreen(
         Settings.shared.youtubeCanvasQuality,
         Settings.shared.animatedCoverResolution,
     ) { canvasLayers.failed = emptySet() }
+    LaunchedEffect(currentSong?.musicVideoCanvas) { canvasLayers.failed = emptySet() }
     val currentCanvasLayer = canvasLayers.select(currentSong, platform, failedArtworkUrls)
+    val usesCanvasThumbnail = Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer?.source != CanvasContentSource.APPLE_MUSIC
     val selectedAnimatedCover = currentCanvasLayer?.url
     val selectedMusicVideoCanvas = currentCanvasLayer?.video
     val canvasCacheKey = currentCanvasLayer?.cacheKey
@@ -752,7 +749,6 @@ fun PlayerScreen(
 
             CompositionLocalProvider(
                 LocalPlayerContentActive provides contentActive,
-                LocalPlayerVideoPlaying provides (contentActive && isPlaying),
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying && !reduceVisualEffects),
             ) {
                 Box(
@@ -810,6 +806,7 @@ fun PlayerScreen(
                                                 { modifier, onFrame ->
                                                     canvasLayers.Render(
                                                         current = currentCanvasLayer,
+                                                        onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                                                         modifier = modifier,
                                                         onFrame = onFrame,
                                                     )
@@ -897,6 +894,7 @@ fun PlayerScreen(
                                     Box(Modifier.fillMaxSize()) {
                                         canvasLayers.Render(
                                             current = currentCanvasLayer,
+                                            onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                         if (showCanvas) {

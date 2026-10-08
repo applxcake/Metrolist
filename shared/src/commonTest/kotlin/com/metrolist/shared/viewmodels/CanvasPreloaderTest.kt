@@ -39,6 +39,25 @@ class CanvasPreloaderTest {
         }
 
     @Test
+    fun forgettingTheFailedCurrentCanvasKeepsPreparedNeighbors() =
+        runTest {
+            val requests = mutableListOf<String>()
+            val preloader =
+                CanvasPreloader(this) { song ->
+                    requests.add(song.id)
+                    song.id
+                }
+            preloader.update("a", song("b"))
+            preloader.rememberCurrent("a", "a")
+            runCurrent()
+            preloader.forget("a")
+            assertEquals(setOf("b"), preloader.ready.value.keys)
+            preloader.update("b", song("c"))
+            runCurrent()
+            assertEquals(listOf("b", "c"), requests)
+        }
+
+    @Test
     fun backAndForwardReusePreparedNeighborsIncludingTheFirstSong() =
         runTest {
             val requests = mutableListOf<String>()

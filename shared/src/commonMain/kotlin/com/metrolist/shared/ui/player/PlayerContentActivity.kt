@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 
 // A retained player shell has no playback clocks until it is visible and settled.
 internal val LocalPlayerContentActive = compositionLocalOf { true }
-internal val LocalPlayerVideoPlaying = compositionLocalOf { true }
 internal val LocalPlayerBackgroundAnimating = compositionLocalOf { true }
 
 @Composable

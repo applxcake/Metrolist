@@ -4,6 +4,7 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -13,6 +14,58 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CanvasFetchTest {
+    @Test
+    fun failedLookupRetriesAfterCooldownAndCancellationPreventsLateResults() =
+        runTest {
+            var attempts = 0
+            val result = async { retryCanvasLookup { if (++attempts == 1) error("Transient stream failure") else "fresh-stream" } }
+            runCurrent()
+            assertEquals(1, attempts)
+            advanceTimeBy(29_999)
+            assertEquals(1, attempts)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals("fresh-stream", result.await())
+            assertEquals(2, attempts)
+
+            val cancelled =
+                async {
+                    retryCanvasLookup<String> {
+                        attempts++
+                        error("Still failing")
+                    }
+                }
+            runCurrent()
+            cancelled.cancel()
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(3, attempts)
+        }
+
+    @Test
+    fun failingLookupStopsAfterThreeAttemptsAndMissingCanvasIsNotRetried() =
+        runTest {
+            var attempts = 0
+            assertEquals(
+                null,
+                retryCanvasLookup<String> {
+                    attempts++
+                    error("Still failing")
+                },
+            )
+            assertEquals(3, attempts)
+
+            attempts = 0
+            assertEquals(
+                null,
+                retryCanvasLookup<String> {
+                    attempts++
+                    null
+                },
+            )
+            assertEquals(1, attempts)
+        }
+
     @Test
     fun sourcesPublishIndependentlyAndOneFailureDoesNotDiscardTheOther() =
         runTest {

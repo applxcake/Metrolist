@@ -20,8 +20,6 @@ data class AndroidPlaybackRecoveryRequest(
 
 /** Playback surface used by the Android media session. */
 interface AndroidPlaybackPlayer {
-    fun setProgressUiActive(active: Boolean) {}
-
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>
     val wantsPlayback: Boolean

@@ -579,7 +579,7 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
-    fun seekingAndPausingKeepPreparedGaplessTrackReadyForPromotion() {
+    fun promotionPublishesQueueSongAndProgressTogetherAfterSeekAndPause() {
         val currentFile = Files.createTempFile("metrolist-player-gapless-current", ".wav")
         val nextFile = Files.createTempFile("metrolist-player-gapless-next", ".wav")
         val player = MusicPlayer()
@@ -603,11 +603,25 @@ class MusicPlayerRestoreTest {
                     ),
                 )
 
+            val queue = MusicQueue().apply { setQueue(listOf(current, next)) }
             player.seekTo(500L)
             player.pause()
 
-            assertTrue(player.swapToNext(token, nextResource))
+            assertTrue(
+                player.swapToNext(token, nextResource) {
+                    queue.getNext()
+                    player.setCurrentSong(next, nextResource)
+                },
+            )
             assertEquals(next.id, player.currentPlaybackResource.value?.videoId)
+            assertEquals(next.id, player.currentSong.value?.id)
+            assertEquals(next.id, queue.currentSong()?.id)
+            assertEquals(1, queue.currentIndex.value)
+            assertTrue(player.currentPosition.value < 500L)
+            // The paused preload is resumed by promotion, so observers must never see a paused handoff.
+            assertTrue(player.isPlaying.value)
+            assertFalse(player.swapToNext(token, nextResource) { queue.getNext() })
+            assertEquals(1, queue.currentIndex.value)
         } finally {
             player.release()
             Files.deleteIfExists(currentFile)

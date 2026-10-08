@@ -47,6 +47,10 @@ internal class CanvasPreloader<T>(
         if (id == currentId) ready.value = ready.value + (id to value)
     }
 
+    fun forget(id: String) {
+        ready.value -= id
+    }
+
     fun clear() {
         generation++
         job?.cancel()

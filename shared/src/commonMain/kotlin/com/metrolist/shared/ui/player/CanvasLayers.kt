@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.animatedArtworkSource
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
@@ -28,6 +29,7 @@ internal data class CanvasLayer(
     val url: String,
     val cacheKey: String?,
     val video: MusicVideoCanvas?,
+    val source: CanvasContentSource,
 ) {
     val key get() = songId to url
 }
@@ -82,7 +84,8 @@ internal class CanvasLayers {
                     )
                 }
             }
-        return CanvasLayer(song.id, url, cacheKey, video)
+        val source = animatedArtworkSource(url, song.spotifyAnimatedCoverUrl, song.musicVideoCanvas?.url)
+        return CanvasLayer(song.id, url, cacheKey, video, source)
     }
 
     @Composable
@@ -90,6 +93,7 @@ internal class CanvasLayers {
         current: CanvasLayer?,
         modifier: Modifier = Modifier,
         onFrame: ((ImageBitmap?) -> Unit)? = null,
+        onError: (CanvasLayer) -> Unit = {},
     ) {
         if (!LocalPlayerContentActive.current) return
         val reduceVisualEffects = rememberReduceVisualEffects()
@@ -128,7 +132,10 @@ internal class CanvasLayers {
                         playing = layer.key == current?.key || layer.key == retained?.key || layer.key == fading?.key,
                         onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
-                        onError = { failed = failed + layer.key },
+                        onError = {
+                            failed = failed + layer.key
+                            onError(layer)
+                        },
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },
                     )
                 }

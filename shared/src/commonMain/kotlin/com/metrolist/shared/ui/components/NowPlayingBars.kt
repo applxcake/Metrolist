@@ -4,7 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.repeatable
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -52,9 +52,9 @@ fun NowPlayingBars(
     val bar3 = remember { Animatable(0.7f) }
     LaunchedEffect(motionEnabled) {
         if (!motionEnabled) return@LaunchedEffect
-        launch { bar1.animateTo(1f, repeatable(6, tween(400), RepeatMode.Reverse)) }
-        launch { bar2.animateTo(0.3f, repeatable(6, tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse)) }
-        launch { bar3.animateTo(1f, repeatable(6, tween(350, easing = LinearEasing), RepeatMode.Reverse)) }
+        launch { bar1.animateTo(1f, infiniteRepeatable(tween(400), RepeatMode.Reverse)) }
+        launch { bar2.animateTo(0.3f, infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse)) }
+        launch { bar3.animateTo(1f, infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse)) }
     }
 
     Canvas(

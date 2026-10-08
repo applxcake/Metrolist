@@ -110,8 +110,13 @@ internal class DesktopVideoLifecycle(
         }
     }
 
-    var videoFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
-        private set
+    private var decodedFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
+    private var videoFrameSongId by mutableStateOf<String?>(null)
+    var videoFrame: VideoFrame?
+        get() = decodedFrame.takeIf { videoFrameSongId != null && videoFrameSongId == status().song?.id }
+        private set(value) {
+            decodedFrame = value
+        }
     var isVideoAvailable by mutableStateOf(false)
         private set
     var isVideoResolving by mutableStateOf(false)
@@ -446,8 +451,9 @@ internal class DesktopVideoLifecycle(
         videoPlaybackJob = null
         pendingVideoUrl = null
         videoRecoveryStartMs = null
-        videoFrame = null
+        videoFrameSongId = null
         videoPlayer.close()
+        videoFrame = null
         NativeMemoryTrimmer.schedule()
         isVideoActive = false
         isVideoResolving = false
@@ -801,6 +807,7 @@ internal class DesktopVideoLifecycle(
                                 playbackInstanceId,
                             )
                         ) {
+                            videoFrameSongId = status().song?.id
                             videoPlayer.play(startPaused = shouldStartPaused)
                         }
                     }
