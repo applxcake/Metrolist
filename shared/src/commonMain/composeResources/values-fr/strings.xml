@@ -1471,7 +1471,7 @@
     <string name="discord_activity_type">Type d\'activité</string>
     <string name="discord_button_1">Bouton 1</string>
     <string name="discord_button_2">Bouton 2</string>
-    <string name="discord_activity_name">Nom de l\'activité</string>
+    <string name="discord_activity_name">Nom d\'activité personnalisé</string>
     <string name="discord_logout">Se déconnecter</string>
     <string name="discord_authorizing">Autorisation en cours…</string>
     <string name="discord_disconnected">Déconnecté</string>
@@ -1663,4 +1663,8 @@
     <string name="skip_silence_instant">Sauter instantanément les silences</string>
     <string name="skip_silence_instant_desc">Avance jusqu\'à 15 secondes après 2 secondes de silence. Peut parfois passer des sections au faible volume.</string>
     <string name="cast">Caster</string>
+    <string name="discord_activity_playing">Joue</string>
+    <string name="discord_activity_listening">Écoute</string>
+    <string name="discord_activity_watching">Regarde</string>
+    <string name="discord_activity_competing">Participe</string>
 </resources>
