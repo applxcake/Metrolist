@@ -1652,5 +1652,15 @@
     <string name="history_just_now">à l\'instant</string>
     <string name="more_lyrics_options">Options supplémentaires de paroles</string>
     <string name="no_playable_items">Aucun élément jouable trouvé</string>
-    <string name="removed_dislike">Pistes dépréciées supprimées</string>
+    <string name="removed_dislike">Titres dépréciées supprimés</string>
+    <string name="shuffle_playlist">Mélanger la playlist</string>
+    <string name="song_updated">Titre mis à jour</string>
+    <string name="start_listening">Commencer l\'écoute</string>
+    <string name="unable_to_update_podcast">Impossible de rafraîchir le podcast</string>
+    <string name="unavailable">Indisponible</string>
+    <string name="unknown_artist">Artiste inconnu·e</string>
+    <string name="unlike">Ne plus aimer</string>
+    <string name="skip_silence_instant">Sauter instantanément les silences</string>
+    <string name="skip_silence_instant_desc">Avance jusqu\'à 15 secondes après 2 secondes de silence. Peut parfois passer des sections au faible volume.</string>
+    <string name="cast">Caster</string>
 </resources>
