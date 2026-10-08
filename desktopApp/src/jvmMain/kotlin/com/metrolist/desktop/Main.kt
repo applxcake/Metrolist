@@ -1141,8 +1141,12 @@ private fun runDesktopApp() {
                 }
             }
 
-            LaunchedEffect(window) {
-                WindowsMediaManager.initialize(window)
+            if (OsUtil.isWindows) {
+                WindowsMediaManager.initialize()
+                LaunchedEffect(PlayerState.currentTrack) {
+                    val track = PlayerState.currentTrack ?: return@LaunchedEffect
+                    WindowsMediaManager.updateMetadata()
+                }
             }
 
             LaunchedEffect(window) {
