@@ -445,13 +445,13 @@
     <string name="lyrics_settings_title">Paroles</string>
     <string name="sources">Source</string>
     <string name="lyrics_change_on_tap_desc">Quand l\u0027option est activée, appuyer sur une ligne de paroles déplace la lecture à cet endroit. Quand désactivée, appuyer sur les paroles ne fait rien.</string>
-    <string name="blocked_songs_empty_desc">Appuyez sur \"Je n\u0027aime pas\" pour masquer un titre de la lecture et des recommendations.</string>
+    <string name="blocked_songs_empty_desc">Appuyez sur \"Je n\'aime pas\" pour empêcher un titre d\'être lu et d\'apparaître dans les recommendations.</string>
     <string name="lyrics_source_preference">Gérer les sources de paroles</string>
     <string name="blocked_artists_empty_desc">Bloquez un·e artiste pour le·a masquer de la lecture et des recommendations.</string>
     <string name="spotify_track_limit_warning">Les importations depuis Spotify sont limitées aux 5000 premiers titres de chaque playlist.</string>
     <string name="android_auto_pinned_playlists_desc">Sélectionnez jusqu\'à six playlists à afficher en premier sur l\'écran d\'accueil de votre voiture pour une lecture en un clic. L\'ordre de sélection et préservé.</string>
     <string name="lyrics_provider_better_lyrics_description">Paroles TTML synchronisées mot par mot avec les rôles des chanteurs, les voix de fond, et les transcriptions quand disponibles.</string>
-    <string name="blocked_songs">Titres pas aimés</string>
+    <string name="blocked_songs">Titres ignorés</string>
     <string name="lyrics_alignment">Alignement des paroles</string>
     <string name="lyrics_auto_scroll">Défilement automatique</string>
     <string name="lyrics_provider_kugou_description">Paroles LRC synchronisées ligne par ligne avec correspondance de durée, particulièrement utile pour la musique chinoise et plus généralement asiatique.</string>
@@ -474,7 +474,7 @@
     <string name="blocked_artists">Artistes bloqué·e·s</string>
     <string name="android_auto_pinned_playlists">Playlists épinglées en conduite</string>
     <string name="blocked_artists_desc">Artistes masqué·e·s des files d\u0027attente, des recommendations et des statistiques</string>
-    <string name="blocked_songs_empty">Aucun titre pas aimé</string>
+    <string name="blocked_songs_empty">Aucun titre ignoré</string>
     <string name="blocked_artists_empty">Aucun·e artiste bloqué·e</string>
     <string name="android_auto_pinned_playlist_mode">Lecture d\u0027une playlist</string>
     <string name="android_auto_play_in_order">Lire dans l\u0027ordre</string>
@@ -544,7 +544,7 @@
         <item quantity="many">%1$d titres importés</item>
         <item quantity="other">%1$d titres importés</item>
     </plurals>
-    <string name="backup_restore_export_desc">Exporte les paramètres, la bibliothèque, les playlists, les titres aimés et l\u0027historique dans un fichier ZIP.</string>
+    <string name="backup_restore_export_desc">Exporte les paramètres, la bibliothèque, les playlists, les titres favoris et l\'historique dans un fichier ZIP.</string>
     <string name="backup_restore_import_desc">Restaurer une sauvegarde Metrolist. L\u0027application va redémarrer après la restauration.</string>
     <string name="backup_restore_busy">Restauration en cours…</string>
     <string name="backup_sensitive_title">Données sensibles</string>
@@ -1652,7 +1652,7 @@
     <string name="history_just_now">à l\'instant</string>
     <string name="more_lyrics_options">Options supplémentaires de paroles</string>
     <string name="no_playable_items">Aucun élément jouable trouvé</string>
-    <string name="removed_dislike">Titres dépréciées supprimés</string>
+    <string name="removed_dislike">Le titre n\'est plus ignoré</string>
     <string name="shuffle_playlist">Mélanger la playlist</string>
     <string name="song_updated">Titre mis à jour</string>
     <string name="start_listening">Commencer l\'écoute</string>
@@ -1667,4 +1667,8 @@
     <string name="discord_activity_listening">Écoute</string>
     <string name="discord_activity_watching">Regarde</string>
     <string name="discord_activity_competing">Participe</string>
+    <string name="disliked_song">Titre ignoré</string>
+    <string name="dislike_song">Je n\'aime pas</string>
+    <string name="remove_dislike">Ne plus ignorer</string>
+    <string name="dislike_this_song_on_youtube_music">Ignorer ce titre sur YouTube Music</string>
 </resources>
