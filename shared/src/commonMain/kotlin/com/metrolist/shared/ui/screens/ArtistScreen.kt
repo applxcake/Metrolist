@@ -272,11 +272,12 @@ private fun ArtistScreenLayout(
                 onRefresh = onRefresh,
                 state = refreshState,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = refreshState,
-                        isRefreshing = isLoading && hasContent,
-                        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars),
-                    )
+                    Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars)) {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            state = refreshState,
+                            isRefreshing = isLoading && hasContent,
+                        )
+                    }
                 },
                 modifier = Modifier.weight(1f),
             ) {

@@ -357,11 +357,7 @@ fun AlbumScreen(
                         ),
                     )
                 },
-                onGoToArtist =
-                    album.artists
-                        .firstOrNull()
-                        ?.id
-                        ?.let { artistId -> { onArtistClick(artistId) } },
+                onGoToArtist = onArtistClick,
             )
         }
     }

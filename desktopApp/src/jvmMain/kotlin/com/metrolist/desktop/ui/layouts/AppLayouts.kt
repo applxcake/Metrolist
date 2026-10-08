@@ -58,7 +58,6 @@ import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
-import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
@@ -353,10 +352,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 )
 
                 AddToPlaylistDialog()
-
-                if (UiState.showSettings) {
-                    SettingsOverlay(colorScheme)
-                }
             }
         }
 

@@ -878,8 +878,6 @@
     <string name="devtools_playback_log_empty" translatable="false">No playback events recorded yet. Play a track to capture client, SABR, and player events.</string>
     <!-- Translators: Label for log count in the playback developer tools. %1$d is the captured event count. -->
     <string name="devtools_playback_log_count" translatable="false">%1$d events captured</string>
-    <!-- Translators: Imperative action label for log export in the playback developer tools. -->
-    <string name="devtools_playback_log_export" translatable="false">Export</string>
     <!-- Translators: Label for log filter all in the playback developer tools. -->
     <string name="devtools_playback_log_filter_all" translatable="false">All</string>
     <!-- Translators: Label for log filter warnings in the playback developer tools. -->

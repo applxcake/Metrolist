@@ -493,6 +493,7 @@ fun YTGridItem(
 
         Text(
             text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+            color = MaterialTheme.colorScheme.onSurface,
             style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -874,6 +875,7 @@ fun GridCard(
         Text(
             title,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,

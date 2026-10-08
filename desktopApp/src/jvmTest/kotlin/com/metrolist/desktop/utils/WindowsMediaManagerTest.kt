@@ -16,6 +16,21 @@ import kotlin.test.assertTrue
 
 class WindowsMediaManagerTest {
     @Test
+    fun identityIconSupportsBothPackagedResourceLayouts() {
+        val resources = Files.createTempDirectory("metrolist-identity")
+        try {
+            assertNull(resolveWindowsIdentityIcon(resources.toFile()))
+            val nested = Files.createDirectories(resources.resolve("windows")).resolve("logo.png")
+            nested.writeBytes(byteArrayOf(1))
+            assertTrue(Files.isSameFile(nested, assertNotNull(resolveWindowsIdentityIcon(resources.toFile())).toPath()))
+            val flattened = Files.move(nested, resources.resolve("logo.png"))
+            assertTrue(Files.isSameFile(flattened, assertNotNull(resolveWindowsIdentityIcon(resources.toFile())).toPath()))
+        } finally {
+            resources.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun bridgeMustMatchPackagedDigest() {
         val resources = Files.createTempDirectory("metrolist-smtc")
         try {

@@ -114,6 +114,7 @@ import com.metrolist.desktop.ui.screens.DesktopOnboarding
 import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
+import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
@@ -126,6 +127,7 @@ import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
+import com.metrolist.desktop.utils.WindowsAppIdentity
 import com.metrolist.desktop.utils.WindowsMediaManager
 import com.metrolist.desktop.utils.WindowsThemeUtils
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
@@ -142,6 +144,7 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
@@ -479,6 +482,9 @@ private fun WindowScope.AppContent(
                     LoadingScreen()
                 }
             }
+            if (UiState.showSettings) {
+                SettingsOverlay(colorScheme)
+            }
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
 
@@ -669,6 +675,10 @@ fun main() {
 private fun runDesktopApp() {
     if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
+    if (OsUtil.isWindows) {
+        System.setProperty("compose.scrolling.smooth.enabled", "false")
+        WindowsAppIdentity.initialize(runBlocking { getString(Res.string.app_name) })
+    }
     configureLinuxWindowIdentity()
     if (isLinux) {
         WaylandScale.ensureDisplay()

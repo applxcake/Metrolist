@@ -849,11 +849,11 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
         val hwnd = procedure.windowHandle
         val user32 = User32Extend.instance ?: return@LaunchedEffect
 
-        val toolWindowStyle = 0x00000080
-        val appWindowStyle = 0x00040000
+        val wsExToolWindow = 0x00000080
+        val wsExAppWindow = 0x00040000
 
         val exStyle = user32.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
-        val newExStyle = (exStyle or toolWindowStyle) and appWindowStyle.inv()
+        val newExStyle = (exStyle or wsExToolWindow) and wsExAppWindow.inv()
         user32.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, newExStyle)
 
         user32.SetWindowPos(

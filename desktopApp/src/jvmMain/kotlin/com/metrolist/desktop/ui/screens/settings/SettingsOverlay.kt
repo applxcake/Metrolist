@@ -5,12 +5,22 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,10 +34,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
@@ -40,6 +55,7 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
+import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.desktop.utils.SentryManager
@@ -55,8 +71,10 @@ import com.metrolist.shared.generated.resources.app_font_inter
 import com.metrolist.shared.generated.resources.app_font_maple_mono
 import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.language_hinglish
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
 import com.metrolist.shared.generated.resources.settings_artist_source_itunes
 import com.metrolist.shared.generated.resources.settings_artist_source_lastfm
@@ -72,6 +90,7 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
@@ -258,13 +277,32 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         installedFontOptions = withContext(Dispatchers.IO) { DesktopFontManager.installedOptions() }
     }
 
-    Dialog(
-        onDismissRequest = {
-            UiState.showSettings = false
-            UiState.openDevtoolsSettingsRequested = false
-            UiState.openPlaylistImportRequested = false
-        },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    val dismiss = {
+        UiState.showSettings = false
+        UiState.openDevtoolsSettingsRequested = false
+        UiState.openPlaylistImportRequested = false
+    }
+    val settingsTitle = stringResource(Res.string.settings)
+    NavigationBackHandler(onBack = dismiss)
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
+                .background(colorScheme.scrim.copy(alpha = 0.32f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = stringResource(Res.string.close),
+                    onClick = dismiss,
+                ).semantics {
+                    paneTitle = settingsTitle
+                    isTraversalGroup = true
+                }.focusRequester(focusRequester)
+                .focusable(),
+        contentAlignment = Alignment.Center,
     ) {
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
@@ -284,10 +322,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             modifier =
                 Modifier
                     .padding(16.dp)
+                    .focusGroup()
                     .widthIn(max = 1180.dp)
                     .fillMaxWidth()
                     .heightIn(max = 800.dp)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    // Taps on the card surface must not reach the scrim's dismiss handler.
+                    .pointerInput(Unit) { detectTapGestures {} },
             shape = RoundedCornerShape(32.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),

@@ -31,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -215,45 +216,43 @@ fun PlayerMenu(
                     } else {
                         null
                     },
-                onChoosePlaylist = { playlist ->
+                onChoosePlaylist = choosePlaylist@{ playlist ->
                     val song = currentSong?.toSongItem()
                     if (song != null) {
-                        coroutineScope.launch {
-                            val message =
-                                try {
-                                    when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                        AddSongToPlaylistResult.InProgress -> {
-                                            return@launch
-                                        }
-
-                                        AddSongToPlaylistResult.Added -> {
-                                            resources.getString(R.string.added_to_named_playlist, playlist.title)
-                                        }
-
-                                        AddSongToPlaylistResult.AlreadyPresent -> {
-                                            resources.getString(
-                                                R.string.already_in_playlist_name,
-                                                playlist.title,
-                                            )
-                                        }
+                        val message =
+                            try {
+                                when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
+                                    AddSongToPlaylistResult.InProgress -> {
+                                        return@choosePlaylist
                                     }
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    resources.getString(
-                                        R.string.could_not_add_to_playlist,
-                                        playlist.title,
-                                        e.message ?: resources.getString(R.string.error_unknown),
-                                    )
+
+                                    AddSongToPlaylistResult.Added -> {
+                                        resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                    }
+
+                                    AddSongToPlaylistResult.AlreadyPresent -> {
+                                        resources.getString(
+                                            R.string.already_in_playlist_name,
+                                            playlist.title,
+                                        )
+                                    }
                                 }
-                            Toast
-                                .makeText(
-                                    context,
-                                    message,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            onDismiss()
-                        }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                resources.getString(
+                                    R.string.could_not_add_to_playlist,
+                                    playlist.title,
+                                    e.message ?: resources.getString(R.string.error_unknown),
+                                )
+                            }
+                        Toast
+                            .makeText(
+                                context,
+                                message,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        onDismiss()
                     }
                 },
             )
@@ -679,11 +678,39 @@ private fun MusicVideoQuality.displayName(): String =
 internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onBack: () -> Unit,
-    onChoosePlaylist: (Playlist) -> Unit,
+    onChoosePlaylist: suspend (Playlist) -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: (suspend (String) -> Result<Playlist>)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+
+    fun choosePlaylist(playlist: Playlist) {
+        if (choosing) return
+        choosing = true
+        scope.launch {
+            try {
+                onChoosePlaylist(playlist)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Toast
+                    .makeText(
+                        context,
+                        resources.getString(
+                            R.string.could_not_add_to_playlist,
+                            playlist.title,
+                            error.message ?: resources.getString(R.string.error_unknown),
+                        ),
+                        Toast.LENGTH_LONG,
+                    ).show()
+            } finally {
+                choosing = false
+            }
+        }
+    }
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
 
@@ -708,7 +735,7 @@ internal fun PlaylistChooser(
                         playlistName = ""
                         scope.launch {
                             onCreatePlaylist(name)
-                                .onSuccess(onChoosePlaylist)
+                                .onSuccess(::choosePlaylist)
                         }
                     },
                 ) {
@@ -721,73 +748,91 @@ internal fun PlaylistChooser(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
-    ) {
-        item {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.add_to_playlist),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.cancel))
+    Column(Modifier.fillMaxWidth()) {
+        if (choosing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        LazyColumn(
+            modifier = modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
+        ) {
+            item {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.add_to_playlist),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = onBack, enabled = !choosing) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             }
-        }
 
-        if (onCreatePlaylist != null) {
+            if (onCreatePlaylist != null) {
+                item {
+                    Material3MenuGroup(
+                        items =
+                            listOf(
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.create_playlist)) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick =
+                                        if (choosing) {
+                                            null
+                                        } else {
+                                            { showCreateDialog = true }
+                                        },
+                                ),
+                            ),
+                    )
+                }
+            }
+
             item {
+                Spacer(modifier = Modifier.height(8.dp))
                 Material3MenuGroup(
                     items =
-                        listOf(
+                        playlists.map { playlist ->
                             Material3MenuItemData(
-                                title = { Text(stringResource(R.string.create_playlist)) },
-                                icon = { Icon(imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null) },
-                                onClick = { showCreateDialog = true },
-                            ),
-                        ),
+                                icon = {
+                                    if (!playlist.thumbnailUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            url = playlist.thumbnailUrl,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                },
+                                title = { Text(playlist.title) },
+                                description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                                onClick =
+                                    if (choosing) {
+                                        null
+                                    } else {
+                                        { choosePlaylist(playlist) }
+                                    },
+                            )
+                        },
                 )
             }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Material3MenuGroup(
-                items =
-                    playlists.map { playlist ->
-                        Material3MenuItemData(
-                            icon = {
-                                if (!playlist.thumbnailUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        url = playlist.thumbnailUrl,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                            },
-                            title = { Text(playlist.title) },
-                            description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
-                            onClick = { onChoosePlaylist(playlist) },
-                        )
-                    },
-            )
         }
     }
 }

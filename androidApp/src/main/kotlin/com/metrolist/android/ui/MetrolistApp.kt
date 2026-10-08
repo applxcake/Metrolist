@@ -112,6 +112,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
@@ -631,10 +633,10 @@ fun MetrolistApp(
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
         val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
         val miniPlayerBottomSpacing = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp
-        val hiddenMiniPlayerBottomOffset = if (isModernMiniPlayer) safeBottomPadding + miniPlayerBottomSpacing else 0.dp
+        val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {
-                navigationBarContentInset + miniPlayerBottomSpacing
+                maxOf(navigationBarContentInset, safeBottomPadding) + miniPlayerBottomSpacing
             } else {
                 hiddenMiniPlayerBottomOffset
             }
@@ -962,6 +964,11 @@ fun MetrolistApp(
                     }
 
                     Box(Modifier.fillMaxSize()) {
+                        // Mirrors PlayerScreen's back threshold so one handler is always active mid-transition.
+                        val playerHandlesBack by remember(playerBottomSheetState) {
+                            derivedStateOf { playerBottomSheetState.progress > 0.2f && !playerBottomSheetState.isDismissed }
+                        }
+                        val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = !playerHandlesBack)
                         MetrolistNavigationScaffold(
                             navigator = navigator,
                             navigationState = navigationState,
@@ -1274,43 +1281,45 @@ fun MetrolistApp(
                                                             onSearchResultsVisible = { searchResultsVisible = it },
                                                         )
                                                     }
-                                                if (reduceNavigationEffects) {
-                                                    RetainedRootNavDisplay(
-                                                        navigationState = navigationState,
-                                                        entryProvider =
-                                                        navEntryProvider,
-                                                        onBack = {
-                                                            if (!navigator.goBack()) {
-                                                                onExitApp()
-                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                val target = resolveAndPersistStartupScreen()
-                                                                navigationState.startRoute = target
-                                                                navigator.navigate(target)
-                                                            }
-                                                        },
-                                                    )
-                                                } else {
-                                                    NavDisplay(
-                                                        entries =
-                                                            navigationState.toEntries(
-                                                                navEntryProvider,
-                                                            ),
-                                                        onBack = {
-                                                            if (!navigator.goBack()) {
-                                                                onExitApp()
-                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                val target = resolveAndPersistStartupScreen()
-                                                                navigationState.startRoute = target
-                                                                navigator.navigate(target)
-                                                            }
-                                                        },
-                                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                        transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                        popTransitionSpec = { navigationEnter togetherWith navigationExit },
-                                                        predictivePopTransitionSpec = {
-                                                            navigationEnter togetherWith navigationExit
-                                                        },
-                                                    )
+                                                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides routeBackDispatcher) {
+                                                    if (reduceNavigationEffects) {
+                                                        RetainedRootNavDisplay(
+                                                            navigationState = navigationState,
+                                                            entryProvider =
+                                                            navEntryProvider,
+                                                            onBack = {
+                                                                if (!navigator.goBack()) {
+                                                                    onExitApp()
+                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                    val target = resolveAndPersistStartupScreen()
+                                                                    navigationState.startRoute = target
+                                                                    navigator.navigate(target)
+                                                                }
+                                                            },
+                                                        )
+                                                    } else {
+                                                        NavDisplay(
+                                                            entries =
+                                                                navigationState.toEntries(
+                                                                    navEntryProvider,
+                                                                ),
+                                                            onBack = {
+                                                                if (!navigator.goBack()) {
+                                                                    onExitApp()
+                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                    val target = resolveAndPersistStartupScreen()
+                                                                    navigationState.startRoute = target
+                                                                    navigator.navigate(target)
+                                                                }
+                                                            },
+                                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                            transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                            popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                            predictivePopTransitionSpec = {
+                                                                navigationEnter togetherWith navigationExit
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                             }
 

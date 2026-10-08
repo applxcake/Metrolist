@@ -568,11 +568,7 @@ fun HomeScreen(
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
                     onAddToPlaylist = { albumToAdd = item },
-                    onGoToArtist =
-                        item.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let { artistId -> { onNavigateToArtist(artistId) } },
+                    onGoToArtist = onNavigateToArtist,
                     onExport = { exportItem = item },
                 )
             }
@@ -649,31 +645,30 @@ fun HomeScreen(
                         null
                     },
                 onChoosePlaylist = { playlist ->
-                    scope.launch {
-                        val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
-                        val added =
-                            withContext(Dispatchers.IO) {
-                                songs.count { song ->
-                                    addSongToPlaylist(
-                                        database,
-                                        playlist,
-                                        song,
-                                    ) == AddSongToPlaylistResult.Added
-                                }
+
+                    val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
+                    val added =
+                        withContext(Dispatchers.IO) {
+                            songs.count { song ->
+                                addSongToPlaylist(
+                                    database,
+                                    playlist,
+                                    song,
+                                ) == AddSongToPlaylistResult.Added
                             }
-                        Toast
-                            .makeText(
-                                context,
-                                resources.getQuantityString(
-                                    R.plurals.added_songs_to_playlist,
-                                    added,
-                                    added,
-                                    playlist.title,
-                                ),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        albumToAdd = null
-                    }
+                        }
+                    Toast
+                        .makeText(
+                            context,
+                            resources.getQuantityString(
+                                R.plurals.added_songs_to_playlist,
+                                added,
+                                added,
+                                playlist.title,
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    albumToAdd = null
                 },
             )
         }

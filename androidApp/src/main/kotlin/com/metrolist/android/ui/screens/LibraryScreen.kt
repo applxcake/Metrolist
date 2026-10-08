@@ -571,11 +571,7 @@ fun LibraryScreen(
                     onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
-                    onGoToArtist =
-                        item.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let { artistId -> { onNavigateToArtist(artistId) } },
+                    onGoToArtist = onNavigateToArtist,
                     onHideFromLibrary = hideFromLibrary,
                     onExport = { exportItem = item },
                 )

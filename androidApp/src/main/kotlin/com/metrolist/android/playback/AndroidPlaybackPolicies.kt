@@ -611,6 +611,12 @@ internal val automotiveExtraPlayerCommands =
         Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
 
+internal fun canBrowseAutomotiveLibrary(
+    isTrusted: Boolean,
+    isPackageNameVerified: Boolean,
+    isAutoCompanion: Boolean,
+): Boolean = isTrusted || (isPackageNameVerified && isAutoCompanion)
+
 internal val externalTransportPlayerCommandCodes =
     setOf(
         Player.COMMAND_PLAY_PAUSE,
@@ -697,6 +703,8 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SPEED_AND_PITCH,
         Player.COMMAND_CHANGE_MEDIA_ITEMS,
+        Player.COMMAND_SET_MEDIA_ITEM,
+        Player.COMMAND_PREPARE,
         -> true
 
         else -> false

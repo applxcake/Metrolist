@@ -7,22 +7,33 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.AnimatedCoverVideo
 import com.metrolist.android.ui.components.handleItemClick
@@ -129,9 +140,32 @@ fun ArtistScreenHost(
         }
     }
 
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val appBarThreshold = with(density) { 60.dp.roundToPx() } + WindowInsets.statusBars.getTop(density)
+    val headerVisible by remember(listState, appBarThreshold) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < appBarThreshold
+        }
+    }
+    val hasHeaderImage = displayArtist?.let { !it.banner.isNullOrBlank() || !it.thumbnail.isNullOrBlank() } == true
+    val view = LocalView.current
+    val defaultLightStatusBar = !isSystemInDarkTheme()
+    LifecycleResumeEffect(view, headerVisible, hasHeaderImage, defaultLightStatusBar) {
+        val controller = context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val claimed = headerVisible && hasHeaderImage
+        if (claimed) ArtistHeaderStatusBar.owners++
+        controller?.isAppearanceLightStatusBars = ArtistHeaderStatusBar.owners == 0 && defaultLightStatusBar
+        onPauseOrDispose {
+            if (claimed) ArtistHeaderStatusBar.owners--
+            controller?.isAppearanceLightStatusBars = ArtistHeaderStatusBar.owners == 0 && defaultLightStatusBar
+        }
+    }
+
     BackHandler(onBack = onBackClick)
 
     ArtistScreen(
+        listState = listState,
         onItemsVisible = viewModel.shared::loadItemMetadata,
         artist = displayArtist,
         currentSongId = currentSong?.id,
@@ -299,11 +333,7 @@ fun ArtistScreenHost(
                     onAddToQueue = {
                         withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs) }
                     },
-                    onGoToArtist =
-                        album.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let { id -> { onNavigateToArtist(id) } },
+                    onGoToArtist = onNavigateToArtist,
                 )
             }
             selectedMenuSong?.let { song ->
@@ -332,4 +362,9 @@ fun ArtistScreenHost(
             }
         },
     )
+}
+
+// Artist screens overlap during navigation transitions, so light icons stay until the last header releases them.
+private object ArtistHeaderStatusBar {
+    var owners = 0
 }

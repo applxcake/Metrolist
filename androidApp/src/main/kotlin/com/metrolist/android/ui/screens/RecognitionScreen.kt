@@ -287,43 +287,43 @@ fun RecognitionScreen(
                     } else {
                         null
                     },
-                onChoosePlaylist = { playlist ->
-                    playlistSong = null
-                    scope.launch {
-                        val message =
-                            try {
-                                when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                    AddSongToPlaylistResult.InProgress -> {
-                                        return@launch
-                                    }
+                onChoosePlaylist = choosePlaylist@{ playlist ->
 
-                                    AddSongToPlaylistResult.Added -> {
-                                        resources.getString(R.string.added_to_named_playlist, playlist.title)
-                                    }
-
-                                    AddSongToPlaylistResult.AlreadyPresent -> {
-                                        resources.getString(
-                                            R.string.already_in_playlist_name,
-                                            playlist.title,
-                                        )
-                                    }
+                    val message =
+                        try {
+                            when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
+                                AddSongToPlaylistResult.InProgress -> {
+                                    return@choosePlaylist
                                 }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                resources.getString(
-                                    R.string.could_not_add_to_playlist,
-                                    playlist.title,
-                                    e.message ?: resources.getString(R.string.error_unknown),
-                                )
+
+                                AddSongToPlaylistResult.Added -> {
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                }
+
+                                AddSongToPlaylistResult.AlreadyPresent -> {
+                                    resources.getString(
+                                        R.string.already_in_playlist_name,
+                                        playlist.title,
+                                    )
+                                }
                             }
-                        Toast
-                            .makeText(
-                                context,
-                                message,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                    }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            resources.getString(
+                                R.string.could_not_add_to_playlist,
+                                playlist.title,
+                                e.message ?: resources.getString(R.string.error_unknown),
+                            )
+                        }
+                    Toast
+                        .makeText(
+                            context,
+                            message,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+
+                    playlistSong = null
                 },
             )
         }

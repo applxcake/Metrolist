@@ -33,11 +33,11 @@ import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.devtools_playback_log_count
 import com.metrolist.shared.generated.resources.devtools_playback_log_description
 import com.metrolist.shared.generated.resources.devtools_playback_log_empty
-import com.metrolist.shared.generated.resources.devtools_playback_log_export
 import com.metrolist.shared.generated.resources.devtools_playback_log_filter_all
 import com.metrolist.shared.generated.resources.devtools_playback_log_filter_errors
 import com.metrolist.shared.generated.resources.devtools_playback_log_filter_warnings
 import com.metrolist.shared.generated.resources.devtools_playback_log_title
+import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.youtube.playback.PlaybackEvent
 import com.metrolist.shared.youtube.playback.PlaybackEventLevel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -122,7 +122,7 @@ fun PlaybackEventLogSection(
                         enabled = events.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(stringResource(Res.string.devtools_playback_log_export))
+                        Text(stringResource(Res.string.export_logs))
                     }
                 }
                 OutlinedButton(

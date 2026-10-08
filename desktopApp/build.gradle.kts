@@ -295,6 +295,9 @@ val syncExternalResources =
             include("windows/*.dll", "windows/*.exe", "linux/*.so", "linux/bgutil*", "macos/*.dylib", "macos/bgutil*")
         }
 
+        if (platform == "win") {
+            from(project.file("src/desktopMain/resources/logo.png")) { into("windows") }
+        }
         from(sidecarChecksumResourcesDir)
     }
 

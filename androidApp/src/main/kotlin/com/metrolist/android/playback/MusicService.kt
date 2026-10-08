@@ -1725,7 +1725,12 @@ class MusicService :
                 controller.isTrusted,
                 controller.controllerVersion,
             )
-            if (!controller.isTrusted) {
+            if (!canBrowseAutomotiveLibrary(
+                    isTrusted = controller.isTrusted,
+                    isPackageNameVerified = controller.isPackageNameVerified,
+                    isAutoCompanion = session.isAutoCompanionController(controller),
+                )
+            ) {
                 return MediaSession.ConnectionResult.accept(
                     MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS,
                     if (isAssistantController(controller)) {

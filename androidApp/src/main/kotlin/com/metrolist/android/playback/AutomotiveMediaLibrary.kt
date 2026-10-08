@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
 import com.metrolist.android.R
 import com.metrolist.shared.api.PlaylistPage
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -33,6 +34,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -205,6 +207,7 @@ internal fun invalidateLikedQueueContexts(
 internal class AutomotiveMediaLibrary(
     private val context: Context,
     private val database: MusicDatabase,
+    private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) {
     private data class RemotePlaylistState(
         var page: PlaylistPage? = null,
@@ -310,7 +313,7 @@ internal class AutomotiveMediaLibrary(
         val items =
             when (parentId) {
                 AutomotiveMediaIds.HOME -> {
-                    GlobalYouTubeRepository.instance
+                    repository
                         .getHomePageData()
                         .sections
                         .flatMap { it.items.filterIsInstance<SongItem>() }
@@ -409,7 +412,7 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 AutomotiveMediaIds.YOUTUBE_PLAYLISTS -> {
-                    GlobalYouTubeRepository.instance
+                    repository
                         .getUserPlaylists()
                         .map { playlist ->
                             folder(
@@ -431,7 +434,10 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 else -> {
-                    collectionChildren(parentId)
+                    collectionChildren(
+                        parentId,
+                        requiredCount = ((page.toLong() + 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    )
                 }
             }
         return AutomotivePaging.page(items, page, pageSize).also { cacheSongQueue(it, liked = parentId == AutomotiveMediaIds.LIKED) }
@@ -441,6 +447,33 @@ internal class AutomotiveMediaLibrary(
         if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
         mediaItems[mediaId]?.let { return it }
         rootChildren().firstOrNull { it.mediaId == mediaId }?.let { return it }
+        rootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        // Browsers can restore a subscription after the service's item cache has been lost.
+        val parents =
+            when {
+                AutomotiveMediaIds.albumId(mediaId) != null -> {
+                    listOf(AutomotiveMediaIds.ALBUMS)
+                }
+
+                AutomotiveMediaIds.artistId(mediaId) != null -> {
+                    listOf(AutomotiveMediaIds.ARTISTS)
+                }
+
+                AutomotiveMediaIds.localPlaylistId(mediaId) != null -> {
+                    listOf(AutomotiveMediaIds.PLAYLISTS)
+                }
+
+                AutomotiveMediaIds.youtubePlaylistId(mediaId) != null -> {
+                    listOf(AutomotiveMediaIds.PLAYLISTS, AutomotiveMediaIds.YOUTUBE_PLAYLISTS)
+                }
+
+                else -> {
+                    emptyList()
+                }
+            }
+        for (parent in parents) {
+            children(parent, 0, Int.MAX_VALUE).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        }
         return resolveSong(mediaId)?.let(::song)
     }
 
@@ -469,7 +502,7 @@ internal class AutomotiveMediaLibrary(
                     }
                 val remote =
                     async {
-                        GlobalYouTubeRepository.instance
+                        repository
                             .searchFiltered(query.trim(), SearchFilter.SONG)
                             .items
                             .filterIsInstance<SongItem>()
@@ -566,7 +599,6 @@ internal class AutomotiveMediaLibrary(
             request.bestMatch(candidates)?.let { return listOf(it) }
             if (request.focus == VoiceSearchFocus.SONG) return emptyList()
         }
-        val repository = GlobalYouTubeRepository.instance
         val filters =
             when (request.focus) {
                 VoiceSearchFocus.ARTIST -> listOf(SearchFilter.ARTIST)
@@ -584,7 +616,7 @@ internal class AutomotiveMediaLibrary(
     }
 
     private suspend fun remoteVoicePlaylist(id: String): List<SongItem> =
-        GlobalYouTubeRepository.instance
+        repository
             .getPlaylist(id)
             .values
             .flatten()
@@ -606,11 +638,7 @@ internal class AutomotiveMediaLibrary(
         val songs =
             when (pinned.source) {
                 AutomotivePlaylistSource.LOCAL -> {
-                    database
-                        .dao()
-                        .playlistSongs(pinned.id)
-                        .first()
-                        .map { it.song.toSongItem() }
+                    storedPlaylistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS)
                 }
 
                 AutomotivePlaylistSource.YOUTUBE -> {
@@ -658,7 +686,10 @@ internal class AutomotiveMediaLibrary(
             ?.also(::cacheSong)
     }
 
-    private suspend fun collectionChildren(parentId: String): List<MediaItem> {
+    private suspend fun collectionChildren(
+        parentId: String,
+        requiredCount: Int,
+    ): List<MediaItem> {
         AutomotiveMediaIds.albumId(parentId)?.let { albumId ->
             return database
                 .dao()
@@ -678,15 +709,42 @@ internal class AutomotiveMediaLibrary(
                 .map(::song)
         }
         AutomotiveMediaIds.localPlaylistId(parentId)?.let { playlistId ->
-            return database
-                .dao()
-                .playlistSongs(playlistId)
-                .first()
-                .map { it.song.toSongItem() }
+            return storedPlaylistSongs(playlistId, requiredCount)
                 .let(::filterSongs)
                 .map(::song)
         }
         return emptyList()
+    }
+
+    private suspend fun storedPlaylistSongs(
+        playlistId: String,
+        requiredCount: Int?,
+    ): List<SongItem> {
+        val playlist =
+            database
+                .dao()
+                .playlist(playlistId)
+                .first()
+                ?.playlist
+        val remoteId = playlist?.let(::automotiveStoredPlaylistMediaId)?.let(AutomotiveMediaIds::youtubePlaylistId)
+        val stored =
+            database
+                .dao()
+                .playlistSongs(playlistId)
+                .first()
+                .map { it.song.toSongItem() }
+        if (remoteId == null) return stored
+        // Synced playlists may have no local membership; cached songs remain the offline fallback.
+        val remote =
+            try {
+                loadRemotePlaylistSongs(remoteId, requiredCount)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep pages that loaded before a continuation failed.
+                remotePlaylists[remoteId]?.songs?.toList().orEmpty()
+            }
+        return remote.ifEmpty { stored }
     }
 
     private suspend fun autoPlaylistSongs(type: AutomotiveAutoPlaylist): List<SongItem> =
@@ -723,7 +781,7 @@ internal class AutomotiveMediaLibrary(
 
             AutomotiveAutoPlaylist.UPLOADED -> {
                 val remote =
-                    runCatching { GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500) }
+                    runCatching { repository.getLibraryUploadSongs(limit = 500) }
                         .getOrDefault(emptyList())
                 remote.ifEmpty {
                     database
@@ -788,7 +846,6 @@ internal class AutomotiveMediaLibrary(
         lock.withLock {
             var requests = 0
             while ((requiredCount == null || state.songs.size < requiredCount) && !state.complete && requests < MAX_REMOTE_PLAYLIST_PAGES) {
-                val repository = GlobalYouTubeRepository.instance
                 state.page = state.page?.let { repository.continuePlaylistPage(it) }
                     ?: repository.getPlaylistPageData(playlistId)
                 requests += 1

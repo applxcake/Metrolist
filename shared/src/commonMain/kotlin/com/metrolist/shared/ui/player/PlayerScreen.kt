@@ -430,6 +430,9 @@ fun PlayerScreen(
     NavigationBackHandler(enabled = isPlayerBackHandlerEnabled) {
         when {
             showLyricsOffsetEditor -> showLyricsOffsetEditor = false
+            uiState.isQueueVisible -> viewModel.setQueueVisible(false)
+            uiState.isLyricsExpanded -> viewModel.setLyricsExpanded(false)
+            uiState.isLyricsVisible -> viewModel.setLyricsVisible(false)
             uiState.isFullscreen -> viewModel.toggleFullscreen()
             else -> onClose()
         }
@@ -765,12 +768,8 @@ fun PlayerScreen(
                                 .background(backgroundColor),
                     )
 
-                    if (isPlayerVisible && reduceVisualEffects && !isPlayerSettled && playerBackground != PlayerBackgroundStyle.SOLID) {
-                        StaticPlayerPaletteBackground(gradientColorStops)
-                    }
-
-                    // Simplify moving backgrounds only on devices that reduce visual effects.
-                    if (isPlayerVisible && (!reduceVisualEffects || isPlayerSettled) && !uiState.isFullscreen) {
+                    // Keep static artwork painted during sheet gestures and activity exit animations.
+                    if (isPlayerContentVisible && !isInPipMode && !uiState.isFullscreen) {
                         Box(Modifier.fillMaxSize()) {
                             if (uiState.isLyricsVisible) {
                                 LyricsPlayerBackground(

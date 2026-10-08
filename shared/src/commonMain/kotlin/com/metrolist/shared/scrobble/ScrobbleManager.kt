@@ -282,7 +282,11 @@ class ScrobbleManager internal constructor(
         onFinished: ((Boolean) -> Unit)? = null,
     ) {
         val reportingGeneration = reportingGeneration
-        val artist = song.artists.joinToString { it.name }
+        val artist =
+            song.artists
+                .firstOrNull()
+                ?.name
+                .orEmpty()
         val track = song.title
         val album = song.album?.name
         val albumArtist = song.artists.firstOrNull()?.name
@@ -333,7 +337,11 @@ class ScrobbleManager internal constructor(
     private fun canReport(generation: Long): Boolean = reportingEnabled && generation == reportingGeneration
 
     private fun updateNowPlaying(song: SongItem) {
-        val artist = song.artists.joinToString { it.name }
+        val artist =
+            song.artists
+                .firstOrNull()
+                ?.name
+                .orEmpty()
         val reportingGeneration = reportingGeneration
         currentAccounts(nowPlaying = true).forEach { account ->
             scope.launch {

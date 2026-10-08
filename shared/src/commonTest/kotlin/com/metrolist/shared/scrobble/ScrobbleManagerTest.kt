@@ -186,6 +186,40 @@ class ScrobbleManagerTest {
         }
 
     @Test
+    fun scrobblesCreditOnlyThePrimaryArtist() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            val artists = mutableListOf<String>()
+            var now = 1_000L
+            val manager =
+                ScrobbleManager(
+                    scope = this,
+                    clock = { now },
+                    startRetryLoop = false,
+                    accountsOverride = { nowPlaying -> if (nowPlaying) emptyList() else listOf(account) },
+                    submitOverride = { _, artist, _, _, _, _, _ ->
+                        artists += artist
+                        Result.success(Unit)
+                    },
+                ).apply {
+                    minSongDuration = 0
+                    scrobbleDelayPercent = 1f
+                    scrobbleDelaySeconds = 10
+                }
+            val credited =
+                song().copy(
+                    artists = listOf(ArtistTiny("a", "OMGkawaiiAngel"), ArtistTiny("b", "NEEDY GIRL OVERDOSE")),
+                )
+
+            manager.onPlayerStateChanged(true, credited)
+            now += 11_000L
+            manager.onPlayerStateChanged(false, credited)
+            runCurrent()
+
+            assertEquals(listOf("OMGkawaiiAngel"), artists)
+        }
+
+    @Test
     fun playbackWithoutScrobbleAccountStartsNoTicker() {
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
         val manager = ScrobbleManager(scope, { 1_000L }, startRetryLoop = false)

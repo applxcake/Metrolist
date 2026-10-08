@@ -122,44 +122,43 @@ fun SongMenu(
                     } else {
                         null
                     },
-                onChoosePlaylist = { playlist ->
-                    scope.launch {
-                        val result =
-                            try {
-                                withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(
-                                            R.string.could_not_add_to_playlist,
-                                            playlist.title,
-                                            error.message ?: resources.getString(R.string.error_unknown),
-                                        ),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                return@launch
-                            }
-                        when (result) {
-                            AddSongToPlaylistResult.InProgress -> {
-                                return@launch
-                            }
+                onChoosePlaylist = choosePlaylist@{ playlist ->
 
-                            AddSongToPlaylistResult.Added -> {
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(R.string.added_to_named_playlist, playlist.title),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                onDismiss()
-                            }
+                    val result =
+                        try {
+                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(
+                                        R.string.could_not_add_to_playlist,
+                                        playlist.title,
+                                        error.message ?: resources.getString(R.string.error_unknown),
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            return@choosePlaylist
+                        }
+                    when (result) {
+                        AddSongToPlaylistResult.InProgress -> {
+                            return@choosePlaylist
+                        }
 
-                            AddSongToPlaylistResult.AlreadyPresent -> {
-                                duplicatePlaylist = playlist
-                            }
+                        AddSongToPlaylistResult.Added -> {
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            onDismiss()
+                        }
+
+                        AddSongToPlaylistResult.AlreadyPresent -> {
+                            duplicatePlaylist = playlist
                         }
                     }
                 },

@@ -124,6 +124,7 @@ fun SettingsSubScreen(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                        .padding(bottom = miniPlayerInset)
                         .then(
                             if (contentScrollable) {
                                 Modifier.verticalScroll(rememberScrollState())
@@ -131,7 +132,7 @@ fun SettingsSubScreen(
                                 Modifier
                             },
                         ).focusGroup()
-                        .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
+                        .padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 content()

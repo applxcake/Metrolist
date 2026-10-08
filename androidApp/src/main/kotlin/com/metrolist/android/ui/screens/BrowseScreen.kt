@@ -193,11 +193,7 @@ fun BrowseScreen(
                 withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs, playNext = true) }
             },
             onAddToQueue = { withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs) } },
-            onGoToArtist =
-                album.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let { id -> { onNavigateToArtist(id) } },
+            onGoToArtist = onNavigateToArtist,
         )
     }
     selectedMenuSong?.let { song ->

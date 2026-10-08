@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
@@ -20,6 +21,7 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
@@ -43,11 +45,16 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
 @UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [33])
 class MediaSessionPlayerTest {
     @Before
     fun isolateSettings() {
@@ -57,6 +64,94 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun `browse playback commands are available unless guest playback is locked`() {
+        val locked = MutableStateFlow(false)
+        val backend = RecordingPlaybackPlayer(emptyList())
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked.value },
+                    isPlaybackLockedFlow = locked,
+                    scope = scope,
+                )
+            for (command in listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_PREPARE, Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                assertTrue(adapter.isCommandAvailable(command))
+                assertTrue(automotivePlayerCommands().contains(command))
+                assertTrue(isGuestRestrictedPlayerCommand(command))
+            }
+            locked.value = true
+            assertFalse(adapter.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM))
+            assertFalse(adapter.isCommandAvailable(Player.COMMAND_PREPARE))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `playback ticks and unchanged display metadata do not republish the Auto queue`() {
+        val original = song("track").copy(artists = listOf(ArtistTiny(id = "artist", name = "Original")))
+        val backend = RecordingPlaybackPlayer(listOf(original))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            adapter.currentTimeline.getWindow(0, Timeline.Window())
+            val timelines = mutableListOf<Timeline>()
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onTimelineChanged(
+                        timeline: Timeline,
+                        reason: Int,
+                    ) {
+                        timelines += timeline
+                    }
+                },
+            )
+            repeat(5) { tick ->
+                backend.currentPosition.value = tick * 500L
+                backend.player.updateQueueItems(mapOf(0 to original.copy(libraryAddedAt = tick.toLong())))
+                ArtistNameAliases.restore(mapOf("unrelated" to "Alias $tick"))
+                Snapshot.sendApplyNotifications()
+                adapter.currentTimeline
+            }
+            assertTrue(timelines.isEmpty())
+            ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
+            Snapshot.sendApplyNotifications()
+            assertEquals(1, timelines.size)
+            assertEquals(
+                "Renamed",
+                timelines
+                    .single()
+                    .getWindow(0, Timeline.Window())
+                    .mediaItem.mediaMetadata.artist,
+            )
+            timelines.clear()
+            backend.player.updateQueueItems(mapOf(0 to original.copy(title = "Edited")))
+            assertEquals(1, timelines.size)
+            assertEquals(
+                "Edited",
+                timelines
+                    .single()
+                    .getWindow(0, Timeline.Window())
+                    .mediaItem.mediaMetadata.title,
+            )
+            adapter.clearMediaItems()
+            assertTrue(timelines.last().isEmpty)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -244,10 +339,9 @@ class MediaSessionPlayerTest {
             },
         )
 
-        backend.songQueue.value = listOf(next)
-        timelineUpdates = 0
-        backend.currentSong.value = next
+        backend.player.setQueue(listOf(next))
         assertEquals(1, timelineUpdates)
+        assertEquals("next", adapter.currentMediaItem?.mediaMetadata?.title)
 
         castState.value = castState(generation = 2, durationMs = 20_000)
         assertEquals(2, timelineUpdates)
@@ -284,10 +378,9 @@ class MediaSessionPlayerTest {
             },
         )
 
-        backend.songQueue.value = listOf(next)
-        timelineUpdates = 0
-        backend.currentSong.value = next
+        backend.player.setQueue(listOf(next))
         assertEquals(1, timelineUpdates)
+        assertEquals("next", adapter.currentMediaItem?.mediaMetadata?.title)
 
         castState.value = castState(generation = 2, durationMs = 29_000)
         assertEquals(2, timelineUpdates)

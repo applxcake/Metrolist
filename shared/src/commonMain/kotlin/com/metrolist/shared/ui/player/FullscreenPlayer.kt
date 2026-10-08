@@ -141,7 +141,7 @@ fun FullscreenPlayerContent(
         // Background
         if (rememberReduceVisualEffects()) {
             StaticPlayerPaletteBackground(emptyArray())
-        } else if (currentSong?.displayThumbnail != null && LocalPlayerContentActive.current) {
+        } else if (currentSong?.displayThumbnail != null) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
