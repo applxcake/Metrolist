@@ -824,8 +824,8 @@ private fun runDesktopApp() {
             LaunchedEffect(Unit) { awaitCancellation() }
             return@application
         }
-        val savedWidth = 1200
-        val savedHeight = 800
+        val savedWidth = Settings.shared.savedWidth
+        val savedHeight = Settings.shared.savedHeight
 
         val windowPlacement = WindowPlacement.Floating
         UiState.isMaximized = false
@@ -833,7 +833,7 @@ private fun runDesktopApp() {
         val windowState =
             rememberWindowState(
                 placement = windowPlacement,
-                position = WindowPosition.PlatformDefault,
+                position = WindowPosition(Alignment.Center),
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
@@ -941,6 +941,8 @@ private fun runDesktopApp() {
 
         Window(
             onCloseRequest = {
+                Settings.shared.savedWidth = windowState.size.width.value.toInt()
+                Settings.shared.savedHeight = windowState.size.height.value.toInt()
                 shutdownApp { exitProcess(0) }
             },
             title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
@@ -1165,6 +1167,8 @@ private fun runDesktopApp() {
             }
 
             fun onClose() {
+                Settings.shared.savedWidth = windowState.size.width.value.toInt()
+                Settings.shared.savedHeight = windowState.size.height.value.toInt()
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp { exitProcess(0) }
             }

@@ -277,6 +277,7 @@ class Settings(
         GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
     )
+    var handleAudioFocus by preference(true)
 
     // --- Lyrics ---
     var lyricsAnimationStyle by preference("Apple")
@@ -594,6 +595,8 @@ class Settings(
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
+    var savedWidth by preference(1080)
+    var savedHeight by preference(720)
 
     // These payloads have no reactive UI consumers. Read on demand instead of retaining a second copy in Compose state.
     private fun blobPreference(key: String): ReadWriteProperty<Settings, String> {
