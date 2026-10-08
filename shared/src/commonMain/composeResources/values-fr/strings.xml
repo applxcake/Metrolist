@@ -837,8 +837,8 @@
     <string name="add_to_queue_desc">Ajoute à la fin de la file d\u0027attente</string>
     <string name="add_to_bottom_of_queue">Ajoute à la fin de la file d\u0027attente</string>
     <string name="edit_song_description">Modifiez le nom et l\u0027artiste du titre</string>
-    <string name="download_desc">Rend disponible pour la lecture hors ligne</string>
-    <string name="make_available_offline">Rend disponible pour la lecture hors ligne</string>
+    <string name="download_desc">Rend ce titre disponible hors ligne</string>
+    <string name="make_available_offline">Rend ce titre disponible hors ligne</string>
     <string name="you">Vous</string>
     <string name="library_empty">Votre bibliothèque est vide</string>
     <string name="library_filter_owned">Collection</string>
@@ -1477,7 +1477,7 @@
     <string name="discord_disconnected">Déconnecté</string>
     <string name="discord_logged_in">Connecté</string>
     <string name="discord_account_section">Compte</string>
-    <string name="sign_in_discord">Se connecter - Discord</string>
+    <string name="sign_in_discord">Connexion - Discord</string>
     <string name="discord_sign_in_unavailable">Connexion à Discord indisponible</string>
     <string name="canvas_cache">Cache des canvas</string>
     <string name="max_canvas_cache_size">Taille maximale du cache des canvas</string>
@@ -1671,4 +1671,15 @@
     <string name="dislike_song">Je n\'aime pas</string>
     <string name="remove_dislike">Ne plus ignorer</string>
     <string name="dislike_this_song_on_youtube_music">Ignorer ce titre sur YouTube Music</string>
+    <string name="menu_love_song">Ajouter aux favoris</string>
+    <string name="menu_unlove_song">Retirer des favoris</string>
+    <string name="auto_playlist_liked_title">Favoris</string>
+    <string name="auto_playlist_liked_subtitle">Titres favoris</string>
+    <string name="liked_songs_title">Favoris</string>
+    <string name="liked_songs_subtitle">Vos titres favoris</string>
+    <string name="liked_songs_empty">Aucun titre favoris</string>
+    <string name="liked_songs_empty_hint">Les titres ajoutés aux favoris apparaitront ici.\nAppuyez sur l\'icône en forme de cœur pour aimer un titre et l\'ajouter aux favoris.</string>
+    <string name="stop_music_after_set_time">Arrête la lecture après le délai sélectionné</string>
+    <string name="upload_failed">Échec du téléversement</string>
+    <string name="sign_in_youtube_music">Connexion - YouTube Music</string>
 </resources>
