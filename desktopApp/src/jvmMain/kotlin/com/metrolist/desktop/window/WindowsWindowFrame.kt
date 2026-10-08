@@ -361,15 +361,6 @@ fun FrameWindowScope.WindowsWindowFrame(
     LaunchedEffect(window) {
         window.findSkiaLayer()?.transparency = true
     }
-    // Won't need mica, since Material
-
-    /*WindowStyle(
-        isDarkTheme = FluentTheme.colors.darkMode,
-        backdropType = when {
-            isWindows11OrLater() -> WindowBackdrop.Mica
-            else -> WindowBackdrop.Solid(FluentTheme.colors.background.mica.baseAlt)
-        }
-    )*/
 
     val paddingInset = remember { MutableWindowInsets() }
     val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
@@ -497,8 +488,8 @@ fun FrameWindowScope.WindowsWindowFrame(
         }
         val offsetCondition = remember { mutableStateOf(false) }
         val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
-        LaunchedEffect(PlayerState.isExpanded && !hoveringFullscreen.value) {
-            if (PlayerState.isExpanded && !hoveringFullscreen.value) {
+        LaunchedEffect(PlayerState.isFullscreen && !hoveringFullscreen.value) {
+            if (PlayerState.isFullscreen && !hoveringFullscreen.value) {
                 delay(1000.milliseconds)
                 offsetCondition.value = true
             } else {
@@ -557,7 +548,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 closeButtonRect.value = it
             }
         }
-        if (PlayerState.isExpanded) {
+        if (PlayerState.isFullscreen) {
             Box(
                 modifier =
                     Modifier
@@ -621,7 +612,7 @@ fun CaptionButtonRow(
         )
         CaptionButton(
             onClick = {
-                if (PlayerState.isExpanded) {
+                if (PlayerState.isFullscreen) {
                     toggleFullscreen()
                 } else {
                     if (isMaximize) {
@@ -639,10 +630,10 @@ fun CaptionButtonRow(
                     }
                 }
             },
-            slightlyBigger = PlayerState.isExpanded,
+            slightlyBigger = PlayerState.isFullscreen,
             darkTheme = darkTheme,
             icon =
-                if (PlayerState.isExpanded) {
+                if (PlayerState.isFullscreen) {
                     CaptionButtonIcon.ExitFullscreen
                 } else {
                     if (isMaximize) {
