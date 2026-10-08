@@ -1052,7 +1052,7 @@
     <string name="done">Valider</string>
     <string name="solid_black">Noir uni</string>
     <string name="themed">Suivre le thème</string>
-    <string name="skip_silence_desc">Saute les parties silencieuses des titres</string>
+    <string name="skip_silence_desc">Accélère les parties silencieuses des titres</string>
     <string name="go_forward">Avancer</string>
     <string name="seek_duration">Durée de l\u0027avance rapide</string>
     <string name="seek_duration_description">Durée à sauter en utilisant les flèches du clavier</string>
@@ -1661,7 +1661,7 @@
     <string name="unknown_artist">Artiste inconnu·e</string>
     <string name="unlike">Ne plus aimer</string>
     <string name="skip_silence_instant">Sauter instantanément les silences</string>
-    <string name="skip_silence_instant_desc">Avance jusqu\'à 15 secondes après 2 secondes de silence. Peut parfois passer des sections au faible volume.</string>
+    <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\'à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
     <string name="cast">Caster</string>
     <string name="discord_activity_playing">Joue</string>
     <string name="discord_activity_listening">Écoute</string>
