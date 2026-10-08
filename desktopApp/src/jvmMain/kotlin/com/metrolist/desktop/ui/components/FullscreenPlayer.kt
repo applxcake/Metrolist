@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import com.metrolist.shared.utils.OsUtil
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -242,10 +243,12 @@ fun FullscreenPlayerView(
                     PlayerBackgroundStyle.GRADIENT -> {
                         PlayerGradientBackground(getGradientColors(seedColor), animate = false) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }
@@ -253,10 +256,12 @@ fun FullscreenPlayerView(
                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
                         PlayerGradientBackground(getGradientColors(seedColor), animate = true) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }
@@ -273,30 +278,36 @@ fun FullscreenPlayerView(
                         }
                         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                         content()
-                        if (PlayerState.isFullscreen) {
-                            closeButton()
-                        } else {
-                            backButton()
+                        if (!OsUtil.isWindows) {
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
 
                     PlayerBackgroundStyle.LIQUID -> {
                         LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
                         content()
-                        if (PlayerState.isFullscreen) {
-                            closeButton()
-                        } else {
-                            backButton()
+                        if (!OsUtil.isWindows) {
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
 
                     PlayerBackgroundStyle.SOLID -> {
                         Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }

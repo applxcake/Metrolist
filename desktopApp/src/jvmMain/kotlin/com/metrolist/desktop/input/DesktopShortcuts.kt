@@ -255,7 +255,6 @@ internal fun handleShortcut(
 
             PlayerState.isFullscreen -> {
                 toggleWindowFullscreen()
-                PlayerState.exitExpanded()
                 true
             }
 
