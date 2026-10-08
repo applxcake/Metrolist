@@ -26,7 +26,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
+import kotlin.time.Duration.Companion.seconds
+
+private val CREATE_PLAYLIST_TIMEOUT = 60.seconds
 
 internal class UserPlaylistSourceCache {
     private var localPlaylists: List<PlaylistEntity> = emptyList()
@@ -112,13 +116,15 @@ object LibraryContentState {
         AppState.scope.launch {
             val local = !GlobalYouTubeRepository.instance.canManagePlaylists()
             val result =
-                withContext(Dispatchers.IO) {
-                    if (local) {
-                        createStoredLocalPlaylist(database, name).map { it.id }
-                    } else {
-                        GlobalYouTubeRepository.instance.createPlaylist(name)
+                withTimeoutOrNull(CREATE_PLAYLIST_TIMEOUT) {
+                    withContext(Dispatchers.IO) {
+                        if (local) {
+                            createStoredLocalPlaylist(database, name).map { it.id }
+                        } else {
+                            GlobalYouTubeRepository.instance.createPlaylist(name)
+                        }
                     }
-                }
+                } ?: Result.failure(IllegalStateException("Creating the playlist timed out"))
             result.onSuccess { playlistId ->
                 if (!local) {
                     withContext(Dispatchers.IO) {

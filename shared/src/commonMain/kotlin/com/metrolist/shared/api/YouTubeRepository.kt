@@ -76,6 +76,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -91,6 +94,7 @@ import kotlinx.serialization.json.jsonPrimitive
 internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
 internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
 internal const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
+private const val PLAYLIST_EDITABILITY_CONCURRENCY = 6
 
 internal class YouTubeSessionExpiredException : Exception()
 
@@ -1227,17 +1231,30 @@ class YouTubeRepository(
         try {
             val result = getAllBrowseItems("FEmusic_liked_playlists", requestSession = requestSession)
             val unresolvedIds = mutableSetOf<String>()
+            // Each unknown playlist costs a browse request, so resolve them in bounded parallel batches instead of one by one.
             val items =
-                result.items.map { item ->
-                    if (item is PlaylistItem && item.isUserPlaylist()) {
-                        item
-                            .withResolvedEditability(requestSession)
-                            .also {
-                                if (!it.resolved) unresolvedIds += item.id
-                            }.playlist
-                    } else {
-                        item
-                    }
+                coroutineScope {
+                    result.items
+                        .chunked(PLAYLIST_EDITABILITY_CONCURRENCY)
+                        .flatMap { batch ->
+                            batch
+                                .map { item ->
+                                    async {
+                                        if (item is PlaylistItem && item.isUserPlaylist()) {
+                                            item.withResolvedEditability(requestSession).let { item to it }
+                                        } else {
+                                            item to null
+                                        }
+                                    }
+                                }.awaitAll()
+                        }.map { (item, resolution) ->
+                            if (resolution == null) {
+                                item
+                            } else {
+                                if (!resolution.resolved) unresolvedIds += item.id
+                                resolution.playlist
+                            }
+                        }
                 }
             requireCurrentSession(requestSession)
             return LibraryItemsResult(items, result.complete && unresolvedIds.isEmpty(), unresolvedIds).also(request::complete)
