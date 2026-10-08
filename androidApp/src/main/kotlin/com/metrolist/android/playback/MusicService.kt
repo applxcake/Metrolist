@@ -129,6 +129,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import android.provider.Settings as AndroidSettings
 import com.metrolist.shared.generated.resources.Res as SharedRes
@@ -753,6 +754,7 @@ class MusicService :
                 ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
         var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+        var retryNetworkResource = true
         PlaybackEventLog.warn(
             kind = PlaybackEventKind.RECOVERY,
             message = "Android playback recovery started.",
@@ -811,6 +813,9 @@ class MusicService :
 
             val recoveryResource =
                 recoverPlaybackResource(
+                    streamResolver = streamResolver,
+                    retryNetworkResource = retryNetworkResource,
+                    now = Clock.System.now(),
                     action = decision.action,
                     currentResource = failedResource,
                     videoId = videoId,
@@ -818,6 +823,7 @@ class MusicService :
                     sourceSong = song,
                     budget = budget,
                 )
+            if (decision.action == PlaybackRecoveryAction.INVALIDATE_NETWORK) retryNetworkResource = false
             budget = recoveryResource.budget
             streamRecoveryBudget = budget
             val freshResource = recoveryResource.resource
@@ -901,45 +907,6 @@ class MusicService :
             ) {
                 advanceQueueAfterCurrent()
             }
-        }
-    }
-
-    private suspend fun recoverPlaybackResource(
-        action: PlaybackRecoveryAction,
-        currentResource: PlaybackResource?,
-        videoId: String,
-        hints: ContentHints,
-        sourceSong: SongItem,
-        budget: PlaybackRecoveryBudget,
-    ): RecoveryResourceResult {
-        if (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER) {
-            return RecoveryResourceResult(currentResource, budget)
-        }
-        if (budget.requestsRemaining <= 0) return RecoveryResourceResult(null, budget)
-
-        when (action) {
-            PlaybackRecoveryAction.REFRESH_TOKEN -> streamResolver.invalidateAttestation()
-            PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG -> streamResolver.refreshPlayerConfigAfterStreamRejection()
-            PlaybackRecoveryAction.INVALIDATE_NETWORK -> streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
-            else -> Unit
-        }
-
-        val nextBudget = budget.consumeRequest()
-        return try {
-            val resource =
-                withContext(Dispatchers.IO) {
-                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
-                }
-            RecoveryResourceResult(resource, nextBudget)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.tag(TAG).e("Failed to refresh stream type=%s", e::class.simpleName)
-            RecoveryResourceResult(
-                PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, currentResource),
-                nextBudget,
-                e,
-            )
         }
     }
 
@@ -1153,6 +1120,9 @@ class MusicService :
                     }
                     val recovery =
                         recoverPlaybackResource(
+                            streamResolver = streamResolver,
+                            retryNetworkResource = false,
+                            now = Clock.System.now(),
                             action = action,
                             currentResource = resource,
                             videoId = playbackSong.id,
@@ -1706,12 +1676,6 @@ class MusicService :
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
-        val failure: Throwable? = null,
-    )
-
-    private data class RecoveryResourceResult(
-        val resource: PlaybackResource?,
-        val budget: PlaybackRecoveryBudget,
         val failure: Throwable? = null,
     )
 
