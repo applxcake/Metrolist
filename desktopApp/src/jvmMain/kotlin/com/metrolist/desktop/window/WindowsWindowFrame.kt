@@ -70,6 +70,14 @@ import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import dev.nucleusframework.launcher.windows.TaskbarIconSource
+import dev.nucleusframework.launcher.windows.ThumbnailToolbarButton
+import dev.nucleusframework.launcher.windows.WindowsThumbnailToolbar
+import dev.nucleusframework.launcher.windows.StockIcon
+import com.metrolist.desktop.utils.AppLogger
+import androidx.compose.runtime.DisposableEffect
+import com.sun.jna.Pointer
+import com.sun.jna.platform.win32.WinDef
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -387,6 +395,74 @@ fun FrameWindowScope.WindowsWindowFrame(
                 onWindowInsetUpdate = { paddingInset.insets = it },
             )
         }
+
+    val previousIcon = TaskbarIconSource.FromFile(IconResources.toTempFile("previous.ico"))
+    val playIcon = TaskbarIconSource.FromFile(IconResources.toTempFile("play.ico"))
+    val pauseIcon = TaskbarIconSource.FromFile(IconResources.toTempFile("pause.ico"))
+    val nextIcon = TaskbarIconSource.FromFile(IconResources.toTempFile("next.ico"))
+
+    var waitingForTaskbar by remember { mutableStateOf(true) }
+
+    LaunchedEffect(procedure) {
+        delay(10)
+        waitingForTaskbar = false
+    }
+    DisposableEffect(procedure, waitingForTaskbar) {
+        if (!waitingForTaskbar) {
+            WindowsThumbnailToolbar.setButtons(
+                Pointer.nativeValue(procedure.windowHandle.pointer),
+                buttons = listOf(
+                    ThumbnailToolbarButton(id = 0, tooltip = "Previous", icon = previousIcon),
+                    ThumbnailToolbarButton(id = 1, tooltip = "Play", icon = playIcon),
+                    ThumbnailToolbarButton(id = 2, tooltip = "Next", icon = nextIcon),
+                ),
+                onClick = { buttonId ->
+                    when(buttonId) {
+                        0 -> { PlayerState.skipPrevious() }
+                        1 -> { if (PlayerState.isPlaying) PlayerState.pause() else PlayerState.play() }
+                        2 -> { PlayerState.skipNext() }
+                    }
+                },
+            )
+            onDispose { WindowsThumbnailToolbar.unregister(window) }
+        } else { onDispose {} }
+    }
+
+    LaunchedEffect(PlayerState.isPlaying, PlayerState.isPlaybackLoading) {
+        val paused = !PlayerState.isPlaying || PlayerState.isPlaybackLoading
+        if (!waitingForTaskbar) {
+            WindowsThumbnailToolbar.updateButtons(window, listOf(
+                ThumbnailToolbarButton(
+                    id = 0,
+                    tooltip = "Previous",
+                    icon = previousIcon,
+                    enabled = (PlayerState.queue.getPrevious() != null)
+                ),
+
+                if (paused)
+                    ThumbnailToolbarButton(
+                        id = 1,
+                        tooltip = "Play",
+                        icon = playIcon,
+                        enabled = (!PlayerState.isPlaybackLoading || !PlayerState.isListenTogetherGuest())
+                    )
+                else
+                    ThumbnailToolbarButton(
+                        id = 1,
+                        tooltip = "Pause",
+                        icon = pauseIcon,
+                        enabled = (!PlayerState.isPlaybackLoading || !PlayerState.isListenTogetherGuest())
+                    ),
+
+                ThumbnailToolbarButton(
+                    id = 2,
+                    tooltip = "Next",
+                    icon = nextIcon,
+                    enabled = (PlayerState.queue.getNext() != null)
+                ),
+            ))
+        }
+    }
 
     val oldStyle = remember { mutableIntStateOf(0) }
     val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
@@ -882,5 +958,36 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
                 .windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets()),
     ) {
         content()
+    }
+}
+
+object IconResources {
+    private val cache = mutableMapOf<String, String>()
+
+    /**
+     * Copies a classpath resource to a temp file on first use and returns
+     * its absolute path. The file is deleted on JVM exit.
+     */
+    @Synchronized
+    fun toTempFile(resourcePath: String, suffix: String = ".ico"): String {
+        cache[resourcePath]?.let { return it }
+
+        val stream = Thread.currentThread()
+            .contextClassLoader
+            .getResourceAsStream(resourcePath)
+            ?: error("Classpath resource not found: $resourcePath")
+
+        val file = kotlin.io.path
+            .createTempFile(prefix = "icon-", suffix = suffix)
+            .toFile()
+            .apply { deleteOnExit() }
+
+        stream.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+
+        val path = file.absolutePath
+        cache[resourcePath] = path
+        return path
     }
 }
