@@ -177,6 +177,11 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.nucleusframework.share.ShareSheet
+import dev.nucleusframework.share.ShareException
+import kotlinx.coroutines.launch
+import com.metrolist.desktop.utils.AppLogger
 
 // Bound decorative playback redraws without limiting scrolling or input animations.
 internal val PlaybackAnimationFrameInterval = 16.milliseconds
@@ -569,6 +574,7 @@ fun StandardBottomPlayer(
     // are disposed before Compose snapshots its owners for measurement.
     val windowWidth = LocalWindowInfo.current.containerSize.width
     val width = with(LocalDensity.current) { windowWidth.toDp() }
+    val scope = rememberCoroutineScope()
 
     Box(
         modifier =
@@ -725,7 +731,17 @@ fun StandardBottomPlayer(
                             onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                             onShareClick = {
                                 PlayerState.currentTrack?.let { track ->
-                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                    scope.launch {
+                                        try {
+                                            ShareSheet.share {
+                                                title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                url("https://music.youtube.com/watch?v=${track.id}")
+                                            }
+                                        } catch (e: ShareException) {
+                                            AppLogger.warning("Main", "${e.error}: ${e.message}")
+                                        }
+                                    }
+                                    //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
                             groupHeight = 36.dp,
@@ -957,7 +973,17 @@ fun StandardBottomPlayer(
                                         onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                                         onShareClick = {
                                             PlayerState.currentTrack?.let { track ->
-                                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                                scope.launch {
+                                                    try {
+                                                        ShareSheet.share {
+                                                            title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                            url("https://music.youtube.com/watch?v=${track.id}")
+                                                        }
+                                                    } catch (e: ShareException) {
+                                                        AppLogger.warning("Main", "${e.error}: ${e.message}")
+                                                    }
+                                                }
+                                                //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },

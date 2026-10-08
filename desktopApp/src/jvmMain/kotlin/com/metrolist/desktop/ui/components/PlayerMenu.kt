@@ -139,6 +139,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import dev.nucleusframework.share.ShareSheet
+import dev.nucleusframework.share.ShareException
+import com.metrolist.desktop.utils.AppLogger
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -648,6 +651,7 @@ fun PlayerMenuPanel(
             },
         )
     }
+    val scope = rememberCoroutineScope()
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,
@@ -669,7 +673,17 @@ fun PlayerMenuPanel(
                 },
                 currentTrack?.let { track ->
                     PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                        scope.launch {
+                            try {
+                                ShareSheet.share {
+                                    title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                    url("https://music.youtube.com/watch?v=${track.id}")
+                                }
+                            } catch (e: ShareException) {
+                                AppLogger.warning("Main", "${e.error}: ${e.message}")
+                            }
+                        }
+                        //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                         onDismiss()
                     }
                 },

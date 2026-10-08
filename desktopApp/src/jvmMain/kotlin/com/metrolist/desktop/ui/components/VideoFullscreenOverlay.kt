@@ -110,6 +110,11 @@ import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.nucleusframework.share.ShareSheet
+import dev.nucleusframework.share.ShareException
+import kotlinx.coroutines.launch
+import com.metrolist.desktop.utils.AppLogger
 
 @Composable
 fun VideoFullscreenOverlay(
@@ -516,6 +521,7 @@ private fun FullscreenVideoControls(
     val playerMenu = rememberCursorContextMenuState()
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
+    val scope = rememberCoroutineScope()
 
     // Lampcord-style bottom gradient: fades from transparent over the video into a solid black control bar.
     BoxWithConstraints(
@@ -672,7 +678,17 @@ private fun FullscreenVideoControls(
                                         },
                                         onShareClick = {
                                             onUserInteract()
-                                            AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                            scope.launch {
+                                                try {
+                                                    ShareSheet.share {
+                                                        title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                        url("https://music.youtube.com/watch?v=${track.id}")
+                                                    }
+                                                } catch (e: ShareException) {
+                                                    AppLogger.warning("Main", "${e.error}: ${e.message}")
+                                                }
+                                            }
+                                            //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                         },
                                         onMoreClick = {
                                             onUserInteract()
