@@ -62,6 +62,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
@@ -131,6 +132,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.theme.ComponentShapes
+import dev.nucleusframework.share.ShareException
+import dev.nucleusframework.share.ShareSheet
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
@@ -139,9 +142,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import dev.nucleusframework.share.ShareSheet
-import dev.nucleusframework.share.ShareException
-import com.metrolist.desktop.utils.AppLogger
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -683,7 +683,7 @@ fun PlayerMenuPanel(
                                 AppLogger.warning("Main", "${e.error}: ${e.message}")
                             }
                         }
-                        //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                        // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                         onDismiss()
                     }
                 },

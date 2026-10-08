@@ -206,8 +206,7 @@ kotlin {
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
 
-                // System theme detection
-                implementation(libs.jsystemthemedetector)
+                implementation(libs.darkmodedetector)
 
                 // Better Linux system tray support with ComposeNativeTray
                 implementation(libs.composenativetray)
@@ -256,7 +255,6 @@ val generateSidecarChecksums =
                 Triple("macos/bgutil-ytdlp-pot-provider-rs", "macos", "bgutil-ytdlp-pot-provider-rs.sha256"),
                 Triple("windows/bgutil-ytdlp-pot-provider-rs.exe", "windows", "bgutil-ytdlp-pot-provider-rs.exe.sha256"),
                 Triple("windows/metro-wv2-helper.exe", "windows", "metro-wv2-helper.exe.sha256"),
-                Triple("windows/metrolist-media-controls.dll", "windows", "metrolist-media-controls.dll.sha256"),
             )
         val resourcesDirectory = layout.projectDirectory.dir("src/desktopMain/resources")
         inputs

@@ -82,6 +82,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -107,6 +108,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.basic_information
 import com.metrolist.shared.generated.resources.bitrate
@@ -172,16 +174,14 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatFileSize
+import dev.nucleusframework.share.ShareException
+import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.runtime.rememberCoroutineScope
-import dev.nucleusframework.share.ShareSheet
-import dev.nucleusframework.share.ShareException
-import kotlinx.coroutines.launch
-import com.metrolist.desktop.utils.AppLogger
 
 // Bound decorative playback redraws without limiting scrolling or input animations.
 internal val PlaybackAnimationFrameInterval = 16.milliseconds
@@ -741,7 +741,7 @@ fun StandardBottomPlayer(
                                             AppLogger.warning("Main", "${e.error}: ${e.message}")
                                         }
                                     }
-                                    //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                    // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
                             groupHeight = 36.dp,
@@ -976,14 +976,15 @@ fun StandardBottomPlayer(
                                                 scope.launch {
                                                     try {
                                                         ShareSheet.share {
-                                                            title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                            title =
+                                                                "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
                                                             url("https://music.youtube.com/watch?v=${track.id}")
                                                         }
                                                     } catch (e: ShareException) {
                                                         AppLogger.warning("Main", "${e.error}: ${e.message}")
                                                     }
                                                 }
-                                                //AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                                // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },

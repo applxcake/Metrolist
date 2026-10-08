@@ -72,6 +72,7 @@ import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
+import io.github.kdroidfilter.webview.web.WebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.CancellationException
@@ -771,7 +772,7 @@ private fun normalizeJsValue(value: String?): String {
 }
 
 private suspend fun evaluateJs(
-    navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
+    navigator: WebViewNavigator,
     script: String,
 ): String =
     try {

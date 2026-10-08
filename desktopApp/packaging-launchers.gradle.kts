@@ -311,8 +311,6 @@ fun registerWindowsPortableArchive(
                 setOf(
                     "metro-wv2-helper.exe",
                     "metro-wv2-helper.exe.sha256",
-                    "metrolist-media-controls.dll",
-                    "metrolist-media-controls.dll.sha256",
                 )
             val packagedFiles =
                 directory

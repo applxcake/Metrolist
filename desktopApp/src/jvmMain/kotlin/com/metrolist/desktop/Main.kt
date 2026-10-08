@@ -120,19 +120,16 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopSingleInstance
-import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
-import com.metrolist.desktop.utils.WindowsMediaManager
-import com.metrolist.desktop.utils.WindowsThemeUtils
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.window.WindowFrame
-import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -586,7 +583,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { ComposeTrayManager.cleanup() }
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
-            runCatching { WindowsMediaManager.shutdown() }
+            runCatching { SystemMediaManager.shutdown() }
             runCatching { MprisManager.shutdown() }
             runCatching { AppState.release() }
             runCatching { PlayerState.player.release() }
@@ -747,11 +744,6 @@ private fun runDesktopApp() {
         }
     }
 
-    if (OsUtil.isMac) {
-        MacMediaManager
-            .initialize()
-    }
-
     SkiaCacheCleaner.initialize()
     NativeMemoryTrimmer.initialize()
 
@@ -820,12 +812,7 @@ private fun runDesktopApp() {
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
-    @Suppress("UNUSED_EXPRESSION")
-    if (OsUtil.isWindows && isWindows10OrLater()) {
-        WindowsThemeUtils
-    } else {
-        ThemeUtils
-    }
+    ThemeUtils
 
     application {
         if (!uiVisible) {
@@ -1141,11 +1128,11 @@ private fun runDesktopApp() {
                 }
             }
 
-            if (OsUtil.isWindows) {
-                WindowsMediaManager.initialize()
+            if (OsUtil.isWindows || OsUtil.isMac) {
+                SystemMediaManager.initialize()
                 LaunchedEffect(PlayerState.currentTrack) {
                     val track = PlayerState.currentTrack ?: return@LaunchedEffect
-                    WindowsMediaManager.updateMetadata()
+                    SystemMediaManager.updateMetadata()
                 }
             }
 

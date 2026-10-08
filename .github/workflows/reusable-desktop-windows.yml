@@ -94,10 +94,6 @@ jobs:
           $helper = Join-Path $output "metro-wv2-helper.exe"
           if (-not (Test-Path $helper -PathType Leaf)) { throw "Windows login helper was not produced at $helper" }
 
-      - name: Build Windows media controls bridge
-        shell: pwsh
-        run: ./scripts/build_windows_media_controls.ps1
-
       - name: Install pinned GStreamer runtime
         shell: pwsh
         run: |
@@ -150,14 +146,10 @@ jobs:
             $launcher = $zip.Entries | Where-Object FullName -eq "Metrolist.exe"
             $helper = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe$' })
             $helperChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metro-wv2-helper\.exe\.sha256$' })
-            $mediaBridge = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metrolist-media-controls\.dll$' })
-            $mediaBridgeChecksum = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)resources/(windows/)?metrolist-media-controls\.dll\.sha256$' })
             if ($null -eq $manifest) { throw "Portable ZIP is missing install-manifest.json" }
             if ($null -eq $launcher) { throw "Portable ZIP is missing Metrolist.exe" }
             if ($helper.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper, found $($helper.Count)" }
             if ($helperChecksum.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows login helper checksum, found $($helperChecksum.Count)" }
-            if ($mediaBridge.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows media controls bridge, found $($mediaBridge.Count)" }
-            if ($mediaBridgeChecksum.Count -ne 1) { throw "Portable ZIP must contain exactly one Windows media controls bridge checksum, found $($mediaBridgeChecksum.Count)" }
           } finally {
             $zip.Dispose()
           }

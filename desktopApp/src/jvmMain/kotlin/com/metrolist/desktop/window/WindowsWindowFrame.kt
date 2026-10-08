@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
 import com.metrolist.desktop.window.jna.User32Extend
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
@@ -65,23 +67,21 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
+import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
+import dev.nucleusframework.launcher.windows.StockIcon
 import dev.nucleusframework.launcher.windows.TaskbarIconSource
 import dev.nucleusframework.launcher.windows.ThumbnailToolbarButton
 import dev.nucleusframework.launcher.windows.WindowsThumbnailToolbar
-import dev.nucleusframework.launcher.windows.StockIcon
-import com.metrolist.desktop.utils.AppLogger
-import androidx.compose.runtime.DisposableEffect
-import com.sun.jna.Pointer
-import com.sun.jna.platform.win32.WinDef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
+import kotlin.time.Duration.Companion.milliseconds
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -411,23 +411,32 @@ fun FrameWindowScope.WindowsWindowFrame(
     LaunchedEffect(procedure.windowHandle) {
         while (!window.isShowing) delay(16)
 
-        //Wait for taskbar.
+        // Wait for taskbar.
         delay(150)
 
         withContext(Dispatchers.IO) {
             nativeMutex.withLock {
                 WindowsThumbnailToolbar.setButtons(
                     Pointer.nativeValue(procedure.windowHandle.pointer),
-                    buttons = listOf(
-                        ThumbnailToolbarButton(id = 0, tooltip = "Previous", icon = previousIcon),
-                        ThumbnailToolbarButton(id = 1, tooltip = "Play", icon = playIcon),
-                        ThumbnailToolbarButton(id = 2, tooltip = "Next", icon = nextIcon),
-                    ),
+                    buttons =
+                        listOf(
+                            ThumbnailToolbarButton(id = 0, tooltip = "Previous", icon = previousIcon),
+                            ThumbnailToolbarButton(id = 1, tooltip = "Play", icon = playIcon),
+                            ThumbnailToolbarButton(id = 2, tooltip = "Next", icon = nextIcon),
+                        ),
                     onClick = { buttonId ->
-                        when(buttonId) {
-                            0 -> { PlayerState.skipPrevious() }
-                            1 -> { if (PlayerState.isPlaying) PlayerState.pause() else PlayerState.play() }
-                            2 -> { PlayerState.skipNext() }
+                        when (buttonId) {
+                            0 -> {
+                                PlayerState.skipPrevious()
+                            }
+
+                            1 -> {
+                                if (PlayerState.isPlaying) PlayerState.pause() else PlayerState.play()
+                            }
+
+                            2 -> {
+                                PlayerState.skipNext()
+                            }
                         }
                     },
                 )
@@ -450,26 +459,29 @@ fun FrameWindowScope.WindowsWindowFrame(
 
         withContext(Dispatchers.IO) {
             nativeMutex.withLock {
-                WindowsThumbnailToolbar.updateButtons(window, listOf(
-                    ThumbnailToolbarButton(
-                        id = 0,
-                        tooltip = "Previous",
-                        icon = previousIcon,
-                        enabled = isTherePrevious
+                WindowsThumbnailToolbar.updateButtons(
+                    window,
+                    listOf(
+                        ThumbnailToolbarButton(
+                            id = 0,
+                            tooltip = "Previous",
+                            icon = previousIcon,
+                            enabled = isTherePrevious,
+                        ),
+                        ThumbnailToolbarButton(
+                            id = 1,
+                            tooltip = if (paused) "Play" else "Pause",
+                            icon = if (paused) playIcon else pauseIcon,
+                            enabled = canPlay,
+                        ),
+                        ThumbnailToolbarButton(
+                            id = 2,
+                            tooltip = "Next",
+                            icon = nextIcon,
+                            enabled = isThereNext,
+                        ),
                     ),
-                    ThumbnailToolbarButton(
-                        id = 1,
-                        tooltip = if (paused) "Play" else "Pause",
-                        icon = if (paused) playIcon else pauseIcon,
-                        enabled = canPlay
-                    ),
-                    ThumbnailToolbarButton(
-                        id = 2,
-                        tooltip = "Next",
-                        icon = nextIcon,
-                        enabled = isThereNext
-                    ),
-                ))
+                )
             }
         }
     }
@@ -979,18 +991,24 @@ object IconResources {
      * its absolute path. The file is deleted on JVM exit.
      */
     @Synchronized
-    fun toTempFile(resourcePath: String, suffix: String = ".ico"): String {
+    fun toTempFile(
+        resourcePath: String,
+        suffix: String = ".ico",
+    ): String {
         cache[resourcePath]?.let { return it }
 
-        val stream = Thread.currentThread()
-            .contextClassLoader
-            .getResourceAsStream(resourcePath)
-            ?: error("Classpath resource not found: $resourcePath")
+        val stream =
+            Thread
+                .currentThread()
+                .contextClassLoader
+                .getResourceAsStream(resourcePath)
+                ?: error("Classpath resource not found: $resourcePath")
 
-        val file = kotlin.io.path
-            .createTempFile(prefix = "icon-", suffix = suffix)
-            .toFile()
-            .apply { deleteOnExit() }
+        val file =
+            kotlin.io.path
+                .createTempFile(prefix = "icon-", suffix = suffix)
+                .toFile()
+                .apply { deleteOnExit() }
 
         stream.use { input ->
             file.outputStream().use { output -> input.copyTo(output) }

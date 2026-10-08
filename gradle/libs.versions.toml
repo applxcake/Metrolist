@@ -8,7 +8,6 @@ composenativetray = "2.1.6"
 nucleusframework = "2.5.18"
 nucleusframeworkShare = "3.0.0-dev-202610061816"
 kuromoji = "0.9.0"
-jsystemthemedetector = "3.9"
 kotlin = "2.4.20"
 compose = "1.12.1"
 composeMaterial3 = "1.12.0-alpha03"
@@ -70,7 +69,7 @@ sharesheet = { module = "dev.nucleusframework:nucleus.share", version.ref = "nuc
 foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
-jsystemthemedetector = { module = "org.openani.jsystemthemedetector:jSystemThemeDetector", version.ref = "jsystemthemedetector" }
+darkmodedetector = { module = "dev.nucleusframework:nucleus.darkmode-detector", version.ref = "nucleusframework" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
