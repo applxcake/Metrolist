@@ -941,8 +941,12 @@ private fun runDesktopApp() {
 
         Window(
             onCloseRequest = {
-                Settings.shared.savedWidth = windowState.size.width.value.toInt()
-                Settings.shared.savedHeight = windowState.size.height.value.toInt()
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
                 shutdownApp { exitProcess(0) }
             },
             title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
@@ -1167,8 +1171,12 @@ private fun runDesktopApp() {
             }
 
             fun onClose() {
-                Settings.shared.savedWidth = windowState.size.width.value.toInt()
-                Settings.shared.savedHeight = windowState.size.height.value.toInt()
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp { exitProcess(0) }
             }

@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.metrolist.android.R
+import com.metrolist.android.playlistimport.ProviderLoginWindow
+import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.spotifyimport.spotifySessionCookie
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -74,6 +77,14 @@ fun SpotifyLoginScreen(
         clearSpotifySessionCookie()
     }
 
+    LaunchedEffect(webView, authenticationError) {
+        if (webView == null || authenticationError != null) return@LaunchedEffect
+        awaitProviderCredentials {
+            spotifySessionCookie(CookieManager.getInstance().getCookie(SPOTIFY_OPEN_URL))
+        }
+        submitCookieIfAvailable()
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             webView?.apply {
@@ -85,138 +96,140 @@ fun SpotifyLoginScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.spotify_sign_in)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
-        },
-    ) { paddingValues ->
-        Box(Modifier.fillMaxSize().padding(paddingValues)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { webViewContext ->
-                    WebView(webViewContext).apply webView@{
-                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        webView = this
-                        CookieManager.getInstance().apply {
-                            setAcceptCookie(true)
-                            setAcceptThirdPartyCookies(this@webView, true)
+    ProviderLoginWindow(onDismissRequest = onNavigateBack) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.spotify_sign_in)) },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
-                        webViewClient =
-                            object : WebViewClient() {
-                                override fun onPageStarted(
-                                    view: WebView,
-                                    url: String?,
-                                    favicon: Bitmap?,
-                                ) {
-                                    isPageLoading = true
-                                    pageError = null
-                                    url?.toUri()?.let { Timber.tag(TAG).d("Spotify WebView loading host=%s path=%s", it.host, it.path) }
-                                }
-
-                                override fun onPageFinished(
-                                    view: WebView,
-                                    url: String?,
-                                ) {
-                                    isPageLoading = false
-                                    url?.toUri()?.let { Timber.tag(TAG).d("Spotify WebView loaded host=%s path=%s", it.host, it.path) }
-                                    submitCookieIfAvailable()
-                                }
-
-                                override fun onReceivedError(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                    error: WebResourceError,
-                                ) {
-                                    if (!request.isForMainFrame) return
-                                    Timber.tag(TAG).w(
-                                        "Spotify WebView failed code=%d host=%s",
-                                        error.errorCode,
-                                        request.url.host,
-                                    )
-                                    isPageLoading = false
-                                    pageError = resources.getString(R.string.spotify_login_page_failed, error.description)
-                                }
-
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView,
-                                    request: WebResourceRequest,
-                                ): Boolean = request.isForMainFrame && request.url.scheme !in setOf("http", "https")
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                )
+            },
+        ) { paddingValues ->
+            Box(Modifier.fillMaxSize().padding(paddingValues)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { webViewContext ->
+                        WebView(webViewContext).apply webView@{
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                            webView = this
+                            CookieManager.getInstance().apply {
+                                setAcceptCookie(true)
+                                setAcceptThirdPartyCookies(this@webView, true)
                             }
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            allowFileAccess = false
-                            allowContentAccess = false
-                            cacheMode = WebSettings.LOAD_DEFAULT
-                            userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
+                            webViewClient =
+                                object : WebViewClient() {
+                                    override fun onPageStarted(
+                                        view: WebView,
+                                        url: String?,
+                                        favicon: Bitmap?,
+                                    ) {
+                                        isPageLoading = true
+                                        pageError = null
+                                        url?.toUri()?.let { Timber.tag(TAG).d("Spotify WebView loading host=%s path=%s", it.host, it.path) }
+                                    }
+
+                                    override fun onPageFinished(
+                                        view: WebView,
+                                        url: String?,
+                                    ) {
+                                        isPageLoading = false
+                                        url?.toUri()?.let { Timber.tag(TAG).d("Spotify WebView loaded host=%s path=%s", it.host, it.path) }
+                                        submitCookieIfAvailable()
+                                    }
+
+                                    override fun onReceivedError(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                        error: WebResourceError,
+                                    ) {
+                                        if (!request.isForMainFrame) return
+                                        Timber.tag(TAG).w(
+                                            "Spotify WebView failed code=%d host=%s",
+                                            error.errorCode,
+                                            request.url.host,
+                                        )
+                                        isPageLoading = false
+                                        pageError = resources.getString(R.string.spotify_login_page_failed, error.description)
+                                    }
+
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                    ): Boolean = request.isForMainFrame && request.url.scheme !in setOf("http", "https")
+                                }
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                allowFileAccess = false
+                                allowContentAccess = false
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                                userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
+                            }
+                            webChromeClient = WebChromeClient()
+                            loadUrl(SPOTIFY_LOGIN_URL)
                         }
-                        webChromeClient = WebChromeClient()
-                        loadUrl(SPOTIFY_LOGIN_URL)
-                    }
-                },
-            )
+                    },
+                )
 
-            if ((isPageLoading || isAuthenticating) && pageError == null && authenticationError == null) {
-                ContainedLoadingIndicator(Modifier.align(Alignment.Center))
-            }
+                if ((isPageLoading || isAuthenticating) && pageError == null && authenticationError == null) {
+                    ContainedLoadingIndicator(Modifier.align(Alignment.Center))
+                }
 
-            (authenticationError ?: pageError)?.let { error ->
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = error,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Button(
-                            onClick = {
-                                submittedCookie = null
-                                pageError = null
-                                onClearAuthenticationError()
-                                webView?.reload()
-                            },
-                            modifier = Modifier.padding(top = 16.dp),
+                (authenticationError ?: pageError)?.let { error ->
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(stringResource(R.string.retry))
-                        }
-                        if (authenticationError != null) {
+                            Text(
+                                text = error,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                             Button(
                                 onClick = {
                                     submittedCookie = null
                                     pageError = null
                                     onClearAuthenticationError()
-                                    clearSpotifySessionCookie()
-                                    webView?.loadUrl(SPOTIFY_LOGIN_URL)
+                                    webView?.reload()
                                 },
-                                modifier = Modifier.padding(top = 8.dp),
+                                modifier = Modifier.padding(top = 16.dp),
                             ) {
-                                Text(stringResource(R.string.spotify_sign_in_again))
+                                Text(stringResource(R.string.retry))
+                            }
+                            if (authenticationError != null) {
+                                Button(
+                                    onClick = {
+                                        submittedCookie = null
+                                        pageError = null
+                                        onClearAuthenticationError()
+                                        clearSpotifySessionCookie()
+                                        webView?.loadUrl(SPOTIFY_LOGIN_URL)
+                                    },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                ) {
+                                    Text(stringResource(R.string.spotify_sign_in_again))
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    BackHandler {
-        if (webView?.canGoBack() == true && authenticationError == null && pageError == null) {
-            webView?.goBack()
-        } else {
-            onNavigateBack()
+        BackHandler {
+            if (webView?.canGoBack() == true && authenticationError == null && pageError == null) {
+                webView?.goBack()
+            } else {
+                onNavigateBack()
+            }
         }
     }
 }

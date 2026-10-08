@@ -59,6 +59,7 @@ import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
+import com.metrolist.desktop.window.jna.User32Extend
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
@@ -69,7 +70,6 @@ import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
-import com.metrolist.desktop.window.jna.User32Extend
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -841,26 +841,30 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
                 hitTest = { x, y ->
                     HTCLIENT
                 },
-                onWindowInsetUpdate = { paddingInset.insets = it }
+                onWindowInsetUpdate = { paddingInset.insets = it },
             )
         }
-
 
     LaunchedEffect(window) {
         val hwnd = procedure.windowHandle
         val user32 = User32Extend.instance ?: return@LaunchedEffect
 
-        val WS_EX_TOOLWINDOW = 0x00000080
-        val WS_EX_APPWINDOW  = 0x00040000
+        val toolWindowStyle = 0x00000080
+        val appWindowStyle = 0x00040000
 
         val exStyle = user32.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
-        val newExStyle = (exStyle or WS_EX_TOOLWINDOW) and WS_EX_APPWINDOW.inv()
+        val newExStyle = (exStyle or toolWindowStyle) and appWindowStyle.inv()
         user32.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, newExStyle)
 
         user32.SetWindowPos(
-            hwnd, null, 0, 0, 0, 0,
+            hwnd,
+            null,
+            0,
+            0,
+            0,
+            0,
             WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or
-            WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
+                WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
         )
 
         val oldStyle = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)

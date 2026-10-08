@@ -63,7 +63,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import com.metrolist.shared.settings.PlayerBackgroundStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -71,11 +70,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.materialkolor.ktx.isLight
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
+import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.close_miniplayer
@@ -89,14 +90,13 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
-import com.metrolist.shared.utils.OsUtil
-import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
-import com.materialkolor.ktx.isLight
 
 @Composable
 fun MiniplayerWindow() {
@@ -218,7 +218,7 @@ private fun StandardMiniplayer(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(16.dp))
                     .padding(8.dp),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             if (!OsUtil.isLinux) {
                 if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
@@ -250,7 +250,7 @@ private fun StandardMiniplayer(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Album Art
@@ -296,13 +296,14 @@ private fun StandardMiniplayer(
                                 color = colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .basicMarquee(
-                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
-                                        initialDelayMillis = 10000,
-                                        velocity = 30.dp,
-                                    ),
+                                modifier =
+                                    Modifier
+                                        .weight(1f, fill = false)
+                                        .basicMarquee(
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            initialDelayMillis = 10000,
+                                            velocity = 30.dp,
+                                        ),
                             )
                             val album = PlayerState.currentTrack?.album
                             if (album != null && album.name.isNotBlank()) {
@@ -317,13 +318,14 @@ private fun StandardMiniplayer(
                                     color = colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f, fill = false)
-                                        .basicMarquee(
-                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
-                                            initialDelayMillis = 10000,
-                                            velocity = 30.dp,
-                                        ),
+                                    modifier =
+                                        Modifier
+                                            .weight(1f, fill = false)
+                                            .basicMarquee(
+                                                iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                                initialDelayMillis = 10000,
+                                                velocity = 30.dp,
+                                            ),
                                 )
                             }
                         }

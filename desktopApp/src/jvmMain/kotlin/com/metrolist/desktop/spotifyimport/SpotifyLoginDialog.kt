@@ -1,13 +1,13 @@
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,13 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareSpotifyWebViewDataDirectory
@@ -42,6 +40,7 @@ import com.metrolist.shared.generated.resources.spotify_login_waiting
 import com.metrolist.shared.generated.resources.spotify_session_read_failed
 import com.metrolist.shared.generated.resources.spotify_session_sign_in
 import com.metrolist.shared.generated.resources.spotify_webview_not_writable
+import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.spotifyimport.spotifySessionCookie
 import com.metrolist.shared.utils.OsUtil
 import io.github.kdroidfilter.webview.web.LoadingState
@@ -53,7 +52,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -70,12 +68,7 @@ internal fun SpotifyLoginDialog(
     onDismissRequest: () -> Unit,
     onSessionCookie: (String) -> Unit,
 ) {
-    DialogWindow(
-        onCloseRequest = onDismissRequest,
-        title = stringResource(Res.string.spotify_login_title),
-        state = rememberDialogState(width = 720.dp, height = 760.dp),
-        visible = true,
-    ) {
+    ProviderLoginWindow(stringResource(Res.string.spotify_login_title), onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (OsUtil.isWindows) {
             SpotifyWindowsHelperContent(onDismissRequest, onSessionCookie)
@@ -114,42 +107,41 @@ private fun SpotifyWebViewContent(
             webSettings.customUserAgentString = buildBrowserUserAgent()
         }
     val navigator = rememberWebViewNavigator()
-    var completed by remember { mutableStateOf(false) }
+    val currentOnSessionCookie by rememberUpdatedState(onSessionCookie)
     var extractionError by remember { mutableStateOf<String?>(null) }
     val sessionReadFailed = stringResource(Res.string.spotify_session_read_failed)
 
     LaunchedEffect(webViewState) {
-        snapshotFlow { webViewState.loadingState }
-            .filterIsInstance<LoadingState.Finished>()
-            .collect {
-                if (completed) return@collect
-                val url = webViewState.lastLoadedUrl.orEmpty()
-                if (!url.startsWith(SPOTIFY_OPEN_URL)) return@collect
-                runCatching {
+        val cookie =
+            awaitProviderCredentials {
+                try {
                     val cookies =
                         webViewState.cookieManager.getCookies(SPOTIFY_OPEN_URL) +
                             webViewState.cookieManager.getCookies("https://spotify.com")
-                    spotifySessionCookie(cookies.joinToString("; ") { "${it.name}=${it.value}" })
-                }.onSuccess { cookie ->
-                    if (cookie != null) {
-                        webViewState.cookieManager.removeAllCookies()
-                        completed = true
-                        onSessionCookie(cookie)
+                    spotifySessionCookie(cookies.joinToString("; ") { "${it.name}=${it.value}" }).also {
+                        extractionError = null
                     }
-                }.onFailure { error ->
-                    extractionError = error.message ?: sessionReadFailed
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    extractionError = sessionReadFailed
+                    null
                 }
             }
+        currentOnSessionCookie(cookie)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        if (webViewState.loadingState is LoadingState.Loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
         WebView(
             state = webViewState,
             navigator = navigator,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
         )
         Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             tonalElevation = 3.dp,
         ) {
             Row(
@@ -273,4 +265,4 @@ private fun buildBrowserUserAgent(): String {
 
 private const val SPOTIFY_OPEN_URL = "https://open.spotify.com/"
 private const val SPOTIFY_LOGIN_URL =
-    "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+    "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
