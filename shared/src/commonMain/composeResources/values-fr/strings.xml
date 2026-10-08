@@ -1667,7 +1667,7 @@
     <string name="discord_activity_listening">Écoute</string>
     <string name="discord_activity_watching">Regarde</string>
     <string name="discord_activity_competing">Participe</string>
-    <string name="disliked_song">Titre ignoré</string>
+    <string name="disliked_song">Pistes dépréciés</string>
     <string name="dislike_song">Je n\'aime pas</string>
     <string name="remove_dislike">Ne plus ignorer</string>
     <string name="dislike_this_song_on_youtube_music">Ignorer ce titre sur YouTube Music</string>
