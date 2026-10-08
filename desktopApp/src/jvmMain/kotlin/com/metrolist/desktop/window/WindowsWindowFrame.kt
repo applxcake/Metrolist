@@ -69,6 +69,7 @@ import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.desktop.window.jna.User32Extend
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -838,17 +839,37 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
             ComposeWindowProcedure(
                 window = window,
                 hitTest = { x, y ->
-                    when {
-                        maxButtonRect.value.contains(x, y) -> HTMAXBUTTON
-                        minButtonRect.value.contains(x, y) -> HTMINBUTTON
-                        closeButtonRect.value.contains(x, y) -> HTCLOSE
-                        captionBarRect.value.contains(x, y) && !layoutHitTestOwner.hitTest(x, y) -> HTCAPTION
-                        else -> HTCLIENT
-                    }
+                    HTCLIENT
                 },
-                onWindowInsetUpdate = { paddingInset.insets = it },
+                onWindowInsetUpdate = { paddingInset.insets = it }
             )
         }
+
+
+    LaunchedEffect(window) {
+        val hwnd = procedure.windowHandle
+        val user32 = User32Extend.instance ?: return@LaunchedEffect
+
+        val WS_EX_TOOLWINDOW = 0x00000080
+        val WS_EX_APPWINDOW  = 0x00040000
+
+        val exStyle = user32.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
+        val newExStyle = (exStyle or WS_EX_TOOLWINDOW) and WS_EX_APPWINDOW.inv()
+        user32.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, newExStyle)
+
+        user32.SetWindowPos(
+            hwnd, null, 0, 0, 0, 0,
+            WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or
+            WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
+        )
+
+        val oldStyle = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)
+        val newStyle = oldStyle and (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
+        user32.SetWindowLong(hwnd, WinUser.GWL_STYLE, newStyle)
+
+        (WinUser.WS_CAPTION) and
+            (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
+    }
 
     Box(
         // Weird ass padding bug
