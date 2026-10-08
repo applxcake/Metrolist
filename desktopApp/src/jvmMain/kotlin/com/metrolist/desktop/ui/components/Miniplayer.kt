@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -91,16 +92,18 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.shared.utils.OsUtil
+import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
+import com.materialkolor.ktx.isLight
 
 @Composable
 fun MiniplayerWindow() {
     if (!PlayerState.showMiniplayer || UiState.showSettings) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
-    val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 144.dp)
+    val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(420.dp, 160.dp)
     val windowState =
         remember {
             WindowState(
@@ -122,22 +125,44 @@ fun MiniplayerWindow() {
         title = stringResource(Res.string.miniplayer),
         resizable = false,
         visible = true,
-        undecorated = true,
+        undecorated = !OsUtil.isWindows,
         // Transparent undecorated windows are not composited reliably by Linux
         // desktop backends and can consume the main render loop without drawing.
-        transparent = !OsUtil.isLinux,
+        transparent = !(OsUtil.isLinux || OsUtil.isWindows),
         state = windowState,
         alwaysOnTop = true,
     ) {
-        WaylandDensityProvider {
-            MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
-                val colorScheme = MaterialTheme.colorScheme
+        if (OsUtil.isWindows) {
+            val areWeInDarkMode = remember { mutableStateOf(false) }
+            WindowsMiniPlayerWindowFrame(
+                onCloseRequest = { PlayerState.showMiniplayer = false },
+                content = {
+                    MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
+                        val colorScheme = MaterialTheme.colorScheme
+                        areWeInDarkMode.value = !MaterialTheme.colorScheme.background.isLight()
+                        WindowDraggableArea {
+                            if (isFocusMode) {
+                                FocusModeMiniplayer(colorScheme, isNightMode)
+                            } else {
+                                StandardMiniplayer(colorScheme, isNightMode)
+                            }
+                        }
+                    }
+                },
+                state = windowState,
+                darkTheme = areWeInDarkMode.value,
+            )
+        } else {
+            WaylandDensityProvider {
+                MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
+                    val colorScheme = MaterialTheme.colorScheme
 
-                WindowDraggableArea {
-                    if (isFocusMode) {
-                        FocusModeMiniplayer(colorScheme, isNightMode)
-                    } else {
-                        StandardMiniplayer(colorScheme, isNightMode)
+                    WindowDraggableArea {
+                        if (isFocusMode) {
+                            FocusModeMiniplayer(colorScheme, isNightMode)
+                        } else {
+                            StandardMiniplayer(colorScheme, isNightMode)
+                        }
                     }
                 }
             }
@@ -181,12 +206,8 @@ private fun StandardMiniplayer(
     Surface(
         modifier =
             Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    shape = RoundedCornerShape(16.dp)
-                    clip = true
-                }.clip(RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
+                .fillMaxSize(),
+        shape = RoundedCornerShape(if (OsUtil.isWindows) 0.dp else 16.dp),
         color = if (isNightMode) Color.Black else colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.3f)),
         tonalElevation = 0.dp,
@@ -195,26 +216,29 @@ private fun StandardMiniplayer(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .padding(8.dp),
+            contentAlignment = Alignment.Center
         ) {
             if (!OsUtil.isLinux) {
-                AsyncImage(
-                    url = PlayerState.currentArtworkUrl ?: "",
-                    modifier = Modifier.fillMaxSize().blur(250.dp),
-                    shape = RoundedCornerShape(0.dp),
-                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                )
+                if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                    AsyncImage(
+                        url = PlayerState.currentArtworkUrl ?: "",
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(64.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
                 if (!PlayerState.miniplayerFocusMode) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp))
                                 .background(
-                                    if (isNightMode) {
-                                        Color.Black.copy(alpha = 0.99f)
+                                    if (isNightMode || !MaterialTheme.colorScheme.background.isLight()) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.5f)
                                     } else {
-                                        colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
+                                        colorScheme.primary.copy(alpha = 0.25f)
                                     },
                                 ),
                     )
@@ -222,87 +246,125 @@ private fun StandardMiniplayer(
             }
 
             // Main content shifted slightly up to remove gap and make room for slider
-            Row(
+            Column(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             ) {
-                // Album Art
-                AsyncImage(
-                    url = PlayerState.currentArtworkUrl ?: "",
-                    modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(4.dp)),
-                    shape = RoundedCornerShape(4.dp),
-                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                )
-
-                Spacer(Modifier.width(16.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = PlayerState.currentTrack?.title ?: stringResource(Res.string.no_track_playing),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(end = 84.dp)
-                                .basicMarquee(
-                                    iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
-                                    initialDelayMillis = 10000,
-                                    velocity = 30.dp,
-                                ),
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Album Art
+                    AsyncImage(
+                        url = PlayerState.currentArtworkUrl ?: "",
+                        modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(4.dp)),
+                        shape = RoundedCornerShape(4.dp),
+                        contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                     )
 
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(end = 84.dp)
-                                .basicMarquee(
-                                    iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
-                                    initialDelayMillis = 10000,
-                                    velocity = 30.dp,
-                                ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val artists = PlayerState.currentTrack?.artists ?: emptyList()
+                    Spacer(Modifier.width(16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = artists.joinToString { it.displayName },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
+                            text = PlayerState.currentTrack?.title ?: stringResource(Res.string.no_track_playing),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 84.dp)
+                                    .basicMarquee(
+                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                        initialDelayMillis = 10000,
+                                        velocity = 30.dp,
+                                    ),
                         )
-                        val album = PlayerState.currentTrack?.album
-                        if (album != null && album.name.isNotBlank()) {
+
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 84.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val artists = PlayerState.currentTrack?.artists ?: emptyList()
                             Text(
-                                " • ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = album.name,
+                                text = artists.joinToString { it.displayName },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(
+                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                        initialDelayMillis = 10000,
+                                        velocity = 30.dp,
+                                    ),
                             )
+                            val album = PlayerState.currentTrack?.album
+                            if (album != null && album.name.isNotBlank()) {
+                                Text(
+                                    " • ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = album.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .basicMarquee(
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            initialDelayMillis = 10000,
+                                            velocity = 30.dp,
+                                        ),
+                                )
+                            }
+                        }
+
+                        if (!isListenTogetherGuest) {
+                            Spacer(Modifier.height(8.dp))
+
+                            PlaybackControls(colorScheme)
                         }
                     }
-
-                    if (!isListenTogetherGuest) {
-                        Spacer(Modifier.height(8.dp))
-
-                        PlaybackControls(colorScheme)
-                    }
                 }
+
+                PlayerSlider(
+                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
+                    onValueChange = {
+                        if (!isDragging) {
+                            isDragging = true
+                            dragStartPosMs = playerPosition
+                        }
+                        pendingSeekTargetMs = null
+                        sliderValue = it
+                    },
+                    onValueChangeFinished = {
+                        val targetMs = (sliderValue * playerDuration).toLong()
+                        PlayerState.seekTo(sliderValue)
+                        isDragging = false
+                        pendingSeekTargetMs = targetMs
+                    },
+                    style = Settings.shared.sliderStyle,
+                    isPlaying = PlayerState.isPlaying,
+                    color = colorScheme.primary,
+                    bufferedValue = PlayerState.bufferedProgress,
+                    enabled = !isListenTogetherGuest,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .semantics {
+                                contentDescription = playbackPositionDescription
+                            },
+                )
             }
 
             // Window Controls Overlay
@@ -332,45 +394,6 @@ private fun StandardMiniplayer(
                         tint = colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
-            // Playbar at the bottom inset with 16.dp horizontal padding so slider thumb fits cleanly inside card
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .height(48.dp),
-            ) {
-                PlayerSlider(
-                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
-                    onValueChange = {
-                        if (!isDragging) {
-                            isDragging = true
-                            dragStartPosMs = playerPosition
-                        }
-                        pendingSeekTargetMs = null
-                        sliderValue = it
-                    },
-                    onValueChangeFinished = {
-                        val targetMs = (sliderValue * playerDuration).toLong()
-                        PlayerState.seekTo(sliderValue)
-                        isDragging = false
-                        pendingSeekTargetMs = targetMs
-                    },
-                    style = Settings.shared.sliderStyle,
-                    isPlaying = PlayerState.isPlaying,
-                    color = colorScheme.primary,
-                    bufferedValue = PlayerState.bufferedProgress,
-                    enabled = !isListenTogetherGuest,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .semantics {
-                                contentDescription = playbackPositionDescription
-                            },
-                )
             }
         }
     }
@@ -422,7 +445,7 @@ private fun FocusModeMiniplayer(
                 .hoverable(interactionSource)
                 .onFocusChanged { hasFocus = it.hasFocus }
                 .focusable(interactionSource = interactionSource),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(if (OsUtil.isWindows) 0.dp else 12.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f)),
     ) {
@@ -431,10 +454,10 @@ private fun FocusModeMiniplayer(
                 url = PlayerState.currentArtworkUrl ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
-                        if (!OsUtil.isLinux && showControls) Modifier.blur(150.dp) else Modifier,
+                        if (!OsUtil.isLinux && showControls) Modifier.blur(16.dp) else Modifier,
                     ),
                 shape = RoundedCornerShape(0.dp),
-                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                contentScale = ContentScale.Crop,
             )
 
             // Overlay only when hovered
@@ -444,10 +467,10 @@ private fun FocusModeMiniplayer(
                         Modifier
                             .fillMaxSize()
                             .background(
-                                if (isNightMode) {
-                                    Color.Black.copy(alpha = 0.99f)
+                                if (isNightMode || !MaterialTheme.colorScheme.background.isLight()) {
+                                    colorScheme.primaryContainer.copy(alpha = 0.5f)
                                 } else {
-                                    Color.Black.copy(alpha = 0.94f)
+                                    colorScheme.primary.copy(alpha = 0.25f)
                                 },
                             ),
                 )
@@ -632,6 +655,7 @@ private fun FocusModeMiniplayer(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .height(48.dp)
                                 .semantics {
                                     contentDescription = playbackPositionDescription

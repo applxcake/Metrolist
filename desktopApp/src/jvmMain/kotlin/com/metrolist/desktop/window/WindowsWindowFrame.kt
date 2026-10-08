@@ -811,3 +811,51 @@ fun Rect.contains(
     x: Float,
     y: Float,
 ): Boolean = x in left..<right && y >= top && y < bottom
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
+    onCloseRequest: () -> Unit,
+    state: WindowState,
+    captionBarHeight: Dp = 32.dp,
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    LaunchedEffect(window) {
+        window.findSkiaLayer()?.transparency = true
+    }
+
+    val paddingInset = remember { MutableWindowInsets() }
+    val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val minButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val closeButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val captionBarRect = remember { mutableStateOf(Rect.Zero) }
+    val layoutHitTestOwner = rememberLayoutHitTestOwner()
+    val contentPaddingInset = remember { MutableWindowInsets() }
+
+    val procedure =
+        remember(window) {
+            ComposeWindowProcedure(
+                window = window,
+                hitTest = { x, y ->
+                    when {
+                        maxButtonRect.value.contains(x, y) -> HTMAXBUTTON
+                        minButtonRect.value.contains(x, y) -> HTMINBUTTON
+                        closeButtonRect.value.contains(x, y) -> HTCLOSE
+                        captionBarRect.value.contains(x, y) && !layoutHitTestOwner.hitTest(x, y) -> HTCAPTION
+                        else -> HTCLIENT
+                    }
+                },
+                onWindowInsetUpdate = { paddingInset.insets = it },
+            )
+        }
+
+    Box(
+        // Weird ass padding bug
+        modifier =
+            Modifier
+                .windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets()),
+    ) {
+        content()
+    }
+}
