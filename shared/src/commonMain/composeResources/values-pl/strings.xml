@@ -2084,7 +2084,7 @@
     <string name="youtube_canvas_quality">Jakość animowanego tła YouTube</string>
     <string name="youtube_canvas_quality_desc">Rozdzielczość używana dla teledysków z YouTube wyświetlanych jako animowane tła.</string>
     <string name="youtube_canvas_mode">Odtwarzanie animowanego tła YouTube</string>
-    <string name="youtube_video_canvas">Wideo jako tło z YouTube</string>
+    <string name="youtube_video_canvas">Wideo z YouTube jako tło</string>
     <string name="play_music_videos">Odtwarzaj teledyski</string>
     <string name="youtube_canvas_mode_short_clips">Krótkie klipy</string>
     <string name="youtube_canvas_mode_full_video">Pełny teledysk</string>
