@@ -15,10 +15,10 @@ private const val LOW_END_TOTAL_MEMORY_BYTES = 4L * 1024 * 1024 * 1024
 @Volatile
 private var lowEndClassification: Boolean? = null
 
-fun isLowEndDevice(context: Context): Boolean =
-    lowEndClassification ?: synchronized(DeviceClassificationLock) {
-        lowEndClassification ?: classifyDevice(context.applicationContext).also { lowEndClassification = it }
-    }
+fun isLowEndDevice(context: Context): Boolean = false
+    // lowEndClassification ?: synchronized(DeviceClassificationLock) {
+    //     lowEndClassification ?: classifyDevice(context.applicationContext).also { lowEndClassification = it }
+    // }
 
 private object DeviceClassificationLock
 
