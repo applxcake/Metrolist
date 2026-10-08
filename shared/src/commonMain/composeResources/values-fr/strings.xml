@@ -1567,7 +1567,7 @@
     <string name="account_picker_title">Sélectionnez une chaîne YouTube</string>
     <string name="account_picker_subtitle">Ce compte Google est lié à plusieurs chaînes. Choisissez celle que vous souhaitez utiliser.</string>
     <string name="save_changes">Enregistrer</string>
-    <string name="auto_download_on_like">Télécharger automatiquement les favoris</string>
+    <string name="auto_download_on_like">Télécharger automatiquement les titres favoris</string>
     <string name="likes">Nombre de J\'aime</string>
     <string name="subscribe">S\'abonner</string>
     <string name="subscribed">Abonné</string>
@@ -1659,7 +1659,7 @@
     <string name="unable_to_update_podcast">Impossible de rafraîchir le podcast</string>
     <string name="unavailable">Indisponible</string>
     <string name="unknown_artist">Artiste inconnu·e</string>
-    <string name="unlike">Ne plus aimer</string>
+    <string name="unlike">Retirer des favoris</string>
     <string name="skip_silence_instant">Sauter instantanément les silences</string>
     <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\'à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
     <string name="cast">Caster</string>
@@ -1667,7 +1667,7 @@
     <string name="discord_activity_listening">Écoute</string>
     <string name="discord_activity_watching">Regarde</string>
     <string name="discord_activity_competing">Participe</string>
-    <string name="disliked_song">Pistes dépréciés</string>
+    <string name="disliked_song">Titre ignoré</string>
     <string name="dislike_song">Je n\'aime pas</string>
     <string name="remove_dislike">Ne plus ignorer</string>
     <string name="dislike_this_song_on_youtube_music">Ignorer ce titre sur YouTube Music</string>
