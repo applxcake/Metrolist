@@ -2081,7 +2081,6 @@
     <string name="app_language_description">Limba în care este afișată aplicația.</string>
     <string name="play_music_videos_description">Arată videoclipul melodiilor care au unul (consumă mai multe date).</string>
     <string name="cast_description">Redă muzică pe televizor, Chromecast sau difuzoare Sonos conectate la aceeași rețea Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Ascultări</string>
     <string name="statistics_chart_less">Mai puține</string>
