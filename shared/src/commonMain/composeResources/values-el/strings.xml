@@ -246,7 +246,6 @@
     <string name="play_music_videos_description">Εμφανίζει το βίντεο για τραγούδια που έχουν ένα (χρησιμοποιεί περισσότερα δεδομένα).</string>
     <string name="cast_description">Παίξτε μουσική στην τηλεόραση, στο Chromecast ή σε ηχεία Sonos στο ίδιο Wi-Fi.</string>
     <string name="app_language">Γλώσσα εφαρμογής</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Ακροάσεις</string>
     <string name="statistics_chart_less">Λιγότερες</string>
