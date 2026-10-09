@@ -690,7 +690,6 @@
     <string name="play_music_videos_description">Mostra o vídeo das músicas que o têm (consome mais dados).</string>
     <string name="cast_description">Reproduz música na tua televisão, Chromecast ou colunas Sonos ligados à mesma rede Wi-Fi.</string>
     <string name="app_language">Idioma da aplicação</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Reproduções</string>
     <string name="statistics_chart_less">Menos</string>
