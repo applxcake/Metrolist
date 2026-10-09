@@ -531,9 +531,7 @@ private fun AccountSettingsItem(
                 Box(
                     modifier =
                         Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colorScheme.primary.copy(alpha = 0.1f)),
+                            .size(40.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
