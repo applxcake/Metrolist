@@ -1435,7 +1435,6 @@
     <string name="app_language_description">La langue dans laquelle l’application est affichée.</string>
     <string name="play_music_videos_description">Affiche le clip des chansons qui en ont un (consomme plus de données).</string>
     <string name="cast_description">Écoutez de la musique sur votre téléviseur, Chromecast ou vos enceintes Sonos connectés au même Wi-Fi.</string>
-
     <string name="statistics_chart_listens">Écoutes</string>
     <string name="statistics_chart_less">Moins</string>
     <string name="statistics_chart_more">Plus</string>
