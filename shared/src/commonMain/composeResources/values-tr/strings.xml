@@ -2002,7 +2002,6 @@
     <string name="app_language_description">Uygulamanın gösterildiği dil.</string>
     <string name="play_music_videos_description">Videosu olan şarkıların videosunu gösterir (daha fazla veri kullanır).</string>
     <string name="cast_description">Aynı Wi-Fi ağına bağlı TV, Chromecast veya Sonos hoparlörlerinizde müzik çalın.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Dinlemeler</string>
     <string name="statistics_chart_less">Daha az</string>
