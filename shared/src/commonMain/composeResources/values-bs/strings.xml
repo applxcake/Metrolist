@@ -247,7 +247,6 @@
     <string name="play_music_videos_description">Prikaži video za pjesme koje ga imaju (troši više podataka).</string>
     <string name="cast_description">Puštaj muziku na TV-u, Chromecastu ili Sonos zvučnicima na istoj Wi-Fi mreži.</string>
     <string name="app_language">Jezik aplikacije</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Slušanja</string>
     <string name="statistics_chart_less">Manje</string>
