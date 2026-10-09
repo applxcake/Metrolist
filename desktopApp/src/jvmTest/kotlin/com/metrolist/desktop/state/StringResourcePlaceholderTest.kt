@@ -7,6 +7,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class StringResourcePlaceholderTest {
@@ -32,12 +33,15 @@ class StringResourcePlaceholderTest {
 
         val baseDoc = builder.parse(baseFile)
         val baseStrings = mutableMapOf<String, String>()
+        val unformattedBaseStrings = mutableSetOf<String>()
         val basePlurals = mutableMapOf<String, Map<String, String>>()
 
         val stringNodes = baseDoc.getElementsByTagName("string")
         for (i in 0 until stringNodes.length) {
             val el = stringNodes.item(i) as Element
-            baseStrings[el.getAttribute("name")] = el.textContent ?: ""
+            val name = el.getAttribute("name")
+            baseStrings[name] = el.textContent ?: ""
+            if (el.getAttribute("formatted") == "false") unformattedBaseStrings.add(name)
         }
 
         val pluralNodes = baseDoc.getElementsByTagName("plurals")
@@ -52,26 +56,15 @@ class StringResourcePlaceholderTest {
             basePlurals[el.getAttribute("name")] = items
         }
 
-        // 1. Verify base strings use Compose's indexed placeholders and literal percent signs.
         for ((name, text) in baseStrings) {
             assertNoAndroidOnlyEscapes(name, text, "Base string")
-            val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
-            assertTrue(
-                unindexed.isEmpty(),
-                "Base string '$name' has unindexed specifiers: $unindexed in '$text'",
-            )
-            for (match in specRegex.findAll(text)) {
-                val spec = match.value
-                assertTrue(
-                    validCmpSpecRegex.matches(spec),
-                    "Base string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                )
-            }
+            validatedFormatSpecifiers(text, name !in unformattedBaseStrings, "Base string '$name'")
         }
 
         for ((name, items) in basePlurals) {
             for ((qty, text) in items) {
                 assertNoAndroidOnlyEscapes(name, text, "Base plural $qty")
+                assertTrue(brokenSpecRegex.findAll(text).none(), "Base plural '$name' [$qty] contains broken placeholders")
                 val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                 assertTrue(
                     unindexed.isEmpty(),
@@ -87,19 +80,11 @@ class StringResourcePlaceholderTest {
             }
         }
 
-        // 2. Verify all localized resource files
         val valuesDirs = resourcesDir.listFiles { f -> f.isDirectory && f.name.startsWith("values") } ?: emptyArray()
 
         for (dir in valuesDirs) {
             val file = File(dir, "strings.xml")
             if (!file.exists()) continue
-
-            val content = file.readText()
-            val broken = brokenSpecRegex.findAll(content).map { it.value }.toList()
-            assertTrue(
-                broken.isEmpty(),
-                "File ${file.path} contains broken placeholders: $broken",
-            )
 
             val doc = builder.parse(file)
             val locStrings = doc.getElementsByTagName("string")
@@ -108,32 +93,10 @@ class StringResourcePlaceholderTest {
                 val name = el.getAttribute("name")
                 val text = el.textContent ?: ""
                 assertNoAndroidOnlyEscapes(name, text, "File ${file.name} string")
-                val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
-                assertTrue(
-                    unindexed.isEmpty(),
-                    "File ${file.path} string '$name' has unindexed specifiers: $unindexed in '$text'",
-                )
-
-                for (match in specRegex.findAll(text)) {
-                    val spec = match.value
-                    assertTrue(
-                        validCmpSpecRegex.matches(spec),
-                        "File ${file.path} string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                    )
-                }
+                val locSpecs = validatedFormatSpecifiers(text, el.getAttribute("formatted") != "false", "File ${file.path} string '$name'")
 
                 if (baseStrings.containsKey(name)) {
-                    val baseText = baseStrings[name]!!
-                    val baseSpecs =
-                        specRegex
-                            .findAll(baseText)
-                            .map { it.value }
-                            .toList()
-                    val locSpecs =
-                        specRegex
-                            .findAll(text)
-                            .map { it.value }
-                            .toList()
+                    val baseSpecs = validatedFormatSpecifiers(baseStrings[name]!!, name !in unformattedBaseStrings, "Base string '$name'")
 
                     assertEquals(
                         baseSpecs.size,
@@ -157,6 +120,7 @@ class StringResourcePlaceholderTest {
                         text,
                         "File ${file.name} plural $qty",
                     )
+                    assertTrue(brokenSpecRegex.findAll(text).none(), "File ${file.path} plural '$name' [$qty] contains broken placeholders")
                     val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                     assertTrue(
                         unindexed.isEmpty(),
@@ -173,6 +137,41 @@ class StringResourcePlaceholderTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun unformattedPercentagesDoNotBypassValidationOfFormattedResources() {
+        val text = "Pular para 0% - 90%"
+        assertTrue(validatedFormatSpecifiers(text, false, "Literal percentages").isEmpty())
+        assertFailsWith<AssertionError> {
+            validatedFormatSpecifiers(text, true, "Formatted percentages")
+        }
+        assertEquals(listOf("%1\$d", "%2\$s"), validatedFormatSpecifiers("%1\$d%2\$s", true, "Indexed arguments"))
+        assertFailsWith<AssertionError> {
+            validatedFormatSpecifiers("%1", true, "Broken argument")
+        }
+    }
+
+    private fun validatedFormatSpecifiers(
+        text: String,
+        formatted: Boolean,
+        context: String,
+    ): List<String> {
+        if (!formatted) return emptyList()
+        val broken = brokenSpecRegex.findAll(text).map { it.value }.toList()
+        assertTrue(broken.isEmpty(), "$context contains broken placeholders: $broken")
+        val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
+        assertTrue(unindexed.isEmpty(), "$context has unindexed specifiers: $unindexed in '$text'")
+        return specRegex
+            .findAll(text)
+            .map { match ->
+                val spec = match.value
+                assertTrue(
+                    validCmpSpecRegex.matches(spec),
+                    "$context has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                )
+                spec
+            }.toList()
     }
 
     private fun assertNoAndroidOnlyEscapes(
