@@ -2014,7 +2014,6 @@
     <string name="app_language_description">Kieli, jolla sovellus näytetään.</string>
     <string name="play_music_videos_description">Näytä video kappaleista, joilla sellainen on (käyttää enemmän dataa).</string>
     <string name="cast_description">Toista musiikkia televisiossa, Chromecastissa tai Sonos-kaiuttimissa samassa Wi-Fi-verkossa.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Kuuntelukerrat</string>
     <string name="statistics_chart_less">Vähemmän</string>
