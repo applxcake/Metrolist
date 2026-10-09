@@ -2103,7 +2103,6 @@
     <string name="app_language_description">Język, w którym wyświetla się aplikacja.</string>
     <string name="play_music_videos_description">Pokazuj teledysk do piosenek, które go mają (zużywa więcej danych).</string>
     <string name="cast_description">Odtwarzaj muzykę na telewizorze, Chromecaście lub głośnikach Sonos w tej samej sieci Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Odsłuchania</string>
     <string name="statistics_chart_less">Mniej</string>
