@@ -568,7 +568,7 @@
     <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
     <string name="block_ai_slop_artists">Bloqueja els artistes coneguts generats per IA</string>
     <string name="block_ai_slop_artists_desc">Amaga els canals llistats per Override92/AiSList. La llista CC BY-NC 4.0 s\u0027actualitza diàriament i roman disponible offline.</string>
-    <string name="content_filters_artist_display">Visualització de l\'artista</string>
+    <string name="content_filters_artist_display">Visualització de l\u0027artista</string>
     <string name="show_subscriber_count">Mostra el nombre de subscriptors</string>
     <string name="show_subscriber_count_desc">Mostra el nombre de subscriptors de YouTube a les pàgines d\u0027artista</string>
     <string name="show_monthly_listeners">Mostra els escoltautors mensuals</string>
@@ -2040,8 +2040,8 @@
         <item quantity="one">La descàrrega de %1$d ha fallat</item>
         <item quantity="other">Les descàrregues de %1$d han fallat</item>
     </plurals>
-    <string name="settings_history_playlists">Llistes de l\'historial d\'escolta</string>
-    <string name="settings_history_playlists_desc">Crea llistes de reproducció setmanals i mensuals a partir del teu historial d\'escolta. S\'actualitzen automàticament i apareixen a la teva biblioteca.</string>
+    <string name="settings_history_playlists">Llistes de l\u0027historial d\u0027escolta</string>
+    <string name="settings_history_playlists_desc">Crea llistes de reproducció setmanals i mensuals a partir del teu historial d\u0027escolta. S\u0027actualitzen automàticament i apareixen a la teva biblioteca.</string>
     <string name="history_playlist_weekly">Cançons més escoltades setmanals</string>
     <string name="history_playlist_monthly">Cançons més escoltades mensuals</string>
     <string name="player_canvas_desc">Mostra el contingut animat de Canvas al reproductor ampliat quan estigui disponible.</string>
@@ -2050,15 +2050,15 @@
         <item quantity="other">%1$d perfils</item>
     </plurals>
     <string name="eq_disabled">Deshabilitat</string>
-    <string name="no_profiles">Sense perfils d\'equalitzador</string>
+    <string name="no_profiles">Sense perfils d\u0027equalitzador</string>
     <string name="import_profile">Importa perfil</string>
     <string name="system_equalizer">Equalitzador del sistema</string>
     <string name="eq_wizard">Assistent AutoEQ</string>
     <string name="import_from_file">Importa des del fitxer</string>
-    <string name="wizard_no_models">No s\'han trobat models</string>
+    <string name="wizard_no_models">No s\u0027han trobat models</string>
     <string name="wizard_multiple_variants">Múltiples variants disponibles</string>
-    <string name="equalizer_invalid_profile">Aquest fitxer no és un perfil d\'EQ paramètric</string>
-    <string name="equalizer_autoeq_unavailable">No s\'han pogut carregar els perfils d\'AutoEQ</string>
+    <string name="equalizer_invalid_profile">Aquest fitxer no és un perfil d\u0027EQ paramètric</string>
+    <string name="equalizer_autoeq_unavailable">No s\u0027han pogut carregar els perfils d\u0027AutoEQ</string>
     <string name="skip_silence_instant">Salt instantani de silenci</string>
     <string name="skip_silence_instant_desc">Després de 2 segons de silenci, salta endavant fins a 15 segons. Pot saltar àudio de volum baix.</string>
     <string name="share_lyrics">Comparteix la lletra</string>
@@ -2068,21 +2068,21 @@
     <string name="background_color">Color de fons</string>
     <string name="text_color">Color de text</string>
     <string name="secondary_text_color">Color de text secundari</string>
-    <string name="lyrics_share_artwork_failed">No s\'ha pogut carregar la imatge. Encara pots compartir amb un fons sòlid.</string>
-    <string name="lyrics_share_failed">No s\'ha pogut crear ni exportar la imatge. Torna-ho a provar.</string>
+    <string name="lyrics_share_artwork_failed">No s\u0027ha pogut carregar la imatge. Encara pots compartir amb un fons sòlid.</string>
+    <string name="lyrics_share_failed">No s\u0027ha pogut crear ni exportar la imatge. Torna-ho a provar.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Desa PNG</string>
     <string name="lyrics_share_replace">Substituir el fitxer existent?</string>
     <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="edit_artist">Editar artista</string>
-    <string name="artist_name">Nom de l\'artista</string>
-    <string name="clear_artist_alias">Esborrar àlies de l\'artista</string>
+    <string name="artist_name">Nom de l\u0027artista</string>
+    <string name="clear_artist_alias">Esborrar àlies de l\u0027artista</string>
     <string name="csv_mapping_title">Mapar columnes CSV</string>
     <string name="csv_first_row_header">La primera fila és la capçalera</string>
     <string name="csv_column_label">Columna %1$d</string>
     <string name="csv_named_column">Columna %1$d: %2$s</string>
     <string name="csv_url_column">URL o ID de YouTube</string>
-    <string name="csv_mapping_hint">Trieu una columna de títol o URL de YouTube. L\'artista i l\'àlbum són opcionals. Utilitzeu una columna diferent per a cada camp.</string>
+    <string name="csv_mapping_hint">Trieu una columna de títol o URL de YouTube. L\u0027artista i l\u0027àlbum són opcionals. Utilitzeu una columna diferent per a cada camp.</string>
     <string name="display_density">Densitat de pantalla</string>
     <string name="enable_landscape_scaling">Escala en paisatge</string>
     <string name="enable_landscape_scaling_desc">Escala la interfície en mode paisatge per a pantalles més grans</string>
@@ -2103,10 +2103,10 @@
     <string name="lyrics_share_selected_count">%1$d / %2$d seleccionats</string>
     <string name="lyrics_share_text_size">Mida de text: %1$d%</string>
     <string name="lyrics_share_content_scale">Escala de contingut: %1$d%</string>
-    <string name="lyrics_share_auto_fit">Restableix a l\'ajust automàtic</string>
-    <string name="lyrics_share_scroll_options">Desplaça\'t per sota de la vista prèvia per personalitzar la teva imatge.</string>
+    <string name="lyrics_share_auto_fit">Restableix a l\u0027ajust automàtic</string>
+    <string name="lyrics_share_scroll_options">Desplaça\u0027t per sota de la vista prèvia per personalitzar la teva imatge.</string>
     <string name="canvas_cache">Memòria cau de Canvas</string>
     <string name="max_canvas_cache_size">Mida màxima de memòria cau de Canvas</string>
     <string name="clear_canvas_cache">Netejar memòria cau de Canvas</string>
-    <string name="clear_canvas_cache_dialog">Eliminar els vídeos de Canvas emmagatzemats a la memòria cau? S\'hauran de tornar a carregar quan estiguis en línia.</string>
+    <string name="clear_canvas_cache_dialog">Eliminar els vídeos de Canvas emmagatzemats a la memòria cau? S\u0027hauran de tornar a carregar quan estiguis en línia.</string>
 </resources>
