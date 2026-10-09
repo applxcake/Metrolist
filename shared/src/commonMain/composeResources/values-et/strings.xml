@@ -357,7 +357,7 @@
     <string name="apple_music_artist_video_quality_title">Esitaja profiili video kvaliteet</string>
     <string name="apple_music_artist_video_quality_description">Valige animeeritud artistiprofiili videote jaoks maksimaalne eraldusvõime.</string>
     <string name="youtube_canvas_quality">YouTube\u0027i lõuendi kvaliteet</string>
-    <string name="youtube_canvas_quality_desc">Lõuendi taustana kuvatavate YouTube\u0027i muusikavideote puhul kasutatav eraldusvõime.</string>
+    <string name="youtube_canvas_quality_desc">Lõuendi taustana kuvatavate YouTube\'i muusikavideote puhul kasutatav eraldusvõime.</string>
     <string name="youtube_canvas_mode">YouTube\u0027i lõuendi taasesitus</string>
     <string name="youtube_video_canvas">YouTube\u0027i videolõuend</string>
     <string name="play_music_videos">Esita muusikavideoid</string>
@@ -391,7 +391,6 @@
     <string name="play_music_videos_description">Näita videot lugudel, millel see on olemas (kasutab rohkem andmemahtu).</string>
     <string name="cast_description">Esita muusikat teleris, Chromecastis või Sonose kõlarites sama Wi-Fi võrgu kaudu.</string>
     <string name="app_language">Rakenduse keel</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Kuulamised</string>
     <string name="statistics_chart_less">Vähem</string>
