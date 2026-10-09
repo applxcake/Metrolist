@@ -487,7 +487,7 @@
     <string name="android_auto_youtube_playlist">Playlist YouTube</string>
     <string name="uploaded_playlist_name">Téléversés</string>
     <string name="prompt_continue_playback">Demander avant de reprendre la lecture</string>
-    <string name="prompt_continue_playback_desc">Demande avant de reprendre la lecture de la file d\u0027attente précédemment mise en pause et restaurée au démarrage de l\u0027application.</string>
+    <string name="prompt_continue_playback_desc">Demande avant de reprendre la lecture de la file d\'attente précédemment mise en pause et restaurée au démarrage de l\'application.</string>
     <string name="continue_playback_title">Reprendre la lecture ?</string>
     <string name="continue_playback_message">Reprendre la lecture de \"%1$s\" ?</string>
     <string name="yes">Oui</string>
@@ -722,10 +722,10 @@
     <string name="ai_provider_compatible">Compatible avec %1$s</string>
     <string name="ai_provider_keyless">%1$s (sans clé API)</string>
     <string name="ai_runtime">Fonctionnement</string>
-    <string name="ai_api_key_label">Clé API de l\u0027IA</string>
+    <string name="ai_api_key_label">Clé API de l\'IA</string>
     <string name="ai_system_prompt_label">Prompt système</string>
     <string name="ai_translation_enable">Activer la traduction par IA</string>
-    <string name="ai_translation_enable_description">Utilise d\u0027abord les traductions mises en cache, puis fusionne les requêtes d\u0027arrière-plan dupliquées.</string>
+    <string name="ai_translation_enable_description">Utilise d\'abord les traductions mises en cache, puis fusionne les requêtes d\'arrière-plan dupliquées.</string>
     <string name="ai_translation_for_track">Traduction par IA</string>
     <string name="ai_translation_new_title">Nouvelle traduction de paroles par IA</string>
     <string name="ai_translation_new_desc">Créé une nouvelle traduction</string>
@@ -1095,7 +1095,7 @@
     <string name="lyrics_romanization_syllable_title">Romanisation par syllabes sous les mots</string>
     <string name="lyrics_romanization_syllable_description">Affiche la romanisation sous chaque mot pour les paroles synchronisées mot par mot (style Apple Music)</string>
     <string name="add_romanization_below_lyrics">Afficher la romanisation sous les paroles</string>
-    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Utile pour les titres mélangeant différentes langues utilisant l\u0027alphabet cyrillique.</string>
+    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Utile pour les titres mélangeant différentes langues utilisant l\'alphabet cyrillique.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Détecter le cyrillique ligne par ligne</string>
     <string name="lyrics_romanization_as_main_description">Affiche les paroles originales au-dessous. La mise en avant des paroles mot par mot ne s\u0027applique qu\u0027au texte original.</string>
     <string name="history_duration">Durée minimale pour ajouter à l\u0027historique</string>
