@@ -350,7 +350,6 @@
     <string name="play_music_videos_description">ویدئوی آهنگ‌هایی را که ویدئو دارند نشان می‌دهد (اینترنت بیشتری مصرف می‌کند).</string>
     <string name="cast_description">موسیقی را از تلویزیون، Chromecast یا بلندگوهای Sonos متصل به همان وای‌فای پخش کنید.</string>
     <string name="app_language">زبان برنامه</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">دفعات شنیدن</string>
     <string name="statistics_chart_less">کمتر</string>
