@@ -314,28 +314,30 @@ internal fun AccountMenuContent(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AccountSettingsItem(
-                leadingContent = {
-                    if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            url = accountImageUrl,
-                            modifier = Modifier.size(40.dp).clip(CircleShape),
-                            shape = CircleShape,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Text(
-                        text =
-                            if (isSignedIn) {
+                icon = MetrolistIcons.Outlined.AccountCircle,
+                leadingContent =
+                    if (isSignedIn) {
+                        {
+                            if (!accountImageUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    url = accountImageUrl,
+                                    modifier = Modifier.size(40.dp).clip(CircleShape),
+                                    shape = CircleShape,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            Text(
                                 accountName?.takeIf { it.isNotBlank() }
-                                    ?: stringResource(Res.string.account_user_icon)
-                            } else {
-                                stringResource(Res.string.account_sign_in)
-                            },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
+                                    ?: stringResource(Res.string.account_user_icon),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                label = if (!isSignedIn) stringResource(Res.string.account_sign_in) else null,
                 trailingContent = {
                     if (isSignedIn) {
                         OutlinedButton(
@@ -384,18 +386,10 @@ internal fun AccountMenuContent(
                     onTokenLogin()
                 },
                 isFirst = false,
-                isLast = true,
+                isLast = !isSignedIn,
                 focusModifier = focusModifier,
             )
-        }
-
-        if (isSignedIn) {
-            Spacer(Modifier.height(8.dp))
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            if (isSignedIn) {
                 AccountSettingsItem(
                     icon = MetrolistIcons.Outlined.SwitchAccount,
                     label = stringResource(Res.string.switch_youtube_channel),
@@ -404,7 +398,7 @@ internal fun AccountMenuContent(
                         onDismiss()
                         onSwitchChannel()
                     },
-                    isFirst = true,
+                    isFirst = false,
                     isLast = true,
                     focusModifier = focusModifier,
                 )
