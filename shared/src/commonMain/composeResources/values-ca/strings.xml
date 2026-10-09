@@ -1802,11 +1802,11 @@
     <string name="link_copied_to_clipboard">Enllaç copiat al porta-retalls</string>
     <string name="downloaded">Descarregat</string>
     <string name="apple_music_artist_images_title">Imatges d\u0027artistes d\u0027Apple Music</string>
-    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\u0027alta resolució d\u0027Apple Music a les pàgines d\u0027artistes.</string>
+    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\'alta resolució d\'Apple Music a les pàgines d\'artistes.</string>
     <string name="apple_music_artist_videos_title">Vídeos de perfil d\u0027artista d\u0027Apple Music</string>
-    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\u0027Apple Music a les pàgines d\u0027artistes quan estiguin disponibles.</string>
+    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\'Apple Music a les pàgines d\'artistes quan estiguin disponibles.</string>
     <string name="apple_music_artist_video_quality_title">Qualitat del vídeo de perfil d\u0027artista</string>
-    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\u0027artista.</string>
+    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\'artista.</string>
     <string name="playback_error_sabr_attestation">YouTube ha rebutjat l\u0027autenticació del flux SABR.</string>
     <string name="playback_error_explicit_signed_in">Aquesta pista explícita no es pot reproduir amb la sessió actual de YouTube.</string>
     <string name="playback_error_explicit_sign_in">Inicia sessió a YouTube Music per reproduir aquesta pista explícita.</string>
@@ -2028,7 +2028,6 @@
     <string name="app_language_description">L’idioma en què es mostra l’aplicació.</string>
     <string name="play_music_videos_description">Mostra el vídeo de les cançons que en tenen (consumeix més dades).</string>
     <string name="cast_description">Reprodueix música al televisor, al Chromecast o als altaveus Sonos connectats a la mateixa xarxa Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Escoltes</string>
     <string name="statistics_chart_less">Menys</string>
