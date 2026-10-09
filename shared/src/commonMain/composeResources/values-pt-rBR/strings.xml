@@ -1808,7 +1808,6 @@
     <string name="app_language_description">O idioma em que o aplicativo é exibido.</string>
     <string name="play_music_videos_description">Mostra o vídeo das músicas que têm um (consome mais dados).</string>
     <string name="cast_description">Reproduz música na sua TV, Chromecast ou caixas de som Sonos conectados à mesma rede Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Reproduções</string>
     <string name="statistics_chart_less">Menos</string>
