@@ -757,7 +757,6 @@
     <string name="play_music_videos_description">Zobrazí video pri piesňach, ktoré ho majú (spotrebuje viac dát).</string>
     <string name="cast_description">Prehráva hudbu na televízore, Chromecaste alebo reproduktoroch Sonos v rovnakej sieti Wi-Fi.</string>
     <string name="app_language">Jazyk aplikácie</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Prehratia</string>
     <string name="statistics_chart_less">Menej</string>
