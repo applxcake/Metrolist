@@ -1429,9 +1429,9 @@
     <string name="show_player_video_button">Afficher le sélecteur audio/vidéo</string>
     <string name="onboarding_language_lyrics_description">Choisissez la langue de l’application et la façon d’afficher les paroles.</string>
     <string name="onboarding_playback_description">Choisissez si vous souhaitez voir les vidéos et écouter de la musique sur d’autres appareils.</string>
-    <string name="app_language_description">La langue dans laquelle l’application est affichée.</string>
-    <string name="play_music_videos_description">Affiche le clip des chansons qui en ont un (consomme plus de données).</string>
-    <string name="cast_description">Écoutez de la musique sur votre téléviseur, Chromecast ou vos enceintes Sonos connectés au même Wi-Fi.</string>
+    <string name="app_language_description">Langue d\'affichage de l\'application</string>
+    <string name="play_music_videos_description">Affiche le clip vidéo lorsque les titres en ont un (consomme plus de données)</string>
+    <string name="cast_description">Écoutez de la musique sur votre téléviseur, votre Chromecast ou vos enceintes Sonos connectés au même réseau Wi-Fi</string>
     <string name="statistics_chart_listens">Écoutes</string>
     <string name="statistics_chart_less">Moins</string>
     <string name="statistics_chart_more">Plus</string>
