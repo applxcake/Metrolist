@@ -722,7 +722,6 @@ fun MobileApp(
                                                 onSignIn = { open(MobileRoute.Login(isSwitchingChannel = false)) },
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
-                                                onNavigateToHistory = { open(MobileRoute.History) },
                                                 onNavigateToStatistics = { open(MobileRoute.Statistics) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
@@ -733,7 +732,6 @@ fun MobileApp(
                                                     libraryViewModel.refresh()
                                                     complete()
                                                 },
-                                                showHistory = true,
                                                 showStatistics = true,
                                                 showIntegrations = true,
                                             )

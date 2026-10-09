@@ -48,7 +48,6 @@ import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 @Composable
 fun AccountMenu(
     onDismiss: () -> Unit,
-    onNavigateToHistory: () -> Unit = {},
     onNavigateToStatistics: () -> Unit = {},
 ) {
     var logoutError by remember { mutableStateOf<String?>(null) }
@@ -91,7 +90,6 @@ fun AccountMenu(
         },
         onTokenLogin = { UiState.showTokenLogin = true },
         onSwitchChannel = { UiState.showSwitchChannel = true },
-        onNavigateToHistory = onNavigateToHistory,
         onNavigateToStatistics = onNavigateToStatistics,
         onNavigateToIntegrations = {
             UiState.showIntegrationsSettings = true

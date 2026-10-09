@@ -24,15 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -63,23 +62,20 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_login_with_token
 import com.metrolist.shared.generated.resources.account_login_with_token_hint
 import com.metrolist.shared.generated.resources.account_logout_confirm
+import com.metrolist.shared.generated.resources.account_menu_license
 import com.metrolist.shared.generated.resources.account_menu_title
-import com.metrolist.shared.generated.resources.account_not_signed_in
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.stats_title
 import com.metrolist.shared.generated.resources.switch_youtube_channel
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
@@ -97,13 +93,11 @@ fun AccountMenu(
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
-    onNavigateToHistory: () -> Unit,
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     isLoggingOut: Boolean = false,
-    showHistory: Boolean = true,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
@@ -202,10 +196,6 @@ fun AccountMenu(
                         animateDismiss()
                         onSwitchChannel()
                     },
-                    onNavigateToHistory = {
-                        animateDismiss()
-                        onNavigateToHistory()
-                    },
                     onNavigateToStatistics = {
                         animateDismiss()
                         onNavigateToStatistics()
@@ -220,7 +210,6 @@ fun AccountMenu(
                     },
                     onLogout = { onLogout(animateDismiss) },
                     isLoggingOut = isLoggingOut,
-                    showHistory = showHistory,
                     showStatistics = showStatistics,
                     showIntegrations = showIntegrations,
                     modifier = Modifier.padding(14.dp),
@@ -276,13 +265,11 @@ internal fun AccountMenuContent(
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
-    onNavigateToHistory: () -> Unit,
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     isLoggingOut: Boolean = false,
-    showHistory: Boolean = true,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     modifier: Modifier = Modifier,
@@ -322,145 +309,162 @@ internal fun AccountMenuContent(
             }
         }
 
-        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        url = accountImageUrl,
-                        modifier = Modifier.size(52.dp).clip(CircleShape),
-                        shape = CircleShape,
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.size(52.dp).background(colorScheme.surfaceVariant, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            MetrolistIcons.Outlined.AccountCircle,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(36.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            AccountSettingsItem(
+                leadingContent = {
+                    if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            url = accountImageUrl,
+                            modifier = Modifier.size(40.dp).clip(CircleShape),
+                            shape = CircleShape,
                         )
+                        Spacer(Modifier.width(12.dp))
                     }
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text =
+                            if (isSignedIn) {
+                                accountName?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(Res.string.account_user_icon)
+                            } else {
+                                stringResource(Res.string.account_sign_in)
+                            },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
                     if (isSignedIn) {
-                        Text(
-                            text = accountName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_user_icon),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        accountSubtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->
+                        OutlinedButton(
+                            onClick = { showLogoutDialog = true },
+                            enabled = !isLoggingOut,
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(
+                                    containerColor = colorScheme.surfaceContainer,
+                                    contentColor = colorScheme.onSurface,
+                                ),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier =
+                                Modifier
+                                    .height(36.dp)
+                                    .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                    .then(focusModifier(RoundedCornerShape(18.dp))),
+                        ) {
                             Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
+                                stringResource(Res.string.action_logout),
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                },
+                onClick = {
+                    onDismiss()
+                    if (isSignedIn) {
+                        onNavigateToSettings()
                     } else {
-                        Text(
-                            stringResource(Res.string.account_not_signed_in),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colorScheme.onSurfaceVariant,
-                        )
+                        onSignIn()
                     }
-                }
-                if (isSignedIn) {
-                    OutlinedButton(
-                        onClick = { showLogoutDialog = true },
-                        enabled = !isLoggingOut,
-                        modifier =
-                            Modifier
-                                .height(36.dp)
-                                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                                .then(focusModifier(RoundedCornerShape(18.dp))),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    ) {
-                        Text(stringResource(Res.string.action_logout), style = MaterialTheme.typography.labelLarge)
-                    }
-                } else {
-                    FilledTonalButton(
-                        onClick = onSignIn,
-                        modifier =
-                            Modifier
-                                .height(36.dp)
-                                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                                .then(focusModifier(RoundedCornerShape(18.dp))),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    ) {
-                        Text(stringResource(Res.string.account_sign_in), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
+                },
+                isFirst = true,
+                isLast = false,
+                focusModifier = focusModifier,
+            )
+            AccountSettingsItem(
+                icon = MetrolistIcons.Outlined.Token,
+                label =
+                    stringResource(
+                        if (isSignedIn) Res.string.account_login_with_token_hint else Res.string.account_login_with_token,
+                    ),
+                onClick = {
+                    onDismiss()
+                    onTokenLogin()
+                },
+                isFirst = false,
+                isLast = true,
+                focusModifier = focusModifier,
+            )
         }
 
-        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-            Column {
-                AccountMenuRow(
-                    icon = MetrolistIcons.Outlined.Token,
-                    label =
-                        stringResource(
-                            if (isSignedIn) Res.string.account_login_with_token_hint else Res.string.account_login_with_token,
-                        ),
-                    onClick = onTokenLogin,
-                    focusModifier = focusModifier,
-                )
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                AccountMenuRow(
+        if (isSignedIn) {
+            Spacer(Modifier.height(8.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AccountSettingsItem(
                     icon = MetrolistIcons.Outlined.SwitchAccount,
                     label = stringResource(Res.string.switch_youtube_channel),
                     enabled = isSignedIn,
-                    onClick = onSwitchChannel,
+                    onClick = {
+                        onDismiss()
+                        onSwitchChannel()
+                    },
+                    isFirst = true,
+                    isLast = true,
                     focusModifier = focusModifier,
                 )
             }
         }
 
-        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-            Column {
-                if (showHistory) {
-                    AccountMenuRow(
-                        icon = MetrolistIcons.Filled.MusicHistory,
-                        label = stringResource(Res.string.history),
-                        onClick = onNavigateToHistory,
-                        focusModifier = focusModifier,
-                    )
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                }
-                if (showStatistics) {
-                    AccountMenuRow(
-                        icon = MetrolistIcons.Filled.SsidChart,
-                        label = stringResource(Res.string.stats_title),
-                        onClick = onNavigateToStatistics,
-                        focusModifier = focusModifier,
-                    )
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                }
-                if (showIntegrations) {
-                    AccountMenuRow(
-                        icon = MetrolistIcons.Outlined.Api,
-                        label = stringResource(Res.string.integrations),
-                        onClick = onNavigateToIntegrations,
-                        focusModifier = focusModifier,
-                    )
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                }
-                AccountMenuRow(
-                    icon = MetrolistIcons.Outlined.Settings,
-                    label = stringResource(Res.string.settings),
-                    onClick = onNavigateToSettings,
+        Spacer(Modifier.height(8.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (showStatistics) {
+                AccountSettingsItem(
+                    icon = MetrolistIcons.Filled.SsidChart,
+                    label = stringResource(Res.string.stats_title),
+                    onClick = {
+                        onDismiss()
+                        onNavigateToStatistics()
+                    },
+                    isFirst = true,
+                    isLast = !showIntegrations,
                     focusModifier = focusModifier,
                 )
             }
+            if (showIntegrations) {
+                AccountSettingsItem(
+                    icon = MetrolistIcons.Outlined.Api,
+                    label = stringResource(Res.string.integrations),
+                    onClick = {
+                        onDismiss()
+                        onNavigateToIntegrations()
+                    },
+                    isFirst = !showStatistics,
+                    isLast = !showStatistics && !showIntegrations,
+                    focusModifier = focusModifier,
+                )
+            }
+            AccountSettingsItem(
+                icon = MetrolistIcons.Outlined.Settings,
+                label = stringResource(Res.string.settings),
+                onClick = {
+                    onDismiss()
+                    onNavigateToSettings()
+                },
+                isFirst = !showStatistics && !showIntegrations,
+                isLast = true,
+                focusModifier = focusModifier,
+            )
         }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            stringResource(Res.string.account_menu_license),
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            textAlign = TextAlign.Center,
+        )
 
         afterMenuContent?.invoke(this)
         Spacer(Modifier.height(6.dp))
@@ -491,47 +495,79 @@ internal fun AccountMenuContent(
 }
 
 @Composable
-private fun AccountMenuRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+private fun AccountSettingsItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    label: String? = null,
     enabled: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    isFirst: Boolean,
+    isLast: Boolean,
     onClick: () -> Unit,
     focusModifier: @Composable (Shape) -> Modifier,
-    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val alpha = if (enabled) 1f else 0.4f
-    Row(
+    val shape =
+        when {
+            isFirst && isLast -> RoundedCornerShape(24.dp)
+            isFirst -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+            isLast -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+            else -> RoundedCornerShape(6.dp)
+        }
+    val alpha = if (enabled) 1f else 0.38f
+    Card(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(focusModifier(RoundedCornerShape(12.dp)))
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .then(focusModifier(shape))
+                .clickable(enabled = enabled, onClick = onClick),
+        shape = shape,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = colorScheme.surfaceContainerLow,
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant.copy(alpha = alpha),
-            modifier = Modifier.size(22.dp),
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colorScheme.onSurface.copy(alpha = alpha),
-            modifier = Modifier.weight(1f),
-        )
-        if (trailingContent == null) {
-            Icon(
-                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                contentDescription = null,
-                tint = colorScheme.onSurfaceVariant.copy(alpha = alpha),
-                modifier = Modifier.size(22.dp),
-            )
-        } else {
-            trailingContent()
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingContent != null) {
+                leadingContent()
+            } else if (icon != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorScheme.primary.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = colorScheme.primary.copy(alpha = 0.9f * alpha),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+            }
+            if (label != null) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface.copy(alpha = alpha),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (trailingContent != null) {
+                Spacer(Modifier.width(8.dp))
+                trailingContent()
+            }
         }
     }
 }
