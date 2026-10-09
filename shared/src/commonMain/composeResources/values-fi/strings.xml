@@ -1171,7 +1171,6 @@
     <string name="import_error_unsupported_playlist_entries">Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.</string>
     <string name="import_error_local_files_require_local_playlist">Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.</string>
     <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
-    <string name="updates_download_progress">Ladataan päivitystä: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Lähellä olevien laitteiden lupa tarvitaan muiden laitteiden löytämiseksi lähiverkosta.</string>
     <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu.</string>
     <string name="simple_style">Yksinkertainen</string>

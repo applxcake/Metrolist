@@ -581,7 +581,6 @@
     <string name="updates_changelogs">Log Perubahan</string>
     <string name="updates_last_check">Semakan kemas kini terakhir yang berjaya</string>
     <string name="updates_pending_title">Kemas kini belum selesai</string>
-    <string name="updates_download_progress">Memuat turun kemas kini: %1$d%2$s</string>
     <string name="updates_version">Versi Metrolist</string>
     <string name="updates_size">Saiz kemas kini</string>
     <string name="updates_date">Tarikh</string>

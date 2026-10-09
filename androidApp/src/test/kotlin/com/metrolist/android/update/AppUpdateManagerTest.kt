@@ -10,6 +10,10 @@ class AppUpdateManagerTest {
     @Test
     fun apkSelectionPicksTheUniversalApk() {
         assertEquals("Metrolist-KMP.apk", releaseWithAssets("Metrolist-KMP.apk", "metrolist-android-14.0.0-arm64-v8a.apk").apk?.name)
+        assertEquals(
+            "Metrolist.apk",
+            releaseWithAssets("Metrolist-izzy.apk", "Metrolist-with-Google-Cast.apk", "Metrolist.apk").apk?.name,
+        )
         assertEquals("metrolist-android-14.0.0.apk", releaseWithAssets("metrolist-android-14.0.0.apk").apk?.name)
         assertEquals("metrolist-android-14.0.0-universal.apk", releaseWithAssets("metrolist-android-14.0.0-universal.apk").apk?.name)
     }
@@ -28,7 +32,7 @@ class AppUpdateManagerTest {
     private fun releaseWithAssets(vararg names: String) =
         GitHubRelease(
             tagName = "v14.0.0",
-            htmlUrl = "https://github.com/MetrolistGroup/Metrolist-KMP/releases/tag/v14.0.0",
+            htmlUrl = "https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.0.0",
             assets = names.map { GitHubReleaseAsset(it, "uploaded", 100, downloadUrl = "https://example.com/$it") },
         )
 

@@ -630,7 +630,6 @@
     <string name="updates_changelogs">Jurnal de modificări</string>
     <string name="updates_last_check">Ultima verificare pentru actualizări reușită</string>
     <string name="updates_pending_title">Actualizare în așteptare</string>
-    <string name="updates_download_progress">Se descarcă actualizarea: %1$d%2$s</string>
     <string name="updates_version">Versiune Metrolist</string>
     <string name="updates_size">Dimensiunea actualizării</string>
     <string name="updates_date">Data</string>

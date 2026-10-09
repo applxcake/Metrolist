@@ -171,6 +171,7 @@ import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
 import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
+import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.theme.resolveThemeColorPolicy
@@ -548,7 +549,7 @@ fun MetrolistApp(
                     TextButton(
                         onClick = {
                             updatePrompt = null
-                            navigator.navigate(Screen.Updates)
+                            navigator.navigate(Screen.UpdateDetails)
                             updateScope.launch { AppUpdateManager.download(context, release) }
                         },
                     ) {
@@ -868,7 +869,7 @@ fun MetrolistApp(
                             }
 
                             IncomingDestination.Updates -> {
-                                navigator.navigate(Screen.Updates)
+                                navigator.navigate(Screen.UpdateDetails)
                             }
 
                             IncomingDestination.Login -> {
@@ -2098,7 +2099,14 @@ fun getEntryProvider(
         }
 
         entry<Screen.Updates>(metadata = navTabMetadata) {
-            UpdatesScreen(onNavigateBack = { navigator.goBack() })
+            UpdatesScreen(
+                onNavigateBack = { navigator.goBack() },
+                onOpenDetails = { navigator.navigate(Screen.UpdateDetails) },
+            )
+        }
+
+        entry<Screen.UpdateDetails>(metadata = navTabMetadata) {
+            UpdateDetailsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.LastFm>(metadata = navTabMetadata) {
