@@ -227,7 +227,7 @@
     <string name="search_history">Historial de cerques</string>
     <string name="pause_search_history">Pausa l’historial de cerques</string>
     <string name="clear_search_history">Neteja l’historial de cerques</string>
-    <string name="settings_clear_search_history_description">Elimina les consultes de cerca guardades d\u0027aquest dispositiu i de YouTube.</string>
+    <string name="settings_clear_search_history_description">Elimina les consultes de cerca guardades d\'aquest dispositiu i de YouTube.</string>
     <string name="settings_clear_search_history_confirm_message">Això elimina totes les consultes de cerca guardades. Aquesta acció no es pot desfer.</string>
     <string name="settings_show_secret">Mostra secret</string>
     <string name="settings_hide_secret">Amaga secret</string>
@@ -411,19 +411,19 @@
     <string name="player_settings_title">Reproductor i àudio</string>
     <string name="lyrics_settings_title">Lletra</string>
     <string name="sources">Fonts</string>
-    <string name="lyrics_provider_better_lyrics_description">TTML sincronitzat paraula per paraula amb rols de cantant, vocals d\u0027acompanyament i transliteracions quan estiguin disponibles.</string>
-    <string name="lyrics_provider_unison_description">Emparellament de fonts realitzat per la comunitat mitjançant l\u0027ID de YouTube o les metadades que pot retornar lletra sincronitzada per paraula, per línia o sense sincronització.</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML sincronitzat paraula per paraula amb rols de cantant, vocals d\'acompanyament i transliteracions quan estiguin disponibles.</string>
+    <string name="lyrics_provider_unison_description">Emparellament de fonts realitzat per la comunitat mitjançant l\'ID de YouTube o les metadades que pot retornar lletra sincronitzada per paraula, per línia o sense sincronització.</string>
     <string name="lyrics_provider_lrclib_description">Base de dades de la comunitat amb lletra sincronitzada per línia o sense sincronització.</string>
     <string name="lyrics_provider_kugou_description">LRC sincronitzada per línia amb ajust de durada, especialment útil per a música xinesa i asiàtica.</string>
-    <string name="lyrics_provider_paxsenix_description">Cerca a Apple Music i recupera lletra sincronitzada per paraula, vocals d\u0027acompanyament i transliteracions.</string>
-    <string name="lyrics_provider_lyrics_plus_description">Font multi-backend amb sincronització per paraula o per línia, roles dels cantants, vocals d\u0027acompanyament i transliteracions.</string>
-    <string name="lyrics_provider_zemer_description">Lletra per a música jueva, emparellada per l\u0027ID de vídeo exacte.</string>
+    <string name="lyrics_provider_paxsenix_description">Cerca a Apple Music i recupera lletra sincronitzada per paraula, vocals d\'acompanyament i transliteracions.</string>
+    <string name="lyrics_provider_lyrics_plus_description">Font multi-backend amb sincronització per paraula o per línia, roles dels cantants, vocals d\'acompanyament i transliteracions.</string>
+    <string name="lyrics_provider_zemer_description">Lletra per a música jueva, emparellada per l\'ID de vídeo exacte.</string>
     <string name="lyrics_provider_unknown_description">Font de lletra addicional.</string>
     <string name="lyrics_text_position_left">Esquerra</string>
     <string name="lyrics_text_position_center">Centre</string>
     <string name="lyrics_text_position_right">Dreta</string>
     <string name="lyrics_respect_agent_positioning">Respecta la posició de l\u0027agent</string>
-    <string name="lyrics_respect_agent_positioning_desc">Alinea la lletra segons el rol de l\u0027agent (p. ex. vocals d\u0027acompanyament).</string>
+    <string name="lyrics_respect_agent_positioning_desc">Alinea la lletra segons el rol de l\'agent (p. ex. vocals d\'acompanyament).</string>
     <string name="lyrics_alignment">Alineació de la lletra</string>
     <string name="lyrics_behavior">Comportament de la lletra</string>
     <string name="lyrics_hide_status_bar_fullscreen">Amaga els controls multimèdics en pantalla completa</string>
@@ -465,7 +465,7 @@
     <string name="my_top_100">El meu top 100</string>
     <string name="uploaded_playlist_name">Carregat</string>
     <string name="prompt_continue_playback">Pregunta abans de continuar la reproducció</string>
-    <string name="prompt_continue_playback_desc">Restaura la cua anterior en pausa i pregunta abans de continuar la reproducció quan s\u0027obre l\u0027aplicació.</string>
+    <string name="prompt_continue_playback_desc">Restaura la cua anterior en pausa i pregunta abans de continuar la reproducció quan s\'obre l\'aplicació.</string>
     <string name="continue_playback_title">Continuar la reproducció?</string>
     <string name="continue_playback_message">Continuar la reproducció de “%1$s”?</string>
     <string name="yes">Sí</string>
@@ -507,7 +507,7 @@
         <item quantity="many">S\u0027han importat %1$d pistes</item>
         <item quantity="other">S\u0027han importat %1$d pistes</item>
     </plurals>
-    <string name="backup_restore_export_desc">Exporta la configuració, la base de dades de la biblioteca, les llistes de reproducció, els m\u0027agrada i l\u0027historial a un fitxer zip.</string>
+    <string name="backup_restore_export_desc">Exporta la configuració, la base de dades de la biblioteca, les llistes de reproducció, els m\'agrada i l\'historial a un fitxer zip.</string>
     <string name="backup_restore_import_desc">Restaura una còpia de seguretat de Metrolist. L’aplicació es reiniciarà després d’una restauració correcta.</string>
     <string name="backup_restore_busy">Treballant…</string>
     <string name="backup_sensitive_title">Còpia de seguretat sensible</string>
@@ -674,7 +674,7 @@
     <string name="ai_provider_keyless">%1$s (sense clau)</string>
     <string name="ai_runtime">Temps d\u0027execució</string>
     <string name="ai_same_provider_default">Mateix proveïdor per defecte</string>
-    <string name="ai_api_key_label">Clau API d\u0027IA</string>
+    <string name="ai_api_key_label">Clau API d\'IA</string>
     <string name="ai_system_prompt_label">Prompt del sistema</string>
     <string name="ai_translation_enable">Tradueix les lletres</string>
     <string name="ai_translation_enable_description">Mostra les lletres en el teu idioma sota les paraules originals.</string>
