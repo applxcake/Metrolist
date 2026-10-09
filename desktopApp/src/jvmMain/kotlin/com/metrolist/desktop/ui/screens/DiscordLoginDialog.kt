@@ -31,7 +31,11 @@ import com.metrolist.shared.generated.resources.discord_login_webview_unwritable
 import com.metrolist.shared.generated.resources.discord_sign_in_unavailable
 import com.metrolist.shared.generated.resources.sign_in_discord
 import com.metrolist.shared.utils.OsUtil
+import io.github.kdroidfilter.webview.request.RequestInterceptor
+import io.github.kdroidfilter.webview.request.WebRequest
+import io.github.kdroidfilter.webview.request.WebRequestInterceptResult
 import io.github.kdroidfilter.webview.web.WebView
+import io.github.kdroidfilter.webview.web.WebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.Dispatchers
@@ -129,18 +133,18 @@ fun DiscordLoginDialog(
             val navigator =
                 rememberWebViewNavigator(
                     requestInterceptor =
-                        object : io.github.kdroidfilter.webview.request.RequestInterceptor {
+                        object : RequestInterceptor {
                             override fun onInterceptUrlRequest(
-                                request: io.github.kdroidfilter.webview.request.WebRequest,
-                                navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
-                            ): io.github.kdroidfilter.webview.request.WebRequestInterceptResult {
+                                request: WebRequest,
+                                navigator: WebViewNavigator,
+                            ): WebRequestInterceptResult {
                                 if (request.url.startsWith(session.redirectUri)) {
                                     coroutineScope.launch {
                                         handleUrl(request.url)
                                     }
-                                    return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Reject
+                                    return WebRequestInterceptResult.Reject
                                 }
-                                return io.github.kdroidfilter.webview.request.WebRequestInterceptResult.Allow
+                                return WebRequestInterceptResult.Allow
                             }
                         },
                 )

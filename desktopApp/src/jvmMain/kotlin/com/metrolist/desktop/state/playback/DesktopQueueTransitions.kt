@@ -10,7 +10,9 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -28,7 +30,6 @@ internal class DesktopQueueTransitions(
     private var crossfadeJob: Job? = null
     var isCrossfading = false
         private set
-    private var consumeStaleEof = false
     private var pendingEof = false
     private var originalSong: SongItem? = null
     private var originalResource: PlaybackResource? = null
@@ -72,10 +73,6 @@ internal class DesktopQueueTransitions(
             pendingEof = true
             return true
         }
-        if (consumeStaleEof) {
-            consumeStaleEof = false
-            return true
-        }
         val token = preloadToken
         val song = preloadSong
         val resource = preloadResource
@@ -85,10 +82,12 @@ internal class DesktopQueueTransitions(
             preloadResource = null
             preloadJob = null
             player.setNextVolume(100f)
-            if (player.swapToNext(token, resource)) {
-                player.setCurrentSong(song, resource)
+            if (player.swapToNext(token, resource) {
+                    queue.getNext()
+                    player.setCurrentSong(song, resource)
+                }
+            ) {
                 onSongChanged(song, resource)
-                queue.getNext()
                 return true
             }
             player.cancelNext()
@@ -120,21 +119,17 @@ internal class DesktopQueueTransitions(
                     }
                 val token =
                     withContext(Dispatchers.IO) {
-                        player.prepareNextTrack(resource, originalInstanceId, originalResource?.videoId)
+                        val context = currentCoroutineContext()
+                        player.prepareNextTrack(
+                            resource,
+                            originalInstanceId,
+                            originalResource?.videoId,
+                            shouldCommit = { context.isActive },
+                        )
                     } ?: run {
                         abortCrossfade()
                         return@launch
                     }
-                var waited = 0L
-                while (waited < 2000L && player.nextPlayerPosition <= 0L) {
-                    delay(50.milliseconds)
-                    if (!isCrossfading) return@launch
-                    if (player.nextPlayerFailed) {
-                        abortCrossfade()
-                        return@launch
-                    }
-                    waited += 50L
-                }
                 val startPosition = player.currentPosition.value
                 val endPosition = player.duration.value
                 var progress = 0f
@@ -158,21 +153,21 @@ internal class DesktopQueueTransitions(
                 }
                 player.setTransitionVolume(0f)
                 player.setNextVolume(100f)
-                if (player.nextPlayerFailed || !withContext(Dispatchers.IO) { player.swapToNext(token, resource) }) {
+                if (player.nextPlayerFailed ||
+                    !player.swapToNext(token, resource) {
+                        queue.getNext()
+                        player.setCurrentSong(next, resource)
+                    }
+                ) {
                     abortCrossfade()
                     return@launch
                 }
-                player.setCurrentSong(next, resource)
                 onSongChanged(next, resource)
-                queue.getNext()
                 isCrossfading = false
                 originalSong = null
                 originalResource = null
                 originalInstanceId = 0L
                 pendingEof = false
-                consumeStaleEof = true
-                delay(500.milliseconds)
-                consumeStaleEof = false
             }
     }
 
@@ -189,7 +184,10 @@ internal class DesktopQueueTransitions(
                 ) {
                     return@launch
                 }
-                val token = player.prepareNextTrack(resource, instanceId, videoId, startPaused = true) ?: return@launch
+                val context = currentCoroutineContext()
+                val token =
+                    player.prepareNextTrack(resource, instanceId, videoId, startPaused = true, shouldCommit = { context.isActive })
+                        ?: return@launch
                 withContext(Dispatchers.Main) {
                     if (preloadInstanceId != instanceId || player.currentPlaybackInstanceId != instanceId) {
                         player.cancelNext()
@@ -208,7 +206,6 @@ internal class DesktopQueueTransitions(
         isCrossfading = false
         player.isCrossfading = false
         crossfadeJob = null
-        consumeStaleEof = false
         originalSong?.let { player.setCurrentSong(it, originalResource) }
         originalSong = null
         originalResource = null

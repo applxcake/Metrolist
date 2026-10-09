@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.ui.utils
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.Settings
 
 fun CornerBasedShape.top(): CornerBasedShape = copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
 
@@ -42,6 +44,7 @@ private val artistArtworkPolygons =
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun artistArtworkShape(seed: String): Shape {
+    if (!Settings.shared.uiEnhancements) return CircleShape
     val hash = seed.hashCode() and Int.MAX_VALUE
     val startAngle = ((hash / artistArtworkPolygons.size) % 8) * 45
     val polygon = artistArtworkPolygons[hash % artistArtworkPolygons.size]

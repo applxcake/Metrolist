@@ -24,6 +24,18 @@ val platform =
         currentOperatingSystem.isLinux -> "linux"
         else -> error("Unknown OS")
     }
+val jnaPlatform =
+    when (platform) {
+        "win" -> if (isArm64) "win32-aarch64" else "win32-x86-64"
+        "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
+        else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
+    }
+val quickJsPlatform =
+    when (platform) {
+        "win" -> "windows_x64"
+        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
+        else -> if (isArm64) "linux_aarch64" else "linux_x64"
+    }
 val sqliteNativePath =
     when (platform) {
         "win" -> "Windows/${if (isArm64) "aarch64" else "x86_64"}"
@@ -176,6 +188,7 @@ val verifyReleaseDistributableJars =
         inputs.dir(sharedClasses)
 
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
+        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "jni/$quickJsPlatform/", "$jnaPlatform/")
         val ffmpegPlatform =
             when (platform) {
                 "win" -> "windows-x86_64"
@@ -261,6 +274,15 @@ val verifyReleaseDistributableJars =
                 check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
                     "Release distributable is missing the FFmpeg $library shared library"
                 }
+            }
+            val foreignNatives =
+                packagedEntries.filter { entry ->
+                    entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
+                        (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
+                        keptNativePrefixes.none(entry::startsWith)
+                }
+            check(foreignNatives.isEmpty()) {
+                "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
             }
             check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
                 "Release distributable must not contain unused FFmpeg command-line tools"

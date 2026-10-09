@@ -1,5 +1,7 @@
 package com.metrolist.shared.cast
 
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -51,10 +53,12 @@ internal class CastOperationLock {
 
 class JvmCastManager(
     private val scope: CoroutineScope,
-    private val mdnsDiscovery: MdnsCastDiscovery,
+    private val discoveryFactory: () -> MdnsCastDiscovery,
     private val localAddresses: () -> List<InetAddress>,
     private val appVersion: String,
+    private val settings: Settings = Settings.shared,
 ) {
+    private var mdnsDiscovery: MdnsCastDiscovery? = null
     private val devicesById = linkedMapOf<String, CastDevice>()
     private val devicesLock = Any()
     private val operationLock = CastOperationLock()
@@ -69,30 +73,49 @@ class JvmCastManager(
     private var proxy: CastProxyServer? = null
     private var mediaGeneration = 0L
 
+    private val enabledJob =
+        scope.launch {
+            snapshotFlow { settings.castEnabled }.collect { enabled ->
+                if (!enabled) {
+                    stopDiscovery()
+                    discoveryJob?.join()
+                    operationLock.withLock { disconnectLocked(stopRemote = true) }
+                    synchronized(devicesLock) {
+                        devicesById.clear()
+                        publishDevices()
+                    }
+                }
+            }
+        }
+
     fun startDiscovery() {
-        if (!discovering.compareAndSet(false, true)) return
+        if (!settings.castEnabled || !discovering.compareAndSet(false, true)) return
         _state.value = _state.value.copy(error = null)
+        val previousDiscovery = discoveryJob
         discoveryJob =
             scope.launch(Dispatchers.IO) {
-                mdnsDiscovery.start(::addDevice, ::removeDevice)
-                while (discovering.get()) {
-                    runCatching { discoverDlna(localAddresses()) }
-                    delay(DISCOVERY_INTERVAL_MS.milliseconds)
+                previousDiscovery?.join()
+                try {
+                    if (!settings.castEnabled || !discovering.get()) return@launch
+                    val discovery = mdnsDiscovery ?: discoveryFactory().also { mdnsDiscovery = it }
+                    discovery.start(::addDevice, ::removeDevice)
+                    while (discovering.get() && settings.castEnabled) {
+                        runCatching { discoverDlna(localAddresses()) }
+                        delay(DISCOVERY_INTERVAL_MS.milliseconds)
+                    }
+                } finally {
+                    withContext(NonCancellable + Dispatchers.IO) { mdnsDiscovery?.stop() }
                 }
             }
     }
 
     fun stopDiscovery() {
-        if (!discovering.compareAndSet(true, false)) return
+        discovering.set(false)
         discoveryJob?.cancel()
-        discoveryJob = null
-        scope.launch(Dispatchers.IO) {
-            mdnsDiscovery.stop()
-        }
     }
 
     fun showError(error: CastError) {
-        _state.value = _state.value.copy(error = error)
+        if (settings.castEnabled) _state.value = _state.value.copy(error = error)
     }
 
     suspend fun cast(
@@ -103,6 +126,7 @@ class JvmCastManager(
         volume: Float,
     ): Boolean =
         operationLock.withLock {
+            if (!settings.castEnabled) return@withLock false
             disconnectLocked(stopRemote = true)
             markMediaActive()
             val nextMediaGeneration = ++mediaGeneration
@@ -113,7 +137,7 @@ class JvmCastManager(
                     volume = volume.coerceIn(0f, 1f),
                     mediaGeneration = nextMediaGeneration,
                 )
-            if (!isCastable(media)) {
+            if (!isCastable(media, device.protocol)) {
                 _state.value = CastState(error = CastError.UNSUPPORTED_STREAM, mediaGeneration = nextMediaGeneration)
                 return@withLock false
             }
@@ -131,10 +155,15 @@ class JvmCastManager(
                             when (device.protocol) {
                                 CastProtocol.FCAST -> FcastSession(scope, receiverAddress, device.port, appVersion)
                                 CastProtocol.GOOGLE_CAST -> GoogleCastSession(scope, receiverAddress, device.port)
-                                CastProtocol.DLNA -> DlnaSession(scope, requireNotNull(device.endpoint))
+                                CastProtocol.DLNA, CastProtocol.SONOS -> DlnaSession(scope, requireNotNull(device.endpoint))
                             }
                         nextProxy to nextSession
                     }
+                if (!settings.castEnabled) {
+                    nextSession.close()
+                    nextProxy.close()
+                    return@withLock false
+                }
                 proxy = nextProxy
                 session = nextSession
                 stage = "load_session"
@@ -156,6 +185,10 @@ class JvmCastManager(
                         hasEnded = false,
                         error = null,
                     )
+                if (!settings.castEnabled) {
+                    disconnectLocked(stopRemote = true)
+                    return@withLock false
+                }
                 observeSessionState(nextSession, device, nextMediaGeneration)
                 true
             } catch (e: CancellationException) {
@@ -181,9 +214,10 @@ class JvmCastManager(
         volume: Float,
     ): Boolean =
         operationLock.withLock {
+            if (!settings.castEnabled) return@withLock false
             val activeSession = session ?: return@withLock false
             val device = _state.value.device ?: return@withLock false
-            if (!isCastable(media)) {
+            if (!isCastable(media, device.protocol)) {
                 showError(CastError.UNSUPPORTED_STREAM)
                 return@withLock false
             }
@@ -266,12 +300,15 @@ class JvmCastManager(
     }
 
     suspend fun release() {
+        enabledJob.cancelAndJoin()
         stopDiscovery()
+        discoveryJob?.join()
         disconnect()
-        mdnsDiscovery.close()
+        mdnsDiscovery?.close()
     }
 
     fun closeImmediately() {
+        enabledJob.cancel()
         stopDiscovery()
         sessionStateJob?.cancel()
         sessionStateJob = null
@@ -283,7 +320,7 @@ class JvmCastManager(
             runCatching { oldSession?.close() }
             runCatching { oldProxy?.close() }
         }
-        mdnsDiscovery.close()
+        mdnsDiscovery?.close()
         _state.value = CastState()
     }
 
@@ -341,6 +378,7 @@ class JvmCastManager(
     }
 
     private suspend fun controlLocked(block: suspend (CastSession) -> Unit) {
+        if (!settings.castEnabled) return
         val activeSession = session ?: return
         try {
             block(activeSession)
@@ -377,8 +415,12 @@ class JvmCastManager(
         )
     }
 
-    private fun isCastable(media: CastMedia): Boolean {
+    private fun isCastable(
+        media: CastMedia,
+        protocol: CastProtocol,
+    ): Boolean {
         val resource = media.resource
+        if (!resource.isPlayableOn(protocol)) return false
         if (resource.isSabr || resource.contentLengthBytes?.let { it <= 0L } != false || resource.mimeType.isNullOrBlank()) return false
         return runCatching { validatedGoogleVideoUrl(resource.url) }.isSuccess
     }
@@ -421,6 +463,7 @@ class JvmCastManager(
     }
 
     private fun addDevice(device: CastDevice) {
+        if (!settings.castEnabled || !discovering.get()) return
         synchronized(devicesLock) {
             devicesById[device.id] = device
             publishDevices()
@@ -458,7 +501,7 @@ class JvmCastManager(
                             CastDevice(
                                 id = "dlna:${descriptor.id}",
                                 name = descriptor.name,
-                                protocol = CastProtocol.DLNA,
+                                protocol = if (descriptor.isSonos) CastProtocol.SONOS else CastProtocol.DLNA,
                                 host = uri.host,
                                 port = uri.port.takeIf { it >= 0 } ?: 80,
                                 endpoint = location,
@@ -472,20 +515,23 @@ class JvmCastManager(
     }
 
     private fun searchSsdp(localAddress: Inet4Address): List<String> {
-        val request =
-            "M-SEARCH * HTTP/1.1\r\n" +
-                "HOST: 239.255.255.250:1900\r\n" +
-                "MAN: \"ssdp:discover\"\r\n" +
-                "MX: 2\r\n" +
-                "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
+        val requests =
+            SSDP_SEARCH_TARGETS.map { searchTarget ->
+                (
+                    "M-SEARCH * HTTP/1.1\r\n" +
+                        "HOST: 239.255.255.250:1900\r\n" +
+                        "MAN: \"ssdp:discover\"\r\n" +
+                        "MX: 2\r\n" +
+                        "ST: $searchTarget\r\n\r\n"
+                ).toByteArray(Charsets.US_ASCII)
+            }
         val target = InetSocketAddress("239.255.255.250", 1900)
         val locations = linkedSetOf<String>()
         DatagramSocket(null).use { socket ->
             socket.reuseAddress = true
             socket.bind(InetSocketAddress(localAddress, 0))
             socket.soTimeout = SSDP_TIMEOUT_MS
-            val bytes = request.toByteArray(Charsets.US_ASCII)
-            repeat(2) { socket.send(DatagramPacket(bytes, bytes.size, target)) }
+            repeat(2) { requests.forEach { bytes -> socket.send(DatagramPacket(bytes, bytes.size, target)) } }
             while (true) {
                 val buffer = ByteArray(65_507)
                 val packet = DatagramPacket(buffer, buffer.size)
@@ -506,6 +552,13 @@ class JvmCastManager(
         const val DISCOVERY_INTERVAL_MS = 15_000L
         const val SSDP_TIMEOUT_MS = 3_000
         const val MAX_DLNA_DEVICES = 32
+
+        // Sonos players answer ZonePlayer searches reliably; generic renderers answer MediaRenderer.
+        val SSDP_SEARCH_TARGETS =
+            listOf(
+                "urn:schemas-upnp-org:device:MediaRenderer:1",
+                "urn:schemas-upnp-org:device:ZonePlayer:1",
+            )
     }
 }
 

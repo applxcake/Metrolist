@@ -33,6 +33,7 @@ internal data class DlnaDescriptor(
     val avTransportUrl: String,
     val renderingControlType: String?,
     val renderingControlUrl: String?,
+    val isSonos: Boolean = false,
 )
 
 internal suspend fun fetchDlnaDescriptor(location: String): DlnaDescriptor =
@@ -42,7 +43,12 @@ internal suspend fun fetchDlnaDescriptor(location: String): DlnaDescriptor =
         check(response.status in 200..299) { "DLNA descriptor fetch failed with HTTP ${response.status}" }
         val document = parseXml(response.body)
         val device = document.elements("device").firstOrNull() ?: error("Missing DLNA device")
-        val name = device.text("friendlyName")?.trim()?.takeIf(String::isNotEmpty) ?: error("Missing DLNA name")
+        val isSonos = device.text("manufacturer")?.contains("Sonos", ignoreCase = true) == true
+        // Sonos friendlyName is "<ip> - <model> - RINCON_…"; roomName is what users recognize.
+        val name =
+            device.text("roomName")?.trim()?.takeIf { isSonos && it.isNotEmpty() }
+                ?: device.text("friendlyName")?.trim()?.takeIf(String::isNotEmpty)
+                ?: error("Missing DLNA name")
         val id = device.text("UDN")?.trim()?.takeIf(String::isNotEmpty) ?: locationUri.toString()
         val services = document.elements("service")
         val avTransport =
@@ -53,7 +59,7 @@ internal suspend fun fetchDlnaDescriptor(location: String): DlnaDescriptor =
         val avTransportUrl = resolveLocalControlUrl(locationUri, requireNotNull(avTransport.text("controlURL")))
         val renderingType = renderingControl?.text("serviceType")
         val renderingUrl = renderingControl?.text("controlURL")?.let { resolveLocalControlUrl(locationUri, it) }
-        DlnaDescriptor(id, name, avTransportType, avTransportUrl, renderingType, renderingUrl)
+        DlnaDescriptor(id, name, avTransportType, avTransportUrl, renderingType, renderingUrl, isSonos)
     }
 
 internal class DlnaSession(

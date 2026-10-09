@@ -30,6 +30,8 @@ import com.metrolist.shared.state.PodcastLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,12 +67,21 @@ fun shouldRefreshLibrary(
 fun mergeLibraryItems(
     local: List<YTItem>,
     remote: List<YTItem>,
+    downloadedKeys: Set<String> = emptySet(),
 ): List<YTItem> {
     val localByKey = local.associateBy(::libraryItemKey)
     return (remote + local)
         .distinctBy(::libraryItemKey)
-        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]) }
+        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]).withDownloadedState(downloadedKeys) }
 }
+
+// Account playlists and albums are not bookmarked locally, so they only match by their downloaded collection key.
+private fun YTItem.withDownloadedState(downloadedKeys: Set<String>): YTItem =
+    when {
+        this is PlaylistItem && !isDownloaded && "playlist:${id.removePrefix("VL")}" in downloadedKeys -> copy(isDownloaded = true)
+        this is AlbumItem && !isDownloaded && "album:$id" in downloadedKeys -> copy(isDownloaded = true)
+        else -> this
+    }
 
 private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
     when {
@@ -84,6 +96,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is AlbumItem && local is AlbumItem -> {
             copy(
+                isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 duration = local.duration ?: duration,
                 playtime = local.playtime ?: playtime,
@@ -94,6 +107,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is PlaylistItem && local is PlaylistItem -> {
             copy(
+                isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 playtime = local.playtime ?: playtime,
                 libraryAddedAt = local.libraryAddedAt,
@@ -117,9 +131,13 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
+    private val downloadedSongIds: Flow<Set<String>>? = null,
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
+    private var downloadedKeys: Set<String> = emptySet()
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+    val presentation = LibraryPresentation()
+    private val localReloads = Channel<Unit>(Channel.CONFLATED)
     private val searchQuery = MutableStateFlow("")
     private val _contentMatchedSongs = MutableStateFlow<List<SongItem>>(emptyList())
     val contentMatchedSongs: StateFlow<List<SongItem>> = _contentMatchedSongs.asStateFlow()
@@ -159,11 +177,14 @@ class LibraryViewModel(
 
     init {
         scope.launch {
+            localReloads.receiveAsFlow().debounce(100.milliseconds).collect { loadLocal() }
+        }
+        scope.launch {
             val accountKey = currentLibraryAccountKey()
             val cachedAccount = Settings.shared.lastLibraryRefreshAccount
             val accountChanged = cachedAccount.isNotBlank() && cachedAccount != accountKey
             if (!accountChanged) {
-                loadLocal()
+                localReloads.trySend(Unit)
             } else {
                 LibraryDeletionTracker.clear()
                 cachedRemoteItems = emptyList()
@@ -175,18 +196,28 @@ class LibraryViewModel(
         }
         scope.launch {
             PodcastLibrary.libraryChanges.collect {
-                loadLocal()
+                localReloads.trySend(Unit)
             }
         }
         scope.launch {
-            database?.dao()?.allPlaylists()?.collect {
-                loadLocal()
+            database?.dao()?.allPlaylists()?.distinctUntilChanged()?.collect {
+                localReloads.trySend(Unit)
+            }
+        }
+        scope.launch {
+            val dao = database?.dao() ?: return@launch
+            if (downloadedSongIds == null) {
+                dao.downloadedCollectionKeys().distinctUntilChanged().collect { localReloads.trySend(Unit) }
+            } else {
+                downloadedSongIds.collectLatest { ids ->
+                    dao.downloadedCollectionKeys(ids.toList()).distinctUntilChanged().collect { localReloads.trySend(Unit) }
+                }
             }
         }
         scope.launch {
             snapshotFlow { Settings.shared.historyPlaylistsEnabled }
                 .drop(1)
-                .collect { loadLocal() }
+                .collect { localReloads.trySend(Unit) }
         }
         scope.launch {
             searchQuery
@@ -275,7 +306,7 @@ class LibraryViewModel(
                     } else {
                         loadedLocal
                     }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote))
+                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote, downloadedKeys))
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {
@@ -302,7 +333,7 @@ class LibraryViewModel(
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
-                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted))
+                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
                 } else {
                     local
                 }
@@ -310,10 +341,11 @@ class LibraryViewModel(
         }
     }
 
-    private suspend fun loadLocalItemsWithHistory(database: MusicDatabase): List<YTItem> {
-        database.refreshHistoryPlaylists()
-        return loadLocalItems(database)
-    }
+    private suspend fun loadLocalItemsWithHistory(database: MusicDatabase): List<YTItem> =
+        withContext(Dispatchers.Default) {
+            database.refreshHistoryPlaylists()
+            loadLocalItems(database)
+        }
 
     internal suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
         val dao = database.dao()
@@ -333,17 +365,29 @@ class LibraryViewModel(
                 .filter { entity ->
                     entity.id !in autoPlaylistIds && (entity.bookmarkedAt != null || entity.isLocal)
                 }
+        downloadedKeys =
+            (
+                downloadedSongIds?.first()?.let { dao.downloadedCollectionKeys(it.toList()) }
+                    ?: dao.downloadedCollectionKeys()
+            ).first().toSet()
         val playlistStats =
             playlistEntities
                 .takeIf { it.isNotEmpty() }
                 ?.let { dao.playlistLibraryStats(it.map(PlaylistEntity::id)) }
                 .orEmpty()
                 .associateBy { it.playlistId }
+        val previews =
+            playlistEntities
+                .filter { it.isLocal || it.browseId == null }
+                .map { it.id }
+                .let { dao.playlistPreviewThumbnails(it) }
+                .groupBy({ it.playlistId }, { it.thumbnailUrl })
         val playlists =
             playlistEntities.map { entity ->
                 val stats = playlistStats[entity.id]
                 PlaylistItem(
                     id = entity.browseId ?: entity.id,
+                    isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                     title = entity.name,
                     thumbnail = entity.thumbnailUrl,
                     author = "You",
@@ -365,6 +409,8 @@ class LibraryViewModel(
                     isEditable = entity.isEditable,
                     description = entity.description,
                     isLocal = entity.isLocal || entity.browseId == null,
+                    artworkThumbnails =
+                        previews[entity.id].orEmpty(),
                 )
             }
         val episodes =
@@ -402,6 +448,7 @@ class LibraryViewModel(
             dao.albumsLikedByCreateDateAsc().first().map {
                 AlbumItem(
                     id = it.album.id,
+                    isDownloaded = "album:${it.album.id}" in downloadedKeys,
                     title = it.album.title,
                     thumbnail = it.album.thumbnailUrl,
                     artists = it.artists.map { artist -> ArtistTiny(artist.id, artist.name, artist.thumbnailUrl) },

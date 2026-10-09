@@ -10,10 +10,17 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.util.Collections
 import kotlin.test.Test
@@ -23,8 +30,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DesktopTokenProviderTest {
-
     @Test
     fun configuredLoopbackProviderIsExternal() {
         val endpoint = DesktopPoTokenEndpoint.parse("http://127.0.0.1:4417/")
@@ -115,7 +122,7 @@ class DesktopTokenProviderTest {
     @Test
     fun managedProviderAdvertisesPageAttestationWhenRuntimeIsAvailable() {
         val runtime = FakeDesktopPoTokenRuntime(available = false)
-        val provider = DesktopTokenProvider(runtime)
+        val provider = DesktopTokenProvider(HttpClient(MockEngine { error("No request expected") }), pageBoundRuntime = runtime)
 
         assertEquals(setOf(PoTokenProviderKind.WEB_BOTGUARD), provider.capabilities.providers)
         assertFalse(provider.capabilities.usesWebView)
@@ -127,6 +134,69 @@ class DesktopTokenProviderTest {
         )
         assertTrue(provider.capabilities.usesWebView)
     }
+
+    @Test
+    fun sidecarFirstProviderLeavesWebViewUnusedWhileSidecarWorks() =
+        runBlocking {
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/ping" -> {
+                            respond("pong", HttpStatusCode.OK)
+                        }
+
+                        "/get_pot" -> {
+                            val binding = if ("visitor" in (request.body as TextContent).text) "visitor" else "video"
+                            respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(HttpClient(engine), pageBoundRuntime = runtime, preferSidecar = true)
+
+            assertEquals(setOf(PoTokenProviderKind.WEB_BOTGUARD), provider.capabilities.providers)
+            assertFalse(provider.capabilities.usesWebView)
+            val tokens = requireNotNull(provider.getPoToken("video", "visitor", null))
+
+            assertEquals("token-video", tokens.streamingDataToken)
+            assertTrue(runtime.scripts.isEmpty())
+            provider.close()
+        }
+
+    @Test
+    fun sidecarFirstProviderFallsBackToWebViewWhenSidecarCannotStart() =
+        runBlocking {
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath == "/ping" -> respond("unavailable", HttpStatusCode.ServiceUnavailable)
+                        request.url.encodedPath == "/watch" -> respond(pageAttestation(), HttpStatusCode.OK)
+                        request.url.host == "www.gstatic.com" -> respond("interpreter-source", HttpStatusCode.OK)
+                        request.url.encodedPath == "/api/jnn/v1/GenerateIT" -> respond("[\"AQID\",1200]", HttpStatusCode.OK)
+                        else -> error("Unexpected request: ${request.url}")
+                    }
+                }
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider =
+                DesktopTokenProvider(
+                    HttpClient(engine),
+                    providerUrl = null,
+                    pageBoundRuntime = runtime,
+                    startManagedServer = { false },
+                    preferSidecar = true,
+                )
+
+            val tokens = requireNotNull(provider.getPoToken("video", "visitor", null))
+
+            assertEquals("BAUG", tokens.streamingDataToken)
+            assertTrue(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
+            assertTrue(provider.capabilities.usesWebView)
+            provider.close()
+        }
 
     @Test
     fun cancellingATrackDoesNotDiscardBootstrapButClosingProviderDoes() =
@@ -291,6 +361,185 @@ class DesktopTokenProviderTest {
             provider.close()
         }
 
+    @Test
+    fun idleReleaseKeepsTokensAndWarmsOnlyTwoUpcomingVideos() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider =
+                DesktopTokenProvider(
+                    client = pageBoundClient(),
+                    pageBoundRuntime = runtime,
+                    upcomingVideoIds = { listOf("next", "next", "after-next", "later") },
+                    maintenanceScope = maintenance,
+                )
+            try {
+                val first = requireNotNull(provider.getPoToken("video", "visitor", null))
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                assertEquals(1, runtime.resetCount)
+                val scriptCount = runtime.scripts.size
+                assertEquals(first, provider.getPoToken("video", "visitor", null))
+                requireNotNull(provider.getPoToken("next", "visitor", null))
+                requireNotNull(provider.getPoToken("after-next", "visitor", null))
+                assertEquals(scriptCount, runtime.scripts.size)
+                assertEquals(1, runtime.minterCount)
+
+                requireNotNull(provider.getPoToken("later", "visitor", null))
+                assertEquals(2, runtime.minterCount)
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                assertEquals(2, runtime.resetCount)
+            } finally {
+                provider.close()
+            }
+        }
+
+    @Test
+    fun cachedTokensExpireWithMinterAndFollowSessionInvalidation() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            var now = System.currentTimeMillis()
+            val provider =
+                DesktopTokenProvider(
+                    client = pageBoundClient(),
+                    pageBoundRuntime = runtime,
+                    maintenanceScope = maintenance,
+                    nowMs = { now },
+                )
+            try {
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+                assertEquals(1, runtime.minterCount)
+                // The fixture's integrity lifetime is 1200s, less the existing 600s safety margin.
+                now += 601_000
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+                assertEquals(2, runtime.minterCount)
+                now = System.currentTimeMillis()
+                requireNotNull(provider.getPoToken("video", "other-visitor", null))
+                assertEquals(3, runtime.minterCount)
+                requireNotNull(provider.getPoToken("video", "other-visitor", "cookie"))
+                assertEquals(4, runtime.minterCount)
+                provider.invalidateAttestation()
+                requireNotNull(provider.getPoToken("video", "other-visitor", "cookie"))
+                assertEquals(5, runtime.minterCount)
+            } finally {
+                provider.close()
+            }
+        }
+
+    @Test
+    fun cancelledMintStillReleasesRuntimeAndRecreatesMinter() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client = pageBoundClient(), pageBoundRuntime = runtime, maintenanceScope = maintenance)
+            try {
+                val started = CompletableDeferred<Unit>()
+                runtime.beforeEvaluate = { script ->
+                    if (script.contains("obtainPoToken(")) {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+                val request = async { provider.getPoToken("video", "visitor", null) }
+                started.await()
+                // The idle timer is only armed when the entire request finishes, including HTTP and JS polling.
+                maintenance.advanceTimeBy(20_000)
+                maintenance.runCurrent()
+                assertEquals(0, runtime.resetCount)
+                request.cancelAndJoin()
+                runtime.beforeEvaluate = {}
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                assertEquals(1, runtime.resetCount)
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+                assertEquals(2, runtime.minterCount)
+            } finally {
+                provider.close()
+            }
+        }
+
+    @Test
+    fun repeatedCacheHitsDoNotKeepRuntimeAliveAndCloseCancelsIdleWork() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client = pageBoundClient(), pageBoundRuntime = runtime, maintenanceScope = maintenance)
+            requireNotNull(provider.getPoToken("video", "visitor", null))
+            repeat(7) {
+                maintenance.advanceTimeBy(1_000)
+                maintenance.runCurrent()
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+            }
+            assertEquals(1, runtime.resetCount)
+            requireNotNull(provider.getPoToken("other-video", "visitor", null))
+            provider.close()
+            val resets = runtime.resetCount
+            maintenance.advanceTimeBy(10_000)
+            maintenance.runCurrent()
+            assertEquals(resets, runtime.resetCount)
+        }
+
+    @Test
+    fun speculativeMintFailureStillReleasesRuntime() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider =
+                DesktopTokenProvider(
+                    client = pageBoundClient(),
+                    pageBoundRuntime = runtime,
+                    maintenanceScope = maintenance,
+                    upcomingVideoIds = { listOf("next") },
+                )
+            try {
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+                runtime.beforeEvaluate = { error("Speculative mint failed") }
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                assertEquals(1, runtime.resetCount)
+                // Cached playback tokens remain valid even when warming the next track fails.
+                requireNotNull(provider.getPoToken("video", "visitor", null))
+            } finally {
+                provider.close()
+            }
+        }
+
+    @Test
+    fun pageBoundCacheIsBounded() =
+        runTest {
+            val maintenance = TestScope(TestCoroutineScheduler())
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client = pageBoundClient(), pageBoundRuntime = runtime, maintenanceScope = maintenance)
+            try {
+                repeat(33) { requireNotNull(provider.getPoToken("video-$it", "visitor", null)) }
+                maintenance.advanceTimeBy(7_000)
+                maintenance.runCurrent()
+                requireNotNull(provider.getPoToken("video-32", "visitor", null))
+                assertEquals(1, runtime.minterCount)
+                requireNotNull(provider.getPoToken("video-0", "visitor", null))
+                assertEquals(2, runtime.minterCount)
+            } finally {
+                provider.close()
+            }
+        }
+
+    private fun pageBoundClient(): HttpClient =
+        HttpClient(
+            MockEngine { request ->
+                when {
+                    request.url.encodedPath == "/watch" -> respond(pageAttestation(), HttpStatusCode.OK)
+                    request.url.host == "www.gstatic.com" -> respond("interpreter-source", HttpStatusCode.OK)
+                    request.url.encodedPath == "/api/jnn/v1/GenerateIT" -> respond("[\"AQID\",1200]", HttpStatusCode.OK)
+                    else -> error("Unexpected request: ${request.url}")
+                }
+            },
+        )
+
     private fun pageAttestation(): String =
         """
         <script>
@@ -316,10 +565,19 @@ class DesktopTokenProviderTest {
         val scripts = mutableListOf<String>()
         var resetCount = 0
         private var nextTokenValue = ""
+        var minterCount = 0
+        private var initialized = false
+        var beforeEvaluate: suspend (String) -> Unit = {}
 
         override suspend fun evaluate(script: String): String {
+            beforeEvaluate(script)
             scripts += script
+            if (script.contains("createPoTokenMinter(")) {
+                minterCount++
+                initialized = true
+            }
             if (script.contains("obtainPoToken(")) {
+                check(initialized) { "Attempted to mint with a disposed VM" }
                 nextTokenValue = if (script.contains("118,105,115")) "1,2,3" else "4,5,6"
             }
             return when {
@@ -343,6 +601,7 @@ class DesktopTokenProviderTest {
 
         override suspend fun reset() {
             resetCount++
+            initialized = false
         }
     }
 }

@@ -19,6 +19,31 @@ import kotlin.test.assertTrue
 
 class AudioPlayerTest {
     @Test
+    fun asynchronousCloseStopsTheAudioLineBeforeReturning() {
+        assumeAudioOutputAvailable()
+        val file = Files.createTempFile("metrolist-audio-close", ".wav")
+        val player = AudioPlayer()
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
+            assertTrue(player.loadFile(file.toString()))
+            val renderer =
+                AudioPlayer::class.java
+                    .getDeclaredField("renderer")
+                    .apply { isAccessible = true }
+                    .get(player) as AudioRenderer
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!renderer.isPlaying() && System.nanoTime() < deadline) Thread.sleep(10)
+            assertTrue(renderer.isPlaying())
+
+            player.closeAsync()
+            assertFalse(renderer.isPlaying(), "Retired audio must stop before a replacement becomes audible")
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun nativeLoaderFailureIsReportedWithoutStartingPlayback() {
         val failure = FFmpegFrameGrabber.Companion.Exception("Native library unavailable", UnsatisfiedLinkError())
         val loadingException =

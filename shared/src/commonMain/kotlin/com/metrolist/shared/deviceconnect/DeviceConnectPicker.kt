@@ -1,11 +1,5 @@
 package com.metrolist.shared.deviceconnect
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -29,7 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,27 +30,26 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.approve
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_account_mismatch
 import com.metrolist.shared.generated.resources.device_connect_available
-import com.metrolist.shared.generated.resources.device_connect_devices
 import com.metrolist.shared.generated.resources.device_connect_discovered
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_grant_permission
 import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair_code_accessibility
 import com.metrolist.shared.generated.resources.device_connect_pair_code_message
+import com.metrolist.shared.generated.resources.device_connect_pair_hint
 import com.metrolist.shared.generated.resources.device_connect_pair_same_account_message
 import com.metrolist.shared.generated.resources.device_connect_pair_title
 import com.metrolist.shared.generated.resources.device_connect_paired
 import com.metrolist.shared.generated.resources.device_connect_pairing
 import com.metrolist.shared.generated.resources.device_connect_permission_needed
 import com.metrolist.shared.generated.resources.device_connect_picker_title
+import com.metrolist.shared.generated.resources.device_connect_play_on
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_waiting_approval
@@ -77,22 +68,13 @@ fun DeviceConnectPicker(
     state: DeviceConnectManager.State,
     syncState: DcSyncState,
     onEnable: () -> Unit,
-    onConnect: (String) -> Unit,
-    onSetAudioOutput: (String, Boolean) -> Unit,
-    onDisconnect: (String) -> Unit,
-    onApprovePairing: (String) -> Unit,
-    onRejectPairing: (String) -> Unit,
+    onTransferTo: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     permissionRequired: Boolean = false,
     centerTitle: Boolean = true,
     closeButtonModifier: Modifier = Modifier,
 ) {
-    val hasRemoteMembers = syncState.members.any { it != state.localDeviceId }
-    val positionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-
     Column(
         modifier =
             modifier
@@ -125,7 +107,7 @@ fun DeviceConnectPicker(
             }
         }
 
-        DeviceConnectPlaybackStatus(syncState, showActive = false)
+        DeviceConnectPlaybackStatus(syncState)
 
         if (!state.enabled) {
             Text(
@@ -152,198 +134,111 @@ fun DeviceConnectPicker(
                 )
             }
         } else {
-            AnimatedContent(
-                targetState = state to syncState,
-                modifier = Modifier.fillMaxWidth(),
-                transitionSpec = {
-                    val groupsDevices =
-                        targetState.second.members.any { it != targetState.first.localDeviceId }
-                    val direction = if (groupsDevices) SlideDirection.Up else SlideDirection.Down
-
-                    (
-                        slideIntoContainer(
-                            towards = direction,
-                            animationSpec = positionSpec,
-                            initialOffset = { it / 6 },
-                        ) + fadeIn(animationSpec = effectsSpec)
-                    ).togetherWith(
-                        slideOutOfContainer(
-                            towards = direction,
-                            animationSpec = positionSpec,
-                            targetOffset = { it / 6 },
-                        ) + fadeOut(animationSpec = effectsSpec),
-                    ).using(
-                        SizeTransform(
-                            clip = true,
-                            sizeAnimationSpec = { _, _ -> spatialSpec },
-                        ),
-                    )
-                },
-                contentAlignment = Alignment.TopStart,
-                contentKey = { (deviceState, playbackState) ->
-                    playbackState.members.any { it != deviceState.localDeviceId }
-                },
-                label = "Device Connect members",
-            ) { (animatedState, animatedSyncState) ->
-                val animatedHasRemoteMembers =
-                    animatedSyncState.members.any { it != animatedState.localDeviceId }
-                val pairedIds = animatedState.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
-                val (peers, offlinePeers) = animatedState.availableDevices(animatedSyncState.members)
-
-                Column(
-                    modifier =
-                        if (animatedHasRemoteMembers == hasRemoteMembers) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier.fillMaxWidth().clearAndSetSemantics {}
+            val controlling = syncState.targetId != null && syncState.targetId != state.localDeviceId
+            val peersById = state.peers.associateBy { it.id }
+            val rowCount = state.pairedDevices.size + 1
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(Res.string.device_connect_play_on),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    SegmentedListItem(
+                        onClick = { onTransferTo(state.localDeviceId) },
+                        enabled = controlling,
+                        shapes = deviceConnectSegmentedShapes(0, rowCount),
+                        colors = deviceConnectSegmentedColors(connected = !controlling),
+                        verticalAlignment = Alignment.CenterVertically,
+                        leadingContent = { DeviceConnectPickerIcon(state.localDeviceType, connected = !controlling) },
+                        supportingContent = {
+                            Text(deviceConnectDeviceMetadata(state.localDeviceType, getDeviceModelString()))
                         },
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (animatedHasRemoteMembers) {
-                        DeviceConnectAudioOutputs(animatedSyncState, animatedState, onSetAudioOutput, onDisconnect)
-                    } else {
-                        DeviceConnectLocalRow(animatedState)
+                        trailingContent =
+                            if (controlling) {
+                                null
+                            } else {
+                                { Icon(imageVector = MetrolistIcons.Filled.Check, contentDescription = null) }
+                            },
+                        modifier = Modifier.semantics { role = Role.Button },
+                    ) {
+                        Text(stringResource(Res.string.device_connect_this_device_label))
                     }
-
-                    if (peers.isNotEmpty() || offlinePeers.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(Res.string.device_connect_devices),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.semantics { heading() },
+                    state.pairedDevices.forEachIndexed { index, device ->
+                        val peer = peersById[device.deviceId]
+                        val connected = peer?.state == DeviceConnectManager.PeerState.CONNECTED
+                        val connecting =
+                            peer?.state == DeviceConnectManager.PeerState.CONNECTING ||
+                                peer?.state == DeviceConnectManager.PeerState.HANDSHAKING
+                        val selected = connected && syncState.targetId == device.deviceId
+                        val unavailable = !connected && !connecting
+                        val status =
+                            stringResource(
+                                when {
+                                    selected -> Res.string.listen_together_connected
+                                    connected -> Res.string.device_connect_available
+                                    connecting -> Res.string.scrobble_connecting
+                                    else -> Res.string.device_connect_offline
+                                },
                             )
-                            val rowCount = peers.size + offlinePeers.size
-                            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                                peers.forEachIndexed { index, peer ->
-                                    val request = animatedState.pairingRequests.firstOrNull { it.deviceId == peer.id }
-                                    val inPlaybackGroup = peer.id in animatedSyncState.members
-                                    val transient =
-                                        request != null ||
-                                            peer.state == DeviceConnectManager.PeerState.CONNECTING ||
-                                            peer.state == DeviceConnectManager.PeerState.HANDSHAKING
-                                    val unavailable =
-                                        peer.state == DeviceConnectManager.PeerState.DISCONNECTED
-                                    val failed =
-                                        peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
-                                            peer.state == DeviceConnectManager.PeerState.ERROR
-                                    val blocked = peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH
-                                    val status =
-                                        deviceConnectPeerStatus(
-                                            peer = peer,
-                                            isPaired = peer.id in pairedIds,
-                                            pairingRequest = request,
-                                            showConnected = inPlaybackGroup,
-                                            showAvailable = !unavailable,
-                                        )
-                                    val canConnect = !transient && !unavailable && !blocked
-                                    SegmentedListItem(
-                                        onClick = { onConnect(peer.id) },
-                                        enabled = canConnect,
-                                        shapes = deviceConnectSegmentedShapes(index, rowCount),
-                                        colors =
-                                            deviceConnectSegmentedColors(
-                                                connected = inPlaybackGroup,
-                                                offline = transient || unavailable,
-                                                error = failed,
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        leadingContent = {
-                                            DeviceConnectPickerIcon(
-                                                peer.deviceType,
-                                                connected = inPlaybackGroup,
-                                                offline = transient || unavailable,
-                                                error = failed,
-                                            )
-                                        },
-                                        supportingContent = {
-                                            Text(deviceConnectDeviceMetadata(peer.deviceType, peer.model))
-                                        },
-                                        trailingContent =
-                                            when {
-                                                failed -> {
-                                                    {
-                                                        Icon(
-                                                            imageVector = MetrolistIcons.Filled.Warning,
-                                                            contentDescription = null,
-                                                        )
-                                                    }
-                                                }
-
-                                                transient || unavailable -> {
-                                                    {
-                                                        Icon(
-                                                            imageVector =
-                                                                if (unavailable) {
-                                                                    MetrolistIcons.Outlined.Block
-                                                                } else {
-                                                                    MetrolistIcons.Outlined.Sync
-                                                                },
-                                                            contentDescription = null,
-                                                        )
-                                                    }
-                                                }
-
-                                                inPlaybackGroup -> {
-                                                    {
-                                                        Icon(
-                                                            imageVector = MetrolistIcons.Filled.Check,
-                                                            contentDescription = null,
-                                                        )
-                                                    }
-                                                }
-
-                                                else -> {
-                                                    null
-                                                }
-                                            },
-                                        modifier =
-                                            Modifier.semantics {
-                                                role = Role.Button
-                                                stateDescription = status
-                                            },
-                                    ) {
-                                        Text(peer.name.ifBlank { peer.id })
+                        SegmentedListItem(
+                            onClick = { onTransferTo(device.deviceId) },
+                            enabled = connected && !selected,
+                            shapes = deviceConnectSegmentedShapes(index + 1, rowCount),
+                            colors = deviceConnectSegmentedColors(connected = selected, offline = !connected),
+                            verticalAlignment = Alignment.CenterVertically,
+                            leadingContent = {
+                                DeviceConnectPickerIcon(device.deviceType, connected = selected, offline = !connected)
+                            },
+                            supportingContent = {
+                                Text(deviceConnectDeviceMetadata(device.deviceType, device.model))
+                            },
+                            trailingContent =
+                                when {
+                                    selected -> {
+                                        { Icon(imageVector = MetrolistIcons.Filled.Check, contentDescription = null) }
                                     }
-                                }
-                                offlinePeers.forEachIndexed { index, peer ->
-                                    val shapes = deviceConnectSegmentedShapes(peers.size + index, rowCount)
-                                    val offline = stringResource(Res.string.device_connect_offline)
-                                    SegmentedListItem(
-                                        onClick = {},
-                                        enabled = false,
-                                        shapes = shapes,
-                                        leadingContent = { DeviceConnectPickerIcon(peer.deviceType, offline = true) },
-                                        supportingContent = {
-                                            Text(deviceConnectDeviceMetadata(peer.deviceType, peer.model))
-                                        },
-                                        trailingContent = {
-                                            Icon(
-                                                imageVector = MetrolistIcons.Outlined.Block,
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        colors = deviceConnectSegmentedColors(offline = true),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .semantics {
-                                                    role = Role.Button
-                                                    stateDescription = offline
-                                                },
-                                    ) {
-                                        Text(peer.deviceName.ifBlank { peer.deviceId })
+
+                                    connecting -> {
+                                        { Icon(imageVector = MetrolistIcons.Outlined.Sync, contentDescription = null) }
                                     }
-                                }
-                            }
+
+                                    unavailable -> {
+                                        { Icon(imageVector = MetrolistIcons.Outlined.Block, contentDescription = null) }
+                                    }
+
+                                    else -> {
+                                        null
+                                    }
+                                },
+                            modifier =
+                                Modifier.semantics {
+                                    role = Role.Button
+                                    stateDescription = status
+                                },
+                        ) {
+                            Text(device.deviceName.ifBlank { device.deviceId })
                         }
                     }
                 }
             }
+            Text(
+                text = stringResource(Res.string.device_connect_pair_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.size(4.dp))
     }
+}
 
+/** Shows incoming pairing approvals wherever the user currently is, since the other device starts them. */
+@Composable
+fun DeviceConnectPairingHost(
+    state: DeviceConnectManager.State,
+    onApprovePairing: (String) -> Unit,
+    onRejectPairing: (String) -> Unit,
+) {
     state.pairingRequests.firstOrNull { it.requiresApproval }?.let { request ->
         DeviceConnectPairingDialog(
             request = request,
@@ -351,22 +246,6 @@ fun DeviceConnectPicker(
             onReject = { onRejectPairing(request.requestId) },
         )
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DeviceConnectLocalRow(state: DeviceConnectManager.State) {
-    ListItem(
-        headlineContent = {
-            Text(stringResource(Res.string.device_connect_this_device_label))
-        },
-        leadingContent = { DeviceConnectPickerIcon(state.localDeviceType) },
-        supportingContent = {
-            Text(deviceConnectDeviceMetadata(state.localDeviceType, getDeviceModelString()))
-        },
-        colors = deviceConnectSegmentedColors(),
-        modifier = Modifier.fillMaxWidth().clip(deviceConnectSegmentedShapes(0, 1).shape),
-    )
 }
 
 @Composable

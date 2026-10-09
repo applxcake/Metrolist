@@ -44,10 +44,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
-import com.metrolist.shared.deviceconnect.DeviceConnectAudioOutputs
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
-import com.metrolist.shared.deviceconnect.DeviceConnectPairingDialog
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
 import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
@@ -57,7 +55,6 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.connect
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
-import com.metrolist.shared.generated.resources.device_connect_disconnect
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_forget
 import com.metrolist.shared.generated.resources.device_connect_forget_message
@@ -82,13 +79,12 @@ import org.jetbrains.compose.resources.stringResource
 internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
     val manager = DesktopDeviceConnect.manager
     val state by manager.state.collectAsState()
-    val playbackState by manager.playbackSync.state.collectAsState()
+    val playbackState by manager.remote.state.collectAsState()
     val scope = rememberCoroutineScope()
     val enableToggleDescription = stringResource(Res.string.device_connect_enable)
     val focusManager = LocalFocusManager.current
     var deviceName by remember { mutableStateOf(Settings.shared.deviceConnectDeviceName) }
     var forgetTarget by remember { mutableStateOf<DeviceConnectManager.PairedDevice?>(null) }
-    val approvalRequest = state.pairingRequests.firstOrNull { it.requiresApproval }
     val pairedIds = state.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
     val visiblePeerIds = state.peers.mapTo(mutableSetOf()) { it.id }
     val offlinePairedDevices = state.pairedDevices.filterNot { it.deviceId in visiblePeerIds }
@@ -218,7 +214,6 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
 
             HorizontalDivider()
             DeviceConnectPlaybackStatus(playbackState)
-            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput, manager::disconnect)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -252,10 +247,9 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                     DeviceConnectPeerRow(
                         peer = peer,
                         isPaired = peer.id in pairedIds,
-                        isGroupMember = peer.id in playbackState.members,
                         pairingRequest = pairingRequest,
-                        onConnect = { manager.connectToDiscovered(peer.id) },
-                        onDisconnect = { manager.disconnect(peer.id) },
+                        onPair = { manager.pair(peer.id) },
+                        onCancelPairing = { pairingRequest?.let { manager.rejectPairing(it.requestId) } },
                         onForget = {
                             forgetTarget = state.pairedDevices.firstOrNull { it.deviceId == peer.id }
                         },
@@ -273,42 +267,34 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    if (approvalRequest != null) {
-        DeviceConnectPairingDialog(
-            request = approvalRequest,
-            onApprove = { manager.approvePairing(approvalRequest.requestId) },
-            onReject = { manager.rejectPairing(approvalRequest.requestId) },
+    forgetTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { forgetTarget = null },
+            title = {
+                Text(
+                    stringResource(
+                        Res.string.device_connect_forget_title,
+                        target.deviceName.ifBlank { target.deviceId },
+                    ),
+                )
+            },
+            text = { Text(stringResource(Res.string.device_connect_forget_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { manager.forget(target.deviceId) }
+                        forgetTarget = null
+                    },
+                ) {
+                    Text(stringResource(Res.string.device_connect_forget))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetTarget = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
         )
-    } else {
-        forgetTarget?.let { target ->
-            AlertDialog(
-                onDismissRequest = { forgetTarget = null },
-                title = {
-                    Text(
-                        stringResource(
-                            Res.string.device_connect_forget_title,
-                            target.deviceName.ifBlank { target.deviceId },
-                        ),
-                    )
-                },
-                text = { Text(stringResource(Res.string.device_connect_forget_message)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            scope.launch { manager.forget(target.deviceId) }
-                            forgetTarget = null
-                        },
-                    ) {
-                        Text(stringResource(Res.string.device_connect_forget))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { forgetTarget = null }) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                },
-            )
-        }
     }
 }
 
@@ -316,10 +302,9 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
 private fun DeviceConnectPeerRow(
     peer: DeviceConnectManager.PeerDevice,
     isPaired: Boolean,
-    isGroupMember: Boolean,
     pairingRequest: DeviceConnectManager.PairingRequest?,
-    onConnect: () -> Unit,
-    onDisconnect: () -> Unit,
+    onPair: () -> Unit,
+    onCancelPairing: () -> Unit,
     onForget: () -> Unit,
 ) {
     val transient =
@@ -330,7 +315,7 @@ private fun DeviceConnectPeerRow(
     val error =
         peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
             peer.state == DeviceConnectManager.PeerState.ERROR
-    val connected = isGroupMember && !transient && !offline && !error
+    val connected = peer.state == DeviceConnectManager.PeerState.CONNECTED && !transient
     val stateText =
         deviceConnectPeerStatus(
             peer = peer,
@@ -426,25 +411,16 @@ private fun DeviceConnectPeerRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when {
-                peer.state == DeviceConnectManager.PeerState.CONNECTED && isGroupMember -> {
-                    OutlinedButton(onClick = onDisconnect) {
-                        Text(stringResource(Res.string.device_connect_disconnect))
-                    }
-                }
-
                 pairingRequest != null -> {
-                    OutlinedButton(onClick = onDisconnect) {
-                        Text(stringResource(Res.string.device_connect_disconnect))
+                    OutlinedButton(onClick = onCancelPairing) {
+                        Text(stringResource(Res.string.cancel))
                     }
                 }
 
-                !transient && !offline && peer.state != DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
-                    Button(onClick = onConnect) {
-                        Text(
-                            stringResource(
-                                if (isPaired) Res.string.connect else Res.string.device_connect_pair,
-                            ),
-                        )
+                // Paired devices connect on their own; only a new device needs an explicit pairing.
+                !isPaired && !transient && !offline && !connected && peer.state != DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
+                    Button(onClick = onPair) {
+                        Text(stringResource(Res.string.device_connect_pair))
                     }
                 }
             }

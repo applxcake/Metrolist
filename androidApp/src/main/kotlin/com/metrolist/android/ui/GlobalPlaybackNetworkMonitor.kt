@@ -14,61 +14,90 @@ import java.security.MessageDigest
 /** Reports whether the default network is able to carry internet traffic. */
 class GlobalPlaybackNetworkMonitor(
     context: Context,
-    private val onNetworkChanged: () -> Unit = {},
 ) {
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val state = DefaultPlaybackNetworkState<Network>()
+    private var started = false
+    private var httpProxy: String? = null
     private val callback =
         object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = publishCurrentNetwork()
+            override fun onAvailable(network: Network) {
+                if (state.network != network) httpProxy = null
+                state.available(network)
+            }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities,
-            ) = publishCurrentNetwork()
+            ) {
+                if (state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) publish()
+            }
 
             override fun onLinkPropertiesChanged(
                 network: Network,
                 linkProperties: LinkProperties,
-            ) = publishCurrentNetwork()
+            ) {
+                if (state.network == network) {
+                    httpProxy = linkProperties.httpProxy?.toString()
+                    publish()
+                }
+            }
+
+            override fun onBlockedStatusChanged(
+                network: Network,
+                blocked: Boolean,
+            ) {
+                if (state.blocked(network, blocked)) publish()
+            }
 
             override fun onLost(network: Network) {
-                // The default-network callback can fire before activeNetwork is cleared.
-                mainHandler.postDelayed(::publishCurrentNetwork, NETWORK_SETTLE_DELAY_MS)
+                if (state.lost(network)) {
+                    httpProxy = null
+                    publish()
+                }
             }
         }
-    private var lastState: Pair<String, Boolean>? = null
 
     fun start() {
-        publishCurrentNetwork()
-        withLiveSystem { connectivityManager.registerDefaultNetworkCallback(callback) }
+        if (started) return
+        withLiveSystem {
+            connectivityManager.registerDefaultNetworkCallback(callback, mainHandler)
+            started = true
+            refresh()
+        }
     }
 
     fun stop() {
+        if (!started) return
+        started = false
         mainHandler.removeCallbacksAndMessages(null)
-        runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+        withLiveSystem { connectivityManager.unregisterNetworkCallback(callback) }
     }
 
-    private fun publishCurrentNetwork() =
+    fun refresh() =
         withLiveSystem {
-            val network = connectivityManager.activeNetwork
-            val capabilities = network?.let(connectivityManager::getNetworkCapabilities)
-            val connected = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            // activeNetwork may be null while background access is blocked. Only onLost retires a known network.
+            connectivityManager.activeNetwork?.let { network ->
+                state.available(network)
+                state.blocked(network, false)
+                httpProxy = connectivityManager.getLinkProperties(network)?.httpProxy?.toString()
+                connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
+                    state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                }
+            }
+            publish()
+        }
+
+    private fun publish() =
+        withLiveSystem {
+            val network = state.network
             val scope =
                 if (network == null) {
                     "offline"
                 } else {
-                    val linkProperties = connectivityManager.getLinkProperties(network)
-                    // Capabilities and routes contain volatile estimates; hashing them causes false network changes.
-                    val fingerprint =
-                        buildString {
-                            append(network.networkHandle)
-                            append('|')
-                            append(connectivityManager.isActiveNetworkMetered)
-                            append('|')
-                            append(linkProperties?.httpProxy)
-                        }
+                    val fingerprint = "${network.networkHandle}|$httpProxy"
                     val digest =
                         MessageDigest
                             .getInstance("SHA-256")
@@ -77,22 +106,48 @@ class GlobalPlaybackNetworkMonitor(
                             .joinToString("") { byte -> "%02x".format(byte) }
                     "network-$digest"
                 }
-            publish(scope, connected)
+            PlaybackNetworkStateAdapter.publish(scope, state.connected)
         }
+}
 
-    private fun publish(
-        scope: String,
-        connected: Boolean,
-    ) {
-        val state = scope to connected
-        val changed = lastState?.let { it != state } == true
-        lastState = state
-        PlaybackNetworkStateAdapter.publish(scope, connected)
-        if (changed) onNetworkChanged()
+internal class DefaultPlaybackNetworkState<T> {
+    var network: T? = null
+        private set
+    private var internet = false
+    private var blocked = false
+    val connected: Boolean get() = network != null && internet && !blocked
+
+    fun available(value: T) {
+        if (network == value) return
+        network = value
+        internet = false
+        blocked = false
     }
 
-    private companion object {
-        const val NETWORK_SETTLE_DELAY_MS = 250L
+    fun capabilities(
+        value: T,
+        hasInternet: Boolean,
+    ): Boolean {
+        if (network != value) return false
+        internet = hasInternet
+        return true
+    }
+
+    fun blocked(
+        value: T,
+        isBlocked: Boolean,
+    ): Boolean {
+        if (network != value) return false
+        blocked = isBlocked
+        return true
+    }
+
+    fun lost(value: T): Boolean {
+        if (network != value) return false
+        network = null
+        internet = false
+        blocked = false
+        return true
     }
 }
 

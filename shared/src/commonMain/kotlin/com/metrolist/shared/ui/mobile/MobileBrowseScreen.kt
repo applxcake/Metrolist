@@ -97,6 +97,7 @@ internal fun MobileBrowseScreen(
                         continuation,
                         isPersonal =
                             destination.id.startsWith("FEmusic_library_") ||
+                                destination.id.startsWith("FEmusic_moods_and_genres") ||
                                 destination.id == "VLSE" ||
                                 destination.id == "VLRDPN",
                     )
@@ -130,5 +131,11 @@ internal fun MobileBrowseScreen(
         onRetry = { reloadKey++ },
         loadMoreError = loadMoreError,
         onLoadMoreRetry = ::loadMore,
+        onPlayAlbum = { album ->
+            scope.launch {
+                val songs = runCatching { GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs }.getOrNull().orEmpty()
+                if (songs.isNotEmpty()) onItemClick(songs.first(), songs)
+            }
+        },
     )
 }

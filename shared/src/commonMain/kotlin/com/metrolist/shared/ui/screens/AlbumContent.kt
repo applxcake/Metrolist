@@ -72,6 +72,7 @@ fun AlbumContent(
     isFavorite: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     onArtistClick: (String) -> Unit,
     onTrackClick: (SongItem, Int) -> Unit,
@@ -171,6 +172,7 @@ fun AlbumContent(
                             onArtistClick = onArtistClick,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
+                            onMoreOptions = onMoreOptions,
                             onFavorite = onFavorite,
                             isFavorite = isFavorite,
                             playLabel = text.play,
@@ -235,7 +237,12 @@ fun AlbumContent(
                                         }
                                     }
                                 } else {
-                                    itemsIndexed(displayedSongs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                                    itemsIndexed(displayedSongs, key = {
+                                        index,
+                                        song,
+                                        ->
+                                        "${song.id}_$index"
+                                    }, contentType = { _, _ -> "song" }) { index, song ->
                                         trackContainer(song) {
                                             GroupedListItem(index = index, count = displayedSongs.size) {
                                                 SongListItem(
@@ -246,9 +253,9 @@ fun AlbumContent(
                                                     isDownloaded = song.id in downloadedSongIds,
                                                     onClick = { onTrackClick(song, index) },
                                                     onShowMenu = { onTrackMenuClick(song) },
-                                                    onArtistClick = onArtistClick,
                                                     showThumbnail = false,
                                                     showAlbum = false,
+                                                    clickableMetadata = false,
                                                 )
                                             }
                                         }
@@ -276,7 +283,7 @@ fun AlbumContent(
                                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                                             modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                         ) {
-                                            items(otherVersions, key = { it.id }) { other ->
+                                            items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                                 OtherVersionItem(
                                                     album = other,
                                                     onClick = { onAlbumClick(other.id) },
@@ -342,6 +349,7 @@ fun AlbumContent(
                                 onArtistClick = onArtistClick,
                                 onPlayAll = onPlayAll,
                                 onShuffle = onShuffle,
+                                onMoreOptions = onMoreOptions,
                                 onFavorite = onFavorite,
                                 isFavorite = isFavorite,
                                 playLabel = text.play,
@@ -387,7 +395,12 @@ fun AlbumContent(
                             }
                         }
                     } else {
-                        itemsIndexed(displayedSongs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                        itemsIndexed(displayedSongs, key = {
+                            index,
+                            song,
+                            ->
+                            "${song.id}_$index"
+                        }, contentType = { _, _ -> "song" }) { index, song ->
                             trackContainer(song) {
                                 GroupedListItem(
                                     index = index,
@@ -402,9 +415,9 @@ fun AlbumContent(
                                         isDownloaded = song.id in downloadedSongIds,
                                         onClick = { onTrackClick(song, index) },
                                         onShowMenu = { onTrackMenuClick(song) },
-                                        onArtistClick = onArtistClick,
                                         showThumbnail = false,
                                         showAlbum = false,
+                                        clickableMetadata = false,
                                     )
                                 }
                             }
@@ -435,7 +448,7 @@ fun AlbumContent(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                 ) {
-                                    items(otherVersions, key = { it.id }) { other ->
+                                    items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                         OtherVersionItem(
                                             album = other,
                                             onClick = { onAlbumClick(other.id) },

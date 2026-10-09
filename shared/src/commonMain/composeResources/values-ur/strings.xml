@@ -47,4 +47,37 @@
     <string name="openrouter_auth_code">اجازت نامے کا کوڈ</string>
     <string name="tempo_and_pitch">رفتار اور آواز کی اونچائی</string>
     <string name="playback_pitch">آواز کی اونچائی (نیم سر)</string>
+    <string name="language_hinglish">ہنگلش (لاطینی رسم الخط)</string>
+    <string name="connected_devices">منسلک آلات</string>
+    <string name="available_devices">دستیاب آلات</string>
+    <string name="no_device_connected">کوئی آلہ منسلک نہیں</string>
+    <string name="no_device_available">کوئی آلہ دستیاب نہیں</string>
+    <string name="no_device_found">کوئی آلہ نہیں ملا</string>
+    <string name="no_compatible_devices">Google Cast، FCast، DLNA یا Metrolist کے ساتھ مطابقت رکھنے والا کوئی آلہ نہیں ملا۔</string>
+    <string name="show_player_cast_button">کاسٹ بٹن دکھائیں</string>
+    <string name="show_player_video_button">آڈیو/ویڈیو انتخاب دکھائیں</string>
+    <string name="onboarding_language_lyrics_description">ایپ کی زبان اور بول دکھانے کا طریقہ منتخب کریں۔</string>
+    <string name="onboarding_playback_description">منتخب کریں کہ ویڈیوز دکھانی ہیں اور دوسرے آلات پر موسیقی چلانی ہے یا نہیں۔</string>
+    <string name="ai_translation_enable">گیت کے بول ترجمہ کریں</string>
+    <string name="ai_translation_enable_description">اصل بول کے نیچے اپنی زبان میں گیت کے بول دکھائیں۔</string>
+    <string name="lyrics_romanization_enable">بول لاطینی حروف میں دکھائیں</string>
+    <string name="lyrics_romanization_enable_description">جاپانی، کوریائی یا روسی جیسی زبانوں کے بول کیسے پڑھے جاتے ہیں، یہ لاطینی حروف میں دکھائیں۔</string>
+    <string name="cast">ٹی وی اور اسپیکروں پر چلائیں</string>
+    <string name="app_language_description">وہ زبان جس میں ایپ دکھائی جاتی ہے۔</string>
+    <string name="play_music_videos_description">جن گانوں کی ویڈیو ہے ان کی ویڈیو دکھائیں (زیادہ ڈیٹا خرچ ہوتا ہے)۔</string>
+    <string name="cast_description">اسی وائی فائی سے جڑے اپنے ٹی وی، Chromecast یا Sonos اسپیکروں پر موسیقی چلائیں۔</string>
+    <string name="app_language">ایپ کی زبان</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">سننے کی تعداد</string>
+    <string name="statistics_chart_less">کم</string>
+    <string name="statistics_chart_more">زیادہ</string>
+    <string name="statistics_chart_hour">گھنٹہ</string>
+    <string name="hide_from_library_local">اس آلے پر چھپائیں</string>
+    <string name="collection_sort_most_played">سب سے زیادہ چلائے گئے</string>
+    <string name="library_grid_columns">لائبریری گرڈ کے کالم</string>
+    <string name="artist_play_all">سب چلائیں</string>
+    <string name="play_next">اگلا چلائیں</string>
+    <string name="add_to_queue">قطار میں شامل کریں</string>
+    <string name="remove_from_playlist">پلے لسٹ سے ہٹائیں</string>
 </resources>

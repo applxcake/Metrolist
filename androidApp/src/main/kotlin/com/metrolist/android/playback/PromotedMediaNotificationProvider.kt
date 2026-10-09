@@ -11,11 +11,13 @@ import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
+import kotlin.math.abs
 
 /** Requests Android 16+ Live Update presentation while media is actively playing. */
 @UnstableApi
@@ -24,19 +26,53 @@ internal class PromotedMediaNotificationProvider(
 ) : MediaNotification.Provider {
     constructor(context: Context) : this(DefaultMediaNotificationProvider(context))
 
+    private var cachedKey: List<Any?>? = null
+    private var cachedNotification: MediaNotification? = null
+    private var cachedStartTimeMs: Long? = null
+    private var generation = 0L
+    private var latestCallback: MediaNotification.Provider.Callback? = null
+
     override fun createNotification(
         mediaSession: MediaSession,
         mediaButtonPreferences: ImmutableList<CommandButton>,
         actionFactory: MediaNotification.ActionFactory,
         onNotificationChangedCallback: MediaNotification.Provider.Callback,
-    ): MediaNotification =
-        delegate
-            .createNotification(
+    ): MediaNotification {
+        val player = mediaSession.player
+        val chronometer =
+            player.isPlaying && !player.isPlayingAd && !player.isCurrentMediaItemDynamic && player.playbackParameters.speed == 1f
+        val startTimeMs = if (chronometer) System.currentTimeMillis() - player.contentPosition else null
+        val key =
+            listOf(
                 mediaSession,
                 mediaButtonPreferences,
                 actionFactory,
-            ) { updated -> onNotificationChangedCallback.onNotificationChanged(updated.promoteIfPlaying(mediaSession)) }
-            .promoteIfPlaying(mediaSession)
+                mediaSession.bitmapLoader,
+                mediaSession.sessionActivity,
+                player.mediaMetadata,
+                player.availableCommands,
+                Util.shouldShowPlayButton(player, mediaSession.showPlayButtonIfPlaybackIsSuppressed),
+                player.isPlaying,
+                chronometer,
+            )
+        latestCallback = onNotificationChangedCallback
+        if (cachedKey == key && notificationClockUnchanged(cachedStartTimeMs, startTimeMs)) {
+            cachedNotification?.let { return it }
+        }
+        cachedKey = key
+        cachedStartTimeMs = startTimeMs
+        val requestGeneration = ++generation
+        return delegate
+            .createNotification(mediaSession, mediaButtonPreferences, actionFactory) { updated ->
+                // A completed artwork request must not restore an older song's notification.
+                if (generation == requestGeneration) {
+                    val promoted = updated.promoteIfPlaying(mediaSession)
+                    cachedNotification = promoted
+                    latestCallback?.onNotificationChanged(promoted)
+                }
+            }.promoteIfPlaying(mediaSession)
+            .also { cachedNotification = it }
+    }
 
     override fun handleCustomCommand(
         session: MediaSession,
@@ -53,3 +89,13 @@ internal class PromotedMediaNotificationProvider(
         return this
     }
 }
+
+internal fun notificationClockUnchanged(
+    previousStartMs: Long?,
+    nextStartMs: Long?,
+): Boolean =
+    if (previousStartMs == null || nextStartMs == null) {
+        previousStartMs == nextStartMs
+    } else {
+        abs(previousStartMs - nextStartMs) < 1_000L
+    }

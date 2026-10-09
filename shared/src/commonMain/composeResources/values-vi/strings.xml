@@ -222,4 +222,34 @@
     <string name="widget_recognizer_channel_name">Nhận dạng Âm Nhạc</string>
     <string name="widget_recognizer_channel_desc">Hiển thị một thông báo trong khi đang nhân dạng bài hát từ widget</string>
     <string name="widget_recognizer_notification_text">Đang ghi âm để nhận dạng bài hát…</string>
+    <string name="language_hinglish">Hinglish (chữ Latinh)</string>
+    <string name="connected_devices">Thiết bị đã kết nối</string>
+    <string name="available_devices">Thiết bị khả dụng</string>
+    <string name="no_device_connected">Chưa kết nối thiết bị nào</string>
+    <string name="no_device_available">Không có thiết bị khả dụng</string>
+    <string name="no_device_found">Không tìm thấy thiết bị</string>
+    <string name="no_compatible_devices">Không tìm thấy thiết bị tương thích với Google Cast, FCast, DLNA hoặc Metrolist.</string>
+    <string name="show_player_cast_button">Hiển thị nút truyền</string>
+    <string name="show_player_video_button">Hiển thị bộ chọn âm thanh/video</string>
+    <string name="onboarding_language_lyrics_description">Chọn ngôn ngữ ứng dụng và cách hiển thị lời bài hát.</string>
+    <string name="onboarding_playback_description">Chọn có hiển thị video và phát nhạc trên các thiết bị khác hay không.</string>
+    <string name="ai_translation_enable">Dịch lời bài hát</string>
+    <string name="ai_translation_enable_description">Hiện lời bài hát bằng ngôn ngữ của bạn bên dưới lời gốc.</string>
+    <string name="lyrics_romanization_enable">Hiện lời bằng chữ Latinh</string>
+    <string name="lyrics_romanization_enable_description">Hiện cách đọc lời bài hát bằng chữ Latinh cho các ngôn ngữ như tiếng Nhật, Hàn hoặc Nga.</string>
+    <string name="cast">Phát trên TV và loa</string>
+    <string name="app_language_description">Ngôn ngữ hiển thị trong ứng dụng.</string>
+    <string name="play_music_videos_description">Hiện video cho những bài hát có video (dùng nhiều dữ liệu hơn).</string>
+    <string name="cast_description">Phát nhạc trên TV, Chromecast hoặc loa Sonos kết nối cùng mạng Wi-Fi.</string>
+    <string name="app_language">Ngôn ngữ ứng dụng</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Lượt nghe</string>
+    <string name="statistics_chart_less">Ít hơn</string>
+    <string name="statistics_chart_more">Nhiều hơn</string>
+    <string name="statistics_chart_hour">Giờ</string>
+    <string name="hide_from_library_local">Ẩn trên thiết bị này</string>
+    <string name="collection_sort_most_played">Phát nhiều nhất</string>
+    <string name="library_grid_columns">Số cột lưới thư viện</string>
+    <string name="artist_play_all">Phát tất cả</string>
 </resources>

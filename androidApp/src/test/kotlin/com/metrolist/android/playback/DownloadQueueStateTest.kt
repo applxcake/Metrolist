@@ -6,6 +6,9 @@ import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -13,9 +16,28 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
 
 class DownloadQueueStateTest {
+    @Test
+    fun completionSummaryTracksRetryPauseResumeCancelAndDismiss() {
+        val failed = listOf("a", "b").map { DownloadRequest(song(it), DownloadQueueState.FAILED, enqueuedAt = 1L) }
+        assertEquals(0 to 2, downloadCompletionSummary(failed))
+        val retry = retryDownloadQueue(failed, "a")
+        assertNull(downloadCompletionSummary(retry))
+        val paused = changeDownloadQueueState(retry, "a", DownloadQueueState.PAUSED)
+        assertNull(downloadCompletionSummary(paused))
+        val resumed = changeDownloadQueueState(paused, "a", DownloadQueueState.QUEUED)
+        assertNull(downloadCompletionSummary(resumed))
+        val completed = updateDownloadQueue(resumed, "a") { it.copy(state = DownloadQueueState.COMPLETED) }
+        assertEquals(1 to 1, downloadCompletionSummary(completed))
+        assertEquals(1 to 0, downloadCompletionSummary(cancelDownloadQueue(completed, song("b"))))
+        assertNull(downloadCompletionSummary(cancelDownloadQueue(failed)))
+        assertNull(downloadCompletionSummary(emptyList()))
+    }
+
     @Test
     fun onlyQueuedAndRunningDownloadsKeepTheServiceAlive() {
         assertTrue(DownloadQueueState.QUEUED.isRunnable)
@@ -150,12 +172,12 @@ class DownloadQueueStateTest {
         assertNull(hints.playbackClientOverrideId)
         assertFalse(hints.sabrFirst)
         assertFalse(hints.allowHls)
-        assertFalse(hints.allowSabr)
+        assertTrue(hints.allowSabr)
         assertTrue(hints.allowBoundedRange)
     }
 
     @Test
-    fun incompatibleCachedStreamIsRefreshedBeforeAnyDownloadBytes() =
+    fun sabrAudioCanBeDownloadedWithoutForcingADirectResource() =
         runTest {
             val direct = PlaybackResource("video", "https://example.test/audio", emptyMap(), null, null, mimeType = "audio/webm")
             val cachedSabr =
@@ -188,10 +210,37 @@ class DownloadQueueStateTest {
                 transferred += resource
             }
 
-            assertEquals(listOf(false, true), refreshes)
-            assertEquals(listOf(direct), transferred)
-            // Bounded direct range downloads remain eligible; only the transport is restricted.
+            assertEquals(listOf(false), refreshes)
+            assertEquals(listOf(cachedSabr), transferred)
+            // Bounded direct range downloads remain eligible as well.
             requireDownloadableAudioResource(direct.copy(useRangeChunks = true, requireBoundedRange = true))
+        }
+
+    @Test
+    fun cancellingStalledSabrDownloadStopsTransferAndKeepsQueueWorkerAlive() =
+        runTest {
+            val control = AudioDownloadControl()
+            val started = CompletableDeferred<Unit>()
+            var closed = false
+            launch {
+                started.await()
+                control.cancel()
+            }
+            try {
+                withSabrDownloadControl(control) {
+                    try {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        closed = true
+                    }
+                }
+                fail("Expected download cancellation")
+            } catch (_: IOException) {
+                // Explicit queue cancellation must not cancel the service worker.
+            }
+            assertTrue(closed)
+            assertEquals("next", withSabrDownloadControl(AudioDownloadControl()) { "next" })
         }
 
     @Test
@@ -351,6 +400,59 @@ class DownloadQueueStateTest {
             assertSame(failure, thrown)
             assertEquals(listOf(false), refreshRequests)
         }
+
+    @Test
+    fun pauseAndResumeKeepOtherDownloadsAndTerminalStatesIntact() {
+        val queue =
+            listOf(
+                DownloadRequest(song("active"), DownloadQueueState.RUNNING, 1L, downloadedBytes = 50L, totalBytes = 100L),
+                DownloadRequest(song("queued"), DownloadQueueState.QUEUED, 2L),
+                DownloadRequest(song("failed"), DownloadQueueState.FAILED, 3L),
+                DownloadRequest(song("done"), DownloadQueueState.COMPLETED, 4L),
+                DownloadRequest(song("cancelled"), DownloadQueueState.CANCELLED, 5L),
+            )
+        val paused = changeDownloadQueueState(queue, "active", DownloadQueueState.PAUSED)
+        assertEquals(DownloadQueueState.PAUSED, paused[0].state)
+        assertEquals(queue.drop(1), paused.drop(1))
+        assertSame(paused, updateDownloadQueue(paused, "active") { it.copy(state = DownloadQueueState.COMPLETED) })
+        val restored = Json.decodeFromString<List<DownloadRequest>>(Json.encodeToString(paused))
+        val resumed = changeDownloadQueueState(restored, "active", DownloadQueueState.QUEUED)
+        assertEquals(DownloadQueueState.QUEUED, resumed[0].state)
+        assertEquals(0L, resumed[0].downloadedBytes)
+        assertNull(resumed[0].totalBytes)
+        assertEquals(queue.drop(1), resumed.drop(1))
+        val allPaused = changeDownloadQueueState(queue, null, DownloadQueueState.PAUSED)
+        assertEquals(listOf(DownloadQueueState.PAUSED, DownloadQueueState.PAUSED), allPaused.take(2).map { it.state })
+        assertEquals(queue.drop(2), allPaused.drop(2))
+        assertTrue(
+            changeDownloadQueueState(allPaused, null, DownloadQueueState.QUEUED).take(2).all { it.state == DownloadQueueState.QUEUED },
+        )
+    }
+
+    @Test
+    fun individualRetryClearsStaleProgressWithoutRequeueingOtherFailures() {
+        val failure =
+            DownloadRequest(
+                song("failed"),
+                DownloadQueueState.FAILED,
+                1L,
+                downloadedBytes = 50L,
+                totalBytes = 100L,
+                lastError = "network",
+                attemptCount = 2,
+            )
+        val queue =
+            listOf(failure, failure.copy(song = song("other")), failure.copy(song = song("paused"), state = DownloadQueueState.PAUSED))
+        val retried = retryDownloadQueue(queue, "failed")
+        assertEquals(DownloadQueueState.QUEUED, retried[0].state)
+        assertEquals(0L, retried[0].downloadedBytes)
+        assertNull(retried[0].totalBytes)
+        assertNull(retried[0].lastError)
+        assertEquals(2, retried[0].attemptCount)
+        assertEquals(queue.drop(1), retried.drop(1))
+        assertEquals(queue.last(), retryDownloadQueue(queue, null).last())
+        assertTrue(retryDownloadQueue(queue, null).take(2).all { it.state == DownloadQueueState.QUEUED })
+    }
 
     private fun song(id: String) =
         SongItem(

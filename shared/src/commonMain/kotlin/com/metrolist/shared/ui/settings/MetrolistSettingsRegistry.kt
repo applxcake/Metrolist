@@ -92,17 +92,14 @@ fun rememberMetrolistSettingsRegistry(
     )
 
     builder.rootGroup(
-        stringResource(Res.string.settings_interface),
-        *listOfNotNull(
-            SettingsPageId.APPEARANCE,
-            SettingsPageId.ANDROID_AUTO.takeIf { it in host.availablePages },
-        ).toTypedArray(),
-    )
-    builder.rootGroup(
         stringResource(Res.string.settings_playback),
         SettingsPageId.PLAYER,
-        SettingsPageId.CONTENT,
         SettingsPageId.LYRICS,
+    )
+    builder.rootGroup(
+        stringResource(Res.string.settings_interface),
+        SettingsPageId.APPEARANCE,
+        SettingsPageId.CONTENT,
     )
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
@@ -114,8 +111,13 @@ fun rememberMetrolistSettingsRegistry(
     )
     builder.rootGroup(
         stringResource(Res.string.settings_application_about),
-        *listOf(SettingsPageId.SUPPORTED_LINKS, SettingsPageId.UPDATES, SettingsPageId.DEVTOOLS, SettingsPageId.ABOUT)
-            .filter { it in host.availablePages }
+        *listOf(
+            SettingsPageId.UPDATES,
+            SettingsPageId.ANDROID_AUTO,
+            SettingsPageId.SUPPORTED_LINKS,
+            SettingsPageId.ABOUT,
+            SettingsPageId.DEVTOOLS,
+        ).filter { it in host.availablePages }
             .toTypedArray(),
     )
     return builder.build()

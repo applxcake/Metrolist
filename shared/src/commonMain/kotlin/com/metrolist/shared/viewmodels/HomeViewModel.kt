@@ -39,6 +39,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
+import com.metrolist.shared.ui.screens.HomeShelfCache
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import com.metrolist.shared.utils.withArtworkCacheRevision
@@ -71,6 +72,38 @@ private const val MAX_LASTFM_AVATAR_ENTRIES = 256
 private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
 private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
 private const val HOME_LOG_TAG = "HomeViewModel"
+
+private const val HOME_SNAPSHOT_SECTIONS = 8
+private const val HOME_SNAPSHOT_ITEMS = 24
+
+internal fun HomeViewModel.HomeUiState.startupSnapshot(): HomeViewModel.HomeUiState {
+    fun List<HomeSection>.bounded() = take(HOME_SNAPSHOT_SECTIONS).map { it.copy(items = it.items.take(HOME_SNAPSHOT_ITEMS)) }
+    return copy(
+        data = data?.bounded(),
+        discoverySections = discoverySections.bounded(),
+        sections = sections.bounded(),
+        // A continuation from the full feed would skip shelves omitted from this startup snapshot.
+        continuation = null,
+        trending = trending.take(HOME_SNAPSHOT_ITEMS),
+        albumCharts = albumCharts.take(HOME_SNAPSHOT_ITEMS),
+        quickPicks = quickPicks.take(HOME_SNAPSHOT_ITEMS),
+        speedDialItems =
+            speedDialItems.filter { it.id in speedDialPinnedIds } +
+                speedDialItems.filterNot { it.id in speedDialPinnedIds }.take(HOME_SNAPSHOT_ITEMS),
+        newReleases = newReleases.take(HOME_SNAPSHOT_ITEMS),
+        keepListening = keepListening.take(HOME_SNAPSHOT_ITEMS),
+        forgottenFavorites = forgottenFavorites.take(HOME_SNAPSHOT_ITEMS),
+        communityPlaylist = communityPlaylist.take(HOME_SNAPSHOT_ITEMS),
+        moodsAndGenres = moodsAndGenres.take(HOME_SNAPSHOT_ITEMS),
+        recentlyPlayed = recentlyPlayed.take(HOME_SNAPSHOT_ITEMS),
+        recapPlaylists = recapPlaylists.take(HOME_SNAPSHOT_ITEMS),
+        podcasts = podcasts.take(HOME_SNAPSHOT_ITEMS),
+        similarRecommendations =
+            similarRecommendations.take(HOME_SNAPSHOT_SECTIONS).map {
+                it.copy(items = it.items.take(HOME_SNAPSHOT_ITEMS))
+            },
+    )
+}
 
 internal val homeCacheJson =
     Json {
@@ -164,9 +197,11 @@ class HomeViewModel(
     private val httpClient: HttpClient = GlobalYouTube.client,
     var likedSongsName: String,
 ) {
+    val shelfCache = HomeShelfCache()
+
     private val _uiState =
         MutableStateFlow(
-            HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
+            HomeUiState(isLoading = true, speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
         )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -200,174 +235,177 @@ class HomeViewModel(
 
     init {
         AuthManager().restorePersistedSession()
-        val restoredState = loadLastHomePage()
-        if (restoredState != null) {
-            val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
-            speedDialRecommendationItems =
-                restoredState
-                    .speedDialUnpinnedItems()
-                    .filterNot { item ->
-                        item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
-                    }
-            latestSpeedDialItemMetadata =
-                restoredState.speedDialItems
-                    .associateBy { it.id }
-            val restored =
-                restoredState.copy(
-                    isLoading = false,
-                    isRefreshing = false,
-                    isLoadingMore = false,
-                    error = null,
-                    speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
-                    // Clear stale last.fm data — fresh data loads in finally block
-                    lastFmArtistMatches = emptyList(),
-                    lastFmObsession = null,
-                )
-            _uiState.value = restored.withoutBlockedContent()
-            if (restoredState.selectedChip != null) {
-                cachedSelectedChipContent = restored
-            } else if (!restoredState.isAllContentPending) {
-                val locale = GlobalYouTube.innerTube.locale
-                lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
-                cachedAllContent = restored
-            }
-            scope.launch {
-                val restoredMetadata =
-                    database
-                        .dao()
-                        .getSongsByIds(restoredState.loadedHomeSongs().map { it.id })
-                        .associate { it.id to it.toSongItem() }
-                _uiState.update { state ->
-                    val hydratedState = state.withLocalSongMetadata(restoredMetadata).withoutBlockedContent()
-                    if (hydratedState.selectedChip == null && !hydratedState.isAllContentPending) {
-                        val hydratedUserPlaylistIds = hydratedState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
-                        speedDialRecommendationItems =
-                            hydratedState
-                                .speedDialUnpinnedItems()
-                                .filterNot { item ->
-                                    item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in hydratedUserPlaylistIds)
-                                }
-                    }
-                    hydratedState
-                }
-                cachedAllContent = cachedAllContent?.withLocalSongMetadata(restoredMetadata)
-                cachedSelectedChipContent = cachedSelectedChipContent?.withLocalSongMetadata(restoredMetadata)
-                Logger.d(HOME_LOG_TAG, "cached metadata hydrated songs=${restoredMetadata.size}")
-            }
-        }
-
+        val restoreGeneration = contentLoadGeneration
         scope.launch {
-            database.speedDialDao().getAll().collect { pinned ->
-                latestSpeedDialPins = pinned
-                val storedSongs =
-                    database
-                        .dao()
-                        .getSongsByIds(pinned.filter { it.type == "SONG" }.map { it.id })
-                        .associate { it.id to it.toSongItem() }
+            val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
+            if (restoredState != null && restoreGeneration == contentLoadGeneration) {
+                val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                speedDialRecommendationItems =
+                    restoredState
+                        .speedDialUnpinnedItems()
+                        .filterNot { item ->
+                            item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
+                        }
                 latestSpeedDialItemMetadata =
-                    pinned
-                        .mapNotNull { pin ->
-                            val cached = latestSpeedDialItemMetadata[pin.id]
-                            val stored = storedSongs[pin.id]
-                            val metadata =
-                                if (cached is SongItem && stored != null) {
-                                    cached.withFallbackMetadata(stored)
-                                } else {
-                                    cached ?: stored
-                                }
-                            metadata?.let { pin.id to it }
-                        }.toMap()
-                Logger.d(
-                    HOME_LOG_TAG,
-                    "speed dial metadata pins=${pinned.size} hydrated=${latestSpeedDialItemMetadata.size}",
-                )
-                initialSpeedDialPins.complete(Unit)
-                _uiState.update { state ->
-                    if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
-                        state.withSpeedDialPins(pinned, speedDialRecommendationItems).withoutBlockedContent()
+                    restoredState.speedDialItems
+                        .associateBy { it.id }
+                val restored =
+                    restoredState.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        isLoadingMore = false,
+                        error = null,
+                        speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
+                        // Clear stale last.fm data — fresh data loads in finally block
+                        lastFmArtistMatches = emptyList(),
+                        lastFmObsession = null,
+                    )
+                _uiState.value = restored.withoutBlockedContent()
+                if (restoredState.selectedChip != null) {
+                    cachedSelectedChipContent = restored
+                } else if (!restoredState.isAllContentPending) {
+                    val locale = GlobalYouTube.innerTube.locale
+                    lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
+                    cachedAllContent = restored
+                }
+                scope.launch {
+                    val restoredMetadata =
+                        database
+                            .dao()
+                            .getSongsByIds(restoredState.loadedHomeSongs().map { it.id })
+                            .associate { it.id to it.toSongItem() }
+                    _uiState.update { state ->
+                        val hydratedState = state.withLocalSongMetadata(restoredMetadata).withoutBlockedContent()
+                        if (hydratedState.selectedChip == null && !hydratedState.isAllContentPending) {
+                            val hydratedUserPlaylistIds = hydratedState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                            speedDialRecommendationItems =
+                                hydratedState
+                                    .speedDialUnpinnedItems()
+                                    .filterNot { item ->
+                                        item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in hydratedUserPlaylistIds)
+                                    }
+                        }
+                        hydratedState
+                    }
+                    cachedAllContent = cachedAllContent?.withLocalSongMetadata(restoredMetadata)
+                    cachedSelectedChipContent = cachedSelectedChipContent?.withLocalSongMetadata(restoredMetadata)
+                    Logger.d(HOME_LOG_TAG, "cached metadata hydrated songs=${restoredMetadata.size}")
+                }
+            }
+
+            scope.launch {
+                database.speedDialDao().getAll().collect { pinned ->
+                    latestSpeedDialPins = pinned
+                    val storedSongs =
+                        database
+                            .dao()
+                            .getSongsByIds(pinned.filter { it.type == "SONG" }.map { it.id })
+                            .associate { it.id to it.toSongItem() }
+                    latestSpeedDialItemMetadata =
+                        pinned
+                            .mapNotNull { pin ->
+                                val cached = latestSpeedDialItemMetadata[pin.id]
+                                val stored = storedSongs[pin.id]
+                                val metadata =
+                                    if (cached is SongItem && stored != null) {
+                                        cached.withFallbackMetadata(stored)
+                                    } else {
+                                        cached ?: stored
+                                    }
+                                metadata?.let { pin.id to it }
+                            }.toMap()
+                    Logger.d(
+                        HOME_LOG_TAG,
+                        "speed dial metadata pins=${pinned.size} hydrated=${latestSpeedDialItemMetadata.size}",
+                    )
+                    initialSpeedDialPins.complete(Unit)
+                    _uiState.update { state ->
+                        if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
+                            state.withSpeedDialPins(pinned, speedDialRecommendationItems).withoutBlockedContent()
+                        } else {
+                            state
+                        }
+                    }
+                    cachedAllContent =
+                        cachedAllContent?.let { cached ->
+                            cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
+                        }
+                }
+            }
+
+            scope.launch {
+                BlockedContent.version.drop(1).collect {
+                    val currentState = _uiState.value
+                    val selectedChip = currentState.selectedChip
+                    val visibleSelectedChip = selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+                    if (selectedChip != visibleSelectedChip) {
+                        cachedSelectedChipContent = null
+                        _uiState.value =
+                            (cachedAllContent ?: currentState)
+                                .copy(selectedChip = null)
+                                .withoutBlockedContent()
                     } else {
-                        state
+                        _uiState.value =
+                            homeContentAfterBlockedContentChange(
+                                currentState = currentState,
+                                cachedAllContent = cachedAllContent,
+                                cachedSelectedChipContent = cachedSelectedChipContent,
+                            )
                     }
-                }
-                cachedAllContent =
-                    cachedAllContent?.let { cached ->
-                        cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
-                    }
-            }
-        }
-
-        scope.launch {
-            BlockedContent.version.drop(1).collect {
-                val currentState = _uiState.value
-                val selectedChip = currentState.selectedChip
-                val visibleSelectedChip = selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
-                if (selectedChip != visibleSelectedChip) {
-                    cachedSelectedChipContent = null
-                    _uiState.value =
-                        (cachedAllContent ?: currentState)
-                            .copy(selectedChip = null)
-                            .withoutBlockedContent()
-                } else {
-                    _uiState.value =
-                        homeContentAfterBlockedContentChange(
-                            currentState = currentState,
-                            cachedAllContent = cachedAllContent,
-                            cachedSelectedChipContent = cachedSelectedChipContent,
-                        )
-                }
-                loadHomeData(
-                    params = visibleSelectedChip?.params,
-                    browseId = visibleSelectedChip?.browseId ?: "FEmusic_home",
-                    isRefresh = true,
-                )
-            }
-        }
-
-        scope.launch {
-            GlobalYouTube.innerTube.sessionFlow
-                .map(InnerTube.SessionSnapshot::homeSessionIdentity)
-                .distinctUntilChanged()
-                .collect {
-                    val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                     loadHomeData(
-                        params = selectedChip?.params,
-                        browseId = selectedChip?.browseId ?: "FEmusic_home",
+                        params = visibleSelectedChip?.params,
+                        browseId = visibleSelectedChip?.browseId ?: "FEmusic_home",
                         isRefresh = true,
                     )
                 }
-        }
+            }
 
-        scope.launch {
-            PlaybackNetworkStateStore.state
-                .map { it.connected }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { connected ->
-                    if (connected) {
+            scope.launch {
+                GlobalYouTube.innerTube.sessionFlow
+                    .map(InnerTube.SessionSnapshot::homeSessionIdentity)
+                    .distinctUntilChanged()
+                    .collect {
                         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                         loadHomeData(
                             params = selectedChip?.params,
                             browseId = selectedChip?.browseId ?: "FEmusic_home",
                             isRefresh = true,
                         )
-                    } else {
-                        contentLoadGeneration++
-                        cancelPagination()
-                        loadJob?.cancel()
-                        _uiState.update(HomeUiState::asOfflineSnapshot)
                     }
-                }
-        }
+            }
 
-        scope.launch {
-            GlobalYouTube.regionApplied
-                .map { "${it.hl}:${it.gl}" }
-                .distinctUntilChanged()
-                .collect { signature ->
-                    if (signature != lastKnownLocaleSignature) {
-                        invalidateCacheForLocaleChange()
+            scope.launch {
+                PlaybackNetworkStateStore.state
+                    .map { it.connected }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { connected ->
+                        if (connected) {
+                            val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+                            loadHomeData(
+                                params = selectedChip?.params,
+                                browseId = selectedChip?.browseId ?: "FEmusic_home",
+                                isRefresh = true,
+                            )
+                        } else {
+                            contentLoadGeneration++
+                            cancelPagination()
+                            loadJob?.cancel()
+                            _uiState.update(HomeUiState::asOfflineSnapshot)
+                        }
                     }
-                }
+            }
+
+            scope.launch {
+                GlobalYouTube.regionApplied
+                    .map { "${it.hl}:${it.gl}" }
+                    .distinctUntilChanged()
+                    .collect { signature ->
+                        if (signature != lastKnownLocaleSignature) {
+                            invalidateCacheForLocaleChange()
+                        }
+                    }
+            }
         }
     }
 
@@ -584,7 +622,7 @@ class HomeViewModel(
                                 isContentLoading = false,
                                 isAllContentPending = isFiltered && _uiState.value.isAllContentPending,
                                 isLoadingMore = false,
-                                chips = homePageData.chips,
+                                chips = homeChipsForSelection(homePageData.chips, _uiState.value.selectedChip),
                                 continuation = homePageData.continuation,
                                 trending =
                                     findSectionsByBrowseId(sections, "FEmusic_charts")
@@ -1104,7 +1142,9 @@ class HomeViewModel(
             homeCacheJson
                 .decodeFromString<HomeUiState>(saved)
                 .let { cachedHomeStateForLocale(it, currentContentLocaleSignature()) }
+                ?.startupSnapshot()
                 ?.normalizeCachedSections()
+                ?.let { it.copy(chips = homeChipsForSelection(it.chips, it.selectedChip)) }
         } catch (_: Exception) {
             null
         }
@@ -1148,7 +1188,7 @@ class HomeViewModel(
         try {
             Settings.shared.lastHomePageJson =
                 homeCacheJson.encodeToString(
-                    state.copy(
+                    state.startupSnapshot().copy(
                         contentLocaleSignature = currentContentLocaleSignature(),
                         isLoading = false,
                         isRefreshing = false,
@@ -1478,6 +1518,15 @@ internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentit
     )
 
 internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
+
+internal fun homeChipsForSelection(
+    chips: List<Chip>,
+    selectedChip: Chip?,
+): List<Chip> =
+    chips.map { chip ->
+        // A selected chip's response endpoint can point back to unfiltered Home.
+        if (chip.title == selectedChip?.title) selectedChip else chip
+    }
 
 internal fun isFilteredHome(
     params: String?,

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
+import io.github.kdroidfilter.webview.web.WebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.CancellationException
@@ -190,6 +192,14 @@ fun LoginDialog(
                         }
                     }
                 }
+            } else if (OsUtil.isWindows && isSwitchingChannel) {
+                WindowsAccountContent(
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                        loginCompleted = true
+                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                    },
+                    onDismissRequest = requestDismiss,
+                )
             } else if (OsUtil.isWindows) {
                 WindowsHelperContent(
                     onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
@@ -220,6 +230,94 @@ fun LoginDialog(
                     isSwitchingChannel = isSwitchingChannel,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun WindowsAccountContent(
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val authManager = remember { AuthManager() }
+    val authData =
+        remember {
+            AuthData(authManager.innerTubeCookie, authManager.visitorData, authManager.dataSyncId, authManager.authUser)
+        }
+    val scope = rememberCoroutineScope()
+    var accounts by remember { mutableStateOf<List<AccountsListResponse.Account>>(emptyList()) }
+    var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
+    var busy by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var needsLogin by remember { mutableStateOf(!authManager.isLoggedIn) }
+
+    LaunchedEffect(Unit) {
+        if (!needsLogin) {
+            try {
+                // Accounts that only expose a sign-in URL cannot be switched to from the existing session.
+                accounts =
+                    authManager
+                        .fetchAccounts(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+                        .filter { authData.forAccount(it) != null }
+                selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
+                failed = accounts.isEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    if (needsLogin) {
+        WindowsHelperContent(onAuthDataExtracted, onDismissRequest)
+        return
+    }
+
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(Res.string.account_picker_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.account_picker_subtitle))
+        if (busy) CircularProgressIndicator()
+        if (failed) Text(stringResource(Res.string.channel_switch_unavailable))
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            AccountPickerList(accounts, selectedAccount, onAccountSelected = { if (!busy) selectedAccount = it })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(onClick = { needsLogin = true }) { Text(stringResource(Res.string.start_login_process)) }
+            Button(
+                enabled = !busy && selectedAccount != null,
+                onClick = {
+                    val selected = selectedAccount ?: return@Button
+                    scope.launch {
+                        busy = true
+                        failed = false
+                        try {
+                            val candidate = authData.forAccount(selected)
+                            if (candidate != null &&
+                                authManager.validateAndSaveCredentials(
+                                    candidate.cookie,
+                                    candidate.visitorData,
+                                    candidate.dataSyncId,
+                                    candidate.authUser,
+                                )
+                            ) {
+                                onAuthDataExtracted(candidate.cookie, candidate.visitorData, candidate.dataSyncId, candidate.authUser)
+                            } else {
+                                failed = true
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            failed = true
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            ) { Text(stringResource(Res.string.continue_action)) }
         }
     }
 }
@@ -336,7 +434,7 @@ private fun WindowsHelperContent(
                 Text(stringResource(Res.string.start_login_process))
             }
         } else {
-            androidx.compose.material3.CircularProgressIndicator()
+            CircularProgressIndicator()
         }
 
         Spacer(Modifier.height(16.dp))
@@ -627,12 +725,21 @@ private fun WebViewContent(
     }
 }
 
-private data class AuthData(
+internal data class AuthData(
     val cookie: String,
     val visitorData: String,
     val dataSyncId: String,
     val authUser: String,
 )
+
+internal fun AuthData.forAccount(account: AccountsListResponse.Account): AuthData? {
+    if (account.isSelected) return this
+    val selectedDataSyncId =
+        account.dataSyncId?.substringBefore("||")?.takeIf(String::isNotBlank)
+            ?: account.pageId?.takeIf(String::isNotBlank)
+            ?: return null
+    return copy(dataSyncId = selectedDataSyncId)
+}
 
 private const val LOGIN_WEBVIEW_INIT_SCRIPT =
     """
@@ -665,7 +772,7 @@ private fun normalizeJsValue(value: String?): String {
 }
 
 private suspend fun evaluateJs(
-    navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
+    navigator: WebViewNavigator,
     script: String,
 ): String =
     try {

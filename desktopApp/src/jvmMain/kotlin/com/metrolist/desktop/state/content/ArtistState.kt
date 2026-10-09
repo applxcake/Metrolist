@@ -16,6 +16,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -318,18 +319,22 @@ object ArtistState {
         }
     }
 
-    fun shuffleArtistSongs() {
-        // Guests in Listen Together cannot control playback
-        if (PlayerState.isListenTogetherGuest()) return
+    fun shuffleArtistSongs() = playArtistSongs(shuffle = true)
 
-        val songs =
-            artistData.entries
-                .filter { it.key != "header" }
-                .flatMap { it.value }
-                .filterIsInstance<SongItem>()
-        if (songs.isEmpty()) return
-        val shuffled = songs.shuffled()
-        PlayerState.playTrack(shuffled[0], shuffled)
+    fun playAllArtistSongs() = playArtistSongs(shuffle = false)
+
+    private fun playArtistSongs(shuffle: Boolean) {
+        if (PlayerState.isListenTogetherGuest()) return
+        val artist = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
+        val page = ArtistPageResult(artistData.toMap(), artistSectionBrowseIds.toMap())
+        AppState.scope.launch {
+            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id, page)
+            val queue = if (shuffle) songs.shuffled() else songs
+            queue.firstOrNull()?.let {
+                if (!shuffle && PlayerState.shuffleEnabled) PlayerState.toggleShuffle()
+                PlayerState.playTrack(it, queue, songsOnly = true)
+            }
+        }
     }
 
     fun fetchArtistIconOnDemand(

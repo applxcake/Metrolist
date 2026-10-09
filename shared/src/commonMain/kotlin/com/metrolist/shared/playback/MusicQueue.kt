@@ -29,6 +29,9 @@ class MusicQueue {
         var song: SongItem,
     )
 
+    var recommendationsSongsOnly: Boolean = false
+        private set
+
     private var nextEntryKey = 0L
     private val _items = MutableStateFlow<List<SongItem>>(emptyList())
     val items: StateFlow<List<SongItem>> = _items.asStateFlow()
@@ -58,6 +61,7 @@ class MusicQueue {
     fun snapshot(): MusicQueueSnapshot {
         val originalIndices = originalEntries.withIndex().associate { it.value to it.index }
         return MusicQueueSnapshot(
+            recommendationsSongsOnly = recommendationsSongsOnly,
             displayedItems = _items.value,
             originalItems = originalEntries.map { it.song },
             currentIndex = _currentIndex.value,
@@ -67,6 +71,7 @@ class MusicQueue {
     }
 
     fun restore(snapshot: MusicQueueSnapshot) {
+        recommendationsSongsOnly = snapshot.recommendationsSongsOnly
         val displayed = snapshot.displayedItems
         val canonical = snapshot.originalItems.takeIf { it.hasSameOccurrencesAs(displayed) } ?: displayed
         val originalIndices =
@@ -89,7 +94,9 @@ class MusicQueue {
     fun setQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,
+        recommendationsSongsOnly: Boolean = false,
     ) {
+        this.recommendationsSongsOnly = recommendationsSongsOnly
         originalEntries = songs.map { Entry(nextEntryKey++, it) }
         displayedEntries = originalEntries
         isShuffled = false
@@ -355,6 +362,7 @@ data class MusicQueueSnapshot(
     val currentIndex: Int = -1,
     val isShuffled: Boolean = false,
     val originalIndices: List<Int> = emptyList(),
+    val recommendationsSongsOnly: Boolean = false,
 ) {
     fun forRestore(rememberShuffle: Boolean): MusicQueueSnapshot =
         MusicQueue()

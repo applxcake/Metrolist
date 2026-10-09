@@ -5,6 +5,7 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +13,92 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
+    @Test
+    fun localizedCountsAndEmptyFragmentsDoNotReplaceArtistsOrDropTracks() {
+        for ((runs, artist, album) in listOf(
+            Triple("1,2 Mio. Aufrufe", null, null),
+            Triple("Artist • 1,2 Mio. Aufrufe", "Artist", null),
+            Triple("Artist •  • Album", "Artist", null),
+            Triple("Artist •  • An Album", "Artist", "An Album"),
+        )) {
+            val metadata = YouTubeItemParser.extractMetadata(Json.parseToJsonElement("""[{"text":"$runs"}]""").jsonArray)
+            assertEquals(artist, metadata.artists.firstOrNull()?.name)
+            assertEquals(album, metadata.album?.name)
+        }
+    }
+
+    @Test
+    fun consecutiveSeparatorsPreserveTheTrack() {
+        val song =
+            assertIs<SongItem>(
+                YouTubeItemParser.parseItem(
+                    renderer(
+                        """
+            {
+              "flexColumns": [
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist •  • Album"}]}}}
+              ],
+              "playlistItemData": {"videoId": "track"}
+            }
+        """,
+                    ),
+                ),
+            )
+        assertEquals("track", song.id)
+        assertEquals("Artist", song.artists.single().name)
+    }
+
+    @Test
+    fun preservesUnlinkedArtistsStartingWithDigitsInSearchAndPlaylistRows() {
+        for (artist in listOf("90's or 20's cartoons", "2Pac", "311", "21 Savage")) {
+            val song =
+                assertIs<SongItem>(
+                    YouTubeItemParser.parseItem(
+                        renderer(
+                            """
+                            {
+                              "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                                  {"text": "$artist"}, {"text": " • "}, {"text": "2024"},
+                                  {"text": " • "}, {"text": "58K views"}
+                                ]}}}
+                              ],
+                              "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:45"}]}}}],
+                              "playlistItemData": {"videoId": "yHyPIGOy5fI"}
+                            }
+                            """,
+                        ),
+                    ),
+                )
+
+            assertEquals(artist, song.artists.single().name)
+            assertNull(song.artists.single().id)
+            assertNull(song.album)
+            assertEquals(225L, song.duration)
+        }
+    }
+
+    @Test
+    fun doesNotTreatLocalizedPlayCountAsUnlinkedAlbum() {
+        val metadata =
+            YouTubeItemParser.extractMetadata(
+                Json
+                    .parseToJsonElement(
+                        """
+                        [
+                          {"text": "Artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCartist"}}},
+                          {"text": " • "}, {"text": "1,2 Mio. Aufrufe"}
+                        ]
+                        """,
+                    ).jsonArray,
+            )
+
+        assertEquals("Artist", metadata.artists.single().name)
+        assertNull(metadata.album)
+    }
+
     @Test
     fun parsesResponsiveSongDurationAndPlaylistIdentity() {
         val renderer =

@@ -13,9 +13,16 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -26,6 +33,23 @@ import kotlin.math.roundToInt
 internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSettingsHost) {
     val settings = Settings.shared
     val scope = rememberCoroutineScope()
+    val blocklistDescription = stringResource(Res.string.block_ai_slop_artists_desc)
+    val blocklistLink =
+        buildAnnotatedString {
+            append(blocklistDescription)
+            val sourceName = AiSlopBlocklist.CONTRIBUTION_URL.substringAfterLast('/')
+            val sourceIndex = blocklistDescription.indexOf(sourceName)
+            val start = if (sourceIndex >= 0) sourceIndex else length.also { append(" ") } + 1
+            if (sourceIndex < 0) append(AiSlopBlocklist.CONTRIBUTION_URL)
+            addLink(
+                LinkAnnotation.Url(
+                    AiSlopBlocklist.CONTRIBUTION_URL,
+                    TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)),
+                ),
+                start,
+                if (sourceIndex >= 0) start + sourceName.length else length,
+            )
+        }
     page(
         id = SettingsPageId.CONTENT,
         title = stringResource(Res.string.settings_content_title),
@@ -62,6 +86,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                     choice(
                         id = "appLanguage",
                         title = stringResource(Res.string.app_language),
+                        description = stringResource(Res.string.app_language_description),
                         valueLabel = appLanguageChoices.firstOrNull { it.id == settings.appLanguage }?.label ?: settings.appLanguage,
                         choices = appLanguageChoices,
                         selectedChoiceId = settings.appLanguage,
@@ -95,9 +120,9 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
             switch(
                 id = "blockAiArtists",
                 title = stringResource(Res.string.block_ai_slop_artists),
-                description = stringResource(Res.string.block_ai_slop_artists_desc),
+                description = blocklistDescription,
+                annotatedDescription = blocklistLink,
                 checked = settings.blockAiSlopArtists,
-                secondaryAction = host.blockAiSlopSourceAction,
             ) {
                 settings.blockAiSlopArtists = it
                 BlockedContent.contentFiltersChanged()

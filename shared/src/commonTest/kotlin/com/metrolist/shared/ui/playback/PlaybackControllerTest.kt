@@ -54,6 +54,28 @@ class PlaybackControllerTest {
     }
 
     @Test
+    fun queuePlaylistSelectionKeepsOccurrencesInQueueOrderAndExcludesSuggestions() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            val next = song.copy(id = "next")
+            controller.state.value =
+                PlaybackUiState(
+                    currentSong = next,
+                    queue = listOf(song, next, song),
+                    currentQueueIndex = 1,
+                    suggestedTracks = listOf(song.copy(id = "suggested")),
+                )
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val keys =
+                session.queueState.value.entries
+                    .filter { it.key >= 0 }
+                    .map { it.key }
+            assertEquals(listOf(song, next, song), session.queueSongs(keys.reversed().toSet()))
+            assertEquals(listOf(song, song), session.queueSongs(setOf(keys.last(), keys.first())))
+        }
+
+    @Test
     fun playerSessionPreservesRecommendationsWithoutTreatingThemAsQueuedSongs() =
         runTest {
             val controller = RecordingPlaybackController()
@@ -271,6 +293,7 @@ private class RecordingPlaybackController : PlaybackController {
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
+        songsOnly: Boolean,
     ) {
         playedSong = song
         playedQueue = queue

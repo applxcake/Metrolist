@@ -1,6 +1,7 @@
 package meow.nyx.spotlib
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.logging.Logger
@@ -41,6 +42,10 @@ internal object SpotifyHttp {
                 )
             }
             install(io.ktor.client.plugins.compression.ContentEncoding)
+            install(HttpTimeout) {
+                connectTimeoutMillis = 30_000
+                socketTimeoutMillis = 60_000
+            }
             if (config.logLevel == LogLevel.BODIES) {
                 install(Logging) {
                     logger =

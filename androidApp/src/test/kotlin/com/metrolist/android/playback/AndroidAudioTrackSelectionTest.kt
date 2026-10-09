@@ -260,6 +260,21 @@ class AndroidAudioTrackSelectionTest {
         }
 
     @Test
+    fun streamedAndDownloadedAlbumAudioKeepTheAlbumRowId() =
+        runTest {
+            val song = audioSong().copy(id = "Ei8UnOPJX7w")
+            val cachedAudio = PlaybackResource(song.id, "file://album-audio", emptyMap(), null, null)
+            for (resource in listOf(null, cachedAudio)) {
+                val selection =
+                    resolveAndroidAudioTrackSelection(song, 12_000L, wantVideo = false, cachedAudio = resource) {
+                        error("Canonical album audio must not resolve a counterpart")
+                    }
+                assertEquals(song.id, selection.song.id)
+                assertEquals(12_000L, selection.positionMs)
+            }
+        }
+
+    @Test
     fun explicitVideoAndLocalPodcastItemsDoNotResolveCounterparts() =
         runTest {
             val source = videoSong()

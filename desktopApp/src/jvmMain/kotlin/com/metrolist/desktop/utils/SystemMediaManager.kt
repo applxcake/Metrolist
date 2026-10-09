@@ -1,0 +1,177 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.desktop.utils
+
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.utils.parseYouTubeUrl
+import dev.nucleusframework.media.control.MediaControlEvent
+import dev.nucleusframework.media.control.MediaControlService
+import dev.nucleusframework.media.control.MediaMetadata
+import dev.nucleusframework.media.control.MediaPlaybackState
+import dev.nucleusframework.media.control.MediaPlaybackStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+
+// System media controls: SMTC on Windows, Now Playing on macOS, MPRIS on Linux.
+object SystemMediaManager {
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val mutex = Mutex()
+    private var observerJob: Job? = null
+    private var initialized = false
+    var onQuit: (() -> Unit)? = null
+    var onRaise: (() -> Unit)? = null
+
+    fun initialize() {
+        if (initialized || !MediaControlService.isAvailable()) return
+        initialized = true
+        scope.launch {
+            // Keep the MPRIS bus name scripts and widgets already use.
+            mutex.withLock { MediaControlService.configure(dbusName = "org.mpris.MediaPlayer2.metrolist", displayName = "Metrolist") }
+        }
+        observerJob =
+            scope.launch(Dispatchers.Main) {
+                launch {
+                    combine(
+                        snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying },
+                        PlayerState.playbackPosition,
+                    ) { (track, playing), position ->
+                        val status =
+                            when {
+                                track == null -> MediaPlaybackStatus.STOPPED
+                                playing -> MediaPlaybackStatus.PLAYING
+                                else -> MediaPlaybackStatus.PAUSED
+                            }
+                        MediaPlaybackState(status = status, positionMs = position)
+                    }.distinctUntilChanged()
+                        .sample(250.milliseconds)
+                        .collect { state ->
+                            withContext(Dispatchers.IO) {
+                                mutex.withLock { MediaControlService.setPlaybackState(state) }
+                            }
+                        }
+                }
+                launch {
+                    combine(
+                        snapshotFlow { PlayerState.currentTrack to PlayerState.currentArtworkUrl },
+                        PlayerState.playbackDuration,
+                    ) { (track, artworkUrl), duration ->
+                        track?.let {
+                            MediaMetadata(
+                                title = it.title,
+                                artist = it.artists.joinToString(", ") { artist -> artist.displayName },
+                                album = it.album?.name.orEmpty(),
+                                coverUrl = artworkUrl ?: it.thumbnail.orEmpty(),
+                                duration = duration.takeIf { ms -> ms > 0L } ?: it.duration?.times(1000L),
+                            )
+                        }
+                    }.distinctUntilChanged()
+                        .collect { metadata ->
+                            if (metadata == null) return@collect
+                            withContext(Dispatchers.IO) {
+                                mutex.withLock { MediaControlService.setMetadata(metadata) }
+                            }
+                        }
+                }
+                launch {
+                    snapshotFlow { PlayerState.volume.toDouble() }
+                        .distinctUntilChanged()
+                        .collect { volume ->
+                            withContext(Dispatchers.IO) {
+                                mutex.withLock { MediaControlService.setVolume(volume) }
+                            }
+                        }
+                }
+            }
+
+        scope.launch {
+            mutex.withLock {
+                MediaControlService.attach { event ->
+                    scope.launch(Dispatchers.Main) { handle(event) }
+                }
+            }
+        }
+    }
+
+    private fun handle(event: MediaControlEvent) {
+        // Listen Together guests may pause locally but cannot change what the room plays.
+        val guest = PlayerState.isListenTogetherGuest()
+        when (event) {
+            MediaControlEvent.Play -> {
+                PlayerState.play()
+            }
+
+            MediaControlEvent.Pause -> {
+                PlayerState.pause()
+            }
+
+            MediaControlEvent.Toggle -> {
+                PlayerState.togglePlay()
+            }
+
+            MediaControlEvent.Stop -> {
+                PlayerState.stop()
+            }
+
+            MediaControlEvent.Next -> {
+                if (!guest) PlayerState.skipNext()
+            }
+
+            MediaControlEvent.Previous -> {
+                if (!guest) PlayerState.skipPrevious()
+            }
+
+            is MediaControlEvent.SeekBy -> {
+                if (!guest) PlayerState.seekRelative(event.offsetMs)
+            }
+
+            is MediaControlEvent.SetPosition -> {
+                if (!guest) PlayerState.seekToPosition(event.positionMs)
+            }
+
+            is MediaControlEvent.SetVolume -> {
+                PlayerState.setVolumeLevel(event.volume.toFloat())
+            }
+
+            is MediaControlEvent.OpenUri -> {
+                val video = parseYouTubeUrl(event.uri) as? YouTubeUrlParser.ParsedUrl.Video
+                if (video != null && !guest) PlayerState.playFromId(video.id)
+            }
+
+            MediaControlEvent.Raise -> {
+                onRaise?.invoke()
+            }
+
+            MediaControlEvent.Quit -> {
+                onQuit?.invoke()
+            }
+        }
+    }
+
+    fun shutdown() {
+        if (!initialized) return
+        initialized = false
+        onQuit = null
+        onRaise = null
+        observerJob?.cancel()
+        observerJob = null
+        scope.launch {
+            mutex.withLock { MediaControlService.detach() }
+        }
+    }
+}

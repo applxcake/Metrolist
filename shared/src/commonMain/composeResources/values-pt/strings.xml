@@ -238,6 +238,7 @@
     <string name="hidden_playlists_empty">Sem itens da biblioteca ocultados</string>
     <string name="hidden_playlists_empty_desc">Itens que ocultas da Biblioteca irão aparecer aqui.</string>
     <string name="hide_from_library">Ocultar da biblioteca</string>
+    <string name="hide_from_library_local">Ocultar localmente</string>
     <string name="hide_explicit">Ocultar conteúdo explícito</string>
     <string name="hide_explicit_desc">Ocultar músicas explicitas da navegação, pesquisa e reprodução.</string>
     <string name="explicit_only">Mostrar apenas músicas explicitas</string>
@@ -271,11 +272,6 @@
     <string name="credits_collaborators_section">Contribuidores</string>
     <string name="community_and_info">Comunidade e Informações</string>
     <string name="devmode_already_active" translatable="true">Devmode já está ativado</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribuição</item>
-        <item quantity="many">%1$d contribuições</item>
-        <item quantity="other">%1$d contribuições</item>
-    </plurals>
     <string name="about_tab_team">Equipa</string>
     <string name="about_tab_info">Informação</string>
     <string name="discord_enable_rich_presence">Ativar Discord Rich Presence</string>
@@ -673,4 +669,34 @@
     <string name="widget_recognizer_channel_name">Reconhecimento de Música</string>
     <string name="widget_recognizer_channel_desc">Mostra uma notificação quando estiver a identificar uma música com o uso do widget</string>
     <string name="widget_recognizer_notification_text">A gravar aúdio para identificar a música…</string>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
+    <string name="connected_devices">Dispositivos ligados</string>
+    <string name="available_devices">Dispositivos disponíveis</string>
+    <string name="no_device_connected">Nenhum dispositivo ligado</string>
+    <string name="no_device_available">Nenhum dispositivo disponível</string>
+    <string name="no_device_found">Nenhum dispositivo encontrado</string>
+    <string name="no_compatible_devices">Não foi encontrado nenhum dispositivo compatível com Google Cast, FCast, DLNA ou Metrolist.</string>
+    <string name="library_filter_owned">Próprias</string>
+    <string name="show_player_cast_button">Mostrar botão de transmissão</string>
+    <string name="show_player_video_button">Mostrar seletor de áudio/vídeo</string>
+    <string name="onboarding_language_lyrics_description">Escolhe o idioma da aplicação e como são apresentadas as letras.</string>
+    <string name="onboarding_playback_description">Escolhe se queres ver vídeos e reproduzir música noutros dispositivos.</string>
+    <string name="ai_translation_enable">Traduzir letras</string>
+    <string name="ai_translation_enable_description">Mostra as letras no teu idioma por baixo das palavras originais.</string>
+    <string name="lyrics_romanization_enable">Letras em alfabeto latino</string>
+    <string name="lyrics_romanization_enable_description">Mostra em letras latinas como se pronunciam as letras em idiomas como japonês, coreano ou russo.</string>
+    <string name="cast">Ouvir na TV e em colunas</string>
+    <string name="app_language_description">O idioma em que a aplicação é apresentada.</string>
+    <string name="play_music_videos_description">Mostra o vídeo das músicas que o têm (consome mais dados).</string>
+    <string name="cast_description">Reproduz música na tua televisão, Chromecast ou colunas Sonos ligados à mesma rede Wi-Fi.</string>
+    <string name="app_language">Idioma da aplicação</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Reproduções</string>
+    <string name="statistics_chart_less">Menos</string>
+    <string name="statistics_chart_more">Mais</string>
+    <string name="statistics_chart_hour">Hora</string>
+    <string name="collection_sort_most_played">Mais reproduzidas</string>
+    <string name="library_grid_columns">Colunas da grelha da biblioteca</string>
+    <string name="artist_play_all">Reproduzir tudo</string>
 </resources>

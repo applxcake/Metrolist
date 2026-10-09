@@ -90,12 +90,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
-import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_not_found
 import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.lyrics_translation_unavailable
 import com.metrolist.shared.generated.resources.more_lyrics_options
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
@@ -184,7 +184,7 @@ internal fun TabletPlayerContent(
     val hapticManager = rememberHapticManager()
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
 
     BoxWithConstraints(
@@ -239,7 +239,7 @@ internal fun TabletPlayerContent(
                     },
                 )
             }
-            if (!isListenTogetherGuest && platform.supportsCasting) {
+            if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
                 LandscapePlayerCastButton(
                     isCasting = castState.isConnected,
                     textColor = textBackgroundColor,
@@ -299,6 +299,7 @@ internal fun TabletPlayerContent(
                                         modifier = Modifier.requiredSize(artworkSize),
                                     ) {
                                         CrossfadeArtwork(
+                                            animate = LocalPlayerContentActive.current,
                                             currentUrl = requireNotNull(currentSong?.displayThumbnail),
                                             nextUrl = crossfadeNextArtworkUrl,
                                             progress = artworkCrossfadeProgress,
@@ -343,7 +344,7 @@ internal fun TabletPlayerContent(
                                     Modifier
                                         .fillMaxWidth()
                                         .basicMarquee(
-                                            iterations = 1,
+                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                             initialDelayMillis = 3000,
                                             velocity = 30.dp,
                                         ).clickable(enabled = currentSong?.albumId != null) {
@@ -368,8 +369,11 @@ internal fun TabletPlayerContent(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                        .basicMarquee(
+                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                            initialDelayMillis = 3000,
+                                            velocity = 30.dp,
+                                        ).clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
                                             currentSong
                                                 ?.artists
                                                 ?.firstOrNull()
@@ -410,7 +414,7 @@ internal fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
-                                            isLoading = isPlaybackLoading,
+                                            isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                             onSkipPrevious = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -432,7 +436,7 @@ internal fun TabletPlayerContent(
                                     } else {
                                         PlayerPrimaryControls(
                                             isPlaying = isPlaying,
-                                            isLoading = isPlaybackLoading,
+                                            isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                             playText = stringResource(Res.string.play),
                                             pauseText = stringResource(Res.string.pause),
                                             onSkipPrevious = {
@@ -504,19 +508,21 @@ internal fun TabletPlayerContent(
                             .fillMaxSize()
                             .padding(top = 72.dp, bottom = 24.dp, end = 32.dp, start = 8.dp),
                 ) {
-                    LyricsViewWithPosition(
-                        viewModel = viewModel,
-                        lyrics = uiState.lyrics,
-                        songwriters = uiState.lyricsSongwriters,
-                        agents = uiState.lyricsAgents,
-                        provider = uiState.lyricsProvider,
-                        timingOffsetMs = uiState.lyricsOffsetMs,
-                        onSeek = viewModel::seekToPosition,
-                        isLoading = uiState.isLyricsLoading,
-                        textColor = textBackgroundColor,
-                        isCasting = castState.isConnected,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (uiState.isLyricsVisible) {
+                        LyricsViewWithPosition(
+                            viewModel = viewModel,
+                            lyrics = uiState.lyrics,
+                            songwriters = uiState.lyricsSongwriters,
+                            agents = uiState.lyricsAgents,
+                            provider = uiState.lyricsProvider,
+                            timingOffsetMs = uiState.lyricsOffsetMs,
+                            onSeek = viewModel::seekToPosition,
+                            isLoading = uiState.isLyricsLoading,
+                            textColor = textBackgroundColor,
+                            isCasting = castState.isConnected,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     AnimatedVisibility(visible = showLyricsOffsetEditor) {
                         LyricsOffsetEditor(
                             offsetMs = uiState.lyricsOffsetMs,
@@ -570,7 +576,7 @@ private fun LandscapePlayerModeSwitcher(
             colors = colors,
             modifier = Modifier.size(width = 46.dp, height = buttonHeight),
         ) {
-            if (isResolving && isVideoActive) {
+            if (isResolving && isVideoActive && LocalPlayerContentActive.current) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
@@ -593,7 +599,7 @@ private fun LandscapePlayerModeSwitcher(
             colors = colors,
             modifier = Modifier.size(width = 46.dp, height = buttonHeight),
         ) {
-            if (isResolving && !isVideoActive) {
+            if (isResolving && !isVideoActive && LocalPlayerContentActive.current) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
@@ -699,8 +705,8 @@ internal fun LandscapePlayerContent(
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerSession.current
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
-    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    val volume by playerConnection?.volume?.collectWhilePlayerActive() ?: remember { mutableFloatStateOf(1f) }
 
     BoxWithConstraints(
         modifier =
@@ -743,7 +749,7 @@ internal fun LandscapePlayerContent(
             }
         }
 
-        if (!isListenTogetherGuest && platform.supportsCasting) {
+        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
             LandscapePlayerCastButton(
                 isCasting = castState.isConnected,
                 textColor = textBackgroundColor,
@@ -814,6 +820,7 @@ internal fun LandscapePlayerContent(
                                     modifier = Modifier.requiredSize(artworkSize),
                                 ) {
                                     CrossfadeArtwork(
+                                        animate = LocalPlayerContentActive.current,
                                         currentUrl = requireNotNull(currentSong?.displayThumbnail),
                                         nextUrl = crossfadeNextArtworkUrl,
                                         progress = artworkCrossfadeProgress,
@@ -879,8 +886,11 @@ internal fun LandscapePlayerContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier =
                                 Modifier
-                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                    .clickable(enabled = currentSong?.albumId != null) {
+                                    .basicMarquee(
+                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                        initialDelayMillis = 3000,
+                                        velocity = 30.dp,
+                                    ).clickable(enabled = currentSong?.albumId != null) {
                                         currentSong?.albumId?.let(onNavigateToAlbum)
                                     },
                         )
@@ -894,8 +904,11 @@ internal fun LandscapePlayerContent(
                                 Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                    .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                    .basicMarquee(
+                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                        initialDelayMillis = 3000,
+                                        velocity = 30.dp,
+                                    ).clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
                                         currentSong
                                             ?.artists
                                             ?.firstOrNull()
@@ -940,7 +953,7 @@ internal fun LandscapePlayerContent(
                                 VintagePlayerControls(
                                     text = vintagePlayerControlsText(),
                                     isPlaying = isPlaying,
-                                    isLoading = isPlaybackLoading,
+                                    isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                     onSkipPrevious = {
                                         Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -962,7 +975,7 @@ internal fun LandscapePlayerContent(
                             } else {
                                 PlayerPrimaryControls(
                                     isPlaying = isPlaying,
-                                    isLoading = isPlaybackLoading,
+                                    isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                     playText = stringResource(Res.string.play),
                                     pauseText = stringResource(Res.string.pause),
                                     onSkipPrevious = {
@@ -1269,15 +1282,15 @@ internal fun LyricsViewWithPosition(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
+    val uiState by viewModel.uiState.collectWhilePlayerActive()
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
 
     LyricsView(
         noLyricsText = stringResource(Res.string.lyrics_not_found),
-        translationErrorText = if (uiState.lyricsTranslationFailed) stringResource(Res.string.error_occurred) else null,
+        translationErrorText = if (uiState.lyricsTranslationFailed) stringResource(Res.string.lyrics_translation_unavailable) else null,
         autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
         onShareSelection = shareLyrics,
         lyricsProvidedBy = { providerName -> providedByText?.takeIf { providerName == displayedProvider } ?: providerName },
@@ -1287,7 +1300,7 @@ internal fun LyricsViewWithPosition(
         provider = displayedProvider,
         currentPosition = currentPosition,
         timingOffsetMs = timingOffsetMs,
-        isPlaying = uiState.isPlaying,
+        isPlaying = uiState.isPlaying && LocalPlayerContentActive.current,
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
@@ -1309,11 +1322,12 @@ internal fun ActiveLyricsLine(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val currentPosition by viewModel.currentPosition.collectAsState()
+    if (!showLyrics || lyrics.isEmpty()) return
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val lyricsPosition =
         rememberSmoothLyricsPosition(
             currentPosition = currentPosition,
-            isPlaying = isPlaying,
+            isPlaying = isPlaying && LocalPlayerContentActive.current,
             songId = songId,
             isCasting = isCasting,
         ) - timingOffsetMs

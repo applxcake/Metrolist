@@ -36,7 +36,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -83,6 +82,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -92,6 +92,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -106,6 +108,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.basic_information
 import com.metrolist.shared.generated.resources.bitrate
@@ -153,10 +156,7 @@ import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.video_stats_resolution
 import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
-import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -167,15 +167,17 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
-import com.metrolist.shared.ui.components.sliders.LinearSlider
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatFileSize
+import dev.nucleusframework.share.ShareException
+import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -434,86 +436,21 @@ fun PlayerSlider(
     isPlaying: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
-    isFocused: Boolean = false,
     bufferedValue: Float = 0f,
     enabled: Boolean = true,
     valueProvider: () -> Float = { value },
 ) {
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 32f)
-            .dp
-    val sliderColors =
-        SliderDefaults.colors(
-            activeTrackColor = color,
-            thumbColor = color,
-            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-        )
-    when (style) {
-        SliderStyle.WAVY,
-        SliderStyle.LINEAR_WAVY,
-        -> {
-            WavySlider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                isPlaying = isPlaying,
-                enabled = enabled,
-                colors = sliderColors,
-                strokeWidth = trackThickness,
-                wavelength = 48.dp, // Further increased wavelength to reduce frequency
-                bufferedFraction = bufferedValue,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.SQUIGGLY -> {
-            SquigglySlider(
-                value = value,
-                valueProvider = valueProvider,
-                frameInterval = PlaybackAnimationFrameInterval,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                isPlaying = isPlaying,
-                enabled = enabled,
-                colors = sliderColors,
-                strokeWidth = trackThickness,
-                bufferedFraction = bufferedValue,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.SLIM,
-        SliderStyle.LINEAR,
-        -> {
-            LinearSlider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = enabled,
-                color = color,
-                bufferedFraction = bufferedValue,
-                trackHeight = trackThickness,
-                modifier = modifier,
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = valueProvider(),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                enabled = enabled,
-                colors =
-                    SliderDefaults.colors(
-                        activeTrackColor = color,
-                        thumbColor = color,
-                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                    ),
-                modifier = modifier,
-            )
-        }
-    }
+    PlaybackProgressSlider(
+        value = valueProvider(),
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        style = style,
+        isPlaying = isPlaying,
+        enabled = enabled,
+        colors = SliderDefaults.colors(activeTrackColor = color, thumbColor = color),
+        bufferedFraction = bufferedValue,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -605,7 +542,6 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
             isPlaying = PlayerState.isPlaying,
             color = colorScheme.primary,
             modifier = Modifier.weight(1f),
-            isFocused = false,
             bufferedValue = bufferedProgress,
             enabled = !isListenTogetherGuest,
         )
@@ -626,7 +562,7 @@ fun StandardBottomPlayer(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val castState by PlayerState.castManager.state.collectAsState()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+    val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playerMenu = rememberCursorContextMenuState()
@@ -634,15 +570,19 @@ fun StandardBottomPlayer(
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(
+    // This player spans the window. Switch branches during composition, so open popups
+    // are disposed before Compose snapshots its owners for measurement.
+    val windowWidth = LocalWindowInfo.current.containerSize.width
+    val width = with(LocalDensity.current) { windowWidth.toDp() }
+    val scope = rememberCoroutineScope()
+
+    Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .cursorContextMenu(playerMenu)
                 .background(colorScheme.surfaceContainer),
     ) {
-        val width = maxWidth
-
         Column(modifier = Modifier.fillMaxWidth()) {
             StandardPlayerProgress(colorScheme)
 
@@ -687,7 +627,7 @@ fun StandardBottomPlayer(
                             modifier =
                                 Modifier
                                     .songThumbSize(PlayerState.currentTrack, 44.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
                                     .hoverable(compactCoverInteractionSource)
                                     .clickable(
                                         indication = null,
@@ -791,7 +731,17 @@ fun StandardBottomPlayer(
                             onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                             onShareClick = {
                                 PlayerState.currentTrack?.let { track ->
-                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                    scope.launch {
+                                        try {
+                                            ShareSheet.share {
+                                                title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                url("https://music.youtube.com/watch?v=${track.id}")
+                                            }
+                                        } catch (e: ShareException) {
+                                            AppLogger.warning("Main", "${e.error}: ${e.message}")
+                                        }
+                                    }
+                                    // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
                             groupHeight = 36.dp,
@@ -921,7 +871,7 @@ fun StandardBottomPlayer(
                                 modifier =
                                     Modifier
                                         .songThumbSize(PlayerState.currentTrack, 48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
                                         .hoverable(standardCoverInteractionSource)
                                         .clickable(
                                             indication = null,
@@ -1023,7 +973,18 @@ fun StandardBottomPlayer(
                                         onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                                         onShareClick = {
                                             PlayerState.currentTrack?.let { track ->
-                                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                                scope.launch {
+                                                    try {
+                                                        ShareSheet.share {
+                                                            title =
+                                                                "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
+                                                            url("https://music.youtube.com/watch?v=${track.id}")
+                                                        }
+                                                    } catch (e: ShareException) {
+                                                        AppLogger.warning("Main", "${e.error}: ${e.message}")
+                                                    }
+                                                }
+                                                // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },
@@ -1144,7 +1105,7 @@ fun StandardBottomPlayer(
                             isMedium -> 1.1f
                             else -> 1f
                         }
-                    val actionsWeight = 1f
+                    val actionsWeight = if (isMedium) 1.8f else 1f
 
                     if (swapControls) {
                         controlsSection(Modifier.weight(controlsWeight))
@@ -1171,7 +1132,7 @@ fun StandardBottomPlayer(
                             },
                             isLyricsActive = UiState.showLyricsDrawer,
                             isQueueActive = UiState.showPersistentPlayerDrawer,
-                            modifier = Modifier.widthIn(max = 220.dp),
+                            modifier = Modifier.widthIn(max = 300.dp),
                             compact = true,
                             volume = PlayerState.volume,
                             onVolumeChange = { PlayerState.setVolumeLevel(it) },
@@ -1188,9 +1149,7 @@ fun StandardBottomPlayer(
                             isShuffled = PlayerState.shuffleEnabled,
                             onRepeatClick =
                                 if (!isListenTogetherGuest) {
-                                    {
-                                        PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                                    }
+                                    { PlayerState.cycleRepeatMode() }
                                 } else {
                                     null
                                 },
@@ -1211,7 +1170,7 @@ fun StandardBottomPlayer(
                             isCasting = castState.isConnected,
                             onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
                             isDeviceConnectActive =
-                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1,
+                                UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
                         )
                     }
                 }
@@ -1242,10 +1201,7 @@ internal fun shouldShowVideoButton(): Boolean {
     if (PlayerState.isListenTogetherGuest()) return false
     if (Settings.shared.hideVideoSongs || !Settings.shared.musicVideoPlaybackEnabled) return false
     if (track == null) return false
-    if (track.isPodcast) return false
     if (track.id.startsWith("local_")) return false
-    val alreadyVideo = isVideoType(track.musicVideoType)
-    if (alreadyVideo || PlayerState.isVideoActive) return true
     return true
 }
 

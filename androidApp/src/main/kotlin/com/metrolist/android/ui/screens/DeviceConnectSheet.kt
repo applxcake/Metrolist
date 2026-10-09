@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,28 +61,40 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
-import com.metrolist.shared.deviceconnect.DeviceConnectAudioOutputs
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
-import com.metrolist.shared.deviceconnect.DeviceConnectPairingDialog
-import com.metrolist.shared.deviceconnect.DeviceConnectPicker
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
 import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
+    val playerConnection = LocalPlayerConnection.current
+    val castState = playerConnection?.castState?.collectAsState()?.value ?: CastState()
+    val castDevices =
+        playerConnection
+            ?.castDevices
+            ?.collectAsState()
+            ?.value
+            .orEmpty()
+    DisposableEffect(playerConnection, Settings.shared.castEnabled) {
+        if (Settings.shared.castEnabled) playerConnection?.startCastDiscovery()
+        onDispose { playerConnection?.stopCastDiscovery() }
+    }
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
-    val playbackState by manager.playbackSync.state.collectAsState()
+    val playbackState by manager.remote.state.collectAsState()
     val scope = rememberCoroutineScope()
     val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
     var permissionGranted by remember { mutableStateOf(AndroidDeviceConnect.canUseLocalNetwork(context)) }
@@ -98,22 +111,29 @@ fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
         }
     }
 
-    AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest) {
-        DeviceConnectPicker(
-            state = state,
+    AdaptiveModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+    ) {
+        ConnectedDevicesContent(
+            devices = castDevices,
+            castState = castState,
+            onDeviceClick = { playerConnection?.castTo(it) },
+            onDisconnectCast = { playerConnection?.disconnectCast() },
+            deviceState = state,
             syncState = playbackState,
-            onEnable = {
+            onEnableDeviceConnect = {
                 if (permissionGranted || requiredPermission == null) {
                     scope.launch { manager.enable(context.applicationContext) }
                 } else {
                     launcher.launch(requiredPermission)
                 }
             },
-            onConnect = manager::connectToDiscovered,
-            onSetAudioOutput = manager.playbackSync::setAudioOutput,
-            onDisconnect = manager::disconnect,
-            onApprovePairing = manager::approvePairing,
-            onRejectPairing = manager::rejectPairing,
+            onTransferTo = manager.remote::transferTo,
             onClose = onDismissRequest,
             permissionRequired = !permissionGranted && requiredPermission != null,
         )
@@ -126,7 +146,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
-    val playbackState by manager.playbackSync.state.collectAsState()
+    val playbackState by manager.remote.state.collectAsState()
     val scope = rememberCoroutineScope()
     val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
     val configuredEnabled = Settings.shared.deviceConnectEnabled
@@ -134,7 +154,6 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
     var forgetTarget by remember { mutableStateOf<DeviceConnectManager.PairedDevice?>(null) }
 
-    val approvalRequest = state.pairingRequests.firstOrNull { it.requiresApproval }
     val pairedIds = state.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
     val visiblePeerIds = state.peers.mapTo(mutableSetOf()) { it.id }
     val offlinePairedDevices = state.pairedDevices.filterNot { it.deviceId in visiblePeerIds }
@@ -249,7 +268,6 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
             Spacer(Modifier.height(8.dp))
             DeviceConnectPlaybackStatus(playbackState)
-            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput, manager::disconnect)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -281,10 +299,9 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                         peer = peer,
                         shape = deviceConnectGroupShape(index, deviceCount),
                         isPaired = peer.id in pairedIds,
-                        isGroupMember = peer.id in playbackState.members,
                         pairingRequest = pairingRequest,
-                        onConnect = { manager.connectToDiscovered(peer.id) },
-                        onDisconnect = { manager.disconnect(peer.id) },
+                        onPair = { manager.pair(peer.id) },
+                        onCancelPairing = { pairingRequest?.let { manager.rejectPairing(it.requestId) } },
                         onForget = {
                             forgetTarget = state.pairedDevices.firstOrNull { it.deviceId == peer.id }
                         },
@@ -344,42 +361,34 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
         )
     }
 
-    if (approvalRequest != null) {
-        DeviceConnectPairingDialog(
-            request = approvalRequest,
-            onApprove = { manager.approvePairing(approvalRequest.requestId) },
-            onReject = { manager.rejectPairing(approvalRequest.requestId) },
+    forgetTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { forgetTarget = null },
+            title = {
+                Text(
+                    stringResource(
+                        R.string.device_connect_forget_title,
+                        target.deviceName.ifBlank { target.deviceId },
+                    ),
+                )
+            },
+            text = { Text(stringResource(R.string.device_connect_forget_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { manager.forget(target.deviceId) }
+                        forgetTarget = null
+                    },
+                ) {
+                    Text(stringResource(R.string.device_connect_forget))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
-    } else {
-        forgetTarget?.let { target ->
-            AlertDialog(
-                onDismissRequest = { forgetTarget = null },
-                title = {
-                    Text(
-                        stringResource(
-                            R.string.device_connect_forget_title,
-                            target.deviceName.ifBlank { target.deviceId },
-                        ),
-                    )
-                },
-                text = { Text(stringResource(R.string.device_connect_forget_message)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            scope.launch { manager.forget(target.deviceId) }
-                            forgetTarget = null
-                        },
-                    ) {
-                        Text(stringResource(R.string.device_connect_forget))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { forgetTarget = null }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                },
-            )
-        }
     }
 }
 
@@ -388,17 +397,16 @@ private fun DeviceConnectPeerRow(
     peer: DeviceConnectManager.PeerDevice,
     shape: Shape,
     isPaired: Boolean,
-    isGroupMember: Boolean,
     pairingRequest: DeviceConnectManager.PairingRequest?,
-    onConnect: () -> Unit,
-    onDisconnect: () -> Unit,
+    onPair: () -> Unit,
+    onCancelPairing: () -> Unit,
     onForget: () -> Unit,
 ) {
     val offline = peer.state == DeviceConnectManager.PeerState.DISCONNECTED
     val error =
         peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
             peer.state == DeviceConnectManager.PeerState.ERROR
-    val connected = isGroupMember && !offline && !error
+    val connected = peer.state == DeviceConnectManager.PeerState.CONNECTED
     val blocked = peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH
     val stateText =
         deviceConnectPeerStatus(
@@ -491,36 +499,17 @@ private fun DeviceConnectPeerRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when {
-                    connected -> {
-                        OutlinedButton(onClick = onDisconnect) {
-                            Text(stringResource(R.string.device_connect_disconnect))
-                        }
-                    }
-
                     pairingRequest != null -> {
-                        OutlinedButton(onClick = onDisconnect) {
-                            Text(stringResource(R.string.device_connect_disconnect))
+                        OutlinedButton(onClick = onCancelPairing) {
+                            Text(stringResource(R.string.cancel))
                         }
                     }
 
-                    offline -> {
-                        Button(onClick = onConnect, enabled = false) {
-                            Text(
-                                stringResource(
-                                    if (isPaired) R.string.connect else R.string.device_connect_pair,
-                                ),
-                            )
-                        }
-                    }
-
-                    peer.state != DeviceConnectManager.PeerState.CONNECTING &&
+                    // Paired devices connect on their own; only a new device needs an explicit pairing.
+                    !isPaired && !connected && !offline && peer.state != DeviceConnectManager.PeerState.CONNECTING &&
                         peer.state != DeviceConnectManager.PeerState.HANDSHAKING -> {
-                        Button(onClick = onConnect, enabled = !blocked) {
-                            Text(
-                                stringResource(
-                                    if (isPaired) R.string.connect else R.string.device_connect_pair,
-                                ),
-                            )
+                        Button(onClick = onPair, enabled = !blocked) {
+                            Text(stringResource(R.string.device_connect_pair))
                         }
                     }
                 }

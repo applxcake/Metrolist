@@ -635,50 +635,67 @@ private fun SettingsPageList(
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        groups.forEach { group ->
-            item(group.id) {
-                SettingsItemGroup(
-                    group = group,
-                    highlightedItemId = highlightedItemId,
-                    onSettingValueChanged = onSettingValueChanged,
-                    onItemClick = { item ->
-                        when (item.control) {
-                            SettingsControl.SWITCH -> {
-                                item.onCheckedChange?.invoke(item.checked != true)
-                                onSettingValueChanged()
-                            }
-
-                            SettingsControl.SLIDER, SettingsControl.TEXT -> {
-                                dialogItem = item
-                            }
-
-                            SettingsControl.CHOICE -> {
-                            }
-
-                            SettingsControl.NAVIGATION -> {
-                                item.destination?.let(onNavigate)
-                            }
-
-                            SettingsControl.ACTION -> {
-                                if (item.confirmationMessage == null) {
-                                    item.onClick?.invoke()
-                                    onSettingValueChanged()
-                                } else {
-                                    dialogItem = item
-                                }
-                            }
-
-                            SettingsControl.CUSTOM -> {
-                            }
-                        }
+    val hasPreview = page.id == SettingsPageId.LYRICS
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (hasPreview) contentPadding.calculateTopPadding() else 0.dp)) {
+        val previewHeight = minOf(300.dp, maxHeight * 0.4f)
+        Column(Modifier.fillMaxSize()) {
+            if (hasPreview) {
+                LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding =
+                    if (hasPreview) {
+                        PaddingValues(
+                            top = 16.dp,
+                            bottom = contentPadding.calculateBottomPadding(),
+                        )
+                    } else {
+                        contentPadding
                     },
-                )
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                groups.forEach { group ->
+                    item(group.id) {
+                        SettingsItemGroup(
+                            group = group,
+                            highlightedItemId = highlightedItemId,
+                            onSettingValueChanged = onSettingValueChanged,
+                            onItemClick = { item ->
+                                when (item.control) {
+                                    SettingsControl.SWITCH -> {
+                                        item.onCheckedChange?.invoke(item.checked != true)
+                                        onSettingValueChanged()
+                                    }
+
+                                    SettingsControl.SLIDER, SettingsControl.TEXT -> {
+                                        dialogItem = item
+                                    }
+
+                                    SettingsControl.CHOICE -> {
+                                    }
+
+                                    SettingsControl.NAVIGATION -> {
+                                        item.destination?.let(onNavigate)
+                                    }
+
+                                    SettingsControl.ACTION -> {
+                                        if (item.confirmationMessage == null) {
+                                            item.onClick?.invoke()
+                                            onSettingValueChanged()
+                                        } else {
+                                            dialogItem = item
+                                        }
+                                    }
+
+                                    SettingsControl.CUSTOM -> {
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -812,30 +829,34 @@ private fun SettingsRootRow(
 }
 
 @Composable
-private fun SettingsItemGroup(
+internal fun SettingsItemGroup(
     group: SettingsGroupRegistration,
     highlightedItemId: String?,
     onSettingValueChanged: () -> Unit,
     onItemClick: (SettingsItemRegistration) -> Unit,
+    horizontalPadding: Dp = 16.dp,
+    showHeading: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = group.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.semantics { heading() },
-            )
-            group.description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (showHeading) {
+            Column(
+                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = group.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                group.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             group.items.forEachIndexed { index, item ->
@@ -867,7 +888,9 @@ private fun SettingsItemRow(
             shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            item.customContent?.invoke()
+            Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
+                item.customContent?.invoke(onSettingValueChanged)
+            }
         }
         return
     }
@@ -966,17 +989,8 @@ private fun SettingsItemRow(
                             },
                         modifier = Modifier.weight(1f),
                     )
-                    item.secondaryAction?.let { action ->
-                        TextButton(
-                            onClick = action.onClick,
-                            enabled = action.enabled,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Text(action.title)
-                        }
-                    }
                 }
-                item.description?.let {
+                (item.annotatedDescription ?: item.description?.let(::AnnotatedString))?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodyMedium,

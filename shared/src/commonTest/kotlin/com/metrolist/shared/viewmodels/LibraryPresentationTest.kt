@@ -1,0 +1,96 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.screens.LibraryFilter
+import com.metrolist.shared.ui.screens.LibrarySortType
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+
+class LibraryPresentationTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    private val input =
+        LibraryPresentationInput(
+            items = List(300) { PlaylistItem("playlist-$it", "Playlist $it", null) },
+            filter = LibraryFilter.PLAYLISTS,
+            hiddenItemKeys = emptySet(),
+            sortType = LibrarySortType.NAME,
+            sortDirection = SortDirection.ASCENDING,
+            manualOrder = "",
+            contentFilterVersion = 0,
+            searchQuery = "",
+            contentMatchedSongs = emptyList(),
+        )
+
+    @Test
+    fun returningConsumerImmediatelyReceivesTheCompletePreparedList() =
+        runTest {
+            val presentation = LibraryPresentation(StandardTestDispatcher(testScheduler))
+            assertNull(presentation.cached(input))
+            val prepared = presentation.prepare(input)
+            assertEquals(300, prepared.size)
+            // Recreating the screen only reads this cache; it does not need a coroutine or a frame.
+            assertSame(prepared, presentation.cached(input.copy(items = input.items.toList())))
+            assertSame(prepared, presentation.prepare(input))
+        }
+
+    @Test
+    fun changedInputsCannotRestoreAStalePresentation() =
+        runTest {
+            val presentation = LibraryPresentation(StandardTestDispatcher(testScheduler))
+            presentation.prepare(input)
+            val changes =
+                listOf(
+                    input.copy(items = input.items.drop(1)),
+                    input.copy(filter = LibraryFilter.OWNED),
+                    input.copy(hiddenItemKeys = setOf(HiddenLibraryItemKey(HiddenLibraryItemType.PLAYLIST, "playlist-1"))),
+                    input.copy(sortType = LibrarySortType.RECENTLY_ADDED),
+                    input.copy(sortDirection = SortDirection.DESCENDING),
+                    input.copy(manualOrder = "changed"),
+                    input.copy(contentFilterVersion = 1),
+                    input.copy(searchQuery = "missing"),
+                    input.copy(contentMatchedSongs = listOf(SongItem("song", "Song", null, emptyList(), null))),
+                )
+            changes.forEach { assertNull(presentation.cached(it)) }
+            val emptySearch = input.copy(searchQuery = "missing")
+            assertEquals(emptyList(), presentation.prepare(emptySearch))
+            assertEquals(emptyList(), presentation.cached(emptySearch))
+            assertNull(presentation.cached(input))
+        }
+
+    @Test
+    fun cancelledPreparationKeepsTheLastCompleteSnapshot() =
+        runTest {
+            val presentation = LibraryPresentation(StandardTestDispatcher(testScheduler))
+            val prepared = presentation.prepare(input)
+            val changed = input.copy(sortDirection = SortDirection.DESCENDING)
+            val job = launch(start = CoroutineStart.UNDISPATCHED) { presentation.prepare(changed) }
+            job.cancel()
+            job.join()
+            assertNull(presentation.cached(changed))
+            assertSame(prepared, presentation.cached(input))
+            assertEquals(prepared.reversed(), presentation.prepare(changed))
+        }
+}

@@ -73,7 +73,6 @@ class SabrInputStream(
     private val cachedChunkEndTimes = mutableMapOf<Long, Long>()
     private var readPosition = 0L
     private var completed = false
-    private var failureReported = false
     private var receivedMedia = false
     private var producerGeneration = 0L
     private var producer: Job? = null
@@ -140,7 +139,6 @@ class SabrInputStream(
             synchronized(stateLock) {
                 producerGeneration++
                 failure = null
-                failureReported = false
                 completed = false
                 producerInitialPlayerTimeMs = initialPlayerTimeMs
                 if (!receivedMedia) {
@@ -254,11 +252,7 @@ class SabrInputStream(
                     failure = IOException("SABR stream ended before media byte $position")
                 }
                 failure?.let { error ->
-                    if (!failureReported || error.findSabrProtocolException() != null) {
-                        failureReported = true
-                        throw IOException("SABR stream failed", error)
-                    }
-                    return -1
+                    throw IOException("SABR stream failed", error)
                 }
             }
             if (closed || availableEnd == null) return -1

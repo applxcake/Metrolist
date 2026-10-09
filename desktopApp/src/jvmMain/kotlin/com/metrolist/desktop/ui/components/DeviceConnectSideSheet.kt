@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,10 +47,12 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.shared.deviceconnect.DeviceConnectPicker
+import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_picker_title
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -170,7 +173,13 @@ private fun DeviceConnectPanelSurface(
 ) {
     val manager = DesktopDeviceConnect.manager
     val state by manager.state.collectAsState()
-    val syncState by manager.playbackSync.state.collectAsState()
+    val syncState by manager.remote.state.collectAsState()
+    val castState by PlayerState.castManager.state.collectAsState()
+    val castDevices by PlayerState.castManager.devices.collectAsState()
+    DisposableEffect(Settings.shared.castEnabled) {
+        if (Settings.shared.castEnabled) PlayerState.startCastDiscovery()
+        onDispose(PlayerState::stopCastDiscovery)
+    }
     val scope = rememberCoroutineScope()
     val deviceConnectPaneTitle = stringResource(Res.string.device_connect_picker_title)
 
@@ -190,17 +199,16 @@ private fun DeviceConnectPanelSurface(
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 2.dp,
     ) {
-        DeviceConnectPicker(
-            state = state,
+        ConnectedDevicesContent(
+            devices = castDevices,
+            castState = castState,
+            onDeviceClick = PlayerState::castTo,
+            onDisconnectCast = PlayerState::disconnectCast,
+            deviceState = state,
             syncState = syncState,
-            onEnable = { scope.launch { manager.enable(Unit) } },
-            onConnect = manager::connectToDiscovered,
-            onSetAudioOutput = manager.playbackSync::setAudioOutput,
-            onDisconnect = manager::disconnect,
-            onApprovePairing = manager::approvePairing,
-            onRejectPairing = manager::rejectPairing,
+            onEnableDeviceConnect = { scope.launch { manager.enable(Unit) } },
+            onTransferTo = manager.remote::transferTo,
             onClose = { UiState.showDeviceConnectPanel = false },
-            centerTitle = false,
             closeButtonModifier = closeButtonModifier,
         )
     }

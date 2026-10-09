@@ -38,9 +38,12 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.CachedSongEntry
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
-import com.metrolist.desktop.ui.components.CollectionContextMenu
+import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.collectionPlayCounts
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cached_songs_empty
 import com.metrolist.shared.generated.resources.cached_songs_empty_hint
@@ -69,7 +72,11 @@ import com.metrolist.shared.generated.resources.uploaded_songs_title
 import com.metrolist.shared.generated.resources.uploading_action
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -84,6 +91,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -314,10 +322,12 @@ private fun LocalPlaylistLayout(
     onClearCollection: (() -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
 ) {
+    val database = remember { GlobalContext.get().get<MusicDatabase>() }
+    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
+
     val navigator = LocalNavigator.current
     val collectionMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
-    var collectionMenuSongs by remember { mutableStateOf(emptyList<SongItem>()) }
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
     Box(
@@ -327,6 +337,9 @@ private fun LocalPlaylistLayout(
             .cursorContextMenu(songMenu, openOnSecondaryClick = false),
     ) {
         StoredPlaylistContent(
+            trackContainer = { song, interactionInProgress, content ->
+                SongSwipeActions(song, enabled = !interactionInProgress, content = content)
+            },
             id = "local:$type",
             title = title,
             subtitle = subtitle,
@@ -336,7 +349,6 @@ private fun LocalPlaylistLayout(
             listState = HomeState.rememberListState("local_$type"),
             onBackClick = navigator::goBack,
             onCollectionMenu = {
-                collectionMenuSongs = it
                 collectionMenu.open()
             },
             onTrackMenu = {
@@ -358,19 +370,22 @@ private fun LocalPlaylistLayout(
                     null
                 },
             collectionMetadata = collectionMetadata,
+            playCounts = playCounts,
             onRemoveSongs = onRemoveSongs,
             onClearCollection = onClearCollection,
             onReorderSongs = onReorderSongs,
+            onDownload = DownloadManager::downloadAll,
+            onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = it },
         )
 
-        CollectionContextMenu(
-            title = title,
-            subtitle = subtitle,
-            songs = collectionMenuSongs,
+        PlaylistContextMenu(
+            playlist = PlaylistItem(id = "auto:$type", title = title, thumbnail = null, author = subtitle),
+            songs = songs,
             fallbackIcon = icon,
             expanded = collectionMenu.expanded,
             offset = collectionMenu.offset,
             onDismiss = collectionMenu::dismiss,
+            onHideFromLibrary = { HiddenLibraryItems.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title)) },
         )
         menuSong?.let { song ->
             SongContextMenu(

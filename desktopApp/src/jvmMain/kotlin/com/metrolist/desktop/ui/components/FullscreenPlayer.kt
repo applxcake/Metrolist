@@ -94,6 +94,7 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlayerGradientBackground
 import com.metrolist.shared.ui.theme.getGradientColors
+import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -242,10 +243,12 @@ fun FullscreenPlayerView(
                     PlayerBackgroundStyle.GRADIENT -> {
                         PlayerGradientBackground(getGradientColors(seedColor), animate = false) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }
@@ -253,10 +256,12 @@ fun FullscreenPlayerView(
                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
                         PlayerGradientBackground(getGradientColors(seedColor), animate = true) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }
@@ -273,30 +278,36 @@ fun FullscreenPlayerView(
                         }
                         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                         content()
-                        if (PlayerState.isFullscreen) {
-                            closeButton()
-                        } else {
-                            backButton()
+                        if (!OsUtil.isWindows) {
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
 
                     PlayerBackgroundStyle.LIQUID -> {
                         LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
                         content()
-                        if (PlayerState.isFullscreen) {
-                            closeButton()
-                        } else {
-                            backButton()
+                        if (!OsUtil.isWindows) {
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
 
                     PlayerBackgroundStyle.SOLID -> {
                         Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
                             content()
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
+                            if (!OsUtil.isWindows) {
+                                if (PlayerState.isFullscreen) {
+                                    closeButton()
+                                } else {
+                                    backButton()
+                                }
                             }
                         }
                     }

@@ -13,6 +13,31 @@ import kotlin.test.assertNull
 
 class HistorySyncTest {
     @Test
+    fun unknownDatesNeitherInsertPlaysNorOverwriteKnownTimestamps() =
+        runBlocking {
+            val path = Files.createTempFile("history-unknown-date-", ".db")
+            Files.delete(path)
+            val db = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val song = SongItem("song", "Title", null, emptyList(), null)
+                val timestamp = 1_765_000_000_000L
+                db.recordHistoryPlay(song, timestamp, source = "LOCAL", token = "known", playTimeMs = 15_000L)
+                val known = db.history().toMutableList()
+                val original = known.toList()
+                for (text in listOf("", "Earlier", "最近")) {
+                    val estimate = estimateHistoryPlayedAtMs(text, 0, timestamp + 86_400_000L)
+                    db.applyYouTubeHistoryEntry(YouTubeHistoryEntry(song, text, "known"), estimate, known)
+                    db.applyYouTubeHistoryEntry(YouTubeHistoryEntry(song.copy(id = "new"), text, "new"), estimate, known)
+                }
+                assertEquals(original, known)
+                assertEquals(original, db.history())
+            } finally {
+                db.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun snapshotEditsDetermineArtistAndAlbumStatsDespiteUnchangedCatalog() =
         runBlocking {
             val path = Files.createTempFile("history-edited-stats-", ".db")

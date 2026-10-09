@@ -109,7 +109,7 @@ internal class AndroidQueueCoordinator(
         return PersistPlayerState(
             playWhenReady = player.isPlaying.value,
             currentMediaItemIndex = currentIndex,
-            currentPosition = player.currentPosition.value,
+            currentPosition = player.getRealtimePositionMs(),
             queueSongs = persistedQueue.displayedItems,
             queueSnapshot = persistedQueue,
             playbackState = if (player.isPlaying.value) 3 else 1,
@@ -276,6 +276,7 @@ internal class AndroidQueueCoordinator(
         fromRemote: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
+        songsOnly: Boolean = false,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -305,6 +306,7 @@ internal class AndroidQueueCoordinator(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
                 startPlaying = true,
+                recommendationsSongsOnly = songsOnly,
             )
             if (shuffleEnabled) player.toggleShuffle()
             _shuffleModeEnabled.value = player.isShuffleEnabled
@@ -335,7 +337,7 @@ internal class AndroidQueueCoordinator(
                                 GlobalYouTubeRepository.instance.continuePlaylistPage(previous, applyContentFilters = false)
                             }
                         if (sessionId != queueSessionId || AndroidListenTogetherManager.isGuestPlaybackLocked ||
-                            AndroidDeviceConnect.manager.playbackSync.isFollowing
+                            AndroidDeviceConnect.manager.remote.isFollowing
                         ) {
                             return@launch
                         }
@@ -384,7 +386,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun bootstrapRecommendations(seedSongId: String) {
-        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val sessionId = queueSessionId
         val requestGeneration = ++recommendationRequestGeneration
         recommendationBootstrapJob?.cancel()
@@ -431,7 +433,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun selectQueueChip(chipId: String) {
-        if (AndroidDeviceConnect.manager.playbackSync.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val chip = queueChipsState.value.firstOrNull { it.id == chipId } ?: return
         if (chip.isSelected) return
         val currentSong = player.currentSong.value ?: return
@@ -481,7 +483,8 @@ internal class AndroidQueueCoordinator(
         limit: Int? = null,
     ): Boolean {
         if (
-            AndroidDeviceConnect.manager.playbackSync.isFollowing ||
+            repeatMode.value != Player.REPEAT_MODE_OFF ||
+            AndroidDeviceConnect.manager.remote.isFollowing ||
             AndroidListenTogetherManager.isGuestPlaybackLocked ||
             !isCurrentRecommendationRequest(
                 expectedSessionId,
@@ -514,6 +517,7 @@ internal class AndroidQueueCoordinator(
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = generatedQueueSourceTitle,
                 isBlocked = { song -> isSongBlocked(song.id) },
+                songsOnly = player.queueSnapshots.value.recommendationsSongsOnly,
             )
         val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
 
@@ -540,6 +544,21 @@ internal class AndroidQueueCoordinator(
 
     fun observeAutoLoadMore() {
         scope.launch {
+            combine(repeatMode, player.songQueue) { mode, _ -> mode }.collect { mode ->
+                if (mode == Player.REPEAT_MODE_ALL) {
+                    autoLoadMoreJob?.cancel()
+                    recommendationBootstrapJob?.cancel()
+                    transitions.cancelNextTrackPreload()
+                    generatedQueueIndicesToRemoveForRepeat(player.songQueue.value, player.currentMediaItemIndex.value)
+                        .asReversed()
+                        .forEach(player::removeQueueItem)
+                    queuedSongIds.clear()
+                    queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+                    onSave()
+                }
+            }
+        }
+        scope.launch {
             combine(
                 player.currentMediaItemIndex,
                 player.songQueue,
@@ -556,7 +575,6 @@ internal class AndroidQueueCoordinator(
                             queue = queue,
                             autoLoadMore = Settings.shared.autoLoadMore,
                             repeatMode = repeatMode,
-                            disableLoadMoreWhenRepeatAll = Settings.shared.disableLoadMoreWhenRepeatAll,
                         ),
                 )
             }.distinctUntilChanged()
@@ -597,7 +615,7 @@ internal class AndroidQueueCoordinator(
     ): Boolean {
         recommendationBootstrapJob?.join()
         if (sessionId != queueSessionId) return false
-        if (!Settings.shared.autoLoadMore) return false
+        if (!Settings.shared.autoLoadMore || repeatMode.value != Player.REPEAT_MODE_OFF) return false
 
         val currentQueue = player.songQueue.value
         val currentIndex = player.currentMediaItemIndex.value
@@ -613,7 +631,7 @@ internal class AndroidQueueCoordinator(
             val indicesToPromote = suggestedIndices.take(QUEUE_AUTO_LOAD_LIMIT)
             val updates =
                 indicesToPromote.associateWith { index ->
-                    currentQueue[index].copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+                    currentQueue[index].copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX)
                 }
             player.updateQueueItems(updates)
             queuedSongIds.addAll(updates.values.map(SongItem::id))
@@ -720,7 +738,7 @@ internal class AndroidQueueCoordinator(
                 }
         }
 
-        if (page == null || sessionId != queueSessionId) return false
+        if (page == null || sessionId != queueSessionId || repeatMode.value != Player.REPEAT_MODE_OFF) return false
 
         val currentQueue = player.songQueue.value
         val retainedIds = currentQueue.mapTo(linkedSetOf(), SongItem::id)
@@ -730,6 +748,7 @@ internal class AndroidQueueCoordinator(
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
                 isBlocked = { song -> isSongBlocked(song.id) },
+                songsOnly = player.queueSnapshots.value.recommendationsSongsOnly,
             )
 
         if (rawAdditions.isEmpty()) return false
@@ -739,7 +758,7 @@ internal class AndroidQueueCoordinator(
 
         val (toQueue, toSuggest) =
             if (promoteFirst) {
-                rawAdditions.take(QUEUE_AUTO_LOAD_LIMIT).map { it.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY) } to
+                rawAdditions.take(QUEUE_AUTO_LOAD_LIMIT).map { it.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX) } to
                     rawAdditions.drop(QUEUE_AUTO_LOAD_LIMIT)
             } else {
                 emptyList<SongItem>() to rawAdditions
@@ -758,8 +777,8 @@ internal class AndroidQueueCoordinator(
 
     suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
         if (transitions.consumeCrossfadeCompletion(completedPlaybackInstanceId) || transitions.isCrossfading) return
-        if (AndroidDeviceConnect.manager.playbackSync.isActive) {
-            AndroidDeviceConnect.manager.playbackSync.playbackEnded()
+        if (AndroidDeviceConnect.manager.remote.isActive) {
+            AndroidDeviceConnect.manager.remote.playbackEnded()
             return
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
@@ -789,6 +808,16 @@ internal class AndroidQueueCoordinator(
                 player.skipToNext()
                 return
             }
+        }
+
+        repeatedQueueIndex(
+            repeatMode.value,
+            player.currentMediaItemIndex.value,
+            player.songQueue.value.lastIndex,
+            hasMore = playlistPage?.hasMore == true,
+        )?.let { index ->
+            player.skipToQueueItem(index)
+            return
         }
 
         if (isFiniteQueue && !Settings.shared.autoLoadMore) {
@@ -825,11 +854,11 @@ internal class AndroidQueueCoordinator(
 
         fun isCurrent(): Boolean =
             shouldCommit() && sessionId == queueSessionId && !isFiniteQueue &&
-                !AndroidDeviceConnect.manager.playbackSync.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
+                !AndroidDeviceConnect.manager.remote.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
         recommendationBootstrapJob?.join()
         if (!isCurrent()) return false
         if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return true
-        if (!Settings.shared.autoLoadMore) return false
+        if (!Settings.shared.autoLoadMore || repeatMode.value != Player.REPEAT_MODE_OFF) return false
         val requestGeneration = ++recommendationRequestGeneration
         val seenContinuations = mutableSetOf<String>()
         var continuation = radioQueueContinuation

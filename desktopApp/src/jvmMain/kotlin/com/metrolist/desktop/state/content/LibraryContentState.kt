@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
@@ -21,9 +23,14 @@ import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
+import kotlin.time.Duration.Companion.seconds
+
+private val CREATE_PLAYLIST_TIMEOUT = 60.seconds
 
 internal class UserPlaylistSourceCache {
     private var localPlaylists: List<PlaylistEntity> = emptyList()
@@ -51,7 +58,12 @@ internal class UserPlaylistSourceCache {
 
 object LibraryContentState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
-    private val libraryViewModel = LibraryViewModel(AppState.scope, database)
+    private val libraryViewModel =
+        LibraryViewModel(
+            AppState.scope,
+            database,
+            DownloadManager.downloadStates.map { states -> states.filterValues { it == DownloadState.DOWNLOADED }.keys },
+        )
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
         private set
     var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())
@@ -104,13 +116,15 @@ object LibraryContentState {
         AppState.scope.launch {
             val local = !GlobalYouTubeRepository.instance.canManagePlaylists()
             val result =
-                withContext(Dispatchers.IO) {
-                    if (local) {
-                        createStoredLocalPlaylist(database, name).map { it.id }
-                    } else {
-                        GlobalYouTubeRepository.instance.createPlaylist(name)
+                withTimeoutOrNull(CREATE_PLAYLIST_TIMEOUT) {
+                    withContext(Dispatchers.IO) {
+                        if (local) {
+                            createStoredLocalPlaylist(database, name).map { it.id }
+                        } else {
+                            GlobalYouTubeRepository.instance.createPlaylist(name)
+                        }
                     }
-                }
+                } ?: Result.failure(IllegalStateException("Creating the playlist timed out"))
             result.onSuccess { playlistId ->
                 if (!local) {
                     withContext(Dispatchers.IO) {

@@ -2,6 +2,7 @@ package com.metrolist.android.viewmodels
 
 import android.app.Application
 import android.os.SystemClock
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import coil3.toBitmap
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -72,13 +75,16 @@ class PlaybackViewModel(
 
     init {
         viewModelScope.launch {
-            currentSong
-                .map { it?.thumbnail }
+            combine(
+                currentSong.map { it?.thumbnail }.distinctUntilChanged(),
+                snapshotFlow { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
+            ) { thumbnail, enabled -> thumbnail.takeIf { enabled } }
                 .distinctUntilChanged()
                 .collectLatest { url ->
                     if (url != null) {
                         extractColor(url)
                     } else {
+                        colorExtractionJob?.cancel()
                         _seedColor.value = DefaultThemeColor
                     }
                 }

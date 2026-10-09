@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -114,8 +115,8 @@ data class SharedSettingsHost(
     val fontPrimaryActions: List<SettingsHostAction> = emptyList(),
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
-    val blockAiSlopSourceAction: SettingsHostAction? = null,
     val onClearSearchHistory: (() -> Unit)? = null,
+    val onSpotifySignIn: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
     val pageContent: @Composable (SettingsPageId) -> Unit = {},
@@ -167,11 +168,11 @@ data class SettingsItemRegistration(
     val destination: SettingsPageId? = null,
     val onClick: (() -> Unit)? = null,
     val onCheckedChange: ((Boolean) -> Unit)? = null,
-    val secondaryAction: SettingsHostAction? = null,
+    val annotatedDescription: AnnotatedString? = null,
     val onChoiceSelected: ((String) -> Unit)? = null,
     val onSliderChanged: ((Float) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
-    val customContent: (@Composable () -> Unit)? = null,
+    val customContent: (@Composable (onSettingValueChanged: () -> Unit) -> Unit)? = null,
 )
 
 data class SettingsGroupRegistration(
@@ -250,7 +251,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         description: String? = null,
         checked: Boolean,
         enabled: Boolean = true,
-        secondaryAction: SettingsHostAction? = null,
+        annotatedDescription: AnnotatedString? = null,
         onCheckedChange: (Boolean) -> Unit,
     ) {
         items +=
@@ -261,7 +262,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 control = SettingsControl.SWITCH,
                 enabled = enabled,
                 checked = checked,
-                secondaryAction = secondaryAction,
+                annotatedDescription = annotatedDescription,
                 onCheckedChange = onCheckedChange,
             )
     }
@@ -390,7 +391,8 @@ class SettingsGroupRegistryBuilder internal constructor(
         id: String,
         title: String,
         description: String? = null,
-        content: @Composable () -> Unit,
+        enabled: Boolean = true,
+        content: @Composable (onSettingValueChanged: () -> Unit) -> Unit,
     ) {
         items +=
             SettingsItemRegistration(
@@ -398,6 +400,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 title = title,
                 description = description,
                 control = SettingsControl.CUSTOM,
+                enabled = enabled,
                 customContent = content,
             )
     }
@@ -420,7 +423,7 @@ internal class SettingsUiRegistryBuilder {
     ) {
         val builder = SettingsPageRegistryBuilder()
         builder.content()
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build())
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build().prioritized(id))
     }
 
     fun customPage(
@@ -440,5 +443,9 @@ internal class SettingsUiRegistryBuilder {
         rootGroups += SettingsRootGroupRegistration(title, pageIds.toList())
     }
 
-    fun build() = SettingsUiRegistry(pages.toList(), rootGroups.toList())
+    fun build(): SettingsUiRegistry {
+        val rootOrder = rootGroups.flatMap { it.pages }
+        val orderedPages = pages.sortedBy { rootOrder.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
+        return SettingsUiRegistry(orderedPages, rootGroups.toList())
+    }
 }

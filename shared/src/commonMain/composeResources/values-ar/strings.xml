@@ -350,4 +350,34 @@
     <string name="widget_recognizer_channel_name">التعرف على الموسيقى</string>
     <string name="widget_recognizer_channel_desc">يعرض إشعارًا أثناء تحديد أغنية من الأداة</string>
     <string name="widget_recognizer_notification_text">تسجيل الصوت لتحديد الأغنية…</string>
+    <string name="language_hinglish">هينغليش (الأبجدية اللاتينية)</string>
+    <string name="connected_devices">الأجهزة المتصلة</string>
+    <string name="available_devices">الأجهزة المتاحة</string>
+    <string name="no_device_connected">لا يوجد جهاز متصل</string>
+    <string name="no_device_available">لا يوجد جهاز متاح</string>
+    <string name="no_device_found">لم يتم العثور على جهاز</string>
+    <string name="no_compatible_devices">لم يتم العثور على جهاز متوافق مع Google Cast أو FCast أو DLNA أو Metrolist.</string>
+    <string name="show_player_cast_button">إظهار زر البث</string>
+    <string name="show_player_video_button">إظهار محدد الصوت والفيديو</string>
+    <string name="onboarding_language_lyrics_description">اختر لغة التطبيق وطريقة عرض كلمات الأغاني.</string>
+    <string name="onboarding_playback_description">اختر ما إذا كنت تريد عرض الفيديوهات وتشغيل الموسيقى على أجهزة أخرى.</string>
+    <string name="ai_translation_enable">ترجمة كلمات الأغاني</string>
+    <string name="ai_translation_enable_description">اعرض كلمات الأغاني بلغتك أسفل الكلمات الأصلية.</string>
+    <string name="lyrics_romanization_enable">عرض الكلمات بحروف لاتينية</string>
+    <string name="lyrics_romanization_enable_description">اعرض طريقة نطق الكلمات بحروف لاتينية للغات مثل اليابانية والكورية والروسية.</string>
+    <string name="cast">التشغيل على التلفزيون ومكبرات الصوت</string>
+    <string name="app_language_description">اللغة المستخدمة في التطبيق.</string>
+    <string name="play_music_videos_description">اعرض فيديو الأغنية إن وُجد (يستهلك بيانات أكثر).</string>
+    <string name="cast_description">شغّل الموسيقى على التلفزيون أو Chromecast أو مكبرات صوت Sonos عبر شبكة Wi-Fi نفسها.</string>
+    <string name="app_language">لغة التطبيق</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">مرات الاستماع</string>
+    <string name="statistics_chart_less">أقل</string>
+    <string name="statistics_chart_more">أكثر</string>
+    <string name="statistics_chart_hour">الساعة</string>
+    <string name="hide_from_library_local">إخفاء محليًا</string>
+    <string name="collection_sort_most_played">الأكثر تشغيلًا</string>
+    <string name="library_grid_columns">أعمدة شبكة المكتبة</string>
+    <string name="artist_play_all">تشغيل الكل</string>
 </resources>

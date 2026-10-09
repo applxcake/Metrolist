@@ -28,9 +28,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.state.DesktopLocaleManager
+import com.metrolist.desktop.state.appLanguageChoices
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.log_in
 import com.metrolist.shared.generated.resources.logo
@@ -44,6 +47,8 @@ import com.metrolist.shared.generated.resources.onboarding_crash_reports_descrip
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_title
 import com.metrolist.shared.generated.resources.onboarding_finish_description
 import com.metrolist.shared.generated.resources.onboarding_finish_title
+import com.metrolist.shared.generated.resources.onboarding_language_lyrics_description
+import com.metrolist.shared.generated.resources.onboarding_playback_description
 import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
@@ -51,6 +56,8 @@ import com.metrolist.shared.generated.resources.onboarding_settings_hint
 import com.metrolist.shared.generated.resources.onboarding_welcome_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
+import com.metrolist.shared.generated.resources.settings_localization
+import com.metrolist.shared.generated.resources.settings_playback
 import com.metrolist.shared.generated.resources.side_menu_welcome
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
@@ -59,6 +66,11 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.onboarding.OnboardingContent
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
+import com.metrolist.shared.ui.onboarding.OnboardingPreferences
+import com.metrolist.shared.ui.settings.SettingsHostChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.SharedSettingsHost
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -73,7 +85,17 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean) -> Unit) {
-    val pages = remember { listOf(OnboardingPage.WELCOME, OnboardingPage.CRASH_REPORTS, OnboardingPage.FINISH) }
+    val pages =
+        remember {
+            listOf(
+                OnboardingPage.WELCOME,
+                OnboardingPage.CRASH_REPORTS,
+                OnboardingPage.LANGUAGE_LYRICS,
+                OnboardingPage.PLAYBACK,
+                OnboardingPage.FINISH,
+            )
+        }
+    val languages = appLanguageChoices()
     var pageIndex by rememberSaveable { mutableStateOf(0) }
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
@@ -133,6 +155,8 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 when (page) {
                     OnboardingPage.WELCOME -> stringResource(Res.string.side_menu_welcome)
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
+                    OnboardingPage.LANGUAGE_LYRICS -> stringResource(Res.string.settings_localization)
+                    OnboardingPage.PLAYBACK -> stringResource(Res.string.settings_playback)
                     OnboardingPage.FINISH -> stringResource(Res.string.onboarding_finish_title)
                     else -> error("Unsupported desktop onboarding page")
                 },
@@ -146,15 +170,30 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                         stringResource(Res.string.onboarding_crash_reports_description)
                     }
 
+                    OnboardingPage.LANGUAGE_LYRICS -> {
+                        stringResource(Res.string.onboarding_language_lyrics_description)
+                    }
+
+                    OnboardingPage.PLAYBACK -> {
+                        stringResource(Res.string.onboarding_playback_description)
+                    }
+
                     OnboardingPage.FINISH -> {
                         stringResource(Res.string.onboarding_finish_description)
+                    }
+
+                    else -> {
+                        error("Unsupported desktop onboarding page")
                     }
                 },
             icon =
                 when (page) {
                     OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
+                    OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
+                    OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
+                    else -> error("Unsupported desktop onboarding page")
                 },
             step = pageIndex + 1,
             stepCount = pages.size,
@@ -162,7 +201,9 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 when (page) {
                     OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_begin_setup)
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.yes)
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> stringResource(Res.string.continue_action)
                     OnboardingPage.FINISH -> stringResource(Res.string.finish)
+                    else -> error("Unsupported desktop onboarding page")
                 },
             secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
             isWorking = isWorking,
@@ -204,6 +245,22 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 )
             },
             featureContent = { targetPage ->
+                if (targetPage == OnboardingPage.LANGUAGE_LYRICS || targetPage == OnboardingPage.PLAYBACK) {
+                    OnboardingPreferences(
+                        page = targetPage,
+                        host =
+                            SharedSettingsHost(
+                                platform = SettingsPlatform.DESKTOP,
+                                onClose = {},
+                                availablePages = setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION),
+                                hostChoices = mapOf(SettingsHostChoice.APP_LANGUAGE to languages),
+                                onHostChoiceSelected = { _, selected ->
+                                    Settings.shared.appLanguage = selected
+                                    DesktopLocaleManager.apply(selected)
+                                },
+                            ),
+                    )
+                }
                 if (targetPage == OnboardingPage.FINISH) {
                     FinishActions(
                         onLogin = { onComplete(sendCrashReports, true) },

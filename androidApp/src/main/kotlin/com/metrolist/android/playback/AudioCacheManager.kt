@@ -22,6 +22,8 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
+import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
@@ -31,15 +33,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
@@ -68,10 +73,31 @@ internal fun cacheableAudioResource(
     }
 
 internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
-    if (!resource.isDirectFile || resource.isSabr || !resource.url.startsWith("https://", ignoreCase = true)) {
+    if (resource.isSabr) return
+    if (!resource.isDirectFile || !resource.url.startsWith("https://", ignoreCase = true)) {
         throw DownloadTransferException(IllegalArgumentException("Resolved audio is not a downloadable file"))
     }
 }
+
+internal suspend fun <T> withSabrDownloadControl(
+    control: AudioDownloadControl?,
+    download: suspend () -> T,
+): T =
+    coroutineScope {
+        val cancellation =
+            control?.let {
+                launch {
+                    while (!control.isCancelled) delay(100)
+                    throw IOException("Download cancelled")
+                }
+            }
+        try {
+            check(control?.isCancelled != true) { "Download cancelled" }
+            download().also { check(control?.isCancelled != true) { "Download cancelled" } }
+        } finally {
+            cancellation?.cancel()
+        }
+    }
 
 internal suspend fun <T : Any> downloadWithRangeFallback(
     control: AudioDownloadControl?,
@@ -98,8 +124,8 @@ class AudioCacheManager(
     private val database: MusicDatabase,
 ) {
     private val client =
-        OkHttpClient
-            .Builder()
+        sharedOkHttpClient
+            .newBuilder()
             .build()
     private val activeDownloads = mutableSetOf<String>()
 
@@ -264,24 +290,13 @@ class AudioCacheManager(
                 val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
                 val copiedFile = File(tempDir, "$safeId.migrate.tmp")
                 copyAudioTo(entry.filePath, copiedFile)
-                var sourceFile = copiedFile
-                var mimeType = entry.mimeType
-                if ((targetShared || targetCustom) && mimeType.equals("audio/webm", ignoreCase = true)) {
-                    val opusFile = File(tempDir, "$safeId.migrate.opus.tmp")
-                    if (
-                        exportWebmOpus(
-                            copiedFile,
-                            opusFile,
-                            OpusMetadata(entry.title, entry.artist, entry.album),
-                        )
-                    ) {
-                        copiedFile.delete()
-                        sourceFile = opusFile
-                        mimeType = "audio/ogg"
-                    } else {
-                        opusFile.delete()
-                    }
-                }
+                val (sourceFile, mimeType) =
+                    prepareStoredAudio(
+                        copiedFile,
+                        entry.mimeType,
+                        publicStorage = targetShared || targetCustom,
+                        metadata = OpusMetadata(entry.title, entry.artist, entry.album),
+                    )
 
                 val extension = extensionForMimeType(mimeType)
                 val baseName =
@@ -378,18 +393,25 @@ class AudioCacheManager(
             val mimeType =
                 try {
                     val downloadedMimeType =
-                        downloadWithRangeFallback(
-                            control = control,
-                            range = {
-                                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
-                                    downloadWithRanges(resource, tempFile, control, onProgress)
-                                } else {
-                                    null
-                                }
-                            },
-                            single = { downloadSingleStream(resource, tempFile, control, onProgress) },
-                            onRangeFailure = { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") },
-                        )
+                        if (resource.isSabr) {
+                            withSabrDownloadControl(control) {
+                                downloadSabrAudio(resource, tempFile, awaitReady = { control?.awaitIfPaused() }, onProgress = onProgress)
+                            }
+                            checkNotNull(resource.sabrBootstrap).mimeType.substringBefore(';')
+                        } else {
+                            downloadWithRangeFallback(
+                                control = control,
+                                range = {
+                                    if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
+                                        downloadWithRanges(resource, tempFile, control, onProgress)
+                                    } else {
+                                        null
+                                    }
+                                },
+                                single = { downloadSingleStream(resource, tempFile, control, onProgress) },
+                                onRangeFailure = { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") },
+                            )
+                        }
 
                     if (tempFile.length() < MIN_AUDIO_BYTES) {
                         tempFile.delete()
@@ -402,30 +424,17 @@ class AudioCacheManager(
                     throw DownloadTransferException(e)
                 }
 
-            var storedMimeType = mimeType
-            var sourceFile = tempFile
-            if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind)) && mimeType.equals("audio/webm", ignoreCase = true)) {
-                val opusFile = File(tempDir, "$safeId.opus.tmp")
-                if (
-                    exportWebmOpus(
-                        source = tempFile,
-                        target = opusFile,
-                        metadata =
-                            OpusMetadata(
-                                title = song.title,
-                                artist = song.artists.joinToString(", ") { it.name },
-                                album = song.album?.name,
-                            ),
-                    )
-                ) {
-                    tempFile.delete()
-                    sourceFile = opusFile
-                    storedMimeType = "audio/ogg"
-                } else {
-                    opusFile.delete()
-                }
-            }
+            val (sourceFile, storedMimeType) =
+                prepareStoredAudio(
+                    tempFile,
+                    mimeType,
+                    publicStorage = isShared(kind) || isCustom(kind),
+                    metadata = OpusMetadata(song.title, song.artists.joinToString(", ") { it.name }, song.album?.name),
+                )
 
+            currentCoroutineContext().ensureActive()
+            control?.awaitIfPaused()
+            check(control?.isCancelled != true) { "Download cancelled" }
             val extension = extensionForMimeType(storedMimeType)
             val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId
             val storedPath =

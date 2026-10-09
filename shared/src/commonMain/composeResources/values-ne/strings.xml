@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">कुनै लुकाइएका लाइब्रेरी वस्तुहरू छैनन्</string>
     <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रिनबाट लुकाएका वस्तुहरू यहाँ देखिन्छन्।</string>
     <string name="hide_from_library">लाइब्रेरीबाट लुकाउनुहोस्</string>
+    <string name="hide_from_library_local">स्थानीय रूपमा लुकाउनुहोस्</string>
     <string name="hide_explicit">अश्लील सामग्री लुकाउनुहोस्</string>
     <string name="hide_explicit_desc">ब्राउजिङ, खोज र प्लेब्याकबाट अश्लील गीतहरू लुकाउनुहोस्।</string>
     <string name="explicit_only">केवल अश्लील गीतहरू देखाउनुहोस्</string>
@@ -265,9 +266,6 @@
     <string name="credits_collaborators_section">योगदानकर्ताहरू</string>
     <string name="community_and_info">समुदाय र सूचना</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d योगदानहरू</item>
-    </plurals>
     <string name="about_tab_team">टीम</string>
     <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>
@@ -647,7 +645,6 @@
     <string name="device_connect_name_placeholder">मेरो उपकरण</string>
     <string name="device_connect_name_hint">तपाईंको नेटवर्कमा अन्यहरूलाई यो उपकरण कसरी देखिन्छ</string>
     <string name="device_connect_no_devices">अहिले नेटवर्कमा कुनै उपकरणहरू फेला परेनन्।</string>
-    <string name="device_connect_disconnect">विच्छेद गर्नुहोस्</string>
     <string name="device_connect_rescan">फेरि स्कैन गर्नुहोस्</string>
     <string name="device_connect_account_mismatch">भिन्न खाता</string>
     <string name="device_connect_grant_permission">अनुमति दिनुहोस्</string>
@@ -658,7 +655,6 @@
     <string name="added_song">%1$s थपियो</string>
     <string name="added_to_named_playlist">%1$sमा थपियो</string>
     <string name="add_to_favorites">मनपर्ने गीतमा थप्नुहोस्</string>
-    <string name="again">फेरि</string>
     <string name="api_key">API कुञ्जी</string>
     <string name="ai_default_json_array_prompt">पूर्वनिर्धारित सटीक JSON-एर्रे प्रम्प्ट</string>
     <string name="ai_detector_model_automatic_only">स्वचालित मोडमा मात्र प्रयोग गरिन्छ</string>
@@ -671,8 +667,8 @@
     <string name="ai_same_provider_default">उही प्रोभ्डर पूर्वनिर्धारित</string>
     <string name="ai_api_key_label">AI API कुञ्ज</string>
     <string name="ai_system_prompt_label">प्रणाली प्रम्प्ट</string>
-    <string name="ai_translation_enable">AI अनुवाद सअक्रिय गरनुहोस</string>
-    <string name="ai_translation_enable_description">पहिले क्यास गरिएका अनुवादहरू प्रयोग गर्छ र दोहोरिएका ब्याकग्राउन्ड अनुरोधहरूलाई एकीकृत गर्छ।</string>
+    <string name="ai_translation_enable">गीतका शब्द अनुवाद गर्नुहोस्</string>
+    <string name="ai_translation_enable_description">मूल शब्दहरूको तल आफ्नै भाषामा गीतका शब्द हेर्नुहोस्।</string>
     <string name="ai_translation_for_track">यस ट्र्याकको लागि AI अनुवाद</string>
     <string name="ai_translation_new_title">नयाँ AI लिरिक्स अनुवाद</string>
     <string name="ai_translation_new_desc">नयाँ अनुवाद सिर्जना गर्नुहोस्</string>
@@ -700,7 +696,6 @@
     <string name="liquid">तरल</string>
     <string name="browse">ब्राउज गर्नुहोस्</string>
     <string name="cached_audio">क्याच गरिएको अडियो</string>
-    <string name="checking_shazam_fingerprint">फिन्गरप्रिन्ट तयार पार्दै र Shazam जाँच गर्दै।</string>
     <string name="choose_lyrics">लिरिक्स छान्नुहोस्</string>
     <string name="clear_recent_from_searches_question">हालको खोजहरूबाट गीतहरू हटाउने?</string>
     <string name="clear_recent_searches_question">हालको खोजहरू हटाउने?</string>
@@ -773,7 +768,6 @@
     <string name="history_sort_listening_time">सुन्ने समय</string>
     <string name="home_load_item_failed">%1$s लोड गर्न सकिएन</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">माइक्रोफोनलाई संगीतको नजिक राख्नुहोस्।</string>
     <string name="language_arabic">अरबी</string>
     <string name="language_belarusian">बेलारुसी</string>
     <string name="language_bulgarian">बुल्गारियाली</string>
@@ -821,7 +815,6 @@
     <string name="song_details">गीत विवरण</string>
     <string name="song_mix_title">%1$s मिक्स</string>
     <string name="song_updated">गीत अद्यावध गरियो</string>
-    <string name="start_listening">सुनन सुरु गर्नुहोस्</string>
     <string name="statistics_duration_hours_minutes">%1$dघण्टा %2$dमिनेट</string>
     <string name="statistics_listening_habits">सुन्ने बानीहरू</string>
     <string name="statistics_refresh">तथ्याङ्क अद्यावधिक गर्नुहोस्</string>
@@ -968,6 +961,33 @@
     <string name="openrouter_auth_code">अनुमति कोड</string>
     <string name="tempo_and_pitch">गति र स्वरको उचाइ</string>
     <string name="playback_pitch">स्वरको उचाइ (अर्धस्वर)</string>
+    <string name="language_hinglish">हिङ्ग्लिस (ल्याटिन लिपि)</string>
+    <string name="connected_devices">जडान भएका उपकरणहरू</string>
+    <string name="available_devices">उपलब्ध उपकरणहरू</string>
+    <string name="no_device_connected">कुनै उपकरण जडान भएको छैन</string>
+    <string name="no_device_available">कुनै उपकरण उपलब्ध छैन</string>
+    <string name="no_device_found">कुनै उपकरण फेला परेन</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA वा Metrolist सँग मिल्ने कुनै उपकरण फेला परेन।</string>
+    <string name="show_player_cast_button">कास्ट बटन देखाउनुहोस्</string>
+    <string name="show_player_video_button">अडियो/भिडियो चयनकर्ता देखाउनुहोस्</string>
+    <string name="onboarding_language_lyrics_description">एपको भाषा र गीतका शब्द देखाउने तरिका छान्नुहोस्।</string>
+    <string name="onboarding_playback_description">भिडियो देखाउने र अरू उपकरणमा सङ्गीत बजाउने कि नबजाउने छान्नुहोस्।</string>
+    <string name="lyrics_romanization_enable">गीतका शब्द ल्याटिन अक्षरमा</string>
+    <string name="lyrics_romanization_enable_description">जापानी, कोरियाली वा रुसी जस्ता भाषाका गीतका शब्द कसरी उच्चारण गरिन्छ भनेर ल्याटिन अक्षरमा देखाउनुहोस्।</string>
+    <string name="cast">टिभी र स्पिकरमा बजाउनुहोस्</string>
+    <string name="app_language_description">एप देखाइने भाषा।</string>
+    <string name="play_music_videos_description">भिडियो भएका गीतको भिडियो देखाउनुहोस् (बढी डेटा खर्च हुन्छ)।</string>
+    <string name="cast_description">उही वाइफाइमा जोडिएका आफ्नो टिभी, Chromecast वा Sonos स्पिकरमा सङ्गीत बजाउनुहोस्।</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">सुनेको सङ्ख्या</string>
+    <string name="statistics_chart_less">कम</string>
+    <string name="statistics_chart_more">बढी</string>
+    <string name="statistics_chart_hour">घण्टा</string>
+    <string name="collection_sort_most_played">सबैभन्दा धेरै बजाइएका</string>
+    <string name="library_grid_columns">पुस्तकालय ग्रिडका स्तम्भहरू</string>
+    <string name="artist_play_all">सबै बजाउनुहोस्</string>
+    <string name="remove_from_playlist">प्लेलिस्टबाट हटाउनुहोस्</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">%1$d डाउनलोड असफल भयो</item>
         <item quantity="other">%1$d डाउनलोडहरू असफल भए</item>

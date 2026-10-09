@@ -222,6 +222,7 @@
     <string name="hidden_playlists_empty">沒有隱藏的音樂庫項目</string>
     <string name="hidden_playlists_empty_desc">從音樂庫畫面隱藏的項目會在此顯示。</string>
     <string name="hide_from_library">從音樂庫隱藏</string>
+    <string name="hide_from_library_local">在此裝置上隱藏</string>
     <string name="hide_explicit">移除不適當內容</string>
     <string name="action_backup">備份</string>
     <string name="action_restore">還原</string>
@@ -252,9 +253,6 @@
     <string name="credits_collaborators_section">貢獻者</string>
     <string name="community_and_info">社群與資訊</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d 開發貢獻</item>
-    </plurals>
     <string name="about_tab_team">團隊</string>
     <string name="about_tab_info">資訊</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>
@@ -405,4 +403,33 @@
     <string name="widget_recognizer_channel_name">音樂識別</string>
     <string name="widget_recognizer_channel_desc">在小工具辨識歌曲時顯示通知</string>
     <string name="widget_recognizer_notification_text">錄製音訊以識別歌曲…</string>
+    <string name="language_hinglish">印英混合語（拉丁字母）</string>
+    <string name="connected_devices">已連線的裝置</string>
+    <string name="available_devices">可用裝置</string>
+    <string name="no_device_connected">尚未連線任何裝置</string>
+    <string name="no_device_available">沒有可用裝置</string>
+    <string name="no_device_found">找不到裝置</string>
+    <string name="no_compatible_devices">找不到相容 Google Cast、FCast、DLNA 或 Metrolist 的裝置。</string>
+    <string name="show_player_cast_button">顯示投放按鈕</string>
+    <string name="show_player_video_button">顯示音訊/影片切換器</string>
+    <string name="onboarding_language_lyrics_description">選擇應用程式語言和歌詞的顯示方式。</string>
+    <string name="onboarding_playback_description">選擇是否顯示影片，以及是否在其他裝置上播放音樂。</string>
+    <string name="ai_translation_enable">翻譯歌詞</string>
+    <string name="ai_translation_enable_description">在原文下方顯示翻譯成你所用語言的歌詞。</string>
+    <string name="lyrics_romanization_enable">用拉丁字母顯示歌詞</string>
+    <string name="lyrics_romanization_enable_description">用拉丁字母標出日語、韓語、俄語等歌詞的讀音。</string>
+    <string name="cast">在電視和喇叭上播放</string>
+    <string name="app_language_description">應用程式顯示時使用的語言。</string>
+    <string name="play_music_videos_description">歌曲有影片時顯示影片（會消耗更多流量）。</string>
+    <string name="cast_description">在連接同一 Wi-Fi 的電視、Chromecast 或 Sonos 喇叭上播放音樂。</string>
+    <string name="app_language">應用程式語言</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">聆聽次數</string>
+    <string name="statistics_chart_less">較少</string>
+    <string name="statistics_chart_more">較多</string>
+    <string name="statistics_chart_hour">小時</string>
+    <string name="collection_sort_most_played">播放次數最多</string>
+    <string name="library_grid_columns">音樂庫網格欄數</string>
+    <string name="artist_play_all">全部播放</string>
 </resources>

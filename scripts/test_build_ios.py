@@ -91,19 +91,21 @@ def main():
         xcode.chmod(0o755)
         args_file = root / "arguments"
         env = dict(os.environ, PATH=f'{root / "bin"}:{os.environ["PATH"]}', BUILD_TEST_ARGS=str(args_file))
-        for option, configuration, command in (
-            ("--ipa", "Release", "archive"),
-            ("--release", "Release", "archive"),
-            ("--sim", "Debug", "build"),
-            ("--device", "Debug", "build"),
-        ):
-            result = subprocess.run(["bash", str(script), option], env=env, capture_output=True, text=True)
-            assert result.returncode == 77, (option, result.stdout, result.stderr)
-            args = args_file.read_text().splitlines()
-            assert args[0] == command, (option, args)
-            assert args[args.index("-configuration") + 1] == configuration, (option, args)
-            assert "MARKETING_VERSION=14.0.0" in args, (option, args)
-            assert "CURRENT_PROJECT_VERSION=16" in args, (option, args)
+        for version in ("14.0.0-a16", "14.0.0-rc.test-42", "14.0.0"):
+            (root / "gradle.properties").write_text(f"appVersion={version}\n")
+            for option, configuration, command in (
+                ("--ipa", "Release", "archive"),
+                ("--release", "Release", "archive"),
+                ("--sim", "Debug", "build"),
+                ("--device", "Debug", "build"),
+            ):
+                result = subprocess.run(["bash", str(script), option], env=env, capture_output=True, text=True)
+                assert result.returncode == 77, (option, result.stdout, result.stderr)
+                args = args_file.read_text().splitlines()
+                assert args[0] == command, (option, args)
+                assert args[args.index("-configuration") + 1] == configuration, (option, args)
+                assert "MARKETING_VERSION=14.0.0" in args, (option, args)
+                assert "CURRENT_PROJECT_VERSION=14.0.0" in args, (option, args)
     print("iOS build configuration checks passed")
 
 

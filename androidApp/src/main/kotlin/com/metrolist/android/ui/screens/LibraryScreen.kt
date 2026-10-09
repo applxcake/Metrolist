@@ -14,17 +14,16 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -38,7 +37,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -46,27 +44,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -96,8 +96,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
@@ -105,6 +107,7 @@ import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -125,23 +128,32 @@ fun LibraryScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
     onNavigateToPlaylistImport: () -> Unit = {},
-    topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
     floatingActionsBottomInset: State<Dp>,
-    scrollToTopEvents: Flow<Unit> = emptyFlow(),
+    scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
+    val rootActive = LocalRootContentActive.current
+    val currentRootActive by rememberUpdatedState(rootActive)
+    // Invalidate pending navigation even if this root is reopened before a callback completes.
+    val navigationScope = key(rootActive) { rememberCoroutineScope() }
     val context = LocalContext.current
     val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val libraryGridState = rememberLazyGridState()
-    val uiState by viewModel.uiState.collectAsState()
-    val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsState()
-    val contentFilterVersion by BlockedContent.version.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
+    val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
 
+    var lastScrollToTopEvent by rememberSaveable { mutableStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
-        scrollToTopEvents.collect { libraryGridState.scrollToItem(0) }
+        scrollToTopEvents.collect { event ->
+            if (event != lastScrollToTopEvent) {
+                lastScrollToTopEvent = event
+                libraryGridState.scrollToItem(0)
+            }
+        }
     }
     var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var selectedFilter by
@@ -184,7 +196,7 @@ fun LibraryScreen(
             )
         }
 
-    BackHandler(enabled = selectedFilter != null) {
+    BackHandler(enabled = rootActive && selectedFilter != null) {
         selectedFilter = null
         Settings.shared.libraryFilter = LibraryFilterType.ALL
     }
@@ -208,7 +220,7 @@ fun LibraryScreen(
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
-    var hiddenItemVersion by remember { mutableStateOf(0) }
+    val hiddenItemVersion by HiddenLibraryItems.version.collectAsStateWithLifecycle()
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
@@ -222,15 +234,8 @@ fun LibraryScreen(
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topBarOffset =
-        with(LocalDensity.current) {
-            (topAppBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
-        }
-    // The shared TopAppBar is part of the parent Scaffold. Reserve its full 64.dp
-    // height before the filters, then follow its collapse offset while scrolling.
-    val topPadding = (statusBarPadding + 64.dp + topBarOffset).coerceAtLeast(statusBarPadding)
-    val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsState()
+    val topPadding = tabContentTopPadding()
+    val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(R.string.more_options)
     val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
 
@@ -250,12 +255,23 @@ fun LibraryScreen(
         )
     }
 
+    suspend fun loadSongs(item: YTItem): List<SongItem> {
+        if (item is PlaylistItem && item.isLocal) {
+            return database
+                .dao()
+                .playlistSongs(item.id)
+                .first()
+                .map { it.song.toSongItem() }
+        }
+        return loadMediaItemSongs(item)
+    }
+
     fun withSongs(
         item: YTItem,
         action: (List<SongItem>) -> Unit,
     ) {
         scope.launch {
-            val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+            val songs = runCatching { loadSongs(item) }.getOrDefault(emptyList())
             if (songs.isNotEmpty()) action(songs)
         }
     }
@@ -265,9 +281,7 @@ fun LibraryScreen(
         playNext: Boolean,
     ) {
         withSongs(item) { songs ->
-            (if (playNext) songs.asReversed() else songs).forEach {
-                playerConnection?.addToQueue(it, playNext)
-            }
+            playerConnection?.addToQueue(songs, playNext)
         }
     }
 
@@ -349,13 +363,12 @@ fun LibraryScreen(
         playNext: Boolean,
     ) {
         withAutoPlaylistSongs(playlist) { songs ->
-            (if (playNext) songs.asReversed() else songs).forEach {
-                playerConnection?.addToQueue(it, playNext)
-            }
+            playerConnection?.addToQueue(songs, playNext)
         }
     }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, rootActive) {
+        if (!rootActive) return@DisposableEffect onDispose { }
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val mainHandler = Handler(Looper.getMainLooper())
 
@@ -380,7 +393,8 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(networkAvailable) {
+    LaunchedEffect(networkAvailable, rootActive) {
+        if (!rootActive) return@LaunchedEffect
         if (!networkAvailable) {
             observedOffline = true
         } else if (observedOffline) {
@@ -404,8 +418,9 @@ fun LibraryScreen(
                 )
             }
         } else {
-            SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            LibraryTransitions {
                 LibraryContent(
+                    presentation = viewModel.presentation,
                     text = libraryContentText(),
                     items = uiState.items,
                     autoPlaylists = autoPlaylists,
@@ -467,6 +482,11 @@ fun LibraryScreen(
                         if (it == "uploaded") UploadNotificationState.markSeen()
                         onNavigateToAutoPlaylist?.invoke(it)
                     },
+                    onPlayAlbum = { album ->
+                        withSongs(album) { songs ->
+                            playerConnection?.playQueue(songs, queueTitle = album.title, finite = true)
+                        }
+                    },
                     searchQuery = searchQuery,
                     isSearchOpen = isSearchOpen,
                     onSearchQueryChange = {
@@ -476,16 +496,15 @@ fun LibraryScreen(
                     onSearchToggle = { isSearchOpen = !isSearchOpen },
                     contentMatchedSongs = contentMatchedSongs,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
-                        val shape = RoundedCornerShape(12.dp)
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .combinedClickable(
+                        LibraryItemContainer(
+                            isGridView = isGridView,
+                            onMenuClick = { menuItem = hiddenItem to item },
+                            modifier =
+                                Modifier.combinedClickable(
                                     onClick = onClick,
                                     onLongClickLabel = moreOptionsLabel,
                                     onLongClick = { menuItem = hiddenItem to item },
-                                ).padding(6.dp),
+                                ),
                         ) {
                             itemContent()
                         }
@@ -499,10 +518,9 @@ fun LibraryScreen(
         }
     }
 
-    menuItem?.let { (hiddenItem, item) ->
+    menuItem?.takeIf { rootActive }?.let { (hiddenItem, item) ->
         val hideFromLibrary = {
             HiddenLibraryItems.hide(hiddenItem)
-            hiddenItemVersion++
             Unit
         }
         val autoPlaylist = autoPlaylists.firstOrNull { item == null && it.type == hiddenItem.id }
@@ -537,7 +555,6 @@ fun LibraryScreen(
                     fallbackIcon = autoPlaylist.icon,
                     loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
                     showSpeedDialAction = false,
-                    hideFromLibraryLabel = stringResource(R.string.hide_from_library),
                 )
             }
 
@@ -554,11 +571,7 @@ fun LibraryScreen(
                     onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
-                    onGoToArtist =
-                        item.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let { artistId -> { onNavigateToArtist(artistId) } },
+                    onGoToArtist = onNavigateToArtist,
                     onHideFromLibrary = hideFromLibrary,
                     onExport = { exportItem = item },
                 )
@@ -610,6 +623,7 @@ fun LibraryScreen(
                     onDelete = { playlistToDelete = item }.takeUnless { isHistoryPlaylist },
                     onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
                     onExport = { exportItem = item },
+                    loadSongs = { loadSongs(item) },
                 )
             }
 
@@ -651,15 +665,15 @@ fun LibraryScreen(
         }
     }
 
-    exportItem?.let { item ->
+    exportItem?.takeIf { rootActive }?.let { item ->
         CollectionExportDialog(
             title = item.title,
             onDismiss = { exportItem = null },
-            loadSongs = { loadMediaItemSongs(item) },
+            loadSongs = { loadSongs(item) },
         )
     }
 
-    autoPlaylistToExport?.let { playlist ->
+    autoPlaylistToExport?.takeIf { rootActive }?.let { playlist ->
         CollectionExportDialog(
             title = playlist.title,
             onDismiss = { autoPlaylistToExport = null },
@@ -687,43 +701,41 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        if (viewModel.canManagePlaylists) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
+        ) {
+            ExtendedFloatingActionButton(
+                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                onClick = { showNewPlaylistMenu = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.new_playlist)) },
+            )
+            DropdownMenu(
+                expanded = rootActive && showNewPlaylistMenu,
+                onDismissRequest = { showNewPlaylistMenu = false },
             ) {
-                ExtendedFloatingActionButton(
-                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                    onClick = { showNewPlaylistMenu = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_playlist)) },
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.create_playlist)) },
+                    onClick = {
+                        showNewPlaylistMenu = false
+                        showCreateDialog = true
+                    },
                 )
-                DropdownMenu(
-                    expanded = showNewPlaylistMenu,
-                    onDismissRequest = { showNewPlaylistMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.create_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            showCreateDialog = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.import_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            onNavigateToPlaylistImport()
-                        },
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.import_playlist)) },
+                    onClick = {
+                        showNewPlaylistMenu = false
+                        onNavigateToPlaylistImport()
+                    },
+                )
             }
         }
     }
 
-    if (showCreateDialog) {
+    if (rootActive && showCreateDialog) {
         PlaylistNameDialog(
             title = stringResource(R.string.create_playlist),
             confirmLabel = stringResource(R.string.create_playlist),
@@ -734,10 +746,16 @@ fun LibraryScreen(
             val name = createName
             showCreateDialog = false
             createName = ""
-            viewModel.createPlaylist(name) { it.onSuccess { id -> onNavigateToPlaylist(id, null) } }
+            viewModel.createPlaylist(name) { result ->
+                result.onSuccess { id ->
+                    navigationScope.launch {
+                        if (currentRootActive) onNavigateToPlaylist(id, null)
+                    }
+                }
+            }
         }
     }
-    playlistToRename?.let { playlist ->
+    playlistToRename?.takeIf { rootActive }?.let { playlist ->
         PlaylistNameDialog(
             title = stringResource(R.string.rename_playlist),
             confirmLabel = stringResource(R.string.rename),
@@ -749,18 +767,18 @@ fun LibraryScreen(
             playlistToRename = null
         }
     }
-    playlistToDelete?.let { playlist ->
-        val isLocal = playlist.isLocal
+    playlistToDelete?.takeIf { rootActive }?.let { playlist ->
+        val deletesPlaylist = playlist.isLocal || playlist.isEditable
         AlertDialog(
             onDismissRequest = { playlistToDelete = null },
             title = {
                 Text(
-                    if (isLocal) stringResource(R.string.delete_playlist_question) else playlist.title,
+                    if (deletesPlaylist) stringResource(R.string.delete_playlist_question) else playlist.title,
                 )
             },
             text = {
                 Text(
-                    stringResource(if (isLocal) R.string.action_cannot_be_undone else R.string.remove_from_library),
+                    stringResource(if (deletesPlaylist) R.string.action_cannot_be_undone else R.string.remove_from_library),
                 )
             },
             confirmButton = {
@@ -772,7 +790,7 @@ fun LibraryScreen(
                         }
                     }
                 }) {
-                    Text(stringResource(if (isLocal) R.string.delete else R.string.remove_from_library))
+                    Text(stringResource(if (deletesPlaylist) R.string.delete else R.string.remove_from_library))
                 }
             },
             dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(R.string.cancel)) } },
@@ -796,4 +814,14 @@ private fun PlaylistNameDialog(
         confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun LibraryTransitions(content: @Composable SharedTransitionScope?.() -> Unit) {
+    if (rememberReduceVisualEffects()) {
+        content(null)
+    } else {
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) { content(this) }
+    }
 }

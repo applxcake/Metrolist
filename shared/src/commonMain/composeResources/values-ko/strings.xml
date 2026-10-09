@@ -222,4 +222,34 @@
     <string name="widget_recognizer_channel_name">노래 검색</string>
     <string name="widget_recognizer_notification_text">노래 검색을 위해 오디오 녹음 중…</string>
     <string name="widget_recognizer_channel_desc">위젯에서 노래 검색 시 알림을 표시합니다</string>
+    <string name="language_hinglish">힝글리시 (라틴 문자)</string>
+    <string name="connected_devices">연결된 기기</string>
+    <string name="available_devices">사용 가능한 기기</string>
+    <string name="no_device_connected">연결된 기기 없음</string>
+    <string name="no_device_available">사용 가능한 기기 없음</string>
+    <string name="no_device_found">기기를 찾을 수 없음</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA 또는 Metrolist와 호환되는 기기를 찾을 수 없습니다.</string>
+    <string name="show_player_cast_button">전송 버튼 표시</string>
+    <string name="show_player_video_button">오디오/동영상 선택기 표시</string>
+    <string name="onboarding_language_lyrics_description">앱 언어와 가사 표시 방법을 선택하세요.</string>
+    <string name="onboarding_playback_description">동영상을 볼지, 다른 기기에서 음악을 재생할지 선택하세요.</string>
+    <string name="ai_translation_enable">가사 번역</string>
+    <string name="ai_translation_enable_description">원래 가사 아래에 내 언어로 번역한 가사를 표시해요.</string>
+    <string name="lyrics_romanization_enable">가사를 로마자로 표시</string>
+    <string name="lyrics_romanization_enable_description">일본어, 한국어, 러시아어 등의 가사를 어떻게 읽는지 로마자로 표시해요.</string>
+    <string name="cast">TV와 스피커에서 재생</string>
+    <string name="app_language_description">앱에 표시되는 언어예요.</string>
+    <string name="play_music_videos_description">동영상이 있는 노래는 동영상을 보여 줘요(데이터를 더 사용해요).</string>
+    <string name="cast_description">같은 Wi-Fi에 연결된 TV, Chromecast 또는 Sonos 스피커에서 음악을 재생해요.</string>
+    <string name="app_language">앱 언어</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">재생 횟수</string>
+    <string name="statistics_chart_less">적음</string>
+    <string name="statistics_chart_more">많음</string>
+    <string name="statistics_chart_hour">시간</string>
+    <string name="hide_from_library_local">이 기기에서 숨기기</string>
+    <string name="collection_sort_most_played">가장 많이 재생한 순</string>
+    <string name="library_grid_columns">라이브러리 격자 열 수</string>
+    <string name="artist_play_all">모두 재생</string>
 </resources>

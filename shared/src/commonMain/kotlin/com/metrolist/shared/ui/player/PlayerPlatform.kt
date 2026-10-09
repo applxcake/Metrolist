@@ -5,8 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -37,11 +39,7 @@ interface PlayerPlatform {
     @Composable
     fun isListenTogetherGuest(): Boolean
 
-    /** True when a Device Connect host controls playback. */
-    @Composable
-    fun isDeviceConnectGuest(): Boolean
-
-    /** True when more than one device takes part in the current Device Connect session. */
+    /** True while this device is remote-controlling another one, or being controlled by one. */
     @Composable
     fun isDeviceConnectActive(): Boolean
 
@@ -84,9 +82,11 @@ interface PlayerPlatform {
         playbackResource: PlaybackResource?,
         cacheKey: String?,
         videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     )
 
@@ -136,6 +136,9 @@ interface PlayerPlatform {
     fun rememberSongDownloader(): (List<SongItem>) -> Unit
 
     @Composable
+    fun rememberPlaylistAdder(): (List<SongItem>) -> Unit
+
+    @Composable
     fun QueueMenu(
         song: SongItem,
         durationText: String?,
@@ -170,17 +173,24 @@ internal fun AnimatedCoverVideo(
     playbackResource: PlaybackResource? = null,
     cacheKey: String? = null,
     videoBytes: ByteArray? = null,
+    clips: List<YouTubeCanvasClip> = emptyList(),
     playing: Boolean = true,
     onError: (() -> Unit)? = null,
     onReadyChanged: ((Boolean) -> Unit)? = null,
-) = LocalPlayerPlatform.current.AnimatedCoverVideo(
-    url = url,
-    headers = headers,
-    playbackResource = playbackResource,
-    cacheKey = cacheKey,
-    videoBytes = videoBytes,
-    playing = playing,
-    onError = onError,
-    onReadyChanged = onReadyChanged,
-    modifier = modifier,
-)
+    onFrame: ((ImageBitmap?) -> Unit)? = null,
+) {
+    if (!LocalPlayerContentActive.current) return
+    LocalPlayerPlatform.current.AnimatedCoverVideo(
+        url = url,
+        headers = headers,
+        playbackResource = playbackResource,
+        cacheKey = cacheKey,
+        videoBytes = videoBytes,
+        clips = clips,
+        playing = playing,
+        onError = onError,
+        onReadyChanged = onReadyChanged,
+        onFrame = onFrame,
+        modifier = modifier,
+    )
+}

@@ -238,6 +238,7 @@
     <string name="hidden_playlists_empty">Cap element ocult de la biblioteca</string>
     <string name="hidden_playlists_empty_desc">Els elements que amagues de la pantalla de la biblioteca apareixeran aquí.</string>
     <string name="hide_from_library">Amaga de la biblioteca</string>
+    <string name="hide_from_library_local">Amaga localment</string>
     <string name="hide_explicit">Amaga el contingut explícit</string>
     <string name="hide_explicit_desc">Amaga cançons explícites de la navegació, la cerca i la reproducció.</string>
     <string name="explicit_only">Mostra només cançons explícites</string>
@@ -271,10 +272,6 @@
     <string name="credits_collaborators_section">Col·laboradors</string>
     <string name="community_and_info">Comunitat i Informació</string>
     <string name="devmode_already_active" translatable="true">Devmode ja actiu</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribució</item>
-        <item quantity="other">%1$d contribucions</item>
-    </plurals>
     <string name="about_tab_team">Equip</string>
     <string name="about_tab_info">Informació</string>
     <string name="discord_enable_rich_presence">Habilita Rich Presence de Discord</string>
@@ -657,7 +654,6 @@
     <string name="device_connect_name_placeholder">El meu dispositiu</string>
     <string name="device_connect_name_hint">Com apareix aquest dispositiu als altres a la teva xarxa</string>
     <string name="device_connect_no_devices">Encara no s\u0027han trobat dispositius a la xarxa.</string>
-    <string name="device_connect_disconnect">Desconnectar</string>
     <string name="device_connect_rescan">Escanear de nou</string>
     <string name="device_connect_account_mismatch">Compte diferent</string>
     <string name="device_connect_grant_permission">Concedir permís</string>
@@ -668,7 +664,6 @@
     <string name="added_song">Afegit %1$s</string>
     <string name="added_to_named_playlist">Afegit a %1$s</string>
     <string name="add_to_favorites">Afegir als favorits</string>
-    <string name="again">De nou</string>
     <string name="api_key">clau API</string>
     <string name="ai_default_json_array_prompt">Indicació JSON-array precisa per defecte</string>
     <string name="ai_detector_model_automatic_only">Només s\u0027utilitza en mode automàtic</string>
@@ -681,8 +676,8 @@
     <string name="ai_same_provider_default">Mateix proveïdor per defecte</string>
     <string name="ai_api_key_label">Clau API d\u0027IA</string>
     <string name="ai_system_prompt_label">Prompt del sistema</string>
-    <string name="ai_translation_enable">Activa la traducció amb IA</string>
-    <string name="ai_translation_enable_description">Utilitza primer les traduccions en memòria cau i fusiona les sol·licituds de fons duplicades.</string>
+    <string name="ai_translation_enable">Tradueix les lletres</string>
+    <string name="ai_translation_enable_description">Mostra les lletres en el teu idioma sota les paraules originals.</string>
     <string name="ai_translation_for_track">Traducció amb IA per a aquesta pista</string>
     <string name="ai_translation_new_title">Nova traducció de lletres amb IA</string>
     <string name="ai_translation_new_desc">Crea una nova traducció</string>
@@ -710,7 +705,6 @@
     <string name="liquid">Líquid</string>
     <string name="browse">Explora</string>
     <string name="cached_audio">Àudio en cau</string>
-    <string name="checking_shazam_fingerprint">Generant l\u0027empremta i comprovant Shazam.</string>
     <string name="choose_lyrics">Tria lletra</string>
     <string name="clear_recent_from_searches_question">Esborrar cançons de les cerques recents?</string>
     <string name="clear_recent_searches_question">Esborrar cerques recents?</string>
@@ -783,7 +777,6 @@
     <string name="history_sort_listening_time">Temps d\u0027escolta</string>
     <string name="home_load_item_failed">No s\u0027ha pogut carregar %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Mantén el micròfon a prop de la música.</string>
     <string name="language_arabic">Àrab</string>
     <string name="language_belarusian">Bielorús</string>
     <string name="language_bulgarian">Búlgar</string>
@@ -835,11 +828,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detecta el ciríl·lic per línia</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Útil per a cançons que barregen diversos idiomes ciríl·lics.</string>
     <string name="lyrics_romanization_display">Visualització</string>
-    <string name="lyrics_romanization_enable">Romanitzar lletres</string>
-    <string name="lyrics_romanization_enable_description">Afegeix romanització local sota les línies de lletra coincidents sense peticions de xarxa.</string>
+    <string name="lyrics_romanization_enable">Lletres amb caràcters llatins</string>
+    <string name="lyrics_romanization_enable_description">Mostra amb caràcters llatins com sonen les lletres en idiomes com el japonès, el coreà o el rus.</string>
     <string name="lyrics_romanization_languages_description">Les línies només de hanzi xinès requereixen el mode de romanització IA per a un pinyin precís.</string>
     <string name="manual">Manual</string>
-    <string name="matching">Coincidència</string>
     <string name="metadata_refreshed">Metadades actualitzades</string>
     <string name="microphone_unavailable">Micròfon no disponible</string>
     <string name="mode">Mode</string>
@@ -851,7 +843,6 @@
     <string name="move_up">Puja</string>
     <string name="no_editable_playlists">Cap llista de reproducció editable</string>
     <string name="no_lyrics_provider_results">No s\u0027han trobat resultats del proveïdor</string>
-    <string name="no_match">Cap coincidència</string>
     <string name="no_matches">Cap coincidència</string>
     <string name="no_newer_metadata">No s\u0027han trobat metadades més noves</string>
     <string name="no_playable_items">No s\u0027han trobat elements reproduïbles</string>
@@ -882,7 +873,6 @@
     <string name="recognition_failed_with_code">No s\u0027ha pogut reconèixer (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permís de micròfon no concedit</string>
     <string name="recognition_no_match_try_clearer_section">No s\u0027ha trobat cap coincidència. Proveu un fragment més fort o clar.</string>
-    <string name="recognition_privacy_description">Metrolist enregistra una mostra breu local, en genera l\u0027empremta a l\u0027aparell i només envia l\u0027empremta per a la comparació.</string>
     <string name="recognition_service_temporarily_unavailable">Servei de Shazam temporalment no disponible</string>
     <string name="recognition_too_many_requests">Massa sol·licituds de reconeixement</string>
     <string name="recognize">Reconeix</string>
@@ -927,7 +917,6 @@
     <string name="settings_storage_used">%1$s utilitzat</string>
     <string name="share_album">Comparteix àlbum</string>
     <string name="share_artist">Comparteix artista</string>
-    <string name="share_export">Comparteix exportació</string>
     <string name="share_playlist">Comparteix llista de reproducció</string>
     <string name="share_podcast">Comparteix podcast</string>
     <string name="share_song">Comparteix cançó</string>
@@ -953,7 +942,6 @@
     <string name="song_saved_to_library_description">Guardat a la teva biblioteca</string>
     <string name="song_updated">Cançó actualitzada</string>
     <string name="source">Origen</string>
-    <string name="start_listening">Comença a escoltar</string>
     <string name="start_typing_to_search_music">Comença a escriure per buscar la teva música</string>
     <string name="statistics_activity">Activitat</string>
     <string name="statistics_detailed">Detallat</string>
@@ -1177,7 +1165,7 @@
     <string name="lyrics_romanize_title">Romanització</string>
     <string name="settings_ai_lyrics_translation">Traducció de lletres amb IA</string>
     <string name="update_available_title">Actualització disponible</string>
-    <string name="cast">Transmetre</string>
+    <string name="cast">Escolta al televisor i als altaveus</string>
     <string name="cast_to_device">Transmetre a un dispositiu</string>
     <string name="searching_for_cast_devices">Cercant dispositius…</string>
     <string name="no_cast_devices_found">No s\u0027han trobat dispositius FCast, Google Cast ni DLNA</string>
@@ -1990,18 +1978,11 @@
     <string name="settings_disable_wayland_fix">Desactivar la correcció d\u0027escala de Wayland</string>
     <string name="settings_disable_wayland_fix_description">Desactivar la detecció automàtica d\u0027escala per a les sessions de Wayland. Requereix un reinici.</string>
     <string name="shortcut_toggle_device_connect">Commutar el panell de connexió de dispositius</string>
-    <string name="device_connect_sync_active">La sincronització de reproducció està activa.</string>
     <string name="device_connect_sync_conflict">Deixeu la sessió actual abans de sincronitzar.</string>
     <string name="device_connect_sync_stale_queue">La cua ha canviat. Torna-ho a intentar.</string>
     <string name="device_connect_sync_too_large">Aquesta cua és massa gran per sincronitzar.</string>
-    <string name="device_connect_audio_outputs_title">Reprodueix l\u0027àudio a</string>
     <string name="device_connect_this_device_label">Aquest dispositiu</string>
-    <string name="device_connect_final_output_required">Almenys un dispositiu ha de reproduir àudio.</string>
-    <string name="device_connect_reconnecting">Reconnectant…</string>
-    <string name="device_connect_split_conflict">Les cues han canviat a ambdós costats. Connecteu de nou per triar-ne una.</string>
     <string name="device_connect_unshareable_queue">Aquesta cua conté fitxers locals i no es pot compartir.</string>
-    <string name="device_connect_handoff_pending">La transferència de \u0027Listen Together\u0027 està pendent.</string>
-    <string name="device_connect_handoff_failed">Listen Together no es va poder reprendre. La reproducció continua localment.</string>
     <string name="animated_cover_resolution_desc">Els clips amb una sola resolució utilitzen la resolució original.</string>
     <string name="youtube_canvas_quality">Qualitat del fons de YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolució dels vídeos musicals de YouTube que es mostren com a fons de Canvas.</string>
@@ -2033,6 +2014,29 @@
     <string name="widget_recognizer_channel_name">Reconeixement de música</string>
     <string name="widget_recognizer_channel_desc">Mostra una notificació en reconèixer una cançó amb el widget</string>
     <string name="widget_recognizer_notification_text">Enregistrant so per identificar la cançó…</string>
+    <string name="language_hinglish">Hinglish (alfabet llatí)</string>
+    <string name="connected_devices">Dispositius connectats</string>
+    <string name="available_devices">Dispositius disponibles</string>
+    <string name="no_device_connected">Cap dispositiu connectat</string>
+    <string name="no_device_available">Cap dispositiu disponible</string>
+    <string name="no_device_found">No s’ha trobat cap dispositiu</string>
+    <string name="no_compatible_devices">No s’ha trobat cap dispositiu compatible amb Google Cast, FCast, DLNA o Metrolist.</string>
+    <string name="show_player_cast_button">Mostra el botó de transmissió</string>
+    <string name="show_player_video_button">Mostra el selector d’àudio i vídeo</string>
+    <string name="onboarding_language_lyrics_description">Tria l’idioma de l’aplicació i com es mostren les lletres.</string>
+    <string name="onboarding_playback_description">Tria si vols mostrar vídeos i reproduir música en altres dispositius.</string>
+    <string name="app_language_description">L’idioma en què es mostra l’aplicació.</string>
+    <string name="play_music_videos_description">Mostra el vídeo de les cançons que en tenen (consumeix més dades).</string>
+    <string name="cast_description">Reprodueix música al televisor, al Chromecast o als altaveus Sonos connectats a la mateixa xarxa Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Escoltes</string>
+    <string name="statistics_chart_less">Menys</string>
+    <string name="statistics_chart_more">Més</string>
+    <string name="statistics_chart_hour">Hora</string>
+    <string name="collection_sort_most_played">Més reproduïdes</string>
+    <string name="library_grid_columns">Columnes de la graella de la biblioteca</string>
+    <string name="artist_play_all">Reprodueix-ho tot</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">La descàrrega de %1$d ha fallat</item>
         <item quantity="other">Les descàrregues de %1$d han fallat</item>

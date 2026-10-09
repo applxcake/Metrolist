@@ -248,6 +248,7 @@
     <string name="hidden_playlists_empty">Žádné skryté položky v knihovně</string>
     <string name="hidden_playlists_empty_desc">Položky skryté ze stránky Knihovny se zobrazí zde.</string>
     <string name="hide_from_library">Skrýt z knihovny</string>
+    <string name="hide_from_library_local">Skrýt místně</string>
     <string name="hide_explicit">Skrýt explicitní obsah</string>
     <string name="hide_explicit_desc">Skrýt explicitní skladby při procházení, vyhledávání a přehrávání.</string>
     <string name="explicit_only">Zobrazit pouze explicitní skladby</string>
@@ -281,12 +282,6 @@
     <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="community_and_info">Komunita &amp; Informace</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d přispěvatel</item>
-        <item quantity="few">%1$d přispěvatelé</item>
-        <item quantity="many">%1$d přispěvatelů</item>
-        <item quantity="other">%1$d přispěvatelů</item>
-    </plurals>
     <string name="about_tab_team">Tým</string>
     <string name="about_tab_info">Informace</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>
@@ -677,7 +672,6 @@
     <string name="device_connect_name_placeholder">Moje zařízení</string>
     <string name="device_connect_name_hint">Jak se toto zařízení zobrazuje ostatním v tvé síti</string>
     <string name="device_connect_no_devices">Žádné zařízení zatím nebyla nalezena na síti.</string>
-    <string name="device_connect_disconnect">Odpojit</string>
     <string name="device_connect_rescan">Znovu prohledat</string>
     <string name="device_connect_account_mismatch">Jiný účet</string>
     <string name="device_connect_grant_permission">Udělit oprávnění</string>
@@ -688,7 +682,6 @@
     <string name="added_song">Přidáno %1$s</string>
     <string name="added_to_named_playlist">Přidáno do %1$s</string>
     <string name="add_to_favorites">Přidat do oblíbených</string>
-    <string name="again">Opakovat</string>
     <string name="api_key">API klíč</string>
     <string name="ai_default_json_array_prompt">Výchozí přesný prompt pro JSON pole</string>
     <string name="ai_detector_model_automatic_only">Použít pouze v automatickém režimu</string>
@@ -701,8 +694,8 @@
     <string name="ai_same_provider_default">Stejné jako výchozí nastavení poskytovatele</string>
     <string name="ai_api_key_label">AI API klíč</string>
     <string name="ai_system_prompt_label">Systémový prompt</string>
-    <string name="ai_translation_enable">Povolit AI překlad</string>
-    <string name="ai_translation_enable_description">Použít nejprve překlady v mezipaměti a sloučit duplicitní požadavky na pozadí</string>
+    <string name="ai_translation_enable">Překládat texty písní</string>
+    <string name="ai_translation_enable_description">Zobrazí text písně ve vašem jazyce pod původními slovy.</string>
     <string name="ai_translation_for_track">AI překlad pro tuto skladbu</string>
     <string name="ai_translation_new_title">Nový AI překlad textu skladby</string>
     <string name="ai_translation_new_desc">Vytvořit nový překlad</string>
@@ -730,7 +723,6 @@
     <string name="liquid">Kapalný</string>
     <string name="browse">Procházet</string>
     <string name="cached_audio">Audio v mezipaměti</string>
-    <string name="checking_shazam_fingerprint">Generování digitálního otisku a kontrolování Shazamu.</string>
     <string name="choose_lyrics">Vybrat text skladby</string>
     <string name="clear_recent_from_searches_question">Vymazat skladby z nedávného vyhledávání?</string>
     <string name="clear_recent_searches_question">Vymazat nedávná vyhledávání?</string>
@@ -804,7 +796,6 @@
     <string name="history_sort_listening_time">Čas poslechu</string>
     <string name="home_load_item_failed">Nepodařilo se načíst %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Drž mikrofon blízko skladby.</string>
     <string name="language_arabic">Arabština</string>
     <string name="language_belarusian">Běloruština</string>
     <string name="language_bulgarian">Bulharština</string>
@@ -856,11 +847,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detekovat cyrilici řádek po řádku</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Užitečné pro skladby, které kombinují několik jazyků s cyrilicí.</string>
     <string name="lyrics_romanization_display">Zobrazení</string>
-    <string name="lyrics_romanization_enable">Přepsat text skladby do latinky</string>
-    <string name="lyrics_romanization_enable_description">Přidává lokální přepis do latinky pod odpovídajícími verši bez nutnosti připojení k síti</string>
+    <string name="lyrics_romanization_enable">Texty písní latinkou</string>
+    <string name="lyrics_romanization_enable_description">Ukáže latinkou, jak se vyslovují texty v jazycích jako japonština, korejština nebo ruština.</string>
     <string name="lyrics_romanization_languages_description">Řádky pouze s čínskými znaky vyžadují režím AI pro přepis do latinky pro přesný pinyin.</string>
     <string name="manual">Manuální</string>
-    <string name="matching">Hledání shody</string>
     <string name="metadata_refreshed">Metadata obnoveny</string>
     <string name="microphone_unavailable">Mikrofon není dostupný</string>
     <string name="mode">Režim</string>
@@ -872,7 +862,6 @@
     <string name="move_up">Posunout nahoru</string>
     <string name="no_editable_playlists">Žádné upravitelné playlisty</string>
     <string name="no_lyrics_provider_results">Nebyly nalezeny žádné výsledky poskytovatele</string>
-    <string name="no_match">Žádná shoda</string>
     <string name="no_matches">Žádné shody</string>
     <string name="no_newer_metadata">Nebyla nalezena novější metadata</string>
     <string name="no_playable_items">Nebyly nalezeny přehratelné položky</string>
@@ -903,7 +892,6 @@
     <string name="recognition_failed_with_code">Rozpoznávání selhalo (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Oprávnění k mikrofonu nebylo uděleno</string>
     <string name="recognition_no_match_try_clearer_section">Nebyla nalezena žádná shoda. Zkus hlasitější nebo čistější část.</string>
-    <string name="recognition_privacy_description">Metrolist nahrává krátký lokální ukázku, vytvoří digitální podpis na zařízení a poté odešle pouze digitální podpis pro nalezení shody.</string>
     <string name="recognition_service_temporarily_unavailable">Služba Shazam dočasně nedostupná</string>
     <string name="recognition_too_many_requests">Příliš mnoho požadávků na rozpozvávání</string>
     <string name="recognize">Rozpoznat</string>
@@ -948,7 +936,6 @@
     <string name="settings_storage_used">Využito %1$s</string>
     <string name="share_album">Sdílet album</string>
     <string name="share_artist">Sdílet umělce</string>
-    <string name="share_export">Slídel export</string>
     <string name="share_playlist">Sdílet playlist</string>
     <string name="share_podcast">Sdílet podcast</string>
     <string name="share_song">Sdílett skladbu</string>
@@ -974,7 +961,6 @@
     <string name="song_saved_to_library_description">Uloženo do tvé knihovny</string>
     <string name="song_updated">Skladba aktualizována</string>
     <string name="source">Zdroj</string>
-    <string name="start_listening">Začít poslouchat</string>
     <string name="start_typing_to_search_music">Začni psát pro vyhledávání tvých skladeb</string>
     <string name="statistics_activity">Aktivita</string>
     <string name="statistics_detailed">Podrobné</string>
@@ -1244,7 +1230,7 @@
     <string name="lyrics_romanize_title">Přepis do latinky</string>
     <string name="settings_ai_lyrics_translation">Překlad textů skladeb pomocí AI</string>
     <string name="update_available_title">Aktualizace je dostupná</string>
-    <string name="cast">Sdílení obrazovky</string>
+    <string name="cast">Přehrávat na TV a reproduktorech</string>
     <string name="cast_to_device">Sdílet obrazovku na zařízení</string>
     <string name="searching_for_cast_devices">Vyhledávají se zařízení…</string>
     <string name="no_cast_devices_found">Nebyla nalezena žádná FCast, Google Cast nebo DLNA zařízení</string>
@@ -1984,18 +1970,11 @@
     <string name="video_stats_resolution">Rozlišení</string>
     <string name="video_stats_current_fps">Aktuální FPS</string>
     <string name="video_stats_position_vol">Pozice / Hlasitost</string>
-    <string name="device_connect_sync_active">Synchronizace přehrávání je aktivní.</string>
     <string name="device_connect_sync_conflict">Opustit současnou relaci před synchronizací.</string>
     <string name="device_connect_sync_stale_queue">Fronta se změnila. Zkus to znovu.</string>
     <string name="device_connect_sync_too_large">Fronta je příliš velká na synchronizaci.</string>
-    <string name="device_connect_audio_outputs_title">Přehrát audio na</string>
     <string name="device_connect_this_device_label">Toto zařízení</string>
-    <string name="device_connect_final_output_required">Alespoň jedno zařízení musí přehrávat audio.</string>
-    <string name="device_connect_reconnecting">Připojování znovu…</string>
-    <string name="device_connect_split_conflict">Fronty se změnily na obou stranách. Připojte se znovu, abyste si vybrali jednu.</string>
     <string name="device_connect_unshareable_queue">Tato fronta obsahujhe lokální soubory a nelze ji sdílet.</string>
-    <string name="device_connect_handoff_pending">Probíhá předání relace Poslouchat společně.</string>
-    <string name="device_connect_handoff_failed">Nepodařilo se obnovit relaci Poslouchat společně. Přehrávání pokračuje lokálně.</string>
     <string name="canvas">Plátno</string>
     <string name="import_amazon_selected_count">%1$d vybráno</string>
     <string name="select_download_directory">Vybrat adresář pro stahování</string>
@@ -2112,6 +2091,29 @@
     <string name="history_playlist_monthly">Měsíční top skladby</string>
     <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné.</string>
     <string name="history_playlist_weekly">Týdenní top skladby</string>
+    <string name="language_hinglish">Hinglish (latinka)</string>
+    <string name="connected_devices">Připojená zařízení</string>
+    <string name="available_devices">Dostupná zařízení</string>
+    <string name="no_device_connected">Žádné připojené zařízení</string>
+    <string name="no_device_available">Žádné dostupné zařízení</string>
+    <string name="no_device_found">Nebylo nalezeno žádné zařízení</string>
+    <string name="no_compatible_devices">Nebylo nalezeno zařízení kompatibilní s Google Cast, FCast, DLNA nebo Metrolist.</string>
+    <string name="show_player_cast_button">Zobrazit tlačítko odesílání</string>
+    <string name="show_player_video_button">Zobrazit přepínač zvuku a videa</string>
+    <string name="onboarding_language_lyrics_description">Vyberte jazyk aplikace a způsob zobrazení textů písní.</string>
+    <string name="onboarding_playback_description">Vyberte, zda zobrazovat videa a přehrávat hudbu na dalších zařízeních.</string>
+    <string name="app_language_description">Jazyk, ve kterém se aplikace zobrazuje.</string>
+    <string name="play_music_videos_description">Zobrazí video u písní, které ho mají (spotřebuje více dat).</string>
+    <string name="cast_description">Přehrává hudbu na televizi, Chromecastu nebo reproduktorech Sonos ve stejné síti Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Poslechy</string>
+    <string name="statistics_chart_less">Méně</string>
+    <string name="statistics_chart_more">Více</string>
+    <string name="statistics_chart_hour">Hodina</string>
+    <string name="collection_sort_most_played">Nejpřehrávanější</string>
+    <string name="library_grid_columns">Sloupce mřížky knihovny</string>
+    <string name="artist_play_all">Přehrát vše</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">%1$d se nepodařilo stáhnout</item>
         <item quantity="few">%1$d se nepodařilo stáhnout</item>

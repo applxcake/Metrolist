@@ -155,6 +155,41 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun transientReconnectKeepsCachedBytesAndThePlaybackClock() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val clocks = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = 6L,
+                streamFactory = { initial, position ->
+                    starts += initial
+                    flow {
+                        if (starts.size == 1) {
+                            emit(chunk("abc", 0))
+                            throw IOException("connection lost")
+                        }
+                        clocks += position()
+                        emit(chunk("def", 3))
+                    }
+                },
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            repeat(2) { assertFailsWith<IOException> { input.read() } }
+            input.updatePlaybackPosition(42_345L)
+            input.seekToMediaPosition(3L)
+            assertContentEquals("def".encodeToByteArray(), input.readNBytes(3))
+            assertEquals(listOf(0L, 32_345L), starts)
+            assertEquals(listOf(42_345L), clocks)
+            input.seekToMediaPosition(0L)
+            assertContentEquals("abcdef".encodeToByteArray(), input.readNBytes(6))
+            assertEquals(2, starts.size)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun streamFailureIsNotReportedAsEndOfFile() {
         val input =
             SabrInputStream(
@@ -169,7 +204,7 @@ class SabrInputStreamTest {
             val error = assertFailsWith<IOException> { input.read() }
             assertEquals("transport failed", error.cause?.message)
             assertNotNull(input.streamFailure)
-            assertEquals(-1, input.read())
+            assertFailsWith<IOException> { input.read() }
         } finally {
             input.close()
         }

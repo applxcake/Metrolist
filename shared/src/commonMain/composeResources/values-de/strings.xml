@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Keine ausgeblendeten Bibliothekselemente</string>
     <string name="hidden_playlists_empty_desc">Elemente, die du aus der Bibliothek ausblendest, werden hier erscheinen.</string>
     <string name="hide_from_library">Aus Bibliothek ausblenden</string>
+    <string name="hide_from_library_local">Lokal ausblenden</string>
     <string name="hide_explicit">Explizite Inhalte ausblenden</string>
     <string name="hide_explicit_desc">Explizite Songs beim Durchsuchen, in der Suche und bei der Wiedergabe ausblenden.</string>
     <string name="explicit_only">Nur explizite Songs anzeigen</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Mitwirkende</string>
     <string name="community_and_info">Community &amp; Infos</string>
     <string name="devmode_already_active" translatable="true">Entwicklermodus bereits aktiv</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d Beitrag</item>
-        <item quantity="other">%1$d Beiträge</item>
-    </plurals>
     <string name="about_tab_team">Team</string>
     <string name="about_tab_info">Infos</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence aktivieren</string>
@@ -651,7 +648,6 @@
     <string name="device_connect_name_placeholder">Mein Gerät</string>
     <string name="device_connect_name_hint">Wie dieses Gerät anderen im Netzwerk angezeigt wird</string>
     <string name="device_connect_no_devices">Es wurden noch keine Geräte im Netzwerk gefunden.</string>
-    <string name="device_connect_disconnect">Verbindung trennen</string>
     <string name="device_connect_rescan">Erneut scannen</string>
     <string name="device_connect_account_mismatch">Anderer Account</string>
     <string name="device_connect_permission_needed">Zugriff auf das lokale Netzwerk ist erforderlich, um Geräte zu finden und sich zu verbinden.</string>
@@ -663,7 +659,6 @@
     <string name="added_song">%1$s hinzugefügt</string>
     <string name="added_to_named_playlist">Zu %1$s hinzugefügt</string>
     <string name="add_to_favorites">Zu Favoriten hinzufügen</string>
-    <string name="again">Nochmal</string>
     <string name="api_key">API-Schlüssel</string>
     <string name="ai_default_json_array_prompt">Standard-Prompt für präzises JSON-Array</string>
     <string name="ai_detector_model_automatic_only">Nur im automatischen Modus verwendet</string>
@@ -676,8 +671,8 @@
     <string name="ai_same_provider_default">Standard desselben Anbieters</string>
     <string name="ai_api_key_label">KI-API-Schlüssel</string>
     <string name="ai_system_prompt_label">System-Prompt</string>
-    <string name="ai_translation_enable">KI-Übersetzung aktivieren</string>
-    <string name="ai_translation_enable_description">Verwendet zuerst gecachte Übersetzungen und fasst duplizierte Hintergrundanfragen zusammen.</string>
+    <string name="ai_translation_enable">Liedtexte übersetzen</string>
+    <string name="ai_translation_enable_description">Zeigt Liedtexte in deiner Sprache unter den ursprünglichen Zeilen an.</string>
     <string name="ai_translation_for_track">KI-Übersetzung für diesen Song</string>
     <string name="ai_translation_new_title">Neue KI-Lyrics-Übersetzung</string>
     <string name="ai_translation_new_desc">Erstelle eine neue Übersetzung</string>
@@ -705,7 +700,6 @@
     <string name="liquid">Flüssig</string>
     <string name="browse">Durchsuchen</string>
     <string name="cached_audio">Gecachtes Audio</string>
-    <string name="checking_shazam_fingerprint">Generiere einen Fingerprint und gleiche ihn mit Shazam ab.</string>
     <string name="choose_lyrics">Wähle Lyrics</string>
     <string name="clear_recent_from_searches_question">Songs von kürzlichen Suchanfragen entfernen?</string>
     <string name="clear_recent_searches_question">Kürzliche Suchen leeren?</string>
@@ -782,7 +776,6 @@
     <string name="home_load_item_failed">Konnte %1$s nicht laden</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Halte das Mikrofon nah an die Musik.</string>
     <string name="language_arabic">Arabisch</string>
     <string name="language_belarusian">Weißrussisch</string>
     <string name="language_bulgarian">Bulgarisch</string>
@@ -834,11 +827,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen.</string>
     <string name="lyrics_romanization_display">Anzeige</string>
-    <string name="lyrics_romanization_enable">Lyrics romanisieren</string>
-    <string name="lyrics_romanization_enable_description">Fügt lokale Romanisierung unter passenden Zeilen hinzu, ohne Netzwerkaufrufe.</string>
+    <string name="lyrics_romanization_enable">Liedtexte in lateinischen Buchstaben</string>
+    <string name="lyrics_romanization_enable_description">Zeigt in lateinischen Buchstaben, wie Liedtexte etwa auf Japanisch, Koreanisch oder Russisch ausgesprochen werden.</string>
     <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin.</string>
     <string name="manual">Manuell</string>
-    <string name="matching">Übereinstimmend</string>
     <string name="metadata_refreshed">Metadaten aktualisiert</string>
     <string name="microphone_unavailable">Mikrofon nicht verfügbar</string>
     <string name="mode">Modus</string>
@@ -850,7 +842,6 @@
     <string name="move_up">Nach oben bewegen</string>
     <string name="no_editable_playlists">Keine bearbeitbaren Playlists</string>
     <string name="no_lyrics_provider_results">Keine Anbieterergebnisse gefunden</string>
-    <string name="no_match">Keine Übereinstimmung</string>
     <string name="no_matches">Keine Übereinstimmungen</string>
     <string name="no_newer_metadata">Keine neueren Metadaten gefunden</string>
     <string name="no_playable_items">Keine abspielbaren Einträge gefunden</string>
@@ -881,7 +872,6 @@
     <string name="recognition_failed_with_code">Erkennung fehlgeschlagen (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofon-Berechtigung nicht gewährt</string>
     <string name="recognition_no_match_try_clearer_section">Keine Übereinstimmung gefunden. Versuche eine lautere oder klarere Sektion.</string>
-    <string name="recognition_privacy_description">Metrolist zeichnet einen kurzen lokalen Ausschnitt auf, erstellt auf dem Gerät einen Fingerprint und sendet nur den Fingerprint zum Abgleich.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam-Dienst temporär nicht verfügbar</string>
     <string name="recognition_too_many_requests">Zu viele Erkennungsanfragen</string>
     <string name="recognize">Erkennen</string>
@@ -926,7 +916,6 @@
     <string name="settings_storage_used">%1$s verwendet</string>
     <string name="share_album">Album teilen</string>
     <string name="share_artist">Künstler teilen</string>
-    <string name="share_export">Export teilen</string>
     <string name="share_playlist">Playlist teilen</string>
     <string name="share_podcast">Podcast teilen</string>
     <string name="share_song">Song teilen</string>
@@ -952,7 +941,6 @@
     <string name="song_saved_to_library_description">In deiner Bibliothek gespeichert</string>
     <string name="song_updated">Song aktualisiert</string>
     <string name="source">Quelle</string>
-    <string name="start_listening">Starte Anhören</string>
     <string name="start_typing_to_search_music">Tippe, um Musik zu suchen</string>
     <string name="statistics_activity">Aktivität</string>
     <string name="statistics_detailed">Detailliert</string>
@@ -1177,7 +1165,7 @@
     <string name="lyrics_offset">Lyrics-Offset</string>
     <string name="settings_ai_lyrics_translation">KI-Lyrics-Übersetzung</string>
     <string name="update_available_title">Update verfügbar</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Auf Fernsehern und Lautsprechern abspielen</string>
     <string name="cast_to_device">Auf ein Gerät übertragen</string>
     <string name="searching_for_cast_devices">Suche nach Geräten…</string>
     <string name="no_cast_devices_found">Keine FCast-, Google Cast- oder DLNA-Geräte gefunden</string>
@@ -1960,13 +1948,9 @@
     <string name="lastfm_scrobble_percentage">Prozent: %1$d%2$s</string>
     <string name="device_connect_forget_title">%1$s vergessen?</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
-    <string name="device_connect_audio_outputs_title">Audio-Wiedergabe an</string>
-    <string name="device_connect_split_conflict">Die Warteschlangen haben sich auf beiden Seiten geändert. Verbinde dich neu, um eine auszuwählen.</string>
     <string name="device_connect_pair_same_account_message">%1$s nutzt den selben Account. Dieses Gerät zulassen?</string>
     <string name="device_connect_pair_code_accessibility">Kopplungscode: %1$s</string>
     <string name="device_connect_picker_title">Mit einem Gerät verbinden</string>
-    <string name="device_connect_handoff_pending">Die Übergabe von gemeinsam hören steht noch aus.</string>
-    <string name="device_connect_final_output_required">Mindestens ein Gerät muss Audio wiedergeben.</string>
     <string name="device_connect_forget_message">Dieses Gerät muss erneut gekoppelt werden, bevor es sich wieder verbinden kann.</string>
     <string name="device_connect_sync_conflict">Bitte verlasse die aktuelle Sitzung vor der Synchronisation.</string>
     <string name="device_connect_pair_code_message">Bestätige, dass dieser Code auf %1$s übereinstimmt, und genehmige die Anfrage dann auf beiden Geräten.</string>
@@ -1982,9 +1966,7 @@
     <string name="shortcut_toggle_device_connect">Geräteverbindungs-Panel ein-/ausblenden</string>
     <string name="device_connect_sync_stale_queue">Die Warteschlange hat sich geändert. Versuche es erneut.</string>
     <string name="device_connect_sync_too_large">Diese Warteschlange ist zu groß zum Synchronisieren.</string>
-    <string name="device_connect_reconnecting">Wiederverbinden…</string>
     <string name="device_connect_unshareable_queue">Diese Warteschlange enthält lokale Dateien und kann nicht geteilt werden.</string>
-    <string name="device_connect_handoff_failed">Gemeinsam hören konnte nicht fortgesetzt werden. Die Wiedergabe wird lokal fortgesetzt.</string>
     <string name="device_connect_signed_out_pairing">Abgemeldet: Vergleiche den Pairing-Code auf beiden Geräten vor dem Bestätigen.</string>
     <string name="device_connect_pair_title">Mit %1$s verbinden?</string>
     <string name="device_connect_paired">Gekoppelt</string>
@@ -1994,7 +1976,6 @@
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Unbekanntes Gerät</string>
     <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
-    <string name="device_connect_sync_active">Die Wiedergabesynchronisation ist aktiv.</string>
     <string name="device_connect_this_device_label">Dieses Gerät</string>
     <string name="device_connect_pair">Koppeln</string>
     <string name="canvas">Canvas</string>
@@ -2033,6 +2014,29 @@
     <string name="history_playlist_weekly">Wöchentliche Top-Songs</string>
     <string name="history_playlist_monthly">Monatliche Top-Songs</string>
     <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar.</string>
+    <string name="language_hinglish">Hinglish (lateinische Schrift)</string>
+    <string name="connected_devices">Verbundene Geräte</string>
+    <string name="available_devices">Verfügbare Geräte</string>
+    <string name="no_device_connected">Kein Gerät verbunden</string>
+    <string name="no_device_available">Kein Gerät verfügbar</string>
+    <string name="no_device_found">Kein Gerät gefunden</string>
+    <string name="no_compatible_devices">Kein mit Google Cast, FCast, DLNA oder Metrolist kompatibles Gerät gefunden.</string>
+    <string name="show_player_cast_button">Cast-Schaltfläche anzeigen</string>
+    <string name="show_player_video_button">Audio-/Videoauswahl anzeigen</string>
+    <string name="onboarding_language_lyrics_description">Wähle die Sprache der App und wie Liedtexte angezeigt werden.</string>
+    <string name="onboarding_playback_description">Wähle, ob du Videos sehen und Musik auf anderen Geräten abspielen möchtest.</string>
+    <string name="app_language_description">Die Sprache, in der die App angezeigt wird.</string>
+    <string name="play_music_videos_description">Zeigt bei Liedern mit Musikvideo das Video an (verbraucht mehr Daten).</string>
+    <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Wiedergaben</string>
+    <string name="statistics_chart_less">Weniger</string>
+    <string name="statistics_chart_more">Mehr</string>
+    <string name="statistics_chart_hour">Stunde</string>
+    <string name="collection_sort_most_played">Meistgespielt</string>
+    <string name="library_grid_columns">Spalten im Bibliotheksraster</string>
+    <string name="artist_play_all">Alle abspielen</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">%1$d Download fehlgeschlagen</item>
         <item quantity="other">%1$d Downloads fehlgeschlagen</item>

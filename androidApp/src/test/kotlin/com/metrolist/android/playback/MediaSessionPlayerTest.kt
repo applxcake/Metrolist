@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
@@ -20,6 +21,7 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
@@ -37,15 +39,22 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
 @UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [33])
 class MediaSessionPlayerTest {
     @Before
     fun isolateSettings() {
@@ -55,6 +64,117 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun `browse playback commands are available unless guest playback is locked`() {
+        val locked = MutableStateFlow(false)
+        val backend = RecordingPlaybackPlayer(emptyList())
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked.value },
+                    isPlaybackLockedFlow = locked,
+                    scope = scope,
+                )
+            for (command in listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_PREPARE, Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                assertTrue(adapter.isCommandAvailable(command))
+                assertTrue(automotivePlayerCommands().contains(command))
+                assertTrue(isGuestRestrictedPlayerCommand(command))
+            }
+            locked.value = true
+            assertFalse(adapter.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM))
+            assertFalse(adapter.isCommandAvailable(Player.COMMAND_PREPARE))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `playback ticks and unchanged display metadata do not republish the Auto queue`() {
+        val original = song("track").copy(artists = listOf(ArtistTiny(id = "artist", name = "Original")))
+        val backend = RecordingPlaybackPlayer(listOf(original))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            adapter.currentTimeline.getWindow(0, Timeline.Window())
+            val timelines = mutableListOf<Timeline>()
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onTimelineChanged(
+                        timeline: Timeline,
+                        reason: Int,
+                    ) {
+                        timelines += timeline
+                    }
+                },
+            )
+            repeat(5) { tick ->
+                backend.currentPosition.value = tick * 500L
+                backend.player.updateQueueItems(mapOf(0 to original.copy(libraryAddedAt = tick.toLong())))
+                ArtistNameAliases.restore(mapOf("unrelated" to "Alias $tick"))
+                Snapshot.sendApplyNotifications()
+                adapter.currentTimeline
+            }
+            assertTrue(timelines.isEmpty())
+            ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
+            Snapshot.sendApplyNotifications()
+            assertEquals(1, timelines.size)
+            assertEquals(
+                "Renamed",
+                timelines
+                    .single()
+                    .getWindow(0, Timeline.Window())
+                    .mediaItem.mediaMetadata.artist,
+            )
+            timelines.clear()
+            backend.player.updateQueueItems(mapOf(0 to original.copy(title = "Edited")))
+            assertEquals(1, timelines.size)
+            assertEquals(
+                "Edited",
+                timelines
+                    .single()
+                    .getWindow(0, Timeline.Window())
+                    .mediaItem.mediaMetadata.title,
+            )
+            adapter.clearMediaItems()
+            assertTrue(timelines.last().isEmpty)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `current media item cache reuses objects and invalidates metadata and queue identity`() {
+        val cache = MediaSessionItemCache()
+        val original = song("track")
+        val first = cache.get(original, 1L)
+        assertSame(first, cache.get(original, 1L))
+        val edited = cache.get(original.copy(customTitle = "Changed"), 1L)
+        assertEquals("Changed", edited?.mediaMetadata?.title)
+        assertNotSame(first, edited)
+        val moved = cache.get(original, 2L)
+        assertNotSame(first, moved)
+        assertEquals(null, cache.get(null))
+    }
+
+    @Test
+    fun `notification clock tolerates sampling jitter but invalidates seeks and pause`() {
+        assertTrue(notificationClockUnchanged(10_000, 10_090))
+        assertTrue(notificationClockUnchanged(null, null))
+        assertFalse(notificationClockUnchanged(10_000, 12_000))
+        assertFalse(notificationClockUnchanged(10_000, null))
+        assertFalse(notificationClockUnchanged(null, 10_000))
     }
 
     @Test
@@ -219,10 +339,9 @@ class MediaSessionPlayerTest {
             },
         )
 
-        backend.songQueue.value = listOf(next)
-        timelineUpdates = 0
-        backend.currentSong.value = next
+        backend.player.setQueue(listOf(next))
         assertEquals(1, timelineUpdates)
+        assertEquals("next", adapter.currentMediaItem?.mediaMetadata?.title)
 
         castState.value = castState(generation = 2, durationMs = 20_000)
         assertEquals(2, timelineUpdates)
@@ -259,10 +378,9 @@ class MediaSessionPlayerTest {
             },
         )
 
-        backend.songQueue.value = listOf(next)
-        timelineUpdates = 0
-        backend.currentSong.value = next
+        backend.player.setQueue(listOf(next))
         assertEquals(1, timelineUpdates)
+        assertEquals("next", adapter.currentMediaItem?.mediaMetadata?.title)
 
         castState.value = castState(generation = 2, durationMs = 29_000)
         assertEquals(2, timelineUpdates)
@@ -362,7 +480,7 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `local lifecycle callbacks preserve connected cast state`() {
+    fun `local lifecycle changes preserve cast state without redundant callbacks`() {
         val backend =
             RecordingPlaybackPlayer(listOf(song("song"))).apply {
                 playbackState.value = Player.STATE_READY
@@ -380,16 +498,19 @@ class MediaSessionPlayerTest {
                 remotePlaybackState = remoteState,
                 scope = scope,
             )
-        var isPlaying = false
-        var wantsPlayback = false
-        var playbackState = Player.STATE_IDLE
+        var isPlaying = adapter.isPlaying
+        var wantsPlayback = adapter.playWhenReady
+        var playbackState = adapter.playbackState
+        var callbacks = 0
         adapter.addListener(
             object : Player.Listener {
                 override fun onIsPlayingChanged(value: Boolean) {
+                    callbacks++
                     isPlaying = value
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
+                    callbacks++
                     playbackState = state
                 }
 
@@ -397,6 +518,7 @@ class MediaSessionPlayerTest {
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
+                    callbacks++
                     wantsPlayback = playWhenReady
                 }
             },
@@ -409,6 +531,12 @@ class MediaSessionPlayerTest {
         assertEquals(true, wantsPlayback)
         assertEquals(Player.STATE_READY, playbackState)
 
+        assertEquals(0, callbacks)
+        remoteState.value = remoteState.value.copy(isPlaying = false)
+        assertFalse(isPlaying)
+        assertFalse(wantsPlayback)
+        assertEquals(Player.STATE_READY, playbackState)
+        assertTrue(callbacks > 0)
         scope.cancel()
     }
 
@@ -1244,6 +1372,37 @@ class MediaSessionPlayerTest {
         assertEquals("playing", backend.coreCurrentSong?.id)
         assertEquals(true, backend.lastSetQueueStartPlaying)
         scope.cancel()
+    }
+
+    @Test
+    fun `adding after dismissal replaces retained queue and prepares without autoplay`() {
+        val songs = listOf("old", "added", "next").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old"), songs.getValue("added")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val queueChanges = mutableListOf<Boolean>()
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    musicPlayer = backend.player,
+                    repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    mediaItemResolver = { songs[it.mediaId] },
+                    onQueueChanged = queueChanges::add,
+                    scope = scope,
+                )
+            backend.currentSong.value = null
+            backend.playbackState.value = Player.STATE_IDLE
+            adapter.addMediaItems(mutableListOf(mediaItem("added"), mediaItem("next")))
+            assertEquals(listOf("added", "next"), backend.songQueue.value.map(SongItem::id))
+            assertEquals("added", backend.currentSong.value?.id)
+            assertEquals(0, backend.coreCurrentMediaItemIndex)
+            assertEquals(false, backend.lastSetQueueStartPlaying)
+            assertEquals(true, backend.lastSetQueuePreparePlayback)
+            assertEquals(listOf(true), queueChanges)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.metrolist.shared.model
 
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -10,6 +12,53 @@ class PlaylistSongSortingTest {
             song("1", "Same", "Alpha", "First", 100, 2020),
             song("3", "Other", "Gamma", null, null, null),
         )
+
+    @Test
+    fun likedDateOrderUsesNewestFirstSnapshotAndKeepsOriginalOrder() {
+        val newestFirst = listOf(songs[2], songs[0], songs[1])
+        assertEquals(newestFirst, newestFirst.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING))
+        assertEquals(newestFirst.reversed(), newestFirst.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING))
+        for (direction in SortDirection.entries) {
+            assertEquals(newestFirst, newestFirst.sortedForLikedPlaylist(PlaylistSongSort.ORIGINAL, direction))
+            assertEquals(
+                newestFirst.sortedForPlaylist(PlaylistSongSort.TITLE, direction),
+                newestFirst.sortedForLikedPlaylist(PlaylistSongSort.TITLE, direction),
+            )
+        }
+    }
+
+    @Test
+    fun existingPersistedSortStillRestoresTheSameOption() {
+        val preferences = MapSettings().apply { putInt("playlistSongSort", 1) }
+        assertEquals(PlaylistSongSort.TITLE, Settings(preferences).playlistSongSort)
+    }
+
+    @Test
+    fun originalOrderIgnoresPreviousSortDirectionAndKeysSurviveMoves() {
+        assertEquals(songs, songs.sortedForPlaylist(PlaylistSongSort.ORIGINAL, SortDirection.DESCENDING))
+        val reordered = listOf(songs[2], songs[0], songs[1])
+        val before = songs.zip(songs.playlistLazyItemKeys()).toMap()
+        val after = reordered.zip(reordered.playlistLazyItemKeys()).toMap()
+        assertEquals(before, after)
+        val duplicates = listOf(songs[0], songs[0].copy(), songs[1])
+        assertEquals(3, duplicates.playlistLazyItemKeys().toSet().size)
+    }
+
+    @Test
+    fun playlistOccurrenceKeysRemainStableThroughoutConsecutiveMoves() {
+        val entries = (0..7).map { songs[it % songs.size].copy(playlistSetVideoId = "entry-$it") }
+        val reordered = entries.toMutableList()
+        val originalKeys = entries.zip(entries.playlistLazyItemKeys()).toMap()
+        val moving = entries[1]
+
+        for (targetIndex in listOf(2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0)) {
+            reordered.add(targetIndex, reordered.removeAt(reordered.indexOf(moving)))
+            val currentKeys = reordered.playlistLazyItemKeys()
+            assertEquals(originalKeys, reordered.zip(currentKeys).toMap())
+            assertEquals(originalKeys.getValue(moving), currentKeys[targetIndex])
+        }
+        assertEquals(listOf(moving) + entries.filterNot { it == moving }, reordered)
+    }
 
     @Test
     fun supportsEveryPlaylistSortWithoutMutatingInput() {
@@ -53,18 +102,10 @@ class PlaylistSongSortingTest {
     fun lazyItemKeysDisambiguateDuplicatePlaylistOccurrences() {
         val duplicate = songs.first().copy(playlistSetVideoId = "set-video-id")
 
-        assertEquals("set-video-id@0", duplicate.playlistLazyItemKey(0))
-        assertEquals("set-video-id@1", duplicate.playlistLazyItemKey(1))
-    }
-
-    @Test
-    fun displayedPlaylistSongKeysIndexByRenderedPosition() {
-        val sorted = songs.sortedForPlaylist(PlaylistSongSort.TITLE, SortDirection.ASCENDING)
-        val keys = sorted.mapIndexed { index, song -> song.playlistLazyItemKey(index) to index }.toMap()
-
-        sorted.forEachIndexed { index, song ->
-            assertEquals(index, keys[song.playlistLazyItemKey(index)])
-        }
+        assertEquals(
+            listOf("playlist_song:set-video-id@0", "playlist_song:set-video-id@1"),
+            listOf(duplicate, duplicate).playlistLazyItemKeys(),
+        )
     }
 
     @Test

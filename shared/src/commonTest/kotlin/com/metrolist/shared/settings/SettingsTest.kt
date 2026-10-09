@@ -2,8 +2,10 @@ package com.metrolist.shared.settings
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
+import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
+import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,11 +15,53 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun existingLibrarySortKeepsItsDirectionUntilChanged() {
+        val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
+        val settings = Settings(backing)
+        assertEquals(SortDirection.ASCENDING, settings.librarySortDirection)
+        settings.librarySortDirection = SortDirection.DESCENDING
+        assertEquals(SortDirection.DESCENDING, Settings(backing).librarySortDirection)
+    }
+
+    @Test
+    fun libraryColumnsPersistAndSurviveBackupWithBounds() {
+        val backing = MapSettings(LibraryGridColumnsKey to 99)
+        val settings = Settings(backing)
+        assertEquals(5, settings.libraryGridColumns)
+        settings.libraryGridColumns = 1
+        assertEquals(2, Settings(backing).libraryGridColumns)
+        for (columns in 2..5) {
+            settings.libraryGridColumns = columns
+            assertEquals(columns, Settings(backing).libraryGridColumns)
+            val restored = Settings(MapSettings())
+            restored.importBackupSettings(settings.exportBackupSettings())
+            assertEquals(columns, restored.libraryGridColumns)
+        }
+    }
+
+    @Test
     fun outOfRangeSliderThicknessIsPersistedWithinTheControlRange() {
         val backing = MapSettings(SliderTrackThicknessDpKey to 32f)
 
         assertEquals(10f, Settings(backing).sliderTrackThicknessDp)
         assertEquals(10f, backing.getFloatOrNull(SliderTrackThicknessDpKey))
+    }
+
+    @Test
+    fun playbackStylesRoundTripWithoutChangingLegacyThickness() {
+        for (style in SliderStyle.entries) {
+            val source = Settings(MapSettings(SliderTrackThicknessDpKey to 10f))
+            source.sliderStyle = style
+            val backing = MapSettings()
+            val restored = Settings(backing)
+            restored.importBackupSettings(source.exportBackupSettings())
+
+            assertEquals(style, restored.sliderStyle)
+            restored.sliderStyle = SliderStyle.SLIM
+            restored.sliderStyle = style
+            assertEquals(10f, restored.sliderTrackThicknessDp)
+            assertEquals(style, Settings(backing).sliderStyle)
+        }
     }
 
     @Test

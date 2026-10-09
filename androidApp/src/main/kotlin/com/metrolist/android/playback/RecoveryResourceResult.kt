@@ -1,0 +1,69 @@
+package com.metrolist.android.playback
+
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackRecoveryAction
+import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.time.Instant
+
+internal data class RecoveryResourceResult(
+    val resource: PlaybackResource?,
+    val budget: PlaybackRecoveryBudget,
+    val failure: Throwable? = null,
+)
+
+internal suspend fun recoverPlaybackResource(
+    streamResolver: StreamResolver,
+    retryNetworkResource: Boolean,
+    now: Instant,
+    action: PlaybackRecoveryAction,
+    currentResource: PlaybackResource?,
+    videoId: String,
+    hints: ContentHints,
+    sourceSong: SongItem,
+    budget: PlaybackRecoveryBudget,
+): RecoveryResourceResult {
+    if (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER) {
+        return RecoveryResourceResult(currentResource, budget)
+    }
+    if (budget.requestsRemaining <= 0) return RecoveryResourceResult(null, budget)
+
+    when (action) {
+        PlaybackRecoveryAction.REFRESH_TOKEN -> streamResolver.invalidateAttestation()
+        PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG -> streamResolver.refreshPlayerConfigAfterStreamRejection()
+        PlaybackRecoveryAction.INVALIDATE_NETWORK -> streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+        else -> Unit
+    }
+
+    if (
+        action == PlaybackRecoveryAction.INVALIDATE_NETWORK && retryNetworkResource &&
+        currentResource?.expiresAt?.let { it > now } == true
+    ) {
+        return RecoveryResourceResult(currentResource, budget)
+    }
+
+    val nextBudget = budget.consumeRequest()
+    return try {
+        val resource =
+            withContext(Dispatchers.IO) {
+                streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
+            }
+        RecoveryResourceResult(resource, nextBudget)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        RecoveryResourceResult(
+            PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, currentResource),
+            nextBudget,
+            e,
+        )
+    }
+}

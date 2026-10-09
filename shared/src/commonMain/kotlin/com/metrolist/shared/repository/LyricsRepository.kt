@@ -46,6 +46,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
+internal const val LYRICS_PREVIEW_VIDEO_ID = "dQw4w9WgXcQ"
+internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
+
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
 fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
@@ -164,6 +167,14 @@ internal fun LyricsEntry.withAlignedRomanizedWords(): LyricsEntry {
     return alignRomanizedWords(this, romanizedLine, null)?.let { copy(romanizedWords = mergeRomanizedWords(this, it)) } ?: this
 }
 
+// Reject provider fixtures before they can win selection or enter the cache.
+internal fun usableProviderLyrics(entries: List<LyricsEntry>): Boolean {
+    val text = entries.map { it.text.trim() }.filter(String::isNotBlank)
+    return text.isNotEmpty() && !text.all { PLACEHOLDER_LYRIC.matches(it) }
+}
+
+private val PLACEHOLDER_LYRIC = Regex("(?:test|sample|placeholder) (?:line|lyrics?)(?: \\d+)?[.!]?", RegexOption.IGNORE_CASE)
+
 /**
  * Centralized repository for fetching and caching lyrics.
  */
@@ -177,6 +188,27 @@ class LyricsRepository(
     private val translationLocks = linkedMapOf<String, Mutex>()
     private val songwritersCacheGuard = Mutex()
     private val songwritersCache = linkedMapOf<String, List<String>>()
+
+    private val previewLyricsMutex = Mutex()
+    private var previewLyrics: LyricsProviderResult? = null
+
+    internal suspend fun getPreviewLyrics(): LyricsProviderResult? =
+        previewLyricsMutex.withLock {
+            previewLyrics?.let { return@withLock it }
+            val synced =
+                getProviderResultsFlow(
+                    videoId = LYRICS_PREVIEW_VIDEO_ID,
+                    title = "Never Gonna Give You Up",
+                    artist = "Rick Astley",
+                    duration = LYRICS_PREVIEW_DURATION_MS,
+                    preferredProviders =
+                        LyricsProvider.preferredProvidersForFetch(
+                            LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                            LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                        ),
+                ).firstOrNull { it.timingKind != LyricsTimingKind.UNSYNCED }
+            synced.also { previewLyrics = it }
+        }
 
     suspend fun getSongwriters(videoId: String): List<String> {
         songwritersCacheGuard.withLock {
@@ -220,7 +252,7 @@ class LyricsRepository(
             cachedLyrics
                 ?.takeIf { entity ->
                     entity.lyrics.isNotBlank() &&
-                        LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
+                        (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
                 }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
         }
 
@@ -236,8 +268,9 @@ class LyricsRepository(
         for (provider in providers) {
             currentCoroutineContext().ensureActive()
             val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-            hadProviderFailure = hadProviderFailure || fetch.failed
-            finalResult = validProviderLyrics(fetch) ?: continue
+            val candidate = validProviderLyrics(fetch)
+            hadProviderFailure = hadProviderFailure || fetch.failed || (fetch.lyrics != null && candidate == null)
+            finalResult = candidate ?: continue
             break
         }
 
@@ -254,8 +287,10 @@ class LyricsRepository(
                     ),
                     expected = cachedLyrics,
                 )?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
-                ?.takeIf { it.lyrics.isNotBlank() && LyricsUtils.parseLyrics(it.lyrics).any { entry -> entry.text.isNotBlank() } }
-                ?.let { LyricsWithProviderModel(it.lyrics, it.provider) }
+                ?.takeIf {
+                    it.lyrics.isNotBlank() &&
+                        (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider) }
         }
 
         return finalResult
@@ -275,7 +310,7 @@ class LyricsRepository(
                 for (result in fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)) {
                     val document = LyricsUtils.parseMlxDocument(result.lyrics)
                     val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
-                    if (parsed.none { it.text.isNotBlank() }) continue
+                    if (!usableProviderLyrics(parsed)) continue
 
                     emit(
                         LyricsProviderResult(
@@ -308,7 +343,7 @@ class LyricsRepository(
 
     private fun validProviderLyrics(fetch: ProviderLyricsFetch): LyricsWithProviderModel? =
         fetch.lyrics?.takeIf { candidate ->
-            candidate.lyrics.isNotBlank() && LyricsUtils.parseLyrics(candidate.lyrics).any { it.text.isNotBlank() }
+            candidate.lyrics.isNotBlank() && usableProviderLyrics(LyricsUtils.parseLyrics(candidate.lyrics))
         }
 
     private suspend fun fetchProviderLyrics(
@@ -778,7 +813,7 @@ class LyricsRepository(
                         targetLanguage = targetLanguage,
                         apiKey = apiKey,
                         baseUrl = baseUrl,
-                        model = Settings.shared.lyricsAiDetectorModel,
+                        model = Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
                         systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     ).getOrElse { error ->
                         if (error is CancellationException) throw error
@@ -871,7 +906,7 @@ class LyricsRepository(
             Settings.shared.lyricsAiProvider,
             Settings.shared.lyricsAiCredentials(Settings.shared.lyricsAiProvider).second,
             Settings.shared.lyricsAiModel,
-            Settings.shared.lyricsAiDetectorModel,
+            Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
             Settings.shared.lyricsAiSystemPrompt
                 .hashCode()
                 .toString(),

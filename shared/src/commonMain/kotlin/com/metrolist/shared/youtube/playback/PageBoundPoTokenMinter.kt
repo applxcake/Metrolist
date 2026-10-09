@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal class PageBoundPoTokenMinter private constructor(
     private val runtime: PageBoundPoTokenJavaScriptRuntime,
-    private val expiresAtMs: Long,
+    val expiresAtMs: Long,
 ) {
     val isExpired: Boolean
         get() = Clock.System.now().toEpochMilliseconds() >= expiresAtMs

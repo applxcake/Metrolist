@@ -236,9 +236,6 @@
     <string name="credits_collaborators_section">贡献者</string>
     <string name="community_and_info">社区 &amp; 信息</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d 贡献</item>
-    </plurals>
     <string name="about_tab_team">团队</string>
     <string name="about_tab_info">信息</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>
@@ -463,6 +460,7 @@
     <string name="settings_show_secret">显示秘密</string>
     <string name="settings_hide_secret">隐藏秘密</string>
     <string name="hide_from_library">从库中隐藏</string>
+    <string name="hide_from_library_local">在此设备上隐藏</string>
     <string name="back">返回</string>
     <string name="material_you_description">使用生成的 Material 配色方案</string>
     <string name="theme_palette_style_system_description">系统颜色启用时由 Android 控制</string>
@@ -515,4 +513,33 @@
     <string name="widget_recognizer_channel_name">音乐识别</string>
     <string name="widget_recognizer_channel_desc">在微件中识别歌曲时显示通知</string>
     <string name="widget_recognizer_notification_text">正在录音以识别歌曲…</string>
+    <string name="language_hinglish">印英混合语（拉丁字母）</string>
+    <string name="connected_devices">已连接的设备</string>
+    <string name="available_devices">可用设备</string>
+    <string name="no_device_connected">未连接任何设备</string>
+    <string name="no_device_available">没有可用设备</string>
+    <string name="no_device_found">未找到设备</string>
+    <string name="no_compatible_devices">未找到兼容 Google Cast、FCast、DLNA 或 Metrolist 的设备。</string>
+    <string name="show_player_cast_button">显示投放按钮</string>
+    <string name="show_player_video_button">显示音频/视频切换器</string>
+    <string name="onboarding_language_lyrics_description">选择应用语言和歌词的显示方式。</string>
+    <string name="onboarding_playback_description">选择是否显示视频，以及是否在其他设备上播放音乐。</string>
+    <string name="ai_translation_enable">翻译歌词</string>
+    <string name="ai_translation_enable_description">在原文下方显示翻译成你所用语言的歌词。</string>
+    <string name="lyrics_romanization_enable">用拉丁字母显示歌词</string>
+    <string name="lyrics_romanization_enable_description">用拉丁字母标出日语、韩语、俄语等歌词的读音。</string>
+    <string name="cast">在电视和音箱上播放</string>
+    <string name="app_language_description">应用显示时使用的语言。</string>
+    <string name="play_music_videos_description">歌曲有视频时显示视频（会消耗更多流量）。</string>
+    <string name="cast_description">在连接同一 Wi-Fi 的电视、Chromecast 或 Sonos 音箱上播放音乐。</string>
+    <string name="app_language">应用语言</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">收听次数</string>
+    <string name="statistics_chart_less">较少</string>
+    <string name="statistics_chart_more">较多</string>
+    <string name="statistics_chart_hour">小时</string>
+    <string name="collection_sort_most_played">播放次数最多</string>
+    <string name="library_grid_columns">音乐库网格列数</string>
+    <string name="artist_play_all">全部播放</string>
 </resources>

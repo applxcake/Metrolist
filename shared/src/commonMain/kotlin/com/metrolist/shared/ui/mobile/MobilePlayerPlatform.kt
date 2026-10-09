@@ -15,8 +15,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
@@ -36,7 +38,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
     private val onDownloadSongs: (List<SongItem>) -> Unit,
-    private val onAddToPlaylist: (SongItem) -> Unit,
+    private val onAddToPlaylist: (List<SongItem>) -> Unit,
 ) : PlayerPlatform {
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
@@ -44,9 +46,6 @@ internal class MobilePlayerPlatform(
 
     @Composable
     override fun isListenTogetherGuest() = false
-
-    @Composable
-    override fun isDeviceConnectGuest() = false
 
     @Composable
     override fun isDeviceConnectActive() = false
@@ -89,9 +88,11 @@ internal class MobilePlayerPlatform(
         playbackResource: PlaybackResource?,
         cacheKey: String?,
         videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     ) {
         LaunchedEffect(url) { onError?.invoke() }
@@ -116,7 +117,7 @@ internal class MobilePlayerPlatform(
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
                     onStartRadio = { viewModel.startRadio(song) },
-                    onAddToPlaylist = { onAddToPlaylist(song) },
+                    onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
                     onDownload = { onDownloadSongs(listOf(song)) },
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
@@ -220,6 +221,9 @@ internal class MobilePlayerPlatform(
     override fun rememberSongDownloader(): (List<SongItem>) -> Unit = onDownloadSongs
 
     @Composable
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = onAddToPlaylist
+
+    @Composable
     override fun QueueMenu(
         song: SongItem,
         durationText: String?,
@@ -254,7 +258,7 @@ internal class MobilePlayerPlatform(
                 onGoToAlbum = onGoToAlbum,
                 onAddToPlaylist = {
                     onDismiss()
-                    onAddToPlaylist(song)
+                    onAddToPlaylist(listOf(song))
                 },
             ),
         )

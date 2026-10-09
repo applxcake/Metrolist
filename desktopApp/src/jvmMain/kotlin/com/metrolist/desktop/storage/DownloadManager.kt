@@ -11,6 +11,8 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
+import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -18,7 +20,6 @@ import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.headers
 import io.ktor.client.request.prepareGet
@@ -169,7 +170,7 @@ object DownloadManager {
     private const val MIN_THUMBNAIL_BYTES = 512L
 
     private val client =
-        HttpClient(CIO) {
+        HttpClient(sharedHttpEngine) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
                 requestTimeoutMillis = 10 * 60_000
@@ -573,11 +574,20 @@ object DownloadManager {
             AudioQuality.AUTO
         }
 
-    private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
+    private suspend fun resolvePlaybackResource(
+        song: SongItem,
+        refresh: Boolean,
+    ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song).also {
-            if (!it.isDirectFile) throw IOException("This stream does not provide a direct download")
+        val hints =
+            song
+                .toContentHints()
+                .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
+                .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
+        return if (refresh) {
+            resolver.refresh(song.id, hints, resolveAudioQuality(), sourceSong = song)
+        } else {
+            resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
         }
     }
 
@@ -629,18 +639,26 @@ object DownloadManager {
                             attempt++
                             try {
                                 val resource =
-                                    resolvePlaybackResource(song)
+                                    resolvePlaybackResource(song, refresh = attempt > 1)
                                         ?: throw IOException("Failed to resolve stream URL")
                                 downloadedResource = resource
                                 var lastProgressBytes = 0L
-                                downloadedAudioPath =
-                                    downloadUrl(resource.url, "${song.id}.source", false, resource.headers) { written, total ->
-                                        if (written - lastProgressBytes >= PROGRESS_STEP_BYTES) {
-                                            lastProgressBytes = written
-                                            if (total != null && total > 0) {
-                                                updateProgress(song.id, (written.toFloat() / total).coerceIn(0f, 0.7f))
-                                            }
+                                val onProgress: (Long, Long?) -> Unit = { written, total ->
+                                    if (written - lastProgressBytes >= PROGRESS_STEP_BYTES || written == total) {
+                                        lastProgressBytes = written
+                                        if (total != null && total > 0) {
+                                            updateProgress(song.id, (written.toFloat() / total).coerceIn(0f, 1f) * 0.7f)
                                         }
+                                    }
+                                }
+                                downloadedAudioPath =
+                                    if (resource.isSabr) {
+                                        val source = fileInDownloadDir("${song.id}.source.${System.nanoTime()}.tmp")
+                                        downloadSabrAudio(resource, source, onProgress = onProgress)
+                                        source.absolutePath
+                                    } else {
+                                        if (!resource.isDirectFile) throw IOException("Unsupported download transport")
+                                        downloadUrl(resource.url, "${song.id}.source", false, resource.headers, onProgress)
                                     }
                             } catch (e: CancellationException) {
                                 throw e

@@ -228,4 +228,34 @@
     <string name="widget_recognizer_channel_name">Zene felismerés</string>
     <string name="widget_recognizer_channel_desc">Értesítés a widget-ből indított zenefelismerés közben</string>
     <string name="widget_recognizer_notification_text">Hang rögzítése a zenefelismeréshez…</string>
+    <string name="language_hinglish">Hinglish (latin írás)</string>
+    <string name="connected_devices">Csatlakoztatott eszközök</string>
+    <string name="available_devices">Elérhető eszközök</string>
+    <string name="no_device_connected">Nincs csatlakoztatott eszköz</string>
+    <string name="no_device_available">Nincs elérhető eszköz</string>
+    <string name="no_device_found">Nem található eszköz</string>
+    <string name="no_compatible_devices">Nem található Google Cast-, FCast-, DLNA- vagy Metrolist-kompatibilis eszköz.</string>
+    <string name="show_player_cast_button">Átküldés gomb megjelenítése</string>
+    <string name="show_player_video_button">Hang- és videóválasztó megjelenítése</string>
+    <string name="onboarding_language_lyrics_description">Válaszd ki az alkalmazás nyelvét és a dalszövegek megjelenítését.</string>
+    <string name="onboarding_playback_description">Válaszd ki, hogy szeretnél-e videókat látni és más eszközökön zenét lejátszani.</string>
+    <string name="ai_translation_enable">Dalszövegek fordítása</string>
+    <string name="ai_translation_enable_description">Megjeleníti a dalszöveget a saját nyelveden az eredeti sorok alatt.</string>
+    <string name="lyrics_romanization_enable">Dalszövegek latin betűkkel</string>
+    <string name="lyrics_romanization_enable_description">Latin betűkkel mutatja meg például a japán, koreai vagy orosz dalszövegek kiejtését.</string>
+    <string name="cast">Lejátszás tévén és hangszórókon</string>
+    <string name="app_language_description">Az alkalmazás megjelenítési nyelve.</string>
+    <string name="play_music_videos_description">Megjeleníti a videót azoknál a daloknál, amelyekhez van (több adatot használ).</string>
+    <string name="cast_description">Játssz le zenét az ugyanahhoz a Wi-Fi-hálózathoz csatlakozó tévéden, Chromecastodon vagy Sonos hangszóróidon.</string>
+    <string name="app_language">Alkalmazás nyelve</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Lejátszások</string>
+    <string name="statistics_chart_less">Kevesebb</string>
+    <string name="statistics_chart_more">Több</string>
+    <string name="statistics_chart_hour">Óra</string>
+    <string name="hide_from_library_local">Elrejtés helyileg</string>
+    <string name="collection_sort_most_played">Legtöbbet játszott</string>
+    <string name="library_grid_columns">Könyvtárrács oszlopai</string>
+    <string name="artist_play_all">Összes lejátszása</string>
 </resources>

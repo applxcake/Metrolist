@@ -1,0 +1,253 @@
+package com.metrolist.shared.youtube.playback
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, application = Application::class, sdk = [33])
+class AndroidTokenProviderTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val looper get() = shadowOf(Looper.getMainLooper())
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun cachedTokensSurviveIdleUnbindAndMissesRestartTheService() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            assertNotNull(mint(provider))
+            looper.idleFor(Duration.ofMillis(RemotePoTokenMinter.IDLE_TIMEOUT_MS))
+            assertEquals(1, context.unbinds)
+            assertNotNull(provider.getPoToken("video", "visitor", "cookie"))
+            assertEquals(1, context.binds)
+            assertNotNull(mint(provider, video = "next"))
+            assertEquals(2, context.binds)
+            assertEquals(2, context.requests)
+            provider.close()
+            assertEquals(2, context.unbinds)
+            assertEquals(2, context.actions.distinct().size)
+        }
+
+    @Test
+    fun failureCooldownIsLocalAndInvalidationAllowsImmediateRetry() =
+        runTest {
+            val context = ServiceContext().apply { failMint = true }
+            val provider = AndroidTokenProvider(context)
+            assertNull(mint(provider))
+            assertEquals(1, context.unbinds)
+            assertNull(provider.getPoToken("next", "visitor", "cookie"))
+            assertEquals(1, context.binds)
+            provider.invalidateAttestation()
+            context.failMint = false
+            assertNotNull(mint(provider))
+            provider.close()
+        }
+
+    @Test
+    fun changedCredentialsAndInvalidationDiscardCachedTokens() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            assertNotNull(mint(provider))
+            assertNotNull(mint(provider, cookie = "changed"))
+            assertEquals(2, context.binds)
+            provider.invalidateAttestation()
+            assertNotNull(mint(provider, cookie = "changed"))
+            assertEquals(3, context.binds)
+            provider.close()
+        }
+
+    @Test
+    fun cancellationDuringBindingOrMintingAlwaysUnbinds() =
+        runTest {
+            for (connect in listOf(false, true)) {
+                val context =
+                    ServiceContext().apply {
+                        connectImmediately = connect
+                        respond = false
+                    }
+                val provider = AndroidTokenProvider(context)
+                val request = async { provider.getPoToken("video", "visitor", null) }
+                runCurrent()
+                looper.idle()
+                request.cancel()
+                runCurrent()
+                assertTrue(request.isCancelled)
+                assertEquals(1, context.unbinds)
+                provider.close()
+                assertEquals(1, context.unbinds)
+            }
+        }
+
+    @Test
+    fun bindingAndReplyTimeoutsBecomeFailuresWithCooldown() =
+        runTest {
+            for (connect in listOf(false, true)) {
+                val context =
+                    ServiceContext().apply {
+                        connectImmediately = connect
+                        respond = false
+                    }
+                val provider = AndroidTokenProvider(context)
+                val request = async { provider.getPoToken("video", "visitor", null) }
+                runCurrent()
+                looper.idle()
+                advanceTimeBy(RemotePoTokenMinter.REQUEST_TIMEOUT_MS)
+                runCurrent()
+                assertNull(request.await())
+                assertEquals(1, context.unbinds)
+                assertNull(provider.getPoToken("next", "visitor", null))
+                assertEquals(1, context.binds)
+                provider.close()
+            }
+        }
+
+    @Test
+    fun deathAndNullBindingFailPendingRequestsAndAllowRebinding() =
+        runTest {
+            val disconnects: List<(ServiceConnection, ComponentName) -> Unit> =
+                listOf(
+                    { connection, name -> connection.onServiceDisconnected(name) },
+                    { connection, name -> connection.onBindingDied(name) },
+                    { connection, name -> connection.onNullBinding(name) },
+                    { connection, _ -> (connection as IBinder.DeathRecipient).binderDied() },
+                )
+            for (disconnect in disconnects) {
+                val context = ServiceContext().apply { respond = false }
+                val provider = AndroidTokenProvider(context)
+                val request = async { provider.getPoToken("video", "visitor", null) }
+                runCurrent()
+                looper.idle()
+                disconnect(context.connection, context.component)
+                looper.idle()
+                runCurrent()
+                assertNull(request.await())
+                assertEquals(1, context.unbinds)
+                provider.invalidateAttestation()
+                context.respond = true
+                assertNotNull(mint(provider))
+                provider.close()
+            }
+        }
+
+    @Test
+    fun attestationExpiryBoundsIdleLifetimeAndCacheLifetime() =
+        runTest {
+            val context = ServiceContext().apply { expiresAtMs = System.currentTimeMillis() - 1 }
+            val provider = AndroidTokenProvider(context)
+            assertNotNull(mint(provider))
+            looper.idle()
+            assertEquals(1, context.unbinds)
+            context.expiresAtMs = System.currentTimeMillis() + 600_000
+            assertNotNull(mint(provider))
+            assertEquals(2, context.binds)
+            provider.close()
+        }
+
+    private suspend fun TestScope.mint(
+        provider: AndroidTokenProvider,
+        video: String = "video",
+        cookie: String? = "cookie",
+    ) = async { provider.getPoToken(video, "visitor", cookie) }.let { request ->
+        runCurrent()
+        looper.idle()
+        runCurrent()
+        assertTrue(request.isCompleted)
+        request.await()
+    }
+
+    private class ServiceContext : ContextWrapper(RuntimeEnvironment.getApplication()) {
+        val component = ComponentName(this, PoTokenService::class.java)
+        lateinit var connection: ServiceConnection
+        var connects = false
+        var binds = 0
+        var unbinds = 0
+        var requests = 0
+        var connectImmediately = true
+        var respond = true
+        var failMint = false
+        var expiresAtMs = System.currentTimeMillis() + 600_000
+        val actions = mutableListOf<String?>()
+        private val service =
+            Messenger(
+                Handler(Looper.getMainLooper()) { request ->
+                    requests++
+                    if (respond) {
+                        val data = Bundle()
+                        if (!failMint) {
+                            data.putString(PoTokenIpc.PLAYER_TOKEN, "session-token")
+                            data.putString(PoTokenIpc.VIDEO_TOKEN, "video-token")
+                            data.putString(PoTokenIpc.VISITOR_DATA, request.data.getString(PoTokenIpc.VISITOR_DATA))
+                            data.putLong(PoTokenIpc.EXPIRES_AT, expiresAtMs)
+                        }
+                        request.replyTo.send(Message.obtain(null, request.what, request.arg1, 0).apply { this.data = data })
+                    }
+                    true
+                },
+            )
+
+        override fun getApplicationContext(): Context = this
+
+        override fun bindService(
+            intent: Intent,
+            connection: ServiceConnection,
+            flags: Int,
+        ): Boolean {
+            assertFalse(connects)
+            connects = true
+            binds++
+            actions += intent.action
+            assertEquals(component, intent.component)
+            this.connection = connection
+            if (connectImmediately) connection.onServiceConnected(component, service.binder)
+            return true
+        }
+
+        override fun unbindService(connection: ServiceConnection) {
+            assertTrue(connects)
+            assertEquals(this.connection, connection)
+            connects = false
+            unbinds++
+        }
+    }
+}

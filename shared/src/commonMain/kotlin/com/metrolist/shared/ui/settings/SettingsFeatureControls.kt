@@ -36,10 +36,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -62,9 +63,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.ui.components.ExpressiveSwitch
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import kotlin.math.roundToInt
@@ -73,6 +72,7 @@ import kotlin.math.roundToInt
 internal fun CanvasContentOrderSetting(
     platform: SettingsPlatform,
     enabled: Boolean,
+    onSpotifySignIn: (() -> Unit)?,
 ) {
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
@@ -100,12 +100,22 @@ internal fun CanvasContentOrderSetting(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
+                    )
+                    if (source == CanvasContentSource.SPOTIFY_CANVAS && settings.spotifySession.isBlank()) {
+                        if (onSpotifySignIn != null) {
+                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled) {
+                                Text(stringResource(Res.string.spotify_sign_in))
+                            }
+                        } else {
+                            Text(stringResource(Res.string.spotify_session_sign_in), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 IconButton(
                     onClick = {
                         move(source, availableSources[index - 1])
@@ -245,10 +255,15 @@ internal fun lyricsAiProviderLabel(provider: String): String =
         "Perplexity" -> stringResource(Res.string.brand_perplexity)
         "Mistral" -> stringResource(Res.string.brand_mistral)
         "XAi" -> stringResource(Res.string.brand_xai)
+        "OpenCodeZen" -> stringResource(Res.string.brand_opencode_zen)
+        "OpenCodeGo" -> stringResource(Res.string.brand_opencode_go)
+        "Groq" -> stringResource(Res.string.brand_groq)
+        "DeepSeek" -> stringResource(Res.string.brand_deepseek)
+        "Inception" -> stringResource(Res.string.brand_inception)
         "DeepL" -> stringResource(Res.string.brand_deepl)
         "DeepL (keyless)" -> stringResource(Res.string.ai_provider_keyless, stringResource(Res.string.brand_deepl))
         "Google Translate" -> stringResource(Res.string.brand_google_translate)
-        "Custom" -> stringResource(Res.string.sleep_timer_custom)
+        "Custom" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_openai))
         else -> provider
     }
 
@@ -350,73 +365,16 @@ internal fun SliderStylePreview(
             disabledInactiveTrackColor = defaultColors.inactiveTrackColor,
             disabledInactiveTickColor = defaultColors.inactiveTickColor,
         )
-    val thickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
-    val previewModifier = modifier.width(72.dp).height(36.dp).padding(horizontal = 4.dp, vertical = 4.dp)
-    when (style) {
-        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
-            WavySlider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                isPlaying = true,
-                enabled = false,
-                strokeWidth = thickness,
-            )
-        }
-
-        SliderStyle.SQUIGGLY -> {
-            SquigglySlider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                isPlaying = true,
-                enabled = false,
-                strokeWidth = thickness,
-            )
-        }
-
-        SliderStyle.LINEAR, SliderStyle.SLIM -> {
-            Slider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                enabled = false,
-                thumb = {},
-                track = { state ->
-                    PlayerSliderTrack(
-                        sliderState = state,
-                        colors = colors,
-                        trackHeight = thickness,
-                        enabled = false,
-                    )
-                },
-            )
-        }
-
-        SliderStyle.DEFAULT -> {
-            Slider(
-                value = 0.6f,
-                onValueChange = {},
-                modifier = previewModifier,
-                colors = colors,
-                enabled = false,
-                track = { state ->
-                    PlayerSliderTrack(
-                        sliderState = state,
-                        colors = colors,
-                        trackHeight = thickness,
-                        enabled = false,
-                    )
-                },
-            )
-        }
-    }
+    PlaybackProgressSlider(
+        value = 0.6f,
+        onValueChange = {},
+        onValueChangeFinished = {},
+        modifier = modifier.width(72.dp).clearAndSetSemantics {},
+        style = style,
+        colors = colors,
+        isPlaying = true,
+        enabled = false,
+    )
 }
 
 @Composable

@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Pole peidetud kogu üksuseid</string>
     <string name="hidden_playlists_empty_desc">Üksused mis sa peidad kogust ilmuvad siin.</string>
     <string name="hide_from_library">Peida kogust</string>
+    <string name="hide_from_library_local">Peida kohalikult</string>
     <string name="hide_explicit">Peida ebasobilik sisu</string>
     <string name="hide_explicit_desc">Peida otsene sisu sirvingust, otsingust ning esituselt.</string>
     <string name="explicit_only">Näita ainult otseseid üksuseid</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Panustajad</string>
     <string name="community_and_info">Kogukond &amp; Info</string>
     <string name="devmode_already_active" translatable="true">Devmood juva aktiveeritud</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d panustus</item>
-        <item quantity="other">%1$d panustust</item>
-    </plurals>
     <string name="about_tab_team">Tiim</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Luba Discord\u0027i Rich Presence</string>
@@ -374,4 +371,33 @@
     <string name="openrouter_auth_code">Autoriseerimiskood</string>
     <string name="tempo_and_pitch">Tempo ja helikõrgus</string>
     <string name="playback_pitch">Helikõrgus (pooltoonid)</string>
+    <string name="language_hinglish">Hinglish (ladina kiri)</string>
+    <string name="connected_devices">Ühendatud seadmed</string>
+    <string name="available_devices">Saadaolevad seadmed</string>
+    <string name="no_device_connected">Ühtegi seadet pole ühendatud</string>
+    <string name="no_device_available">Ühtegi seadet pole saadaval</string>
+    <string name="no_device_found">Ühtegi seadet ei leitud</string>
+    <string name="no_compatible_devices">Ühtegi Google Casti, FCasti, DLNA või Metrolistiga ühilduvat seadet ei leitud.</string>
+    <string name="show_player_cast_button">Kuva ülekandenupp</string>
+    <string name="show_player_video_button">Kuva heli ja video valik</string>
+    <string name="onboarding_language_lyrics_description">Vali rakenduse keel ja laulusõnade kuvamise viis.</string>
+    <string name="onboarding_playback_description">Vali, kas näidata videoid ja esitada muusikat teistes seadmetes.</string>
+    <string name="ai_translation_enable">Tõlgi laulusõnu</string>
+    <string name="ai_translation_enable_description">Näita laulusõnu sinu keeles algsete sõnade all.</string>
+    <string name="lyrics_romanization_enable">Laulusõnad ladina tähtedega</string>
+    <string name="lyrics_romanization_enable_description">Näita ladina tähtedega, kuidas kõlavad laulusõnad näiteks jaapani, korea või vene keeles.</string>
+    <string name="cast">Esita teleris ja kõlarites</string>
+    <string name="app_language_description">Keel, milles rakendust kuvatakse.</string>
+    <string name="play_music_videos_description">Näita videot lugudel, millel see on olemas (kasutab rohkem andmemahtu).</string>
+    <string name="cast_description">Esita muusikat teleris, Chromecastis või Sonose kõlarites sama Wi-Fi võrgu kaudu.</string>
+    <string name="app_language">Rakenduse keel</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Kuulamised</string>
+    <string name="statistics_chart_less">Vähem</string>
+    <string name="statistics_chart_more">Rohkem</string>
+    <string name="statistics_chart_hour">Tund</string>
+    <string name="collection_sort_most_played">Enim esitatud</string>
+    <string name="library_grid_columns">Teegi ruudustiku veerud</string>
+    <string name="artist_play_all">Esita kõik</string>
 </resources>

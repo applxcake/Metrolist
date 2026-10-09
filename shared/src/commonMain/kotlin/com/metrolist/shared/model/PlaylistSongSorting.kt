@@ -7,6 +7,7 @@ enum class PlaylistSongSort {
     ALBUM,
     DURATION,
     YEAR,
+    ORIGINAL,
 }
 
 enum class SortDirection {
@@ -17,9 +18,11 @@ enum class SortDirection {
 fun List<SongItem>.sortedForPlaylist(
     sort: PlaylistSongSort,
     direction: SortDirection,
+    dateAddedOrder: SortDirection = SortDirection.ASCENDING,
 ): List<SongItem> {
+    if (sort == PlaylistSongSort.ORIGINAL) return this
     if (sort == PlaylistSongSort.DATE_ADDED) {
-        return if (direction == SortDirection.ASCENDING) this else asReversed()
+        return if (direction == dateAddedOrder) this else asReversed()
     }
 
     val valueComparator =
@@ -49,7 +52,7 @@ fun List<SongItem>.sortedForPlaylist(
                         compareNullable(left.year, right.year, direction)
                     }
 
-                    PlaylistSongSort.DATE_ADDED -> {
+                    PlaylistSongSort.ORIGINAL, PlaylistSongSort.DATE_ADDED -> {
                         0
                     }
                 }
@@ -61,6 +64,12 @@ fun List<SongItem>.sortedForPlaylist(
                 ?: left.index.compareTo(right.index)
         }.map { it.value }
 }
+
+// YouTube likes and the persisted local snapshot put newly liked songs first.
+fun List<SongItem>.sortedForLikedPlaylist(
+    sort: PlaylistSongSort,
+    direction: SortDirection,
+): List<SongItem> = sortedForPlaylist(sort, direction, dateAddedOrder = SortDirection.DESCENDING)
 
 private fun <T : Comparable<T>> compareNullable(
     left: T?,
@@ -168,4 +177,12 @@ fun YTItem.librarySearchKey(): String =
 
 fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
 
-fun SongItem.playlistLazyItemKey(index: Int): String = "${playlistSetVideoId ?: id}@$index"
+fun List<SongItem>.playlistLazyItemKeys(): List<String> {
+    val occurrences = mutableMapOf<String, Int>()
+    return map { song ->
+        val identity = song.playlistSetVideoId ?: song.id
+        val occurrence = occurrences[identity] ?: 0
+        occurrences[identity] = occurrence + 1
+        "playlist_song:$identity@$occurrence"
+    }
+}

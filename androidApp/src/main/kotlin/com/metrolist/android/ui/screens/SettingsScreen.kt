@@ -42,8 +42,11 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.spotifyimport.SpotifyLoginScreen
+import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
@@ -56,7 +59,6 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
-import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -67,6 +69,7 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,19 +107,8 @@ fun SettingsScreen(
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
     val systemDefaultLabel = stringResource(R.string.app_language_system)
-    val contentLanguageChoices =
-        remember(systemLocale, systemDefaultLabel) {
-            listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-                BuildConfig.BUNDLED_LANGUAGE_TAGS
-                    .split(',')
-                    .asSequence()
-                    .map { tag ->
-                        val locale = Locale.forLanguageTag(tag)
-                        val label = locale.getDisplayName(locale).ifBlank { tag }
-                        SettingsChoice(tag, label)
-                    }.sortedBy(SettingsChoice::label)
-                    .toList()
-        }
+    val hinglishLabel = stringResource(R.string.language_hinglish)
+    val contentLanguageChoices = rememberAppLanguageChoices()
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
@@ -322,197 +314,224 @@ fun SettingsScreen(
         if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
     }
 
-    SharedSettingsScreen(
-        host =
-            SharedSettingsHost(
-                platform = SettingsPlatform.ANDROID,
-                onClose = onNavigateBack,
-                onOpenArtist = onNavigateToArtist,
-                bottomContentPadding = miniPlayerInset,
-                storageSummary =
-                    if (isCalculatingCacheSize) {
-                        stringResource(R.string.calculating)
-                    } else {
-                        stringResource(R.string.size_used, formatFileSize(totalCacheSize))
-                    },
-                updateSummary =
-                    if (
-                        appUpdateState is AppUpdateState.Available ||
-                        appUpdateState is AppUpdateState.Downloading ||
-                        appUpdateState is AppUpdateState.Downloaded ||
-                        (appUpdateState as? AppUpdateState.Error)?.release != null
-                    ) {
-                        stringResource(R.string.settings_updates_available_description)
-                    } else {
-                        stringResource(R.string.updates_no_updates)
-                    },
-                availablePages = availablePages,
-                customPageIcons =
-                    mapOf(
-                        SettingsPageId.ANDROID_AUTO to { tint ->
-                            Icon(
-                                painter = painterResource(R.drawable.ic_android_auto),
-                                contentDescription = null,
-                                tint = tint,
-                                modifier = Modifier.size(24.dp),
-                            )
+    var showSpotifyLogin by remember { mutableStateOf(false) }
+    var spotifyCookie by remember { mutableStateOf<String?>(null) }
+    var spotifyError by remember { mutableStateOf<String?>(null) }
+    // The login overlays settings so backing out keeps the open settings page.
+    Box(Modifier.fillMaxSize()) {
+        SharedSettingsScreen(
+            host =
+                SharedSettingsHost(
+                    platform = SettingsPlatform.ANDROID,
+                    onClose = onNavigateBack,
+                    onOpenArtist = onNavigateToArtist,
+                    onSpotifySignIn = { showSpotifyLogin = true },
+                    bottomContentPadding = miniPlayerInset,
+                    storageSummary =
+                        if (isCalculatingCacheSize) {
+                            stringResource(R.string.calculating)
+                        } else {
+                            stringResource(R.string.size_used, formatFileSize(totalCacheSize))
                         },
-                    ),
-                showIconContainers = showIconContainers,
-                paletteStyleEnabled =
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                        SharedPreferences.shared.dynamicTheme,
-                paletteStyleDescription =
-                    stringResource(R.string.theme_palette_style_system_description).takeUnless {
+                    updateSummary =
+                        if (
+                            appUpdateState is AppUpdateState.Available ||
+                            appUpdateState is AppUpdateState.Downloading ||
+                            appUpdateState is AppUpdateState.Downloaded ||
+                            (appUpdateState as? AppUpdateState.Error)?.release != null
+                        ) {
+                            stringResource(R.string.settings_updates_available_description)
+                        } else {
+                            stringResource(R.string.updates_no_updates)
+                        },
+                    availablePages = availablePages,
+                    customPageIcons =
+                        mapOf(
+                            SettingsPageId.ANDROID_AUTO to { tint ->
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_android_auto),
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                        ),
+                    showIconContainers = showIconContainers,
+                    paletteStyleEnabled =
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                            SharedPreferences.shared.dynamicTheme
+                            SharedPreferences.shared.dynamicTheme,
+                    paletteStyleDescription =
+                        stringResource(R.string.theme_palette_style_system_description).takeUnless {
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
+                                SharedPreferences.shared.dynamicTheme
+                        },
+                    hostChoices =
+                        mapOf(
+                            SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
+                            SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
+                            SettingsHostChoice.APP_LANGUAGE to contentLanguageChoices,
+                            SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
+                            SettingsHostChoice.APP_ICON to appIconChoices,
+                        ),
+                    onHostChoiceSelected = { choice, selected ->
+                        when (choice) {
+                            SettingsHostChoice.CONTENT_LANGUAGE -> {
+                                SharedPreferences.shared.contentLanguage = selected
+                            }
+
+                            SettingsHostChoice.CONTENT_COUNTRY -> {
+                                SharedPreferences.shared.contentCountry = selected
+                            }
+
+                            SettingsHostChoice.APP_LANGUAGE -> {
+                                SharedPreferences.shared.appLanguage = selected
+                                AppLocale.applySelection(context, selected)
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                    context.findActivity()?.recreate()
+                                }
+                            }
+
+                            SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
+                                SharedPreferences.shared.lyricsAiTargetLanguage = selected
+                            }
+
+                            SettingsHostChoice.APP_ICON -> {
+                                val icon = AppIcon.fromPreference(selected)
+                                SharedPreferences.shared.appIcon = icon.name
+                                IconUtils.setIcon(context, icon)
+                            }
+
+                            SettingsHostChoice.ARTIST_ICON_SOURCE,
+                            SettingsHostChoice.ARTIST_BANNER_SOURCE,
+                            -> {
+                            }
+                        }
+                        if (choice == SettingsHostChoice.CONTENT_LANGUAGE || choice == SettingsHostChoice.CONTENT_COUNTRY) {
+                            GlobalYouTube.applyContentRegion(
+                                contentCountry = SharedPreferences.shared.contentCountry,
+                                contentLanguage = SharedPreferences.shared.contentLanguage,
+                                systemCountry = systemLocale.country,
+                                systemLanguage = systemLocale.language,
+                            )
+                            homeViewModel.shared.refresh {}
+                        }
                     },
-                blockAiSlopSourceAction =
-                    SettingsHostAction(
-                        id = "aiSlopSource",
-                        title = stringResource(R.string.open_website),
-                        onClick = { runCatching { uriHandler.openUri(AiSlopBlocklist.CONTRIBUTION_URL) } },
-                    ),
-                hostChoices =
-                    mapOf(
-                        SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
-                        SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
-                        SettingsHostChoice.APP_LANGUAGE to contentLanguageChoices,
-                        SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
-                        SettingsHostChoice.APP_ICON to appIconChoices,
-                    ),
-                onHostChoiceSelected = { choice, selected ->
-                    when (choice) {
-                        SettingsHostChoice.CONTENT_LANGUAGE -> {
-                            SharedPreferences.shared.contentLanguage = selected
-                        }
+                    fontPrimaryActions = fontPrimaryActions,
+                    fontDownloadActions = fontDownloadActions,
+                    onClearSearchHistory = searchViewModel.shared::clearSearchHistory,
+                    onOpenPage = { page ->
+                        when (page) {
+                            SettingsPageId.ANDROID_AUTO -> {
+                                onNavigateToAndroidAuto()
+                            }
 
-                        SettingsHostChoice.CONTENT_COUNTRY -> {
-                            SharedPreferences.shared.contentCountry = selected
-                        }
+                            SettingsPageId.STORAGE -> {
+                                onNavigateToStorage()
+                            }
 
-                        SettingsHostChoice.APP_LANGUAGE -> {
-                            SharedPreferences.shared.appLanguage = selected
-                            AppLocale.applySelection(context, selected)
-                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                context.findActivity()?.recreate()
+                            SettingsPageId.BACKUP_RESTORE -> {
+                                onNavigateToBackupRestore()
+                            }
+
+                            SettingsPageId.UPDATES -> {
+                                onNavigateToUpdates()
+                            }
+
+                            SettingsPageId.ABOUT -> {
+                                onNavigateToAbout()
+                            }
+
+                            SettingsPageId.DEVTOOLS -> {
+                                onNavigateToDevtools()
+                            }
+
+                            SettingsPageId.SUPPORTED_LINKS -> {
+                                openSupportedLinks()
+                            }
+
+                            SettingsPageId.APPEARANCE,
+                            SettingsPageId.PLAYER,
+                            SettingsPageId.CONTENT,
+                            SettingsPageId.LYRICS,
+                            SettingsPageId.PRIVACY,
+                            SettingsPageId.FONTS,
+                            SettingsPageId.PLAYER_STYLE,
+                            SettingsPageId.PLAYER_ARTWORK,
+                            SettingsPageId.MINI_PLAYER_STYLE,
+                            SettingsPageId.LYRICS_SOURCES,
+                            SettingsPageId.LYRICS_AI_TRANSLATION,
+                            SettingsPageId.LYRICS_ROMANIZATION,
+                            SettingsPageId.HIDDEN_LIBRARY_ITEMS,
+                            SettingsPageId.BLOCKED_SONGS,
+                            SettingsPageId.BLOCKED_ARTISTS,
+                            SettingsPageId.DISCORD,
+                            SettingsPageId.LAST_FM,
+                            SettingsPageId.LISTEN_BRAINZ,
+                            SettingsPageId.DEVICE_CONNECT,
+                            -> {
                             }
                         }
-
-                        SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
-                            SharedPreferences.shared.lyricsAiTargetLanguage = selected
-                        }
-
-                        SettingsHostChoice.APP_ICON -> {
-                            val icon = AppIcon.fromPreference(selected)
-                            SharedPreferences.shared.appIcon = icon.name
-                            IconUtils.setIcon(context, icon)
-                        }
-
-                        SettingsHostChoice.ARTIST_ICON_SOURCE,
-                        SettingsHostChoice.ARTIST_BANNER_SOURCE,
-                        -> {
-                        }
-                    }
-                    if (choice == SettingsHostChoice.CONTENT_LANGUAGE || choice == SettingsHostChoice.CONTENT_COUNTRY) {
-                        GlobalYouTube.applyContentRegion(
-                            contentCountry = SharedPreferences.shared.contentCountry,
-                            contentLanguage = SharedPreferences.shared.contentLanguage,
-                            systemCountry = systemLocale.country,
-                            systemLanguage = systemLocale.language,
-                        )
-                        homeViewModel.shared.refresh {}
-                    }
-                },
-                fontPrimaryActions = fontPrimaryActions,
-                fontDownloadActions = fontDownloadActions,
-                onClearSearchHistory = searchViewModel.shared::clearSearchHistory,
-                onOpenPage = { page ->
-                    when (page) {
-                        SettingsPageId.ANDROID_AUTO -> {
-                            onNavigateToAndroidAuto()
-                        }
-
-                        SettingsPageId.STORAGE -> {
-                            onNavigateToStorage()
-                        }
-
-                        SettingsPageId.BACKUP_RESTORE -> {
-                            onNavigateToBackupRestore()
-                        }
-
-                        SettingsPageId.UPDATES -> {
-                            onNavigateToUpdates()
-                        }
-
-                        SettingsPageId.ABOUT -> {
-                            onNavigateToAbout()
-                        }
-
-                        SettingsPageId.DEVTOOLS -> {
-                            onNavigateToDevtools()
-                        }
-
-                        SettingsPageId.SUPPORTED_LINKS -> {
-                            openSupportedLinks()
-                        }
-
-                        SettingsPageId.APPEARANCE,
-                        SettingsPageId.PLAYER,
-                        SettingsPageId.CONTENT,
-                        SettingsPageId.LYRICS,
-                        SettingsPageId.PRIVACY,
-                        SettingsPageId.FONTS,
-                        SettingsPageId.PLAYER_STYLE,
-                        SettingsPageId.PLAYER_ARTWORK,
-                        SettingsPageId.MINI_PLAYER_STYLE,
-                        SettingsPageId.LYRICS_SOURCES,
-                        SettingsPageId.LYRICS_AI_TRANSLATION,
-                        SettingsPageId.LYRICS_ROMANIZATION,
-                        SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                        SettingsPageId.BLOCKED_SONGS,
-                        SettingsPageId.BLOCKED_ARTISTS,
-                        SettingsPageId.DISCORD,
-                        SettingsPageId.LAST_FM,
-                        SettingsPageId.LISTEN_BRAINZ,
-                        SettingsPageId.DEVICE_CONNECT,
-                        -> {
-                        }
-                    }
-                },
-                onSettingChanged = { effect, value ->
-                    when (effect) {
-                        SettingsChangeEffect.AUDIO -> {
-                            playerConnection?.applyAudioPreferences()
-                        }
-
-                        SettingsChangeEffect.VIDEO_PLAYBACK -> {
-                            if (value == false) playerConnection?.setVideoMode(false)
-                        }
-
-                        SettingsChangeEffect.SENTRY -> {
-                            value?.let(SentryManager::setEnabled)
-                        }
-
-                        SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE -> {
-                            if (value == true) {
-                                requireDownloadNotifications { SharedPreferences.shared.autoDownloadOnLike = true }
-                            } else {
-                                SharedPreferences.shared.autoDownloadOnLike = false
+                    },
+                    onSettingChanged = { effect, value ->
+                        when (effect) {
+                            SettingsChangeEffect.AUDIO -> {
+                                playerConnection?.applyAudioPreferences()
                             }
-                        }
 
-                        SettingsChangeEffect.CONTENT,
-                        SettingsChangeEffect.RESTART,
-                        SettingsChangeEffect.PLAYBACK_SPEED,
-                        SettingsChangeEffect.PLAYBACK_PITCH,
-                        SettingsChangeEffect.LOGGING,
-                        -> {}
-                    }
+                            SettingsChangeEffect.VIDEO_PLAYBACK -> {
+                                if (value == false) playerConnection?.setVideoMode(false)
+                            }
+
+                            SettingsChangeEffect.SENTRY -> {
+                                value?.let(SentryManager::setEnabled)
+                            }
+
+                            SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE -> {
+                                if (value == true) {
+                                    requireDownloadNotifications { SharedPreferences.shared.autoDownloadOnLike = true }
+                                } else {
+                                    SharedPreferences.shared.autoDownloadOnLike = false
+                                }
+                            }
+
+                            SettingsChangeEffect.CONTENT,
+                            SettingsChangeEffect.RESTART,
+                            SettingsChangeEffect.PLAYBACK_SPEED,
+                            SettingsChangeEffect.PLAYBACK_PITCH,
+                            SettingsChangeEffect.LOGGING,
+                            -> {}
+                        }
+                    },
+                ),
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (showSpotifyLogin) {
+            LaunchedEffect(spotifyCookie) {
+                val cookie = spotifyCookie ?: return@LaunchedEffect
+                try {
+                    androidSpotifyImportManager.authenticate(cookie)
+                    showSpotifyLogin = false
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    spotifyError = resources.getString(R.string.spotify_import_error_sign_in_failed)
+                } finally {
+                    spotifyCookie = null
+                }
+            }
+            SpotifyLoginScreen(
+                isAuthenticating = spotifyCookie != null,
+                authenticationError = spotifyError,
+                onClearAuthenticationError = { spotifyError = null },
+                onSessionCookie = { spotifyCookie = it },
+                onNavigateBack = {
+                    showSpotifyLogin = false
+                    spotifyCookie = null
+                    spotifyError = null
                 },
-            ),
-        modifier = Modifier.fillMaxSize(),
-    )
+            )
+        }
+    }
 }
 
 private fun File.calculateDirectorySize(): Long {

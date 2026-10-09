@@ -7,6 +7,7 @@ import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ class HistoryScreenState {
     var isDeleting by mutableStateOf(false)
     var query by mutableStateOf("")
     var debouncedQuery by mutableStateOf("")
+    var sortDirection by mutableStateOf(SortDirection.DESCENDING)
     var sortMode by mutableStateOf(HistorySortMode.NEWEST)
     var selectedIds by mutableStateOf(emptySet<Long>())
 

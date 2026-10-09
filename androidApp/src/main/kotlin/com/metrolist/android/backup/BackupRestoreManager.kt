@@ -14,7 +14,6 @@ import android.os.Process
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
@@ -38,21 +37,18 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlin.time.Duration.Companion.milliseconds
 
 internal fun createFrameworkDatabaseSnapshot(
     database: SQLiteDatabase,
@@ -100,7 +96,6 @@ private fun String.sqliteLiteral(): String = replace("'", "''")
 class BackupRestoreManager(
     private val context: Context,
     private val database: MusicDatabase,
-    private val applicationScope: CoroutineScope,
 ) {
     suspend fun backup(uri: Uri): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -272,53 +267,18 @@ class BackupRestoreManager(
                     }
                 }
 
-                val previousSettings = Settings.shared.exportBackupSettings()
-                val migrateDatabaseLikes =
-                    shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
-                var databaseLikedSongs = emptyList<SongItem>()
-                var databaseRollback: DatabaseRollback? = null
-
-                try {
-                    restoreStage = RestoreStage.STOPPING_APP
-                    withContext(Dispatchers.Main) {
-                        context.stopService(Intent(context, MusicService::class.java))
-                    }
-                    delay(500.milliseconds)
-                    if (foundDb) {
-                        applicationScope.coroutineContext[Job]?.cancelAndJoin()
-                        database.close()
-                    }
-                    restoreStage = RestoreStage.INSTALLING_DATABASE
-                    if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
-                    restoreStage = RestoreStage.VERIFYING_DATABASE
-                    if (foundDb) {
-                        val verifiedLikes = verifyRestoredDatabaseOpens()
-                        if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
-                    }
-                    restoreStage = RestoreStage.APPLYING_SETTINGS
-                    if (restoredSettings == null) ArtistNameAliases.restore(emptyMap())
-                    restoredSettings?.let(Settings.shared::importBackupSettings)
-                    if (foundDb && migrateDatabaseLikes) {
-                        Settings.shared.likedSongsJson = json.encodeToString(databaseLikedSongs)
-                        Settings.shared.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
-                    }
-                    restoreStage = RestoreStage.RESTARTING_APP
-                    scheduleRestart()
-                    databaseRollback?.commit()
-                    stagedDb.delete()
-                    stagedSettings.delete()
-                    stagedLegacySettings.delete()
-                    withContext(Dispatchers.Main) {
-                        Process.killProcess(Process.myPid())
-                    }
-                } catch (error: Throwable) {
-                    runCatching { databaseRollback?.rollback() }.onFailure(error::addSuppressed)
-                    runCatching { Settings.shared.restoreBackupSettingsSnapshot(previousSettings) }.onFailure(error::addSuppressed)
-                    if (foundDb) {
-                        runCatching { scheduleRestart() }
-                        withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
-                    }
-                    throw error
+                restoreStage = RestoreStage.INSTALLING_DATABASE
+                pendingRestore(context).stage(
+                    database = stagedDb.takeIf { foundDb },
+                    settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
+                )
+                stagedDb.delete()
+                stagedSettings.delete()
+                stagedLegacySettings.delete()
+                restoreStage = RestoreStage.RESTARTING_APP
+                scheduleRestart()
+                withContext(Dispatchers.Main) {
+                    Process.killProcess(Process.myPid())
                 }
             }.recoverCatching { error ->
                 if (error is CancellationException || error is RestoreException) throw error
@@ -433,63 +393,7 @@ class BackupRestoreManager(
         converted.delete()
     }
 
-    internal fun verifyRestoredDatabaseOpens(): List<SongItem> {
-        val restored = getDatabaseBuilder(context).build()
-        return try {
-            runBlocking {
-                restored.dao().eventCount().first()
-                restored
-                    .dao()
-                    .likedSongsByCreateDateAsc()
-                    .first()
-                    .map { it.toSongItem() }
-            }
-        } finally {
-            restored.close()
-        }
-    }
-
-    private fun promoteDatabase(
-        stagedDb: File,
-        currentDb: File,
-    ): DatabaseRollback {
-        val backupDb = File(currentDb.path + ".restore_backup")
-        val backupWal = File(currentDb.path + ".restore_backup-wal")
-        val backupShm = File(currentDb.path + ".restore_backup-shm")
-        val stagedLiveDb = File(currentDb.path + ".restore_staged")
-        listOf(backupDb, backupWal, backupShm).forEach(File::delete)
-        stagedLiveDb.delete()
-        val hadDatabase = currentDb.exists()
-        val hadWal = File(currentDb.path + "-wal").exists()
-        val hadShm = File(currentDb.path + "-shm").exists()
-        val rollback = DatabaseRollback(currentDb, backupDb, backupWal, backupShm, hadDatabase, hadWal, hadShm)
-
-        stagedDb.copyTo(stagedLiveDb, overwrite = true)
-        try {
-            if (hadDatabase) check(currentDb.renameTo(backupDb)) { "Failed to preserve current database" }
-            moveIfExists(File(currentDb.path + "-wal"), backupWal)
-            moveIfExists(File(currentDb.path + "-shm"), backupShm)
-            moveAtomically(stagedLiveDb, currentDb)
-        } catch (error: Throwable) {
-            rollback.rollback(promotionCompleted = currentDb.exists() && backupDb.exists())
-            throw error
-        }
-        return rollback
-    }
-
-    private fun moveIfExists(
-        source: File,
-        destination: File,
-    ) {
-        if (source.exists()) moveAtomically(source, destination)
-    }
-
-    private fun moveAtomically(
-        source: File,
-        destination: File,
-    ) {
-        check(source.renameTo(destination)) { "Failed to move ${source.name}" }
-    }
+    internal fun verifyRestoredDatabaseOpens(): List<SongItem> = verifyRestoredDatabaseOpens(context)
 
     private suspend fun scheduleRestart() =
         withContext(Dispatchers.Main) {
@@ -499,41 +403,6 @@ class BackupRestoreManager(
                 },
             )
         }
-
-    private data class DatabaseRollback(
-        val current: File,
-        val backup: File,
-        val backupWal: File,
-        val backupShm: File,
-        val hadDatabase: Boolean,
-        val hadWal: Boolean,
-        val hadShm: Boolean,
-    ) {
-        fun commit() {
-            listOf(backup, backupWal, backupShm).forEach(File::delete)
-        }
-
-        fun rollback(promotionCompleted: Boolean = true) {
-            if (promotionCompleted || !hadDatabase) current.delete()
-            if (hadDatabase && backup.exists()) check(backup.renameTo(current)) { "Failed to roll back database" }
-            restoreSidecar(File(current.path + "-wal"), backupWal, hadWal, promotionCompleted)
-            restoreSidecar(File(current.path + "-shm"), backupShm, hadShm, promotionCompleted)
-        }
-
-        private fun restoreSidecar(
-            currentSidecar: File,
-            backupSidecar: File,
-            existed: Boolean,
-            promotionCompleted: Boolean,
-        ) {
-            if (backupSidecar.exists()) {
-                currentSidecar.delete()
-                check(backupSidecar.renameTo(currentSidecar)) { "Failed to roll back ${currentSidecar.name}" }
-            } else if (!existed || promotionCompleted) {
-                currentSidecar.delete()
-            }
-        }
-    }
 
     private fun readDatabaseVersion(file: File): Int = readDatabaseMetadata(file).version
 
@@ -591,7 +460,55 @@ class BackupRestoreManager(
         RESTARTING_APP,
     }
 
+    @Serializable
+    private data class PendingRestoreRequest(
+        val hasDatabase: Boolean,
+        val settings: PortableSettings?,
+    )
+
     companion object {
+        private fun verifyRestoredDatabaseOpens(context: Context): List<SongItem> {
+            val restored = getDatabaseBuilder(context).build()
+            return try {
+                runBlocking {
+                    restored.dao().eventCount().first()
+                    restored
+                        .dao()
+                        .likedSongsByCreateDateAsc()
+                        .first()
+                        .map { it.toSongItem() }
+                }
+            } finally {
+                restored.close()
+            }
+        }
+
         private val json = Json { ignoreUnknownKeys = true }
+
+        private fun pendingRestore(context: Context) = PendingRestore(File(context.noBackupFilesDir, "pending-restore"))
+
+        fun applyPendingRestore(context: Context) {
+            val pending = pendingRestore(context)
+            if (!pending.request.exists()) return
+            val request = json.decodeFromString<PendingRestoreRequest>(pending.request.readText())
+            pending.install(
+                currentDatabase = context.getDatabasePath(BACKUP_DATABASE_ENTRY),
+                exportSettings = { json.encodeToString(Settings.shared.exportBackupSettings()) },
+                restoreSettings = { Settings.shared.restoreBackupSettingsSnapshot(json.decodeFromString(it)) },
+            ) {
+                val likedSongs =
+                    if (request.hasDatabase) {
+                        verifyRestoredDatabaseOpens(context)
+                    } else {
+                        emptyList()
+                    }
+                if (request.settings == null) ArtistNameAliases.restore(emptyMap())
+                request.settings?.let(Settings.shared::importBackupSettings)
+                if (request.hasDatabase && shouldMigrateDatabaseLikes(request.settings?.entries?.mapTo(mutableSetOf()) { it.key })) {
+                    Settings.shared.likedSongsJson = json.encodeToString(likedSongs)
+                    Settings.shared.likedSongIds = likedSongs.joinToString(",") { it.id }
+                }
+            }
+        }
     }
 }

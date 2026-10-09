@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
@@ -26,7 +25,6 @@ import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
@@ -80,11 +78,7 @@ fun SongMenu(
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
-    val deviceConnectState by AndroidDeviceConnect.manager.playbackSync.state
-        .collectAsState()
-    val isGuest =
-        (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
-            (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
+    val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -128,40 +122,43 @@ fun SongMenu(
                     } else {
                         null
                     },
-                onChoosePlaylist = { playlist ->
-                    scope.launch {
-                        val result =
-                            try {
-                                withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(
-                                            R.string.could_not_add_to_playlist,
-                                            playlist.title,
-                                            error.message ?: resources.getString(R.string.error_unknown),
-                                        ),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                return@launch
-                            }
-                        when (result) {
-                            AddSongToPlaylistResult.Added -> {
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(R.string.added_to_named_playlist, playlist.title),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                onDismiss()
-                            }
+                onChoosePlaylist = choosePlaylist@{ playlist ->
 
-                            AddSongToPlaylistResult.AlreadyPresent -> {
-                                duplicatePlaylist = playlist
-                            }
+                    val result =
+                        try {
+                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(
+                                        R.string.could_not_add_to_playlist,
+                                        playlist.title,
+                                        error.message ?: resources.getString(R.string.error_unknown),
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            return@choosePlaylist
+                        }
+                    when (result) {
+                        AddSongToPlaylistResult.InProgress -> {
+                            return@choosePlaylist
+                        }
+
+                        AddSongToPlaylistResult.Added -> {
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            onDismiss()
+                        }
+
+                        AddSongToPlaylistResult.AlreadyPresent -> {
+                            duplicatePlaylist = playlist
                         }
                     }
                 },
@@ -176,7 +173,8 @@ fun SongMenu(
                     TextButton(onClick = {
                         duplicatePlaylist = null
                         scope.launch {
-                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
+                            val result = withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
+                            if (result == AddSongToPlaylistResult.InProgress) return@launch
                             Toast
                                 .makeText(
                                     context,

@@ -5,6 +5,10 @@
 
 package com.metrolist.shared.constants
 
+val CastEnabledKey = "castEnabled"
+val ShowPlayerCastButtonKey = "showPlayerCastButton"
+val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
+
 val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
 
 val AppIconKey = "appIcon"
@@ -134,3 +138,6 @@ enum class PlaylistSortType {
     SONG_COUNT,
     LAST_UPDATED,
 }
+
+val LibraryGridColumnsKey = "library_grid_columns"
+val LibrarySortDirectionKey = "library_sort_direction"

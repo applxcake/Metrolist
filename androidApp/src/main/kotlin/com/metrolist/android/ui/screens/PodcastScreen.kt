@@ -8,6 +8,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,8 @@ fun PodcastScreen(
 
     Box(Modifier.fillMaxSize()) {
         val currentPage = page
+        val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+        val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
         PodcastContent(
             page = currentPage,
             isLoading = isLoading,
@@ -75,6 +78,8 @@ fun PodcastScreen(
             error = error,
             onBackClick = onNavigateBack,
             onRetry = { reloadKey++ },
+            currentEpisodeId = currentSong?.id,
+            isPlaying = isPlaying,
             onPlay = {
                 currentPage?.let { loaded ->
                     val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }
@@ -167,17 +172,13 @@ fun PodcastScreen(
                 onPlayNext =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
-                            it.asReversed().forEach { song ->
-                                playerConnection?.addToQueue(song, true)
-                            }
+                            playerConnection?.addToQueue(it, playNext = true)
                         }
                     },
                 onAddToQueue =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
-                            it.forEach { song ->
-                                playerConnection?.addToQueue(song)
-                            }
+                            playerConnection?.addToQueue(it)
                         }
                     },
                 onShare = {

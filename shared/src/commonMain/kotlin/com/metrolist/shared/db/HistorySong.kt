@@ -14,6 +14,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -252,3 +253,6 @@ suspend fun DatabaseDao.upsertHistorySong(song: SongItem) {
         upsert(SongArtistMap(songId = song.id, artistId = artistId, position = artistIndex))
     }
 }
+
+fun MusicDatabase.collectionPlayCounts(): Flow<Map<String, Int>> =
+    dao().events().visibleHistoryEvents().map { events -> historySongStats(events).associate { it.first.id to it.second } }

@@ -1,5 +1,6 @@
 package com.metrolist.android.utils
 
+import com.metrolist.shared.network.sharedOkHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -26,7 +27,7 @@ internal fun redactCrashLog(value: String): String =
         .replace(Regex("(?i)\\b(token|secret|password|cookie)=([^\\s&,;]+)"), $$"$1=[redacted]")
 
 internal class CrashLogUploader(
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = sharedOkHttpClient,
     private val baseUrl: HttpUrl = PASTE_BASE_URL.toHttpUrl(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }

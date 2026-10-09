@@ -12,35 +12,35 @@ class CollectAndroidApksTest(unittest.TestCase):
             root = Path(directory)
             self.metadata(root, "release", ["universal"])
             (root / "stale.apk").write_bytes(b"stale")
-            collect(root, root / "dist", "14.0.0-b2", "release")
+            collect(root, root / "dist", "14.0.0-rc0", "release")
             self.assertEqual({"Metrolist-KMP.apk"}, {path.name for path in (root / "dist").iterdir()})
             self.assertEqual(b"universal", (root / "dist/Metrolist-KMP.apk").read_bytes())
             self.metadata(root, "release", ["universal", "arm64-v8a"])
             with self.assertRaises(ValueError):
-                collect(root, root / "split", "14.0.0-b2", "release")
+                collect(root, root / "split", "14.0.0-rc0", "release")
             self.metadata(root, "release", ["arm64-v8a"])
             with self.assertRaises(ValueError):
-                collect(root, root / "split", "14.0.0-b2", "release")
+                collect(root, root / "split", "14.0.0-rc0", "release")
             self.assertFalse((root / "split").exists())
 
     def test_debug_and_invalid_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             metadata = self.metadata(root, "debug", ["universal"])
-            collect(root, root / "dist", "14.0.0-b2", "debug")
-            self.assertTrue((root / "dist/metrolist-android-14.0.0-b2-debug.apk").is_file())
+            collect(root, root / "dist", "14.0.0-rc0", "debug")
+            self.assertTrue((root / "dist/metrolist-android-14.0.0-rc0-debug.apk").is_file())
             with self.assertRaises(ValueError):
-                collect(root, root / "bad", "14.0.0-b2", "release")
+                collect(root, root / "bad", "14.0.0-rc0", "release")
             with self.assertRaises(ValueError):
                 collect(root, root / "bad", "14.0.0", "debug")
             metadata["elements"].append(metadata["elements"][0])
             (root / "output-metadata.json").write_text(json.dumps(metadata))
             with self.assertRaises(ValueError):
-                collect(root, root / "bad", "14.0.0-b2", "debug")
+                collect(root, root / "bad", "14.0.0-rc0", "debug")
             metadata["elements"] = [dict(metadata["elements"][0], outputFile="../outside.apk")]
             (root / "output-metadata.json").write_text(json.dumps(metadata))
             with self.assertRaises(ValueError):
-                collect(root, root / "bad", "14.0.0-b2", "debug")
+                collect(root, root / "bad", "14.0.0-rc0", "debug")
 
     @staticmethod
     def metadata(root, variant, abis):
@@ -50,7 +50,7 @@ class CollectAndroidApksTest(unittest.TestCase):
             (root / name).write_bytes(abi.encode())
             elements.append({
                 "filters": [] if abi == "universal" else [{"filterType": "ABI", "value": abi}],
-                "versionName": "14.0.0-b2",
+                "versionName": "14.0.0-rc0",
                 "outputFile": name,
             })
         metadata = {"variantName": variant, "elements": elements}

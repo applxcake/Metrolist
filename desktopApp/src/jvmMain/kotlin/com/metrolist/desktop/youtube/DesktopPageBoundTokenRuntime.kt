@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -25,11 +26,15 @@ import io.github.kdroidfilter.webview.web.WebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,14 +47,18 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.milliseconds
 
-class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
+class DesktopPageBoundTokenRuntime(
+    isPlatformAvailable: () -> Boolean = { !OsUtil.isLinux || isLinuxWebKitAvailable() },
+) : DesktopPoTokenJavaScriptRuntime {
     private val mutex = Mutex()
     private val generation = AtomicLong()
     private val pending = ConcurrentHashMap<Long, CancellableContinuation<String>>()
 
     internal val requested = MutableStateFlow(false)
+    internal val session = MutableStateFlow(0L)
     private val navigator = MutableStateFlow<Result<WebViewNavigator>?>(null)
-    private val platformAvailable by lazy { !OsUtil.isLinux || isLinuxWebKitAvailable() }
+    private val platformAvailable by lazy(isPlatformAvailable)
+    private val reaper = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val available: Boolean
         get() = navigator.value?.isFailure != true && platformAvailable
@@ -60,11 +69,15 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
         failPending(error)
     }
 
-    internal fun attach(navigator: WebViewNavigator) {
-        if (requested.value && available) this.navigator.value = Result.success(navigator)
+    internal fun attach(
+        sessionId: Long,
+        navigator: WebViewNavigator,
+    ) {
+        if (sessionId == session.value && requested.value && available) this.navigator.value = Result.success(navigator)
     }
 
-    internal fun detach() {
+    internal fun detach(sessionId: Long = session.value) {
+        if (sessionId != session.value) return
         if (navigator.value?.isFailure != true) navigator.value = null
         failPending(IllegalStateException("Desktop page-bound WebView detached"))
     }
@@ -93,19 +106,20 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
         }
 
     override suspend fun reset() {
-        if (!requested.value) return
-        withContext(NonCancellable) {
-            evaluate(
-                """
-                globalThis.bgVmFunctions = null;
-                globalThis.poTokenMinter = null;
-                delete globalThis.__metrolistWebPoSignalOutput;
-                delete globalThis.__metrolistPoSnapshot;
-                delete globalThis.__metrolistPoMinter;
-                delete globalThis.__metrolistPoToken;
-                "reset";
-                """.trimIndent(),
-            )
+        withContext(NonCancellable + Dispatchers.Main) {
+            mutex.withLock {
+                requested.value = false
+                // A new key forces native disposal even if Compose coalesces a rapid off/on request.
+                session.value++
+                if (navigator.value?.isFailure != true) navigator.value = null
+                failPending(IllegalStateException("Desktop page-bound WebView reset"))
+            }
+        }
+        if (OsUtil.isLinux) {
+            reaper.launch {
+                delay(NETWORK_PROCESS_REAP_DELAY_MS)
+                if (!requested.value) reapIdleWebKitNetworkProcess()
+            }
         }
     }
 
@@ -119,13 +133,23 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
     private companion object {
         // Leave room for sidecar fallback inside the extractor's 18-second token deadline.
         const val EVALUATION_TIMEOUT_MS = 10_000L
+        const val NETWORK_PROCESS_REAP_DELAY_MS = 3_000L
     }
 }
 
 @Composable
 fun DesktopPageBoundTokenHost(runtime: DesktopPageBoundTokenRuntime) {
     val requested by runtime.requested.collectAsState()
+    val session by runtime.session.collectAsState()
     if (!requested || !runtime.available) return
+    key(session) { DesktopPageBoundTokenSession(runtime, session) }
+}
+
+@Composable
+private fun DesktopPageBoundTokenSession(
+    runtime: DesktopPageBoundTokenRuntime,
+    session: Long,
+) {
     val webViewDataDirectory = remember { runCatching { prepareDesktopWebViewDataDirectory().absolutePath } }
     if (webViewDataDirectory.isFailure) {
         LaunchedEffect(runtime, webViewDataDirectory) {
@@ -145,11 +169,11 @@ fun DesktopPageBoundTokenHost(runtime: DesktopPageBoundTokenRuntime) {
     val navigator = rememberWebViewNavigator(scope)
     LaunchedEffect(state.loadingState) {
         if (state.loadingState is LoadingState.Finished) {
-            runtime.attach(navigator)
+            runtime.attach(session, navigator)
         }
     }
     DisposableEffect(runtime, navigator) {
-        onDispose { runtime.detach() }
+        onDispose { runtime.detach(session) }
     }
     Box(Modifier.size(1.dp)) {
         WebView(
@@ -164,4 +188,12 @@ private fun normalizeJavaScriptResult(value: String): String {
     val raw = value.trim()
     if (raw == "null" || raw == "undefined") return ""
     return runCatching { Json.decodeFromString<String>(raw) }.getOrDefault(raw.trim('"'))
+}
+
+// WebKitGTK keeps its shared network process (~110 MB RSS) alive after the last WebView closes and relaunches it on
+// demand, so it is only stopped while no web process (page-bound or login WebView) is alive.
+internal fun reapIdleWebKitNetworkProcess(children: List<ProcessHandle> = ProcessHandle.current().children().toList()) {
+    fun ProcessHandle.isNamed(name: String) = info().command().orElse("").endsWith("/$name")
+    if (children.any { it.isNamed("WebKitWebProcess") }) return
+    children.filter { it.isNamed("WebKitNetworkProcess") }.forEach { it.destroy() }
 }

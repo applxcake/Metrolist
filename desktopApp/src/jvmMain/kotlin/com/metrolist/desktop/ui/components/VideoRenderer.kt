@@ -2,6 +2,8 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -124,9 +126,17 @@ fun VideoRenderer(
     frameProvider: () -> VideoFrame? = { PlayerState.videoFrame },
     onViewportSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
 ) {
-    val renderPaint = androidx.compose.runtime.remember { Paint() }
-    val yuvBuilder = androidx.compose.runtime.remember { RuntimeShaderBuilder(yuv420pEffect) }
-    val nv12Builder = androidx.compose.runtime.remember { RuntimeShaderBuilder(nv12Effect) }
+    val renderPaint = remember { Paint() }
+    val yuvBuilder = remember { RuntimeShaderBuilder(yuv420pEffect) }
+    val nv12Builder = remember { RuntimeShaderBuilder(nv12Effect) }
+
+    DisposableEffect(renderPaint, yuvBuilder, nv12Builder) {
+        onDispose {
+            renderPaint.close()
+            yuvBuilder.close()
+            nv12Builder.close()
+        }
+    }
 
     Spacer(
         modifier =

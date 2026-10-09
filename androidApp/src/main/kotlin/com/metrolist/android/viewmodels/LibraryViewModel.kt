@@ -3,16 +3,13 @@ package com.metrolist.android.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.createStoredPlaylist
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 
 class LibraryViewModel(
     private val database: MusicDatabase,
@@ -20,6 +17,7 @@ class LibraryViewModel(
     private val sharedViewModel =
         LibraryViewModel(viewModelScope, database)
     val uiState = sharedViewModel.uiState
+    val presentation = sharedViewModel.presentation
     val contentMatchedSongs = sharedViewModel.contentMatchedSongs
 
     fun setSearchQuery(query: String) = sharedViewModel.setSearchQuery(query)
@@ -28,30 +26,13 @@ class LibraryViewModel(
 
     fun refreshAfterHomeLoaded() = sharedViewModel.refreshAfterHomeLoaded()
 
-    val canManagePlaylists: Boolean
-        get() = GlobalYouTubeRepository.instance.canManagePlaylists()
-
     fun createPlaylist(
         name: String,
         onResult: (Result<String>) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.createPlaylist(name)
-            result.onSuccess { playlistId ->
-                val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                database.dao().insert(
-                    PlaylistEntity(
-                        name = name.trim(),
-                        browseId = playlistId.removePrefix("VL"),
-                        createdAt = now,
-                        lastUpdateTime = now,
-                        bookmarkedAt = now,
-                        isEditable = true,
-                        isAutoSync = true,
-                    ),
-                )
-                refresh()
-            }
+            val result = createStoredPlaylist(database, GlobalYouTubeRepository.instance, name)
+            if (result.isSuccess) refresh()
             onResult(result)
         }
     }

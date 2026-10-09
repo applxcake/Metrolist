@@ -75,6 +75,30 @@ private fun SongItem.toMediaItem(queueEntryKey: Long? = null): MediaItem =
                 .build(),
         ).build()
 
+internal class MediaSessionItemCache {
+    private var song: SongItem? = null
+    private var entryKey: Long? = null
+    private var revision = -1L
+    private var aliases: String? = null
+    private var item: MediaItem? = null
+
+    fun get(
+        song: SongItem?,
+        entryKey: Long? = null,
+    ): MediaItem? {
+        if (this.song !== song || this.entryKey != entryKey || revision != SongMetadataState.revision.value ||
+            aliases != Settings.shared.artistNameAliasesJson
+        ) {
+            this.song = song
+            this.entryKey = entryKey
+            revision = SongMetadataState.revision.value
+            aliases = Settings.shared.artistNameAliasesJson
+            item = song?.let(SongMetadataState::apply)?.toMediaItem(entryKey)
+        }
+        return item
+    }
+}
+
 internal fun mediaSessionTimeline(
     entries: List<MusicQueueEntry>,
     currentIndex: Int,
@@ -158,6 +182,7 @@ internal class MediaSessionTimelineCache {
         val currentIndex: Int,
         val currentDurationMs: Long,
         val isSeekable: Boolean,
+        val artistAliases: String,
     )
 
     private var key: Key? = null
@@ -168,8 +193,9 @@ internal class MediaSessionTimelineCache {
         currentIndex: Int,
         currentDurationMs: Long,
         isSeekable: Boolean,
+        artistAliases: String = "",
     ): Timeline {
-        val nextKey = Key(entries, currentIndex, currentDurationMs, isSeekable)
+        val nextKey = Key(entries, currentIndex, currentDurationMs, isSeekable, artistAliases)
         if (nextKey != key) {
             timeline = mediaSessionTimeline(entries, currentIndex, currentDurationMs, isSeekable)
             key = nextKey
@@ -274,8 +300,12 @@ class MediaSessionPlayer(
     }
 
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
+    private var publishedPlaybackState: Triple<Boolean, Int, Boolean>? = null
     private val remoteVolumeTracker = RemoteVolumeTracker(remotePlaybackState?.value?.volume)
     private val timelineCache = MediaSessionTimelineCache()
+    private var publishedTimeline: Timeline? = null
+    private val currentItemCache = MediaSessionItemCache()
+    private val metadataItemCache = MediaSessionItemCache()
     private val timelineDurationPublicationTracker = TimelineDurationPublicationTracker()
     private val castTimelineDurationPublicationTracker = CastTimelineDurationPublicationTracker()
 
@@ -316,12 +346,19 @@ class MediaSessionPlayer(
                 musicPlayer.wantsPlaybackState,
                 musicPlayer.playbackStateFlow,
                 musicPlayer.playbackTransitionPending,
-            ) { _, _, _, _ -> Unit }
-                .collectLatest {
+            ) { _, _, _, _ -> Triple(isPlaying, playbackState, playWhenReady) }
+                .distinctUntilChanged()
+                .collect { state ->
+                    val previous = publishedPlaybackState
+                    publishedPlaybackState = state
                     listeners.forEach {
-                        it.onIsPlayingChanged(isPlaying)
-                        it.onPlaybackStateChanged(playbackState)
-                        it.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                        if (previous?.first != state.first) it.onIsPlayingChanged(state.first)
+                        if (previous?.second != state.second) it.onPlaybackStateChanged(state.second)
+                        if (previous?.third !=
+                            state.third
+                        ) {
+                            it.onPlayWhenReadyChanged(state.third, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                        }
                     }
                 }
         }
@@ -330,8 +367,8 @@ class MediaSessionPlayer(
                 listeners.forEach {
                     it.onMediaItemTransition(getCurrentMediaItem(), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
                     it.onMediaMetadataChanged(getMediaMetadata())
-                    it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
                 }
+                publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
             }
         }
         scope.launch {
@@ -340,18 +377,14 @@ class MediaSessionPlayer(
                 snapshotFlow { Settings.shared.artistNameAliasesJson }.map { Unit },
             ).collectLatest {
                 if (musicPlayer.currentSong.value != null) {
-                    listeners.forEach {
-                        it.onMediaMetadataChanged(getMediaMetadata())
-                        it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
-                    }
+                    listeners.forEach { it.onMediaMetadataChanged(getMediaMetadata()) }
+                    publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
                 }
             }
         }
         scope.launch {
             musicPlayer.queueState.collectLatest {
-                listeners.forEach {
-                    it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
-                }
+                publishTimeline(Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
             }
         }
         scope.launch {
@@ -362,20 +395,14 @@ class MediaSessionPlayer(
                     durationMs,
                 )
             }.collectLatest { shouldPublish ->
-                if (shouldPublish) {
-                    listeners.forEach {
-                        it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
-                    }
-                }
+                if (shouldPublish) publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
             }
         }
         scope.launch {
             isPlaybackLockedFlow.collectLatest { isLocked ->
                 if (isLocked) musicPlayer.cancelNext()
-                listeners.forEach {
-                    it.onAvailableCommandsChanged(getAvailableCommands())
-                    it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
-                }
+                listeners.forEach { it.onAvailableCommandsChanged(getAvailableCommands()) }
+                publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
             }
         }
         remotePlaybackState?.let { state ->
@@ -384,11 +411,7 @@ class MediaSessionPlayer(
                     .combine(musicPlayer.currentSong) { remoteState, song ->
                         castTimelineDurationPublicationTracker.shouldPublish(song, remoteState)
                     }.collectLatest { shouldPublish ->
-                        if (shouldPublish) {
-                            listeners.forEach {
-                                it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
-                            }
-                        }
+                        if (shouldPublish) publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
                     }
             }
             scope.launch {
@@ -408,6 +431,14 @@ class MediaSessionPlayer(
                     }
             }
         }
+    }
+
+    private fun publishTimeline(reason: Int) {
+        val timeline = getCurrentTimeline()
+        // Media3 republishes the Auto queue for every timeline event, including identical metadata revisions.
+        if (timeline == publishedTimeline) return
+        publishedTimeline = timeline
+        listeners.forEach { it.onTimelineChanged(timeline, reason) }
     }
 
     override fun addListener(listener: Player.Listener) {
@@ -555,6 +586,7 @@ class MediaSessionPlayer(
             currentIndex = currentIndex,
             currentDurationMs = duration,
             isSeekable = !isPlaybackLockedProvider(),
+            artistAliases = Settings.shared.artistNameAliasesJson,
         )
     }
 
@@ -582,24 +614,15 @@ class MediaSessionPlayer(
                 ?.toMediaItem()
             ?: MediaItem.EMPTY
 
-    override fun getCurrentMediaItem(): MediaItem? =
-        musicPlayer.queueState.value.entries
-            .getOrNull(getCurrentMediaItemIndex())
-            ?.let { SongMetadataState.apply(it.song).toMediaItem(it.key) }
-            ?: musicPlayer.currentSong.value
-                ?.let(SongMetadataState::apply)
-                ?.toMediaItem()
-
-    override fun getMediaMetadata(): MediaMetadata {
-        val song = musicPlayer.currentSong.value?.let(SongMetadataState::apply) ?: return MediaMetadata.EMPTY
-        return MediaMetadata
-            .Builder()
-            .setTitle(song.title)
-            .setArtist(song.artists.joinToString { it.displayName })
-            .setAlbumTitle(song.album?.name)
-            .setArtworkUri(song.thumbnail?.let(::canonicalArtworkUrl)?.toUri())
-            .build()
+    override fun getCurrentMediaItem(): MediaItem? {
+        val entry =
+            musicPlayer.queueState.value.entries
+                .getOrNull(getCurrentMediaItemIndex())
+        return currentItemCache.get(entry?.song ?: musicPlayer.currentSong.value, entry?.key)
     }
+
+    override fun getMediaMetadata(): MediaMetadata =
+        metadataItemCache.get(musicPlayer.currentSong.value)?.mediaMetadata ?: MediaMetadata.EMPTY
 
     override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
 
@@ -795,6 +818,8 @@ class MediaSessionPlayer(
                 Player.COMMAND_SET_REPEAT_MODE,
                 Player.COMMAND_SET_SHUFFLE_MODE,
                 Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                Player.COMMAND_SET_MEDIA_ITEM,
+                Player.COMMAND_PREPARE,
             )
         }
         return builder.build()
@@ -974,7 +999,7 @@ class MediaSessionPlayer(
     ) {
         if (isPlaybackLockedProvider()) return
         resolveMediaItems(mediaItems)?.takeIf { it.isNotEmpty() }?.let { songs ->
-            mutateQueueItems { insertResolvedMediaItems(index, songs) }
+            mutateQueueItems(replacesQueue = musicPlayer.currentSong.value == null) { insertResolvedMediaItems(index, songs) }
         }
     }
 
@@ -983,7 +1008,7 @@ class MediaSessionPlayer(
         songs: List<SongItem>,
         startPlaying: Boolean = musicPlayer.wantsPlayback,
     ): Boolean {
-        if (musicPlayer.songQueue.value.isNotEmpty()) {
+        if (musicPlayer.currentSong.value != null && musicPlayer.songQueue.value.isNotEmpty()) {
             musicPlayer.insertQueueItems(index, songs)
             return false
         }

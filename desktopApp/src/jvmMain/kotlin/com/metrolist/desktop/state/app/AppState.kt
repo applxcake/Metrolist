@@ -8,7 +8,6 @@ package com.metrolist.desktop.state.app
 import androidx.compose.material3.SnackbarHostState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
-import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -72,7 +71,6 @@ object AppState {
     suspend fun release() {
         SearchState.close()
         scope.coroutineContext[Job]?.cancelAndJoin()
-        MprisManager.shutdown()
         DiscordRpcManager
             .destroy()
         runCatching { GlobalYouTube.close() }

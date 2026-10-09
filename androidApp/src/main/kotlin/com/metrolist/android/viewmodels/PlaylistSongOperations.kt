@@ -7,13 +7,16 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.util.Collections
 import kotlin.time.Clock
 
 internal enum class AddSongToPlaylistResult {
     Added,
     AlreadyPresent,
+    InProgress,
 }
 
 internal suspend fun createEditablePlaylist(
@@ -36,7 +39,7 @@ internal suspend fun createEditablePlaylist(
             )
         database.dao().insert(entity)
         Result.success(Playlist(entity, songCount = 0))
-    } catch (error: kotlinx.coroutines.CancellationException) {
+    } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         Result.failure(error)
@@ -47,17 +50,38 @@ internal suspend fun addSongToPlaylist(
     playlist: Playlist,
     song: SongItem,
     allowDuplicate: Boolean = false,
-): AddSongToPlaylistResult {
-    val result =
-        addSongToStoredPlaylist(
-            database,
-            GlobalYouTubeRepository.instance,
-            playlist.id,
-            song,
-            allowDuplicate,
-        )
-    val error = result.exceptionOrNull()
-    if (error is PlaylistSongAlreadyPresentException) return AddSongToPlaylistResult.AlreadyPresent
-    if (error != null) throw error
-    return AddSongToPlaylistResult.Added
+): AddSongToPlaylistResult =
+    playlistAddOperations.run(playlist.id, song.id) {
+        val result =
+            addSongToStoredPlaylist(
+                database,
+                GlobalYouTubeRepository.instance,
+                playlist.id,
+                song,
+                allowDuplicate,
+            )
+        val error = result.exceptionOrNull()
+        if (error is PlaylistSongAlreadyPresentException) return@run AddSongToPlaylistResult.AlreadyPresent
+        if (error != null) throw error
+        AddSongToPlaylistResult.Added
+    }
+
+private val playlistAddOperations = PlaylistAddOperations()
+
+internal class PlaylistAddOperations {
+    private val active = Collections.synchronizedSet(mutableSetOf<Pair<String, String>>())
+
+    suspend fun run(
+        playlistId: String,
+        songId: String,
+        add: suspend () -> AddSongToPlaylistResult,
+    ): AddSongToPlaylistResult {
+        val key = playlistId to songId
+        if (!active.add(key)) return AddSongToPlaylistResult.InProgress
+        try {
+            return add()
+        } finally {
+            active.remove(key)
+        }
+    }
 }

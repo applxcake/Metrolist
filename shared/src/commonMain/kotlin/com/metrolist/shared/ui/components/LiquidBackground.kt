@@ -36,7 +36,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import coil3.BitmapImage
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -53,6 +56,7 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
+    animate: Boolean = true,
 ) {
     val isHighDpi = LocalDensity.current.density >= 2.625f
     val scaleFactor =
@@ -71,14 +75,25 @@ fun LiquidBackground(
             )
         }
 
-    val painter = rememberAsyncImagePainter(model = artworkUrl)
+    val context = LocalPlatformContext.current
+    val request =
+        remember(artworkUrl, context) {
+            // Only the tiny, heavily blurred surface samples this image; foreground art uses its own request.
+            ImageRequest
+                .Builder(context)
+                .data(artworkUrl)
+                .size(256, 256)
+                .precision(Precision.INEXACT)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
     val painterState by painter.state.collectAsState()
 
     var activeArt by remember { mutableStateOf<LayerArt?>(null) }
     var previousArt by remember { mutableStateOf<LayerArt?>(null) }
     val crossfadeAlpha = remember { Animatable(1f) }
 
-    LaunchedEffect(painterState) {
+    LaunchedEffect(painterState, animate, reduceVisualEffects) {
         val state = painterState
         if (state is AsyncImagePainter.State.Success) {
             val newPainter = state.painter
@@ -87,13 +102,14 @@ fun LiquidBackground(
             val pixelH = bitmapImage?.height?.toFloat()
             val newArt = LayerArt(newPainter, pixelW, pixelH)
 
-            if (activeArt != null && activeArt?.painter != newPainter) {
+            if (animate && !reduceVisualEffects && activeArt != null && activeArt?.painter != newPainter) {
                 previousArt = activeArt
                 activeArt = newArt
                 crossfadeAlpha.snapTo(0f)
                 crossfadeAlpha.animateTo(1f, tween(1000))
                 previousArt = null
-            } else if (activeArt == null) {
+            } else {
+                previousArt = null
                 activeArt = newArt
                 crossfadeAlpha.snapTo(1f)
             }
@@ -102,12 +118,11 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     var rotationTimeMs by remember { mutableLongStateOf(0L) }
-    if (!reduceVisualEffects) {
-        LaunchedEffect(Unit) {
-            val origin = withFrameMillis { it } - rotationTimeMs
-            while (true) {
-                withPlaybackAnimationFrame(50.milliseconds) { rotationTimeMs = it - origin }
-            }
+    LaunchedEffect(animate, reduceVisualEffects) {
+        if (!animate || reduceVisualEffects) return@LaunchedEffect
+        val origin = withFrameMillis { it } - rotationTimeMs
+        while (true) {
+            withPlaybackAnimationFrame(50.milliseconds) { rotationTimeMs = it - origin }
         }
     }
 
@@ -119,7 +134,6 @@ fun LiquidBackground(
     ) {
         val currentActive = activeArt
         val currentPrev = previousArt
-        val alphaVal = crossfadeAlpha.value
 
         if (currentActive != null) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -151,6 +165,7 @@ fun LiquidBackground(
                                 compositingStrategy = CompositingStrategy.Offscreen
                             },
                 ) {
+                    val alphaVal = crossfadeAlpha.value
                     val w = size.width
                     val h = size.height
                     val maxDim = (max(w, h) * 1.3f).roundToInt().toFloat()

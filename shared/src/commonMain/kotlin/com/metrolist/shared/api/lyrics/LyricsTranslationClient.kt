@@ -38,6 +38,11 @@ data class LyricsAiResult(
     val romanizedWordsPerLine: List<List<String>?>? = null,
 )
 
+data class AiLyricsProbeResult(
+    val detectionNeedsTranslation: Boolean? = null,
+    val translatedSample: String? = null,
+)
+
 class LyricsTranslationClient(
     private val httpClient: HttpClient = HttpClient(),
 ) {
@@ -52,8 +57,6 @@ class LyricsTranslationClient(
         Random.nextBytes(16).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.let {
             "${it.take(8)}-${it.substring(8, 12)}-${it.substring(12, 16)}-${it.substring(16, 20)}-${it.drop(20)}"
         }
-
-    private enum class AiProviderType { OPENAI_COMPATIBLE, ANTHROPIC_COMPATIBLE, GEMINI_COMPATIBLE }
 
     suspend fun translateLyricsLines(
         lines: List<String>,
@@ -138,7 +141,7 @@ class LyricsTranslationClient(
                     provider = provider,
                     apiKey = apiKey,
                     baseUrl = baseUrl,
-                    model = model.ifBlank { "google/gemini-flash-latest" },
+                    model = model,
                     systemPrompt =
                         systemPrompt.takeIf { it.isNotBlank() }
                             ?: "You are a fast language detector. Return only the requested JSON object.",
@@ -283,11 +286,11 @@ class LyricsTranslationClient(
         maxTokens: Int,
         temperature: Double,
     ): Result<String> =
-        when (aiProviderType(provider, baseUrl)) {
-            AiProviderType.ANTHROPIC_COMPATIBLE -> {
+        when (AiProviderPresets.protocolFor(provider, baseUrl, model)) {
+            AiProtocol.ANTHROPIC -> {
                 requestAnthropicCompatible(
                     apiKey,
-                    baseUrl,
+                    AiProviderPresets.requestUrl(provider, baseUrl, model),
                     model,
                     systemPrompt,
                     userPrompt,
@@ -298,7 +301,7 @@ class LyricsTranslationClient(
                 )
             }
 
-            AiProviderType.GEMINI_COMPATIBLE -> {
+            AiProtocol.GEMINI -> {
                 requestGeminiCompatible(
                     apiKey,
                     baseUrl,
@@ -311,7 +314,7 @@ class LyricsTranslationClient(
                 )
             }
 
-            AiProviderType.OPENAI_COMPATIBLE -> {
+            AiProtocol.OPENAI -> {
                 requestOpenAiCompatible(
                     provider,
                     apiKey,
@@ -1117,17 +1120,6 @@ class LyricsTranslationClient(
             }
         }
 
-    private fun aiProviderType(
-        provider: String,
-        baseUrl: String,
-    ): AiProviderType =
-        when {
-            provider.contains("anthropic", ignoreCase = true) || baseUrl.contains("anthropic.com") -> AiProviderType.ANTHROPIC_COMPATIBLE
-            provider.contains("gemini", ignoreCase = true) && !baseUrl.contains("/openai/") -> AiProviderType.GEMINI_COMPATIBLE
-            baseUrl.contains("generativelanguage.googleapis.com") && !baseUrl.contains("/openai/") -> AiProviderType.GEMINI_COMPATIBLE
-            else -> AiProviderType.OPENAI_COMPATIBLE
-        }
-
     private fun defaultLyricsSystemPrompt(lineCount: Int): String =
         "You are a lyrics localization engine. Return only JSON that matches the provided schema. " +
             "Do not explain, think aloud, use markdown, merge lines, split lines, or add notes. " +
@@ -1189,6 +1181,85 @@ class LyricsTranslationClient(
         parts += remaining.trim()
         return parts
     }
+
+    suspend fun probeLyricsAiConnection(
+        provider: String,
+        targetLanguage: String,
+        translationMode: String,
+        activationMode: String,
+        apiKey: String,
+        baseUrl: String,
+        translationModel: String,
+        detectorModel: String,
+        systemPrompt: String = "",
+        deepLApiKey: String = "",
+        deepLFormality: String = "default",
+    ): Result<AiLyricsProbeResult> =
+        runCatchingCancellable {
+            val sample = listOf("Hello")
+            when {
+                provider.equals("DeepL", ignoreCase = true) -> {
+                    val lines =
+                        translateWithDeepL(sample, targetLanguage, deepLApiKey, deepLFormality)
+                            .getOrThrow()
+                    AiLyricsProbeResult(translatedSample = lines.first())
+                }
+
+                provider.equals("DeepL (keyless)", ignoreCase = true) -> {
+                    val lines = translateWithDeepLKeyless(sample, targetLanguage).getOrThrow()
+                    AiLyricsProbeResult(translatedSample = lines.first())
+                }
+
+                provider.equals("Google Translate", ignoreCase = true) -> {
+                    val result = translateWithGoogle(sample, targetLanguage, translationMode).getOrThrow()
+                    AiLyricsProbeResult(
+                        translatedSample =
+                            result.translatedLines
+                                ?.firstOrNull()
+                                ?.trim()
+                                .orEmpty(),
+                    )
+                }
+
+                else -> {
+                    if (apiKey.isBlank()) throw IllegalArgumentException("missing credentials")
+                    val detector = detectorModel.ifBlank { translationModel }
+                    val detection =
+                        if (activationMode == "Automatic") {
+                            shouldTranslateLyrics(
+                                sample,
+                                provider,
+                                targetLanguage,
+                                apiKey,
+                                baseUrl,
+                                detector,
+                                systemPrompt,
+                            ).getOrThrow()
+                        } else {
+                            null
+                        }
+                    val translated =
+                        translateLyricsLines(
+                            sample,
+                            provider,
+                            targetLanguage,
+                            translationMode,
+                            apiKey,
+                            baseUrl,
+                            translationModel,
+                            systemPrompt,
+                        ).getOrThrow()
+                    AiLyricsProbeResult(
+                        detectionNeedsTranslation = detection,
+                        translatedSample =
+                            translated.translatedLines
+                                ?.firstOrNull()
+                                ?.trim()
+                                .orEmpty(),
+                    )
+                }
+            }
+        }
 
     private suspend fun <T> runCatchingCancellable(block: suspend () -> T): Result<T> =
         try {

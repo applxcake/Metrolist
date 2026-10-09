@@ -219,6 +219,7 @@
     <string name="hidden_playlists_empty">Tiada item pustaka yang disembunyikan</string>
     <string name="hidden_playlists_empty_desc">Item yang anda sembunyikan daripada skrin Perpustakaan akan dipaparkan di sini.</string>
     <string name="hide_from_library">Sembunyikan daripada perpustakaan</string>
+    <string name="hide_from_library_local">Sembunyikan secara setempat</string>
     <string name="hide_explicit">Sembunyikan kandungan eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu dengan kandungan eksplisit daripada paparan pelayaran, carian dan main semula.</string>
     <string name="explicit_only">Tunjukkan lagu eksplisit sahaja</string>
@@ -611,7 +612,6 @@
     <string name="device_connect_name_placeholder">Peranti Saya</string>
     <string name="device_connect_name_hint">Bagaimana peranti ini kelihatan kepada orang lain di rangkaian anda</string>
     <string name="device_connect_no_devices">Tiada peranti ditemui pada rangkaian lagi.</string>
-    <string name="device_connect_disconnect">Putuskan sambungan</string>
     <string name="device_connect_rescan">Imbas semula</string>
     <string name="device_connect_account_mismatch">Akaun berbeza</string>
     <string name="device_connect_permission_needed">Kebenaran peranti berdekatan diperlukan untuk penemuan LAN.</string>
@@ -623,7 +623,6 @@
     <string name="added_song">Ditambah %1$s</string>
     <string name="added_to_named_playlist">Ditambah pada %1$s</string>
     <string name="add_to_favorites">Tambah ke kegemaran</string>
-    <string name="again">Sekali lagi</string>
     <string name="api_key">Kunci API</string>
     <string name="ai_default_json_array_prompt">Gesaan tatasusunan JSON tepat lalai</string>
     <string name="ai_detector_model_automatic_only">Digunakan hanya dalam mod automatik</string>
@@ -636,8 +635,8 @@
     <string name="ai_same_provider_default">Lalai pembekal yang sama</string>
     <string name="ai_api_key_label">Kunci API AI</string>
     <string name="ai_system_prompt_label">Gesaan sistem</string>
-    <string name="ai_translation_enable">Aktifkan terjemahan AI</string>
-    <string name="ai_translation_enable_description">Menggunakan terjemahan dalam cache terlebih dahulu dan menggabungkan permintaan latar belakang yang serupa.</string>
+    <string name="ai_translation_enable">Terjemahkan lirik</string>
+    <string name="ai_translation_enable_description">Paparkan lirik dalam bahasa anda di bawah kata-kata asal.</string>
     <string name="ai_translation_for_track">Terjemahan AI untuk trek ini</string>
     <string name="ai_translation_new_title">Terjemahan lirik AI baharu</string>
     <string name="ai_translation_new_desc">Cipta terjemahan baharu</string>
@@ -665,7 +664,6 @@
     <string name="liquid">Cecair</string>
     <string name="browse">Layari</string>
     <string name="cached_audio">Audio yang disimpan dalam cache</string>
-    <string name="checking_shazam_fingerprint">Menjana cap jari dan menyemak Shazam.</string>
     <string name="choose_lyrics">Pilih lirik</string>
     <string name="clear_recent_from_searches_question">Padam carian terkini?</string>
     <string name="clear_recent_searches_question">Kosongkan carian terkini?</string>
@@ -741,7 +739,6 @@
     <string name="home_load_item_failed">Tidak dapat memuatkan %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Dekatkan mikrofon dengan muzik.</string>
     <string name="language_arabic">Bahasa Arab</string>
     <string name="language_belarusian">Bahasa Belarus</string>
     <string name="language_bulgarian">Bahasa Bulgaria</string>
@@ -793,9 +790,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Kesan aksara Sirilik bagi setiap baris</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Berguna untuk lagu yang menggabungkan beberapa bahasa yang menggunakan aksara Cyril.</string>
     <string name="lyrics_romanization_display">Paparan</string>
-    <string name="lyrics_romanization_enable">Lirik dalam tulisan Rumi</string>
+    <string name="lyrics_romanization_enable">Lirik dalam huruf Latin</string>
     <string name="manual">Manual</string>
-    <string name="matching">Padanan</string>
     <string name="metadata_refreshed">Metadata disegarkan semula</string>
     <string name="microphone_unavailable">Mikrofon tidak tersedia</string>
     <string name="mode">Mod</string>
@@ -807,7 +803,6 @@
     <string name="move_up">Bergerak ke atas</string>
     <string name="no_editable_playlists">Tiada senarai main yang boleh diedit</string>
     <string name="no_lyrics_provider_results">Tiada hasil pembekal ditemui</string>
-    <string name="no_match">Tiada padanan</string>
     <string name="no_matches">Tiada padanan</string>
     <string name="no_newer_metadata">Tiada metadata yang lebih baharu ditemui</string>
     <string name="no_playable_items">Tiada item yang boleh dimainkan ditemui</string>
@@ -838,7 +833,6 @@
     <string name="recognition_failed_with_code">Pengecaman gagal (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Kebenaran mikrofon tidak diberikan</string>
     <string name="recognition_no_match_try_clearer_section">Tiada padanan ditemui. Cuba bahagian yang lebih kuat atau lebih jelas.</string>
-    <string name="recognition_privacy_description">Metrolist merekodkan sampel tempatan yang pendek, cap jari pada peranti, kemudian hanya menghantar cap jari untuk padanan.</string>
     <string name="recognition_service_temporarily_unavailable">Perkhidmatan Shazam tidak tersedia buat sementara waktu</string>
     <string name="recognition_too_many_requests">Terlalu banyak permintaan pengecaman</string>
     <string name="recognize">Mengiktiraf</string>
@@ -883,7 +877,6 @@
     <string name="settings_storage_used">%1$s digunakan</string>
     <string name="share_album">Kongsi album</string>
     <string name="share_artist">Kongsi artis</string>
-    <string name="share_export">Eksport saham</string>
     <string name="share_playlist">Kongsi senarai main</string>
     <string name="share_podcast">Kongsi podcast</string>
     <string name="share_song">Kongsi lagu</string>
@@ -994,4 +987,30 @@
     <string name="widget_recognizer_channel_name">Pengecaman Muzik</string>
     <string name="widget_recognizer_channel_desc">Memunculkan notifikasi sambil mengenalpasti lagu dari widget</string>
     <string name="widget_recognizer_notification_text">Merekod suara untuk mengenalpasti lagu…</string>
+    <string name="language_hinglish">Hinglish (tulisan Latin)</string>
+    <string name="connected_devices">Peranti disambungkan</string>
+    <string name="available_devices">Peranti tersedia</string>
+    <string name="no_device_connected">Tiada peranti disambungkan</string>
+    <string name="no_device_available">Tiada peranti tersedia</string>
+    <string name="no_device_found">Tiada peranti ditemui</string>
+    <string name="no_compatible_devices">Tiada peranti yang serasi dengan Google Cast, FCast, DLNA atau Metrolist ditemui.</string>
+    <string name="show_player_cast_button">Tunjukkan butang penghantaran</string>
+    <string name="show_player_video_button">Tunjukkan pemilih audio/video</string>
+    <string name="onboarding_language_lyrics_description">Pilih bahasa aplikasi dan cara lirik dipaparkan.</string>
+    <string name="onboarding_playback_description">Pilih sama ada mahu memaparkan video dan memainkan muzik pada peranti lain.</string>
+    <string name="lyrics_romanization_enable_description">Paparkan cara menyebut lirik dalam huruf Latin untuk bahasa seperti Jepun, Korea atau Rusia.</string>
+    <string name="cast">Mainkan pada TV dan pembesar suara</string>
+    <string name="app_language_description">Bahasa yang digunakan dalam aplikasi.</string>
+    <string name="play_music_videos_description">Paparkan video bagi lagu yang mempunyainya (menggunakan lebih banyak data).</string>
+    <string name="cast_description">Mainkan muzik pada TV, Chromecast atau pembesar suara Sonos yang disambungkan ke Wi-Fi yang sama.</string>
+    <string name="app_language">Bahasa aplikasi</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Main balik</string>
+    <string name="statistics_chart_less">Kurang</string>
+    <string name="statistics_chart_more">Lebih</string>
+    <string name="statistics_chart_hour">Jam</string>
+    <string name="collection_sort_most_played">Paling kerap dimainkan</string>
+    <string name="library_grid_columns">Lajur grid pustaka</string>
+    <string name="artist_play_all">Mainkan semua</string>
 </resources>

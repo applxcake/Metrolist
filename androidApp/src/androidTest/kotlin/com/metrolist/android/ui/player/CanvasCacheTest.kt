@@ -6,6 +6,7 @@ import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -19,6 +20,57 @@ import java.io.File
 
 class CanvasCacheTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test(timeout = 5_000)
+    fun playbackDoesNotWaitForAnUnfinishedPreloadCacheSpan() {
+        val directory = File(context.cacheDir, "canvas-contention-test-${System.nanoTime()}")
+        val database = StandaloneDatabaseProvider(context)
+        val cache = CanvasCache(directory, database, 1)
+        val bytes = ByteArray(1024) { (it % 251).toByte() }
+        val key = CanvasCache.key("song", "SPOTIFY_CANVAS")
+        val factory = cache.factory(key, DataSource.Factory { ByteArrayDataSource(bytes) })
+        val preloader = factory.createDataSource()
+        try {
+            preloader.open(DataSpec.Builder().setUri(key).build())
+            assertArrayEquals(bytes, read(factory, key))
+        } finally {
+            preloader.close()
+            cache.release()
+            SimpleCache.delete(directory, database)
+            database.close()
+        }
+    }
+
+    @Test
+    fun hlsPlaylistAndSegmentsNeverShareAStandaloneVideoKey() =
+        runBlocking {
+            val directory = File(context.cacheDir, "canvas-hls-test-${System.nanoTime()}")
+            val database = StandaloneDatabaseProvider(context)
+            val cache = CanvasCache(directory, database, 1)
+            val playlist = File.createTempFile("canvas", ".m3u8", context.cacheDir)
+            val segment = File.createTempFile("canvas", ".mp4", context.cacheDir)
+            try {
+                val manifest = "#EXTM3U\n#EXTINF:3,\n${segment.name}\n#EXT-X-ENDLIST".toByteArray()
+                val video = ByteArray(1024) { (it % 251).toByte() }
+                playlist.writeBytes(manifest)
+                segment.writeBytes(video)
+                val key = CanvasCache.key("song", "APPLE_MUSIC")
+                val uri = Uri.fromFile(playlist).toString()
+                val upstream = DataSource.Factory { FileDataSource() }
+                val factory = cache.factory(key, upstream, identity = uri)
+                assertArrayEquals(manifest, read(factory, uri))
+                assertArrayEquals(video, read(factory, Uri.fromFile(segment).toString()))
+                assertArrayEquals(manifest, read(factory, uri))
+                assertNull(cache.find(key))
+                assertNull(cache.preload(key, upstream, uri))
+            } finally {
+                cache.release()
+                SimpleCache.delete(directory, database)
+                database.close()
+                playlist.delete()
+                segment.delete()
+            }
+        }
 
     @Test
     fun completeVideoSurvivesRestartWithoutOpeningUpstream() {

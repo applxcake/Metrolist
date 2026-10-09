@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -68,9 +67,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.constants.MiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHeight
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.mini_player_subscribe_artist
+import com.metrolist.shared.generated.resources.mini_player_unsubscribe_artist
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -102,12 +109,19 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     isLiked: Boolean = false,
     onLike: (() -> Unit)? = null,
+    artistId: String? = null,
+    isArtistSubscribed: Boolean = false,
+    onSubscribeToggle: (() -> Unit)? = null,
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
+    isVisible: Boolean = true,
 ) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
+    val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
-    val cornerRadius = if (isModern) 32.dp else 16.dp
+    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
     val useSolidBlack = bgStyle == "SOLID_BLACK"
@@ -131,10 +145,12 @@ fun MiniPlayer(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp)
-                .graphicsLayer { translationX = dragOffsetX }
-                .pointerInput(canSkipNext, canSkipPrevious) {
+                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
+                .padding(horizontal = if (isModern) ModernMiniPlayerHorizontalPadding else 0.dp)
+                .graphicsLayer {
+                    translationX = dragOffsetX
+                    alpha = if (isVisible) 1f else 0f
+                }.pointerInput(canSkipNext, canSkipPrevious) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             if (dragOffsetX < -80f && canSkipNext) {
@@ -199,7 +215,7 @@ fun MiniPlayer(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     // Play Button with Circular Progress Arc
                     val trackColor = buttonBorderColor.copy(alpha = 0.2f)
@@ -243,7 +259,7 @@ fun MiniPlayer(
                             contentScale = ContentScale.Crop,
                         )
 
-                        if (isLoading) {
+                        if (isLoading && active) {
                             val loadingText = stringResource(Res.string.loading)
                             LoadingIndicator(
                                 modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
@@ -279,7 +295,7 @@ fun MiniPlayer(
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
 
                         Text(
@@ -289,11 +305,23 @@ fun MiniPlayer(
                             lineHeight = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
+
+                    // Subscribe button (isolated circular button)
+                    if (artistId != null && onSubscribeToggle != null) {
+                        MiniPlayerSubscribeButton(
+                            isSubscribed = isArtistSubscribed,
+                            onClick = onSubscribeToggle,
+                            borderColor = buttonBorderColor,
+                            activeColor = MaterialTheme.colorScheme.primary,
+                            idleColor = secondaryContentColor,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
 
                     // Like Button
                     if (onLike != null) {
@@ -315,7 +343,7 @@ fun MiniPlayer(
                         }
                     } else {
                         IconButton(onClick = onTogglePlay, enabled = !isLoading) {
-                            if (isLoading) {
+                            if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
                                 LoadingIndicator(
                                     modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
@@ -349,7 +377,7 @@ fun MiniPlayer(
                     AsyncImage(
                         url = song.thumbnail,
                         contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)),
                         contentScale = ContentScale.Crop,
                     )
 
@@ -366,7 +394,7 @@ fun MiniPlayer(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                         Text(
                             text = song.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: "",
@@ -374,7 +402,7 @@ fun MiniPlayer(
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier = marqueeModifier,
                         )
                     }
 
@@ -386,7 +414,7 @@ fun MiniPlayer(
                             onClick = onTogglePlay,
                             enabled = !isLoading,
                         ) {
-                            if (isLoading) {
+                            if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
                                 LoadingIndicator(
                                     modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
@@ -438,5 +466,44 @@ fun MiniPlayer(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MiniPlayerSubscribeButton(
+    isSubscribed: Boolean,
+    onClick: () -> Unit,
+    borderColor: Color,
+    activeColor: Color,
+    idleColor: Color,
+) {
+    val label =
+        stringResource(
+            if (isSubscribed) Res.string.mini_player_unsubscribe_artist else Res.string.mini_player_subscribe_artist,
+        )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 1.dp,
+                    color = if (isSubscribed) activeColor.copy(alpha = 0.5f) else borderColor,
+                    shape = CircleShape,
+                ).background(
+                    color = if (isSubscribed) activeColor.copy(alpha = 0.1f) else Color.Transparent,
+                    shape = CircleShape,
+                ).clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = label
+                },
+    ) {
+        Icon(
+            imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Add,
+            contentDescription = null,
+            tint = if (isSubscribed) activeColor else idleColor,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }

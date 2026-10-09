@@ -3,12 +3,66 @@ package com.metrolist.shared.viewmodels
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HomeCacheSerializationTest {
+    @Test
+    fun startupSnapshotBoundsContinuedShelvesWithoutMutatingLiveContentOrPins() {
+        val songs = (0 until 100).map { SongItem("song-$it", "Song $it", null, emptyList(), null) }
+        val sections = (0 until 100).map { HomeSection(title = "Section $it", items = songs) }
+        val selected = Chip(title = "Focus", params = "focus")
+        val state =
+            HomeViewModel.HomeUiState(
+                data = sections,
+                sections = sections,
+                discoverySections = sections,
+                quickPicks = songs,
+                keepListening = songs,
+                speedDialItems = songs,
+                speedDialPinnedIds = listOf("song-99"),
+                continuation = "page-101",
+                selectedChip = selected,
+                contentLocaleSignature = "fr:FR",
+            )
+        val snapshot = state.startupSnapshot()
+        val restored = homeCacheJson.decodeFromString<HomeViewModel.HomeUiState>(homeCacheJson.encodeToString(snapshot))
+
+        assertEquals(snapshot, restored)
+        assertEquals(8, restored.data?.size)
+        assertEquals(8, restored.sections.size)
+        assertEquals(8, restored.discoverySections.size)
+        assertTrue(restored.sections.all { it.items.size == 24 })
+        assertEquals(24, restored.quickPicks.size)
+        assertEquals(24, restored.keepListening.size)
+        assertEquals(25, restored.speedDialItems.size)
+        assertTrue(restored.speedDialItems.any { it.id == "song-99" })
+        assertEquals(state.speedDialPinnedIds, restored.speedDialPinnedIds)
+        assertEquals(selected, restored.selectedChip)
+        assertEquals("fr:FR", restored.contentLocaleSignature)
+        assertEquals(null, restored.continuation)
+        assertEquals(100, state.data?.size)
+        assertEquals("page-101", state.continuation)
+        assertEquals(snapshot, snapshot.startupSnapshot())
+    }
+
+    @Test
+    fun refreshedChipsKeepSelectedIdentityAndFilteredRequestAfterCacheRoundTrip() {
+        val selected = Chip(title = "Podcasts", params = "podcasts", browseId = "FEmusic_home")
+        val other = Chip(title = "Relax", params = "relax", browseId = "FEmusic_home")
+        val responseChips = listOf(selected.copy(params = null), other)
+        val state = HomeViewModel.HomeUiState(selectedChip = selected, chips = responseChips)
+        val restored = homeCacheJson.decodeFromString<HomeViewModel.HomeUiState>(homeCacheJson.encodeToString(state))
+
+        assertEquals(listOf(selected, other), homeChipsForSelection(responseChips, selected))
+        assertEquals(listOf(selected, other), homeChipsForSelection(restored.chips, restored.selectedChip))
+        assertEquals(responseChips, homeChipsForSelection(responseChips, null))
+        assertEquals(null, homeContentForAllSelection(restored, null).selectedChip)
+    }
+
     @Test
     fun selectedChipCacheWinsOverTheAllContentCache() {
         val chip = Chip(title = "Energy", params = "energy")

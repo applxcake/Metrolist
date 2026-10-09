@@ -16,6 +16,7 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
@@ -109,8 +110,13 @@ internal class DesktopVideoLifecycle(
         }
     }
 
-    var videoFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
-        private set
+    private var decodedFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())
+    private var videoFrameSongId by mutableStateOf<String?>(null)
+    var videoFrame: VideoFrame?
+        get() = decodedFrame.takeIf { videoFrameSongId != null && videoFrameSongId == status().song?.id }
+        private set(value) {
+            decodedFrame = value
+        }
     var isVideoAvailable by mutableStateOf(false)
         private set
     var isVideoResolving by mutableStateOf(false)
@@ -210,6 +216,9 @@ internal class DesktopVideoLifecycle(
         scope.launch(Dispatchers.IO) {
             var resource: PlaybackResource? = null
             if (song.isVideoSong) {
+                resource = fetchSource(song, true)
+            } else if (song.isPodcast) {
+                // Podcast episodes expose video on their own id; there is no counterpart to resolve.
                 resource = fetchSource(song, true)
             } else {
                 val resolved = musicVideoResolver.resolveMusicVideo(song)
@@ -442,8 +451,9 @@ internal class DesktopVideoLifecycle(
         videoPlaybackJob = null
         pendingVideoUrl = null
         videoRecoveryStartMs = null
-        videoFrame = null
+        videoFrameSongId = null
         videoPlayer.close()
+        videoFrame = null
         NativeMemoryTrimmer.schedule()
         isVideoActive = false
         isVideoResolving = false
@@ -797,6 +807,7 @@ internal class DesktopVideoLifecycle(
                                 playbackInstanceId,
                             )
                         ) {
+                            videoFrameSongId = status().song?.id
                             videoPlayer.play(startPaused = shouldStartPaused)
                         }
                     }

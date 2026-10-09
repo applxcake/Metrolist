@@ -17,6 +17,7 @@ fun <T> List<T>.filterAndSortHistory(
     extractPlayedAt: (T) -> Long,
     extractPlayTimeMs: (T) -> Long?,
     checkCancelled: () -> Unit = {},
+    direction: SortDirection = sortMode.defaultDirection,
 ): List<T> {
     val normalized = query.trim()
     val filtered =
@@ -30,40 +31,52 @@ fun <T> List<T>.filterAndSortHistory(
                     extractAlbum(entry)?.contains(normalized, ignoreCase = true) == true
             }
         }
-    return when (sortMode) {
-        HistorySortMode.NEWEST -> {
-            filtered.sortedByDescending {
-                checkCancelled()
-                extractPlayedAt(it)
+    val sorted =
+        when (sortMode) {
+            HistorySortMode.NEWEST -> {
+                filtered.sortedByDescending {
+                    checkCancelled()
+                    extractPlayedAt(it)
+                }
             }
-        }
 
-        HistorySortMode.OLDEST -> {
-            filtered.sortedBy {
-                checkCancelled()
-                extractPlayedAt(it)
+            HistorySortMode.OLDEST -> {
+                filtered.sortedBy {
+                    checkCancelled()
+                    extractPlayedAt(it)
+                }
             }
-        }
 
-        HistorySortMode.TITLE -> {
-            filtered.sortedBy {
-                checkCancelled()
-                extractTitle(it).lowercase()
+            HistorySortMode.TITLE -> {
+                filtered.sortedBy {
+                    checkCancelled()
+                    extractTitle(it).lowercase()
+                }
             }
-        }
 
-        HistorySortMode.ARTIST -> {
-            filtered.sortedBy {
-                checkCancelled()
-                extractArtists(it).lowercase()
+            HistorySortMode.ARTIST -> {
+                filtered.sortedBy {
+                    checkCancelled()
+                    extractArtists(it).lowercase()
+                }
             }
-        }
 
-        HistorySortMode.PLAY_TIME -> {
-            filtered.sortedByDescending {
-                checkCancelled()
-                extractPlayTimeMs(it) ?: 0L
+            HistorySortMode.PLAY_TIME -> {
+                filtered.sortedByDescending {
+                    checkCancelled()
+                    extractPlayTimeMs(it) ?: 0L
+                }
             }
         }
-    }
+    return if (direction == sortMode.defaultDirection) sorted else sorted.asReversed()
 }
+
+val HistorySortMode.defaultDirection: SortDirection
+    get() =
+        if (this in
+            setOf(HistorySortMode.TITLE, HistorySortMode.ARTIST, HistorySortMode.OLDEST)
+        ) {
+            SortDirection.ASCENDING
+        } else {
+            SortDirection.DESCENDING
+        }

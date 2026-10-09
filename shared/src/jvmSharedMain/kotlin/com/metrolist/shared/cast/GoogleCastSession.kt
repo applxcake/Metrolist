@@ -154,6 +154,29 @@ internal fun CastSessionState.withGoogleCastMedia(
         hasEnded = false,
     )
 
+internal fun googleCastMediaInformation(
+    mediaUrl: String,
+    media: CastMedia,
+): JsonObject =
+    buildJsonObject {
+        put("contentId", mediaUrl)
+        put("streamType", "BUFFERED")
+        put("contentType", requireNotNull(media.resource.mimeType).substringBefore(';').trim())
+        put("duration", media.durationMs / 1000.0)
+        put(
+            "metadata",
+            buildJsonObject {
+                put("metadataType", 3)
+                put("title", media.title)
+                media.artist?.takeIf(String::isNotBlank)?.let { put("artist", it) }
+                media.album?.takeIf(String::isNotBlank)?.let { put("albumName", it) }
+                media.artworkUrl?.let { artwork ->
+                    put("images", buildJsonArray { add(buildJsonObject { put("url", artwork) }) })
+                }
+            },
+        )
+    }
+
 internal class GoogleCastSession(
     private val scope: CoroutineScope,
     private val address: InetAddress,
@@ -230,22 +253,7 @@ internal class GoogleCastSession(
                 receiverSessionId?.let { put("sessionId", it) }
                 put(
                     "media",
-                    buildJsonObject {
-                        put("contentId", mediaUrl)
-                        put("streamType", "BUFFERED")
-                        put("contentType", requireNotNull(media.resource.mimeType).substringBefore(';').trim())
-                        put("duration", media.durationMs / 1000.0)
-                        put(
-                            "metadata",
-                            buildJsonObject {
-                                put("metadataType", 3)
-                                put("title", media.title)
-                                media.artworkUrl?.let { artwork ->
-                                    put("images", buildJsonArray { add(buildJsonObject { put("url", artwork) }) })
-                                }
-                            },
-                        )
-                    },
+                    googleCastMediaInformation(mediaUrl, media),
                 )
                 put("autoplay", autoplay)
                 put("currentTime", positionMs / 1000.0)

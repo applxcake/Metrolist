@@ -10,13 +10,16 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 
-fun navigationEnterTransition(): EnterTransition {
+fun navigationEnterTransition(reduceVisualEffects: Boolean = false): EnterTransition {
+    if (reduceVisualEffects) return EnterTransition.None
     val spec = tween<Float>(durationMillis = 200)
     return scaleIn(initialScale = 0.9f, animationSpec = spec) + fadeIn(animationSpec = spec)
 }
 
-fun navigationExitTransition(): ExitTransition {
+fun navigationExitTransition(reduceVisualEffects: Boolean = false): ExitTransition {
+    if (reduceVisualEffects) return ExitTransition.None
     val spec = tween<Float>(durationMillis = 200)
     return scaleOut(targetScale = 0.9f, animationSpec = spec) + fadeOut(animationSpec = spec)
 }
@@ -26,8 +29,9 @@ fun NavigationTransition(
     route: Screen,
     content: @Composable (Screen) -> Unit,
 ) {
-    val enter = navigationEnterTransition()
-    val exit = navigationExitTransition()
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    val enter = navigationEnterTransition(reduceVisualEffects)
+    val exit = navigationExitTransition(reduceVisualEffects)
     AnimatedContent(
         targetState = route,
         transitionSpec = { enter togetherWith exit },

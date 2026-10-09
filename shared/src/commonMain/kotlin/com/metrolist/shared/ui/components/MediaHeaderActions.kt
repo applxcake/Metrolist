@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -57,6 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 fun MediaHeaderActions(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     isFavorite: Boolean,
@@ -72,132 +75,141 @@ fun MediaHeaderActions(
     onMoreOptions: (() -> Unit)? = null,
     searchPlaceholder: String = stringResource(Res.string.search_songs),
 ) {
-    Row(
-        modifier = if (wrapContent) modifier else modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(if (wrapContent) 12.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val playModifier =
-            when {
-                wrapContent -> Modifier.height(buttonHeight)
-                else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-            }
-        val shuffleModifier =
-            when {
-                wrapContent -> Modifier.height(buttonHeight)
-                else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-            }
-
-        Button(
-            onClick = onPlayAll,
-            modifier = playModifier,
-            shape = RoundedCornerShape(100.dp),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+    Column(modifier = modifier) {
+        Row(
+            modifier = if (wrapContent) Modifier else Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (wrapContent) 12.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                MetrolistIcons.Rounded.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(if (buttonHeight < 44.dp) 20.dp else 24.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                playLabel,
-                style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+            val playModifier =
+                when {
+                    wrapContent -> Modifier.height(buttonHeight)
+                    else -> Modifier.weight(1f).heightIn(min = buttonHeight)
+                }
+            val shuffleModifier =
+                when {
+                    wrapContent -> Modifier.height(buttonHeight)
+                    else -> Modifier.weight(1f).heightIn(min = buttonHeight)
+                }
 
-        FilledTonalButton(
-            onClick = onShuffle,
-            modifier = shuffleModifier,
-            shape = RoundedCornerShape(100.dp),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
-            colors =
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                ),
-        ) {
-            Icon(
-                MetrolistIcons.Default.Shuffle,
-                contentDescription = null,
-                modifier = Modifier.size(if (buttonHeight < 44.dp) 18.dp else 20.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                shuffleLabel,
-                style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (onFavorite != null) {
-            FilledTonalIconButton(
-                onClick = onFavorite,
-                modifier = Modifier.size(buttonHeight),
+            Button(
+                onClick = onPlayAll,
+                modifier = playModifier,
+                shape = RoundedCornerShape(100.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
                 colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+            ) {
+                Icon(
+                    MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(if (buttonHeight < 44.dp) 20.dp else 24.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    playLabel,
+                    style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onShuffle,
+                modifier = shuffleModifier,
+                shape = RoundedCornerShape(100.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     ),
             ) {
                 Icon(
-                    imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                    MetrolistIcons.Default.Shuffle,
                     contentDescription = null,
+                    modifier = Modifier.size(if (buttonHeight < 44.dp) 18.dp else 20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    shuffleLabel,
+                    style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
 
-        if (isSearchAvailable) {
-            FilledTonalIconButton(
-                onClick = onToggleSearch,
-                modifier = Modifier.size(buttonHeight),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor =
-                            if (isSearchOpen) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                            },
-                        contentColor =
-                            if (isSearchOpen) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            },
-                    ),
-            ) {
-                Icon(
-                    imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    contentDescription =
-                        stringResource(
-                            if (isSearchOpen) Res.string.clear_search else Res.string.search_songs,
+            if (onFavorite != null) {
+                FilledTonalIconButton(
+                    onClick = onFavorite,
+                    modifier = Modifier.size(buttonHeight),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ),
-                )
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                        contentDescription = null,
+                    )
+                }
+            }
+
+            if (isSearchAvailable) {
+                FilledTonalIconButton(
+                    onClick = onToggleSearch,
+                    modifier = Modifier.size(buttonHeight),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor =
+                                if (isSearchOpen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                                },
+                            contentColor =
+                                if (isSearchOpen) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                        ),
+                ) {
+                    Icon(
+                        imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                        contentDescription =
+                            stringResource(
+                                if (isSearchOpen) Res.string.clear_search else Res.string.search_songs,
+                            ),
+                    )
+                }
+            }
+
+            if (onMoreOptions != null) {
+                FilledTonalIconButton(
+                    onClick = onMoreOptions,
+                    modifier = Modifier.size(buttonHeight),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Default.MoreVert,
+                        contentDescription = null,
+                    )
+                }
             }
         }
-
-        if (onMoreOptions != null) {
-            FilledTonalIconButton(
-                onClick = onMoreOptions,
-                modifier = Modifier.size(buttonHeight),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ),
-            ) {
-                Icon(
-                    imageVector = MetrolistIcons.Default.MoreVert,
-                    contentDescription = null,
-                )
+        if (onDownload != null) {
+            TextButton(onClick = onDownload) {
+                Icon(MetrolistIcons.Outlined.Download, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.action_download))
             }
         }
     }

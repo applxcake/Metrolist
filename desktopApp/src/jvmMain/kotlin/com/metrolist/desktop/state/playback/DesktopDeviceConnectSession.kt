@@ -1,13 +1,12 @@
 package com.metrolist.desktop.state.playback
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
 import com.metrolist.shared.deviceconnect.DcSyncError
-import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackCoordinator
+import com.metrolist.shared.deviceconnect.DeviceConnectRemote
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.QueueRemoval
@@ -29,7 +28,7 @@ internal fun canRestoreConnectedQueue(
 /** Session metadata and optimistic queue undo belong to the sync session, not the local player. */
 internal class DesktopDeviceConnectSession(
     private val queue: MusicQueue,
-    private val coordinator: () -> DeviceConnectPlaybackCoordinator,
+    private val coordinator: () -> DeviceConnectRemote,
 ) {
     var sessionId: String? = null
         private set
@@ -46,8 +45,6 @@ internal class DesktopDeviceConnectSession(
     var title: String? = null
         private set
     var finite = false
-        private set
-    var canControl by mutableStateOf(true)
         private set
 
     private data class QueueUndo(
@@ -102,10 +99,6 @@ internal class DesktopDeviceConnectSession(
 
     fun setAudioOutputEnabled(value: Boolean) {
         audioOutputEnabled = value
-    }
-
-    fun updateControl(value: Boolean) {
-        canControl = value
     }
 
     fun remove(

@@ -197,4 +197,35 @@
     <string name="openrouter_auth_code">ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ</string>
     <string name="tempo_and_pitch">ਗਤੀ ਅਤੇ ਸੁਰ ਦੀ ਉਚਾਈ</string>
     <string name="playback_pitch">ਸੁਰ ਦੀ ਉਚਾਈ (ਅੱਧੇ ਸੁਰ)</string>
+    <string name="language_hinglish">ਹਿੰਗਲਿਸ਼ (ਲਾਤੀਨੀ ਲਿਪੀ)</string>
+    <string name="connected_devices">ਜੁੜੇ ਹੋਏ ਡਿਵਾਈਸ</string>
+    <string name="available_devices">ਉਪਲਬਧ ਡਿਵਾਈਸ</string>
+    <string name="no_device_connected">ਕੋਈ ਡਿਵਾਈਸ ਜੁੜਿਆ ਨਹੀਂ ਹੈ</string>
+    <string name="no_device_available">ਕੋਈ ਡਿਵਾਈਸ ਉਪਲਬਧ ਨਹੀਂ ਹੈ</string>
+    <string name="no_device_found">ਕੋਈ ਡਿਵਾਈਸ ਨਹੀਂ ਮਿਲਿਆ</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA ਜਾਂ Metrolist ਨਾਲ ਅਨੁਕੂਲ ਕੋਈ ਡਿਵਾਈਸ ਨਹੀਂ ਮਿਲਿਆ।</string>
+    <string name="show_player_cast_button">ਕਾਸਟ ਬਟਨ ਦਿਖਾਓ</string>
+    <string name="show_player_video_button">ਆਡੀਓ/ਵੀਡੀਓ ਚੋਣਕਾਰ ਦਿਖਾਓ</string>
+    <string name="onboarding_language_lyrics_description">ਐਪ ਦੀ ਭਾਸ਼ਾ ਅਤੇ ਬੋਲ ਦਿਖਾਉਣ ਦਾ ਤਰੀਕਾ ਚੁਣੋ।</string>
+    <string name="onboarding_playback_description">ਚੁਣੋ ਕਿ ਵੀਡੀਓ ਦਿਖਾਉਣੀਆਂ ਹਨ ਅਤੇ ਹੋਰ ਜੰਤਰਾਂ ਉੱਤੇ ਸੰਗੀਤ ਚਲਾਉਣਾ ਹੈ ਜਾਂ ਨਹੀਂ।</string>
+    <string name="ai_translation_enable">ਗੀਤ ਦੇ ਬੋਲਾਂ ਦਾ ਅਨੁਵਾਦ ਕਰੋ</string>
+    <string name="ai_translation_enable_description">ਅਸਲ ਬੋਲਾਂ ਦੇ ਹੇਠਾਂ ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਗੀਤ ਦੇ ਬੋਲ ਦਿਖਾਓ।</string>
+    <string name="lyrics_romanization_enable">ਬੋਲ ਲਾਤੀਨੀ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਖਾਓ</string>
+    <string name="lyrics_romanization_enable_description">ਜਪਾਨੀ, ਕੋਰੀਆਈ ਜਾਂ ਰੂਸੀ ਵਰਗੀਆਂ ਭਾਸ਼ਾਵਾਂ ਦੇ ਬੋਲ ਕਿਵੇਂ ਉਚਾਰੇ ਜਾਂਦੇ ਹਨ, ਇਹ ਲਾਤੀਨੀ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਖਾਓ।</string>
+    <string name="cast">ਟੀਵੀ ਅਤੇ ਸਪੀਕਰਾਂ ਉੱਤੇ ਚਲਾਓ</string>
+    <string name="app_language_description">ਉਹ ਭਾਸ਼ਾ ਜਿਸ ਵਿੱਚ ਐਪ ਦਿਖਾਈ ਜਾਂਦੀ ਹੈ।</string>
+    <string name="play_music_videos_description">ਜਿਨ੍ਹਾਂ ਗੀਤਾਂ ਦੀ ਵੀਡੀਓ ਹੈ, ਉਨ੍ਹਾਂ ਦੀ ਵੀਡੀਓ ਦਿਖਾਓ (ਵੱਧ ਡਾਟਾ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ)।</string>
+    <string name="cast_description">ਉਸੇ ਵਾਈ-ਫਾਈ ਨਾਲ ਜੁੜੇ ਆਪਣੇ ਟੀਵੀ, Chromecast ਜਾਂ Sonos ਸਪੀਕਰਾਂ ਉੱਤੇ ਸੰਗੀਤ ਚਲਾਓ।</string>
+    <string name="app_language">ਐਪ ਦੀ ਭਾਸ਼ਾ</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">ਸੁਣਨ ਦੀ ਗਿਣਤੀ</string>
+    <string name="statistics_chart_less">ਘੱਟ</string>
+    <string name="statistics_chart_more">ਵੱਧ</string>
+    <string name="statistics_chart_hour">ਘੰਟਾ</string>
+    <string name="hide_from_library_local">ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਲੁਕਾਓ</string>
+    <string name="collection_sort_most_played">ਸਭ ਤੋਂ ਵੱਧ ਚਲਾਏ ਗਏ</string>
+    <string name="library_grid_columns">ਲਾਇਬ੍ਰੇਰੀ ਗਰਿੱਡ ਦੇ ਕਾਲਮ</string>
+    <string name="artist_play_all">ਸਾਰੇ ਚਲਾਓ</string>
+    <string name="remove_from_playlist">ਪਲੇਲਿਸਟ ਵਿੱਚੋਂ ਹਟਾਓ</string>
 </resources>

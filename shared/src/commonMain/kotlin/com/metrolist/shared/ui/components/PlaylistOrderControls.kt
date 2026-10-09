@@ -90,13 +90,22 @@ fun PlaylistOrderControls(
                     }
                 },
                 trailingButton = {
-                    SplitButtonDefaults.TonalTrailingButton(
-                        checked = sortDirection == SortDirection.ASCENDING,
-                        onCheckedChange = { ascending ->
+                    SplitButtonDefaults.TrailingButton(
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        elevation = ButtonDefaults.filledTonalButtonElevation(),
+                        onClick = {
                             if (!trailingFocusRequester.requestFocus()) focusManager.clearFocus()
-                            onSortDirectionChange(if (ascending) SortDirection.ASCENDING else SortDirection.DESCENDING)
+                            onSortDirectionChange(
+                                if (sortDirection ==
+                                    SortDirection.ASCENDING
+                                ) {
+                                    SortDirection.DESCENDING
+                                } else {
+                                    SortDirection.ASCENDING
+                                },
+                            )
                         },
-                        enabled = !reorderMode,
+                        enabled = !reorderMode && sort != PlaylistSongSort.ORIGINAL,
                         modifier =
                             Modifier
                                 .focusRequester(trailingFocusRequester)
@@ -129,7 +138,7 @@ fun PlaylistOrderControls(
                 expanded = sortMenuExpanded,
                 onDismissRequest = { sortMenuExpanded = false },
             ) {
-                PlaylistSongSort.entries.forEach { option ->
+                text.sortLabels.keys.forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Text(

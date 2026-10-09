@@ -41,7 +41,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
     @Test
-    fun detectorFailureReportsErrorAndRetainsOriginalLyrics() =
+    fun detectorAndTranslationFailuresRetainOriginalLyricsAndRomanization() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             try {
@@ -52,10 +52,13 @@ class LyricsRepositoryTest {
                 Settings.shared.lyricsAiApiKey = "test-key"
                 HttpClient(MockEngine { respond(content = "", status = HttpStatusCode.Unauthorized) }).use { client ->
                     val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
-                    val original = listOf(LyricsEntry(time = 0, text = "Hello world"))
+                    val original = listOf(LyricsEntry(time = 0, text = "Hello world", romanizedText = "Provider romanization"))
                     var failures = 0
                     assertEquals(original, repository.enrichLyricsEntries("song", original) { failures++ })
                     assertEquals(1, failures)
+                    Settings.shared.lyricsAiActivationMode = "Manual"
+                    assertEquals(original, repository.enrichLyricsEntries("song", original, forceAiTranslation = true) { failures++ })
+                    assertEquals(2, failures)
                 }
             } finally {
                 Settings.replaceSharedForTest(null)

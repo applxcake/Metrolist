@@ -1,218 +1,281 @@
-<div align="center">
-
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" />
-
-# Metrolist
-
-### YouTube Music client for Android
-
-<br/>
-
-<a href="https://trendshift.io/repositories/20652" target="_blank"><img src="https://trendshift.io/api/badge/repositories/20652" alt="MetrolistGroup%2FMetrolist | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-
-<br/>
-
-[![Latest release](https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117)](https://github.com/MetrolistGroup/Metrolist/releases)
-[![License](https://img.shields.io/github/license/MetrolistGroup/metrolist?style=for-the-badge&labelColor=0d1117)](https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/MetrolistGroup/Metrolist/total?style=for-the-badge&labelColor=0d1117)](https://github.com/MetrolistGroup/Metrolist/releases)
-
-<br/>
-
-[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1117)](https://dsc.gg/metrolist)
-[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0d1117)](https://t.me/metrolistapp)
-
-<br/>
-
-[**Download**](#download-now) · [**Features**](#features) · [**Translate**](#translations) · [**FAQ**](#faq) · [**Support**](#support-the-project)
-
+<div style="display: flex; gap: 1rem;">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
+  <div>
+      <h1>Metrolist [KMP]</h1>
+      <h3>Multi-platform Material Design YouTube Music client</h3>
+      <div style="display: flex; gap: 1rem;">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
+          <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
+        </a>
+        <a href="https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE">
+          <img src="https://img.shields.io/github/license/MetrolistGroup/metrolist?style=for-the-badge&labelColor=0d1117" alt="License" />
+        </a>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
+          <img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" />
+        </a>
+      </div>
+  </div>
 </div>
 
+<br>
+
+<div style="display: flex; gap: 0.5rem; align-items: center;">
+  <a href="https://www.blacksmith.sh">
+    <img src="assets/blacksmith-powered.svg" alt="CI powered by Blacksmith" height="32" />
+  </a>
+  <a href="https://dsc.gg/metrolist">
+    <img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32" />
+  </a>
+  <a href="https://t.me/metrolistapp">
+    <img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram" height="32" />
+  </a>
+</div>
+
+<br>
+
 > [!WARNING]
-> Regional Restriction - If YouTube Music is unavailable in your region, this app will not work without a **VPN or proxy** connecting to a supported region.
+> <details>
+>   <summary>The use of Metrolist to access YouTube Music may violate YouTube's Terms of Service.</summary>
+>   <p>By using this app, you acknowledge that you are solely responsible for any consequences resulting from use of this software. Metrolist's contributors are not liable for any damages, claims, or account actions resulting from use of this software. While <b>nobody has been banned or restricted for using Metrolist, and we have not received any reports of such cases</b>, you are using this app at your own risk.</p>
+> </details>
+> 
+> **Note:** YouTube Music is **region-restricted**, and the app will not function correctly where the service is unavailable unless you connect via a [VPN/proxy to a supported region](https://one.one.one.one/). Some blocks can be bypassed by just [changing your DNS](https://developers.cloudflare.com/1.1.1.1/setup/).
 
+<!---
+
+DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 ---
-
 <div align="center">
 
 <h1><a id="screenshots"></a>Screenshots</h1>
 
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_1.png" alt="Home screen" width="30%" />
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_2.png" alt="Artist screen" width="30%" />
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_3.png" alt="Recognize music screen" width="30%" />
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_4.png" alt="Listen together screen" width="30%" />
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_5.png" alt="Player screen" width="30%" />
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/screenshots/screenshot_6.png" alt="Player lyrics screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_1.png" alt="Home screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_2.png" alt="Artist screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_3.png" alt="Recognize music screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_4.png" alt="Listen together screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_5.png" alt="Player screen" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_6.png" alt="Player lyrics screen" width="30%" />
 
 </div>
+-->
 
----
+<div align="center">
+<h1>Features</h1>
+</div>
+
+- Blazingly fast interruption-free YouTube Music playback
+- YouTube Music login support, logged-out users can also fully enjoy the app
+- **Cross-platform support** for Android 9+, iOS 17+, Windows 10+, macOS something+, and Linux
+- **Material 3 Expressive** design
+- **Discord Rich Presence**, Scrobbling thru **Last.fm and Listenbrainz**
+- **No ads**, ever
+- Listen Together with other people online in real-time
+- Casting to **Google Cast**, F-Cast, SONOS devices, and over DLNA
+- Importing backups/playlists from 29+ other clients and 6 different services
+- Music recognition thru **Shazam**
+- Fast custom lyrics provider, lyrics translations and romanization support
+- Translations in over 15 languages
+- **Video playback** support
+- Extensive content filtering <span style="font-size: 0.75rem;">(AI slop, Explicit-only, SFW-only, etc.)</span>
+- **Canvas from Apple Music**, Spotify, and YouTube Music
+- Multiple player, thumbnail, miniplayer, and background types to choose from
+- Custom font and app icon support
+- ... and much more!
+
+> Any questions? Check out our <a href="https://metrolist.cc/#faq">FAQ page</a> for more information
+
+<br>
 
 <div align="center">
 
-<h1><a id="features"></a>Features</h1>
+<h1><a id="download-now"></a>Download now</h1>
+
+<p>
+  <a href="https://metrolist.cc"><strong>Not sure which file you need? Open the download picker →</strong></a>
+</p>
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-
-### Playback
-- Stream any song or video from YouTube Music
-- Background playback
-- Download & cache for offline use
-- Skip silence
-- Sleep timer
-
-</td>
-    <td width="50%" valign="top">
-
-### Audio
-- Audio normalization
-- Tempo & pitch control
-- Equalizer
-
-</td>
+    <td align="center" valign="top" width="33%">
+      <h2>Windows</h2>
+      <p>Windows 10+ · x64</p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Windows-64.exe">
+          <img alt="Download the Windows installer (.exe)" src="assets/badges/platform/windows-installer.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Windows-64.zip">
+          <img alt="Download the portable Windows package (.zip)" src="assets/badges/platform/windows-portable.svg">
+        </a>
+      </p>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <h2>macOS</h2>
+      <p>macOS 12+ · pick your chip</p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-macOS-arm.dmg">
+          <img alt="Download Metrolist for macOS on Apple silicon (.dmg)" src="assets/badges/platform/macos-apple-silicon.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-macos-intel.dmg">
+          <img alt="Download Metrolist for macOS on Intel (.dmg)" src="assets/badges/platform/macos-intel.svg">
+        </a>
+      </p>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <h2>iOS</h2>
+      <p>iPhone &amp; iPad · iOS 17+</p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-iOS.ipa">
+          <img alt="Download the iOS IPA package" src="assets/badges/platform/ios-ipa.svg">
+        </a>
+      </p>
+      <p><sub>AltStore · SideStore · TrollStore · Sideloadly</sub></p>
+    </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-
-### Lyrics & Discovery
-- Live synced lyrics
-- AI-powered lyrics translation
-- Personalized quick picks
-- Search songs, albums, artists, videos, and playlists
-
-</td>
-    <td width="50%" valign="top">
-
-### Library & Account
-- Full library management
-- Local playlists
-- Import playlists
-- Reorder songs in playlist or queue
-- YouTube Music account login
-- Sync songs, artists, albums, and playlists
-
-</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-
-### Social
-- Listen together with friends in real-time
-
-</td>
-    <td width="50%" valign="top">
-
-### Interface
-- Home screen widget
-- Light / Dark / Black / Dynamic theme modes
-- Dynamic / 19 color palettes
-- Built with Material 3
-
-</td>
+    <td align="center" valign="top" width="33%">
+      <h2>Android</h2>
+      <p>Android 9+</p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist.apk">
+          <img alt="Download the stable Android APK" src="assets/badges/platform/android-stable.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/download/nightly/Metrolist.apk">
+          <img alt="Download the nightly Android APK with Cast" src="assets/badges/platform/android-nightly.svg">
+        </a>
+      </p>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <h2>Linux</h2>
+      <p>x86_64 · AppImage or packages</p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Linux-64.appimage">
+          <img alt="Download the x86_64 Linux AppImage" src="assets/badges/platform/linux-appimage.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://flathub.org/apps/com.metrolist.desktop">
+          <img alt="Get the Flatpak package from Flathub" src="assets/badges/platform/linux-flatpak.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://aur.archlinux.org/packages/metrolist-bin">
+          <img alt="Get the metrolist-bin package from the Arch User Repository" src="assets/badges/platform/linux-aur.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://github.com/MetrolistGroup/Metrolist#nix">
+          <img alt="Get the Nix flake" src="assets/badges/platform/linux-nix.svg">
+        </a>
+      </p>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <h2>Android stores</h2>
+      <p>Prefer a client / catalog?</p>
+      <p>
+        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
+          <img alt="Add the Metrolist repository to Obtainium" src="assets/badges/platform/store-obtainium.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://apt.izzysoft.de/fdroid/index/apk/com.metrolist.music">
+          <img alt="Find Metrolist in the IzzyOnDroid F-Droid repository" src="assets/badges/platform/store-izzyondroid.svg">
+        </a>
+      </p>
+      <p>
+        <a href="https://www.openapk.net/metrolist/com.metrolist.music/">
+          <img alt="Find Metrolist in the OpenAPK catalog" src="assets/badges/platform/store-openapk.svg">
+        </a>
+      </p>
+    </td>
   </tr>
 </table>
 
 </div>
 
----
+<br>
 
 <div align="center">
 
-<h1><a id="download-now"></a>Download Now</h1>
+<h1><a id="support-the-project"></a>Support the project</h1>
 
-<h2>Stable Release</h2>
+Metrolist is free and open-source software, if you enjoy using it, please consider supporting its development!
 
-<table>
-  <tr>
-    <th align="center">Obtainium</th>
-    <th align="center">IzzyOnDroid</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
-        <img src="https://github.com/ImranR98/Obtainium/blob/main/assets/graphics/badge_obtainium.png" alt="Download from Obtainium" height="50">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://apt.izzysoft.de/fdroid/index/apk/com.metrolist.music">
-        <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" alt="Download from IzzyOnDroid" height="75">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <th align="center" colspan="2">GitHub</th>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist.apk">
-        <img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Download from GitHub" height="75">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <th align="center">OpenAPK</th>
-    <th align="center">Belberi</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://www.openapk.net/metrolist/com.metrolist.music/">
-        <img src="https://www.openapk.net/images/openapk-badge.png" alt="Download from OpenAPK" height="75">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://belberi.com/metrolist/">
-        <img src="https://github.com/MetrolistGroup/Metrolist/blob/main/fastlane/metadata/android/en-US/images/belberi_github.png" alt="Download from Belberi" height="75">
-      </a>
-    </td>
-  </tr>
-</table>
+<p>
+  <a href="https://github.com/sponsors/nyxiereal">
+    <img src="https://img.shields.io/badge/Sponsor-nyxiereal-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor nyxiereal" />
+  </a>
+  <a href="https://www.buymeacoffee.com/mostafaalagamy">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-mostafaalagamy-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+  <a href="https://github.com/sponsors/l6t9">
+    <img src="https://img.shields.io/badge/Sponsor-l6t9-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor l6t9" />
+  </a>
+  <a href="https://github.com/sponsors/adrielggmotion">
+    <img src="https://img.shields.io/badge/Sponsor-adrielggmotion-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor adrielggmotion" />
+  </a>
+</p>
 
-<h2>Nightly Build</h2>
+<details>
+  <summary>Monero (XMR) - Mostafa Alagamy</summary>
+  <p>
+    <img src="assets/XMR.png" alt="Monero QR code" width="150" />
+  </p>
+
+```text
+44XjSELSWcgJTZiCKzjpCQWyXhokrH9RqH3rpp35FkSKi57T25hniHWHQNhLeXyFn3DDYqufmfRB1iEtENerZpJc7xJCcqt
+```
+
+</details>
+</div>
+
+<br>
+
+<div align="center">
+
+<h1>Special thanks</h1>
+
+Metrolist is powered by these incredible open-source projects and libraries.
 
 <table>
   <thead>
     <tr>
-      <th align="center">GitHub</th>
+      <th align="center">Project</th>
+      <th align="center">Contribution</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td align="center">
-        <a href="https://nightly.link/MetrolistGroup/Metrolist/workflows/build/main/app-with-Google-Cast.zip">
-          <img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Download from GitHub" height="75">
-        </a>
-      </td>
+      <td align="center"><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
+      <td>Music recognition feature & Shazam API integration</td>
+    </tr>
+    <tr>
+      <td align="center"><a href="https://github.com/MetrolistGroup/innertubex"><strong>InnerTubeX</strong></a></td>
+      <td>Our own YouTube streaming engine, providing playback capabilities. Thanks for the help <a href="https://github.com/ZemerTeam/">ZemerTeam</a>!</td>
+    </tr>
+    <tr>
+      <td align="center"><strong>Lyprio</strong></td>
+      <td>Incredibly fast and efficient lyrics provider, supporting our lyrics fetching pipeline</td>
+    </tr>
+    <tr>
+      <td align="center"><a href="https://github.com/MetrolistGroup/metroserver"><strong>metroserver</strong></a></td>
+      <td>Listen Together real-time synchronization backend</td>
+    </tr>
+    <tr>
+      <td align="center"><a href="https://www.blacksmith.sh"><strong>Blacksmith</strong></a></td>
+      <td>High-performance GitHub Actions runners powering our CI</td>
     </tr>
   </tbody>
 </table>
-
+<h3>We also thank the entire open-source community for every library, tool, and API that powers this project.</h3>
 </div>
 
----
-
-<div align="center">
-
-## Forks
-Metrolist is open source and may be forked under the terms of its license.  
-If you plan to fork Metrolist, we kindly ask that it be done with the intention of improving the project and contributing those improvements upstream.
-
-Exploration, experimentation, and community contributions are welcome.  
-Rebranded distributions that closely mirror Metrolist’s codebase are discouraged unless the project is no longer actively maintained.
-
-</div>
-
----
-
-<div align="center">
-
-<h1><a id="faq"></a>FAQ</h1>
-
-<h3>Got questions? Check out our <a href="https://metrolist.meowery.eu/faq">FAQ page</a> for answers to the most common ones!</h3>
-
-</div>
-
----
+<br>
 
 <div align="center">
 
@@ -225,157 +288,31 @@ Rebranded distributions that closely mirror Metrolist’s codebase are discourag
 <a href="https://hosted.weblate.org/projects/Metrolist/">
   <img src="https://hosted.weblate.org/widget/Metrolist/horizontal-auto.svg" alt="Translation status" />
 </a>
-
-<h3>Thank you very much. Every translation makes Metrolist a little more accessible to someone, somewhere in the world!</h3>
-
-Bundled translation sources, contributor records, and licensing are documented in [Translation Attribution](TRANSLATION_ATTRIBUTION.md).
-
 </div>
 
----
+<br>
 
 <div align="center">
-
-<h1><a id="support-the-project"></a>Support the Project</h1>
-
-<h3>Metrolist is free and open-source. If it brings you joy, consider supporting its development!</h3>
-
-<div align="center">
-
-### Monero (XMR)
-
-<img src="https://github.com/MetrolistGroup/Metrolist/blob/main/assets/XMR.png" alt="Monero QR code" width="150" />
-
-```text
-44XjSELSWcgJTZiCKzjpCQWyXhokrH9RqH3rpp35FkSKi57T25hniHWHQNhLeXyFn3DDYqufmfRB1iEtENerZpJc7xJCcqt
-```
-
-### Buy Me a Coffee
-
-<a href="https://www.buymeacoffee.com/mostafaalagamy">
-  <img src="https://github.com/MetrolistGroup/Metrolist/blob/main/assets/buymeacoffee.png?raw=true" alt="Buy Me a Coffee" width="150" />
-</a>
-
-</div>
-
-</div>
-
----
-
-<div align="center">
-
-<h1>Special Thanks</h1>
-
-<h3>Metrolist stands on the shoulders of incredible open-source work!</h3>
-
-<h3>Main Inspirations</h3>
- 
-<table>
-  <thead>
-    <tr>
-      <th align="center">Project</th>
-      <th align="center">Authors</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>InnerTune</strong></td>
-      <td><a href="https://github.com/z-huang">Zion Huang</a> · <a href="https://github.com/Malopieds">Malopieds</a></td>
-    </tr>
-    <tr>
-      <td><strong>OuterTune</strong></td>
-      <td><a href="https://github.com/DD3Boh">Davide Garberi</a> · <a href="https://github.com/mikooomich">Michael Zh</a></td>
-    </tr>
-  </tbody>
-</table>
-
-<h3>Libraries & Integrations</h3>
- 
-<table>
-  <thead>
-    <tr>
-      <th align="center">Project</th>
-      <th align="center">Contribution</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><a href="https://github.com/kdroidFilter/ComposeNativeWebview"><strong>Compose Native Webview</strong></a></td>
-      <td>Made desktop login possible</td>
-    </tr>
-    <tr>
-      <td><a href="https://better-lyrics.boidu.dev"><strong>Better Lyrics & Unison</strong></a></td>
-      <td>Time-synced lyrics with word-by-word highlighting & YouTube Music integration</td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/Paxsenix0/SongSync"><strong>Paxsenix Lyrics API</strong></a></td>
-      <td>Lyrics data via the Paxsenix Lyrics API</td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/ibratabian17/LyricsPlus"><strong>LyricsPlus API</strong></a></td>
-      <td>Lyrics data via the LyricsPlus API</td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/MetrolistGroup/metroserver"><strong>metroserver</strong></a></td>
-      <td>Listen-together real-time backend</td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
-      <td>Music recognition feature & Shazam API integration</td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/russhwolf/multiplatform-settings"><strong>multiplatform-settings</strong></a></td>
-      <td>Settings API</td>
-    </tr>
-  </tbody>
-</table>
-
-<h3>We also thank the entire open-source community! Every library, tool, and API that powers this project!</h3>
-
-</div>
-
----
-
-<div align="center">
-
 <h1>Contributors</h1>
-
-<h3>This project wouldn't exist without these amazing people!</h3>
-
 <a href="https://github.com/MetrolistGroup/Metrolist/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=MetrolistGroup/Metrolist" alt="Contributors"/>
+  <img src="https://contrib.rocks/image?repo=MetrolistGroup/Metrolist" alt="Contributors" />
 </a>
-
 </div>
 
----
+<br>
 
-<div align="center">
-
-<h1>Disclaimer</h1>
-
-This project is **not affiliated with, funded, authorized, endorsed by, or associated** with YouTube, Google LLC, Metrolist Group LLC, or any of their affiliates and subsidiaries.
-
-All trademarks, service marks, and intellectual property rights referenced in this project belong to their respective owners.
-
-</div>
-
----
-
-<div align="center">
+> [!WARNING]
+> <h2>Legal disclaimer</h2>
+> <p>This project is <strong>not affiliated with, funded, authorized, endorsed by, or in any way associated</strong> with YouTube, Google LLC, MetroList MLS, or any of their affiliates and subsidiaries.</p>
+>
+> <p>All trademarks, service marks, and intellectual property rights referenced in this project belong to their respective owners.</p>
 
 <br/>
 
-**Made with ❤️ by [Mo Agamy](https://github.com/mostafaalagamy)**
+<div align="center">
+
+**Made with ❤️ by [the Metrolist development team](https://github.com/MetrolistGroup)**
 
 **This project stands with Palestine 🇵🇸**
 
 </div>
-
----
-
-## Build and protobuf setup
-
-- Initialize submodules with `git submodule update --init --recursive`.
-- Gradle generates Listen Together protobuf Java sources in `listenTogetherProto`; the JVM wire codec is part of `shared`, and no system `protoc` installation is required.
-- Linux CI uploads one portable zip instead of distro installers.

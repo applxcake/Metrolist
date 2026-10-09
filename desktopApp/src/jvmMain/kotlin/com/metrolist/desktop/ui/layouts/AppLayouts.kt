@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +58,6 @@ import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
-import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
@@ -352,10 +352,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 )
 
                 AddToPlaylistDialog()
-
-                if (UiState.showSettings) {
-                    SettingsOverlay(colorScheme)
-                }
             }
         }
 
@@ -366,13 +362,15 @@ private fun WindowScope.AdaptiveDesktopLayout(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
+private fun ColumnScope.MainLayoutContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
     route: Screen,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
+        val playerDrawersOverlayContent = availableSupportingWidth < 280.dp
+        val overlayWidth = maxWidth
         val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
         val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
         SideEffect { UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent }
@@ -390,20 +388,29 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
                     modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
                 )
 
-                PersistentPlayerDrawer(
-                    colorScheme = colorScheme,
-                    availableWidth = availableSupportingWidth,
-                    modifier = Modifier.fillMaxHeight(),
-                )
+                if (!playerDrawersOverlayContent) {
+                    PersistentPlayerDrawer(
+                        colorScheme = colorScheme,
+                        availableWidth = availableSupportingWidth,
+                        modifier = Modifier.fillMaxHeight(),
+                    )
 
-                LyricsDrawer(
-                    colorScheme = colorScheme,
-                    availableWidth = availableSupportingWidth,
-                    modifier = Modifier.fillMaxHeight(),
-                )
+                    LyricsDrawer(
+                        colorScheme = colorScheme,
+                        availableWidth = availableSupportingWidth,
+                        modifier = Modifier.fillMaxHeight(),
+                    )
+                }
 
                 if (!deviceConnectOverlaysContent) {
                     DeviceConnectSideSheet(panelWidth = deviceConnectWidth)
+                }
+            }
+
+            if (playerDrawersOverlayContent) {
+                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+                    PersistentPlayerDrawer(colorScheme = colorScheme, availableWidth = overlayWidth)
+                    LyricsDrawer(colorScheme = colorScheme, availableWidth = overlayWidth)
                 }
             }
 

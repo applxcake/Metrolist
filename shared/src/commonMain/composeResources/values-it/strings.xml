@@ -239,6 +239,7 @@
     <string name="hidden_playlists_empty">Nessun contenuto della libreria nascosto</string>
     <string name="hidden_playlists_empty_desc">I contenuti che nascondi dalla Libreria compariranno qui.</string>
     <string name="hide_from_library">Nascondi dalla Libreria</string>
+    <string name="hide_from_library_local">Nascondi localmente</string>
     <string name="hide_explicit">Nascondi contenuti espliciti</string>
     <string name="hide_explicit_desc">Nascondi brani espliciti dalla navigazione, ricerca e riproduzione.</string>
     <string name="explicit_only">Mostra solo brani espliciti</string>
@@ -272,11 +273,6 @@
     <string name="credits_collaborators_section">Contributori</string>
     <string name="community_and_info">Comunità e informazioni</string>
     <string name="devmode_already_active" translatable="true">Modalità sviluppatore già attiva</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d contribuzione</item>
-        <item quantity="many">%1$d contribuzioni</item>
-        <item quantity="other">%1$d contribuzioni</item>
-    </plurals>
     <string name="about_tab_team">Team</string>
     <string name="about_tab_info">Informazioni</string>
     <string name="discord_enable_rich_presence">Abilita Discord Rich Presence</string>
@@ -657,7 +653,6 @@
     <string name="device_connect_name_placeholder">Il mio dispositivo</string>
     <string name="device_connect_name_hint">Come questo dispositivo appare agli altri nella rete</string>
     <string name="device_connect_no_devices">Nessun dispositivo ancora trovato nella rete.</string>
-    <string name="device_connect_disconnect">Disconnetti</string>
     <string name="device_connect_rescan">Cerca di nuovo</string>
     <string name="device_connect_account_mismatch">Account diverso</string>
     <string name="device_connect_grant_permission">Concedi permesso</string>
@@ -668,7 +663,6 @@
     <string name="added_song">%1$s aggiunti</string>
     <string name="added_to_named_playlist">Aggiunto a %1$s</string>
     <string name="add_to_favorites">Aggiungi ai preferiti</string>
-    <string name="again">Di nuovo</string>
     <string name="api_key">Chiave API</string>
     <string name="ai_default_json_array_prompt">Prompt predefinito in formato array JSON</string>
     <string name="ai_detector_model_automatic_only">Usato solo in modalità automatica</string>
@@ -681,8 +675,8 @@
     <string name="ai_same_provider_default">Stesso provider predefinito</string>
     <string name="ai_api_key_label">Chiave API per l\u0027IA</string>
     <string name="ai_system_prompt_label">Prompt del sistema</string>
-    <string name="ai_translation_enable">Abilita la traduzione con IA</string>
-    <string name="ai_translation_enable_description">Usa le traduzioni salvate nella cache e raggruppa le richieste in background duplicate.</string>
+    <string name="ai_translation_enable">Traduci i testi</string>
+    <string name="ai_translation_enable_description">Mostra i testi nella tua lingua sotto le parole originali.</string>
     <string name="ai_translation_for_track">Traduzione con IA per questa traccia</string>
     <string name="ai_translation_new_title">Nuova traduzione del testo con IA</string>
     <string name="ai_translation_new_desc">Crea una nuova traduzione</string>
@@ -708,7 +702,6 @@
     <string name="liquid">Liquido</string>
     <string name="browse">Naviga</string>
     <string name="cached_audio">Audio nella cache</string>
-    <string name="checking_shazam_fingerprint">Generando l\u0027impronta audio e controllando Shazam.</string>
     <string name="choose_lyrics">Scegli testo</string>
     <string name="clear_recent_from_searches_question">Cancellare i brani dalle ricerche recenti?</string>
     <string name="clear_recent_searches_question">Cancellare le ricerche recenti?</string>
@@ -836,7 +829,6 @@
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_android_phone">Smartphone Android</string>
     <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
-    <string name="keep_microphone_close">Tieni il microfono vicino alla musica.</string>
     <string name="language_bulgarian">Bulgaro</string>
     <string name="language_chinese">Cinese</string>
     <string name="language_punjabi">Punjabi</string>
@@ -865,7 +857,6 @@
     <string name="listen_together_log_user_joined">Utente entrato</string>
     <string name="login_failed_with_error">Errore di login: %1$s</string>
     <string name="play_track_by_artist">Riproduci %1$s di %2$s</string>
-    <string name="device_connect_final_output_required">Almeno un dispositivo deve riprodurre l\u0027audio.</string>
     <string name="share_artist">Condividi artista</string>
     <string name="choose_youtube_channel">Scegli un canale YouTube</string>
     <string name="listen_together_blocked_by_host">Bloccato dall\u0027host</string>
@@ -888,17 +879,15 @@
     <string name="local">Locale</string>
     <string name="lock_queue">Blocca coda</string>
     <string name="lyrics_romanization_as_main_description">Mostra la frase originale sotto. L\u0027evidenziazione parola per parola si applica solo sul testo originale.</string>
-    <string name="lyrics_romanization_enable">Romanizza i testi</string>
-    <string name="lyrics_romanization_enable_description">Aggiunge la romanizzazione sotto il testo da locale senza chiamate alla rete.</string>
+    <string name="lyrics_romanization_enable">Testi in alfabeto latino</string>
+    <string name="lyrics_romanization_enable_description">Mostra in lettere latine come si pronunciano i testi in lingue come il giapponese, il coreano o il russo.</string>
     <string name="lyrics_romanization_languages_description">Le frasi con solo caratteri hanzi necessitano della romanizzazione con IA per un pinyin accurato.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Rileva il cirillico per frase</string>
     <string name="manual">Manuale</string>
-    <string name="matching">Ricerca corrispondenza</string>
     <string name="mode">Modalità</string>
     <string name="more">Di più</string>
     <string name="more_actions">Più azioni</string>
     <string name="no_lyrics_provider_results">Nessun provider trovato</string>
-    <string name="no_match">Nessuna corrispondenza</string>
     <string name="no_newer_metadata">Nessun nuovo metadato trovato</string>
     <string name="no_playable_items">Nessun elemento riproducibile trovato</string>
     <string name="no_song_selected">Nessun brano selezionato</string>
@@ -921,7 +910,6 @@
     <string name="recent_from_searches">Dalle ricerche recenti</string>
     <string name="recognition_failed_with_code">Riconoscimento non riuscito (%1$d)</string>
     <string name="recognition_no_match_try_clearer_section">Nessuna corrispondenza. Prova con una parte più nitida o a volume più alto.</string>
-    <string name="recognition_privacy_description">Metrolist registra un breve campione in locale, ne crea un\u0027impronta in locale e invia solo quest\u0027ultima per il riconoscimento.</string>
     <string name="recognition_too_many_requests">Troppe richieste di riconoscimento</string>
     <string name="recognize_nearby_music">Riconosci musica nella vicinanze</string>
     <string name="recommended">Raccomandato</string>
@@ -1046,7 +1034,6 @@
     <string name="subscribers">Iscritti</string>
     <string name="recognition">Riconoscimento</string>
     <string name="song_saved_to_library_description">Salvato nella tua libreria</string>
-    <string name="start_listening">Avvia l\u0027ascolto</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="start_typing_to_search_music">Inizia a digitare per cercare la tua musica</string>
     <string name="statistics_duration_minutes">%1$dm</string>
@@ -1104,7 +1091,6 @@
         <item quantity="other">%1$do fa</item>
     </plurals>
     <string name="music_video_not_found">Nessun video musicale disponibile per questa traccia.</string>
-    <string name="share_export">Condividi esportazione</string>
     <string name="video">Video</string>
     <string name="grid_view">Griglia</string>
     <string name="list_view">Lista</string>
@@ -1304,7 +1290,7 @@
     <string name="lyrics_offset">Sincronizzazione testo</string>
     <string name="settings_ai_lyrics_translation">Traduzione testi con IA</string>
     <string name="update_available_title">Aggiornamento disponibile</string>
-    <string name="cast">Trasmetti</string>
+    <string name="cast">Ascolta su TV e altoparlanti</string>
     <string name="cast_to_device">Trasmetti a un dispositivo</string>
     <string name="searching_for_cast_devices">Sto cercando i dispositivi…</string>
     <string name="no_cast_devices_found">Nessun dispositivo con FCast, Google Cast o DLNA trovato</string>
@@ -1817,9 +1803,7 @@
     <string name="import_notification_failed">Errore nell\u0027importare \"%1$s\": %2$s</string>
     <string name="import_error_load_failed">Errore caricamento playlist: %1$s</string>
     <string name="import_error_generic">Importazione non riuscita</string>
-    <string name="device_connect_handoff_failed">Listen Together non ha potuto riprendere. La riproduzione continua localmente.</string>
     <string name="update_available">Aggiornamento disponibile</string>
-    <string name="device_connect_handoff_pending">L\u0027handoff di Listen Together è in attesa.</string>
     <string name="update_version_available">Versione %1$s disponibile</string>
     <string name="monthly_audience_short">ascoltatori mensili</string>
     <string name="artist_actions">Azioni artista</string>
@@ -2014,14 +1998,10 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Preferiti</string>
     <string name="user">Utente</string>
-    <string name="device_connect_sync_active">Sincronizzazione riproduzione attiva.</string>
     <string name="device_connect_sync_conflict">Esci dalla sessione attuale prima di sincronizzare.</string>
     <string name="device_connect_sync_stale_queue">La coda è cambiata. Riprova.</string>
     <string name="device_connect_sync_too_large">Questa coda è troppo grande per sincronizzarla.</string>
-    <string name="device_connect_audio_outputs_title">Riproduci audio su</string>
     <string name="device_connect_this_device_label">Questo dispositivo</string>
-    <string name="device_connect_reconnecting">Riconnessione…</string>
-    <string name="device_connect_split_conflict">Le code sono state modificate su entrambi i dispositivi. Riconnettiti per sceglierne una.</string>
     <string name="device_connect_unshareable_queue">Questa coda contiene file locali che non possono essere condivisi.</string>
     <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Le clip a risoluzione singola utilizzano la loro risoluzione originale.</string>
@@ -2070,6 +2050,29 @@
         <item quantity="many">%1$d download falliti</item>
         <item quantity="other">%1$d download falliti</item>
     </plurals>
+    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
+    <string name="connected_devices">Dispositivi connessi</string>
+    <string name="available_devices">Dispositivi disponibili</string>
+    <string name="no_device_connected">Nessun dispositivo connesso</string>
+    <string name="no_device_available">Nessun dispositivo disponibile</string>
+    <string name="no_device_found">Nessun dispositivo trovato</string>
+    <string name="no_compatible_devices">Nessun dispositivo compatibile con Google Cast, FCast, DLNA o Metrolist trovato.</string>
+    <string name="show_player_cast_button">Mostra pulsante di trasmissione</string>
+    <string name="show_player_video_button">Mostra selettore audio/video</string>
+    <string name="onboarding_language_lyrics_description">Scegli la lingua dell’app e come mostrare i testi.</string>
+    <string name="onboarding_playback_description">Scegli se mostrare i video e riprodurre musica su altri dispositivi.</string>
+    <string name="app_language_description">La lingua in cui viene mostrata l’app.</string>
+    <string name="play_music_videos_description">Mostra il video dei brani che ne hanno uno (consuma più dati).</string>
+    <string name="cast_description">Riproduci musica sulla TV, su Chromecast o sugli altoparlanti Sonos collegati alla stessa rete Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Ascolti</string>
+    <string name="statistics_chart_less">Meno</string>
+    <string name="statistics_chart_more">Più</string>
+    <string name="statistics_chart_hour">Ora</string>
+    <string name="collection_sort_most_played">Più ascoltati</string>
+    <string name="library_grid_columns">Colonne della griglia della raccolta</string>
+    <string name="artist_play_all">Riproduci tutto</string>
     <plurals name="equalizer_profile_count">
         <item quantity="one">%1$d profilo</item>
         <item quantity="many">%1$d profili</item>

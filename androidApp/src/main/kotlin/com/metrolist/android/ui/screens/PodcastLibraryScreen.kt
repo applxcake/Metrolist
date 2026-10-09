@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -61,7 +62,9 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -78,13 +81,17 @@ fun PodcastLibraryScreen(
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val bottomInset = LocalMiniPlayerBottomInset.current
 
-    val subscribedPodcasts by database.dao().subscribedPodcasts().collectAsState(initial = emptyList())
-    val savedEpisodes by database.dao().savedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
-    val downloadedEpisodes by database.dao().downloadedPodcastEpisodesByCreateDateAsc().collectAsState(initial = emptyList())
-    val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsState(initial = emptyList())
+    val subscribedPodcasts by database.dao().subscribedPodcasts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedEpisodes by database.dao().savedPodcastEpisodesByCreateDateAsc().collectAsStateWithLifecycle(initialValue = emptyList())
+    val downloadedEpisodes by database.dao().downloadedPodcastEpisodesByCreateDateAsc().collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedTab by remember { mutableStateOf(PodcastLibraryTab.EPISODES) }
     var downloadSort by remember { mutableStateOf(DownloadSort.CREATE_DATE) }
@@ -233,6 +240,8 @@ fun PodcastLibraryScreen(
                         items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
                             PodcastLibraryEpisodeRow(
                                 song = song,
+                                isActive = currentSong?.id == song.song.id,
+                                isPlaying = isPlaying,
                                 onClick = {
                                     playerConnection?.playQueue(
                                         sortedDownloaded.map { it.toSongItem() },
@@ -366,7 +375,7 @@ private fun PodcastShowRow(
                 model = podcast.thumbnailUrl,
                 contentDescription = podcast.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -475,6 +484,8 @@ private fun DownloadSortHeader(
 @Composable
 private fun PodcastLibraryEpisodeRow(
     song: Song,
+    isActive: Boolean,
+    isPlaying: Boolean,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onDownload: (() -> Unit)?,
@@ -486,12 +497,19 @@ private fun PodcastLibraryEpisodeRow(
         shape = RoundedCornerShape(18.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AsyncImage(
-                model = song.song.thumbnailUrl,
-                contentDescription = song.song.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)),
-            )
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 14.dp)))) {
+                AsyncImage(
+                    model = song.song.thumbnailUrl,
+                    contentDescription = song.song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                SongThumbnailPlayingIndicator(
+                    isActive = isActive && !Settings.shared.uiEnhancements,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(8.dp),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     song.song.title,

@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Geen verborgen bibliotheekitems</string>
     <string name="hidden_playlists_empty_desc">Items die je verbergt van je bibliotheek zullen hier verschijnen.</string>
     <string name="hide_from_library">Verberg van bibliotheek</string>
+    <string name="hide_from_library_local">Lokaal verbergen</string>
     <string name="hide_explicit">Expliciete inhoud verbergen</string>
     <string name="hide_explicit_desc">Verberg expliciete muziek van browsen, zoeken en afspelen.</string>
     <string name="explicit_only">Laad alleen expliciete muziek zien</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Bijdragers</string>
     <string name="community_and_info">Community &amp; info</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d bijdrage</item>
-        <item quantity="other">%1$d bijdrages</item>
-    </plurals>
     <string name="about_tab_team">Groep</string>
     <string name="about_tab_info">Informatie</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>
@@ -482,7 +479,6 @@
     <string name="blurred_artwork">Vervaagd kunstwerk</string>
     <string name="browse">Bladeren</string>
     <string name="cached_audio">Audio in de cache</string>
-    <string name="checking_shazam_fingerprint">Een vingerafdruk genereren en Shazam nakijken.</string>
     <string name="choose_lyrics">Kies songtekst</string>
     <string name="clear_recent_from_searches_question">Nummers uit recente zoekopdrachten verwijderen?</string>
     <string name="clear_recent_searches_question">Recente zoekopdrachten verwijderen?</string>
@@ -545,7 +541,6 @@
     <string name="history_remove_item_message">Verwijder %1$s van jouw luistergeschiedenis.</string>
     <string name="history_sort_listening_time">Luister tijd</string>
     <string name="home_load_item_failed">Kon %1$s niet laden</string>
-    <string name="keep_microphone_close">Houd de microfoon dicht bij de muziek.</string>
     <string name="language_arabic">Arabisch</string>
     <string name="language_belarusian">Wit-Russisch</string>
     <string name="language_bulgarian">Bulgaars</string>
@@ -592,10 +587,9 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detecteer Cyrillisch per regel</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Handig voor nummers die meerdere Cyrillische talen gebruiken.</string>
     <string name="lyrics_romanization_display">Weergave</string>
-    <string name="lyrics_romanization_enable">Teksten in het Latijnse alfabet weergeven</string>
-    <string name="lyrics_romanization_enable_description">Voegt lokale romanisatie toe onder de bijbehorende songtekstregels zonder dat er een netwerkverbinding nodig is.</string>
+    <string name="lyrics_romanization_enable">Songteksten in Latijnse letters</string>
+    <string name="lyrics_romanization_enable_description">Toon in Latijnse letters hoe je songteksten uitspreekt in talen zoals Japans, Koreaans of Russisch.</string>
     <string name="manual">Manueel</string>
-    <string name="matching">Herkenning</string>
     <string name="metadata_refreshed">Metadata herladen</string>
     <string name="microphone_unavailable">Microfoon onbereikbaar</string>
     <string name="mode">Modus</string>
@@ -607,7 +601,6 @@
     <string name="move_up">Naarboven bewegen</string>
     <string name="no_editable_playlists">Geen aanpasbare afspeellijsten</string>
     <string name="no_lyrics_provider_results">Geen aanbieder gevonden</string>
-    <string name="no_match">Geen overeenkomst</string>
     <string name="no_matches">Geen overeenkomsten</string>
     <string name="no_newer_metadata">Geen nieuwere metadata gevonden</string>
     <string name="no_playable_items">Geen afspeelbare items gevonden</string>
@@ -679,7 +672,6 @@
     <string name="settings_storage_used">%1$s gebruikt</string>
     <string name="share_album">Deel album</string>
     <string name="share_artist">Deel artiest</string>
-    <string name="share_export">Deel export</string>
     <string name="share_playlist">Deel afspeellijst</string>
     <string name="share_podcast">Deel podcast</string>
     <string name="share_song">Deel nummer</string>
@@ -704,7 +696,6 @@
     <string name="song_saved_to_library_description">Opgeslagen in je bibliotheek</string>
     <string name="song_updated">Nummer geüpdate</string>
     <string name="source">Bron</string>
-    <string name="start_listening">Start met luisteren</string>
     <string name="start_typing_to_search_music">Start met typen om je muziek op te zoeken</string>
     <string name="statistics_activity">Activiteit</string>
     <string name="statistics_detailed">Gedetailleerd</string>
@@ -905,7 +896,7 @@
     <string name="lyrics_romanize_title">Romanisering</string>
     <string name="settings_ai_lyrics_translation">AI vertaling van songteksten</string>
     <string name="update_available_title">Update beschikbaar</string>
-    <string name="cast">Stream</string>
+    <string name="cast">Afspelen op tv en speakers</string>
     <string name="cast_to_device">Naar een apparaat streamen</string>
     <string name="searching_for_cast_devices">Apparaten zoeken…</string>
     <string name="no_cast_devices_found">Geen FCast, Google Cast, of DLNA apparaten gevonden</string>
@@ -1176,4 +1167,29 @@
     <string name="openrouter_auth_code">Autorisatiecode</string>
     <string name="tempo_and_pitch">Tempo en toonhoogte</string>
     <string name="playback_pitch">Toonhoogte (halve tonen)</string>
+    <string name="language_hinglish">Hinglish (Latijns schrift)</string>
+    <string name="connected_devices">Verbonden apparaten</string>
+    <string name="available_devices">Beschikbare apparaten</string>
+    <string name="no_device_connected">Geen apparaat verbonden</string>
+    <string name="no_device_available">Geen apparaat beschikbaar</string>
+    <string name="no_device_found">Geen apparaat gevonden</string>
+    <string name="no_compatible_devices">Geen apparaat gevonden dat compatibel is met Google Cast, FCast, DLNA of Metrolist.</string>
+    <string name="show_player_cast_button">Castknop tonen</string>
+    <string name="show_player_video_button">Audio-/videokiezer tonen</string>
+    <string name="onboarding_language_lyrics_description">Kies de taal van de app en hoe songteksten worden getoond.</string>
+    <string name="onboarding_playback_description">Kies of je video’s wilt zien en muziek wilt afspelen op andere apparaten.</string>
+    <string name="ai_translation_enable">Songteksten vertalen</string>
+    <string name="ai_translation_enable_description">Toon songteksten in je eigen taal onder de oorspronkelijke woorden.</string>
+    <string name="app_language_description">De taal waarin de app wordt weergegeven.</string>
+    <string name="play_music_videos_description">Toon de video bij nummers die er een hebben (verbruikt meer data).</string>
+    <string name="cast_description">Speel muziek af op je tv, Chromecast of Sonos-speakers via hetzelfde wifi-netwerk.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Luisterbeurten</string>
+    <string name="statistics_chart_less">Minder</string>
+    <string name="statistics_chart_more">Meer</string>
+    <string name="statistics_chart_hour">Uur</string>
+    <string name="collection_sort_most_played">Meest afgespeeld</string>
+    <string name="library_grid_columns">Kolommen in het bibliotheekraster</string>
+    <string name="artist_play_all">Alles afspelen</string>
 </resources>

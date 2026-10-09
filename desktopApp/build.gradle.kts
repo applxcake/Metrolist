@@ -9,11 +9,16 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 val currentOperatingSystem =
     org.gradle.internal.os.OperatingSystem
@@ -58,6 +63,9 @@ plugins {
 // Apply to the real runtime consumed by run, ProGuard, and jpackage.
 configurations.matching { it.name.startsWith("jvm") }.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+    // Ktor's JSON converter links its OpenAPI schema model, whose YAML adapter is never used here.
+    exclude(group = "com.charleskorn.kaml")
+    exclude(group = "it.krzeminski")
 }
 
 group = "com.metrolist"
@@ -77,8 +85,15 @@ val desktopMemoryJvmArgs =
         // G1 otherwise allocates worker buffers for the host's entire CPU count, even with this small heap.
         "-XX:ParallelGCThreads=2",
         "-XX:ConcGCThreads=1",
-        // Avoid retaining the native allocation peak of many parallel JIT compiler workers.
-        "-XX:CICompilerCount=2",
+        // C1 only: C2's compiler arenas and profiling data cost ~30 MB of resident memory for little UI benefit.
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=1",
+        "-XX:ReservedCodeCacheSize=32m",
+        // Return freed malloc memory (Skia, JIT, codecs) to the OS instead of keeping it in glibc arenas.
+        "-XX:TrimNativeHeapInterval=5000",
+        "-XX:+UseCompactObjectHeaders",
+        // NIO otherwise caches one unbounded temporary direct buffer per IO thread (1 MiB SABR/cache writes).
+        "-Djdk.nio.maxCachedBufferSize=262144",
         // Bound retained artwork/video textures; Skiko's default GPU cache is 256 MiB.
         "-Dskiko.gpu.resourceCacheLimit=64m",
         "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
@@ -108,6 +123,52 @@ val platformSqliteJdbc =
             include("org/sqlite/native/$sqliteNativePath/**")
         }
     }
+
+// JNA, QuickJS and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
+// library versions resolved; ProGuard output feeds every release package.
+val jnaPlatform =
+    when (platform) {
+        "win" -> if (isArm64) "win32-aarch64" else "win32-x86-64"
+        "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
+        else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
+    }
+val quickJsPlatform =
+    when (platform) {
+        "win" -> "windows_x64"
+        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
+        else -> if (isArm64) "linux_aarch64" else "linux_x64"
+    }
+tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
+    // Jar name prefix -> the only native directory to keep. JNA and WRY share platform names.
+    val keptNatives =
+        mapOf(
+            "jna-5" to "com/sun/jna/$jnaPlatform/",
+            "quickjs-jvm-" to "jni/$quickJsPlatform/",
+            "wrywebview-" to "$jnaPlatform/",
+        )
+    val outputFiles = outputs.files
+    doLast {
+        val nativeExtensions = setOf("so", "dll", "dylib", "jnilib")
+        outputFiles.asFileTree.matching { include("*.jar") }.forEach { jar ->
+            val keep = keptNatives.entries.firstOrNull { jar.name.startsWith(it.key) }?.value ?: return@forEach
+            val stripped = File(jar.parentFile, "${jar.name}.tmp")
+            ZipFile(jar).use { source ->
+                ZipOutputStream(stripped.outputStream().buffered()).use { destination ->
+                    source
+                        .entries()
+                        .asSequence()
+                        .filter { it.name.substringAfterLast('.') !in nativeExtensions || it.name.startsWith(keep) }
+                        .forEach { entry ->
+                            destination.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                            source.getInputStream(entry).use { it.copyTo(destination) }
+                            destination.closeEntry()
+                        }
+                }
+            }
+            Files.move(stripped.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
 
 val linuxArm64WebViewJar =
     if (currentOperatingSystem.isLinux && isArm64) {
@@ -184,9 +245,6 @@ kotlin {
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
-                implementation(libs.dbusJavaCore)
-                implementation(libs.dbusJavaTransportNativeUnix)
-
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.client.websockets)
@@ -199,20 +257,24 @@ kotlin {
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
 
-                // System theme detection
-                implementation(libs.jsystemthemedetector)
+                implementation(libs.darkmodedetector)
 
                 // Better Linux system tray support with ComposeNativeTray
                 implementation(libs.composenativetray)
-                implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
-                    isTransitive = false
-                }
+                implementation(libs.sharesheet)
+                implementation(libs.windowstaskbar)
+                implementation(libs.mediacontrols)
+                implementation(libs.notifications)
             }
         }
 
         getByName("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
+                // Only the transcoder test reads M4A tags back through JavaCV.
+                implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
+                    isTransitive = false
+                }
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
             }
         }
@@ -245,7 +307,6 @@ val generateSidecarChecksums =
                 Triple("macos/bgutil-ytdlp-pot-provider-rs", "macos", "bgutil-ytdlp-pot-provider-rs.sha256"),
                 Triple("windows/bgutil-ytdlp-pot-provider-rs.exe", "windows", "bgutil-ytdlp-pot-provider-rs.exe.sha256"),
                 Triple("windows/metro-wv2-helper.exe", "windows", "metro-wv2-helper.exe.sha256"),
-                Triple("windows/metrolist-media-controls.dll", "windows", "metrolist-media-controls.dll.sha256"),
             )
         val resourcesDirectory = layout.projectDirectory.dir("src/desktopMain/resources")
         inputs
@@ -288,6 +349,9 @@ val syncExternalResources =
             include("windows/*.dll", "windows/*.exe", "linux/*.so", "linux/bgutil*", "macos/*.dylib", "macos/bgutil*")
         }
 
+        if (platform == "win") {
+            from(project.file("src/desktopMain/resources/logo.png")) { into("windows") }
+        }
         from(sidecarChecksumResourcesDir)
     }
 
@@ -625,8 +689,8 @@ compose.desktop {
             packageName = "Metrolist"
             // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
             val versionMatch =
-                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[ab](\d+))?$""").matchEntire(appVersion)
-                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-[ab]N: $appVersion")
+                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9][A-Za-z0-9._-]*)?$""").matchEntire(appVersion)
+                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH with an optional alphanumeric suffix: $appVersion")
             val versionComponents =
                 versionMatch.groupValues.slice(1..3).map { component ->
                     component.toIntOrNull()
@@ -638,17 +702,10 @@ compose.desktop {
             packageVersion =
                 if (platform == "win") {
                     val (major, minor, patch) = versionComponents
-                    val alphaNumber = versionMatch.groupValues.getOrNull(4)?.toIntOrNull()
-                    val build =
-                        providers.gradleProperty("windowsPackageBuild").orNull?.toIntOrNull()
-                            ?: alphaNumber ?: patch
-                    if (major !in 0..255 || minor !in 0..255 || build !in 0..65535) {
-                        throw GradleException(
-                            "Windows package version must fit MAJOR(0..255).MINOR(0..255).BUILD(0..65535): " +
-                                "$major.$minor.$build",
-                        )
+                    if (major !in 0..255 || minor !in 0..255) {
+                        throw GradleException("Windows package version must fit MAJOR(0..255).MINOR(0..255): $major.$minor.$patch")
                     }
-                    "$major.$minor.$build"
+                    "$major.$minor.$patch"
                 } else {
                     versionComponents.joinToString(".")
                 }

@@ -15,6 +15,7 @@ import com.metrolist.shared.generated.resources.clear_recent_from_searches_quest
 import com.metrolist.shared.generated.resources.clear_recent_searches_question
 import com.metrolist.shared.generated.resources.clear_search_history
 import com.metrolist.shared.generated.resources.clear_section
+import com.metrolist.shared.generated.resources.collection_sort_most_played
 import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
 import com.metrolist.shared.generated.resources.delete
@@ -63,6 +64,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
+import com.metrolist.shared.generated.resources.playlist_order_original
 import com.metrolist.shared.generated.resources.playlist_reorder
 import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.podcast
@@ -264,6 +266,7 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
                 CollectionSort.ARTIST to stringResource(Res.string.artist),
                 CollectionSort.SIZE to stringResource(Res.string.file_size),
                 CollectionSort.LAST_USED to stringResource(Res.string.stored_sort_last_used),
+                CollectionSort.MOST_PLAYED to stringResource(Res.string.collection_sort_most_played),
             ),
         sortOptions = stringResource(Res.string.sort_options),
         selectAll = stringResource(Res.string.select_all),
@@ -286,6 +289,7 @@ fun playlistOrderControlsText() =
     PlaylistOrderControlsText(
         sortLabels =
             mapOf(
+                PlaylistSongSort.ORIGINAL to stringResource(Res.string.playlist_order_original),
                 PlaylistSongSort.DATE_ADDED to stringResource(Res.string.sort_by_create_date),
                 PlaylistSongSort.TITLE to stringResource(Res.string.title),
                 PlaylistSongSort.ARTIST to stringResource(Res.string.artist),

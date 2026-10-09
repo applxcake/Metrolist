@@ -37,6 +37,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 
 @Composable
@@ -47,6 +48,8 @@ fun AlbumHeader(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
     playLabel: String,
@@ -69,6 +72,8 @@ fun AlbumHeader(
                 onArtistClick = onArtistClick,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
+                onMoreOptions = onMoreOptions,
                 onFavorite = onFavorite,
                 isFavorite = isFavorite,
                 playLabel = playLabel,
@@ -91,6 +96,8 @@ fun AlbumHeader(
                 onArtistClick = onArtistClick,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
+                onMoreOptions = onMoreOptions,
                 onFavorite = onFavorite,
                 isFavorite = isFavorite,
                 playLabel = playLabel,
@@ -113,6 +120,8 @@ fun AlbumHeader(
                 onArtistClick = onArtistClick,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
+                onMoreOptions = onMoreOptions,
                 onFavorite = onFavorite,
                 isFavorite = isFavorite,
                 playLabel = playLabel,
@@ -137,6 +146,8 @@ fun AlbumHeaderMedium(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
     playLabel: String,
@@ -158,7 +169,7 @@ fun AlbumHeaderMedium(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(16.dp)),
+            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
             contentScale = ContentScale.Crop,
         )
         AlbumInfoCard(
@@ -167,6 +178,8 @@ fun AlbumHeaderMedium(
             onArtistClick = onArtistClick,
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
+            onMoreOptions = onMoreOptions,
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
@@ -192,6 +205,8 @@ private fun AlbumHeaderCompact(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
     playLabel: String,
@@ -211,7 +226,7 @@ private fun AlbumHeaderCompact(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
         )
 
@@ -223,6 +238,8 @@ private fun AlbumHeaderCompact(
             onArtistClick = onArtistClick,
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
+            onMoreOptions = onMoreOptions,
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
@@ -247,6 +264,8 @@ private fun AlbumHeaderWide(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
     playLabel: String,
@@ -263,7 +282,7 @@ private fun AlbumHeaderWide(
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(16.dp))
@@ -273,6 +292,8 @@ private fun AlbumHeaderWide(
             onArtistClick = onArtistClick,
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
+            onMoreOptions = onMoreOptions,
             onFavorite = onFavorite,
             isFavorite = isFavorite,
             playLabel = playLabel,
@@ -297,6 +318,8 @@ private fun AlbumInfoCard(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
     playLabel: String,
@@ -371,6 +394,8 @@ private fun AlbumInfoCard(
             MediaHeaderActions(
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
+                onMoreOptions = onMoreOptions,
                 onFavorite = onFavorite,
                 isFavorite = isFavorite,
                 playLabel = playLabel,

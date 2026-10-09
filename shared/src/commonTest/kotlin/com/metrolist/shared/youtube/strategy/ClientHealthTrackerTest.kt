@@ -12,6 +12,31 @@ import kotlin.test.assertTrue
 
 class ClientHealthTrackerTest {
     @Test
+    fun cooldownSelectionExpiresAndStaysWithinAccountNetworkAndContentScope() {
+        var now = 1_000L
+        val settings = Settings(MapSettings())
+        var network = PlaybackNetworkState(scope = "first")
+        val tracker = ClientHealthTracker(nowMs = { now }, settings = settings, networkState = { network })
+        val audio = ClientHealthScope.from(ContentHints(), authenticated = false)
+        val video = ClientHealthScope.from(ContentHints(wantVideo = true), authenticated = false)
+        tracker.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, audio)
+        assertEquals(emptySet(), tracker.clientsInCooldown(audio))
+        tracker.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, audio)
+        assertEquals(setOf("TVHTML5_SIMPLY"), tracker.clientsInCooldown(audio))
+        assertEquals(emptySet(), tracker.clientsInCooldown(video))
+
+        network = PlaybackNetworkState(scope = "second")
+        assertEquals(emptySet(), tracker.clientsInCooldown(audio))
+        assertEquals("", tracker.diagnosticSummary())
+        network = PlaybackNetworkState(scope = "first")
+        settings.accountName = "another-account"
+        assertEquals(emptySet(), tracker.clientsInCooldown(audio))
+        settings.accountName = ""
+        now += 120_000L
+        assertEquals(emptySet(), tracker.clientsInCooldown(audio))
+    }
+
+    @Test
     fun healthIsPersistentAndScopedByChannelAndNetworkValidation() {
         val settings = Settings(MapSettings()).apply { dataSyncId = "channel-a" }
         var network = PlaybackNetworkState(scope = "network-a", connected = true)

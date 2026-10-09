@@ -100,6 +100,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
@@ -127,7 +128,7 @@ fun FullscreenPlayerContent(
     onOpenCast: () -> Unit,
     isCasting: Boolean,
 ) {
-    val currentPosition by viewModel.currentPosition.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
 
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
@@ -138,7 +139,9 @@ fun FullscreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         // Background
-        if (currentSong?.displayThumbnail != null) {
+        if (rememberReduceVisualEffects()) {
+            StaticPlayerPaletteBackground(emptyArray())
+        } else if (currentSong?.displayThumbnail != null) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
@@ -168,12 +171,21 @@ fun FullscreenPlayerContent(
                 val videoModifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(24.dp)) else Modifier)
+                        .then(
+                            if (isSplitScreen) {
+                                Modifier
+                                    .aspectRatio(
+                                        16 / 9f,
+                                    ).clip(RoundedCornerShape(uiEnhanced(16.dp, 24.dp)))
+                            } else {
+                                Modifier
+                            },
+                        )
 
                 if (showVideoSurface) {
                     LocalPlayerPlatform.current.MusicVideoSurface(
                         modifier = videoModifier,
-                        cornerRadius = if (isSplitScreen) 24.dp else 0.dp,
+                        cornerRadius = if (isSplitScreen) uiEnhanced(16.dp, 24.dp) else 0.dp,
                         showControls = false,
                         useSurfaceView = !isSplitScreen,
                         onFullscreenClick = null,
@@ -187,8 +199,8 @@ fun FullscreenPlayerContent(
                             Modifier
                                 .fillMaxWidth(if (isSplitScreen) 1f else 0.8f)
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(28.dp))
-                                .shadow(24.dp, RoundedCornerShape(28.dp)),
+                                .clip(RoundedCornerShape(uiEnhanced(16.dp, 28.dp)))
+                                .shadow(24.dp, RoundedCornerShape(uiEnhanced(16.dp, 28.dp))),
                         contentScale = ContentScale.Crop,
                     )
                 }
@@ -221,7 +233,7 @@ fun FullscreenPlayerContent(
                                 isCasting = isCasting,
                             )
                         }
-                    } else if (uiState.isQueueVisible) {
+                    } else if (uiState.isQueueVisible && LocalPlayerContentActive.current) {
                         QueueScreen(
                             onClose = { viewModel.setQueueVisible(false) },
                             onNavigateToArtist = onNavigateToArtist,
@@ -310,9 +322,10 @@ private fun FullscreenControlsOverlay(
     val playPauseFocusRequester = remember { FocusRequester() }
     var remoteInteractionVersion by remember { mutableIntStateOf(0) }
 
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
-    LaunchedEffect(isPlaying, isPlaybackLoading, visible, remoteInteractionVersion) {
-        if (isPlaying && !isPlaybackLoading && visible) {
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    val contentActive = LocalPlayerContentActive.current
+    LaunchedEffect(isPlaying, isPlaybackLoading, visible, remoteInteractionVersion, contentActive) {
+        if (isPlaying && !isPlaybackLoading && visible && contentActive) {
             delay(5000.milliseconds)
             onVisibilityChange(false)
         }
@@ -326,7 +339,7 @@ private fun FullscreenControlsOverlay(
         }
     }
 
-    val currentPosition by viewModel.currentPosition.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
 
     val platform = LocalPlayerPlatform.current
     val reduceVisualEffects = rememberReduceVisualEffects()
@@ -429,7 +442,7 @@ private fun FullscreenControlsOverlay(
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
-                        isLoading = isPlaybackLoading,
+                        isLoading = isPlaybackLoading && contentActive,
                         playText = stringResource(Res.string.play),
                         pauseText = stringResource(Res.string.pause),
                         onSkipPrevious = onSkipPrevious,

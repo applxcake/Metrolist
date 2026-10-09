@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Ei piilotettuja kohteita kirjastossa</string>
     <string name="hidden_playlists_empty_desc">Kappaleet, jotka piilotat kirjastonäkymästä, ilmestyvät tänne.</string>
     <string name="hide_from_library">Piilota kirjastosta</string>
+    <string name="hide_from_library_local">Piilota paikallisesti</string>
     <string name="hide_explicit">Piilota sopimaton sisältö</string>
     <string name="hide_explicit_desc">Piilota sopimattomat kappaleet hausta, selausnäkymistä ja toistosta.</string>
     <string name="explicit_only">Näytä vain sopimattomat kappaleet</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="community_and_info">Yhteiso sekä tietoja sovelluksesta</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d parannus</item>
-        <item quantity="other">%1$d parannusta</item>
-    </plurals>
     <string name="about_tab_team">Tiimi</string>
     <string name="about_tab_info">Tietoja</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
@@ -648,7 +645,6 @@
     <string name="device_connect_name_placeholder">Minun laitteeni</string>
     <string name="device_connect_name_hint">Näin tämä laite näkyy muille tässä verkossa oleville</string>
     <string name="device_connect_no_devices">Tästä verkosta ei vielä löytynyt muita laitteita.</string>
-    <string name="device_connect_disconnect">Katkaise yhteys</string>
     <string name="device_connect_rescan">Etsi uudestaan</string>
     <string name="device_connect_account_mismatch">Eri tili</string>
     <string name="device_connect_grant_permission">Myönnä lupa</string>
@@ -659,7 +655,6 @@
     <string name="added_song">Lisätty %1$s</string>
     <string name="added_to_named_playlist">Lisätty listaan %1$s</string>
     <string name="add_to_favorites">Lisää suosikkeihin</string>
-    <string name="again">Uudelleen</string>
     <string name="api_key">API-avain</string>
     <string name="ai_default_json_array_prompt">Alkuperäinen tarkan JSON-taulukon syöte</string>
     <string name="ai_detector_model_automatic_only">Käytetään vain automaattisessa tilassa</string>
@@ -672,8 +667,8 @@
     <string name="ai_same_provider_default">Oletustarjoaja on sama</string>
     <string name="ai_api_key_label">Palvelun API-avain</string>
     <string name="ai_system_prompt_label">Järjestelmän kehote</string>
-    <string name="ai_translation_enable">Ota tekoälykäännökset käyttöön</string>
-    <string name="ai_translation_enable_description">Käyttää ensiksi välimuistissa olevia käännöksiä ja yhdistää useammat taustapyynnöt.</string>
+    <string name="ai_translation_enable">Käännä sanoitukset</string>
+    <string name="ai_translation_enable_description">Näytä sanoitukset omalla kielelläsi alkuperäisten sanojen alla.</string>
     <string name="ai_translation_for_track">Kääännä tämä kappale</string>
     <string name="ai_translation_new_title">Luo uusi tekoälykäännös</string>
     <string name="ai_translation_new_desc">Luo uuden sanoituskäännöksen</string>
@@ -701,7 +696,6 @@
     <string name="liquid">Neste</string>
     <string name="browse">Selaa</string>
     <string name="cached_audio">Välimuistissa oleva kappale</string>
-    <string name="checking_shazam_fingerprint">Luodaan sormenjälkeä ja etsitään Shazamista.</string>
     <string name="choose_lyrics">Valitse sanoitukset</string>
     <string name="clear_recent_from_searches_question">Haluatko poistaa haetut kappaleet?</string>
     <string name="clear_recent_searches_question">Haluatko poistaa äskeiset haut?</string>
@@ -774,7 +768,6 @@
     <string name="history_sort_listening_time">Kuunteluaika</string>
     <string name="home_load_item_failed">%1$s ei latautunut</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Pidä mikrofoni lähellä musiikkia.</string>
     <string name="language_arabic">Arabia</string>
     <string name="language_belarusian">Valkovenäjä</string>
     <string name="language_bulgarian">Bulgaria</string>
@@ -826,11 +819,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Tunnista kyrillinen kirjoitus rivikohtaisesti</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Hyödyllinen kappaleille, joissa sekoittuu useampi kyrillinen kieli.</string>
     <string name="lyrics_romanization_display">Näkymä</string>
-    <string name="lyrics_romanization_enable">Latinalaista sanoitukset</string>
-    <string name="lyrics_romanization_enable_description">Lisää paikallisesti luodun latinalaistetun tekstin sanoitusten alle ilman verkkoa.</string>
+    <string name="lyrics_romanization_enable">Sanoitukset latinalaisin kirjaimin</string>
+    <string name="lyrics_romanization_enable_description">Näytä latinalaisin kirjaimin, miten esimerkiksi japanin-, korean- tai venäjänkieliset sanoitukset lausutaan.</string>
     <string name="lyrics_romanization_languages_description">Kiinalaisilla kirjoitusmerkeillä kirjoitetut rivit tarvitsevat tekoälyä tarkan pinyinin käyttämiseksi.</string>
     <string name="manual">Manuaalinen</string>
-    <string name="matching">Etsitään</string>
     <string name="metadata_refreshed">Metatiedot päivitetty</string>
     <string name="microphone_unavailable">Mikrofonia ei löydy</string>
     <string name="mode">Tila</string>
@@ -842,7 +834,6 @@
     <string name="move_up">Siirrä ylöspäin</string>
     <string name="no_editable_playlists">Muokattavia soittolistoja ei ole</string>
     <string name="no_lyrics_provider_results">Sanoituspalveluista ei löytytynyt tuloksia</string>
-    <string name="no_match">Vastaavuuksia ei löytynyt</string>
     <string name="no_matches">Ei vastaavuuksia</string>
     <string name="no_newer_metadata">Uudempia metatietoja ei löytynyt</string>
     <string name="no_playable_items">Toistettavia kappaleita ei löytynyt</string>
@@ -873,7 +864,6 @@
     <string name="recognition_failed_with_code">Tunnistus epäonnistui (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofonin käyttöoikeus puuttuu</string>
     <string name="recognition_no_match_try_clearer_section">Vastaavuuksia ei löytynyt. Kokeile äänekkäämpää tai selkeämpää kohtaa.</string>
-    <string name="recognition_privacy_description">Metrolist tallentaa lyhyen paikallisen nauhoitteen, luo sille sormenjäljen ja lähettää sitten sormenjäljen muihin verrattavaksi.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam ei hetkellisesti ole saatavilla</string>
     <string name="recognition_too_many_requests">Liian monta tunnistuspyyntöä</string>
     <string name="recognize">Tunnista</string>
@@ -918,7 +908,6 @@
     <string name="settings_storage_used">%1$s käytetty</string>
     <string name="share_album">Jaa albumi</string>
     <string name="share_artist">Jaa artisti</string>
-    <string name="share_export">Jaa vienti</string>
     <string name="share_playlist">Jaa soittolista</string>
     <string name="share_podcast">Jaa podcast</string>
     <string name="share_song">Jaa kappale</string>
@@ -944,7 +933,6 @@
     <string name="song_saved_to_library_description">Tallennettu kirjastoosi</string>
     <string name="song_updated">Kappale päivitetty</string>
     <string name="source">Lähde</string>
-    <string name="start_listening">Ala kuuntelemaan</string>
     <string name="start_typing_to_search_music">Kirjoita jotain hakeaksesi musiikkia</string>
     <string name="statistics_activity">Toiminta</string>
     <string name="statistics_detailed">Yksityiskohtainen</string>
@@ -1221,7 +1209,7 @@
     <string name="details_desc">Näytä kappaleen tiedot</string>
     <string name="cast_to_device">Striimaa laitteisiin</string>
     <string name="lyrics_romanize_title">Latinalaistaminen</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Toista televisiossa ja kaiuttimissa</string>
     <string name="cast_unsupported_stream">Tällä kappaleella ei ole striimaukseen sopivaa striimiä.</string>
     <string name="username">Käyttäjänimi</string>
     <string name="cache_size_warning_title">Odotahan hetki!</string>
@@ -1992,18 +1980,11 @@
     <string name="playlist_type">Soittolista</string>
     <string name="favorites">Suosikit</string>
     <string name="user">Käyttäjä</string>
-    <string name="device_connect_sync_active">Toiston synkronointi on aktiivinen.</string>
     <string name="device_connect_sync_conflict">Poistu nykyisestä istunnosta ennen synkronointia.</string>
     <string name="device_connect_sync_stale_queue">Jono muuttui. Yritä uudelleen.</string>
     <string name="device_connect_sync_too_large">Jono on liian pitkä synkronoitavaksi.</string>
-    <string name="device_connect_audio_outputs_title">Audio toistetaan laitteella</string>
     <string name="device_connect_this_device_label">Tämä laite</string>
-    <string name="device_connect_final_output_required">Vähintään yhden laitteen täytyy toistaa audiota.</string>
-    <string name="device_connect_reconnecting">Yhdistetään uudestaan…</string>
-    <string name="device_connect_split_conflict">Jono muuttui molemmilla puolilla. Yhdistä uudelleen valitaksesi oikealle jonon.</string>
     <string name="device_connect_unshareable_queue">Tämä jono sisältää paikallisia tiedostoja, eikä sitä voi jakaa.</string>
-    <string name="device_connect_handoff_pending">Kuunnellaan yhdessä -luovuttaminen on vireillä.</string>
-    <string name="device_connect_handoff_failed">Kuunneellaan yhdessä ei kyennyt jatkamaan. Toisto jatkuu paikallisesti.</string>
     <string name="keep_screen_on">Pidä näyttö päällä</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="seek_duration_description_android">Kaksoisnapauttamalla tai näppäimillä hypättävä aika</string>
@@ -2019,6 +2000,29 @@
     <string name="settings_history_playlists_desc">Luo viikoittaisia ja kuukausittaisia soittolistoja kuunteluhistoriastasi. Ne päivittyvät automaattisesti ja ilmestyvät kirjastoosi.</string>
     <string name="history_playlist_weekly">Viikon suosikkikappaleesi</string>
     <string name="player_canvas_desc">Näytä animoidut taustat laajennetussa soittimessa, kun mahdollista.</string>
+    <string name="language_hinglish">Hinglish (latinalainen kirjaimisto)</string>
+    <string name="connected_devices">Yhdistetyt laitteet</string>
+    <string name="available_devices">Saatavilla olevat laitteet</string>
+    <string name="no_device_connected">Ei yhdistettyä laitetta</string>
+    <string name="no_device_available">Ei saatavilla olevia laitteita</string>
+    <string name="no_device_found">Laitetta ei löytynyt</string>
+    <string name="no_compatible_devices">Google Cast-, FCast-, DLNA- tai Metrolist-yhteensopivaa laitetta ei löytynyt.</string>
+    <string name="show_player_cast_button">Näytä suoratoistopainike</string>
+    <string name="show_player_video_button">Näytä äänen ja videon valitsin</string>
+    <string name="onboarding_language_lyrics_description">Valitse sovelluksen kieli ja sanoitusten näyttötapa.</string>
+    <string name="onboarding_playback_description">Valitse, näytetäänkö videoita ja toistetaanko musiikkia muilla laitteilla.</string>
+    <string name="app_language_description">Kieli, jolla sovellus näytetään.</string>
+    <string name="play_music_videos_description">Näytä video kappaleista, joilla sellainen on (käyttää enemmän dataa).</string>
+    <string name="cast_description">Toista musiikkia televisiossa, Chromecastissa tai Sonos-kaiuttimissa samassa Wi-Fi-verkossa.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Kuuntelukerrat</string>
+    <string name="statistics_chart_less">Vähemmän</string>
+    <string name="statistics_chart_more">Enemmän</string>
+    <string name="statistics_chart_hour">Tunti</string>
+    <string name="collection_sort_most_played">Eniten toistetut</string>
+    <string name="library_grid_columns">Kirjastoruudukon sarakkeet</string>
+    <string name="artist_play_all">Toista kaikki</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">%1$d lataus epäonnistui</item>
         <item quantity="other">%1$d latausta epäonnistui</item>

@@ -214,6 +214,7 @@
     <string name="hidden_playlists_empty">Tidak ada item koleksi yang disembunyikan</string>
     <string name="hidden_playlists_empty_desc">Item yang Anda sembunyikan dari layar Koleksi akan muncul di sini.</string>
     <string name="hide_from_library">Sembunyikan dari Koleksi</string>
+    <string name="hide_from_library_local">Sembunyikan secara lokal</string>
     <string name="hide_explicit">Sembunyikan konten eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu eksplisit dari penjelajahan, pencarian, dan pemutaran.</string>
     <string name="explicit_only">Tampilkan lagu eksplisit saja</string>
@@ -558,7 +559,6 @@
     <string name="device_connect_name_placeholder">Perangkat Saya</string>
     <string name="device_connect_name_hint">Bagaimana perangkat ini terlihat oleh perangkat lain di jaringanmu</string>
     <string name="device_connect_no_devices">Belum ada perangkat yang ditemukan di jaringan ini.</string>
-    <string name="device_connect_disconnect">Putuskan</string>
     <string name="device_connect_rescan">Pindai ulang</string>
     <string name="device_connect_account_mismatch">Beda akun</string>
     <string name="device_connect_permission_needed">Izin perangkat di sekitar diperlukan untuk menemukan perangkat di jaringan LAN.</string>
@@ -570,13 +570,12 @@
     <string name="added_song">Menambahkan %1$s</string>
     <string name="added_to_named_playlist">Menambahkan ke %1$s</string>
     <string name="add_to_favorites">Tambahkan ke favorit</string>
-    <string name="again">Lagi</string>
     <string name="api_key">API key</string>
     <string name="ai_prompt_line_count_description">Opsional. Gunakan {lineCount} jika Anda memerlukan jumlah baris input yang tepat dalam prompt.</string>
     <string name="ai_provider_default">Penyedia default</string>
     <string name="ai_provider_compatible">%1$s kompatibel</string>
     <string name="ai_system_prompt_label">Prompt sistem</string>
-    <string name="ai_translation_enable">Aktifkan AI penerjemah</string>
+    <string name="ai_translation_enable">Terjemahkan lirik</string>
     <string name="ai_translation_new_desc">Buat terjemahan baru</string>
     <string name="ai_translation_mode_literal">Terjemahan</string>
     <string name="ai_translation_mode_transcribed">Transkripsi</string>
@@ -660,7 +659,6 @@
     <string name="history_remove_item_message">Hapus %1$s dari riwayat pemutaran Anda.</string>
     <string name="history_sort_listening_time">Waktu mendengarkan</string>
     <string name="home_load_item_failed">Tidak dapat memuat %1$s</string>
-    <string name="keep_microphone_close">Dekatkan mikrofon ke sumber musik.</string>
     <string name="language_arabic">Bahasa Arab</string>
     <string name="language_belarusian">Bahasa Belarusia</string>
     <string name="language_bulgarian">Bahasa Bulgaria</string>
@@ -700,7 +698,7 @@
     <string name="local_file">File lokal</string>
     <string name="lock_queue">Kunci antrean</string>
     <string name="login_failed_with_error">Gagal masuk: %1$s</string>
-    <string name="lyrics_romanization_enable_description">Menambahkan romanisasi lokal di bawah baris lirik yang cocok tanpa koneksi jaringan.</string>
+    <string name="lyrics_romanization_enable_description">Tampilkan cara membaca lirik dalam huruf Latin untuk bahasa seperti Jepang, Korea, atau Rusia.</string>
     <string name="lyrics_romanization_languages_description">Baris bahasa Mandarin yang hanya menggunakan hanzi memerlukan mode romanisasi AI untuk menghasilkan pinyin yang akurat.</string>
     <string name="manual">Manual</string>
     <string name="mode">Mode</string>
@@ -769,7 +767,6 @@
     <string name="settings_storage_used">%1$s terpakai</string>
     <string name="share_album">Bagikan album</string>
     <string name="share_artist">Bagikan artis</string>
-    <string name="share_export">Bagikan ekspor</string>
     <string name="share_playlist">Bagikan playlist</string>
     <string name="share_podcast">Bagikan podcast</string>
     <string name="share_song">Bagikan lagu</string>
@@ -789,7 +786,6 @@
     <string name="song_saved_to_library_description">Disimpan di koleksi Anda</string>
     <string name="song_updated">Lagu telah diperbarui</string>
     <string name="source">Sumber</string>
-    <string name="start_listening">Mulai mendengarkan</string>
     <string name="start_typing_to_search_music">Mulai mengetik untuk mencari musik Anda</string>
     <string name="statistics_activity">Aktivitas</string>
     <string name="statistics_detailed">Detail</string>
@@ -1049,9 +1045,6 @@
     <string name="block_screenshots_desc">Memblokir tangkapan layar dan perekaman layar. Konten aplikasi juga disembunyikan dari Terbaru dan tampilan non-aman lainnya.</string>
     <string name="theme_palette_style_system_description">Dikendalikan oleh Android saat warna sistem aktif</string>
     <string name="song_cache_location_custom_desc">Folder kustom dipilih via Storage Access Framework</string>
-    <plurals name="authors_contributions">
-        <item quantity="other">%1$d kontribusi</item>
-    </plurals>
     <string name="blocked_artists_empty_desc">Blokir artis dari menu pemutar agar lagu dari artis tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>
     <string name="mysterious_fourth_tab_description">Tab lainnya disembunyikan. Buka menu akun untuk membuka Pengaturan dan menampilkan tab tersebut.</string>
     <string name="blocked_songs_empty_desc">Tandai lagu sebagai tidak disukai dari menu pemutar agar lagu tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>
@@ -1070,9 +1063,6 @@
     <string name="animated_cover_cache">Cache Animasi Sampul</string>
     <string name="lyrics_show_translations">Tampilkan terjemahan</string>
     <string name="top_tracks">Lagu teratas</string>
-    <string name="device_connect_reconnecting">Menghubungkan ulang…</string>
-    <string name="device_connect_final_output_required">Setidaknya satu perangkan harus memutar audio.</string>
-    <string name="device_connect_split_conflict">Antrean di kedua sisi telah berubah. Hubungkan kembali untuk memilih salah satu.</string>
     <string name="device_connect_unshareable_queue">Antrean ini mengandung file lokal dan tidak dapat dibagikan.</string>
     <string name="listen_together_server">Server</string>
     <string name="listen_together_servers">Servers</string>
@@ -1110,13 +1100,9 @@
     <string name="listen_together_how_it_works">Bagaimana ini bekerja</string>
     <string name="listen_together_how_it_works_body">Dengar Bersama memungkinkan Anda mendengarkan musik secara sinkron bersama teman-teman. Host mengontrol pemutaran, dan tamu mengikutinya secara otomatis.</string>
     <string name="listen_together_how_it_works_bullets">• Buat ruangan untuk menjadi host\n• Bagikan kode ruangan Anda ke teman-teman\n• Tamu dapat masuk menggunakan kode ruangan\n• Hanya host yang dapat mengontrol pemutaran</string>
-    <string name="device_connect_handoff_pending">Pengalihan Dengar Bersama sedang tertunda.</string>
-    <string name="device_connect_handoff_failed">Dengar Bersama tidak dapat dilanjutkan. Pemutaran dilanjutkan secara lokal.</string>
-    <string name="device_connect_sync_active">Sinkronisasi pemutaran aktif.</string>
     <string name="device_connect_sync_conflict">Keluar sesi saat ini sebelum menyinkronkan.</string>
     <string name="device_connect_sync_stale_queue">Antrean berubah. Coba lagi.</string>
     <string name="device_connect_sync_too_large">Antrean ini terlalu besar untuk disinkronkan.</string>
-    <string name="device_connect_audio_outputs_title">Putar audio di</string>
     <string name="device_connect_this_device_label">Perangkat ini</string>
     <string name="show_queue">Tampilkan antrean</string>
     <string name="stopping_after_current_song">Berhenti setelah lagu ini</string>
@@ -1448,6 +1434,33 @@
     <string name="widget_recognizer_channel_name">Pengenalan Musik</string>
     <string name="widget_recognizer_channel_desc">Menampilkan notifikasi saat mengidentifikasi lagu dari widget</string>
     <string name="widget_recognizer_notification_text">Merekam audio untuk mengidentifikasi lagu…</string>
+    <string name="language_hinglish">Hinglish (aksara Latin)</string>
+    <string name="connected_devices">Perangkat terhubung</string>
+    <string name="available_devices">Perangkat tersedia</string>
+    <string name="no_device_connected">Tidak ada perangkat terhubung</string>
+    <string name="no_device_available">Tidak ada perangkat tersedia</string>
+    <string name="no_device_found">Tidak ditemukan perangkat</string>
+    <string name="no_compatible_devices">Tidak ditemukan perangkat yang kompatibel dengan Google Cast, FCast, DLNA, atau Metrolist.</string>
+    <string name="show_player_cast_button">Tampilkan tombol transmisi</string>
+    <string name="show_player_video_button">Tampilkan pemilih audio/video</string>
+    <string name="onboarding_language_lyrics_description">Pilih bahasa aplikasi dan cara menampilkan lirik.</string>
+    <string name="onboarding_playback_description">Pilih apakah ingin menampilkan video dan memutar musik di perangkat lain.</string>
+    <string name="ai_translation_enable_description">Tampilkan lirik dalam bahasa Anda di bawah kata-kata aslinya.</string>
+    <string name="lyrics_romanization_enable">Lirik dalam huruf Latin</string>
+    <string name="cast">Putar di TV dan pengeras suara</string>
+    <string name="app_language_description">Bahasa yang digunakan dalam aplikasi.</string>
+    <string name="play_music_videos_description">Tampilkan video untuk lagu yang memilikinya (menggunakan lebih banyak data).</string>
+    <string name="cast_description">Putar musik di TV, Chromecast, atau pengeras suara Sonos yang terhubung ke Wi-Fi yang sama.</string>
+    <string name="app_language">Bahasa aplikasi</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Pemutaran</string>
+    <string name="statistics_chart_less">Lebih sedikit</string>
+    <string name="statistics_chart_more">Lebih banyak</string>
+    <string name="statistics_chart_hour">Jam</string>
+    <string name="collection_sort_most_played">Paling sering diputar</string>
+    <string name="library_grid_columns">Kolom kisi koleksi</string>
+    <string name="artist_play_all">Putar semua</string>
     <plurals name="downloads_failed_banner">
         <item quantity="other">%1$d unduhan gagal</item>
     </plurals>

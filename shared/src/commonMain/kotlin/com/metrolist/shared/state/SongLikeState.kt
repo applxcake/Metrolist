@@ -47,6 +47,9 @@ object SongLikeState {
     var likedSongs by mutableStateOf(_likedSongsFlow.value)
         private set
 
+    var likedSongIds: Set<String> by mutableStateOf(_likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id))
+        private set
+
     var dislikedSongIds by mutableStateOf(loadDislikedSongIds())
         private set
 
@@ -149,6 +152,7 @@ object SongLikeState {
     private fun updateLikedSongs(songs: List<SongItem>) {
         _likedSongsFlow.value = songs
         likedSongs = songs
+        likedSongIds = songs.mapTo(hashSetOf(), SongItem::id)
     }
 
     private fun loadDislikedSongIds(): Set<String> =
@@ -162,7 +166,7 @@ object SongLikeState {
         Settings.shared.dislikedSongIds = dislikedSongIds.joinToString(",")
     }
 
-    fun isLiked(songId: String): Boolean = songId.isNotBlank() && likedSongs.any { it.id == songId }
+    fun isLiked(songId: String): Boolean = songId.isNotBlank() && songId in likedSongIds
 
     fun isDisliked(songId: String): Boolean = songId.isNotBlank() && songId in dislikedSongIds
 

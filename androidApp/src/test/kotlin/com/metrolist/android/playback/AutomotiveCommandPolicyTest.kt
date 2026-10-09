@@ -7,6 +7,14 @@ import org.junit.Test
 
 class AutomotiveCommandPolicyTest {
     @Test
+    fun verifiedAutoCanBrowseWithoutPlatformTrustButOtherUntrustedAppsCannot() {
+        assertTrue(canBrowseAutomotiveLibrary(isTrusted = false, isPackageNameVerified = true, isAutoCompanion = true))
+        assertTrue(canBrowseAutomotiveLibrary(isTrusted = true, isPackageNameVerified = false, isAutoCompanion = false))
+        assertFalse(canBrowseAutomotiveLibrary(isTrusted = false, isPackageNameVerified = false, isAutoCompanion = true))
+        assertFalse(canBrowseAutomotiveLibrary(isTrusted = false, isPackageNameVerified = true, isAutoCompanion = false))
+    }
+
+    @Test
     fun automotiveControlsIncludeSelectionShuffleAndRepeat() {
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
         assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))

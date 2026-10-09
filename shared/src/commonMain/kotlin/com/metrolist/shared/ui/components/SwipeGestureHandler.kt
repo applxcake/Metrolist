@@ -1,76 +1,136 @@
 package com.metrolist.shared.ui.components
 
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.remove_from_playlist
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.LocalPlaybackController
+import me.saket.swipe.SwipeAction
+import me.saket.swipe.SwipeableActionsBox
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SwipeGestureHandler(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
+    onFeedback: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    removeOnSwipeLeft: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    if (!enabled) {
+        Box(modifier) { content() }
+        return
+    }
+
+    val haptics = LocalHapticFeedback.current
+    val thresholdHaptics =
+        remember(haptics) {
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    if (Settings.shared.enableHapticFeedback) {
+                        // Saket signals threshold crossings through LocalHapticFeedback.
+                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    }
+                }
+            }
+        }
+    val playNext = stringResource(Res.string.play_next)
+    val leftAction = stringResource(if (removeOnSwipeLeft) Res.string.remove_from_playlist else Res.string.add_to_queue)
+
+    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
+    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
+    val currentOnFeedback by rememberUpdatedState(onFeedback)
+
+    fun commit(
+        action: () -> Unit,
+        label: String,
+    ) {
+        action()
+        if (Settings.shared.enableHapticFeedback) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        currentOnFeedback(label)
+    }
+
+    val startBackground = MaterialTheme.colorScheme.primaryContainer
+    val endBackground = MaterialTheme.colorScheme.secondaryContainer
+    val startAction =
+        remember(playNext, startBackground, haptics) {
+            SwipeAction(
+                onSwipe = { commit(currentOnSwipeRight, playNext) },
+                icon = {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Filled.PlaylistAdd,
+                        contentDescription = playNext,
+                        modifier = Modifier.padding(16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                },
+                background = startBackground,
+            )
+        }
+    val endAction =
+        remember(leftAction, removeOnSwipeLeft, endBackground, haptics) {
+            SwipeAction(
+                onSwipe = { commit(currentOnSwipeLeft, leftAction) },
+                icon = {
+                    Icon(
+                        if (removeOnSwipeLeft) MetrolistIcons.Outlined.Delete else MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = leftAction,
+                        modifier = Modifier.padding(16.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                },
+                background = endBackground,
+            )
+        }
+
+    CompositionLocalProvider(LocalHapticFeedback provides thresholdHaptics) {
+        SwipeableActionsBox(
+            modifier = modifier.clipToBounds(),
+            swipeThreshold = 64.dp,
+            backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerHigh,
+            startActions = listOf(startAction),
+            endActions = listOf(endAction),
+        ) {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) { content() }
+        }
+    }
+}
+
+@Composable
+fun SongSwipeActions(
+    song: SongItem,
+    onFeedback: (String) -> Unit,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val layoutDirection = LocalLayoutDirection.current
-    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
-    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
-    var dragAmount by remember { mutableFloatStateOf(0f) }
-    val autoSwipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
-    val swipeOverlayColor = MaterialTheme.colorScheme.primary
-    val draggableState = rememberDraggableState { dragAmount += it }
-
-    Box(
-        modifier =
-            modifier
-                .clipToBounds()
-                .drawWithContent {
-                    drawContent()
-                    if (dragAmount != 0f) {
-                        val overlayWidth = abs(dragAmount).coerceAtMost(size.width)
-                        drawRect(
-                            color = swipeOverlayColor,
-                            topLeft = Offset(if (dragAmount < 0f) size.width - overlayWidth else 0f, 0f),
-                            size = size.copy(width = overlayWidth),
-                            alpha = if (abs(dragAmount) >= autoSwipeThreshold) 0.28f else 0.16f,
-                        )
-                    }
-                }.draggable(
-                    state = draggableState,
-                    orientation = Orientation.Horizontal,
-                    enabled = enabled,
-                    onDragStarted = { dragAmount = 0f },
-                    onDragStopped = {
-                        when {
-                            dragAmount >= autoSwipeThreshold -> {
-                                if (layoutDirection == LayoutDirection.Rtl) currentOnSwipeLeft() else currentOnSwipeRight()
-                            }
-
-                            dragAmount <= -autoSwipeThreshold -> {
-                                if (layoutDirection == LayoutDirection.Rtl) currentOnSwipeRight() else currentOnSwipeLeft()
-                            }
-                        }
-                        dragAmount = 0f
-                    },
-                ),
-    ) {
-        content()
-    }
+    val playback = LocalPlaybackController.current
+    SwipeGestureHandler(
+        onSwipeLeft = { playback.addToQueue(listOf(song)) },
+        onSwipeRight = { playback.playNext(listOf(song)) },
+        onFeedback = onFeedback,
+        enabled = enabled && Settings.shared.swipeToSong,
+        content = content,
+    )
 }

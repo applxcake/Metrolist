@@ -24,10 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -205,18 +203,7 @@ fun AlbumScreen(
                     }
                 },
                 actions = {
-                    FilledTonalIconButton(
-                        onClick = { showMenu = true },
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor =
-                                    if (isTopBarCollapsed) {
-                                        Color.Transparent
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                    },
-                            ),
-                    ) {
+                    IconButton(onClick = { showMenu = true }) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
                     }
                 },
@@ -320,7 +307,7 @@ fun AlbumScreen(
                                 SwipeGestureHandler(
                                     onSwipeLeft = { playerConnection?.addToQueue(song) },
                                     onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                                    enabled = Settings.shared.swipeToSong,
+                                    enabled = playerConnection != null && Settings.shared.swipeToSong,
                                     content = content,
                                 )
                             },
@@ -357,8 +344,8 @@ fun AlbumScreen(
                     showMenu = false
                 },
                 onDownload = { withAllSongs(::downloadSongs) },
-                onPlayNext = { withAllSongs { all -> all.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } } },
-                onAddToQueue = { withAllSongs { all -> all.forEach { playerConnection?.addToQueue(it) } } },
+                onPlayNext = { withAllSongs { all -> playerConnection?.addToQueue(all, playNext = true) } },
+                onAddToQueue = { withAllSongs { all -> playerConnection?.addToQueue(all) } },
                 onShare = {
                     context.startActivity(
                         Intent.createChooser(
@@ -370,11 +357,7 @@ fun AlbumScreen(
                         ),
                     )
                 },
-                onGoToArtist =
-                    album.artists
-                        .firstOrNull()
-                        ?.id
-                        ?.let { artistId -> { onArtistClick(artistId) } },
+                onGoToArtist = onArtistClick,
             )
         }
     }

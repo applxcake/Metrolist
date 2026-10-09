@@ -52,4 +52,37 @@
     <string name="openrouter_auth_code">Godkendelseskode</string>
     <string name="tempo_and_pitch">Tempo og tonehøjde</string>
     <string name="playback_pitch">Tonehøjde (halvtoner)</string>
+    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
+    <string name="connected_devices">Tilsluttede enheder</string>
+    <string name="available_devices">Tilgængelige enheder</string>
+    <string name="no_device_connected">Ingen enhed tilsluttet</string>
+    <string name="no_device_available">Ingen enhed tilgængelig</string>
+    <string name="no_device_found">Ingen enhed fundet</string>
+    <string name="no_compatible_devices">Ingen kompatibel Google Cast-, FCast-, DLNA- eller Metrolist-enhed fundet.</string>
+    <string name="show_player_cast_button">Vis knap til casting</string>
+    <string name="show_player_video_button">Vis lyd-/videovælger</string>
+    <string name="onboarding_language_lyrics_description">Vælg appens sprog, og hvordan sangtekster vises.</string>
+    <string name="onboarding_playback_description">Vælg, om du vil vise videoer og afspille musik på andre enheder.</string>
+    <string name="ai_translation_enable">Oversæt sangtekster</string>
+    <string name="ai_translation_enable_description">Vis sangtekster på dit sprog under de oprindelige ord.</string>
+    <string name="lyrics_romanization_enable">Sangtekster med latinske bogstaver</string>
+    <string name="lyrics_romanization_enable_description">Vis med latinske bogstaver, hvordan sangtekster på sprog som japansk, koreansk eller russisk udtales.</string>
+    <string name="cast">Afspil på tv og højttalere</string>
+    <string name="app_language_description">Det sprog, appen vises på.</string>
+    <string name="play_music_videos_description">Vis videoen til sange, der har en (bruger mere data).</string>
+    <string name="cast_description">Afspil musik på dit tv, Chromecast eller Sonos-højttalere på samme Wi-Fi.</string>
+    <string name="app_language">Appens sprog</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Afspilninger</string>
+    <string name="statistics_chart_less">Færre</string>
+    <string name="statistics_chart_more">Flere</string>
+    <string name="statistics_chart_hour">Time</string>
+    <string name="hide_from_library_local">Skjul lokalt</string>
+    <string name="collection_sort_most_played">Mest afspillede</string>
+    <string name="library_grid_columns">Kolonner i biblioteksgitteret</string>
+    <string name="artist_play_all">Afspil alle</string>
+    <string name="play_next">Afspil som næste</string>
+    <string name="add_to_queue">Føj til kø</string>
+    <string name="remove_from_playlist">Fjern fra afspilningsliste</string>
 </resources>

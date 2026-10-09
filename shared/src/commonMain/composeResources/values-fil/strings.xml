@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Walang nakatagong item sa library</string>
     <string name="hidden_playlists_empty_desc">Ang mga item na itatago mo sa Library screen ay lilitaw dito.</string>
     <string name="hide_from_library">Itago sa library</string>
+    <string name="hide_from_library_local">Itago sa device na ito</string>
     <string name="hide_explicit">Itago ang malalaswang nilalaman</string>
     <string name="hide_explicit_desc">Itago ang mga explicit na kanta sa pag-browse, search, at playback.</string>
     <string name="explicit_only">Explicit na kanta lang</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="community_and_info">Komunidad at Impormasyon</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d ambag</item>
-        <item quantity="other">%1$d ambag</item>
-    </plurals>
     <string name="about_tab_team">Team</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
@@ -644,7 +641,6 @@
     <string name="device_connect_name_placeholder">Aking Device</string>
     <string name="device_connect_name_hint">Paano nakikita ng iba ang device na ito sa iyong network</string>
     <string name="device_connect_no_devices">Wala pang natagpuang device sa network.</string>
-    <string name="device_connect_disconnect">Disconnect</string>
     <string name="device_connect_rescan">Rescan</string>
     <string name="device_connect_account_mismatch">Ibang account</string>
     <string name="device_connect_grant_permission">Magbigay ng pahintulot</string>
@@ -655,7 +651,6 @@
     <string name="added_song">Na-add %1$s</string>
     <string name="added_to_named_playlist">Idinagdag sa %1$s</string>
     <string name="add_to_favorites">Idagdag sa mga paborito</string>
-    <string name="again">Ulit</string>
     <string name="api_key">API key</string>
     <string name="ai_default_json_array_prompt">Default precise JSON-array prompt</string>
     <string name="ai_detector_model_automatic_only">Ginagamit lamang sa automatic mode</string>
@@ -668,8 +663,8 @@
     <string name="ai_same_provider_default">Parehong Default ng Provider</string>
     <string name="ai_api_key_label">AI API key</string>
     <string name="ai_system_prompt_label">System prompt</string>
-    <string name="ai_translation_enable">I-enable ang AI translation</string>
-    <string name="ai_translation_enable_description">Gumagamit muna ng mga cached translation at pinagsasama ang mga duplicate background requests.</string>
+    <string name="ai_translation_enable">Isalin ang liriko</string>
+    <string name="ai_translation_enable_description">Ipakita ang liriko sa iyong wika sa ilalim ng orihinal na mga salita.</string>
     <string name="ai_translation_for_track">AI translation para sa track na ito</string>
     <string name="ai_translation_new_title">Bagong AI lyrics translation</string>
     <string name="ai_translation_new_desc">Gumawa ng bagong translation</string>
@@ -697,7 +692,6 @@
     <string name="liquid">Liquid</string>
     <string name="browse">Mag-browse</string>
     <string name="cached_audio">Naka-cache na audio</string>
-    <string name="checking_shazam_fingerprint">Pagbuo ng fingerprint at pagsuri sa Shazam.</string>
     <string name="choose_lyrics">Pumili ng liriko</string>
     <string name="clear_recent_from_searches_question">I-clear ang mga kanta mula sa mga kamakailang paghahanap?</string>
     <string name="clear_recent_searches_question">I-clear ang mga kamakailang paghahanap?</string>
@@ -770,7 +764,6 @@
     <string name="history_sort_listening_time">Tagal ng pakikinig</string>
     <string name="home_load_item_failed">Hindi ma-load ang %1$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Panatilihing malapit ang mikropono sa musika.</string>
     <string name="language_arabic">Arabic</string>
     <string name="language_belarusian">Belarusian</string>
     <string name="language_bulgarian">Bulgarian</string>
@@ -822,11 +815,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Tukuyin ang Cyrillic sa bawat linya</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Kapaki-pakinabang para sa mga kantang pinaghahalo ang ilang wikang Cyrillic.</string>
     <string name="lyrics_romanization_display">Display</string>
-    <string name="lyrics_romanization_enable">Romanize lyrics</string>
-    <string name="lyrics_romanization_enable_description">Nagdaragdag ng lokal na romanization sa ilalim ng mga katugmang linya ng liriko nang walang network calls.</string>
+    <string name="lyrics_romanization_enable">Liriko sa mga titik na Latin</string>
+    <string name="lyrics_romanization_enable_description">Ipakita sa mga titik na Latin kung paano bigkasin ang liriko sa mga wikang gaya ng Hapon, Koreano o Ruso.</string>
     <string name="lyrics_romanization_languages_description">Kailangan ng AI romanization mode ang mga linyang puro Chinese hanzi para sa tumpak na pinyin.</string>
     <string name="manual">Manwal</string>
-    <string name="matching">Pagtutugma</string>
     <string name="metadata_refreshed">Na-refresh ang metadata</string>
     <string name="microphone_unavailable">Hindi available ang mikropono</string>
     <string name="mode">Mode</string>
@@ -838,7 +830,6 @@
     <string name="move_up">Ilipat pataas</string>
     <string name="no_editable_playlists">Walang mae-edit na playlist</string>
     <string name="no_lyrics_provider_results">Walang nakitang resulta ng provider</string>
-    <string name="no_match">Walang tugma</string>
     <string name="no_matches">Walang tugma</string>
     <string name="no_newer_metadata">Walang nakitang mas bagong metadata</string>
     <string name="no_playable_items">Walang nakitang item na puwedeng i-play</string>
@@ -869,7 +860,6 @@
     <string name="recognition_failed_with_code">Nabigo ang pagkilala (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Hindi ibinigay ang pahintulot sa mikropono</string>
     <string name="recognition_no_match_try_clearer_section">Walang natagpuang tugma. Subukan ang mas malakas o mas malinaw na bahagi.</string>
-    <string name="recognition_privacy_description">Nagre-record ang Metrolist ng maikling local sample, gagawan ng fingerprint sa mismong device, at ang fingerprint lang ang ipinapadala para sa pag-match.</string>
     <string name="recognition_service_temporarily_unavailable">Ang Shazam service ay pansamantalang hindi available</string>
     <string name="recognition_too_many_requests">Masyadong maraming recognition requests</string>
     <string name="recognize">Kilalanin</string>
@@ -914,7 +904,6 @@
     <string name="settings_storage_used">%1$s ginamit</string>
     <string name="share_album">Ibahagi ang album</string>
     <string name="share_artist">Ibahagi ang artista</string>
-    <string name="share_export">Ibahagi ang pag-export</string>
     <string name="share_playlist">Ibahagi ang playlist</string>
     <string name="share_podcast">Ibahagi ang podcast</string>
     <string name="share_song">Ibahagi ang kanta</string>
@@ -940,7 +929,6 @@
     <string name="song_saved_to_library_description">Naka-save sa iyong library</string>
     <string name="song_updated">Na-update ang kanta</string>
     <string name="source">Source</string>
-    <string name="start_listening">Simulan ang pakikinig</string>
     <string name="start_typing_to_search_music">Magsimulang mag-type para maghanap ng musika</string>
     <string name="statistics_activity">Aktibidad</string>
     <string name="statistics_detailed">Detalyado</string>
@@ -1221,7 +1209,7 @@
     <string name="lyrics_offset">Offset ng lyrics</string>
     <string name="settings_ai_lyrics_translation">AI Translation ng Lyrics</string>
     <string name="update_available_title">May bagong update</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Magpatugtog sa TV at mga speaker</string>
     <string name="cast_to_device">Cast sa device</string>
     <string name="searching_for_cast_devices">Naghahanap ng mga device…</string>
     <string name="no_cast_devices_found">Walang natagpuang mga FCast, Google Cast, o DLNA device</string>
@@ -1996,18 +1984,11 @@
     <string name="video_stats_date">Petsa</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Music Video</string>
-    <string name="device_connect_sync_active">Aktibo ang pag-sync ng playback.</string>
     <string name="device_connect_sync_conflict">Umalis sa kasalukuyang sesyon bago mag-sync.</string>
     <string name="device_connect_sync_stale_queue">Nagbago ang pila. Subukan muli.</string>
     <string name="device_connect_sync_too_large">Masyadong malaki ang pila na ito para i-sync.</string>
-    <string name="device_connect_audio_outputs_title">I-play ang audio sa</string>
     <string name="device_connect_this_device_label">Device na ito</string>
-    <string name="device_connect_final_output_required">Dapat magpatugtog ng audio ang kahit isang device.</string>
-    <string name="device_connect_reconnecting">Muling kumokonekta…</string>
-    <string name="device_connect_split_conflict">Nagpalit ng pila sa magkabilang panig. Kumonekta muli para pumili ng isa.</string>
     <string name="device_connect_unshareable_queue">Ang pila na ito ay naglalaman ng mga lokal na file at hindi maaaring ibahagi.</string>
-    <string name="device_connect_handoff_pending">Nakabinbin ang Listen Together handoff.</string>
-    <string name="device_connect_handoff_failed">Hindi maipagpatuloy ang Listen Together. Nagpapatuloy ang lokal na pag-playback.</string>
     <string name="canvas">Canvas</string>
     <string name="tempo_and_pitch">Bilis at Tono</string>
     <string name="playback_pitch">Tono (mga semitono)</string>
@@ -2016,4 +1997,27 @@
     <string name="history_playlist_weekly">Top kanta ng linggo</string>
     <string name="history_playlist_monthly">Top kanta ng buwan</string>
     <string name="player_canvas_desc">Ipakita ang animated Canvas content sa expanded player kapag available.</string>
+    <string name="language_hinglish">Hinglish (sulat Latin)</string>
+    <string name="connected_devices">Mga nakakonektang device</string>
+    <string name="available_devices">Mga available na device</string>
+    <string name="no_device_connected">Walang nakakonektang device</string>
+    <string name="no_device_available">Walang available na device</string>
+    <string name="no_device_found">Walang nahanap na device</string>
+    <string name="no_compatible_devices">Walang nahanap na device na tugma sa Google Cast, FCast, DLNA, o Metrolist.</string>
+    <string name="show_player_cast_button">Ipakita ang button ng pag-cast</string>
+    <string name="show_player_video_button">Ipakita ang pagpili ng audio/video</string>
+    <string name="onboarding_language_lyrics_description">Piliin ang wika ng app at kung paano ipapakita ang liriko.</string>
+    <string name="onboarding_playback_description">Piliin kung magpapakita ng mga video at magpapatugtog ng musika sa ibang mga device.</string>
+    <string name="app_language_description">Ang wikang ginagamit sa app.</string>
+    <string name="play_music_videos_description">Ipakita ang video ng mga kantang mayroon nito (mas maraming data ang nagagamit).</string>
+    <string name="cast_description">Magpatugtog ng musika sa iyong TV, Chromecast o mga Sonos speaker na nakakonekta sa parehong Wi-Fi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Mga pakikinig</string>
+    <string name="statistics_chart_less">Mas kaunti</string>
+    <string name="statistics_chart_more">Mas marami</string>
+    <string name="statistics_chart_hour">Oras</string>
+    <string name="collection_sort_most_played">Pinakamadalas patugtugin</string>
+    <string name="library_grid_columns">Mga column ng grid ng library</string>
+    <string name="artist_play_all">Patugtugin lahat</string>
 </resources>

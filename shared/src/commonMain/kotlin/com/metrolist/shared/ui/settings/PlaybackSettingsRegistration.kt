@@ -64,6 +64,18 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         icon = MetrolistIcons.Outlined.PlayArrow,
         tone = SettingsTone.ROSE,
     ) {
+        if (host.platform != SettingsPlatform.IOS) {
+            group("cast", stringResource(Res.string.cast)) {
+                switch(
+                    id = "castEnabled",
+                    title = stringResource(Res.string.cast),
+                    description = stringResource(Res.string.cast_description),
+                    checked = settings.castEnabled,
+                ) {
+                    settings.castEnabled = it
+                }
+            }
+        }
         group("audio", stringResource(Res.string.general)) {
             choice(
                 id = "audioQuality",
@@ -172,6 +184,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 switch(
                     id = "musicVideoPlaybackEnabled",
                     title = stringResource(Res.string.play_music_videos),
+                    description = stringResource(Res.string.play_music_videos_description),
                     checked = settings.musicVideoPlaybackEnabled,
                 ) { enabled ->
                     settings.musicVideoPlaybackEnabled = enabled
@@ -260,12 +273,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 checked = settings.autoLoadMore,
             ) { settings.autoLoadMore = it }
             switch(
-                id = "disableLoadMoreOnRepeatAll",
-                title = stringResource(Res.string.disable_load_more_when_repeat_all),
-                description = stringResource(Res.string.disable_load_more_when_repeat_all_desc),
-                checked = settings.disableLoadMoreWhenRepeatAll,
-            ) { settings.disableLoadMoreWhenRepeatAll = it }
-            switch(
                 id = "rememberShuffleRepeat",
                 title = stringResource(Res.string.remember_shuffle_and_repeat),
                 description = stringResource(Res.string.remember_shuffle_and_repeat_desc),
@@ -283,16 +290,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
             }
         }
-        if (host.platform == SettingsPlatform.DESKTOP) {
-            group("playerInterface", stringResource(Res.string.settings_player_interface)) {
-                switch(
-                    id = "roundedPlayButton",
-                    title = stringResource(Res.string.use_rounded_rect_play_button),
-                    description = stringResource(Res.string.settings_rounded_play_button_description),
-                    checked = settings.useRoundedRectPlayButton,
-                ) { settings.useRoundedRectPlayButton = it }
-            }
-        } else {
+        if (host.platform != SettingsPlatform.DESKTOP) {
             group("device", stringResource(Res.string.appearance_misc)) {
                 if (host.platform == SettingsPlatform.ANDROID) {
                     switch(

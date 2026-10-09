@@ -29,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,14 +43,17 @@ import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.playlistLazyItemKey
+import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
+import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -65,20 +70,25 @@ data class PlaylistContentText(
 fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
+    artworkSongs: List<SongItem> = songs,
     previewThumbnail: String? = null,
+    loadingHeader: (@Composable () -> Unit)? = null,
     paginationContent: (@Composable () -> Unit)? = null,
     text: PlaylistContentText,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     onTrackClick: (SongItem, Int) -> Unit,
     onTrackMenuClick: (SongItem, Int) -> Unit,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
+    cover: DrawableResource? = null,
     isFavorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    preparedSongKeys: List<String>? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     currentSongId: String? = null,
     isPlaying: Boolean = false,
@@ -98,9 +108,22 @@ fun PlaylistContent(
     onReorderFinished: () -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
+    // Non-null hoists the search toggle out of the header (e.g. into a top bar).
+    searchOpen: Boolean? = null,
+    onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
-    var isSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    val secondaryContentReady =
+        produceState(!reduceVisualEffects, reduceVisualEffects) {
+            if (reduceVisualEffects) withFrameNanos { }
+            value = true
+        }
+    val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
+    var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
+    val isSearchOpen = searchOpen ?: internalSearchOpen
+    val setSearchOpen: (Boolean) -> Unit = { if (searchOpen != null) onSearchOpenChange(it) else internalSearchOpen = it }
     var internalSearchQuery by remember(playlist?.id) { mutableStateOf("") }
     val effectiveQuery = onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
     val updateQuery: (String) -> Unit = { newQuery ->
@@ -111,8 +134,8 @@ fun PlaylistContent(
         }
     }
     val toggleSearch: () -> Unit = {
-        isSearchOpen = !isSearchOpen
-        if (!isSearchOpen) {
+        setSearchOpen(!isSearchOpen)
+        if (isSearchOpen) {
             updateQuery("")
         }
     }
@@ -121,16 +144,17 @@ fun PlaylistContent(
             if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
                 songs.playlistSearchIndices(effectiveQuery)
             } else {
-                songs.indices.toList()
+                null
             }
         }
-    val displayedSongs = displayedIndices.map(songs::get)
+    val displayedSongs = remember(songs, displayedIndices) { displayedIndices?.map(songs::get) ?: songs }
+    val songKeys = preparedSongKeys ?: remember(displayedSongs) { displayedSongs.playlistLazyItemKeys() }
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
     val onAddToLibrary = onFavorite.takeUnless { isFavorite || playlist?.isEditable == true || playlist?.isLocal == true }
 
     LaunchedEffect(reorderMode) {
         if (reorderMode && isSearchOpen) {
-            isSearchOpen = false
+            setSearchOpen(false)
             updateQuery("")
         }
     }
@@ -138,21 +162,31 @@ fun PlaylistContent(
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
+        LaunchedEffect(isSearchOpen) {
+            // Opened from outside the list (top bar) while scrolled away: bring the search bar into view.
+            if (isSearchOpen && !isWide && listState.layoutInfo.visibleItemsInfo.none { it.key == "search_bar" }) {
+                listState.animateScrollToItem(listOfNotNull(onBackClick, header).size + 1)
+            }
+        }
         val songIndexByKey =
-            displayedSongs.withIndex().associate { (index, song) ->
-                playlistSongKey(song, index) to index
+            remember(songKeys, reorderMode) {
+                if (reorderMode) songKeys.withIndex().associate { (index, key) -> key to index } else emptyMap()
             }
         val reorderableState =
-            rememberReorderableLazyListState(listState) { from, to ->
-                val fromIndex = songIndexByKey[from.key]
-                val toIndex = songIndexByKey[to.key]
-                if (fromIndex != null && toIndex != null) {
-                    onReorder(fromIndex, toIndex)
+            if (reorderMode) {
+                rememberReorderableLazyListState(listState) { from, to ->
+                    val fromIndex = songIndexByKey[from.key]
+                    val toIndex = songIndexByKey[to.key]
+                    if (fromIndex != null && toIndex != null) {
+                        onReorder(fromIndex, toIndex)
+                    }
                 }
+            } else {
+                null
             }
         var dragWasActive by remember { mutableStateOf(false) }
-        LaunchedEffect(reorderableState.isAnyItemDragging) {
-            if (reorderableState.isAnyItemDragging) {
+        LaunchedEffect((reorderableState?.isAnyItemDragging == true)) {
+            if ((reorderableState?.isAnyItemDragging == true)) {
                 dragWasActive = true
             } else if (dragWasActive) {
                 dragWasActive = false
@@ -196,30 +230,37 @@ fun PlaylistContent(
                             header()
                         }
 
-                        PlaylistHeader(
-                            playlist = playlist,
-                            previewThumbnail = previewThumbnail,
-                            isWide = true,
-                            onPlayAll = onPlayAll,
-                            onShuffle = onShuffle,
-                            playLabel = text.play,
-                            shuffleLabel = text.shuffle,
-                            songCountLabel = text.songCount(songs.size),
-                            fallbackIcon = fallbackIcon,
-                            isFavorite = isFavorite,
-                            onFavorite = onAddToLibrary,
-                            isSearchOpen = isSearchOpen,
-                            onToggleSearch = toggleSearch,
-                            searchQuery = effectiveQuery,
-                            onSearchQueryChange = updateQuery,
-                            isSearchAvailable = false,
-                            onMoreOptions = onMoreOptions,
-                        )
+                        if (loadingHeader != null) {
+                            loadingHeader()
+                        } else {
+                            PlaylistHeader(
+                                playlist = headerPlaylist,
+                                onEdit = onEdit,
+                                cover = cover,
+                                previewThumbnail = previewThumbnail,
+                                isWide = true,
+                                onPlayAll = onPlayAll,
+                                onShuffle = onShuffle,
+                                onDownload = onDownload,
+                                playLabel = text.play,
+                                shuffleLabel = text.shuffle,
+                                songCountLabel = text.songCount(songs.size),
+                                fallbackIcon = fallbackIcon,
+                                isFavorite = isFavorite,
+                                onFavorite = onAddToLibrary,
+                                isSearchOpen = isSearchOpen,
+                                onToggleSearch = toggleSearch,
+                                searchQuery = effectiveQuery,
+                                onSearchQueryChange = updateQuery,
+                                isSearchAvailable = false,
+                                onMoreOptions = onMoreOptions,
+                            )
+                        }
                     }
 
                     // Right Panel: Song List
                     Column(modifier = Modifier.weight(1f)) {
-                        if (searchEnabled && !reorderMode && !isSearchOpen) {
+                        if (loadingHeader == null && searchEnabled && !reorderMode && !isSearchOpen && searchOpen == null) {
                             Box(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                 contentAlignment = Alignment.CenterEnd,
@@ -240,7 +281,7 @@ fun PlaylistContent(
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
 
-                        if (orderControls != null) {
+                        if (loadingHeader == null && orderControls != null) {
                             orderControls()
                         }
 
@@ -266,14 +307,21 @@ fun PlaylistContent(
                             ) {
                                 LazyColumn(
                                     state = listState,
+                                    userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
                                     modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                                 ) {
-                                    itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                                    itemsIndexed(displayedSongs, key = {
+                                        index,
+                                        _,
+                                        ->
+                                        songKeys[index]
+                                    }, contentType = { _, _ -> "song" }) { index, song ->
                                         PlaylistSongItemRow(
                                             song = song,
                                             index = index,
                                             count = displayedSongs.size,
-                                            sourceIndex = displayedIndices[index],
+                                            sourceIndex = displayedIndices?.get(index) ?: index,
+                                            itemKey = songKeys[index],
                                             currentSongId = currentSongId,
                                             isPlaying = isPlaying,
                                             isDownloaded = song.id in downloadedSongIds,
@@ -291,7 +339,7 @@ fun PlaylistContent(
                                     if (paginationContent != null) {
                                         item(key = "pagination") { paginationContent() }
                                     }
-                                    if (effectiveSuggestions.isNotEmpty()) {
+                                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
                                         item(key = "suggestions_title") {
                                             Text(
                                                 text = text.suggestions,
@@ -304,6 +352,7 @@ fun PlaylistContent(
                                         itemsIndexed(
                                             effectiveSuggestions,
                                             key = { index, song -> "suggestion_${song.id}_$index" },
+                                            contentType = { _, _ -> "suggestion" },
                                         ) { index, song ->
                                             PlaylistSuggestionItemRow(
                                                 song = song,
@@ -335,6 +384,7 @@ fun PlaylistContent(
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,
+                    userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -371,26 +421,33 @@ fun PlaylistContent(
 
                     item(key = "header") {
                         Box(itemModifier) {
-                            PlaylistHeader(
-                                playlist = playlist,
-                                previewThumbnail = previewThumbnail,
-                                isWide = false,
-                                onPlayAll = onPlayAll,
-                                onShuffle = onShuffle,
-                                playLabel = text.play,
-                                shuffleLabel = text.shuffle,
-                                songCountLabel = text.songCount(songs.size),
-                                fallbackIcon = fallbackIcon,
-                                isMedium = isMedium,
-                                isFavorite = isFavorite,
-                                onFavorite = onAddToLibrary,
-                                isSearchOpen = isSearchOpen,
-                                onToggleSearch = toggleSearch,
-                                searchQuery = effectiveQuery,
-                                onSearchQueryChange = updateQuery,
-                                isSearchAvailable = searchEnabled && !reorderMode,
-                                onMoreOptions = onMoreOptions,
-                            )
+                            if (loadingHeader != null) {
+                                loadingHeader()
+                            } else {
+                                PlaylistHeader(
+                                    playlist = headerPlaylist,
+                                    onEdit = onEdit,
+                                    cover = cover,
+                                    previewThumbnail = previewThumbnail,
+                                    isWide = false,
+                                    onPlayAll = onPlayAll,
+                                    onShuffle = onShuffle,
+                                    onDownload = onDownload,
+                                    playLabel = text.play,
+                                    shuffleLabel = text.shuffle,
+                                    songCountLabel = text.songCount(songs.size),
+                                    fallbackIcon = fallbackIcon,
+                                    isMedium = isMedium,
+                                    isFavorite = isFavorite,
+                                    onFavorite = onAddToLibrary,
+                                    isSearchOpen = isSearchOpen,
+                                    onToggleSearch = toggleSearch,
+                                    searchQuery = effectiveQuery,
+                                    onSearchQueryChange = updateQuery,
+                                    isSearchAvailable = searchEnabled && !reorderMode && searchOpen == null,
+                                    onMoreOptions = onMoreOptions,
+                                )
+                            }
                         }
                     }
 
@@ -406,7 +463,7 @@ fun PlaylistContent(
                         }
                     }
 
-                    if (orderControls != null) {
+                    if (loadingHeader == null && orderControls != null) {
                         item(key = "order_controls") {
                             Box(itemModifier) {
                                 orderControls()
@@ -441,12 +498,18 @@ fun PlaylistContent(
                     }
 
                     if (displayedSongs.isNotEmpty()) {
-                        itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
+                        itemsIndexed(displayedSongs, key = {
+                            index,
+                            _,
+                            ->
+                            songKeys[index]
+                        }, contentType = { _, _ -> "song" }) { index, song ->
                             PlaylistSongItemRow(
                                 song = song,
                                 index = index,
                                 count = displayedSongs.size,
-                                sourceIndex = displayedIndices[index],
+                                sourceIndex = displayedIndices?.get(index) ?: index,
+                                itemKey = songKeys[index],
                                 modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
                                 currentSongId = currentSongId,
                                 isPlaying = isPlaying,
@@ -466,7 +529,7 @@ fun PlaylistContent(
                     if (paginationContent != null) {
                         item(key = "pagination") { paginationContent() }
                     }
-                    if (effectiveSuggestions.isNotEmpty()) {
+                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
                         item(key = "suggestions_title") {
                             Box(itemModifier) {
                                 Text(
@@ -478,7 +541,11 @@ fun PlaylistContent(
                             }
                         }
 
-                        itemsIndexed(effectiveSuggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
+                        itemsIndexed(
+                            effectiveSuggestions,
+                            key = { index, song -> "suggestion_${song.id}_$index" },
+                            contentType = { _, _ -> "suggestion" },
+                        ) { index, song ->
                             PlaylistSuggestionItemRow(
                                 song = song,
                                 index = index,
@@ -512,9 +579,9 @@ fun PlaylistContent(
 @Composable
 private fun LazyItemScope.PlaylistSongItem(
     song: SongItem,
-    index: Int,
     key: String,
     modifier: Modifier,
+    container: @Composable (@Composable () -> Unit) -> Unit,
     currentSongId: String?,
     isPlaying: Boolean,
     isDownloaded: Boolean,
@@ -527,28 +594,7 @@ private fun LazyItemScope.PlaylistSongItem(
     onReorderDragStarted: () -> Unit,
 ) {
     if (reorderableState == null) {
-        SongListItem(
-            song = song,
-            index = null,
-            isCurrent = song.id == currentSongId,
-            isPlaying = isPlaying,
-            isDownloaded = isDownloaded,
-            onClick = onClick,
-            onShowMenu = onShowMenu,
-            onLongClick = onLongClick,
-            onArtistClick = onArtistClick,
-            trailingContent = trailingContent,
-            showThumbnail = true,
-        )
-    } else {
-        ReorderableItem(
-            state = reorderableState,
-            key = key,
-        ) {
-            val dragHandleModifier =
-                Modifier.longPressDraggableHandle(
-                    onDragStarted = { _ -> onReorderDragStarted() },
-                )
+        container {
             SongListItem(
                 song = song,
                 index = null,
@@ -560,25 +606,47 @@ private fun LazyItemScope.PlaylistSongItem(
                 onLongClick = onLongClick,
                 onArtistClick = onArtistClick,
                 trailingContent = trailingContent,
-                modifier = modifier,
                 showThumbnail = true,
-                leadingContent = {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.DragIndicator,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                    )
-                },
+                clickableMetadata = false,
             )
+        }
+    } else {
+        ReorderableItem(
+            state = reorderableState,
+            key = key,
+        ) {
+            val dragHandleModifier =
+                Modifier.draggableHandle(
+                    onDragStarted = { _ -> onReorderDragStarted() },
+                )
+            container {
+                SongListItem(
+                    song = song,
+                    index = null,
+                    isCurrent = song.id == currentSongId,
+                    isPlaying = isPlaying,
+                    isDownloaded = isDownloaded,
+                    onClick = onClick,
+                    onShowMenu = onShowMenu,
+                    onLongClick = onLongClick,
+                    onArtistClick = onArtistClick,
+                    trailingContent = trailingContent,
+                    modifier = modifier,
+                    showThumbnail = true,
+                    clickableMetadata = false,
+                    leadingContent = {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.DragIndicator,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                        )
+                    },
+                )
+            }
         }
     }
 }
-
-private fun playlistSongKey(
-    song: SongItem,
-    index: Int,
-): String = "playlist_song:${song.playlistLazyItemKey(index)}"
 
 @Composable
 private fun LazyItemScope.PlaylistSongItemRow(
@@ -586,6 +654,7 @@ private fun LazyItemScope.PlaylistSongItemRow(
     index: Int,
     count: Int,
     sourceIndex: Int,
+    itemKey: String,
     modifier: Modifier = Modifier,
     currentSongId: String?,
     isPlaying: Boolean,
@@ -599,26 +668,26 @@ private fun LazyItemScope.PlaylistSongItemRow(
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
 ) {
-    trackContainer(song, false) {
-        GroupedListItem(index = index, count = count, modifier = modifier) {
-            PlaylistSongItem(
-                song = song,
-                index = index,
-                key = playlistSongKey(song, index),
-                modifier = Modifier.fillMaxWidth(),
-                currentSongId = currentSongId,
-                isPlaying = isPlaying,
-                isDownloaded = isDownloaded,
-                onClick = { onTrackClick(song, sourceIndex) },
-                onShowMenu = { onTrackMenuClick(song, sourceIndex) },
-                onLongClick = onTrackLongClick?.let { { it(song) } },
-                onArtistClick = onArtistClick,
-                trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
-                reorderableState = reorderableState,
-                onReorderDragStarted = onReorderDragStarted,
-            )
-        }
-    }
+    PlaylistSongItem(
+        song = song,
+        key = itemKey,
+        modifier = Modifier.fillMaxWidth(),
+        container = { content ->
+            trackContainer(song, reorderableState != null) {
+                GroupedListItem(index = index, count = count, modifier = modifier, content = content)
+            }
+        },
+        currentSongId = currentSongId,
+        isPlaying = isPlaying,
+        isDownloaded = isDownloaded,
+        onClick = { onTrackClick(song, sourceIndex) },
+        onShowMenu = { onTrackMenuClick(song, sourceIndex) },
+        onLongClick = onTrackLongClick?.let { { it(song) } },
+        onArtistClick = onArtistClick,
+        trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
+        reorderableState = reorderableState,
+        onReorderDragStarted = onReorderDragStarted,
+    )
 }
 
 @Composable
@@ -648,6 +717,7 @@ private fun PlaylistSuggestionItemRow(
                 onShowMenu = { onTrackMenuClick(song, offset + index) },
                 onArtistClick = onArtistClick,
                 showThumbnail = true,
+                clickableMetadata = false,
             )
         }
     }

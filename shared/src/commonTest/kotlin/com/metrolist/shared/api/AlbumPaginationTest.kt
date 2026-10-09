@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.response.BrowseResponse
+import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -10,14 +11,18 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -33,14 +38,32 @@ class AlbumPaginationTest {
     }
 
     @Test
-    fun albumUsesEmbeddedTracksAndDefersItsContinuation() =
+    fun albumUsesCanonicalTrackIdsAndDefersPlaylistContinuation() =
         runBlocking {
             var requests = 0
             val client =
                 HttpClient(
-                    MockEngine {
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val response =
+                            when (requests++) {
+                                0 -> {
+                                    assertEquals("MPREb_test", body["browseId"]?.jsonPrimitive?.content)
+                                    initial
+                                }
+
+                                1 -> {
+                                    assertEquals("VLOLAK5uy_test", body["browseId"]?.jsonPrimitive?.content)
+                                    playlist
+                                }
+
+                                else -> {
+                                    assertEquals("page-2", body["continuation"]?.jsonPrimitive?.content)
+                                    continuation
+                                }
+                            }
                         respond(
-                            if (requests++ == 0) initial else continuation,
+                            response,
                             HttpStatusCode.OK,
                             headersOf(HttpHeaders.ContentType, "application/json"),
                         )
@@ -49,8 +72,13 @@ class AlbumPaginationTest {
             try {
                 val repository = YouTubeRepository(InnerTube(client))
                 val album = assertNotNull(repository.getAlbum("MPREb_test", loadAllPages = false))
-                assertEquals(1, requests, "Embedded tracks must not trigger a second playlist browse or artist-artwork search")
-                assertEquals(listOf("first"), album.songs.map { it.id })
+                assertEquals(2, requests, "Load the canonical playlist without fetching its continuation yet")
+                assertEquals(listOf("Ei8UnOPJX7w"), album.songs.map { it.id })
+                assertEquals(album.songs, assertNotNull(album.playlistPage).songs)
+                assertFalse(
+                    album.songs.single().canSwitchToAudioTrack,
+                    "Album audio must not be replaced by a counterpart during streaming",
+                )
                 assertEquals(2, album.album.songCount, "Use the reported total, not the loaded page size")
                 assertEquals(
                     "MPREb_test",
@@ -70,8 +98,8 @@ class AlbumPaginationTest {
                 )
                 assertNull(album.songs.single().totalTrackCount)
                 val next = repository.continuePlaylistPage(assertNotNull(album.playlistPage))
-                assertEquals(2, requests)
-                assertEquals(listOf("first", "second"), next.songs.map { it.id })
+                assertEquals(3, requests)
+                assertEquals(listOf("Ei8UnOPJX7w", "second"), next.songs.map { it.id })
                 assertEquals(listOf(1, 2), next.songs.map { it.trackNumber })
                 assertEquals(listOf(2, 2), next.songs.map { it.totalTrackCount })
                 assertEquals(listOf("MPREb_test", "MPREb_test"), next.songs.map { it.album?.id })
@@ -90,7 +118,11 @@ class AlbumPaginationTest {
                 HttpClient(
                     MockEngine {
                         respond(
-                            if (requests++ == 0) initial else continuation,
+                            when (requests++) {
+                                0 -> initial
+                                1 -> playlist
+                                else -> continuation
+                            },
                             HttpStatusCode.OK,
                             headersOf(HttpHeaders.ContentType, "application/json"),
                         )
@@ -98,8 +130,9 @@ class AlbumPaginationTest {
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val album = assertNotNull(YouTubeRepository(InnerTube(client)).getAlbum("MPREb_test"))
-                assertEquals(2, requests)
-                assertEquals(listOf("first", "second"), album.songs.map { it.id })
+                assertEquals(3, requests)
+                assertEquals(listOf("Ei8UnOPJX7w", "second"), album.songs.map { it.id })
+                assertEquals(album.songs, assertNotNull(album.playlistPage).songs)
             } finally {
                 client.close()
             }
@@ -131,7 +164,21 @@ class AlbumPaginationTest {
         "musicPlaylistShelfRenderer":{
           "contents":[{"musicResponsiveListItemRenderer":{
             "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First"}]}}}],
-            "playlistItemData":{"videoId":"first"}
+            "playlistItemData":{"videoId":"YQHsXMglC9A"},
+            "navigationEndpoint":{"watchEndpoint":{"videoId":"YQHsXMglC9A","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_OMV"}}}}
+          }}],
+          "continuations":[{"nextContinuationData":{"continuation":"album-video-page-2"}}]
+        }
+      }]}}}}
+    }"""
+
+    private val playlist = """{
+      "contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{
+        "musicPlaylistShelfRenderer":{
+          "contents":[{"musicResponsiveListItemRenderer":{
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First"}]}}}],
+            "playlistItemData":{"videoId":"Ei8UnOPJX7w"},
+            "navigationEndpoint":{"watchEndpoint":{"videoId":"Ei8UnOPJX7w","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_ATV"}}}}
           }}],
           "continuations":[{"nextContinuationData":{"continuation":"page-2"}}]
         }

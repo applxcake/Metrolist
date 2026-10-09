@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,9 +55,11 @@ import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.clear_selection
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.delete
@@ -106,6 +111,7 @@ import com.metrolist.shared.generated.resources.repeat_mode_all
 import com.metrolist.shared.generated.resources.repeat_mode_off
 import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.saved_to_library
+import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -166,6 +172,10 @@ sealed class QueueEvent {
     data class RemoveTrack(
         val entryKey: Long,
     ) : QueueEvent()
+
+    data object SelectAll : QueueEvent()
+
+    data object AddSelectedToPlaylist : QueueEvent()
 
     data object ClearSelection : QueueEvent()
 
@@ -256,9 +266,10 @@ fun QueueScreen(
     backHandlerEnabled: Boolean = true,
     reorderEnabled: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    session: QueueSession? = null,
     headerActions: @Composable RowScope.() -> Unit = {},
 ) {
-    val lazyListState = rememberLazyListState()
+    val lazyListState = session?.listState ?: rememberLazyListState()
     val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
@@ -277,21 +288,20 @@ fun QueueScreen(
             ?: -1
 
     LaunchedEffect(currentListIndex) {
-        if (!hasScrolledToCurrent && currentListIndex >= 0) {
+        if (!(session?.hasScrolledToCurrent ?: hasScrolledToCurrent) && currentListIndex >= 0) {
             lazyListState.scrollToItem(currentListIndex)
             hasScrolledToCurrent = true
+            session?.hasScrolledToCurrent = true
         }
     }
 
-    if (backHandlerEnabled) {
-        NavigationBackHandler {
-            if (hasSelection) {
-                onEvent(QueueEvent.ClearSelection)
-            } else if (state.toolbarExpanded) {
-                onEvent(QueueEvent.CollapseToolbar)
-            } else {
-                onDismiss()
-            }
+    NavigationBackHandler(enabled = backHandlerEnabled) {
+        if (hasSelection) {
+            onEvent(QueueEvent.ClearSelection)
+        } else if (state.toolbarExpanded) {
+            onEvent(QueueEvent.CollapseToolbar)
+        } else {
+            onDismiss()
         }
     }
 
@@ -322,6 +332,7 @@ fun QueueScreen(
                     isQueueLoading = state.isQueueLoading,
                     selectedCount = state.selectedEntryKeys.size,
                     onClearSelection = { onEvent(QueueEvent.ClearSelection) },
+                    onSelectAll = { onEvent(QueueEvent.SelectAll) },
                     actions = headerActions,
                 )
 
@@ -332,7 +343,6 @@ fun QueueScreen(
                         onSelectionChange = { chip -> chip?.let { onEvent(QueueEvent.SelectChip(it.id)) } },
                         label = { chip -> chip.title },
                         selectionRequired = true,
-                        contentPadding = PaddingValues(horizontal = 18.dp),
                     )
                 }
 
@@ -540,6 +550,9 @@ fun QueueScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(onClick = { onEvent(QueueEvent.AddSelectedToPlaylist) }) {
+                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist))
+                    }
                     IconButton(
                         onClick = { onEvent(QueueEvent.DeleteSelected) },
                         enabled = canControlPlayback && allTracks.any { it.canRemove && it.entryKey in state.selectedEntryKeys },
@@ -696,6 +709,7 @@ private fun PlaylistHeader(
     isQueueLoading: Boolean,
     selectedCount: Int,
     onClearSelection: () -> Unit,
+    onSelectAll: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -706,81 +720,83 @@ private fun PlaylistHeader(
             modifier
                 .padding(horizontal = 11.dp)
                 .fillMaxWidth()
-                .height(64.dp),
+                .heightIn(min = 64.dp),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                verticalArrangement = Arrangement.Center,
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = playlist?.name ?: stringResource(Res.string.up_next),
-                    style =
-                        MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 28.sp,
-                            letterSpacing = 0.sp,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text =
-                        if (selectedCount > 0) {
-                            pluralStringResource(Res.plurals.n_selected, selectedCount, selectedCount)
-                        } else if (isQueueLoading) {
-                            stringResource(Res.string.queue_loading)
-                        } else {
-                            playlist?.let {
-                                pluralStringResource(
-                                    Res.plurals.queue_track_count_duration,
-                                    it.trackCount,
-                                    it.trackCount,
-                                    it.totalDuration,
-                                )
-                            } ?: ""
-                        },
-                    style =
-                        MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.5.sp,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (selectedCount > 0) {
-                Surface(
-                    shape = RoundedCornerShape(100.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                Column(
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    IconButton(
-                        onClick = onClearSelection,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(Res.string.clear_selection),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Text(
+                        text = playlist?.name ?: stringResource(Res.string.up_next),
+                        style =
+                            MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 28.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-            } else {
-                actions()
+
+                TextButton(onClick = onSelectAll) {
+                    Text(stringResource(Res.string.select_all))
+                }
+                if (selectedCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        IconButton(
+                            onClick = onClearSelection,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                                contentDescription = stringResource(Res.string.clear_selection),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                } else {
+                    actions()
+                }
             }
+            Text(
+                modifier = Modifier.padding(horizontal = 6.dp),
+                text =
+                    if (selectedCount > 0) {
+                        pluralStringResource(Res.plurals.n_selected, selectedCount, selectedCount)
+                    } else if (isQueueLoading) {
+                        stringResource(Res.string.queue_loading)
+                    } else {
+                        playlist?.let {
+                            pluralStringResource(
+                                Res.plurals.queue_track_count_duration,
+                                it.trackCount,
+                                it.trackCount,
+                                it.totalDuration,
+                            )
+                        } ?: ""
+                    },
+                style =
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.5.sp,
+                    ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+            )
         }
     }
 }
@@ -1154,6 +1170,29 @@ private fun ExplicitTag(
     )
 }
 
+@Stable
+class QueueSession internal constructor(
+    val listState: LazyListState,
+) {
+    internal var hasScrolledToCurrent by mutableStateOf(false)
+    internal var selectedEntryKeys by mutableStateOf(setOf<Long>())
+    internal var reorderableTracks by mutableStateOf(listOf<QueueTrack>())
+    internal var trackMenuEntryKey by mutableStateOf<Long?>(null)
+    internal var pendingReorder by mutableStateOf<Pair<Long, Long>?>(null)
+    internal var awaitingReorder by mutableStateOf(false)
+    internal var pendingRemovals by mutableStateOf(emptyList<QueueRemoval>())
+}
+
+@Composable
+fun rememberQueueSession(viewModel: PlayerViewModel): QueueSession {
+    val listState = rememberLazyListState()
+    val session = remember(viewModel) { QueueSession(listState) }
+    DisposableEffect(viewModel, session) {
+        onDispose { viewModel.discardQueueUndo(session.pendingRemovals) }
+    }
+    return session
+}
+
 @Composable
 fun QueueScreen(
     onClose: () -> Unit,
@@ -1163,24 +1202,23 @@ fun QueueScreen(
     onNavigateToListenTogether: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel,
+    session: QueueSession = rememberQueueSession(viewModel),
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
-    var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
-    var trackMenuEntryKey by remember { mutableStateOf<Long?>(null) }
-    var pendingReorder by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    var awaitingReorder by remember { mutableStateOf(false) }
-    var pendingRemovals by remember { mutableStateOf(emptyList<QueueRemoval>()) }
-    DisposableEffect(viewModel) {
-        onDispose { viewModel.discardQueueUndo(pendingRemovals) }
-    }
+    var selectedEntryKeys by session::selectedEntryKeys
+    var reorderableTracks by session::reorderableTracks
+    var trackMenuEntryKey by session::trackMenuEntryKey
+    var pendingReorder by session::pendingReorder
+    var awaitingReorder by session::awaitingReorder
+    var pendingRemovals by session::pendingRemovals
     val platform = LocalPlayerPlatform.current
     val isListenTogetherGuest = platform.isListenTogetherGuest()
-    val canControlPlayback = !isListenTogetherGuest && !platform.isDeviceConnectGuest()
+    val canControlPlayback = !isListenTogetherGuest
     val downloadedSongIds = platform.downloadedSongIds()
     val downloadSongs = platform.rememberSongDownloader()
+    val addToPlaylist = platform.rememberPlaylistAdder()
     val queueTitleFallback = stringResource(Res.string.queue)
     val snackbarHostState = remember { SnackbarHostState() }
     val startedFromTitle =
@@ -1340,6 +1378,7 @@ fun QueueScreen(
 
     QueueScreen(
         state = state,
+        session = session,
         isListenTogetherGuest = isListenTogetherGuest,
         onEvent = { event ->
             if (!canControlPlayback &&
@@ -1405,6 +1444,14 @@ fun QueueScreen(
 
                 is QueueEvent.RemoveTrack -> {
                     showRemovalUndo(viewModel.removeQueueEntry(event.entryKey))
+                }
+
+                QueueEvent.SelectAll -> {
+                    selectedEntryKeys = uiState.queueEntryKeys.filterTo(mutableSetOf()) { it >= 0 }
+                }
+
+                QueueEvent.AddSelectedToPlaylist -> {
+                    addToPlaylist(viewModel.getQueueSongs(selectedEntryKeys))
                 }
 
                 QueueEvent.ClearSelection -> {

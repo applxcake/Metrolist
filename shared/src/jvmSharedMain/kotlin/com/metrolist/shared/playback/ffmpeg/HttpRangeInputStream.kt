@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
@@ -41,8 +42,8 @@ private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 private const val MAX_CACHED_CHUNKS = 4
 
 private val directMediaHttpClient =
-    OkHttpClient
-        .Builder()
+    sharedOkHttpClient
+        .newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
         .addInterceptor(DirectMediaRedirectInterceptor)

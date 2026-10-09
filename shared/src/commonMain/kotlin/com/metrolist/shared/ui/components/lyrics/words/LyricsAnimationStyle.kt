@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -54,11 +55,17 @@ fun WordLevelLyrics(
         Settings.shared.lyricsRomanizationEnabled &&
             Settings.shared.lyricsSyllableRomanizationEnabled,
 ) {
+    val ranges = remember(words) { shapingWordRanges(words) }
+    val shapedWords = remember(words, ranges) { mergeShapingWords(words, ranges) }
+    val shapedRomanizedWords =
+        remember(romanizedWords, ranges) {
+            romanizedWords?.let { if (it.size == words.size) mergeShapingWords(it, ranges) else it }
+        }
     when (animationStyle) {
         LyricsAnimationStyle.APPLE -> {
             AppleWordAnimation(
                 mainText = mainText,
-                words = words,
+                words = shapedWords,
                 isActiveLine = isActiveLine,
                 currentPosition = currentPosition,
                 adjustedEndTimeMs = adjustedEndTimeMs,
@@ -70,7 +77,7 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
-                romanizedWords = romanizedWords,
+                romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
             )
@@ -79,7 +86,7 @@ fun WordLevelLyrics(
         LyricsAnimationStyle.EXPRESSIVE -> {
             ExpressiveWordAnimation(
                 mainText = mainText,
-                words = words,
+                words = shapedWords,
                 isActiveLine = isActiveLine,
                 currentPosition = currentPosition,
                 adjustedEndTimeMs = adjustedEndTimeMs,
@@ -91,7 +98,7 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
-                romanizedWords = romanizedWords,
+                romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
             )
@@ -100,7 +107,7 @@ fun WordLevelLyrics(
         LyricsAnimationStyle.SIMPLE -> {
             SimpleWordAnimation(
                 mainText = mainText,
-                words = words,
+                words = shapedWords,
                 isActiveLine = isActiveLine,
                 currentPosition = currentPosition,
                 adjustedEndTimeMs = adjustedEndTimeMs,
@@ -112,7 +119,7 @@ fun WordLevelLyrics(
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
-                romanizedWords = romanizedWords,
+                romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
             )

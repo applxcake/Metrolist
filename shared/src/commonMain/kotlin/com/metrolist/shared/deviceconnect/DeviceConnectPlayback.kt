@@ -1,13 +1,8 @@
 package com.metrolist.shared.deviceconnect
 
-import com.metrolist.shared.listentogether.ListenTogetherConnectionState
-import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.serialization.Serializable
-
-typealias DcRoomConnectionState = ListenTogetherConnectionState
-typealias DcRoomRole = ListenTogetherRoomRole
 
 @Serializable
 enum class DcRepeatMode { OFF, ALL, ONE }
@@ -29,18 +24,9 @@ enum class DcPlaybackAction {
     SHUFFLE,
     REPEAT,
     SPEED,
-    SUGGEST,
     RESTORE_QUEUE,
     REPLACE_CURRENT,
-    SET_AUDIO_OUTPUT,
-    CREATE_ROOM,
-    JOIN_ROOM,
-    LEAVE_ROOM,
-    SET_ROOM_SETTING,
 }
-
-@Serializable
-enum class DcRoomSetting { AUTO_APPROVE_JOINS, AUTO_APPROVE_SUGGESTIONS, SYNC_HOST_VOLUME }
 
 @Serializable
 data class DcPlaybackCommand(
@@ -57,11 +43,6 @@ data class DcPlaybackCommand(
     val indices: Set<Int> = emptySet(),
     val queue: MusicQueueSnapshot? = null,
     val expectedTrackRevision: Long? = null,
-    val deviceId: String? = null,
-    val roomCode: String? = null,
-    val username: String? = null,
-    val serverUrl: String? = null,
-    val roomSetting: DcRoomSetting? = null,
 )
 
 @Serializable
@@ -87,6 +68,7 @@ data class DcLocalPlaybackState(
     val scrobbleSession: DcScrobbleSession? = null,
 )
 
+/** The target device's playback at one instant; [playback] position is valid at [anchorTimeMs] on the target's clock. */
 @Serializable
 data class DcPlaybackSnapshot(
     val sessionId: String,
@@ -95,62 +77,30 @@ data class DcPlaybackSnapshot(
     val trackRevision: Long,
     val playback: DcLocalPlaybackState,
     val anchorTimeMs: Long = 0L,
-    val roomRole: DcRoomRole = DcRoomRole.NONE,
-    val epoch: Long = 1L,
-    val members: Set<String> = emptySet(),
-    val audioOutputIds: Set<String> = emptySet(),
     val queueStateId: String = "",
-    val roomResumeBundle: DcRoomResumeBundle? = null,
-    val roomConnectionState: DcRoomConnectionState = DcRoomConnectionState.DISCONNECTED,
-    val roomCode: String? = null,
-    val roomSettings: DcRoomSettings = DcRoomSettings(),
-)
-
-@Serializable
-data class DcRoomSettings(
-    val autoApproveJoins: Boolean = false,
-    val autoApproveSuggestions: Boolean = false,
-    val syncHostVolume: Boolean = true,
-)
-
-@Serializable
-data class DcRoomResumeBundle(
-    val sessionToken: String,
-    val roomCode: String,
-    val username: String,
-    val serverUrl: String,
-    val sessionAgeMs: Long,
-    val roleHint: DcRoomRole,
 )
 
 @Serializable
 enum class DcSyncError {
+    /** Another feature (casting) needs playback that Device Connect currently controls. */
     CONFLICT,
-    SPLIT_CONFLICT,
     UNSHAREABLE_QUEUE,
-    ROOM_ACTIVE,
     NOT_ALLOWED,
-    FINAL_OUTPUT_REQUIRED,
     STALE_QUEUE,
     UNAVAILABLE,
     TOO_LARGE,
     INVALID_MESSAGE,
 }
 
+/**
+ * [targetId] is the device that plays audio. [controllerIds] are the devices remote-controlling this one
+ * when it is the target; they are empty on a controller.
+ */
 data class DcSyncState(
     val sessionId: String? = null,
-    val coordinatorId: String? = null,
-    val members: Set<String> = emptySet(),
-    val audioOutputIds: Set<String> = emptySet(),
-    val epoch: Long = 0L,
-    val reconnectingMembers: Set<String> = emptySet(),
-    val handoffPending: Boolean = false,
-    val handoffFailed: Boolean = false,
+    val targetId: String? = null,
+    val controllerIds: Set<String> = emptySet(),
     val playbackAvailable: Boolean = false,
-    val roomRole: DcRoomRole = DcRoomRole.NONE,
-    val roomConnectionState: DcRoomConnectionState = DcRoomConnectionState.DISCONNECTED,
-    val roomCode: String? = null,
-    val roomSettings: DcRoomSettings = DcRoomSettings(),
     val error: DcSyncError? = null,
 )
 
@@ -177,78 +127,36 @@ interface DeviceConnectPlaybackPort {
 
     suspend fun acknowledge(snapshot: DcPlaybackSnapshot) = Unit
 
-    /** Enables external reporting only for the elected device coordinator. */
+    /** Scrobbling and presence are reported only by the device that plays audio. */
     fun setExternalReportingEnabled(
         enabled: Boolean,
         session: DcScrobbleSession?,
     ) = Unit
 }
 
-/** One participant represents the entire device group in an external Listen Together room. */
-interface DeviceConnectRoomBridge {
-    val role: DcRoomRole
-    val busy: Boolean
-    val preferredSpeed: Float
-    val connectionState: DcRoomConnectionState
-    val roomCode: String? get() = exportResumeBundle()?.roomCode
-    val settings: DcRoomSettings get() = DcRoomSettings()
-
-    fun setParticipationAllowed(allowed: Boolean): Boolean
-
-    fun createRoom(
-        username: String,
-        serverUrl: String,
-    ): Boolean = false
-
-    fun joinRoom(
-        roomCode: String,
-        username: String,
-        serverUrl: String,
-    ): Boolean = false
-
-    suspend fun leaveRoom(): Boolean = false
-
-    fun applySettings(settings: DcRoomSettings): Boolean = false
-
-    fun suggest(song: SongItem)
-
-    fun publishPlaybackChange(
-        trackChanged: Boolean,
-        seekPositionMs: Long?,
-    )
-
-    fun exportResumeBundle(): DcRoomResumeBundle? = null
-
-    suspend fun detachForHandoff(): Boolean = false
-
-    suspend fun resumeFromHandoff(bundle: DcRoomResumeBundle): Boolean = false
-}
-
 @Serializable
 enum class DcSyncMessageType {
-    HELLO,
-    JOIN,
-    INTRODUCE,
-    MERGE,
-    MERGE_READY,
+    /** Controller asks a target to start streaming its current state without replacing it. */
+    ATTACH,
+
+    /** Sender hands its playback to the receiver, which adopts [DcSyncMessage.snapshot] and plays it audibly. */
+    TRANSFER,
+
+    /** Controller asks its target to hand playback back with a [TRANSFER]. */
+    PULL,
     STATE,
     UPDATE,
     COMMAND,
-    LEAVE,
-    RESYNC,
-    PING,
-    PONG,
+
+    /** A controller detaches from its target, or a target ends the session. */
+    RELEASE,
     ERROR,
-    ENDED,
 }
 
 @Serializable
 data class DcSyncMessage(
     val type: DcSyncMessageType,
     val sessionId: String? = null,
-    val coordinatorId: String? = null,
-    val initiates: Boolean = false,
-    val peerId: String? = null,
     val snapshot: DcPlaybackSnapshot? = null,
     val command: DcPlaybackCommand? = null,
     val revision: Long = 0L,
@@ -261,25 +169,10 @@ data class DcSyncMessage(
     val speed: Float = 1f,
     val repeatMode: DcRepeatMode = DcRepeatMode.OFF,
     val seek: Boolean = false,
-    val timestampMs: Long = 0L,
-    val receiveTimeMs: Long = 0L,
-    val sendTimeMs: Long = 0L,
-    val roomRole: DcRoomRole = DcRoomRole.NONE,
-    val roomConnectionState: DcRoomConnectionState? = null,
-    val roomCode: String? = null,
-    val roomSettings: DcRoomSettings? = null,
+    /** On [DcSyncMessageType.ATTACH]: an idle device probing for playback; a peer with nothing playing stays silent. */
+    val auto: Boolean = false,
+    /** On [DcSyncMessageType.RELEASE]: the target should also pause. */
+    val pause: Boolean = false,
     val error: DcSyncError? = null,
-    val epoch: Long = 0L,
-    val members: Set<String> = emptySet(),
-    val audioOutputIds: Set<String> = emptySet(),
     val queueStateId: String = "",
-    val lastSharedQueueStateId: String? = null,
-    val candidate: DcLocalPlaybackState? = null,
-    val candidatePlaying: Boolean = false,
-    val candidateShareable: Boolean = true,
-    val roomResumeBundle: DcRoomResumeBundle? = null,
-    val mergeId: String? = null,
-    val mergeEpoch: Long = 0L,
-    val mergeMembers: Set<String> = emptySet(),
-    val initiatorId: String? = null,
 )

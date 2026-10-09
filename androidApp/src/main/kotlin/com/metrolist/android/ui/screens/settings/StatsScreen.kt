@@ -17,9 +17,13 @@ import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -39,6 +43,7 @@ fun StatsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playItem = rememberStatisticsPlaybackAction()
+    val openSongMenu = rememberStatisticsSongMenu(uiState.topSongs)
     StatisticsScreen(
         state =
             StatisticsUiState(
@@ -66,6 +71,7 @@ fun StatsScreen(
             onOpenDetail(detail.name, uiState.period.name)
         },
         onPlayItem = playItem,
+        onSongMenu = openSongMenu,
         onNavigateBack = onNavigateBack,
         bottomContentPadding = LocalMiniPlayerBottomInset.current,
     )
@@ -82,6 +88,7 @@ fun StatsDetailScreen(
     val selectedPeriod = remember(period) { StatsPeriod.entries.firstOrNull { it.name == period } ?: StatsPeriod.WEEK }
     val selectedDetail = remember(detail) { StatisticsDetail.entries.firstOrNull { it.name == detail } ?: StatisticsDetail.TRACKS }
     val playItem = rememberStatisticsPlaybackAction()
+    val openSongMenu = rememberStatisticsSongMenu(uiState.topSongs)
 
     LaunchedEffect(selectedPeriod) {
         if (uiState.period != selectedPeriod) viewModel.setPeriod(selectedPeriod)
@@ -99,6 +106,7 @@ fun StatsDetailScreen(
         onNavigateBack = onNavigateBack,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         onPlayItem = playItem,
+        onSongMenu = openSongMenu,
     )
 }
 
@@ -158,3 +166,31 @@ private fun playCountDuration(
         pluralStringResource(R.plurals.n_time, playCount, playCount),
         formatDuration(timeMs),
     )
+
+@Composable
+private fun rememberStatisticsSongMenu(songs: List<HistorySongStat>): (StatisticsItem) -> Unit {
+    var menuSong by remember { mutableStateOf<SongItem?>(null) }
+    val player = LocalPlayerConnection.current
+    menuSong?.let { song ->
+        SongMenu(
+            song = song,
+            isLiked = SongLikeState.isLiked(song.id),
+            onDismiss = { menuSong = null },
+            onPlayNext = { player?.addToQueue(song, playNext = true) },
+            onAddToQueue = { player?.addToQueue(song) },
+            onLike = { SongLikeState.toggleLike(song) },
+        )
+    }
+    return { item ->
+        songs.firstOrNull { it.songId == item.id.removePrefix("track:") }?.let { stat ->
+            menuSong =
+                SongItem(
+                    id = stat.songId,
+                    title = stat.title,
+                    artists = stat.artists.split(", ").map { ArtistTiny(null, it) },
+                    thumbnail = stat.thumbnailUrl,
+                    album = null,
+                )
+        }
+    }
+}

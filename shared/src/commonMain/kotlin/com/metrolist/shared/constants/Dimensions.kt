@@ -10,9 +10,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val NavigationBarHeight = 80.dp
-val SlimNavBarHeight = 64.dp
 val MiniPlayerHeight = 64.dp
+val ModernMiniPlayerHeight = 66.dp
+val ModernMiniPlayerHorizontalPadding = 12.dp
+val ModernMiniPlayerBottomSpacing = 6.dp
 val QueuePeekHeight = 64.dp
 
 val ListItemHeight = 64.dp

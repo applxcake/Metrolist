@@ -201,17 +201,20 @@ https://untrusted.example/video.m3u8
         runBlocking {
             withFreshSettings {
                 val ampRequests = mutableListOf<String>()
+                val searchRequests = mutableListOf<String>()
                 val client =
                     buildClient(
                         songSearch(albumTrack, singleTrack),
                         mapOf(ALBUM_ID to ALBUM_MP4, SINGLE_ID to SINGLE_MP4),
                         ampRequests,
+                        searchRequests = searchRequests,
                     )
                 val service = AnimatedArtworkService(client)
 
                 try {
                     val result = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
                     assertEquals(ALBUM_MP4, result?.url)
+                    assertEquals(1, searchRequests.size)
                     assertTrue(ampRequests.any { it.endsWith("/albums/$ALBUM_ID") })
                 } finally {
                     service.dispose()
@@ -1287,10 +1290,12 @@ $ARTIST_VIDEO_1080
         artistLookupJson: String = EMPTY_ITUNES_RESULTS,
         playlistResponses: Map<String, String> = emptyMap(),
         browseHtml: String = BROWSE_HTML,
+        searchRequests: MutableList<String>? = null,
     ): HttpClient =
         HttpClient(
             MockEngine { request ->
                 requestedHosts?.add(request.url.host)
+                if (request.url.host == "itunes.apple.com") searchRequests?.add(request.url.encodedPath)
                 val host = request.url.host
                 val path = request.url.encodedPath
                 when {

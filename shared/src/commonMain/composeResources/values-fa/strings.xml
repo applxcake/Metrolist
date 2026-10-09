@@ -287,10 +287,6 @@
     <string name="credits_collaborators_section">همکاران و دست‌اندرکاران</string>
     <string name="community_and_info">انجمن و اطلاعات</string>
     <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d مشارکت</item>
-        <item quantity="other">%1$d مشارکت‌ها</item>
-    </plurals>
     <string name="about_tab_team">تیم</string>
     <string name="about_tab_info">اطلاعات</string>
     <string name="discord_listen_to_metrolist">شنیدن مترولیست</string>
@@ -334,4 +330,34 @@
     <string name="openrouter_auth_code">کد مجوز</string>
     <string name="tempo_and_pitch">تمپو و زیر و بمی صدا</string>
     <string name="playback_pitch">زیر و بمی صدا (نیم‌پرده)</string>
+    <string name="language_hinglish">هینگلیش (خط لاتین)</string>
+    <string name="connected_devices">دستگاه‌های متصل</string>
+    <string name="available_devices">دستگاه‌های در دسترس</string>
+    <string name="no_device_connected">دستگاهی متصل نیست</string>
+    <string name="no_device_available">دستگاهی در دسترس نیست</string>
+    <string name="no_device_found">دستگاهی پیدا نشد</string>
+    <string name="no_compatible_devices">هیچ دستگاه سازگاری با Google Cast، FCast، DLNA یا Metrolist پیدا نشد.</string>
+    <string name="show_player_cast_button">نمایش دکمهٔ پخش روی دستگاه</string>
+    <string name="show_player_video_button">نمایش انتخابگر صدا و ویدیو</string>
+    <string name="onboarding_language_lyrics_description">زبان برنامه و شیوهٔ نمایش متن ترانه‌ها را انتخاب کنید.</string>
+    <string name="onboarding_playback_description">انتخاب کنید که ویدئوها نمایش داده شوند و موسیقی از دستگاه‌های دیگر پخش شود یا نه.</string>
+    <string name="ai_translation_enable">ترجمهٔ متن ترانه‌ها</string>
+    <string name="ai_translation_enable_description">متن ترانه را به زبان شما زیر واژه‌های اصلی نشان می‌دهد.</string>
+    <string name="lyrics_romanization_enable">متن ترانه با حروف لاتین</string>
+    <string name="lyrics_romanization_enable_description">تلفظ متن ترانه را برای زبان‌هایی مانند ژاپنی، کره‌ای یا روسی با حروف لاتین نشان می‌دهد.</string>
+    <string name="cast">پخش از تلویزیون و بلندگوها</string>
+    <string name="app_language_description">زبانی که برنامه با آن نمایش داده می‌شود.</string>
+    <string name="play_music_videos_description">ویدئوی آهنگ‌هایی را که ویدئو دارند نشان می‌دهد (اینترنت بیشتری مصرف می‌کند).</string>
+    <string name="cast_description">موسیقی را از تلویزیون، Chromecast یا بلندگوهای Sonos متصل به همان وای‌فای پخش کنید.</string>
+    <string name="app_language">زبان برنامه</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">دفعات شنیدن</string>
+    <string name="statistics_chart_less">کمتر</string>
+    <string name="statistics_chart_more">بیشتر</string>
+    <string name="statistics_chart_hour">ساعت</string>
+    <string name="hide_from_library_local">پنهان کردن محلی</string>
+    <string name="collection_sort_most_played">بیشترین پخش</string>
+    <string name="library_grid_columns">ستون‌های شبکهٔ کتابخانه</string>
+    <string name="artist_play_all">پخش همه</string>
 </resources>

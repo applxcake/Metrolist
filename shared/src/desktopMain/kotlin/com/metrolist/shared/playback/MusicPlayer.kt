@@ -187,15 +187,19 @@ class MusicPlayer constructor() {
 
         scope.launch {
             var lastPlaying = false
+            var healthyPlaybackInstanceId = 0L
             val progressWatchdog = PlaybackProgressWatchdog()
             while (isActive) {
+                var healthyPlayback: Pair<PlaybackResource, SongItem>? = null
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
                 var sampledSong: SongItem? = null
+                var sampledInstanceId = 0L
                 var bufferedPosition = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
                         sampledSong = _currentSong.value
+                        sampledInstanceId = currentPlaybackInstanceId
                         val preloadPlayer = nextPlayer
                         val preloadResource = nextPlaybackResource
                         val preloadReporter = nextPlaybackReporter
@@ -220,6 +224,14 @@ class MusicPlayer constructor() {
                             val playbackPlayer = audioPlayer
                             val playing = playbackPlayer.isPlaying()
                             val position = playbackPlayer.getCurrentPosition()
+                            if (playing && position >= 30_000L && healthyPlaybackInstanceId != currentPlaybackInstanceId) {
+                                val resource = currentPlaybackResource.value
+                                val song = _currentSong.value
+                                if (resource != null && song != null && resource.videoId == song.id) {
+                                    healthyPlaybackInstanceId = currentPlaybackInstanceId
+                                    healthyPlayback = resource to song
+                                }
+                            }
                             reportingPositionForSample(currentPlaybackInstanceId, position)?.let { reportingPosition ->
                                 playbackReporter.onPlaybackSample(
                                     playbackInstanceId = currentPlaybackInstanceId,
@@ -247,6 +259,14 @@ class MusicPlayer constructor() {
                             Triple(playing, position, duration)
                         }
                     }
+                healthyPlayback?.let { (resource, song) ->
+                    scope.launch(Dispatchers.IO) {
+                        GlobalYouTubeRepository.streamResolver?.reportPlaybackSuccess(
+                            resource.profileId,
+                            song.toContentHints().copy(wantVideo = resource.hasVideo),
+                        )
+                    }
+                }
                 stalledPlayer?.let { playbackPlayer ->
                     val resource = currentPlaybackResource.value
                     PlaybackEventLog.warn(
@@ -270,10 +290,14 @@ class MusicPlayer constructor() {
                         profileId = resource?.profileId,
                     )
                 }
-                _isPlaying.value = playing
-                _currentPosition.value = position
-                _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
-                _duration.value = duration
+                synchronized(playerLock) {
+                    if (sampledInstanceId == currentPlaybackInstanceId) {
+                        _isPlaying.value = playing
+                        _currentPosition.value = position
+                        _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
+                        _duration.value = duration
+                    }
+                }
                 if (duration > 0L) {
                     queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
                         if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
@@ -951,6 +975,7 @@ class MusicPlayer constructor() {
         expectedCurrentPlaybackInstanceId: Long = currentPlaybackInstanceId,
         expectedCurrentVideoId: String? = primaryVideoId,
         startPaused: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
     ): PlaybackPreloadToken? {
         val preloadPlayer =
             createAudioPlayer().also {
@@ -963,6 +988,11 @@ class MusicPlayer constructor() {
         var previousPlaybackInstanceId = 0L
         val generation =
             synchronized(playerLock) {
+                if (!shouldCommit() || currentPlaybackInstanceId != expectedCurrentPlaybackInstanceId ||
+                    primaryVideoId != expectedCurrentVideoId
+                ) {
+                    return null
+                }
                 nextGeneration++
                 previousPlayer = nextPlayer
                 previousReporter = nextPlaybackReporter
@@ -989,29 +1019,25 @@ class MusicPlayer constructor() {
         }
         previousPlayer?.close()
         return try {
-            val prepared =
-                if (startPaused) {
-                    preloadPlayer.prepareResource(resource, startPaused = true)
-                } else {
-                    preloadPlayer.loadResource(resource)
-                }
+            val prepared = preloadPlayer.prepareResource(resource, startPaused = true)
             if (!prepared) {
                 discardPreparedNext(preloadPlayer, generation)
                 return null
             }
-            if (startPaused && !preloadPlayer.prebuffer()) {
+            if (!preloadPlayer.prebuffer()) {
                 discardPreparedNext(preloadPlayer, generation)
                 return null
             }
             val token =
                 synchronized(playerLock) {
                     if (
-                        nextPlayer !== preloadPlayer || nextGeneration != generation ||
+                        !shouldCommit() || nextPlayer !== preloadPlayer || nextGeneration != generation ||
                         currentPlaybackInstanceId != expectedCurrentPlaybackInstanceId ||
                         primaryVideoId != expectedCurrentVideoId
                     ) {
                         null
                     } else {
+                        if (!startPaused && audioPlayer.wantsPlayback) preloadPlayer.resume()
                         PlaybackPreloadToken(generation, nextPlaybackInstanceId, resource.videoId)
                     }
                 }
@@ -1117,6 +1143,12 @@ class MusicPlayer constructor() {
             transitionGain = 1f
             nextTransitionGain = 0f
             applyPlaybackGains()
+            beforeResume()
+            _currentPosition.value = next.getCurrentPosition()
+            _bufferedPosition.value = next.getBufferedPositionMs()
+            _duration.value = next.getDuration()
+            // A paused gapless preload resumes right after this block; publish the resumed state now.
+            _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }
         previousPlayer?.closeAsync()
         isCrossfading = false
@@ -1126,7 +1158,6 @@ class MusicPlayer constructor() {
                 retirePlaybackReporter(reporter)
             }
         }
-        beforeResume()
         if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
     }

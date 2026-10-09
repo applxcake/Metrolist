@@ -232,6 +232,7 @@
     <string name="hidden_playlists_empty">Inga dolda biblioteksobjekt</string>
     <string name="hidden_playlists_empty_desc">Objekt som du döljer från biblioteksvyn visas här.</string>
     <string name="hide_from_library">Dölj från biblioteket</string>
+    <string name="hide_from_library_local">Dölj lokalt</string>
     <string name="hide_explicit">Dölj explicit innehåll</string>
     <string name="hide_explicit_desc">Dölj låtar med explicit innehåll vid bläddring, sökning och uppspelning.</string>
     <string name="explicit_only">Visa endast låtar med explicit innehåll</string>
@@ -265,10 +266,6 @@
     <string name="credits_collaborators_section">Medarbetare</string>
     <string name="community_and_info">Gemenskap och information</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
-    <plurals name="authors_contributions">
-        <item quantity="one">%1$d bidrag</item>
-        <item quantity="other">%1$d bidrag</item>
-    </plurals>
     <string name="about_tab_team">Lag</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
@@ -651,7 +648,6 @@
     <string name="device_connect_name_placeholder">Min enhet</string>
     <string name="device_connect_name_hint">Hur den här enheten visas för andra i ditt nätverk</string>
     <string name="device_connect_no_devices">Inga enheter har hittats på nätverket än.</string>
-    <string name="device_connect_disconnect">Koppla från</string>
     <string name="device_connect_rescan">Skanna om</string>
     <string name="device_connect_account_mismatch">Annat konto</string>
     <string name="device_connect_permission_needed">Behörighet för närliggande enheter krävs för LAN-identifiering.</string>
@@ -663,7 +659,6 @@
     <string name="added_song">Lade till %1$s</string>
     <string name="added_to_named_playlist">Tillagd till %1$s</string>
     <string name="add_to_favorites">Lägg till i favoriter</string>
-    <string name="again">Igen</string>
     <string name="api_key">API-nyckel</string>
     <string name="ai_default_json_array_prompt">Standarduppmaning för precis JSON-array</string>
     <string name="ai_detector_model_automatic_only">Används endast i automatiskt läge</string>
@@ -676,8 +671,8 @@
     <string name="ai_same_provider_default">Samma leverantör som standard</string>
     <string name="ai_api_key_label">AI-API-nyckel</string>
     <string name="ai_system_prompt_label">Systeminstruktion</string>
-    <string name="ai_translation_enable">Aktivera AI-översättning</string>
-    <string name="ai_translation_enable_description">Använder cachade översättningar i första hand och slår samman identiska bakgrundsanrop.</string>
+    <string name="ai_translation_enable">Översätt låttexter</string>
+    <string name="ai_translation_enable_description">Visa låttexter på ditt språk under de ursprungliga orden.</string>
     <string name="ai_translation_for_track">AI-översättning av detta spår</string>
     <string name="ai_translation_new_title">Ny AI-översättning av låttext</string>
     <string name="ai_translation_new_desc">Skapa en ny översättning</string>
@@ -705,7 +700,6 @@
     <string name="liquid">Flytande</string>
     <string name="browse">Bläddra</string>
     <string name="cached_audio">Cachat ljud</string>
-    <string name="checking_shazam_fingerprint">Generera ett fingeravtryck och kontrollera mot Shazam.</string>
     <string name="choose_lyrics">Välj låttext</string>
     <string name="clear_recent_from_searches_question">Rensa låtar från senaste sökningar?</string>
     <string name="clear_recent_searches_question">Rensa senaste sökningar?</string>
@@ -782,7 +776,6 @@
     <string name="home_load_item_failed">Kunde inte ladda %1$s</string>
     <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="itag">Itag</string>
-    <string name="keep_microphone_close">Håll mikrofonen nära musiken.</string>
     <string name="language_arabic">Arabiska</string>
     <string name="language_belarusian">Vitrysk</string>
     <string name="language_bulgarian">Bulgariska</string>
@@ -834,11 +827,10 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Identifiera kyrilliska per rad</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Användbart för låtar som blandar flera kyrilliska språk.</string>
     <string name="lyrics_romanization_display">Skärm</string>
-    <string name="lyrics_romanization_enable">Romaniserad text</string>
-    <string name="lyrics_romanization_enable_description">Lägger till lokal romanisering under matchande textrader utan nätverksanrop.</string>
+    <string name="lyrics_romanization_enable">Låttexter med latinska bokstäver</string>
+    <string name="lyrics_romanization_enable_description">Visa med latinska bokstäver hur låttexter på språk som japanska, koreanska eller ryska uttalas.</string>
     <string name="lyrics_romanization_languages_description">Kinesiska rader med enbart hanzi behöver AI-romaniseringsläge för korrekt pinyin.</string>
     <string name="manual">Manuell</string>
-    <string name="matching">Motsvarande</string>
     <string name="metadata_refreshed">Metadata uppdaterad</string>
     <string name="microphone_unavailable">Mikrofonen ej tillgänglig</string>
     <string name="mode">Läge</string>
@@ -850,7 +842,6 @@
     <string name="move_up">Flytta upp</string>
     <string name="no_editable_playlists">Inga redigerbara spellistor</string>
     <string name="no_lyrics_provider_results">Inga resultat för leverantörer hittades</string>
-    <string name="no_match">Ingen träff</string>
     <string name="no_matches">Inga träffar</string>
     <string name="no_newer_metadata">Ingen nyare metadata hittades</string>
     <string name="no_playable_items">Inga uppspelningsbara objekt hittades</string>
@@ -881,7 +872,6 @@
     <string name="recognition_failed_with_code">Identifieringen misslyckades (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Tillåtelse för mikrofon har inte beviljats</string>
     <string name="recognition_no_match_try_clearer_section">Ingen träff hittades. Prova ett högre eller tydligare avsnitt.</string>
-    <string name="recognition_privacy_description">Metrolist spelar in ett kort lokalt ljudklipp, skapar ett digitalt fingeravtryck av det direkt på enheten och skickar sedan endast fingeravtrycket för matchning.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam-tjänsten är tillfälligt otillgänglig</string>
     <string name="recognition_too_many_requests">För många igenkänningsförfrågningar</string>
     <string name="recognize">Identifiera</string>
@@ -926,7 +916,6 @@
     <string name="settings_storage_used">%1$s används</string>
     <string name="share_album">Dela album</string>
     <string name="share_artist">Dela artist</string>
-    <string name="share_export">Dela export</string>
     <string name="share_playlist">Dela spellista</string>
     <string name="share_podcast">Dela podd</string>
     <string name="share_song">Dela låt</string>
@@ -952,7 +941,6 @@
     <string name="song_saved_to_library_description">Sparad i ditt bibliotek</string>
     <string name="song_updated">Låt uppdaterad</string>
     <string name="source">Källa</string>
-    <string name="start_listening">Börja lyssna</string>
     <string name="start_typing_to_search_music">Börja skriva för att söka bland din musik</string>
     <string name="statistics_activity">Aktivitet</string>
     <string name="statistics_detailed">Detaljerad</string>
@@ -1176,7 +1164,7 @@
     <string name="lyrics_romanize_title">Romanisering</string>
     <string name="settings_ai_lyrics_translation">AI-översättning av låttexter</string>
     <string name="update_available_title">Uppdatering tillgänglig</string>
-    <string name="cast">Sänd</string>
+    <string name="cast">Spela på tv och högtalare</string>
     <string name="cast_to_device">Sänd till en enhet</string>
     <string name="searching_for_cast_devices">Söker efter enheter…</string>
     <string name="no_cast_devices_found">Inga FCast, Google Cast- eller DLNA-enheter hittades</string>
@@ -1591,4 +1579,27 @@
     <string name="openrouter_auth_code">Auktoriseringskod</string>
     <string name="tempo_and_pitch">Tempo och tonhöjd</string>
     <string name="playback_pitch">Tonhöjd (halvtoner)</string>
+    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
+    <string name="connected_devices">Anslutna enheter</string>
+    <string name="available_devices">Tillgängliga enheter</string>
+    <string name="no_device_connected">Ingen enhet ansluten</string>
+    <string name="no_device_available">Ingen enhet tillgänglig</string>
+    <string name="no_device_found">Ingen enhet hittades</string>
+    <string name="no_compatible_devices">Ingen enhet som är kompatibel med Google Cast, FCast, DLNA eller Metrolist hittades.</string>
+    <string name="show_player_cast_button">Visa cast-knapp</string>
+    <string name="show_player_video_button">Visa ljud-/videoväljare</string>
+    <string name="onboarding_language_lyrics_description">Välj appens språk och hur låttexter visas.</string>
+    <string name="onboarding_playback_description">Välj om du vill visa videor och spela musik på andra enheter.</string>
+    <string name="app_language_description">Språket som appen visas på.</string>
+    <string name="play_music_videos_description">Visa videon för låtar som har en (använder mer data).</string>
+    <string name="cast_description">Spela musik på din tv, Chromecast eller Sonos-högtalare via samma wifi.</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Lyssningar</string>
+    <string name="statistics_chart_less">Färre</string>
+    <string name="statistics_chart_more">Fler</string>
+    <string name="statistics_chart_hour">Timme</string>
+    <string name="collection_sort_most_played">Mest spelade</string>
+    <string name="library_grid_columns">Kolumner i biblioteksrutnätet</string>
+    <string name="artist_play_all">Spela alla</string>
 </resources>

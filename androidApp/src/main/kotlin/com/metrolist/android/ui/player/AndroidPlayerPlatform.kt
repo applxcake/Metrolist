@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -44,15 +45,17 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.utils.shareLyricsImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
-import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -84,17 +87,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun isDeviceConnectGuest(): Boolean {
-        val state by AndroidDeviceConnect.manager.playbackSync.state
-            .collectAsState()
-        return state.sessionId != null && state.roomRole == DcRoomRole.GUEST
-    }
-
-    @Composable
     override fun isDeviceConnectActive(): Boolean {
-        val state by AndroidDeviceConnect.manager.playbackSync.state
+        val state by AndroidDeviceConnect.manager.remote.state
             .collectAsState()
-        return state.members.size > 1
+        return state.sessionId != null
     }
 
     @Composable
@@ -114,13 +110,14 @@ class AndroidPlayerPlatform(
         val context = LocalContext.current
         val permissionLauncher =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                if (granted) {
+                if (granted && Settings.shared.castEnabled) {
                     onShowCastDialog()
                 } else {
                     Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
                 }
             }
-        return {
+        return launch@{
+            if (!Settings.shared.castEnabled) return@launch
             if (
                 Build.VERSION.SDK_INT < 37 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
@@ -213,9 +210,11 @@ class AndroidPlayerPlatform(
         playbackResource: PlaybackResource?,
         cacheKey: String?,
         videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
         playing: Boolean,
         onError: (() -> Unit)?,
         onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     ) = AndroidAnimatedCoverVideo(
         url = url,
@@ -224,9 +223,11 @@ class AndroidPlayerPlatform(
         playbackResource = playbackResource,
         cacheKey = cacheKey,
         playing = playing,
+        clips = clips,
         dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
         onError = onError,
         onReadyChanged = onReadyChanged,
+        onFrame = onFrame,
     )
 
     @Composable
@@ -415,6 +416,9 @@ class AndroidPlayerPlatform(
             }
         }
     }
+
+    @Composable
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = rememberSongsPlaylistAdder(koinInject())
 
     @Composable
     override fun QueueMenu(

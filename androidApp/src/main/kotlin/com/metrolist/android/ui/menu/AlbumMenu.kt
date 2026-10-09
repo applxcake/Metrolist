@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -24,7 +23,6 @@ import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
@@ -40,14 +38,13 @@ fun AlbumMenu(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
-    onGoToArtist: (() -> Unit)? = null,
+    onGoToArtist: ((String) -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(album) },
 ) {
     val database: MusicDatabase = koinInject()
     val playlists = rememberEditablePlaylists(database)
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
     var showPlaylistChooser by remember(album.id) { mutableStateOf(false) }
@@ -66,38 +63,37 @@ fun AlbumMenu(
                 onChoosePlaylist = { playlist ->
                     if (!adding) {
                         adding = true
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    val songs = loadSongs()
-                                    check(songs.isNotEmpty()) {
-                                        resources.getString(R.string.home_load_item_failed, album.title)
-                                    }
-                                    songs.forEach { addSongToPlaylist(database, playlist, it) }
+
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val songs = loadSongs()
+                                check(songs.isNotEmpty()) {
+                                    resources.getString(R.string.home_load_item_failed, album.title)
                                 }
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(R.string.added_to_named_playlist, playlist.title),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                onDismiss()
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                Toast
-                                    .makeText(
-                                        context,
-                                        resources.getString(
-                                            R.string.could_not_add_to_playlist,
-                                            playlist.title,
-                                            error.message ?: resources.getString(R.string.error_unknown),
-                                        ),
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                            } finally {
-                                adding = false
+                                songs.forEach { addSongToPlaylist(database, playlist, it) }
                             }
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            onDismiss()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(
+                                        R.string.could_not_add_to_playlist,
+                                        playlist.title,
+                                        error.message ?: resources.getString(R.string.error_unknown),
+                                    ),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                        } finally {
+                            adding = false
                         }
                     }
                 },
@@ -123,7 +119,7 @@ fun AlbumMenu(
             onDownload = download.invoke,
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
-            onGoToArtist = onGoToArtist?.let { action -> { _ -> action() } },
+            onGoToArtist = onGoToArtist,
         )
     MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)

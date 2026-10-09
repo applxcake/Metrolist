@@ -163,6 +163,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -320,7 +321,7 @@ fun WindowScope.TopBarWithPlayer(
     val isPlaying = PlayerState.isPlaying
     val position by PlayerState.playbackPosition.collectAsState()
     val duration by PlayerState.playbackDuration.collectAsState()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+    val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
@@ -583,7 +584,14 @@ fun WindowScope.TopBarWithPlayer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Box(modifier = Modifier.songThumbSize(currentTrack, 32.dp).clip(RoundedCornerShape(8.dp))) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .songThumbSize(
+                                                    currentTrack,
+                                                    32.dp,
+                                                ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp))),
+                                    ) {
                                         AsyncImage(
                                             url = PlayerState.currentArtworkUrl ?: "",
                                             modifier = Modifier.fillMaxSize(),
@@ -664,7 +672,7 @@ fun WindowScope.TopBarWithPlayer(
                             }
 
                             val isDeviceConnectActive =
-                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1
+                                UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null
                             IconButton(
                                 onClick = UiState::toggleDeviceConnectPanel,
                                 modifier = Modifier.size(40.dp),

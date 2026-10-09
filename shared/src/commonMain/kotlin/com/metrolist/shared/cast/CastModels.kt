@@ -4,6 +4,7 @@ enum class CastProtocol {
     FCAST,
     GOOGLE_CAST,
     DLNA,
+    SONOS,
 }
 
 data class CastDevice(

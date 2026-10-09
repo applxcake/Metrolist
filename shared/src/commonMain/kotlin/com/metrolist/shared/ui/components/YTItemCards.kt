@@ -6,15 +6,13 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,8 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,6 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -56,9 +59,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
@@ -91,10 +99,13 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,33 +119,23 @@ fun MetadataLink(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isEmphasized = enabled && id != null && (isFocused || isHovered)
-
-    Text(
-        text = text,
-        style =
-            style.copy(
-                textDecoration = if (isEmphasized) TextDecoration.Underline else TextDecoration.None,
-            ),
-        color = if (isEmphasized) MaterialTheme.colorScheme.primary else color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            modifier.then(
-                if (enabled && id != null && onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = { onClick(id) },
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-    )
+    if (!enabled || id == null || onClick == null) {
+        Text(text, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val currentClick = rememberUpdatedState(onClick)
+    val linkStyles =
+        TextLinkStyles(
+            focusedStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+            hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+        )
+    val annotatedText =
+        remember(text, id, enabled, linkStyles) {
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Clickable(id, linkStyles) { currentClick.value(id) }) { append(text) }
+            }
+        }
+    MetadataText(annotatedText, modifier, style, color)
 }
 
 @Composable
@@ -146,6 +147,12 @@ fun ArtistSubtitle(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     clickable: Boolean = true,
 ) {
+    if (!clickable || onArtistClick == null) {
+        val text = remember(artists, ArtistNameAliases.aliases) { artists.joinToString { it.displayName } }
+        Text(text, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val currentClick = rememberUpdatedState(onArtistClick)
     val linkStyles =
         TextLinkStyles(
             style = SpanStyle(color = color),
@@ -153,33 +160,55 @@ fun ArtistSubtitle(
             hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
         )
     val text =
-        buildAnnotatedString {
-            artists.forEachIndexed { index, artist ->
-                val artistId = artist.id
-                if (clickable && artistId != null && onArtistClick != null) {
-                    withLink(
-                        LinkAnnotation.Clickable(
-                            tag = artistId,
-                            styles = linkStyles,
-                            linkInteractionListener = { onArtistClick(artistId) },
-                        ),
-                    ) {
+        remember(artists, linkStyles, ArtistNameAliases.aliases) {
+            buildAnnotatedString {
+                artists.forEachIndexed { index, artist ->
+                    val artistId = artist.id
+                    if (artistId != null) {
+                        withLink(
+                            LinkAnnotation.Clickable(
+                                tag = artistId,
+                                styles = linkStyles,
+                                linkInteractionListener = { currentClick.value(artistId) },
+                            ),
+                        ) {
+                            append(artist.displayName)
+                        }
+                    } else {
                         append(artist.displayName)
                     }
-                } else {
-                    append(artist.displayName)
+                    if (index < artists.lastIndex) append(", ")
                 }
-                if (index < artists.lastIndex) append(", ")
             }
         }
-    Text(
-        text = text,
-        modifier = modifier,
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    MetadataText(text, modifier, style, color)
+}
+
+@Composable
+private fun MetadataText(
+    text: AnnotatedString,
+    modifier: Modifier,
+    style: TextStyle,
+    color: Color,
+) {
+    val configuration = LocalViewConfiguration.current
+    val linkConfiguration =
+        remember(configuration) {
+            object : ViewConfiguration by configuration {
+                // Expanded link touch targets overlap the song's play target above and beside the text.
+                override val minimumTouchTargetSize = DpSize.Zero
+            }
+        }
+    CompositionLocalProvider(LocalViewConfiguration provides linkConfiguration) {
+        Text(
+            text = text,
+            modifier = modifier,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -255,11 +284,11 @@ fun SongListItem(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
-                }
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(4.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -346,6 +375,7 @@ fun YTGridItem(
     largeText: Boolean = false,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
@@ -358,7 +388,7 @@ fun YTGridItem(
             ?: when (item) {
                 is ArtistItem -> artistArtworkShape(item.id)
                 is PodcastItem -> CircleShape
-                else -> RoundedCornerShape(12.dp)
+                else -> RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
             }
 
     Column(
@@ -429,10 +459,18 @@ fun YTGridItem(
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
-                if (isCurrent) {
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                        NowPlayingBars(isPlaying, Color.White)
-                    }
+                if (item is SongItem || item is EpisodeItem) {
+                    SongThumbnailPlayOverlay(
+                        isActive = isCurrent,
+                        isPlaying = isPlaying,
+                        shape = shape,
+                    )
+                }
+                if (item is AlbumItem && onAlbumPlay != null) {
+                    AlbumPlayButton(
+                        visible = !isCurrent,
+                        onClick = onAlbumPlay,
+                    )
                 }
             }
 
@@ -455,6 +493,7 @@ fun YTGridItem(
 
         Text(
             text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+            color = MaterialTheme.colorScheme.onSurface,
             style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -578,6 +617,7 @@ fun YTListItem(
     enabled: Boolean = true,
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    onAlbumPlay: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -607,10 +647,18 @@ fun YTListItem(
                     contentScale = ContentScale.Crop,
                 )
             }
-            if (isCurrent) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                    NowPlayingBars(isPlaying, Color.White)
-                }
+            if (item is SongItem || item is EpisodeItem) {
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = shape,
+                )
+            }
+            if (item is AlbumItem && onAlbumPlay != null) {
+                AlbumPlayButton(
+                    visible = !isCurrent,
+                    onClick = onAlbumPlay,
+                )
             }
         }
 
@@ -742,52 +790,51 @@ private fun SongSubtitle(
     modifier: Modifier,
     showCount: Boolean = true,
 ) {
-    val artistText =
-        song.artists.joinToString { it.displayName }.ifEmpty {
-            stringResource(
-                when {
-                    song.isOfficialMusicVideo -> Res.string.music_video_type
-                    song.isVideoSong -> Res.string.video_type
-                    else -> Res.string.song_type
-                },
-            )
-        }
     val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
-    BoxWithConstraints(modifier) {
-        val suffix =
-            if (textFitsWidth(
-                    "$artistText • $fullSuffix",
-                    style,
-                    constraints.maxWidth,
-                )
-            ) {
-                fullSuffix
-            } else {
-                fullSuffix.withoutPlaybackCountLabel()
-            }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val compactSuffix = fullSuffix.withoutPlaybackCountLabel()
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Layout(
+        modifier = modifier,
+        content = {
             if (song.artists.isNotEmpty()) {
-                ArtistSubtitle(song.artists, onArtistClick, Modifier.weight(1f, fill = false), style, clickable = clickable)
+                ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
             } else {
                 Text(
-                    artistText,
-                    Modifier.weight(1f, fill = false),
+                    stringResource(
+                        when {
+                            song.isOfficialMusicVideo -> Res.string.music_video_type
+                            song.isVideoSong -> Res.string.video_type
+                            else -> Res.string.song_type
+                        },
+                    ),
                     style = style,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = color,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (suffix.isNotEmpty()) {
+            for (suffix in listOf(fullSuffix, compactSuffix)) {
                 Text(
-                    " • $suffix",
+                    if (suffix.isEmpty()) "" else " • $suffix",
                     style = style,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = color,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
+        val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
+        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else measurables[2].measure(loose)
+        val artist = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - suffix.width).coerceAtLeast(0)))
+        val width = constraints.constrainWidth(artist.width + suffix.width)
+        val height = constraints.constrainHeight(maxOf(artist.height, suffix.height))
+        layout(width, height) {
+            artist.placeRelative(0, (height - artist.height) / 2)
+            suffix.placeRelative(artist.width, (height - suffix.height) / 2)
         }
     }
 }
@@ -801,10 +848,13 @@ fun GridCard(
     icon: ImageVector?,
     isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp),
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -814,15 +864,18 @@ fun GridCard(
             thumbnail,
             icon,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
+            cover = cover,
+            localArtwork = localArtwork,
             iconSize = 56.dp,
             cornerRadius = 12.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
-        Spacer(Modifier.height(6.dp))
         Text(
             title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
@@ -833,7 +886,7 @@ fun GridCard(
         if (subtitle.isNotEmpty()) {
             Text(
                 subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -856,6 +909,9 @@ fun ListCard(
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
+    artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -866,15 +922,19 @@ fun ListCard(
             icon,
             modifier = Modifier.size(48.dp).then(artworkModifier),
             iconSize = 24.dp,
+            cover = cover,
+            localArtwork = localArtwork,
             cornerRadius = 4.dp,
             shape = artworkShape,
             iconModifier = iconModifier,
+            overlay = artworkOverlay,
         )
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(end = 40.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 17.sp),
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = titleModifier,
@@ -882,7 +942,7 @@ fun ListCard(
             if (subtitle.isNotEmpty()) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -902,9 +962,16 @@ fun Artwork(
     cornerRadius: Dp,
     shape: Shape = RoundedCornerShape(cornerRadius),
     iconModifier: Modifier = Modifier,
+    cover: DrawableResource? = null,
+    localArtwork: List<String>? = null,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-        if (thumbnail != null) {
+        if (cover != null) {
+            Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (localArtwork != null) {
+            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize())
+        } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {
             Icon(
@@ -914,5 +981,6 @@ fun Artwork(
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
+        overlay?.invoke(this)
     }
 }

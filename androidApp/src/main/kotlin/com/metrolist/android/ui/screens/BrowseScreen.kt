@@ -157,6 +157,7 @@ fun BrowseScreen(
                     playerConnection?.shuffleQueue(
                         GlobalYouTubeRepository.instance.getArtistSongs(artist.id),
                         artist.title,
+                        songsOnly = true,
                     )
                 }
             },
@@ -189,14 +190,10 @@ fun BrowseScreen(
                 context.startActivitySafely(chooser)
             },
             onPlayNext = {
-                withAlbumSongs(album) { songs -> songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } }
+                withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs, playNext = true) }
             },
-            onAddToQueue = { withAlbumSongs(album) { songs -> songs.forEach { playerConnection?.addToQueue(it) } } },
-            onGoToArtist =
-                album.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let { id -> { onNavigateToArtist(id) } },
+            onAddToQueue = { withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs) } },
+            onGoToArtist = onNavigateToArtist,
         )
     }
     selectedMenuSong?.let { song ->

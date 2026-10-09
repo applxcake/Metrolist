@@ -15,11 +15,11 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -115,6 +115,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 checked = settings.materialYouEnabled,
             ) { settings.materialYouEnabled = it }
             switch(
+                id = "uiEnhancements",
+                title = stringResource(Res.string.ui_enhancements),
+                description = stringResource(Res.string.ui_enhancements_description),
+                checked = settings.uiEnhancements,
+            ) { settings.uiEnhancements = it }
+            switch(
                 id = "dynamicTheme",
                 title = stringResource(Res.string.song_artwork_colors),
                 description = stringResource(Res.string.song_artwork_colors_description),
@@ -163,6 +169,24 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     destination = SettingsPageId.FONTS,
                 )
             }
+        }
+        group("libraryGrid", stringResource(Res.string.library)) {
+            choice(
+                id = "libraryGridColumns",
+                title =
+                    stringResource(
+                        if (host.platform ==
+                            SettingsPlatform.DESKTOP
+                        ) {
+                            Res.string.display_density
+                        } else {
+                            Res.string.library_grid_columns
+                        },
+                    ),
+                valueLabel = settings.libraryGridColumns.toString(),
+                choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
+                selectedChoiceId = settings.libraryGridColumns.toString(),
+            ) { settings.libraryGridColumns = it.toInt() }
         }
         if (host.platform == SettingsPlatform.ANDROID) {
             val densityChoices =
@@ -388,6 +412,24 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)),
                 )
             group("desktopPlayerAppearance", stringResource(Res.string.appearance_player)) {
+                switch(
+                    id = "roundedPlayButton",
+                    title = stringResource(Res.string.use_rounded_rect_play_button),
+                    description = stringResource(Res.string.settings_rounded_play_button_description),
+                    checked = settings.useRoundedRectPlayButton,
+                ) { settings.useRoundedRectPlayButton = it }
+                switch(
+                    id = "showPlayerCastButton",
+                    title = stringResource(Res.string.show_player_cast_button),
+                    checked = settings.showPlayerCastButton,
+                    enabled = settings.castEnabled,
+                ) { settings.showPlayerCastButton = it }
+                switch(
+                    id = "showPlayerVideoButton",
+                    title = stringResource(Res.string.show_player_video_button),
+                    checked = settings.showPlayerVideoButton,
+                ) { settings.showPlayerVideoButton = it }
+
                 if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
                     navigation(
                         id = "playerArtwork",
@@ -416,16 +458,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             else -> SliderStyle.valueOf(selected)
                         }
                     settings.sliderStyle = newStyle
-                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
                 slider(
                     id = "sliderThickness",
                     title = stringResource(Res.string.slider_track_thickness),
-                    valueLabel = "${settings.sliderTrackThicknessDp.roundToInt()} dp",
+                    valueLabel = settings.sliderTrackThicknessDp.roundToInt().toString(),
                     value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
                     range = 2f..10f,
                     steps = 7,
-                    valueFormatter = { "${it.roundToInt()} dp" },
+                    valueFormatter = { it.roundToInt().toString() },
                 ) { settings.sliderTrackThicknessDp = it }
                 choice(
                     id = "playerBackground",
@@ -530,21 +571,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
             )
-        val usesFullscreenThumbnail = selectedThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
         val playerBackgroundChoices =
             buildList {
                 add(SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)))
                 add(SettingsChoice(PlayerBackgroundStyle.SOLID.name, stringResource(Res.string.settings_solid)))
                 add(SettingsChoice(PlayerBackgroundStyle.GRADIENT.name, stringResource(Res.string.gradient)))
-                if (!usesFullscreenThumbnail) {
-                    add(SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)))
-                }
+                add(SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)))
                 add(SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)))
             }
-        val selectedBackground =
-            settings.playerBackgroundStyle.takeUnless {
-                usesFullscreenThumbnail && it == PlayerBackgroundStyle.ANIMATED_GRADIENT
-            } ?: PlayerBackgroundStyle.GRADIENT
+        val selectedBackground = settings.playerBackgroundStyle
         val selectedSliderStyle =
             when (settings.sliderStyle) {
                 SliderStyle.LINEAR -> SliderStyle.SLIM
@@ -560,6 +595,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("layout", stringResource(Res.string.layout)) {
+                switch(
+                    id = "showPlayerCastButton",
+                    title = stringResource(Res.string.show_player_cast_button),
+                    checked = settings.showPlayerCastButton,
+                    enabled = settings.castEnabled,
+                ) { settings.showPlayerCastButton = it }
+                switch(
+                    id = "showPlayerVideoButton",
+                    title = stringResource(Res.string.show_player_video_button),
+                    checked = settings.showPlayerVideoButton,
+                ) { settings.showPlayerVideoButton = it }
+
                 choice(
                     id = "playerThumbnailStyle",
                     title = stringResource(Res.string.player_thumbnail_style),
@@ -569,24 +616,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { selected ->
                     val style = PlayerThumbnailStyle.valueOf(selected)
                     settings.playerThumbnailStyle = style
-                    if (style == PlayerThumbnailStyle.FULLSCREEN &&
-                        settings.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                    ) {
-                        settings.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
-                    }
-                }
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    switch(
-                        id = "playerCanvasEnabled",
-                        title = stringResource(Res.string.canvas),
-                        description = stringResource(Res.string.player_canvas_desc),
-                        checked = settings.isPlayerCanvasEnabled,
-                    ) {
-                        settings.playerCanvasEnabled = it
-                        if (!it && settings.playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
-                            settings.playerThumbnailStyle = PlayerThumbnailStyle.COMPACT
-                        }
-                    }
                 }
                 choice(
                     id = "playerType",
@@ -632,16 +661,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             else -> SliderStyle.valueOf(selected)
                         }
                     settings.sliderStyle = newStyle
-                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
                 slider(
                     id = "sliderThickness",
                     title = stringResource(Res.string.slider_track_thickness),
-                    valueLabel = "${settings.sliderTrackThicknessDp.roundToInt()} dp",
+                    valueLabel = settings.sliderTrackThicknessDp.roundToInt().toString(),
                     value = settings.sliderTrackThicknessDp.coerceIn(2f, 10f),
                     range = 2f..10f,
                     steps = 7,
-                    valueFormatter = { "${it.roundToInt()} dp" },
+                    valueFormatter = { it.roundToInt().toString() },
                 ) { settings.sliderTrackThicknessDp = it }
             }
         }
@@ -698,7 +726,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     custom(
                         id = "canvasContentOrder",
                         title = stringResource(Res.string.canvas_content_order),
-                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers) }
+                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers, host.onSpotifySignIn) }
                 }
                 group("artistArtwork", stringResource(Res.string.settings_artist_sources), enabled = settings.enableAnimatedCovers) {
                     switch(

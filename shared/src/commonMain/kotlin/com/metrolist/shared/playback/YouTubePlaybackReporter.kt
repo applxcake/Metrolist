@@ -13,6 +13,8 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -646,7 +648,7 @@ class YouTubePlaybackReporter internal constructor(
         fun create(
             scope: CoroutineScope,
             repository: YouTubeRepository,
-        ) = YouTubePlaybackReporter(scope, repository)
+        ) = YouTubePlaybackReporter(CoroutineScope(scope.coroutineContext + Dispatchers.IO), repository)
 
         private val monotonicTimeOrigin = TimeSource.Monotonic.markNow()
         private const val REPORTING_TAG = "YouTubeReporter"

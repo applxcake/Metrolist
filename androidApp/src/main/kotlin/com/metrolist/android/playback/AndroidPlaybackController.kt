@@ -5,9 +5,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 class AndroidPlaybackController(
@@ -49,14 +51,15 @@ class AndroidPlaybackController(
             isLoading,
             ->
             state.copy(castState = castState, castDevices = castDevices, isLoading = isLoading)
-        }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(0), PlaybackUiState())
 
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
+        songsOnly: Boolean,
     ) {
         val songs = queue.ifEmpty { listOf(song) }
-        connection.playQueue(songs, songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+        connection.playQueue(songs, songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0), songsOnly = songsOnly)
     }
 
     override fun togglePlayPause() = connection.togglePlayPause()
@@ -74,11 +77,11 @@ class AndroidPlaybackController(
     override fun startRadio(song: SongItem) = connection.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) {
-        songs.asReversed().forEach(connection::playNext)
+        connection.addToQueue(songs, playNext = true)
     }
 
     override fun addToQueue(songs: List<SongItem>) {
-        songs.forEach(connection::addToQueue)
+        connection.addToQueue(songs)
     }
 
     override fun startSleepTimer(

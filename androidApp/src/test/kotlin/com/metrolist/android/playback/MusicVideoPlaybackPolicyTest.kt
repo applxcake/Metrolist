@@ -84,13 +84,14 @@ class MusicVideoPlaybackPolicyTest {
                 isLocal = true,
             ),
         )
-        assertFalse(
-            shouldRequestQueueVideo(
-                isVideoSong = false,
-                isVideoModeActive = true,
-                isPodcast = true,
-            ),
-        )
+    }
+
+    @Test
+    fun podcastVideoIsRequestedOnlyWhenTheUserAsksForIt() {
+        // Podcast episodes carry their video on the same id, so audio playback must not force it.
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true))
+        assertTrue(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true, isVideoModeActive = true))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isPodcast = true, isVideoModeActive = false))
     }
 
     @Test
@@ -112,38 +113,6 @@ class MusicVideoPlaybackPolicyTest {
                 videoSong.copy(isLocal = true),
                 requestedWantVideo = false,
                 currentVideoViewerVisible = true,
-            ),
-        )
-    }
-
-    @Test
-    fun listenTogetherGuestLockBlocksCounterpartLookupWithoutDeviceConnect() {
-        assertFalse(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = false,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = true,
-            ),
-        )
-        assertTrue(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = false,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = false,
-            ),
-        )
-        assertTrue(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = true,
-                canControlDeviceConnect = true,
-                listenTogetherGuestPlaybackLocked = false,
-            ),
-        )
-        assertFalse(
-            shouldAllowMusicTrackCounterpartLookup(
-                deviceConnectActive = true,
-                canControlDeviceConnect = false,
-                listenTogetherGuestPlaybackLocked = false,
             ),
         )
     }

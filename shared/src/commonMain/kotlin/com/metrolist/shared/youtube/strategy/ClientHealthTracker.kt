@@ -73,6 +73,17 @@ class ClientHealthTracker(
         return successBonus - failurePenalty - cooldownPenalty
     }
 
+    fun clientsInCooldown(scope: ClientHealthScope): Set<String> {
+        val current = key("", scope)
+        val now = nowMs()
+        return state.value.entries
+            .filter { (key, health) ->
+                key.account == current.account && key.network == current.network &&
+                    (key.scope == null || key.scope == scope) && (health.cooldownUntilMs ?: 0L) > now &&
+                    (health.lastFailure == ClientFailureKind.PLAYABILITY || health.lastFailure == ClientFailureKind.PLAYER_REQUEST)
+            }.mapTo(mutableSetOf()) { it.key.clientId }
+    }
+
     override fun recordSuccess(
         clientId: String,
         scope: ClientHealthScope?,
@@ -134,7 +145,9 @@ class ClientHealthTracker(
 
     fun diagnosticSummary(): String {
         val now = nowMs()
+        val current = key("", null)
         return state.value.entries
+            .filter { (key, _) -> key.account == current.account && key.network == current.network }
             .filter { (_, health) -> health.successes > 0 || health.failures > 0 }
             .sortedBy { it.key.clientId }
             .joinToString("; ") { (key, health) ->

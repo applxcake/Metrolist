@@ -49,6 +49,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
+import com.metrolist.shared.ui.theme.MdSpacing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
@@ -119,10 +120,13 @@ fun HomeScreen() {
             },
             onArtistClick = ArtistState::fetchArtistData,
             onAlbumClick = PlaylistAlbumState::fetchAlbumData,
+            onPlayAlbum = { PlaylistAlbumState.playAlbum(it.id) },
+            currentSongId = PlayerState.currentTrack?.id,
+            isPlaying = PlayerState.isPlaying,
             isLandscape = true,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = MdSpacing.sm, bottom = 32.dp),
             header = {
                 if (uiState.chips.isNotEmpty()) {
                     item(key = "chips") {

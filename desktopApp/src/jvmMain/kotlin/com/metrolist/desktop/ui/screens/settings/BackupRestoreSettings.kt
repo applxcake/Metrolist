@@ -221,7 +221,6 @@ private fun ProviderImportDialog(
     pasteHint: StringResource,
     value: String,
     onValueChange: (String) -> Unit,
-    constrainWidth: Boolean,
     colorScheme: ColorScheme,
     onDismissRequest: () -> Unit,
     onConnect: () -> Unit,
@@ -232,34 +231,26 @@ private fun ProviderImportDialog(
         title = { Text(stringResource(title)) },
         text = {
             Column(
-                modifier =
-                    if (constrainWidth) {
-                        Modifier.fillMaxWidth().widthIn(min = 400.dp, max = 500.dp)
-                    } else {
-                        Modifier
-                    },
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant),
-                    onClick = onConnect,
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.secondaryContainer),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = stringResource(accountTitle),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
                             text = stringResource(description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSecondaryContainer,
                         )
+                        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(accountTitle))
+                        }
                     }
                 }
 
@@ -287,6 +278,7 @@ private fun ProviderImportDialog(
                         value = value,
                         onValueChange = onValueChange,
                         placeholder = { Text(stringResource(pasteHint)) },
+                        shape = MaterialTheme.shapes.medium,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -821,7 +813,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             pasteHint = Res.string.import_paste_spotify_hint,
             value = spotifyInputUrl,
             onValueChange = { spotifyInputUrl = it },
-            constrainWidth = true,
             colorScheme = colorScheme,
             onDismissRequest = { showSpotifyProviderDialog = false },
             onConnect = {
@@ -849,7 +840,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             pasteHint = Res.string.import_paste_apple_music_hint,
             value = appleMusicInputUrl,
             onValueChange = { appleMusicInputUrl = it },
-            constrainWidth = false,
             colorScheme = colorScheme,
             onDismissRequest = { showAppleMusicProviderDialog = false },
             onConnect = {
@@ -877,7 +867,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             pasteHint = Res.string.import_paste_deezer_hint,
             value = deezerInputUrl,
             onValueChange = { deezerInputUrl = it },
-            constrainWidth = true,
             colorScheme = colorScheme,
             onDismissRequest = { showDeezerProviderDialog = false },
             onConnect = {
@@ -905,7 +894,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             pasteHint = Res.string.import_paste_tidal_hint,
             value = tidalInputUrl,
             onValueChange = { tidalInputUrl = it },
-            constrainWidth = true,
             colorScheme = colorScheme,
             onDismissRequest = { showTidalProviderDialog = false },
             onConnect = {
@@ -933,7 +921,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
             pasteHint = Res.string.import_paste_amazon_hint,
             value = amazonInputUrl,
             onValueChange = { amazonInputUrl = it },
-            constrainWidth = true,
             colorScheme = colorScheme,
             onDismissRequest = { showAmazonProviderDialog = false },
             onConnect = {

@@ -48,14 +48,14 @@ class DeviceConnectManagerShutdownTest {
             val playback = ShutdownPlaybackPort()
             try {
                 manager.enable(Unit)
-                manager.playbackSync.attach(playback)
+                manager.remote.attach(playback)
 
                 manager.disable()
                 withTimeout(5.seconds) { manager.state.first { !it.enabled } }
 
                 assertTrue(playback.state.playing)
-                assertFalse(manager.playbackSync.isActive)
-                assertFalse(manager.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                assertFalse(manager.remote.isActive)
+                assertFalse(manager.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
             } finally {
                 manager.release()
             }

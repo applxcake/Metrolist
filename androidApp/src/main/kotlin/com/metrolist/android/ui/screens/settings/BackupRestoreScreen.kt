@@ -141,8 +141,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val manager =
-        remember(context, database, applicationScope) {
-            BackupRestoreManager(context.applicationContext, database, applicationScope)
+        remember(context, database) {
+            BackupRestoreManager(context.applicationContext, database)
         }
     val playlistImportManager =
         remember(database) {
@@ -689,106 +689,24 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     if (showSpotifyProviderDialog) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        AlertDialog(
-            onDismissRequest = { showSpotifyProviderDialog = false },
-            title = { Text(stringResource(R.string.import_provider_spotify)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        onClick = {
-                            showSpotifyProviderDialog = false
-                            if (spotifyImportManager.isAuthenticated) {
-                                loadSpotifyLibrary()
-                            } else {
-                                showSpotifyLogin = true
-                            }
-                        },
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text =
-                                    stringResource(
-                                        if (spotifyImportManager.isAuthenticated) {
-                                            R.string.import_spotify_account_playlists
-                                        } else {
-                                            R.string.import_connect_spotify_account
-                                        },
-                                    ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.import_provider_spotify_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.or),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.import_paste_spotify_link),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        OutlinedTextField(
-                            value = spotifyInputUrl,
-                            onValueChange = { spotifyInputUrl = it },
-                            placeholder = { Text(stringResource(R.string.import_paste_spotify_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (clipboard?.hasPrimaryClip() == true) {
-                            TextButton(
-                                onClick = {
-                                    val item = clipboard.primaryClip?.getItemAt(0)
-                                    val text = item?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        spotifyInputUrl = text
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(android.R.string.paste))
-                            }
-                        }
-                    }
-                }
+        ProviderChoiceDialog(
+            titleRes = R.string.import_provider_spotify,
+            accountActionRes =
+                if (spotifyImportManager.isAuthenticated) {
+                    R.string.import_spotify_account_playlists
+                } else {
+                    R.string.import_connect_spotify_account
+                },
+            descriptionRes = R.string.import_provider_spotify_desc,
+            linkPromptRes = R.string.import_paste_spotify_link,
+            linkHintRes = R.string.import_paste_spotify_hint,
+            input = spotifyInputUrl,
+            onInputChange = { spotifyInputUrl = it },
+            onConnect = {
+                if (spotifyImportManager.isAuthenticated) loadSpotifyLibrary() else showSpotifyLogin = true
             },
-            confirmButton = {
-                Button(
-                    enabled = spotifyInputUrl.isNotBlank(),
-                    onClick = {
-                        val url = spotifyInputUrl
-                        showSpotifyProviderDialog = false
-                        handleLinkOrTextSubmitted(url)
-                    },
-                ) {
-                    Text(stringResource(R.string.import_action_start))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSpotifyProviderDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            onImportLink = ::handleLinkOrTextSubmitted,
+            onDismiss = { showSpotifyProviderDialog = false },
         )
     }
 

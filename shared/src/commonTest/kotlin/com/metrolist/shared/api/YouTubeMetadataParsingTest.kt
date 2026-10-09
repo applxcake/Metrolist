@@ -53,4 +53,33 @@ class YouTubeMetadataParsingTest {
         assertEquals("Wikipedia", segments[1].text)
         assertEquals("https://it.wikipedia.org/wiki/Calcutta_(cantante)", segments[1].url)
     }
+
+    @Test
+    fun preservesApostrophesInArtistWikipediaUrls() {
+        // Feel free to change the author and description for an English author if you find a similar case.
+        for (title in listOf("Gigi_D'Alessio", "Gigi_D’Agostino", "Nino_D%27Angelo")) {
+            val url = "https://it.wikipedia.org/wiki/$title"
+            val segments = "Artist biography. (Wikipedia $url)".toLinkSegments()
+            assertEquals(2, segments.size, title)
+            assertEquals("Artist biography. ", segments[0].text, title)
+            assertEquals("Wikipedia", segments[1].text, title)
+            assertEquals(url, segments[1].url, title)
+        }
+    }
+
+    @Test
+    fun preservesApostrophesAcrossUrlComponents() {
+        val url = "https://example.org/O'Connor?artist=D'Angelo#D'Angelo"
+        val segments = "Biography $url.".toLinkSegments()
+        assertEquals(url, segments.single { it.url != null }.url)
+        assertEquals(".", segments.last().text)
+    }
+
+    @Test
+    fun excludesWrappingSingleQuotesFromUrlsWithApostrophes() {
+        val url = "https://it.wikipedia.org/wiki/Gigi_D'Alessio"
+        val segments = "'$url'".toLinkSegments()
+        assertEquals(url, segments.single { it.url != null }.url)
+        assertEquals("'", segments.last().text)
+    }
 }

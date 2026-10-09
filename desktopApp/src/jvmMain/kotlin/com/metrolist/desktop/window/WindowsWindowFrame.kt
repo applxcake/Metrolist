@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -58,16 +59,28 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
+import com.metrolist.desktop.window.jna.User32Extend
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
+import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
+import dev.nucleusframework.launcher.windows.StockIcon
+import dev.nucleusframework.launcher.windows.TaskbarIconSource
+import dev.nucleusframework.launcher.windows.ThumbnailToolbarButton
+import dev.nucleusframework.launcher.windows.WindowsThumbnailToolbar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 val MinimizeIcon: ImageVector =
@@ -361,15 +374,6 @@ fun FrameWindowScope.WindowsWindowFrame(
     LaunchedEffect(window) {
         window.findSkiaLayer()?.transparency = true
     }
-    // Won't need mica, since Material
-
-    /*WindowStyle(
-        isDarkTheme = FluentTheme.colors.darkMode,
-        backdropType = when {
-            isWindows11OrLater() -> WindowBackdrop.Mica
-            else -> WindowBackdrop.Solid(FluentTheme.colors.background.mica.baseAlt)
-        }
-    )*/
 
     val paddingInset = remember { MutableWindowInsets() }
     val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
@@ -395,6 +399,92 @@ fun FrameWindowScope.WindowsWindowFrame(
                 onWindowInsetUpdate = { paddingInset.insets = it },
             )
         }
+
+    val previousIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("previous.ico")) }
+    val playIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("play.ico")) }
+    val pauseIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("pause.ico")) }
+    val nextIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("next.ico")) }
+
+    var taskbarReady by remember { mutableStateOf(false) }
+    val nativeMutex = remember { Mutex() }
+
+    LaunchedEffect(procedure.windowHandle) {
+        while (!window.isShowing) delay(16)
+
+        // Wait for taskbar.
+        delay(150)
+
+        withContext(Dispatchers.IO) {
+            nativeMutex.withLock {
+                WindowsThumbnailToolbar.setButtons(
+                    Pointer.nativeValue(procedure.windowHandle.pointer),
+                    buttons =
+                        listOf(
+                            ThumbnailToolbarButton(id = 0, tooltip = "Previous", icon = previousIcon),
+                            ThumbnailToolbarButton(id = 1, tooltip = "Play", icon = playIcon),
+                            ThumbnailToolbarButton(id = 2, tooltip = "Next", icon = nextIcon),
+                        ),
+                    onClick = { buttonId ->
+                        when (buttonId) {
+                            0 -> {
+                                PlayerState.skipPrevious()
+                            }
+
+                            1 -> {
+                                if (PlayerState.isPlaying) PlayerState.pause() else PlayerState.play()
+                            }
+
+                            2 -> {
+                                PlayerState.skipNext()
+                            }
+                        }
+                    },
+                )
+            }
+        }
+
+        taskbarReady = true
+    }
+
+    DisposableEffect(procedure.windowHandle) {
+        onDispose { runCatching { WindowsThumbnailToolbar.unregister(window) } }
+    }
+
+    LaunchedEffect(PlayerState.isPlaying, PlayerState.isPlaybackLoading, taskbarReady) {
+        if (!taskbarReady) return@LaunchedEffect
+        val paused = !PlayerState.isPlaying || PlayerState.isPlaybackLoading
+        val isTherePrevious = PlayerState.queue.getPrevious() != null || !PlayerState.isListenTogetherGuest()
+        val isThereNext = PlayerState.queue.getNext() != null || !PlayerState.isListenTogetherGuest()
+        val canPlay = !PlayerState.isPlaybackLoading || !PlayerState.isListenTogetherGuest()
+
+        withContext(Dispatchers.IO) {
+            nativeMutex.withLock {
+                WindowsThumbnailToolbar.updateButtons(
+                    window,
+                    listOf(
+                        ThumbnailToolbarButton(
+                            id = 0,
+                            tooltip = "Previous",
+                            icon = previousIcon,
+                            enabled = isTherePrevious,
+                        ),
+                        ThumbnailToolbarButton(
+                            id = 1,
+                            tooltip = if (paused) "Play" else "Pause",
+                            icon = if (paused) playIcon else pauseIcon,
+                            enabled = canPlay,
+                        ),
+                        ThumbnailToolbarButton(
+                            id = 2,
+                            tooltip = "Next",
+                            icon = nextIcon,
+                            enabled = isThereNext,
+                        ),
+                    ),
+                )
+            }
+        }
+    }
 
     val oldStyle = remember { mutableIntStateOf(0) }
     val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
@@ -465,7 +555,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             {},
             ::windowsToggleFullscreen,
         )
-        if (PlayerState.player.currentSong.value != null && UiState.isPlayerExpanded) {
+        if (PlayerState.isExpanded) {
             CaptionButton(
                 onClick = {
                     if (PlayerState.isFullscreen) windowsToggleFullscreen()
@@ -497,8 +587,8 @@ fun FrameWindowScope.WindowsWindowFrame(
         }
         val offsetCondition = remember { mutableStateOf(false) }
         val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
-        LaunchedEffect(PlayerState.isExpanded && !hoveringFullscreen.value) {
-            if (PlayerState.isExpanded && !hoveringFullscreen.value) {
+        LaunchedEffect(PlayerState.isFullscreen && !hoveringFullscreen.value) {
+            if (PlayerState.isFullscreen && !hoveringFullscreen.value) {
                 delay(1000.milliseconds)
                 offsetCondition.value = true
             } else {
@@ -557,7 +647,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 closeButtonRect.value = it
             }
         }
-        if (PlayerState.isExpanded) {
+        if (PlayerState.isFullscreen) {
             Box(
                 modifier =
                     Modifier
@@ -621,7 +711,7 @@ fun CaptionButtonRow(
         )
         CaptionButton(
             onClick = {
-                if (PlayerState.isExpanded) {
+                if (PlayerState.isFullscreen) {
                     toggleFullscreen()
                 } else {
                     if (isMaximize) {
@@ -639,10 +729,10 @@ fun CaptionButtonRow(
                     }
                 }
             },
-            slightlyBigger = PlayerState.isExpanded,
+            slightlyBigger = PlayerState.isFullscreen,
             darkTheme = darkTheme,
             icon =
-                if (PlayerState.isExpanded) {
+                if (PlayerState.isFullscreen) {
                     CaptionButtonIcon.ExitFullscreen
                 } else {
                     if (isMaximize) {
@@ -820,3 +910,112 @@ fun Rect.contains(
     x: Float,
     y: Float,
 ): Boolean = x in left..<right && y >= top && y < bottom
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
+    onCloseRequest: () -> Unit,
+    state: WindowState,
+    captionBarHeight: Dp = 32.dp,
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    LaunchedEffect(window) {
+        window.findSkiaLayer()?.transparency = true
+    }
+
+    val paddingInset = remember { MutableWindowInsets() }
+    val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val minButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val closeButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val captionBarRect = remember { mutableStateOf(Rect.Zero) }
+    val layoutHitTestOwner = rememberLayoutHitTestOwner()
+    val contentPaddingInset = remember { MutableWindowInsets() }
+
+    val procedure =
+        remember(window) {
+            ComposeWindowProcedure(
+                window = window,
+                hitTest = { x, y ->
+                    HTCLIENT
+                },
+                onWindowInsetUpdate = { paddingInset.insets = it },
+            )
+        }
+
+    LaunchedEffect(window) {
+        val hwnd = procedure.windowHandle
+        val user32 = User32Extend.instance ?: return@LaunchedEffect
+
+        val wsExToolWindow = 0x00000080
+        val wsExAppWindow = 0x00040000
+
+        val exStyle = user32.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
+        val newExStyle = (exStyle or wsExToolWindow) and wsExAppWindow.inv()
+        user32.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, newExStyle)
+
+        user32.SetWindowPos(
+            hwnd,
+            null,
+            0,
+            0,
+            0,
+            0,
+            WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or
+                WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
+        )
+
+        val oldStyle = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)
+        val newStyle = oldStyle and (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
+        user32.SetWindowLong(hwnd, WinUser.GWL_STYLE, newStyle)
+
+        (WinUser.WS_CAPTION) and
+            (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
+    }
+
+    Box(
+        // Weird ass padding bug
+        modifier =
+            Modifier
+                .windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets()),
+    ) {
+        content()
+    }
+}
+
+object IconResources {
+    private val cache = mutableMapOf<String, String>()
+
+    /**
+     * Copies a classpath resource to a temp file on first use and returns
+     * its absolute path. The file is deleted on JVM exit.
+     */
+    @Synchronized
+    fun toTempFile(
+        resourcePath: String,
+        suffix: String = ".ico",
+    ): String {
+        cache[resourcePath]?.let { return it }
+
+        val stream =
+            Thread
+                .currentThread()
+                .contextClassLoader
+                .getResourceAsStream(resourcePath)
+                ?: error("Classpath resource not found: $resourcePath")
+
+        val file =
+            kotlin.io.path
+                .createTempFile(prefix = "icon-", suffix = suffix)
+                .toFile()
+                .apply { deleteOnExit() }
+
+        stream.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+
+        val path = file.absolutePath
+        cache[resourcePath] = path
+        return path
+    }
+}

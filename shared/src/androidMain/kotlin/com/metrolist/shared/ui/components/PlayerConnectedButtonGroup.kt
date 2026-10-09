@@ -42,6 +42,7 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -76,6 +77,7 @@ actual fun PlayerConnectedButtonGroup(
     onDeviceConnectClick: (() -> Unit)?,
     isDeviceConnectActive: Boolean,
     touchTarget: Dp,
+    sectioned: Boolean,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = touchTarget + 2.dp
@@ -129,7 +131,7 @@ actual fun PlayerConnectedButtonGroup(
                         },
                 )
             },
-            onCastClick?.let {
+            onCastClick?.takeIf { Settings.shared.isPlayerCastButtonVisible }?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Cast,
                     contentDescription = stringResource(Res.string.cast),
@@ -150,7 +152,7 @@ actual fun PlayerConnectedButtonGroup(
                     checked = isDeviceConnectActive,
                 )
             },
-            onVideoClick?.let {
+            onVideoClick?.takeIf { Settings.shared.showPlayerVideoButton }?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Filled.Movie,
                     contentDescription = stringResource(Res.string.video_viewer),

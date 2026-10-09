@@ -114,23 +114,21 @@ import com.metrolist.desktop.ui.screens.DesktopOnboarding
 import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
+import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopSingleInstance
-import com.metrolist.desktop.utils.MacMediaManager
-import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
-import com.metrolist.desktop.utils.WindowsMediaManager
-import com.metrolist.desktop.utils.WindowsThemeUtils
+import com.metrolist.desktop.utils.WindowsAppIdentity
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.window.WindowFrame
-import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -142,6 +140,7 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
@@ -318,7 +317,6 @@ private fun WindowScope.AppContent(
                     .fillMaxSize()
                     .onPointerEvent(PointerEventType.Press) { event ->
                         when (event.button) {
-                            PointerButton.Back -> navigator.goBack()
                             PointerButton.Forward -> navigator.goForward()
                             else -> Unit
                         }
@@ -480,6 +478,9 @@ private fun WindowScope.AppContent(
                     LoadingScreen()
                 }
             }
+            if (UiState.showSettings) {
+                SettingsOverlay(colorScheme)
+            }
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
 
@@ -581,8 +582,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { ComposeTrayManager.cleanup() }
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
-            runCatching { WindowsMediaManager.shutdown() }
-            runCatching { MprisManager.shutdown() }
+            runCatching { SystemMediaManager.shutdown() }
             runCatching { AppState.release() }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
@@ -648,9 +648,11 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    NativeMemoryTrimmer.limitArenasByReexec()
     try {
         runDesktopApp()
     } catch (error: Throwable) {
+        System.err.println(AppLogger.sanitize(error.stackTraceToString()))
         runBoundedShutdown(
             beginShutdown = { terminate ->
                 DesktopSingleInstance.release()
@@ -668,6 +670,10 @@ fun main() {
 private fun runDesktopApp() {
     if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
+    if (OsUtil.isWindows) {
+        System.setProperty("compose.scrolling.smooth.enabled", "false")
+        WindowsAppIdentity.initialize(runBlocking { getString(Res.string.app_name) })
+    }
     configureLinuxWindowIdentity()
     if (isLinux) {
         WaylandScale.ensureDisplay()
@@ -700,7 +706,7 @@ private fun runDesktopApp() {
     }
 
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
-    AppLogger.initialize(applicationScope, ::terminateAfterFatalError)
+    AppLogger.initialize(applicationScope, onUncaughtException = ::terminateAfterFatalError)
     AppLogger.setEnabled(settings.enableLogging)
     if (settings.desktopOnboardingComplete) SentryManager.initialize()
 
@@ -728,17 +734,9 @@ private fun runDesktopApp() {
         GlobalContext.get().get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
     }
 
-    if (isLinux) {
-        MprisManager.initialize()
-        MprisManager.onQuit = {
-            AppLogger.info("Main", "MPRIS quit requested, shutting down")
-            shutdownApp { exitProcess(0) }
-        }
-    }
-
-    if (OsUtil.isMac) {
-        MacMediaManager
-            .initialize()
+    SystemMediaManager.onQuit = {
+        AppLogger.info("Main", "Media controls requested quit, shutting down")
+        shutdownApp { exitProcess(0) }
     }
 
     SkiaCacheCleaner.initialize()
@@ -809,12 +807,7 @@ private fun runDesktopApp() {
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
-    @Suppress("UNUSED_EXPRESSION")
-    if (OsUtil.isWindows && isWindows10OrLater()) {
-        WindowsThemeUtils
-    } else {
-        ThemeUtils
-    }
+    ThemeUtils
 
     application {
         if (!uiVisible) {
@@ -823,8 +816,8 @@ private fun runDesktopApp() {
             LaunchedEffect(Unit) { awaitCancellation() }
             return@application
         }
-        val savedWidth = 1200
-        val savedHeight = 800
+        val savedWidth = Settings.shared.savedWidth
+        val savedHeight = Settings.shared.savedHeight
 
         val windowPlacement = WindowPlacement.Floating
         UiState.isMaximized = false
@@ -832,7 +825,7 @@ private fun runDesktopApp() {
         val windowState =
             rememberWindowState(
                 placement = windowPlacement,
-                position = WindowPosition.PlatformDefault,
+                position = WindowPosition(Alignment.Center),
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
@@ -940,6 +933,12 @@ private fun runDesktopApp() {
 
         Window(
             onCloseRequest = {
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
                 shutdownApp { exitProcess(0) }
             },
             title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
@@ -1125,11 +1124,8 @@ private fun runDesktopApp() {
             }
 
             LaunchedEffect(window) {
-                WindowsMediaManager.initialize(window)
-            }
-
-            LaunchedEffect(window) {
-                MprisManager.onRaise = {
+                SystemMediaManager.initialize()
+                SystemMediaManager.onRaise = {
                     try {
                         window.toFront()
                         window.requestFocus()
@@ -1164,6 +1160,12 @@ private fun runDesktopApp() {
             }
 
             fun onClose() {
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp { exitProcess(0) }
             }

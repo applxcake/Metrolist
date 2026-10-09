@@ -386,6 +386,11 @@
         </activity-alias>
 
         <service
+            android:name="com.metrolist.shared.youtube.playback.PoTokenService"
+            android:exported="false"
+            android:process=":potoken" />
+
+        <service
             android:name="com.metrolist.android.playlistimport.AndroidPlaylistImportService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
@@ -408,6 +413,10 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name="com.metrolist.android.listentogether.ListenTogetherNotificationReceiver"
+            android:exported="false" />
 
         <receiver
             android:name="com.metrolist.android.playback.DownloadNotificationReceiver"

@@ -1,7 +1,6 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,19 +11,25 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.animatedArtworkSource
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
+
+internal const val CANVAS_CROSSFADE_DURATION_MS = 300
 
 internal data class CanvasLayer(
     val songId: String,
     val url: String,
     val cacheKey: String?,
     val video: MusicVideoCanvas?,
+    val source: CanvasContentSource,
 ) {
     val key get() = songId to url
 }
@@ -34,6 +39,9 @@ internal class CanvasLayers {
     var failed by mutableStateOf(emptySet<Pair<String, String>>())
     private var active by mutableStateOf<CanvasLayer?>(null)
     private var outgoing by mutableStateOf<CanvasLayer?>(null)
+
+    val isVisible: Boolean
+        get() = active?.key in ready || outgoing?.key in ready
 
     fun select(
         song: SongUiModel?,
@@ -47,6 +55,7 @@ internal class CanvasLayers {
                 musicVideoUrl = song.musicVideoCanvas?.url,
                 animatedCoverUrl = song.appleMusicAnimatedCoverUrl,
                 canvasState = song.canvasState,
+                pendingSources = song.pendingCanvasSources,
                 canvasEnabled = Settings.shared.isPlayerCanvasEnabled,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
                 failedUrls = failedUrls + failed.filter { it.first == song.id }.map { it.second },
@@ -75,54 +84,59 @@ internal class CanvasLayers {
                     )
                 }
             }
-        return CanvasLayer(song.id, url, cacheKey, video)
+        val source = animatedArtworkSource(url, song.spotifyAnimatedCoverUrl, song.musicVideoCanvas?.url)
+        return CanvasLayer(song.id, url, cacheKey, video, source)
     }
 
     @Composable
     fun Render(
         current: CanvasLayer?,
-        next: CanvasLayer?,
-        previous: CanvasLayer?,
-        durationMs: Int,
         modifier: Modifier = Modifier,
+        onFrame: ((ImageBitmap?) -> Unit)? = null,
+        onError: (CanvasLayer) -> Unit = {},
     ) {
-        if (active?.key != current?.key) {
-            outgoing = active?.takeIf { it.key in ready && current?.key in ready }
+        if (!LocalPlayerContentActive.current) return
+        val reduceVisualEffects = rememberReduceVisualEffects()
+        if (active?.key != current?.key && (current == null || current.key in ready)) {
+            outgoing = active?.takeIf { !reduceVisualEffects && it.key in ready }
             active = current
         }
-        val fading = outgoing?.takeIf { current?.key in ready }
+        val fading = outgoing
+        val retained = active?.takeUnless { reduceVisualEffects || it.key == current?.key || it.key == fading?.key }
         LaunchedEffect(fading?.key) {
-            delay(durationMs.toLong())
+            delay(CANVAS_CROSSFADE_DURATION_MS.toLong())
             outgoing = null
         }
         Box(modifier) {
             listOfNotNull(
                 current,
-                next?.takeUnless {
-                    it.key == fading?.key
-                },
-                previous?.takeUnless { it.key == fading?.key },
+                retained,
                 fading,
             ).distinctBy { it.key }.forEach { layer ->
                 key(layer.key) {
                     val fade by animateFloatAsState(
-                        if (layer.key == fading?.key) 0f else 1f,
-                        if (layer.key == fading?.key) tween(durationMs) else snap(),
+                        if (layer.key in ready && (layer.key == current?.key || layer.key == retained?.key)) 1f else 0f,
+                        tween(CANVAS_CROSSFADE_DURATION_MS),
                     )
                     AnimatedCoverVideo(
                         url = layer.url,
                         cacheKey = layer.cacheKey,
                         videoBytes = layer.video?.videoBytes,
+                        clips = layer.video?.clips.orEmpty(),
                         playbackResource = layer.video?.resource,
                         headers =
                             layer.video
                                 ?.resource
                                 ?.headers
                                 .orEmpty(),
-                        playing = layer.key == current?.key || layer.key == fading?.key,
+                        playing = layer.key == current?.key || layer.key == retained?.key || layer.key == fading?.key,
+                        onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
-                        onError = { failed = failed + layer.key },
-                        modifier = Modifier.fillMaxSize().alpha(if (layer.key == current?.key || layer.key == fading?.key) fade else 0f),
+                        onError = {
+                            failed = failed + layer.key
+                            onError(layer)
+                        },
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },
                     )
                 }
             }

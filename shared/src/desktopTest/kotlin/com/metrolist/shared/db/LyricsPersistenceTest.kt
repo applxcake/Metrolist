@@ -33,10 +33,53 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
+    @Test
+    fun providerFixturesAreRefetchedWithoutCachingAMissAndCustomLyricsArePreserved() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-placeholder", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation must not run") })
+            try {
+                val placeholder = "[00:01.00]Test line\n[00:02.00]Test line 2"
+                var response = placeholder
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                        ) = LyricsWithProvider(response, "Lyprio")
+                    }
+                val dao = database.dao()
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), dao)
+
+                suspend fun fetch(id: String) =
+                    repository.getLyrics(id, "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.LYPRIO))
+                assertNull(fetch("missing"))
+                assertNull(dao.cachedLyrics("missing"))
+                dao.upsert(LyricsEntity("cached", placeholder, "Lyprio"))
+                response = "[00:01.00]Valid provider content"
+                assertEquals(response, fetch("cached")?.lyrics)
+                assertEquals(response, dao.cachedLyrics("cached")?.lyrics)
+                repository.saveCustomLyrics("custom", placeholder)
+                assertEquals(placeholder, fetch("custom")?.lyrics)
+                assertEquals(LOCAL_LYRICS_PROVIDER, fetch("custom")?.provider)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun editedLyricsSurviveDelayedFetchWritesAndSongChanges() {

@@ -11,45 +11,22 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlin.math.roundToInt
-
-private val lyricsAiBaseUrls =
-    linkedMapOf(
-        "OpenRouter" to "https://openrouter.ai/api/v1/chat/completions",
-        "OpenAI" to "https://api.openai.com/v1/chat/completions",
-        "OpenAI-compatible" to "https://api.openai.com/v1/chat/completions",
-        "Anthropic" to "https://api.anthropic.com/v1/messages",
-        "Anthropic-compatible" to "https://api.anthropic.com/v1/messages",
-        "Gemini" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        "Gemini-compatible" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        "Perplexity" to "https://api.perplexity.ai/chat/completions",
-        "Mistral" to "https://api.mistral.ai/v1/chat/completions",
-        "XAi" to "https://api.x.ai/v1/chat/completions",
-        "DeepL" to "",
-        "DeepL (keyless)" to "",
-        "Google Translate" to "",
-        "Custom" to "",
-    )
-
-private val lyricsAiDefaultModels =
-    mapOf(
-        "OpenRouter" to "google/gemini-flash-latest",
-        "OpenAI" to "gpt-5-nano",
-        "OpenAI-compatible" to "gpt-5-nano",
-        "Anthropic" to "claude-3-5-haiku-latest",
-        "Anthropic-compatible" to "claude-3-5-haiku-latest",
-        "Gemini" to "gemini-flash-latest",
-        "Gemini-compatible" to "gemini-flash-latest",
-        "Perplexity" to "sonar",
-        "Mistral" to "mistral-small-latest",
-        "XAi" to "grok-4-1-fast",
-    )
 
 private fun isDirectLyricsTranslationProvider(provider: String): Boolean = provider == "DeepL (keyless)" || provider == "Google Translate"
 
@@ -125,24 +102,22 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
-            slider(
+            lyricsStyleSlider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),
-                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
                 value = settings.lyricsTextSize,
                 range = 10f..40f,
                 steps = 29,
-                valueFormatter = { it.roundToInt().toString() },
+                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
             ) { settings.lyricsTextSize = it.roundToInt().toFloat() }
-            slider(
+            lyricsStyleSlider(
                 id = "lyricsLineSpacing",
                 title = stringResource(Res.string.lyrics_line_spacing),
-                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
                 value = settings.lyricsLineSpacing,
                 range = 1f..2.5f,
                 steps = 14,
-                valueFormatter = { "${(it * 10).roundToInt() / 10f}x" },
-            ) { settings.lyricsLineSpacing = ((it * 10).roundToInt() / 10f) }
+                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
+            ) { settings.lyricsLineSpacing = (it * 10).roundToInt() / 10f }
             slider(
                 id = "subtitleTextSize",
                 title = stringResource(Res.string.subtitle_text_size),
@@ -198,9 +173,10 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
     }
 
     if (SettingsPageId.LYRICS_AI_TRANSLATION in host.availablePages) {
-        val provider = settings.lyricsAiProvider.takeIf(lyricsAiBaseUrls::containsKey) ?: lyricsAiBaseUrls.keys.first()
+        val preset = AiProviderPresets.find(settings.lyricsAiProvider) ?: AiProviderPresets.all.first()
+        val provider = preset.id
         val directProvider = isDirectLyricsTranslationProvider(provider)
-        val oauthConnected = settings.lyricsOpenRouterOAuthKey.isNotBlank()
+        val oauthConnected = preset.supportsOAuth && settings.lyricsOpenRouterOAuthKey.isNotBlank()
         val activationChoices =
             listOf(
                 SettingsChoice("Automatic", stringResource(Res.string.automatic)),
@@ -211,7 +187,6 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 SettingsChoice("Literal", stringResource(Res.string.ai_translation_mode_literal)),
                 SettingsChoice("Transcribed", stringResource(Res.string.ai_translation_mode_transcribed)),
             )
-        val providerChoices = lyricsAiBaseUrls.keys.map { SettingsChoice(it, lyricsAiProviderLabel(it)) }
         val targetLanguageChoices = host.hostChoices[SettingsHostChoice.LYRICS_TARGET_LANGUAGE].orEmpty()
         val formalityChoices =
             listOf(
@@ -267,86 +242,101 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 }
             }
             group("provider", stringResource(Res.string.ai_provider)) {
-                choice(
-                    id = "provider",
-                    title = stringResource(Res.string.ai_provider),
-                    valueLabel = providerChoices.first { it.id == provider }.label,
-                    choices = providerChoices,
-                    selectedChoiceId = provider,
-                ) { selected ->
-                    settings.lyricsAiProvider = selected
-                    if (selected != "OpenRouter") settings.lyricsOpenRouterOAuthSession = ""
-                    lyricsAiBaseUrls[selected]?.takeIf(String::isNotBlank)?.let { settings.lyricsAiBaseUrl = it }
-                    lyricsAiDefaultModels[selected]?.let {
-                        settings.lyricsAiModel = it
-                        settings.lyricsAiDetectorModel = it
+                custom(id = "provider", title = stringResource(Res.string.ai_provider)) { onSettingValueChanged ->
+                    AiProviderPicker(preset) { selected ->
+                        // Pin the legacy shared key to the provider that used it before switching away.
+                        settings.setLyricsAiApiKey(provider, settings.lyricsAiApiKeyFor(provider))
+                        settings.lyricsAiProvider = selected.id
+                        if (selected.id != "OpenRouter") settings.lyricsOpenRouterOAuthSession = ""
+                        if (selected.endpoint.isNotBlank()) settings.lyricsAiBaseUrl = selected.endpoint
+                        settings.lyricsAiModel = selected.defaultModel
+                        settings.lyricsAiDetectorModel = ""
+                        if (isDirectLyricsTranslationProvider(selected.id)) settings.lyricsAiTranslationMode = "Literal"
+                        onSettingValueChanged()
                     }
-                    if (isDirectLyricsTranslationProvider(selected)) settings.lyricsAiTranslationMode = "Literal"
                 }
-                val apiKey = if (provider == "DeepL") settings.lyricsDeepLApiKey else settings.lyricsAiApiKey
-                text(
-                    id = "apiKey",
-                    title = stringResource(if (provider == "DeepL") Res.string.deepl_api_key else Res.string.ai_api_key_label),
-                    description =
-                        stringResource(
-                            if (apiKey.isBlank() &&
-                                !(provider == "OpenRouter" && oauthConnected)
-                            ) {
-                                Res.string.required
+            }
+            if (!directProvider) {
+                group("connection", stringResource(Res.string.ai_connection)) {
+                    if (provider == "OpenRouter") {
+                        custom(id = "openRouterSignIn", title = stringResource(Res.string.openrouter_sign_in_title)) {
+                            OpenRouterAuthSetting()
+                        }
+                    }
+                    val apiKey = if (provider == "DeepL") settings.lyricsDeepLApiKey else settings.lyricsAiApiKeyFor(provider)
+                    text(
+                        id = "apiKey",
+                        title = stringResource(if (provider == "DeepL") Res.string.deepl_api_key else Res.string.ai_api_key_label),
+                        description =
+                            if (oauthConnected) {
+                                stringResource(Res.string.ai_openrouter_oauth_active)
                             } else {
-                                Res.string.configured
+                                stringResource(if (apiKey.isBlank()) Res.string.required else Res.string.configured)
                             },
-                        ),
-                    value = apiKey,
-                    enabled = !directProvider && !(provider == "OpenRouter" && oauthConnected),
-                    secret = true,
-                ) {
-                    if (provider == "DeepL") settings.lyricsDeepLApiKey = it else settings.lyricsAiApiKey = it
-                }
-                text(
-                    id = "baseUrl",
-                    title = stringResource(Res.string.ai_base_url),
-                    description = settings.lyricsAiCredentials(provider).second,
-                    value = settings.lyricsAiCredentials(provider).second,
-                    placeholder = lyricsAiBaseUrls[provider],
-                    enabled =
-                        provider != "DeepL" && !directProvider &&
-                            !(provider == "OpenRouter" && oauthConnected),
-                ) { settings.lyricsAiBaseUrl = it }
-                text(
-                    id = "translationModel",
-                    title = stringResource(Res.string.ai_translation_model),
-                    description = settings.lyricsAiModel.ifBlank { stringResource(Res.string.ai_provider_default) },
-                    value = settings.lyricsAiModel,
-                    placeholder = lyricsAiDefaultModels[provider],
-                    enabled = provider != "DeepL" && !directProvider,
-                ) { settings.lyricsAiModel = it }
-                text(
-                    id = "detectorModel",
-                    title = stringResource(Res.string.ai_judge_detector_model),
-                    description =
-                        if (settings.lyricsAiActivationMode == "Automatic") {
-                            settings.lyricsAiDetectorModel.ifBlank { stringResource(Res.string.ai_same_provider_default) }
-                        } else {
-                            stringResource(Res.string.ai_detector_model_automatic_only)
-                        },
-                    value = settings.lyricsAiDetectorModel,
-                    placeholder = lyricsAiDefaultModels[provider],
-                    enabled = provider != "DeepL" && !directProvider,
-                ) { settings.lyricsAiDetectorModel = it }
-                if (provider == "OpenRouter") {
-                    custom(id = "openRouterAuth", title = stringResource(Res.string.brand_openrouter)) {
-                        OpenRouterAuthSetting()
+                        value = apiKey,
+                        enabled = !oauthConnected,
+                        secret = true,
+                    ) {
+                        if (provider == "DeepL") settings.lyricsDeepLApiKey = it else settings.setLyricsAiApiKey(provider, it)
+                    }
+                    if (preset.editableEndpoint) {
+                        text(
+                            id = "baseUrl",
+                            title = stringResource(Res.string.ai_base_url),
+                            description = settings.lyricsAiBaseUrl,
+                            value = settings.lyricsAiBaseUrl,
+                            placeholder = preset.endpoint,
+                        ) { settings.lyricsAiBaseUrl = it }
+                    }
+                    if (provider == "DeepL") {
+                        choice(
+                            id = "deepLFormality",
+                            title = stringResource(Res.string.ai_deepl_formality),
+                            valueLabel = formalityChoices.firstOrNull { it.id == settings.lyricsDeepLFormality }?.label,
+                            choices = formalityChoices,
+                            selectedChoiceId = settings.lyricsDeepLFormality,
+                        ) { settings.lyricsDeepLFormality = it }
                     }
                 }
-                choice(
-                    id = "deepLFormality",
-                    title = stringResource(Res.string.ai_deepl_formality),
-                    valueLabel = formalityChoices.firstOrNull { it.id == settings.lyricsDeepLFormality }?.label,
-                    choices = formalityChoices,
-                    selectedChoiceId = settings.lyricsDeepLFormality,
-                    enabled = provider == "DeepL",
-                ) { settings.lyricsDeepLFormality = it }
+            }
+            if (preset.isAi && !directProvider) {
+                val apiKey = settings.lyricsAiApiKeyFor(provider)
+                val modelsReady = oauthConnected || apiKey.isNotBlank() || preset.publicModelList
+                val (modelKey, modelUrl) = settings.lyricsAiCredentials(provider)
+                group("models", stringResource(Res.string.ai_models)) {
+                    custom(
+                        id = "translationModel",
+                        title = stringResource(Res.string.ai_translation_model),
+                        enabled = modelsReady,
+                    ) {
+                        AiModelPicker(
+                            title = stringResource(Res.string.ai_translation_model),
+                            preset = preset,
+                            model = settings.lyricsAiModel,
+                            apiKey = modelKey,
+                            baseUrl = modelUrl,
+                            allowBlank = false,
+                            enabled = modelsReady,
+                        ) { settings.lyricsAiModel = it }
+                    }
+                    if (settings.lyricsAiActivationMode == "Automatic") {
+                        custom(
+                            id = "detectorModel",
+                            title = stringResource(Res.string.ai_judge_detector_model),
+                            enabled = modelsReady,
+                        ) {
+                            AiModelPicker(
+                                title = stringResource(Res.string.ai_judge_detector_model),
+                                preset = preset,
+                                model = settings.lyricsAiDetectorModel,
+                                apiKey = modelKey,
+                                baseUrl = modelUrl,
+                                allowBlank = true,
+                                enabled = modelsReady,
+                            ) { settings.lyricsAiDetectorModel = it }
+                        }
+                    }
+                }
             }
             group(
                 id = "prompt",
@@ -361,9 +351,18 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                             if (settings.lyricsAiSystemPrompt.isBlank()) Res.string.ai_default_json_array_prompt else Res.string.configured,
                         ),
                     value = settings.lyricsAiSystemPrompt,
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled =
+                        preset.isAi && !directProvider &&
+                            (oauthConnected || settings.lyricsAiApiKeyFor(provider).isNotBlank() || preset.publicModelList),
                     multiline = true,
                 ) { settings.lyricsAiSystemPrompt = it }
+            }
+            if (!directProvider) {
+                group("connectionTest", stringResource(Res.string.ai_test_connection)) {
+                    custom(id = "aiConnectionTest", title = stringResource(Res.string.ai_test_connection)) {
+                        AiLyricsConnectionTestSetting(preset, provider, oauthConnected)
+                    }
+                }
             }
         }
     }
@@ -423,6 +422,33 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                     }
                 }
             }
+        }
+    }
+}
+
+private fun SettingsGroupRegistryBuilder.lyricsStyleSlider(
+    id: String,
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    valueLabel: String,
+    onValueChange: (Float) -> Unit,
+) {
+    custom(id, title) { onSettingValueChanged ->
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Slider(
+                value = value,
+                onValueChange = {
+                    onValueChange(it)
+                    onSettingValueChanged()
+                },
+                valueRange = range,
+                steps = steps,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

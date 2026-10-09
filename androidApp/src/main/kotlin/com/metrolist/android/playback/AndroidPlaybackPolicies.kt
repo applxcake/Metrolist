@@ -83,6 +83,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -140,7 +141,7 @@ internal data class AndroidCrossfadeState(
 )
 
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
-internal const val QUEUE_PRE_CACHE_LIMIT = 2
+internal const val QUEUE_PRE_CACHE_LIMIT = 3
 internal const val REPORTING_TAG = "DeviceConnectReporting"
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
@@ -170,8 +171,7 @@ internal fun upcomingPreCacheTracks(
     limit: Int = QUEUE_PRE_CACHE_LIMIT,
 ): List<SongItem> {
     if (queue.isEmpty() || currentIndex !in queue.indices || limit <= 0) return emptyList()
-    val startIndex = currentIndex + 1
-    if (startIndex >= queue.size) return emptyList()
+    val startIndex = currentIndex
     val endIndex = minOf(startIndex + limit, queue.size)
     return queue.subList(startIndex, endIndex)
 }
@@ -202,14 +202,12 @@ internal fun shouldAutoLoadMore(
     queue: List<SongItem>,
     autoLoadMore: Boolean,
     repeatMode: Int,
-    disableLoadMoreWhenRepeatAll: Boolean,
 ): Boolean =
     autoLoadMore &&
         queue.isNotEmpty() &&
         currentIndex in queue.indices &&
         !hasUpcomingQueuedTracks(queue, currentIndex) &&
-        repeatMode != Player.REPEAT_MODE_ONE &&
-        !(repeatMode == Player.REPEAT_MODE_ALL && disableLoadMoreWhenRepeatAll)
+        repeatMode == Player.REPEAT_MODE_OFF
 
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
@@ -306,11 +304,14 @@ internal fun shouldRequestQueueVideo(
     isPodcast: Boolean = false,
     videoPlaybackEnabled: Boolean = true,
 ): Boolean {
-    if (!videoPlaybackEnabled || isLocal || isPodcast) return false
+    if (!videoPlaybackEnabled || isLocal) return false
     return when (isVideoModeActive) {
         true -> true
+
         false -> false
-        null -> isVideoSong
+
+        // Podcast episodes carry their video on the same id, so only request it when the user asks.
+        null -> isVideoSong && !isPodcast
     }
 }
 
@@ -333,12 +334,6 @@ internal fun shouldResolveMusicTrackCounterpart(
     sourceIsVideoSong: Boolean,
     wantVideo: Boolean,
 ): Boolean = sourceIsVideoSong && !wantVideo
-
-internal fun shouldAllowMusicTrackCounterpartLookup(
-    deviceConnectActive: Boolean,
-    canControlDeviceConnect: Boolean,
-    listenTogetherGuestPlaybackLocked: Boolean,
-): Boolean = !listenTogetherGuestPlaybackLocked && (!deviceConnectActive || canControlDeviceConnect)
 
 internal enum class CastQueueReplacementResult {
     REMOTE,
@@ -616,6 +611,12 @@ internal val automotiveExtraPlayerCommands =
         Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
 
+internal fun canBrowseAutomotiveLibrary(
+    isTrusted: Boolean,
+    isPackageNameVerified: Boolean,
+    isAutoCompanion: Boolean,
+): Boolean = isTrusted || (isPackageNameVerified && isAutoCompanion)
+
 internal val externalTransportPlayerCommandCodes =
     setOf(
         Player.COMMAND_PLAY_PAUSE,
@@ -702,6 +703,8 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SPEED_AND_PITCH,
         Player.COMMAND_CHANGE_MEDIA_ITEMS,
+        Player.COMMAND_SET_MEDIA_ITEM,
+        Player.COMMAND_PREPARE,
         -> true
 
         else -> false
@@ -712,3 +715,8 @@ internal fun automotivePlayerCommands(): Player.Commands =
         .buildUpon()
         .apply { automotiveExtraPlayerCommands.forEach(::add) }
         .build()
+
+internal fun generatedQueueIndicesToRemoveForRepeat(
+    queue: List<SongItem>,
+    currentIndex: Int,
+): List<Int> = queue.indices.filter { it != currentIndex && queue[it].queueSourceTitle.isRecommendationGeneratedQueueSource() }

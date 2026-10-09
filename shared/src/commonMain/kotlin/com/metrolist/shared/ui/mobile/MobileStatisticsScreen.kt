@@ -19,6 +19,7 @@ import com.metrolist.shared.db.historySongStats
 import com.metrolist.shared.db.visibleHistoryEvents
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
@@ -37,6 +38,7 @@ internal fun MobileStatisticsScreen(
     database: MusicDatabase,
     playbackController: PlaybackController,
     onBack: () -> Unit,
+    onSongMenu: (SongItem) -> Unit,
     onBrowse: (MobileBrowseDestination) -> Unit,
     onAlbumClick: (String, String) -> Unit = { id, title -> onBrowse(MobileBrowseDestination(id, null, title)) },
     onArtistClick: (String, String) -> Unit = { id, name -> onBrowse(MobileBrowseDestination(id, null, name)) },
@@ -132,6 +134,13 @@ internal fun MobileStatisticsScreen(
                     onArtistClick(item.id.removePrefix("artist:"), item.title.substringAfter(". "))
                 }
             }
+        },
+        onSongMenu = { item ->
+            topSongs
+                .firstOrNull { it.first.id == item.id.removePrefix("track:") }
+                ?.first
+                ?.toSongItem()
+                ?.let(onSongMenu)
         },
         onPlayItem = { item ->
             val id = item.id.removePrefix("track:")

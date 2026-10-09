@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,6 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.onboarding_notification_downloads
@@ -86,6 +89,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
@@ -94,6 +98,8 @@ enum class OnboardingPage {
     MIGRATION_COMPLETE,
     CRASH_REPORTS,
     NOTIFICATIONS,
+    LANGUAGE_LYRICS,
+    PLAYBACK,
     FINISH,
 }
 
@@ -133,7 +139,7 @@ fun OnboardingContent(
         },
     ) {
         AnimatedVisibility(visible = welcome, enter = fadeIn(tween(320)), exit = fadeOut(tween(320))) {
-            WelcomeBackdrop(paused)
+            WelcomeBackdrop(paused, onFinished = { paused = true })
         }
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight
@@ -333,17 +339,26 @@ private fun OnboardingBottomActions(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WelcomeBackdrop(paused: Boolean) {
+private fun WelcomeBackdrop(
+    paused: Boolean,
+    onFinished: () -> Unit,
+) {
+    val reduceVisualEffects = rememberReduceVisualEffects()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val motionEnabled = !paused && !reduceVisualEffects && lifecycleState == Lifecycle.State.RESUMED
     val motion = remember { Animatable(0f) }
     val morph = remember { Morph(MaterialShapes.Cookie7Sided, MaterialShapes.Cookie9Sided) }
     val path = remember { Path() }
     val outline = MaterialTheme.colorScheme.outlineVariant
     val accent = MaterialTheme.colorScheme.primary
-    LaunchedEffect(paused) {
-        if (!paused) {
+    LaunchedEffect(motionEnabled, paused) {
+        if (!paused && reduceVisualEffects) {
+            onFinished()
+        } else if (motionEnabled) {
             // Resume from the retained position without shrinking the next loop's range.
             motion.animateTo(0f, tween((9000 * motion.value).toInt(), easing = FastOutSlowInEasing))
-            motion.animateTo(1f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+            motion.animateTo(1f, repeatable(2, tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+            onFinished()
         }
     }
     Canvas(Modifier.fillMaxSize()) {

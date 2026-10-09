@@ -104,8 +104,7 @@ actual class VideoPlayer actual constructor(
     fun getBufferedPositionMs(overrideDurationMs: Long = 0L): Long {
         val dur =
             overrideDurationMs.takeIf { it > 0L }
-                ?: runCatching { grabber?.getLengthInTime()?.let { it / 1000L } }.getOrNull()
-                ?: 0L
+                ?: cachedDurationMs
         val source = seekableSource
         if (source != null) {
             val totalSize = source.mediaSize ?: 0L
@@ -231,6 +230,21 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var cachedColorSpace = ""
 
+    @Volatile
+    private var cachedDurationMs = 0L
+
+    @Volatile
+    private var cachedVideoBitrateKbps = 0L
+
+    @Volatile
+    private var cachedAudioBitrateKbps = 0L
+
+    @Volatile
+    private var cachedSampleRate = 0
+
+    @Volatile
+    private var cachedAudioChannels = 0
+
     private val frameRenderTimestamps = ArrayDeque<Long>(120)
     private val renderDurations = ArrayDeque<Long>(60)
     private var lastResyncMs = 0L
@@ -248,7 +262,6 @@ actual class VideoPlayer actual constructor(
     actual val hasOwnAudio: Boolean = false
 
     actual fun getStats(): VideoPlayerStats {
-        val g = grabber
         val now = System.nanoTime()
         val currentFps =
             synchronized(frameRenderTimestamps) {
@@ -263,50 +276,31 @@ actual class VideoPlayer actual constructor(
                 if (renderDurations.isEmpty()) 0.0 else renderDurations.average() / 1_000_000.0
             }
 
-        val nativeW = g?.imageWidth ?: 0
-        val nativeH = g?.imageHeight ?: 0
-        val isHw = g?.isHardwareAccelerated ?: false
-        val hwName = g?.hardwareDeviceName
-        val hwStr =
-            if (isHw && !hwName.isNullOrBlank()) {
-                " (HW: $hwName)"
-            } else if (isHw) {
-                " (HW)"
-            } else {
-                ""
-            }
-        val vCodec = g?.videoCodecName?.let { it + hwStr } ?: cachedVideoCodec
-        val aCodec = g?.audioCodecName ?: cachedAudioCodec
-        val container = g?.formatName ?: cachedContainerFormat
-        val rawPixFmt = g?.rawPixelFormatName ?: cachedPixelFormat
-        val colorSpace = g?.colorSpaceName ?: cachedColorSpace
-        val vBitrate = (g?.videoBitrate ?: 0) / 1000L
-        val aBitrate = (g?.audioBitrate ?: 0) / 1000L
         val masterClock = audioClock()
         val pts = lastVideoPtsMs
         val syncOffset = masterClock - pts
         val mediaSize = seekableSource?.mediaSize ?: 0L
         val mediaPos = seekableSource?.mediaPosition ?: 0L
-        val resStr = if (nativeW > 0) "${nativeW}x$nativeH" else cachedNativeResolution
-        val tFps = if (g != null && g.frameRate > 0.0) g.frameRate else cachedTargetFps
+        val resStr = cachedNativeResolution
+        val tFps = cachedTargetFps
 
         return VideoPlayerStats(
             videoId = currentVideoId,
             cpn = currentCpn,
-            videoCodec = vCodec,
-            audioCodec = aCodec,
-            containerFormat = container,
+            videoCodec = cachedVideoCodec,
+            audioCodec = cachedAudioCodec,
+            containerFormat = cachedContainerFormat,
             videoResolution = resStr,
             optimalResolution = if (targetWidth > 0) "${targetWidth}x$targetHeight" else "",
             viewportResolution = if (requestedTargetWidth > 0) "${requestedTargetWidth}x$requestedTargetHeight" else "",
             fps = currentFps,
             targetFps = tFps,
-            videoBitrateKbps = vBitrate,
-            audioBitrateKbps = aBitrate,
-            audioSampleRate = g?.sampleRate ?: 0,
-            audioChannels = g?.audioChannels ?: 0,
-            pixelFormat = rawPixFmt,
-            colorSpace = colorSpace,
+            videoBitrateKbps = cachedVideoBitrateKbps,
+            audioBitrateKbps = cachedAudioBitrateKbps,
+            audioSampleRate = cachedSampleRate,
+            audioChannels = cachedAudioChannels,
+            pixelFormat = cachedPixelFormat,
+            colorSpace = cachedColorSpace,
             colorConversion = "",
             decodedFrames = decodedFramesCount,
             renderedFrames = renderedFramesCount,
@@ -490,6 +484,11 @@ actual class VideoPlayer actual constructor(
                         cachedTargetFps = g.frameRate
                         cachedPixelFormat = g.rawPixelFormatName ?: ""
                         cachedColorSpace = g.colorSpaceName ?: ""
+                        cachedDurationMs = g.getLengthInTime() / 1000L
+                        cachedVideoBitrateKbps = g.videoBitrate / 1000L
+                        cachedAudioBitrateKbps = g.audioBitrate / 1000L
+                        cachedSampleRate = g.sampleRate
+                        cachedAudioChannels = g.audioChannels
                         prepareBitmapPool(nativeWidth, nativeHeight)
                         grabber = g
                         currentUrl = mediaUrl
@@ -1031,17 +1030,17 @@ actual class VideoPlayer actual constructor(
             // Skia Alpha8 bitmaps for planar Y, U, V
             if (planeY.width != width || planeY.height != height) {
                 planeY.allocPixels(ImageInfo(width, height, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
-                yAddr = planeY.peekPixels()?.addr ?: 0L
+                yAddr = planeY.peekPixels()?.use { it.addr } ?: 0L
                 yStride = planeY.rowBytes
             }
             if (planeU.width != uvW || planeU.height != uvH) {
                 planeU.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
-                uAddr = planeU.peekPixels()?.addr ?: 0L
+                uAddr = planeU.peekPixels()?.use { it.addr } ?: 0L
                 uStride = planeU.rowBytes
             }
             if (planeV.width != uvW || planeV.height != uvH) {
                 planeV.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
-                vAddr = planeV.peekPixels()?.addr ?: 0L
+                vAddr = planeV.peekPixels()?.use { it.addr } ?: 0L
                 vStride = planeV.rowBytes
             }
         }
@@ -1052,7 +1051,7 @@ actual class VideoPlayer actual constructor(
         ) {
             if (bgraBitmap.width != width || bgraBitmap.height != height) {
                 bgraBitmap.allocPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB))
-                bgraAddr = bgraBitmap.peekPixels()?.addr ?: 0L
+                bgraAddr = bgraBitmap.peekPixels()?.use { it.addr } ?: 0L
                 bgraStride = bgraBitmap.rowBytes
             }
         }

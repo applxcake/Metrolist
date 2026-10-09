@@ -276,4 +276,34 @@
     <string name="widget_recognizer_channel_name">সঙ্গীত শনাক্তকরণ</string>
     <string name="widget_recognizer_channel_desc">উইজেট থেকে গান শনাক্ত করার সময় একটি নোটিফিকেশন দেখায়</string>
     <string name="widget_recognizer_notification_text">গানটি শনাক্ত করার জন্য অডিও রেকর্ড করা হচ্ছে…</string>
+    <string name="language_hinglish">হিংলিশ (লাতিন লিপি)</string>
+    <string name="connected_devices">সংযুক্ত ডিভাইস</string>
+    <string name="available_devices">উপলব্ধ ডিভাইস</string>
+    <string name="no_device_connected">কোনো ডিভাইস সংযুক্ত নেই</string>
+    <string name="no_device_available">কোনো ডিভাইস উপলব্ধ নেই</string>
+    <string name="no_device_found">কোনো ডিভাইস পাওয়া যায়নি</string>
+    <string name="no_compatible_devices">Google Cast, FCast, DLNA বা Metrolist-এর সাথে সামঞ্জস্যপূর্ণ কোনো ডিভাইস পাওয়া যায়নি।</string>
+    <string name="show_player_cast_button">কাস্ট বোতাম দেখান</string>
+    <string name="show_player_video_button">অডিও/ভিডিও নির্বাচক দেখান</string>
+    <string name="onboarding_language_lyrics_description">অ্যাপের ভাষা ও গানের কথা কীভাবে দেখানো হবে তা বেছে নিন।</string>
+    <string name="onboarding_playback_description">ভিডিও দেখাবেন কি না এবং অন্য ডিভাইসে গান চালাবেন কি না বেছে নিন।</string>
+    <string name="ai_translation_enable">গানের কথা অনুবাদ করুন</string>
+    <string name="ai_translation_enable_description">মূল কথার নিচে আপনার ভাষায় গানের কথা দেখান।</string>
+    <string name="lyrics_romanization_enable">লাতিন অক্ষরে গানের কথা</string>
+    <string name="lyrics_romanization_enable_description">জাপানি, কোরীয় বা রুশের মতো ভাষায় গানের কথা কীভাবে উচ্চারণ করতে হয় তা লাতিন অক্ষরে দেখান।</string>
+    <string name="cast">টিভি ও স্পিকারে গান চালান</string>
+    <string name="app_language_description">অ্যাপটি যে ভাষায় দেখানো হবে।</string>
+    <string name="play_music_videos_description">যেসব গানের ভিডিও আছে সেগুলোর ভিডিও দেখান (বেশি ডেটা ব্যবহার হয়)।</string>
+    <string name="cast_description">একই ওয়াই-ফাই ব্যবহার করে আপনার টিভি, Chromecast বা Sonos স্পিকারে গান চালান।</string>
+    <string name="app_language">অ্যাপের ভাষা</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">শোনার সংখ্যা</string>
+    <string name="statistics_chart_less">কম</string>
+    <string name="statistics_chart_more">বেশি</string>
+    <string name="statistics_chart_hour">ঘণ্টা</string>
+    <string name="hide_from_library_local">স্থানীয়ভাবে লুকান</string>
+    <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
+    <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
+    <string name="artist_play_all">সব চালান</string>
 </resources>

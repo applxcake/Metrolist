@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,11 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,18 +49,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.highResolutionArtworkUrl
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistHeader(
     playlist: PlaylistItem?,
+    onEdit: (() -> Unit)? = null,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     isWide: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     songCountLabel: String,
@@ -76,9 +89,12 @@ fun PlaylistHeader(
         isWide -> {
             PlaylistHeaderWide(
                 playlist = playlist,
+                onEdit = onEdit,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
                 songCountLabel = songCountLabel,
@@ -97,9 +113,12 @@ fun PlaylistHeader(
         isMedium -> {
             PlaylistHeaderMedium(
                 playlist = playlist,
+                onEdit = onEdit,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
                 songCountLabel = songCountLabel,
@@ -118,9 +137,12 @@ fun PlaylistHeader(
         else -> {
             PlaylistHeaderCompact(
                 playlist = playlist,
+                onEdit = onEdit,
+                cover = cover,
                 previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+                onDownload = onDownload,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
                 fallbackIcon = fallbackIcon,
@@ -140,9 +162,12 @@ fun PlaylistHeader(
 @Composable
 fun PlaylistHeaderMedium(
     playlist: PlaylistItem?,
+    onEdit: (() -> Unit)? = null,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     songCountLabel: String,
@@ -165,10 +190,14 @@ fun PlaylistHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+            if (cover != null) {
+                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+            } else if (playlist?.isLocal == true) {
+                LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = Modifier.size(160.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -193,11 +222,7 @@ fun PlaylistHeaderMedium(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ExpandablePlaylistTitle(
-                    title = playlist?.title ?: "",
-                    style = MaterialTheme.typography.headlineSmall,
-                    playlistId = playlist?.id,
-                )
+                PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineSmall, onEdit)
 
                 playlist?.author?.let { author ->
                     Text(
@@ -226,6 +251,7 @@ fun PlaylistHeaderMedium(
         MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
             buttonHeight = 40.dp,
@@ -245,9 +271,12 @@ fun PlaylistHeaderMedium(
 @Composable
 private fun PlaylistHeaderCompact(
     playlist: PlaylistItem?,
+    onEdit: (() -> Unit)? = null,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     fallbackIcon: ImageVector?,
@@ -263,10 +292,19 @@ private fun PlaylistHeaderCompact(
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
     ) {
-        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+        if (cover != null) {
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))))
+            Spacer(Modifier.height(16.dp))
+        } else if (playlist?.isLocal == true) {
+            LocalPlaylistArtwork(
+                playlist.artworkThumbnails,
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+            )
+            Spacer(Modifier.height(16.dp))
+        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -283,23 +321,20 @@ private fun PlaylistHeaderCompact(
             AsyncImage(
                 url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
                 previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.height(16.dp))
         }
 
-        ExpandablePlaylistTitle(
-            title = playlist?.title ?: "",
-            style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
-            playlistId = playlist?.id,
-        )
+        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
 
         Spacer(Modifier.height(16.dp))
 
         MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
             isFavorite = isFavorite,
@@ -317,9 +352,12 @@ private fun PlaylistHeaderCompact(
 @Composable
 private fun PlaylistHeaderWide(
     playlist: PlaylistItem?,
+    onEdit: (() -> Unit)? = null,
+    cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     songCountLabel: String,
@@ -337,10 +375,17 @@ private fun PlaylistHeaderWide(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
     ) {
-        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+        if (cover != null) {
+            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+        } else if (playlist?.isLocal == true) {
+            LocalPlaylistArtwork(
+                playlist.artworkThumbnails,
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+            )
+        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -356,18 +401,14 @@ private fun PlaylistHeaderWide(
             AsyncImage(
                 url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                 previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                 contentScale = ContentScale.Crop,
             )
         }
 
         Spacer(Modifier.height(20.dp))
 
-        ExpandablePlaylistTitle(
-            title = playlist?.title ?: "",
-            style = MaterialTheme.typography.displaySmall,
-            playlistId = playlist?.id,
-        )
+        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.displaySmall, onEdit)
 
         playlist?.author?.let { author ->
             Text(
@@ -394,6 +435,7 @@ private fun PlaylistHeaderWide(
         MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
+            onDownload = onDownload,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
             isFavorite = isFavorite,
@@ -409,6 +451,34 @@ private fun PlaylistHeaderWide(
 }
 
 @Composable
+private fun PlaylistTitleAndDescription(
+    playlist: PlaylistItem?,
+    style: TextStyle,
+    onEdit: (() -> Unit)?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ExpandablePlaylistTitle(
+                title = playlist?.title.orEmpty(),
+                style = style,
+                playlistId = playlist?.id,
+                modifier = Modifier.weight(1f),
+            )
+            if (onEdit != null) {
+                IconButton(onClick = onEdit) {
+                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
+                }
+            }
+        }
+        playlist?.description?.takeIf { it.isNotBlank() }?.let { description ->
+            SelectionContainer {
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ExpandablePlaylistTitle(
     title: String,
     style: TextStyle,
@@ -416,6 +486,7 @@ private fun ExpandablePlaylistTitle(
     playlistId: String? = null,
     collapsedMaxLines: Int = 2,
 ) {
+    val reduceVisualEffects = rememberReduceVisualEffects()
     var isExpanded by remember(playlistId, title) { mutableStateOf(false) }
     var canExpand by remember(playlistId, title) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -432,7 +503,7 @@ private fun ExpandablePlaylistTitle(
         },
         modifier =
             modifier
-                .animateContentSize()
+                .then(if (reduceVisualEffects) Modifier else Modifier.animateContentSize())
                 .border(
                     width = if (isFocused) 3.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,

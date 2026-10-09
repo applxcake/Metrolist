@@ -1,10 +1,14 @@
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,25 +18,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.rememberDialogState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.spotify_login_unavailable
+import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.utils.OsUtil
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.WebViewState
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -45,16 +50,11 @@ internal fun <T : Any> ProviderLoginDialog(
     extractCredentials: suspend (WebViewState) -> T?,
     onAuthenticated: (T) -> Unit,
 ) {
-    DialogWindow(
-        onCloseRequest = onDismissRequest,
-        title = title,
-        state = rememberDialogState(width = 720.dp, height = 760.dp),
-        visible = true,
-    ) {
+    ProviderLoginWindow(title, onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (!webKitAvailable && !OsUtil.isWindows && !OsUtil.isMac) {
             WebViewUnavailableContent(
-                title = stringResource(Res.string.spotify_login_unavailable),
+                title = title,
                 onDismissRequest = onDismissRequest,
             )
         } else {
@@ -83,30 +83,36 @@ private fun <T : Any> ProviderLoginContent(
             webSettings.customUserAgentString = buildProviderBrowserUserAgent()
         }
     val navigator = rememberWebViewNavigator()
-    var completed by remember { mutableStateOf(false) }
+    val currentExtractor by rememberUpdatedState(extractCredentials)
+    val currentOnAuthenticated by rememberUpdatedState(onAuthenticated)
+    var extractionFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(webViewState) {
-        snapshotFlow { webViewState.loadingState }
-            .filterIsInstance<LoadingState.Finished>()
-            .collect {
-                if (completed) return@collect
-                runCatching { extractCredentials(webViewState) }.onSuccess { credentials ->
-                    if (credentials != null) {
-                        completed = true
-                        onAuthenticated(credentials)
-                    }
-                }
+        awaitProviderCredentials {
+            try {
+                currentExtractor(webViewState).also { extractionFailed = false }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                extractionFailed = true
+                null
             }
+        }.let { credentials ->
+            currentOnAuthenticated(credentials)
+        }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        if (webViewState.loadingState is LoadingState.Loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
         WebView(
             state = webViewState,
             navigator = navigator,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
         )
         Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             tonalElevation = 3.dp,
         ) {
             Row(
@@ -114,9 +120,9 @@ private fun <T : Any> ProviderLoginContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    signInHint,
+                    if (extractionFailed) stringResource(Res.string.import_error_generic) else signInHint,
                     modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (extractionFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
             }
@@ -127,8 +133,42 @@ private fun <T : Any> ProviderLoginContent(
 private fun buildProviderBrowserUserAgent(): String {
     val platformToken =
         when {
+            OsUtil.isWindows -> "Windows NT 10.0; Win64; x64"
             OsUtil.isMac -> "Macintosh; Intel Mac OS X 10_15_7"
             else -> "X11; Linux x86_64"
         }
     return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+}
+
+@Composable
+internal fun ProviderLoginWindow(
+    title: String,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    // The settings dialog must own sign-in so its modality cannot block the browser.
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .widthIn(max = 920.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 800.dp)
+                    .fillMaxSize(),
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                )
+                Box(Modifier.weight(1f)) { content() }
+            }
+        }
+    }
 }

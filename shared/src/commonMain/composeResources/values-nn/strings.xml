@@ -220,4 +220,34 @@
     <string name="openrouter_auth_code">Autorisasjonskode</string>
     <string name="tempo_and_pitch">Snøggleik og tonehøgd</string>
     <string name="playback_pitch">Tonehøgd (halvtonar)</string>
+    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
+    <string name="connected_devices">Tilkopla einingar</string>
+    <string name="available_devices">Tilgjengelege einingar</string>
+    <string name="no_device_connected">Inga eining er tilkopla</string>
+    <string name="no_device_available">Inga eining er tilgjengeleg</string>
+    <string name="no_device_found">Fann inga eining</string>
+    <string name="no_compatible_devices">Fann inga eining som er kompatibel med Google Cast, FCast, DLNA eller Metrolist.</string>
+    <string name="show_player_cast_button">Vis castingknapp</string>
+    <string name="show_player_video_button">Vis lyd-/videoveljar</string>
+    <string name="onboarding_language_lyrics_description">Vel språket i appen og korleis songtekstar blir viste.</string>
+    <string name="onboarding_playback_description">Vel om du vil vise videoar og spele musikk på andre einingar.</string>
+    <string name="ai_translation_enable">Omset songtekstar</string>
+    <string name="ai_translation_enable_description">Vis songtekstar på ditt språk under dei opphavlege orda.</string>
+    <string name="lyrics_romanization_enable">Songtekstar med latinske bokstavar</string>
+    <string name="lyrics_romanization_enable_description">Vis med latinske bokstavar korleis songtekstar på språk som japansk, koreansk eller russisk blir uttala.</string>
+    <string name="cast">Spel av på TV og høgtalarar</string>
+    <string name="app_language_description">Språket appen blir vist på.</string>
+    <string name="play_music_videos_description">Vis videoen til songar som har ein (brukar meir data).</string>
+    <string name="cast_description">Spel musikk på TV-en, Chromecast eller Sonos-høgtalarar på same Wi-Fi.</string>
+    <string name="app_language">Språk i appen</string>
+
+    <!-- Statistics chart units and legend. -->
+    <string name="statistics_chart_listens">Avspelingar</string>
+    <string name="statistics_chart_less">Færre</string>
+    <string name="statistics_chart_more">Fleire</string>
+    <string name="statistics_chart_hour">Time</string>
+    <string name="hide_from_library_local">Gøym lokalt</string>
+    <string name="collection_sort_most_played">Mest spelte</string>
+    <string name="library_grid_columns">Kolonnar i bibliotekrutenettet</string>
+    <string name="artist_play_all">Spel alle</string>
 </resources>

@@ -18,13 +18,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.locale.AppLocale
+import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
+import com.metrolist.shared.ui.onboarding.OnboardingPreferences
+import com.metrolist.shared.ui.settings.SettingsHostChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.SharedSettingsHost
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,6 +42,8 @@ internal fun OnboardingScreen(
     onComplete: (sendCrashReports: Boolean, destination: OnboardingDestination) -> Unit,
     hasLegacyInstallationOverride: Boolean? = null,
 ) {
+    val languages = rememberAppLanguageChoices()
+    val context = LocalContext.current
     val hasLegacyInstallation =
         rememberSaveable {
             hasLegacyInstallationOverride ?: migration.hasLegacyInstallation()
@@ -45,6 +56,8 @@ internal fun OnboardingScreen(
                 if (hasLegacyInstallation) add(OnboardingPage.MIGRATION_COMPLETE)
                 add(OnboardingPage.CRASH_REPORTS)
                 add(OnboardingPage.NOTIFICATIONS)
+                add(OnboardingPage.LANGUAGE_LYRICS)
+                add(OnboardingPage.PLAYBACK)
                 add(OnboardingPage.FINISH)
             }
         }
@@ -78,6 +91,7 @@ internal fun OnboardingScreen(
         }
     val safePageIndex = pages.indexOfFirst { it.name == currentPageName }.coerceAtLeast(0)
     val page = pages[safePageIndex]
+
     LaunchedEffect(page, migrationResult, migrationInProgress) {
         val result = migrationResult ?: return@LaunchedEffect
         if (page != OnboardingPage.MIGRATION || migrationInProgress) return@LaunchedEffect
@@ -106,6 +120,8 @@ internal fun OnboardingScreen(
                     OnboardingPage.MIGRATION_COMPLETE -> MetrolistIcons.Filled.Check
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
                     OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Outlined.NotificationsNone
+                    OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
+                    OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
             step = safePageIndex + 1,
@@ -132,6 +148,10 @@ internal fun OnboardingScreen(
                         stringResource(R.string.yes)
                     }
 
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                        stringResource(R.string.continue_action)
+                    }
+
                     OnboardingPage.FINISH -> {
                         stringResource(R.string.finish)
                     }
@@ -156,6 +176,10 @@ internal fun OnboardingScreen(
 
                     OnboardingPage.NOTIFICATIONS -> {
                         stringResource(R.string.no)
+                    }
+
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                        null
                     }
 
                     OnboardingPage.FINISH -> {
@@ -192,6 +216,10 @@ internal fun OnboardingScreen(
                         }
                     }
 
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                        nextPage()
+                    }
+
                     OnboardingPage.FINISH -> {
                         onComplete(sendCrashReports, OnboardingDestination.HOME)
                     }
@@ -214,6 +242,8 @@ internal fun OnboardingScreen(
 
                     OnboardingPage.NOTIFICATIONS -> ({ nextPage() })
 
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> null
+
                     OnboardingPage.FINISH -> null
                 },
             onBack =
@@ -232,6 +262,23 @@ internal fun OnboardingScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         OnboardingContent(
             content = content,
+            preferences = { targetPage ->
+                OnboardingPreferences(
+                    page = targetPage,
+                    host =
+                        SharedSettingsHost(
+                            platform = SettingsPlatform.ANDROID,
+                            onClose = {},
+                            availablePages = setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION),
+                            hostChoices = mapOf(SettingsHostChoice.APP_LANGUAGE to languages),
+                            onHostChoiceSelected = { _, selected ->
+                                Settings.shared.appLanguage = selected
+                                AppLocale.applySelection(context, selected)
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) context.findActivity()?.recreate()
+                            },
+                        ),
+                )
+            },
             accounts =
                 if (page == OnboardingPage.MIGRATION || page == OnboardingPage.MIGRATION_COMPLETE) {
                     accounts
@@ -253,6 +300,8 @@ private fun OnboardingPage.title(): String =
             OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_title
             OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_title
             OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_title
+            OnboardingPage.LANGUAGE_LYRICS -> R.string.settings_localization
+            OnboardingPage.PLAYBACK -> R.string.settings_playback
             OnboardingPage.FINISH -> R.string.onboarding_finish_title
         },
     )
@@ -266,6 +315,8 @@ private fun OnboardingPage.description(): String =
             OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_description
             OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_description
             OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_description
+            OnboardingPage.LANGUAGE_LYRICS -> R.string.onboarding_language_lyrics_description
+            OnboardingPage.PLAYBACK -> R.string.onboarding_playback_description
             OnboardingPage.FINISH -> R.string.onboarding_finish_description
         },
     )

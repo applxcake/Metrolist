@@ -2,7 +2,6 @@ package com.metrolist.shared.listentogether
 
 import com.metrolist.listentogether.codec.MessageCodec
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.deviceconnect.DcRoomResumeBundle
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
 import com.metrolist.shared.listentogether.network.BufferCompletePayload
@@ -585,13 +584,13 @@ class ListenTogetherManager(
 
     fun getSessionAge(): Long = if (sessionStartedAt > 0L) wallClockMs() - sessionStartedAt else 0L
 
-    fun exportResumeBundle(): DcRoomResumeBundle? {
+    fun exportResumeBundle(): ListenTogetherResumeBundle? {
         if (closed) return null
         val token = sessionToken?.takeIf { it.isNotBlank() } ?: return null
         val roomCode = restoredRoomCode?.takeIf { it.isNotBlank() } ?: return null
         val username = _username.value.takeIf { it.isNotBlank() } ?: return null
         val serverUrl = _serverUrl.value.takeIf(::isAllowedListenTogetherServerUrl) ?: return null
-        return DcRoomResumeBundle(
+        return ListenTogetherResumeBundle(
             sessionToken = token,
             roomCode = roomCode,
             username = username,
@@ -628,7 +627,7 @@ class ListenTogetherManager(
             true
         }
 
-    suspend fun resumeFromHandoff(bundle: DcRoomResumeBundle): Boolean {
+    suspend fun resumeFromHandoff(bundle: ListenTogetherResumeBundle): Boolean {
         val normalizedUsername = bundle.username.trim()
         val normalizedServerUrl = bundle.serverUrl.trim()
         val result =

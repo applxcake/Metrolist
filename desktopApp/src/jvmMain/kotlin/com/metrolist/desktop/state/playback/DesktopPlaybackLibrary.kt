@@ -24,12 +24,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /** Playback-adjacent library actions, separate from the stream and queue lifecycle. */
 internal class DesktopPlaybackLibrary(
     private val scope: CoroutineScope,
     database: () -> MusicDatabase,
-    private val loadPlaylists: suspend (Boolean) -> List<PlaylistItem> = { signedIn ->
+    private val loadPlaylists: suspend (Boolean, (List<PlaylistItem>) -> Unit) -> List<PlaylistItem> = { signedIn, publishLocal ->
         val local =
             database()
                 .dao()
@@ -44,6 +46,7 @@ internal class DesktopPlaybackLibrary(
                             PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
                         )
                 }.map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
+        publishLocal(local)
         if (!signedIn) {
             local
         } else {
@@ -66,7 +69,7 @@ internal class DesktopPlaybackLibrary(
         if (local) {
             addSongToStoredPlaylist(database(), GlobalYouTubeRepository.instance, playlistId, song)
         } else {
-            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = false)
         }
     },
 ) {
@@ -127,8 +130,19 @@ internal class DesktopPlaybackLibrary(
         fetchUserPlaylistsJob =
             scope.launch {
                 try {
-                    val playlists = loadPlaylists(signedIn)
-                    if (isCurrent()) userPlaylists = playlists
+                    // Local playlists are usable right away; the remote account list can take a long time to load.
+                    val playlists =
+                        withTimeoutOrNull(PLAYLIST_LOAD_TIMEOUT) {
+                            loadPlaylists(signedIn) { local ->
+                                if (isCurrent()) {
+                                    userPlaylists = local
+                                    isUserPlaylistsLoading = false
+                                }
+                            }
+                        } ?: userPlaylists
+                    if (!isCurrent()) return@launch
+                    userPlaylists = playlists
+                    isUserPlaylistsLoading = false
                     val membership =
                         playlists
                             .map { playlist ->
@@ -175,13 +189,15 @@ internal class DesktopPlaybackLibrary(
             val result =
                 try {
                     require(songs.isNotEmpty())
-                    val local = userPlaylists.any { it.id == playlistId && it.isLocal }
-                    for (song in songs) {
-                        val addition = addSong(playlistId, song, local)
-                        if (songs.size > 1 && addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
-                        addition.getOrThrow()
-                    }
-                    Result.success(Unit)
+                    val local = playlistId.startsWith("LP") || userPlaylists.any { it.id == playlistId && it.isLocal }
+                    withTimeoutOrNull(PLAYLIST_ADD_TIMEOUT) {
+                        for (song in songs) {
+                            val addition = addSong(playlistId, song, local)
+                            if (addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
+                            addition.getOrThrow()
+                        }
+                        Result.success(Unit)
+                    } ?: Result.failure(IllegalStateException("Adding to the playlist timed out"))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -194,3 +210,6 @@ internal class DesktopPlaybackLibrary(
         }
     }
 }
+
+private val PLAYLIST_LOAD_TIMEOUT = 20.seconds
+private val PLAYLIST_ADD_TIMEOUT = 60.seconds

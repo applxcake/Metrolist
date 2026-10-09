@@ -12,6 +12,7 @@ import com.metrolist.innertubex.extraction.strategy.ClientFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.lyrics.AiModelCatalog
 import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
@@ -39,7 +40,15 @@ val sharedModule =
             }
         }
         single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
-        single<YtConfigParser> { YtConfigParserImpl(get(), get(), get(), MetrolistInnerTubeLogger, cipherService = get()) }
+        single<YtConfigParser> {
+            YtConfigParserImpl(
+                get(),
+                get(),
+                get(),
+                MetrolistInnerTubeLogger,
+                cipherService = get<YouTubeCipherService>(),
+            )
+        }
 
         single { ClientHealthTracker() }
         single<ClientHealthMonitor> { get<ClientHealthTracker>() }
@@ -52,7 +61,7 @@ val sharedModule =
         single<StreamExtractor> {
             InnerTubeExtractor(
                 configParser = get(),
-                cipherService = get(),
+                cipherService = get<YouTubeCipherService>(),
                 innerTube = get<InnerTube>(),
                 fallbackStrategy = get(),
                 tokenProvider = get<TokenProvider>(),
@@ -91,6 +100,7 @@ val sharedModule =
         }
         single<LyricsFetcher> { get<LyricsClient>() }
         single { LyricsTranslationClient(get()) }
+        single { AiModelCatalog(get()) }
         single {
             LyricsRepository(
                 lyricsClient = get(),
