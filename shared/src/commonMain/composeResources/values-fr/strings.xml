@@ -129,7 +129,7 @@
     </plurals>
     <string name="undo">Annuler</string>
     <string name="lyrics_not_found">Paroles introuvables</string>
-    <string name="sleep_timer">Délai de mise en veille</string>
+    <string name="sleep_timer">Minuteur de veille</string>
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
     <string name="sleep_timer_fade_out">Fondu de fin</string>
