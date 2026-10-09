@@ -1452,7 +1452,6 @@
     <string name="play_music_videos_description">Tampilkan video untuk lagu yang memilikinya (menggunakan lebih banyak data).</string>
     <string name="cast_description">Putar musik di TV, Chromecast, atau pengeras suara Sonos yang terhubung ke Wi-Fi yang sama.</string>
     <string name="app_language">Bahasa aplikasi</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Pemutaran</string>
     <string name="statistics_chart_less">Lebih sedikit</string>
