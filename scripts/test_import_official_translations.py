@@ -92,19 +92,19 @@ def main() -> None:
         == r"Metrolist\u0027s \u0022music\u0022 on line one\nliteral \\n"
     )
 
-    progress = ElementTree.Element("string", {"name": "updates_download_progress"})
-    progress.text = "Stahování aktualizace: %1$d"
+    progress = ElementTree.Element("string", {"name": "downloading_percent"})
+    progress.text = "Stahování: %1$d%"
     rendered, _, _ = render_locale(
         {},
         base,
         set(),
         "test",
-        {"updates_download_progress": progress},
+        {"downloading_percent": progress},
         "values-cs",
     )
     assert (
-        ElementTree.fromstring(rendered).find("./string[@name='updates_download_progress']").text
-        == "Stahování aktualizace: %1$d%2$s"
+        ElementTree.fromstring(rendered).find("./string[@name='downloading_percent']").text
+        == "Stahování: %1$d%2$s"
     )
 
     _, imported, count = render_locale({}, base, set(), "test", {}, "values-unbundled")

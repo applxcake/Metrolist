@@ -956,8 +956,6 @@
     <string name="listen_together_not_configured">Listen Together n\u0027est pas configuré. Configurez l\u0027URL du serveur depuis l\u0027icône Listen Together dans la barre supérieure.</string>
     <string name="settings_playback_speed_locked_listen_together">La vitesse de lecture ne peut être modifiée lorsque Listen Together est utilisé</string>
     <string name="listen_together_how_it_works_body">Listen Together vous permet d\u0027écouter en tant réel la même musique que vos ami·e·s. L\u0027hôte contrôle la lecture et les invité·e·s suivent automatiquement.</string>
-    <string name="device_connect_handoff_pending">Le transfert de la session Listen Together est en attente.</string>
-    <string name="device_connect_handoff_failed">Listen Together n\u0027a pas pu reprendre. La lecture continue localement.</string>
     <string name="switch_youtube_channel">Changer de compte YouTube</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="select">Sélectionner</string>
@@ -1534,7 +1532,6 @@
     <string name="keep_screen_on">Garder l\u0027écran allumé</string>
     <string name="canvas">Canvas</string>
     <string name="device_connect_unshareable_queue">La file d\u0027attente contient des fichiers locaux et ne peut être partagée.</string>
-    <string name="device_connect_reconnecting">Reconnexion…</string>
     <string name="device_connect_sync_too_large">La file d\u0027attente est trop longue pour être synchronisée.</string>
     <string name="device_connect_sync_stale_queue">La file d\u0027attente a changé. Réessayez.</string>
     <string name="token_login_show_token">Afficher le jeton</string>
@@ -1661,7 +1658,6 @@
     <string name="removed_dislike">Le titre n\u0027est plus ignoré</string>
     <string name="shuffle_playlist">Mélanger la playlist</string>
     <string name="song_updated">Titre mis à jour</string>
-    <string name="start_listening">Commencer l\u0027écoute</string>
     <string name="unable_to_update_podcast">Impossible de rafraîchir le podcast</string>
     <string name="unavailable">Indisponible</string>
     <string name="unknown_artist">Artiste inconnu·e</string>
