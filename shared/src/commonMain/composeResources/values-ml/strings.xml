@@ -240,7 +240,6 @@
     <string name="play_music_videos_description">വീഡിയോ ഉള്ള പാട്ടുകളുടെ വീഡിയോ കാണിക്കുക (കൂടുതൽ ഡാറ്റ ഉപയോഗിക്കും).</string>
     <string name="cast_description">ഒരേ വൈഫൈയിൽ ബന്ധിപ്പിച്ച ടിവി, Chromecast അല്ലെങ്കിൽ Sonos സ്പീക്കറുകളിൽ പാട്ടുകൾ കേൾക്കുക.</string>
     <string name="app_language">ആപ്പിന്റെ ഭാഷ</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">കേട്ട തവണകൾ</string>
     <string name="statistics_chart_less">കുറവ്</string>
