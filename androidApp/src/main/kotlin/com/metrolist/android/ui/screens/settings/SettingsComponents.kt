@@ -37,13 +37,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.ExpressiveSwitch as SharedExpressiveSwitch
 
 @Composable
@@ -222,7 +223,7 @@ fun <T> ListChooserDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

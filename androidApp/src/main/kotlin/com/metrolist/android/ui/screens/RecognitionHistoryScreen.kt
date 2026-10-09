@@ -11,14 +11,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.clear_recognition_history_description
+import com.metrolist.shared.generated.resources.clear_recognition_history_question
+import com.metrolist.shared.generated.resources.recognition_history
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -37,7 +42,7 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
     }.collectAsState(initial = emptyList())
 
     SettingsSubScreen(
-        title = stringResource(R.string.recognition_history),
+        title = stringResource(Res.string.recognition_history),
         onNavigateBack = onNavigateBack,
         contentScrollable = false,
     ) {
@@ -60,8 +65,8 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
     if (confirmClearHistory) {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
-            title = { Text(stringResource(R.string.clear_recognition_history_question)) },
-            text = { Text(stringResource(R.string.clear_recognition_history_description)) },
+            title = { Text(stringResource(Res.string.clear_recognition_history_question)) },
+            text = { Text(stringResource(Res.string.clear_recognition_history_description)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -69,12 +74,12 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
                         scope.launch(Dispatchers.IO) { database.dao().clearRecognitionHistory() }
                     },
                 ) {
-                    Text(stringResource(R.string.clear), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.clear), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClearHistory = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             },
         )

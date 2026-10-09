@@ -9,10 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
@@ -20,6 +17,9 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.n_time
+import com.metrolist.shared.generated.resources.statistics_play_count_duration
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -33,6 +33,8 @@ import com.metrolist.shared.ui.screens.StatisticsUiState
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -162,8 +164,8 @@ private fun playCountDuration(
     timeMs: Long,
 ): String =
     stringResource(
-        R.string.statistics_play_count_duration,
-        pluralStringResource(R.plurals.n_time, playCount, playCount),
+        Res.string.statistics_play_count_duration,
+        pluralStringResource(Res.plurals.n_time, playCount, playCount),
         formatDuration(timeMs),
     )
 

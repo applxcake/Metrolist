@@ -19,11 +19,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.locale.rememberAppLanguageChoices
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.brand_discord
+import com.metrolist.shared.generated.resources.brand_google
+import com.metrolist.shared.generated.resources.brand_lastfm
+import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.finish
+import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.onboarding_begin_setup
+import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
+import com.metrolist.shared.generated.resources.onboarding_crash_reports_title
+import com.metrolist.shared.generated.resources.onboarding_finish_description
+import com.metrolist.shared.generated.resources.onboarding_finish_title
+import com.metrolist.shared.generated.resources.onboarding_language_lyrics_description
+import com.metrolist.shared.generated.resources.onboarding_migrate_library
+import com.metrolist.shared.generated.resources.onboarding_migration_complete_description
+import com.metrolist.shared.generated.resources.onboarding_migration_complete_title
+import com.metrolist.shared.generated.resources.onboarding_migration_description
+import com.metrolist.shared.generated.resources.onboarding_migration_title
+import com.metrolist.shared.generated.resources.onboarding_notifications_description
+import com.metrolist.shared.generated.resources.onboarding_notifications_title
+import com.metrolist.shared.generated.resources.onboarding_playback_description
+import com.metrolist.shared.generated.resources.onboarding_welcome_description
+import com.metrolist.shared.generated.resources.settings_localization
+import com.metrolist.shared.generated.resources.settings_playback
+import com.metrolist.shared.generated.resources.side_menu_welcome
+import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
@@ -35,6 +60,7 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun OnboardingScreen(
@@ -129,31 +155,31 @@ internal fun OnboardingScreen(
             primaryLabel =
                 when (page) {
                     OnboardingPage.WELCOME -> {
-                        stringResource(R.string.onboarding_begin_setup)
+                        stringResource(Res.string.onboarding_begin_setup)
                     }
 
                     OnboardingPage.MIGRATION -> {
-                        stringResource(R.string.onboarding_migrate_library)
+                        stringResource(Res.string.onboarding_migrate_library)
                     }
 
                     OnboardingPage.MIGRATION_COMPLETE -> {
-                        stringResource(R.string.continue_action)
+                        stringResource(Res.string.continue_action)
                     }
 
                     OnboardingPage.CRASH_REPORTS -> {
-                        stringResource(R.string.yes)
+                        stringResource(Res.string.yes)
                     }
 
                     OnboardingPage.NOTIFICATIONS -> {
-                        stringResource(R.string.yes)
+                        stringResource(Res.string.yes)
                     }
 
                     OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
-                        stringResource(R.string.continue_action)
+                        stringResource(Res.string.continue_action)
                     }
 
                     OnboardingPage.FINISH -> {
-                        stringResource(R.string.finish)
+                        stringResource(Res.string.finish)
                     }
                 },
             secondaryLabel =
@@ -171,11 +197,11 @@ internal fun OnboardingScreen(
                     }
 
                     OnboardingPage.CRASH_REPORTS -> {
-                        stringResource(R.string.no)
+                        stringResource(Res.string.no)
                     }
 
                     OnboardingPage.NOTIFICATIONS -> {
-                        stringResource(R.string.no)
+                        stringResource(Res.string.no)
                     }
 
                     OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
@@ -188,7 +214,7 @@ internal fun OnboardingScreen(
                 },
             isWorking = working,
             error = error,
-            backLabel = stringResource(R.string.back),
+            backLabel = stringResource(Res.string.back),
             onPrimary = {
                 when (page) {
                     OnboardingPage.WELCOME -> {
@@ -295,14 +321,14 @@ internal fun OnboardingScreen(
 private fun OnboardingPage.title(): String =
     stringResource(
         when (this) {
-            OnboardingPage.WELCOME -> R.string.side_menu_welcome
-            OnboardingPage.MIGRATION -> R.string.onboarding_migration_title
-            OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_title
-            OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_title
-            OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_title
-            OnboardingPage.LANGUAGE_LYRICS -> R.string.settings_localization
-            OnboardingPage.PLAYBACK -> R.string.settings_playback
-            OnboardingPage.FINISH -> R.string.onboarding_finish_title
+            OnboardingPage.WELCOME -> Res.string.side_menu_welcome
+            OnboardingPage.MIGRATION -> Res.string.onboarding_migration_title
+            OnboardingPage.MIGRATION_COMPLETE -> Res.string.onboarding_migration_complete_title
+            OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_title
+            OnboardingPage.NOTIFICATIONS -> Res.string.onboarding_notifications_title
+            OnboardingPage.LANGUAGE_LYRICS -> Res.string.settings_localization
+            OnboardingPage.PLAYBACK -> Res.string.settings_playback
+            OnboardingPage.FINISH -> Res.string.onboarding_finish_title
         },
     )
 
@@ -310,22 +336,22 @@ private fun OnboardingPage.title(): String =
 private fun OnboardingPage.description(): String =
     stringResource(
         when (this) {
-            OnboardingPage.WELCOME -> R.string.onboarding_welcome_description
-            OnboardingPage.MIGRATION -> R.string.onboarding_migration_description
-            OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_description
-            OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_description
-            OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_description
-            OnboardingPage.LANGUAGE_LYRICS -> R.string.onboarding_language_lyrics_description
-            OnboardingPage.PLAYBACK -> R.string.onboarding_playback_description
-            OnboardingPage.FINISH -> R.string.onboarding_finish_description
+            OnboardingPage.WELCOME -> Res.string.onboarding_welcome_description
+            OnboardingPage.MIGRATION -> Res.string.onboarding_migration_description
+            OnboardingPage.MIGRATION_COMPLETE -> Res.string.onboarding_migration_complete_description
+            OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_description
+            OnboardingPage.NOTIFICATIONS -> Res.string.onboarding_notifications_description
+            OnboardingPage.LANGUAGE_LYRICS -> Res.string.onboarding_language_lyrics_description
+            OnboardingPage.PLAYBACK -> Res.string.onboarding_playback_description
+            OnboardingPage.FINISH -> Res.string.onboarding_finish_description
         },
     )
 
 @Composable
 private fun savedAccounts(): List<OnboardingAccount> {
-    val google = stringResource(R.string.brand_google)
-    val lastFm = stringResource(R.string.brand_lastfm)
-    val discord = stringResource(R.string.brand_discord)
+    val google = stringResource(Res.string.brand_google)
+    val lastFm = stringResource(Res.string.brand_lastfm)
+    val discord = stringResource(Res.string.brand_discord)
     return buildList {
         if (
             Settings.shared.accountName.isNotBlank() ||

@@ -10,16 +10,54 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.PlaybackBenchmarkViewModel
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientOption
 import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_active
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_anonymous_session
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_anonymous_session_description
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_advanced
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_duration
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_final
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_media
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_nonce
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_one_player
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_profile
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_seek
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_usable
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_view_start
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_assert_watchtime
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_cancel
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_case_explicit
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_case_kids
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_case_normal
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_clear_selection
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_direct_profiles
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_failed_assertions
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_metrics
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_passed
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_profile_count
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_profile_group_description
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_profiles
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_profiles_description
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_results
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_results_summary
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_results_summary_anonymous
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_run
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_run_description
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_select_all
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_select_automatic
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_select_direct
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_select_sabr
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_start
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_title
+import com.metrolist.shared.generated.resources.devtools_playback_sabr_clients
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkAssertions
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkCase
@@ -28,6 +66,7 @@ import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkSample
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkStatus
 import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -75,15 +114,15 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
     }
 
     SettingsSubScreen(
-        title = stringResource(R.string.devtools_playback_benchmark_title),
+        title = stringResource(Res.string.devtools_playback_benchmark_title),
         onNavigateBack = onNavigateBack,
     ) {
         ClientCapabilityLegend()
         SettingsSubScreenGroup(
-            title = stringResource(R.string.devtools_playback_benchmark_profiles),
+            title = stringResource(Res.string.devtools_playback_benchmark_profiles),
             description =
                 stringResource(
-                    R.string.devtools_playback_benchmark_profiles_description,
+                    Res.string.devtools_playback_benchmark_profiles_description,
                     selectedIds.size,
                     options.size,
                     benchmarkCaseCount,
@@ -92,8 +131,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_select_automatic),
-                        description = stringResource(R.string.devtools_playback_benchmark_profile_count, automaticOptions.size),
+                        title = stringResource(Res.string.devtools_playback_benchmark_select_automatic),
+                        description = stringResource(Res.string.devtools_playback_benchmark_profile_count, automaticOptions.size),
                         enabled = !progress.running,
                         onClick = { updateSelection(automaticOptions.mapTo(linkedSetOf()) { it.id }) },
                     ),
@@ -102,8 +141,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_select_direct),
-                        description = stringResource(R.string.devtools_playback_benchmark_profile_count, directOptions.size),
+                        title = stringResource(Res.string.devtools_playback_benchmark_select_direct),
+                        description = stringResource(Res.string.devtools_playback_benchmark_profile_count, directOptions.size),
                         enabled = !progress.running,
                         onClick = { updateSelection(directOptions.mapTo(linkedSetOf()) { it.id }) },
                     ),
@@ -111,8 +150,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_select_sabr),
-                        description = stringResource(R.string.devtools_playback_benchmark_profile_count, sabrOptions.size),
+                        title = stringResource(Res.string.devtools_playback_benchmark_select_sabr),
+                        description = stringResource(Res.string.devtools_playback_benchmark_profile_count, sabrOptions.size),
                         enabled = !progress.running,
                         onClick = { updateSelection(sabrOptions.mapTo(linkedSetOf()) { it.id }) },
                     ),
@@ -120,8 +159,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_select_all),
-                        description = stringResource(R.string.devtools_playback_benchmark_profile_count, options.size),
+                        title = stringResource(Res.string.devtools_playback_benchmark_select_all),
+                        description = stringResource(Res.string.devtools_playback_benchmark_profile_count, options.size),
                         enabled = !progress.running,
                         onClick = { updateSelection(options.mapTo(linkedSetOf()) { it.id }) },
                     ),
@@ -129,7 +168,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_clear_selection),
+                        title = stringResource(Res.string.devtools_playback_benchmark_clear_selection),
                         enabled = !progress.running && selectedIds.isNotEmpty(),
                         onClick = { updateSelection(emptySet()) },
                     ),
@@ -138,7 +177,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
         }
 
         BenchmarkClientGroup(
-            title = stringResource(R.string.devtools_playback_benchmark_direct_profiles),
+            title = stringResource(Res.string.devtools_playback_benchmark_direct_profiles),
             options = directOptions,
             selectedIds = selectedIds,
             enabled = !progress.running,
@@ -146,7 +185,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         BenchmarkClientGroup(
-            title = stringResource(R.string.devtools_playback_sabr_clients),
+            title = stringResource(Res.string.devtools_playback_sabr_clients),
             options = sabrOptions,
             selectedIds = selectedIds,
             enabled = !progress.running,
@@ -154,10 +193,10 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         SettingsSubScreenGroup(
-            title = stringResource(R.string.devtools_playback_benchmark_run),
+            title = stringResource(Res.string.devtools_playback_benchmark_run),
             description =
                 stringResource(
-                    R.string.devtools_playback_benchmark_run_description,
+                    Res.string.devtools_playback_benchmark_run_description,
                     benchmarkCaseCount,
                     (benchmarkCaseCount * BENCHMARK_CASE_MINIMUM_SECONDS + 59) / 60,
                 ),
@@ -165,8 +204,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_anonymous_session),
-                        description = stringResource(R.string.devtools_playback_benchmark_anonymous_session_description),
+                        title = stringResource(Res.string.devtools_playback_benchmark_anonymous_session),
+                        description = stringResource(Res.string.devtools_playback_benchmark_anonymous_session_description),
                         trailingContent = {
                             Checkbox(
                                 checked = anonymousSession,
@@ -192,15 +231,15 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title =
                             if (progress.running) {
-                                stringResource(R.string.devtools_playback_benchmark_cancel)
+                                stringResource(Res.string.devtools_playback_benchmark_cancel)
                             } else {
-                                stringResource(R.string.devtools_playback_benchmark_start)
+                                stringResource(Res.string.devtools_playback_benchmark_start)
                             },
                         description =
                             progress.activeProfileId?.let { profileId ->
                                 val case = progress.activeCase?.displayName().orEmpty()
                                 stringResource(
-                                    R.string.devtools_playback_benchmark_active,
+                                    Res.string.devtools_playback_benchmark_active,
                                     profileId,
                                     case,
                                     (progress.completedCases + 1).coerceAtMost(progress.totalCases),
@@ -230,13 +269,13 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
 
         report?.let { benchmarkReport ->
             SettingsSubScreenGroup(
-                title = stringResource(R.string.devtools_playback_benchmark_results),
+                title = stringResource(Res.string.devtools_playback_benchmark_results),
                 description =
                     stringResource(
                         if (benchmarkReport.anonymousSession) {
-                            R.string.devtools_playback_benchmark_results_summary_anonymous
+                            Res.string.devtools_playback_benchmark_results_summary_anonymous
                         } else {
-                            R.string.devtools_playback_benchmark_results_summary
+                            Res.string.devtools_playback_benchmark_results_summary
                         },
                         benchmarkReport.results.count { it.status == PlaybackBenchmarkStatus.PASSED },
                         benchmarkReport.results.size,
@@ -246,7 +285,7 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                     val failedAssertions = result.assertions.failedLabels()
                     val metrics =
                         stringResource(
-                            R.string.devtools_playback_benchmark_metrics,
+                            Res.string.devtools_playback_benchmark_metrics,
                             result.resolutionMs.formatMilliseconds(),
                             result.firstMediaResponseMs.formatMilliseconds(),
                             result.preparationMs.formatMilliseconds(),
@@ -267,11 +306,11 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                                     buildString {
                                         append(metrics).append('\n')
                                         if (failedAssertions.isEmpty()) {
-                                            append(stringResource(R.string.devtools_playback_benchmark_passed))
+                                            append(stringResource(Res.string.devtools_playback_benchmark_passed))
                                         } else {
                                             append(
                                                 stringResource(
-                                                    R.string.devtools_playback_benchmark_failed_assertions,
+                                                    Res.string.devtools_playback_benchmark_failed_assertions,
                                                     failedAssertions.joinToString(),
                                                 ),
                                             )
@@ -303,7 +342,7 @@ private fun BenchmarkClientGroup(
         title = title,
         description =
             stringResource(
-                R.string.devtools_playback_benchmark_profile_group_description,
+                Res.string.devtools_playback_benchmark_profile_group_description,
                 selectedCount,
                 options.size,
             ),
@@ -343,26 +382,26 @@ private fun BenchmarkClientGroup(
 private fun PlaybackBenchmarkCase.displayName(): String =
     stringResource(
         when (this) {
-            PlaybackBenchmarkCase.NORMAL -> R.string.devtools_playback_benchmark_case_normal
-            PlaybackBenchmarkCase.EXPLICIT -> R.string.devtools_playback_benchmark_case_explicit
-            PlaybackBenchmarkCase.KIDS -> R.string.devtools_playback_benchmark_case_kids
+            PlaybackBenchmarkCase.NORMAL -> Res.string.devtools_playback_benchmark_case_normal
+            PlaybackBenchmarkCase.EXPLICIT -> Res.string.devtools_playback_benchmark_case_explicit
+            PlaybackBenchmarkCase.KIDS -> Res.string.devtools_playback_benchmark_case_kids
         },
     )
 
 @Composable
 private fun PlaybackBenchmarkAssertions.failedLabels(): List<String> =
     buildList {
-        if (!exactlyOneProfileAttempt) add(stringResource(R.string.devtools_playback_benchmark_assert_one_player))
-        if (!requestedProfileUsed) add(stringResource(R.string.devtools_playback_benchmark_assert_profile))
-        if (!playerResponseUsable) add(stringResource(R.string.devtools_playback_benchmark_assert_usable))
-        if (!noHttp4xxOrMediaFailure) add(stringResource(R.string.devtools_playback_benchmark_assert_media))
-        if (!stableDuration) add(stringResource(R.string.devtools_playback_benchmark_assert_duration))
-        if (!playbackAdvanced) add(stringResource(R.string.devtools_playback_benchmark_assert_advanced))
-        if (!seekSettled) add(stringResource(R.string.devtools_playback_benchmark_assert_seek))
-        if (!singleViewStart) add(stringResource(R.string.devtools_playback_benchmark_assert_view_start))
-        if (!oneLogicalNonce) add(stringResource(R.string.devtools_playback_benchmark_assert_nonce))
-        if (!nonOverlappingWatchtime) add(stringResource(R.string.devtools_playback_benchmark_assert_watchtime))
-        if (!finalRecorded) add(stringResource(R.string.devtools_playback_benchmark_assert_final))
+        if (!exactlyOneProfileAttempt) add(stringResource(Res.string.devtools_playback_benchmark_assert_one_player))
+        if (!requestedProfileUsed) add(stringResource(Res.string.devtools_playback_benchmark_assert_profile))
+        if (!playerResponseUsable) add(stringResource(Res.string.devtools_playback_benchmark_assert_usable))
+        if (!noHttp4xxOrMediaFailure) add(stringResource(Res.string.devtools_playback_benchmark_assert_media))
+        if (!stableDuration) add(stringResource(Res.string.devtools_playback_benchmark_assert_duration))
+        if (!playbackAdvanced) add(stringResource(Res.string.devtools_playback_benchmark_assert_advanced))
+        if (!seekSettled) add(stringResource(Res.string.devtools_playback_benchmark_assert_seek))
+        if (!singleViewStart) add(stringResource(Res.string.devtools_playback_benchmark_assert_view_start))
+        if (!oneLogicalNonce) add(stringResource(Res.string.devtools_playback_benchmark_assert_nonce))
+        if (!nonOverlappingWatchtime) add(stringResource(Res.string.devtools_playback_benchmark_assert_watchtime))
+        if (!finalRecorded) add(stringResource(Res.string.devtools_playback_benchmark_assert_final))
     }
 
 private val BENCHMARK_SAMPLES =

@@ -27,10 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,6 +57,28 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_font_active
+import com.metrolist.shared.generated.resources.app_font_applied
+import com.metrolist.shared.generated.resources.app_font_checking
+import com.metrolist.shared.generated.resources.app_font_choose
+import com.metrolist.shared.generated.resources.app_font_download_and_use
+import com.metrolist.shared.generated.resources.app_font_download_error
+import com.metrolist.shared.generated.resources.app_font_downloading
+import com.metrolist.shared.generated.resources.app_font_import_custom
+import com.metrolist.shared.generated.resources.app_font_installed
+import com.metrolist.shared.generated.resources.app_font_invalid
+import com.metrolist.shared.generated.resources.app_font_reset
+import com.metrolist.shared.generated.resources.app_font_reset_description
+import com.metrolist.shared.generated.resources.app_language_system
+import com.metrolist.shared.generated.resources.calculating
+import com.metrolist.shared.generated.resources.device_language
+import com.metrolist.shared.generated.resources.language_hinglish
+import com.metrolist.shared.generated.resources.settings_updates_available_description
+import com.metrolist.shared.generated.resources.size_used
+import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
+import com.metrolist.shared.generated.resources.theme_palette_style_system_description
+import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -73,6 +93,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
@@ -91,7 +113,6 @@ fun SettingsScreen(
     onNavigateToArtist: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val playerConnection = LocalPlayerConnection.current
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -106,8 +127,8 @@ fun SettingsScreen(
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
-    val systemDefaultLabel = stringResource(R.string.app_language_system)
-    val hinglishLabel = stringResource(R.string.language_hinglish)
+    val systemDefaultLabel = stringResource(Res.string.app_language_system)
+    val hinglishLabel = stringResource(Res.string.language_hinglish)
     val contentLanguageChoices = rememberAppLanguageChoices()
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
@@ -130,7 +151,7 @@ fun SettingsScreen(
                     }.sortedBy(SettingsChoice::label)
                     .toList()
         }
-    val deviceLanguageLabel = stringResource(R.string.device_language)
+    val deviceLanguageLabel = stringResource(Res.string.device_language)
     val lyricsTargetLanguageChoices =
         remember(contentLanguageChoices, deviceLanguageLabel) {
             listOf(SettingsChoice("device", deviceLanguageLabel)) + contentLanguageChoices.drop(1)
@@ -154,7 +175,7 @@ fun SettingsScreen(
     val hasCustomFont = AppFontManager.hasImportedFont(context, customFontFile)
     var downloadingFontId by remember { mutableStateOf<String?>(null) }
     var installedFontIds by remember { mutableStateOf<Set<String>?>(null) }
-    val importCustomFontLabel = stringResource(R.string.app_font_import_custom)
+    val importCustomFontLabel = stringResource(Res.string.app_font_import_custom)
     LaunchedEffect(downloadingFontId) {
         installedFontIds = QuickFontManager.downloadedFontIds(context)
     }
@@ -168,9 +189,9 @@ fun SettingsScreen(
                         SharedPreferences.shared.androidCustomFontFile = font.fileName
                         SharedPreferences.shared.androidCustomFontName = font.displayName
                         SharedPreferences.shared.androidActiveFontId = QuickFontManager.CUSTOM_ID
-                        Toast.makeText(context, resources.getString(R.string.app_font_applied, font.displayName), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(Res.string.app_font_applied, font.displayName), Toast.LENGTH_SHORT).show()
                     }.onFailure {
-                        Toast.makeText(context, R.string.app_font_invalid, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, getString(Res.string.app_font_invalid), Toast.LENGTH_LONG).show()
                     }
             }
         }
@@ -178,8 +199,8 @@ fun SettingsScreen(
         listOf(
             SettingsHostAction(
                 id = "resetFont",
-                title = stringResource(R.string.app_font_reset),
-                description = stringResource(R.string.app_font_reset_description),
+                title = stringResource(Res.string.app_font_reset),
+                description = stringResource(Res.string.app_font_reset_description),
                 onClick = {
                     SharedPreferences.shared.appFont = FontOption.SYSTEM
                     SharedPreferences.shared.androidActiveFontId = QuickFontManager.SYSTEM_ID
@@ -190,7 +211,7 @@ fun SettingsScreen(
             ),
             SettingsHostAction(
                 id = "importFont",
-                title = stringResource(R.string.app_font_choose),
+                title = stringResource(Res.string.app_font_choose),
                 description = if (hasCustomFont) SharedPreferences.shared.androidCustomFontName else importCustomFontLabel,
                 onClick = {
                     fontPicker.launch(
@@ -215,11 +236,11 @@ fun SettingsScreen(
                 title = fontName,
                 description =
                     when {
-                        downloadingFontId == font.id -> stringResource(R.string.app_font_downloading, fontName)
-                        installedFontIds == null -> stringResource(R.string.app_font_checking)
-                        isActive -> stringResource(R.string.app_font_active)
-                        isDownloaded -> stringResource(R.string.app_font_installed)
-                        else -> stringResource(R.string.app_font_download_and_use)
+                        downloadingFontId == font.id -> stringResource(Res.string.app_font_downloading, fontName)
+                        installedFontIds == null -> stringResource(Res.string.app_font_checking)
+                        isActive -> stringResource(Res.string.app_font_active)
+                        isDownloaded -> stringResource(Res.string.app_font_installed)
+                        else -> stringResource(Res.string.app_font_download_and_use)
                     },
                 enabled = installedFontIds != null && downloadingFontId == null,
                 onClick = {
@@ -238,7 +259,7 @@ fun SettingsScreen(
                                     Toast
                                         .makeText(
                                             context,
-                                            resources.getString(R.string.app_font_download_error, fontName),
+                                            getString(Res.string.app_font_download_error, fontName),
                                             Toast.LENGTH_LONG,
                                         ).show()
                                 }
@@ -329,9 +350,9 @@ fun SettingsScreen(
                     bottomContentPadding = miniPlayerInset,
                     storageSummary =
                         if (isCalculatingCacheSize) {
-                            stringResource(R.string.calculating)
+                            stringResource(Res.string.calculating)
                         } else {
-                            stringResource(R.string.size_used, formatFileSize(totalCacheSize))
+                            stringResource(Res.string.size_used, formatFileSize(totalCacheSize))
                         },
                     updateSummary =
                         if (
@@ -340,9 +361,9 @@ fun SettingsScreen(
                             appUpdateState is AppUpdateState.Downloaded ||
                             (appUpdateState as? AppUpdateState.Error)?.release != null
                         ) {
-                            stringResource(R.string.settings_updates_available_description)
+                            stringResource(Res.string.settings_updates_available_description)
                         } else {
-                            stringResource(R.string.updates_no_updates)
+                            stringResource(Res.string.updates_no_updates)
                         },
                     availablePages = availablePages,
                     customPageIcons =
@@ -361,7 +382,7 @@ fun SettingsScreen(
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                             SharedPreferences.shared.dynamicTheme,
                     paletteStyleDescription =
-                        stringResource(R.string.theme_palette_style_system_description).takeUnless {
+                        stringResource(Res.string.theme_palette_style_system_description).takeUnless {
                             Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                                 SharedPreferences.shared.dynamicTheme
                         },
@@ -514,7 +535,7 @@ fun SettingsScreen(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
-                    spotifyError = resources.getString(R.string.spotify_import_error_sign_in_failed)
+                    spotifyError = getString(Res.string.spotify_import_error_sign_in_failed)
                 } finally {
                     spotifyCookie = null
                 }

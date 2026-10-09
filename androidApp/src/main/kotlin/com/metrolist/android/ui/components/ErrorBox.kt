@@ -18,21 +18,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.error_occurred
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ErrorBox(error: String) {
+    val copiedText = stringResource(Res.string.copied)
+
     val context = LocalContext.current
-    val resources = LocalResources.current
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     Box {
-        Text(stringResource(R.string.error_occurred))
+        Text(stringResource(Res.string.error_occurred))
 
         Spacer(Modifier.height(8.dp))
 
@@ -46,7 +48,7 @@ fun ErrorBox(error: String) {
                 .clickable(
                     onClick = {
                         cm.setPrimaryClip(ClipData.newPlainText("text", error))
-                        Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
                     },
                 ),
         ) {

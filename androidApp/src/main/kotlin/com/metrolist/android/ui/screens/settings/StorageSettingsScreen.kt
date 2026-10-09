@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,16 +76,65 @@ import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.animated_cover_cache
+import com.metrolist.shared.generated.resources.cache_size_warning_message
+import com.metrolist.shared.generated.resources.cache_size_warning_title
+import com.metrolist.shared.generated.resources.calculating
+import com.metrolist.shared.generated.resources.canvas_cache
+import com.metrolist.shared.generated.resources.change_folder
+import com.metrolist.shared.generated.resources.clear_all_downloads
+import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
+import com.metrolist.shared.generated.resources.clear_animated_cover_cache
+import com.metrolist.shared.generated.resources.clear_animated_cover_cache_dialog
+import com.metrolist.shared.generated.resources.clear_canvas_cache
+import com.metrolist.shared.generated.resources.clear_canvas_cache_dialog
+import com.metrolist.shared.generated.resources.clear_image_cache
+import com.metrolist.shared.generated.resources.clear_image_cache_dialog
+import com.metrolist.shared.generated.resources.clear_music_video_cache
+import com.metrolist.shared.generated.resources.clear_music_video_cache_desc
+import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
+import com.metrolist.shared.generated.resources.clear_song_cache
+import com.metrolist.shared.generated.resources.clear_song_cache_dialog
+import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.disable
+import com.metrolist.shared.generated.resources.download_location
+import com.metrolist.shared.generated.resources.downloaded_songs
+import com.metrolist.shared.generated.resources.downloads
+import com.metrolist.shared.generated.resources.image_cache
+import com.metrolist.shared.generated.resources.max_animated_cover_cache_size
+import com.metrolist.shared.generated.resources.max_canvas_cache_size
+import com.metrolist.shared.generated.resources.max_image_cache_size
+import com.metrolist.shared.generated.resources.max_song_cache_size
+import com.metrolist.shared.generated.resources.music_video_quality
+import com.metrolist.shared.generated.resources.music_video_quality_auto
+import com.metrolist.shared.generated.resources.music_video_quality_resolution
+import com.metrolist.shared.generated.resources.select_download_directory
+import com.metrolist.shared.generated.resources.size_used
+import com.metrolist.shared.generated.resources.song_cache
+import com.metrolist.shared.generated.resources.song_cache_directory
+import com.metrolist.shared.generated.resources.song_cache_location
+import com.metrolist.shared.generated.resources.song_cache_location_custom
+import com.metrolist.shared.generated.resources.song_cache_location_custom_desc
+import com.metrolist.shared.generated.resources.song_cache_location_internal
+import com.metrolist.shared.generated.resources.song_cache_location_internal_desc
+import com.metrolist.shared.generated.resources.song_cache_location_shared_media
+import com.metrolist.shared.generated.resources.song_cache_location_shared_media_desc
+import com.metrolist.shared.generated.resources.storage
+import com.metrolist.shared.generated.resources.storage_in_total
+import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @OptIn(
     ExperimentalCoilApi::class,
@@ -107,10 +155,10 @@ fun StorageSettingsScreen(
     val animatedArtworkService: AnimatedArtworkService = koinInject()
 
     // Pre-compute strings for use in non-composable callbacks
-    val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
-    val imageCacheTypeString = stringResource(R.string.image_cache).lowercase()
-    val canvasCacheTypeString = stringResource(R.string.canvas_cache).lowercase()
-    val animatedCoverCacheTypeString = stringResource(R.string.animated_cover_cache).lowercase()
+    val songCacheTypeString = stringResource(Res.string.song_cache).lowercase()
+    val imageCacheTypeString = stringResource(Res.string.image_cache).lowercase()
+    val canvasCacheTypeString = stringResource(Res.string.canvas_cache).lowercase()
+    val animatedCoverCacheTypeString = stringResource(Res.string.animated_cover_cache).lowercase()
 
     var clearSongCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
@@ -189,31 +237,31 @@ fun StorageSettingsScreen(
         }
     val totalLimitLabel =
         if (maxSongCacheSize == -1) {
-            stringResource(R.string.unlimited)
+            stringResource(Res.string.unlimited)
         } else {
             formatFileSize(totalLimitBytes)
         }
     val totalSizeText =
         if (isCalculatingSizes) {
-            stringResource(R.string.calculating)
+            stringResource(Res.string.calculating)
         } else {
-            stringResource(R.string.size_used, formatFileSize(totalCacheSize))
+            stringResource(Res.string.size_used, formatFileSize(totalCacheSize))
         }
     val songCacheSizeText =
         if (isCalculatingSizes) {
-            stringResource(R.string.calculating)
+            stringResource(Res.string.calculating)
         } else {
             formatFileSize(songCacheSize)
         }
     val imageCacheSizeText =
         if (isCalculatingSizes) {
-            stringResource(R.string.calculating)
+            stringResource(Res.string.calculating)
         } else {
             formatFileSize(imageCacheSize)
         }
     val downloadSizeText =
         if (isCalculatingSizes) {
-            stringResource(R.string.calculating)
+            stringResource(Res.string.calculating)
         } else {
             formatFileSize(downloadSize)
         }
@@ -255,7 +303,7 @@ fun StorageSettingsScreen(
         label = "imageCacheProgress",
     )
 
-    val canvasCacheSizeText = if (isCalculatingSizes) stringResource(R.string.calculating) else formatFileSize(canvasCacheSize)
+    val canvasCacheSizeText = if (isCalculatingSizes) stringResource(Res.string.calculating) else formatFileSize(canvasCacheSize)
     val canvasCacheProgress =
         if (maxCanvasCacheSize > 0) {
             (canvasCacheSize.toFloat() / (maxCanvasCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
@@ -265,7 +313,7 @@ fun StorageSettingsScreen(
 
     val animatedCoverCacheSizeText =
         if (isCalculatingSizes) {
-            stringResource(R.string.calculating)
+            stringResource(Res.string.calculating)
         } else {
             formatFileSize(animatedCoverCacheSize)
         }
@@ -365,8 +413,8 @@ fun StorageSettingsScreen(
     if (clearSongCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearSongCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_song_cache)) },
-            text = { Text(stringResource(R.string.clear_song_cache_dialog)) },
+            title = { Text(stringResource(Res.string.clear_song_cache)) },
+            text = { Text(stringResource(Res.string.clear_song_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -382,14 +430,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_song_cache),
+                        stringResource(Res.string.clear_song_cache),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearSongCacheDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -399,8 +447,8 @@ fun StorageSettingsScreen(
     if (clearImageCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearImageCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_image_cache)) },
-            text = { Text(stringResource(R.string.clear_image_cache_dialog)) },
+            title = { Text(stringResource(Res.string.clear_image_cache)) },
+            text = { Text(stringResource(Res.string.clear_image_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -417,14 +465,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_image_cache),
+                        stringResource(Res.string.clear_image_cache),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearImageCacheDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -434,8 +482,8 @@ fun StorageSettingsScreen(
     if (clearDownloadsDialog) {
         AlertDialog(
             onDismissRequest = { clearDownloadsDialog = false },
-            title = { Text(stringResource(R.string.clear_all_downloads)) },
-            text = { Text(stringResource(R.string.clear_all_downloads_dialog)) },
+            title = { Text(stringResource(Res.string.clear_all_downloads)) },
+            text = { Text(stringResource(Res.string.clear_all_downloads_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -450,14 +498,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_all_downloads),
+                        stringResource(Res.string.clear_all_downloads),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearDownloadsDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -467,8 +515,8 @@ fun StorageSettingsScreen(
     if (clearCanvasCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearCanvasCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_canvas_cache)) },
-            text = { Text(stringResource(R.string.clear_canvas_cache_dialog)) },
+            title = { Text(stringResource(Res.string.clear_canvas_cache)) },
+            text = { Text(stringResource(Res.string.clear_canvas_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -482,14 +530,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_canvas_cache),
+                        stringResource(Res.string.clear_canvas_cache),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearCanvasCacheDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -499,8 +547,8 @@ fun StorageSettingsScreen(
     if (clearAnimatedCoverCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearAnimatedCoverCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_animated_cover_cache)) },
-            text = { Text(stringResource(R.string.clear_animated_cover_cache_dialog)) },
+            title = { Text(stringResource(Res.string.clear_animated_cover_cache)) },
+            text = { Text(stringResource(Res.string.clear_animated_cover_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -517,14 +565,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_animated_cover_cache),
+                        stringResource(Res.string.clear_animated_cover_cache),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearAnimatedCoverCacheDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -534,8 +582,8 @@ fun StorageSettingsScreen(
     if (clearMusicVideoCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearMusicVideoCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_music_video_cache)) },
-            text = { Text(stringResource(R.string.clear_music_video_cache_dialog)) },
+            title = { Text(stringResource(Res.string.clear_music_video_cache)) },
+            text = { Text(stringResource(Res.string.clear_music_video_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -549,14 +597,14 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.clear_music_video_cache),
+                        stringResource(Res.string.clear_music_video_cache),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearMusicVideoCacheDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -569,11 +617,11 @@ fun StorageSettingsScreen(
                 showCacheWarningDialog = false
                 cacheSliderRevision++
             },
-            title = { Text(stringResource(R.string.cache_size_warning_title)) },
+            title = { Text(stringResource(Res.string.cache_size_warning_title)) },
             text = {
                 Text(
                     stringResource(
-                        R.string.cache_size_warning_message,
+                        Res.string.cache_size_warning_message,
                         formatFileSize(cacheWarningUsage),
                         cacheWarningType,
                     ),
@@ -587,7 +635,7 @@ fun StorageSettingsScreen(
                     },
                 ) {
                     Text(
-                        stringResource(R.string.continue_action),
+                        stringResource(Res.string.continue_action),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -599,7 +647,7 @@ fun StorageSettingsScreen(
                         cacheSliderRevision++
                     },
                 ) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -609,7 +657,7 @@ fun StorageSettingsScreen(
     if (cacheLocationDialog) {
         AlertDialog(
             onDismissRequest = { cacheLocationDialog = false },
-            title = { Text(stringResource(R.string.song_cache_location)) },
+            title = { Text(stringResource(Res.string.song_cache_location)) },
             text = {
                 Column {
                     TextButton(
@@ -619,7 +667,7 @@ fun StorageSettingsScreen(
                             cacheLocationDialog = false
                         },
                     ) {
-                        Text(stringResource(R.string.song_cache_location_internal))
+                        Text(stringResource(Res.string.song_cache_location_internal))
                     }
                     TextButton(
                         onClick = {
@@ -628,7 +676,7 @@ fun StorageSettingsScreen(
                             cacheLocationDialog = false
                         },
                     ) {
-                        Text(stringResource(R.string.song_cache_location_shared_media))
+                        Text(stringResource(Res.string.song_cache_location_shared_media))
                     }
                 }
             },
@@ -640,7 +688,7 @@ fun StorageSettingsScreen(
     if (musicVideoQualityDialog) {
         AlertDialog(
             onDismissRequest = { musicVideoQualityDialog = false },
-            title = { Text(stringResource(R.string.music_video_quality)) },
+            title = { Text(stringResource(Res.string.music_video_quality)) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
                     items(MusicVideoQuality.entries) { option ->
@@ -658,8 +706,8 @@ fun StorageSettingsScreen(
                             RadioButton(selected = musicVideoQuality == option, onClick = null)
                             Text(
                                 when (option) {
-                                    MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
-                                    else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
+                                    MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
+                                    else -> stringResource(Res.string.music_video_quality_resolution, option.name.drop(1))
                                 },
                                 modifier = Modifier.padding(start = 8.dp),
                             )
@@ -675,7 +723,7 @@ fun StorageSettingsScreen(
     if (downloadLocationDialog) {
         AlertDialog(
             onDismissRequest = { downloadLocationDialog = false },
-            title = { Text(stringResource(R.string.download_location)) },
+            title = { Text(stringResource(Res.string.download_location)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -692,7 +740,7 @@ fun StorageSettingsScreen(
                             onClick = null,
                         )
                         Text(
-                            stringResource(R.string.song_cache_location_internal),
+                            stringResource(Res.string.song_cache_location_internal),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -718,7 +766,7 @@ fun StorageSettingsScreen(
                             onClick = null,
                         )
                         Text(
-                            stringResource(R.string.song_cache_location_shared_media),
+                            stringResource(Res.string.song_cache_location_shared_media),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -737,7 +785,7 @@ fun StorageSettingsScreen(
                             onClick = null,
                         )
                         Text(
-                            stringResource(R.string.song_cache_location_custom),
+                            stringResource(Res.string.song_cache_location_custom),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -749,7 +797,7 @@ fun StorageSettingsScreen(
     }
 
     SettingsSubScreen(
-        title = stringResource(R.string.storage),
+        title = stringResource(Res.string.storage),
         onNavigateBack = onNavigateBack,
     ) {
         Column(
@@ -771,7 +819,7 @@ fun StorageSettingsScreen(
                         style = MaterialTheme.typography.headlineLarge,
                     )
                     Text(
-                        text = stringResource(R.string.storage_in_total, totalLimitLabel),
+                        text = stringResource(Res.string.storage_in_total, totalLimitLabel),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -796,32 +844,32 @@ fun StorageSettingsScreen(
             ) {
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Download,
-                    label = stringResource(R.string.downloads),
+                    label = stringResource(Res.string.downloads),
                     sizeText = downloadSizeText,
                     progress = downloadProgress,
                     isFirst = true,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.MusicNote,
-                    label = stringResource(R.string.song_cache),
+                    label = stringResource(Res.string.song_cache),
                     sizeText = songCacheSizeText,
                     progress = songCacheProgress,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Image,
-                    label = stringResource(R.string.image_cache),
+                    label = stringResource(Res.string.image_cache),
                     sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Equalizer,
-                    label = stringResource(R.string.animated_cover_cache),
+                    label = stringResource(Res.string.animated_cover_cache),
                     sizeText = animatedCoverCacheSizeText,
                     progress = animatedCoverProgress,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Equalizer,
-                    label = stringResource(R.string.canvas_cache),
+                    label = stringResource(Res.string.canvas_cache),
                     sizeText = canvasCacheSizeText,
                     progress = canvasCacheProgress,
                     isLast = true,
@@ -829,12 +877,12 @@ fun StorageSettingsScreen(
             }
 
             SettingsSubScreenGroup(
-                items = listOf(SettingsSubScreenItem(title = stringResource(R.string.downloads), onClick = onNavigateToDownloads)),
+                items = listOf(SettingsSubScreenItem(title = stringResource(Res.string.downloads), onClick = onNavigateToDownloads)),
             )
 
             // ===== DOWNLOADS SECTION =====
             SettingsSubScreenGroup(
-                title = stringResource(R.string.downloads),
+                title = stringResource(Res.string.downloads),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -842,10 +890,10 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.downloaded_songs),
+                                title = stringResource(Res.string.downloaded_songs),
                                 description =
                                     audioCacheManager.downloadDirectoryLabel(
-                                        stringResource(R.string.song_cache_location_internal),
+                                        stringResource(Res.string.song_cache_location_internal),
                                     ),
                             ),
                         isFirst = true,
@@ -855,12 +903,12 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.download_location),
+                                title = stringResource(Res.string.download_location),
                                 description =
                                     when (downloadLocation) {
                                         AudioCacheManager.LOCATION_SHARED_MEDIA -> {
                                             audioCacheManager.downloadDirectoryLabel(
-                                                stringResource(R.string.song_cache_location_internal),
+                                                stringResource(Res.string.song_cache_location_internal),
                                             )
                                         }
 
@@ -869,15 +917,15 @@ fun StorageSettingsScreen(
                                             if (customPath.isNotBlank()) {
                                                 AudioCacheManager.formatDocumentTreeUriLabel(
                                                     customPath,
-                                                    stringResource(R.string.song_cache_location_internal),
+                                                    stringResource(Res.string.song_cache_location_internal),
                                                 )
                                             } else {
-                                                stringResource(R.string.song_cache_location_custom_desc)
+                                                stringResource(Res.string.song_cache_location_custom_desc)
                                             }
                                         }
 
                                         else -> {
-                                            stringResource(R.string.song_cache_location_internal_desc)
+                                            stringResource(Res.string.song_cache_location_internal_desc)
                                         }
                                     },
                                 onClick = { downloadLocationDialog = true },
@@ -889,8 +937,8 @@ fun StorageSettingsScreen(
                         SettingsSubScreenItemRow(
                             item =
                                 SettingsSubScreenItem(
-                                    title = stringResource(R.string.change_folder),
-                                    description = stringResource(R.string.select_download_directory),
+                                    title = stringResource(Res.string.change_folder),
+                                    description = stringResource(Res.string.select_download_directory),
                                     onClick = { customFolderPickerLauncher.launch(null) },
                                 ),
                             isFirst = false,
@@ -900,7 +948,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_all_downloads),
+                                title = stringResource(Res.string.clear_all_downloads),
                                 onClick = { clearDownloadsDialog = true },
                             ),
                         isFirst = false,
@@ -911,7 +959,7 @@ fun StorageSettingsScreen(
 
             // ===== MUSIC VIDEO SECTION =====
             SettingsSubScreenGroup(
-                title = stringResource(R.string.music_video_quality),
+                title = stringResource(Res.string.music_video_quality),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -919,11 +967,11 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.music_video_quality),
+                                title = stringResource(Res.string.music_video_quality),
                                 description =
                                     when (musicVideoQuality) {
-                                        MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
-                                        else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
+                                        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
+                                        else -> stringResource(Res.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
                                     },
                                 onClick = { musicVideoQualityDialog = true },
                             ),
@@ -933,8 +981,8 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_music_video_cache),
-                                description = stringResource(R.string.clear_music_video_cache_desc),
+                                title = stringResource(Res.string.clear_music_video_cache),
+                                description = stringResource(Res.string.clear_music_video_cache_desc),
                                 onClick = { clearMusicVideoCacheDialog = true },
                             ),
                         isFirst = false,
@@ -945,7 +993,7 @@ fun StorageSettingsScreen(
 
             // ===== SONG CACHE SECTION =====
             SettingsSubScreenGroup(
-                title = stringResource(R.string.song_cache),
+                title = stringResource(Res.string.song_cache),
             ) {
                 val songCacheValues =
                     remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
@@ -955,11 +1003,11 @@ fun StorageSettingsScreen(
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
-                        title = stringResource(R.string.max_song_cache_size),
+                        title = stringResource(Res.string.max_song_cache_size),
                         subtitle =
                             when (maxSongCacheSize) {
-                                0 -> "$songCacheSizeText/${stringResource(R.string.disable)}"
-                                -1 -> "$songCacheSizeText/${stringResource(R.string.unlimited)}"
+                                0 -> "$songCacheSizeText/${stringResource(Res.string.disable)}"
+                                -1 -> "$songCacheSizeText/${stringResource(Res.string.unlimited)}"
                                 else -> "$songCacheSizeText/${formatFileSize(maxSongCacheSize * 1024 * 1024L)}"
                             },
                         value =
@@ -989,17 +1037,17 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.song_cache_location),
+                                title = stringResource(Res.string.song_cache_location),
                                 description =
                                     when (audioCacheLocation) {
                                         AudioCacheManager.LOCATION_SHARED_MEDIA -> {
                                             stringResource(
-                                                R.string.song_cache_location_shared_media_desc,
+                                                Res.string.song_cache_location_shared_media_desc,
                                             )
                                         }
 
                                         else -> {
-                                            stringResource(R.string.song_cache_location_internal_desc)
+                                            stringResource(Res.string.song_cache_location_internal_desc)
                                         }
                                     },
                                 onClick = { cacheLocationDialog = true },
@@ -1011,7 +1059,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.song_cache_directory),
+                                title = stringResource(Res.string.song_cache_directory),
                                 description = audioCacheManager.cacheDirectoryLabel(),
                             ),
                         isFirst = false,
@@ -1022,7 +1070,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_song_cache),
+                                title = stringResource(Res.string.clear_song_cache),
                                 onClick = { clearSongCacheDialog = true },
                             ),
                         isFirst = false,
@@ -1033,7 +1081,7 @@ fun StorageSettingsScreen(
 
             // ===== IMAGE CACHE SECTION =====
             SettingsSubScreenGroup(
-                title = stringResource(R.string.image_cache),
+                title = stringResource(Res.string.image_cache),
             ) {
                 val imageCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
@@ -1042,10 +1090,10 @@ fun StorageSettingsScreen(
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
-                        title = stringResource(R.string.max_image_cache_size),
+                        title = stringResource(Res.string.max_image_cache_size),
                         subtitle =
                             when (maxImageCacheSize) {
-                                0 -> "$imageCacheSizeText/${stringResource(R.string.disable)}"
+                                0 -> "$imageCacheSizeText/${stringResource(Res.string.disable)}"
                                 else -> "$imageCacheSizeText/${formatFileSize(maxImageCacheSize * 1024 * 1024L)}"
                             },
                         value =
@@ -1076,7 +1124,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_image_cache),
+                                title = stringResource(Res.string.clear_image_cache),
                                 onClick = { clearImageCacheDialog = true },
                             ),
                         isFirst = false,
@@ -1087,7 +1135,7 @@ fun StorageSettingsScreen(
 
             // ===== ANIMATED COVER CACHE SECTION =====
             SettingsSubScreenGroup(
-                title = stringResource(R.string.animated_cover_cache),
+                title = stringResource(Res.string.animated_cover_cache),
             ) {
                 val animatedCoverCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
@@ -1096,10 +1144,10 @@ fun StorageSettingsScreen(
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
-                        title = stringResource(R.string.max_animated_cover_cache_size),
+                        title = stringResource(Res.string.max_animated_cover_cache_size),
                         subtitle =
                             when (maxAnimatedCoverCacheSize) {
-                                0 -> "$animatedCoverCacheSizeText/${stringResource(R.string.disable)}"
+                                0 -> "$animatedCoverCacheSizeText/${stringResource(Res.string.disable)}"
 
                                 else -> "$animatedCoverCacheSizeText/${formatFileSize(
                                     maxAnimatedCoverCacheSize * 1024 * 1024L,
@@ -1132,7 +1180,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_animated_cover_cache),
+                                title = stringResource(Res.string.clear_animated_cover_cache),
                                 onClick = { clearAnimatedCoverCacheDialog = true },
                             ),
                         isFirst = false,
@@ -1141,7 +1189,7 @@ fun StorageSettingsScreen(
                 }
             }
             SettingsSubScreenGroup(
-                title = stringResource(R.string.canvas_cache),
+                title = stringResource(Res.string.canvas_cache),
             ) {
                 val canvasCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
@@ -1150,10 +1198,10 @@ fun StorageSettingsScreen(
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
-                        title = stringResource(R.string.max_canvas_cache_size),
+                        title = stringResource(Res.string.max_canvas_cache_size),
                         subtitle =
                             when (maxCanvasCacheSize) {
-                                0 -> "$canvasCacheSizeText/${stringResource(R.string.disable)}"
+                                0 -> "$canvasCacheSizeText/${stringResource(Res.string.disable)}"
 
                                 else -> "$canvasCacheSizeText/${formatFileSize(
                                     maxCanvasCacheSize * 1024 * 1024L,
@@ -1190,7 +1238,7 @@ fun StorageSettingsScreen(
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
-                                title = stringResource(R.string.clear_canvas_cache),
+                                title = stringResource(Res.string.clear_canvas_cache),
                                 onClick = { clearCanvasCacheDialog = true },
                             ),
                         isFirst = false,

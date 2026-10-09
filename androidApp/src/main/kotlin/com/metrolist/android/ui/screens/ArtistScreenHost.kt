@@ -25,14 +25,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.AnimatedCoverVideo
@@ -43,6 +40,12 @@ import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.share_album
+import com.metrolist.shared.generated.resources.share_artist
+import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
@@ -56,6 +59,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.screens.ArtistScreen
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -74,12 +78,16 @@ fun ArtistScreenHost(
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
+    val shareArtistText = stringResource(Res.string.share_artist)
+    val sharePlaylistText = stringResource(Res.string.share_playlist)
+    val shareAlbumText = stringResource(Res.string.share_album)
+    val shareSongText = stringResource(Res.string.share_song)
+
     val playerConnection = LocalPlayerConnection.current
     val currentSong = playerConnection?.currentSong?.collectAsState()?.value
     val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
     val uiState by viewModel.shared.uiState.collectAsState()
     val info = uiState.artistInfo
     val sections = uiState.sections
@@ -178,7 +186,7 @@ fun ArtistScreenHost(
                 if (title !in uiState.failedSections) viewModel.shared.loadSection(title)
             }
             if (title in uiState.failedSections) {
-                TextButton(onClick = { viewModel.shared.loadSection(title) }) { Text(stringResource(R.string.retry)) }
+                TextButton(onClick = { viewModel.shared.loadSection(title) }) { Text(stringResource(Res.string.retry)) }
             } else {
                 ContainedLoadingIndicator()
             }
@@ -263,7 +271,7 @@ fun ArtistScreenHost(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/channel/${artist.id}")
                                 },
-                                resources.getString(R.string.share_artist),
+                                shareArtistText,
                             ),
                         )
                     },
@@ -282,7 +290,7 @@ fun ArtistScreenHost(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
                                 },
-                                resources.getString(R.string.share_playlist),
+                                sharePlaylistText,
                             ),
                         )
                     },
@@ -301,7 +309,7 @@ fun ArtistScreenHost(
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/channel/$artistId")
                                     },
-                                    resources.getString(R.string.share_artist),
+                                    shareArtistText,
                                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                         context.startActivitySafely(chooser)
                     },
@@ -321,7 +329,7 @@ fun ArtistScreenHost(
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${album.id}")
                                     },
-                                    resources.getString(R.string.share_album),
+                                    shareAlbumText,
                                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                         context.startActivitySafely(chooser)
                     },
@@ -352,7 +360,7 @@ fun ArtistScreenHost(
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                                     },
-                                    resources.getString(R.string.share_song),
+                                    shareSongText,
                                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                         context.startActivitySafely(chooser)
                     },

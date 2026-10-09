@@ -14,11 +14,12 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.net.toUri
-import com.metrolist.android.R
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
@@ -42,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okhttp3.Request
+import org.jetbrains.compose.resources.getString
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -466,7 +468,7 @@ class AudioCacheManager(
                 CachedAudioEntity(
                     songId = song.id,
                     title = song.title,
-                    artist = song.artists.joinToString(", ") { it.name }.ifBlank { context.getString(R.string.unknown_artist) },
+                    artist = song.artists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown_artist) },
                     album = song.album?.name,
                     thumbnailUrl = song.thumbnail,
                     filePath = storedPath,

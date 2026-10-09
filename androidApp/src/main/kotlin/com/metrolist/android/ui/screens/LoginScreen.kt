@@ -57,15 +57,28 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
-import com.metrolist.android.R
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.choose_youtube_channel
+import com.metrolist.shared.generated.resources.choose_youtube_channel_description
+import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.page_load_failed_with_error
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.sign_in_on_tv
+import com.metrolist.shared.generated.resources.sign_in_to_youtube_music
+import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.generated.resources.token_login
+import com.metrolist.shared.generated.resources.tv_sign_in_warning
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AccountPickerList
@@ -80,6 +93,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 private enum class LoginStage {
@@ -153,14 +168,14 @@ fun LoginScreen(
 ) {
     BlockScreenshots()
 
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
     val authManager = AuthManager()
     val coroutineScope = rememberCoroutineScope()
     var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val loginError = stringResource(R.string.login_failed_with_error, stringResource(R.string.error))
+    val loginError = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))
     val isTv = LocalIsTv.current
     var tvWarningAccepted by remember { mutableStateOf(!isTv) }
     val tvWebViewFocusRequester = remember { FocusRequester() }
@@ -335,7 +350,7 @@ fun LoginScreen(
                 coroutineScope.launch {
                     val authData =
                         extractAuthData(webViewRef) ?: run {
-                            errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                            errorMessage = getString(Res.string.authentication_data_extraction_failed)
                             loginStage = LoginStage.Authenticating
                             return@launch
                         }
@@ -347,7 +362,7 @@ fun LoginScreen(
                 coroutineScope.launch {
                     val authData =
                         extractAuthData(webViewRef) ?: run {
-                            errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                            errorMessage = getString(Res.string.authentication_data_extraction_failed)
                             loginStage = LoginStage.Authenticating
                             return@launch
                         }
@@ -366,12 +381,12 @@ fun LoginScreen(
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(if (isSwitchingChannel) R.string.switch_youtube_channel else R.string.sign_in_to_youtube_music),
+                        stringResource(if (isSwitchingChannel) Res.string.switch_youtube_channel else Res.string.sign_in_to_youtube_music),
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
                 colors =
@@ -443,7 +458,7 @@ fun LoginScreen(
                                             "LoginScreen",
                                             "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
-                                        errorMessage = resources.getString(R.string.page_load_failed_with_error, error.description)
+                                        scope.launch { errorMessage = getString(Res.string.page_load_failed_with_error, error.description) }
                                         isLoading = false
                                     }
 
@@ -533,18 +548,18 @@ fun LoginScreen(
             if (!tvWarningAccepted) {
                 AlertDialog(
                     onDismissRequest = onNavigateBack,
-                    title = { Text(stringResource(R.string.sign_in_on_tv)) },
-                    text = { Text(stringResource(R.string.tv_sign_in_warning)) },
+                    title = { Text(stringResource(Res.string.sign_in_on_tv)) },
+                    text = { Text(stringResource(Res.string.tv_sign_in_warning)) },
                     dismissButton = {
                         Row {
                             TextButton(
                                 onClick = onNavigateToTokenLogin,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                            ) { Text(stringResource(R.string.token_login)) }
+                            ) { Text(stringResource(Res.string.token_login)) }
                             TextButton(
                                 onClick = onNavigateBack,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                            ) { Text(stringResource(R.string.cancel)) }
+                            ) { Text(stringResource(Res.string.cancel)) }
                         }
                     },
                     confirmButton = {
@@ -554,7 +569,7 @@ fun LoginScreen(
                                 Modifier.tvFocusHighlight(
                                     RoundedCornerShape(100.dp),
                                 ),
-                        ) { Text(stringResource(R.string.continue_action)) }
+                        ) { Text(stringResource(Res.string.continue_action)) }
                     },
                 )
             }
@@ -586,7 +601,7 @@ fun LoginScreen(
                         },
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
-                        Text(stringResource(R.string.retry))
+                        Text(stringResource(Res.string.retry))
                     }
                 }
             }
@@ -596,13 +611,13 @@ fun LoginScreen(
                 if (accounts != null) {
                     AlertDialog(
                         onDismissRequest = { },
-                        title = { Text(stringResource(R.string.choose_youtube_channel)) },
+                        title = { Text(stringResource(Res.string.choose_youtube_channel)) },
                         text = {
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.choose_youtube_channel_description),
+                                    text = stringResource(Res.string.choose_youtube_channel_description),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -627,7 +642,7 @@ fun LoginScreen(
                                         coroutineScope.launch {
                                             val authData =
                                                 extractAuthData(webViewRef) ?: run {
-                                                    errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                                                    errorMessage = getString(Res.string.authentication_data_extraction_failed)
                                                     loginStage = LoginStage.Authenticating
                                                     return@launch
                                                 }
@@ -638,7 +653,7 @@ fun LoginScreen(
                                     }
                                 },
                             ) {
-                                Text(stringResource(R.string.continue_action))
+                                Text(stringResource(Res.string.continue_action))
                             }
                         },
                     )

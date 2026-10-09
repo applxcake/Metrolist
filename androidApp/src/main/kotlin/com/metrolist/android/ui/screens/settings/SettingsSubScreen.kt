@@ -51,17 +51,19 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.beta_tag
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.
@@ -99,7 +101,7 @@ fun SettingsSubScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
                 actions = actions,
@@ -162,7 +164,7 @@ fun SettingsSubScreenGroup(
     ) {
         title?.let {
             Text(
-                text = if (isBeta) "$it ${stringResource(R.string.beta_tag)}" else it,
+                text = if (isBeta) "$it ${stringResource(Res.string.beta_tag)}" else it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = titleColor,
                 modifier =
@@ -339,7 +341,7 @@ internal fun SettingsSubScreenItemRow(
             modifier = Modifier.weight(1f),
         ) {
             Text(
-                text = if (item.isBeta) "${item.title} ${stringResource(R.string.beta_tag)}" else item.title,
+                text = if (item.isBeta) "${item.title} ${stringResource(Res.string.beta_tag)}" else item.title,
                 style =
                     MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.W500,

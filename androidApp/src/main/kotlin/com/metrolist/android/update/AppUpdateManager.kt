@@ -14,6 +14,9 @@ import androidx.core.content.FileProvider
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.updates_notification_text
+import com.metrolist.shared.generated.resources.updates_notification_title
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Request
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.security.MessageDigest
 
@@ -310,7 +314,7 @@ object AppUpdateManager {
     fun releaseForInstalledVersion(): GitHubRelease? =
         mutableReleases.value.firstOrNull { it.version == BuildConfig.VERSION_NAME.removePrefix("v") }
 
-    private fun notifyAvailable(
+    private suspend fun notifyAvailable(
         context: Context,
         release: GitHubRelease,
     ) {
@@ -337,8 +341,8 @@ object AppUpdateManager {
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.updates_notification_title, release.version))
-                .setContentText(context.getString(R.string.updates_notification_text))
+                .setContentTitle(getString(Res.string.updates_notification_title, release.version))
+                .setContentText(getString(Res.string.updates_notification_text))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .build()

@@ -7,11 +7,13 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.listen_together_share_logs
+import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.listentogether.ListenTogetherBlockedUsersScreen as SharedListenTogetherBlockedUsersScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherLogsScreen as SharedListenTogetherLogsScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherScreen as SharedListenTogetherScreen
@@ -24,11 +26,12 @@ fun ListenTogetherScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val context = LocalContext.current
+    val copiedMessage = stringResource(Res.string.copied)
     SharedListenTogetherScreen(
         manager = LocalListenTogetherManager.current,
         onNavigateBack = onNavigateBack,
         onNavigateToSettings = onNavigateToSettings,
-        onCopyText = context::copyToClipboard,
+        onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },
         onEventMessage = { message, isFailure ->
             Toast.makeText(context, message, if (isFailure) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         },
@@ -73,12 +76,14 @@ fun ListenTogetherBlockedUsersScreen(onNavigateBack: () -> Unit) {
 
 @Composable
 fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
+    val listenTogetherShareLogsText = stringResource(Res.string.listen_together_share_logs)
+
     val context = LocalContext.current
-    val resources = LocalResources.current
+    val copiedMessage = stringResource(Res.string.copied)
     SharedListenTogetherLogsScreen(
         manager = LocalListenTogetherManager.current,
         onNavigateBack = onNavigateBack,
-        onCopyText = context::copyToClipboard,
+        onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },
         onShareText = { logText ->
             val shareIntent =
                 Intent(Intent.ACTION_SEND).apply {
@@ -86,7 +91,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
                     putExtra(Intent.EXTRA_TEXT, logText)
                 }
             context.startActivitySafely(
-                Intent.createChooser(shareIntent, resources.getString(R.string.listen_together_share_logs)),
+                Intent.createChooser(shareIntent, listenTogetherShareLogsText),
             )
         },
         bottomInset = LocalMiniPlayerBottomInset.current,
@@ -96,8 +101,9 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
 private fun Context.copyToClipboard(
     label: String,
     text: String,
+    copiedMessage: String,
 ) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, copiedMessage, Toast.LENGTH_SHORT).show()
 }

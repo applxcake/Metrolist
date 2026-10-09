@@ -44,14 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -59,6 +57,27 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.auto_playlist
+import com.metrolist.shared.generated.resources.downloaded_episodes
+import com.metrolist.shared.generated.resources.episodes_for_later
+import com.metrolist.shared.generated.resources.filter_channels
+import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.filter_episodes
+import com.metrolist.shared.generated.resources.library_empty
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.new_episodes
+import com.metrolist.shared.generated.resources.no_downloaded_episodes
+import com.metrolist.shared.generated.resources.no_subscribed_channels
+import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.podcast
+import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.sort_by_create_date
+import com.metrolist.shared.generated.resources.sort_by_name
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -67,6 +86,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 private enum class PodcastLibraryTab { EPISODES, CHANNELS, DOWNLOADED }
@@ -96,7 +116,7 @@ fun PodcastLibraryScreen(
     var selectedTab by remember { mutableStateOf(PodcastLibraryTab.EPISODES) }
     var downloadSort by remember { mutableStateOf(DownloadSort.CREATE_DATE) }
     var sortDescending by remember { mutableStateOf(true) }
-    val podcastQueueTitle = stringResource(R.string.downloaded_episodes)
+    val podcastQueueTitle = stringResource(Res.string.downloaded_episodes)
 
     val podcastChannels =
         remember(subscribedPodcasts, bookmarkedChannels) {
@@ -167,23 +187,23 @@ fun PodcastLibraryScreen(
                 PodcastLibraryTab.EPISODES -> {
                     item(key = "rdpn_playlist") {
                         AutoPlaylistCard(
-                            title = stringResource(R.string.new_episodes),
-                            subtitle = stringResource(R.string.auto_playlist),
+                            title = stringResource(Res.string.new_episodes),
+                            subtitle = stringResource(Res.string.auto_playlist),
                             icon = MetrolistIcons.Outlined.Podcasts,
                             onClick = { onNavigateToAutoPlaylist("podcasts") },
                         )
                     }
                     item(key = "se_playlist") {
                         AutoPlaylistCard(
-                            title = stringResource(R.string.episodes_for_later),
-                            subtitle = stringResource(R.string.auto_playlist),
+                            title = stringResource(Res.string.episodes_for_later),
+                            subtitle = stringResource(Res.string.auto_playlist),
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             onClick = { onNavigateToAutoPlaylist("SE") },
                         )
                     }
                     if (subscribedPodcasts.isNotEmpty()) {
                         item(key = "saved_shows_header") {
-                            SectionLabel(text = stringResource(R.string.podcasts))
+                            SectionLabel(text = stringResource(Res.string.podcasts))
                         }
                         items(subscribedPodcasts, key = { "podcast_${it.id}" }) { podcast ->
                             PodcastShowRow(
@@ -193,18 +213,18 @@ fun PodcastLibraryScreen(
                         }
                     } else if (savedEpisodes.isEmpty()) {
                         item(key = "episodes_empty") {
-                            EmptyPodcastLibrary(stringResource(R.string.library_empty))
+                            EmptyPodcastLibrary(stringResource(Res.string.library_empty))
                         }
                     }
                 }
 
                 PodcastLibraryTab.CHANNELS -> {
                     item(key = "channels_header") {
-                        SectionLabel(text = stringResource(R.string.artists))
+                        SectionLabel(text = stringResource(Res.string.artists))
                     }
                     if (podcastChannels.isEmpty()) {
                         item(key = "channels_empty") {
-                            EmptyPodcastLibrary(stringResource(R.string.no_subscribed_channels))
+                            EmptyPodcastLibrary(stringResource(Res.string.no_subscribed_channels))
                         }
                     } else {
                         items(podcastChannels, key = { "channel_${it.id}" }) { channel ->
@@ -234,7 +254,7 @@ fun PodcastLibraryScreen(
                     }
                     if (sortedDownloaded.isEmpty()) {
                         item(key = "downloaded_empty") {
-                            EmptyPodcastLibrary(stringResource(R.string.no_downloaded_episodes))
+                            EmptyPodcastLibrary(stringResource(Res.string.no_downloaded_episodes))
                         }
                     } else {
                         items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
@@ -269,7 +289,7 @@ fun PodcastLibraryScreen(
                     )
                 },
                 icon = { Icon(MetrolistIcons.Outlined.Shuffle, contentDescription = null) },
-                text = { Text(stringResource(R.string.shuffle)) },
+                text = { Text(stringResource(Res.string.shuffle)) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 16.dp),
             )
         }
@@ -296,9 +316,9 @@ private fun PodcastFilterChips(
                 label = {
                     Text(
                         when (tab) {
-                            PodcastLibraryTab.EPISODES -> stringResource(R.string.filter_episodes)
-                            PodcastLibraryTab.CHANNELS -> stringResource(R.string.filter_channels)
-                            PodcastLibraryTab.DOWNLOADED -> stringResource(R.string.filter_downloaded)
+                            PodcastLibraryTab.EPISODES -> stringResource(Res.string.filter_episodes)
+                            PodcastLibraryTab.CHANNELS -> stringResource(Res.string.filter_channels)
+                            PodcastLibraryTab.DOWNLOADED -> stringResource(Res.string.filter_downloaded)
                         },
                         maxLines = 1,
                     )
@@ -386,7 +406,7 @@ private fun PodcastShowRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    podcast.author ?: stringResource(R.string.podcast),
+                    podcast.author ?: stringResource(Res.string.podcast),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -443,9 +463,9 @@ private fun DownloadSortHeader(
             Text(
                 text =
                     when (sort) {
-                        DownloadSort.CREATE_DATE -> stringResource(R.string.sort_by_create_date)
-                        DownloadSort.NAME -> stringResource(R.string.sort_by_name)
-                        DownloadSort.ARTIST -> stringResource(R.string.artist)
+                        DownloadSort.CREATE_DATE -> stringResource(Res.string.sort_by_create_date)
+                        DownloadSort.NAME -> stringResource(Res.string.sort_by_name)
+                        DownloadSort.ARTIST -> stringResource(Res.string.artist)
                     },
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.clickable { expanded = true }.padding(8.dp),
@@ -456,9 +476,9 @@ private fun DownloadSortHeader(
                         text = {
                             Text(
                                 when (candidate) {
-                                    DownloadSort.CREATE_DATE -> stringResource(R.string.sort_by_create_date)
-                                    DownloadSort.NAME -> stringResource(R.string.sort_by_name)
-                                    DownloadSort.ARTIST -> stringResource(R.string.artist)
+                                    DownloadSort.CREATE_DATE -> stringResource(Res.string.sort_by_create_date)
+                                    DownloadSort.NAME -> stringResource(Res.string.sort_by_name)
+                                    DownloadSort.ARTIST -> stringResource(Res.string.artist)
                                 },
                             )
                         },
@@ -534,11 +554,11 @@ private fun PodcastLibraryEpisodeRow(
             }
             Box {
                 IconButton(onClick = { expanded = true }) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.play_next)) },
+                        text = { Text(stringResource(Res.string.play_next)) },
                         onClick = {
                             expanded = false
                             onPlayNext()
@@ -547,7 +567,7 @@ private fun PodcastLibraryEpisodeRow(
                     )
                     onDownload?.let { download ->
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_download)) },
+                            text = { Text(stringResource(Res.string.action_download)) },
                             onClick = {
                                 expanded = false
                                 download()

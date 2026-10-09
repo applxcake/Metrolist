@@ -1,13 +1,91 @@
 @file:Suppress("UnstableApiUsage")
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.w3c.dom.Element
 import java.util.Locale
 import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
+
+abstract class GenerateAndroidStringsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val catalogDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val kotlinReference = Regex("""(?<![\w.])R\.(string|plurals)\.(\w+)""")
+        val xmlReference = Regex("""@(string|plurals)/(\w+)""")
+        val required = sortedSetOf<String>()
+        sources.files.sortedBy { it.path }.forEach { source ->
+            val pattern = if (source.extension == "xml") xmlReference else kotlinReference
+            pattern.findAll(source.readText()).forEach { match ->
+                required += "${match.groupValues[1]}/${match.groupValues[2]}"
+            }
+        }
+        val builder =
+            DocumentBuilderFactory
+                .newInstance()
+                .apply {
+                    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                }.newDocumentBuilder()
+        val catalogs =
+            catalogDirectory
+                .get()
+                .asFile
+                .listFiles()
+                .orEmpty()
+                .filter { it.isDirectory && it.name.startsWith("values") }
+                .sortedBy { it.name }
+                .mapNotNull { directory ->
+                    File(directory, "strings.xml").takeIf(File::isFile)?.let { file ->
+                        directory.name to builder.parse(file).documentElement
+                    }
+                }
+
+        fun entries(root: Element): List<Element> = (0 until root.childNodes.length).mapNotNull { root.childNodes.item(it) as? Element }
+
+        fun key(element: Element) = "${element.tagName}/${element.getAttribute("name")}"
+        val base = entries(catalogs.single { it.first == "values" }.second).associateBy(::key)
+        require(required.all(base::containsKey)) {
+            "Android references missing shared strings: ${required.filterNot(base::containsKey).joinToString()}"
+        }
+        val output = outputDirectory.get().asFile
+        output.deleteRecursively()
+        val transformer = TransformerFactory.newInstance().newTransformer()
+        catalogs.forEach { (qualifier, root) ->
+            val document = builder.newDocument()
+            val resources = document.importNode(root, false)
+            document.appendChild(resources)
+            entries(root).filter { key(it) in required }.forEach {
+                resources.appendChild(document.importNode(it, true))
+            }
+            val destination = File(output, "$qualifier/strings.xml")
+            destination.parentFile.mkdirs()
+            transformer.transform(DOMSource(document), StreamResult(destination))
+        }
+        logger.lifecycle("Generated Android catalog: ${required.size} keys in ${catalogs.size} resource directories")
+    }
+}
 
 abstract class VerifyComposeResourcesTask : DefaultTask() {
     @get:InputDirectory
@@ -186,7 +264,6 @@ android {
     }
 
     sourceSets {
-        getByName("main").res.directories.add(rootProject.file("shared/src/commonMain/composeResources").absolutePath)
         getByName("benchmark") {
             kotlin.srcDir("src/release/kotlin")
             manifest.srcFile("src/release/AndroidManifest.xml")
@@ -226,6 +303,29 @@ android {
         disable += "MissingQuantity"
         disable += "PluralsCandidate"
         disable += "UnusedResources"
+    }
+}
+
+val generateAndroidStrings =
+    tasks.register<GenerateAndroidStringsTask>("generateAndroidStrings") {
+        catalogDirectory.set(rootProject.layout.projectDirectory.dir("shared/src/commonMain/composeResources"))
+        sources.from(
+            fileTree("src") {
+                include("**/*.kt", "**/*.xml")
+                exclude("test/**", "androidTest/**")
+            },
+        )
+        sources.from(
+            rootProject.fileTree("shared/src/androidMain") {
+                include("**/*.kt", "**/*.xml")
+            },
+        )
+        outputDirectory.set(layout.buildDirectory.dir("generated/androidStrings/res"))
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(generateAndroidStrings, GenerateAndroidStringsTask::outputDirectory)
     }
 }
 

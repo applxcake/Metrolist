@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +65,22 @@ import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.crash_description
+import com.metrolist.shared.generated.resources.crash_no_log
+import com.metrolist.shared.generated.resources.crash_paste_id
+import com.metrolist.shared.generated.resources.crash_paste_url
+import com.metrolist.shared.generated.resources.crash_report_subject
+import com.metrolist.shared.generated.resources.crash_share_logs
+import com.metrolist.shared.generated.resources.crash_share_title
+import com.metrolist.shared.generated.resources.crash_title
+import com.metrolist.shared.generated.resources.crash_upload_disclosure
+import com.metrolist.shared.generated.resources.crash_upload_failed
+import com.metrolist.shared.generated.resources.crash_uploaded
+import com.metrolist.shared.generated.resources.crash_uploading
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.upload
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -74,6 +89,8 @@ import com.metrolist.shared.ui.tv.tvVerticalScrollFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
@@ -183,14 +200,14 @@ private fun CrashScreen(
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
     val paste = (uploadState as? CrashUploadState.Uploaded)?.paste
-    val pasteIdLine = stringResource(R.string.crash_paste_id, paste?.id.orEmpty())
-    val pasteUrlLine = stringResource(R.string.crash_paste_url, paste?.url.orEmpty())
+    val pasteIdLine = stringResource(Res.string.crash_paste_id, paste?.id.orEmpty())
+    val pasteUrlLine = stringResource(Res.string.crash_paste_url, paste?.url.orEmpty())
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.crash_title),
+                        text = stringResource(Res.string.crash_title),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 },
@@ -198,7 +215,7 @@ private fun CrashScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             MetrolistIcons.Outlined.Close,
-                            contentDescription = stringResource(R.string.close),
+                            contentDescription = stringResource(Res.string.close),
                         )
                     }
                 },
@@ -217,7 +234,7 @@ private fun CrashScreen(
                         contentDescription = null,
                     )
                 },
-                text = { Text(stringResource(R.string.crash_share_logs)) },
+                text = { Text(stringResource(Res.string.crash_share_logs)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -234,7 +251,7 @@ private fun CrashScreen(
                     .tvVerticalScrollFocus(verticalScrollState),
         ) {
             Text(
-                text = stringResource(R.string.crash_description),
+                text = stringResource(Res.string.crash_description),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -292,11 +309,11 @@ private fun CrashUploadStatus(
             CrashUploadState.Idle -> {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = stringResource(R.string.crash_upload_disclosure),
+                        text = stringResource(Res.string.crash_upload_disclosure),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.upload))
+                        Text(stringResource(Res.string.upload))
                     }
                 }
             }
@@ -311,7 +328,7 @@ private fun CrashUploadStatus(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = stringResource(R.string.crash_uploading),
+                        text = stringResource(Res.string.crash_uploading),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -320,11 +337,11 @@ private fun CrashUploadStatus(
             CrashUploadState.Failed -> {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = stringResource(R.string.crash_upload_failed),
+                        text = stringResource(Res.string.crash_upload_failed),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.retry))
+                        Text(stringResource(Res.string.retry))
                     }
                 }
             }
@@ -332,12 +349,12 @@ private fun CrashUploadStatus(
             is CrashUploadState.Uploaded -> {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = stringResource(R.string.crash_uploaded),
+                        text = stringResource(Res.string.crash_uploaded),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.crash_paste_id, state.paste.id),
+                        text = stringResource(Res.string.crash_paste_id, state.paste.id),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

@@ -2,7 +2,6 @@ package com.metrolist.android.ui.screens.settings
 
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,18 +25,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.import_action_start
+import com.metrolist.shared.generated.resources.menu_paste
+import com.metrolist.shared.generated.resources.or
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProviderChoiceDialog(
-    @StringRes titleRes: Int,
-    @StringRes accountActionRes: Int,
-    @StringRes descriptionRes: Int,
-    @StringRes linkPromptRes: Int,
-    @StringRes linkHintRes: Int,
+    titleRes: StringResource,
+    accountActionRes: StringResource,
+    descriptionRes: StringResource,
+    linkPromptRes: StringResource,
+    linkHintRes: StringResource,
     input: String,
     onInputChange: (String) -> Unit,
     onConnect: () -> Unit,
@@ -67,7 +71,7 @@ internal fun ProviderChoiceDialog(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
             }
             Text(
                 text = stringResource(descriptionRes),
@@ -90,7 +94,7 @@ internal fun ProviderChoiceDialog(
             ) {
                 HorizontalDivider(modifier = Modifier.weight(1f))
                 Text(
-                    text = stringResource(R.string.or),
+                    text = stringResource(Res.string.or),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -113,7 +117,7 @@ internal fun ProviderChoiceDialog(
                             if (!text.isNullOrBlank()) onInputChange(text)
                         },
                     ) {
-                        Text(stringResource(R.string.menu_paste))
+                        Text(stringResource(Res.string.menu_paste))
                     }
                 },
                 singleLine = true,
@@ -129,7 +133,7 @@ internal fun ProviderChoiceDialog(
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.import_action_start))
+                Text(stringResource(Res.string.import_action_start))
             }
         }
     }

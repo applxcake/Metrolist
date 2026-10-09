@@ -44,15 +44,24 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.constants.ThumbnailCornerRadius
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.browse
+import com.metrolist.shared.generated.resources.episode
+import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.playlist
+import com.metrolist.shared.generated.resources.podcast
+import com.metrolist.shared.generated.resources.saved_to_library
+import com.metrolist.shared.generated.resources.song_liked
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -77,6 +86,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
@@ -134,7 +144,7 @@ fun handleItemClick(
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(
         imageVector = SongStatusIcons.Explicit,
-        contentDescription = stringResource(R.string.explicit),
+        contentDescription = stringResource(Res.string.explicit),
         tint = Color.Unspecified,
         modifier = modifier.offset(y = 1.dp).size(10.dp),
     )
@@ -228,7 +238,7 @@ private fun SongStatusBadges(
         if (isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
-                contentDescription = stringResource(R.string.song_liked),
+                contentDescription = stringResource(Res.string.song_liked),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(11.dp, 10.dp),
             )
@@ -236,7 +246,7 @@ private fun SongStatusBadges(
         if (song.libraryRemoveToken != null) {
             Icon(
                 imageVector = SongStatusIcons.Saved,
-                contentDescription = stringResource(R.string.saved_to_library),
+                contentDescription = stringResource(Res.string.saved_to_library),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(10.dp),
             )
@@ -244,7 +254,7 @@ private fun SongStatusBadges(
         if (isDownloaded) {
             Icon(
                 imageVector = SongStatusIcons.Downloaded,
-                contentDescription = stringResource(R.string.filter_downloaded),
+                contentDescription = stringResource(Res.string.filter_downloaded),
                 tint = Color.Unspecified,
                 modifier = Modifier.offset(y = 1.dp).size(11.dp),
             )
@@ -338,7 +348,7 @@ fun YtGridItem(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.more_options),
+                        contentDescription = stringResource(Res.string.more_options),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
@@ -367,11 +377,11 @@ fun YtGridItem(
                 ?: when (item) {
                     is SongItem -> item.artists.joinToString { it.displayName }
                     is AlbumItem -> item.artists.joinToString { it.displayName }
-                    is ArtistItem -> stringResource(R.string.artist)
-                    is PlaylistItem -> item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(R.string.playlist)
-                    is PodcastItem -> stringResource(R.string.podcast)
-                    is EpisodeItem -> stringResource(R.string.episode)
-                    is BrowseItem -> item.subtitle ?: stringResource(R.string.browse)
+                    is ArtistItem -> stringResource(Res.string.artist)
+                    is PlaylistItem -> item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.playlist)
+                    is PodcastItem -> stringResource(Res.string.podcast)
+                    is EpisodeItem -> stringResource(Res.string.episode)
+                    is BrowseItem -> item.subtitle ?: stringResource(Res.string.browse)
                 }
 
         if (subtitle.isNotEmpty()) {

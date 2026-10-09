@@ -7,7 +7,6 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,8 +75,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,7 +82,6 @@ import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -99,6 +95,45 @@ import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.db.isHistoryPlaylistId
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
+import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.add
+import com.metrolist.shared.generated.resources.add_a_song
+import com.metrolist.shared.generated.resources.add_anyway
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.clear_search
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_failed
+import com.metrolist.shared.generated.resources.delete_playlist_question
+import com.metrolist.shared.generated.resources.description
+import com.metrolist.shared.generated.resources.done
+import com.metrolist.shared.generated.resources.duplicate_song
+import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.playlist_update_failed
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.queued_songs
+import com.metrolist.shared.generated.resources.remove_from_library
+import com.metrolist.shared.generated.resources.remove_from_playlist
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_songs
+import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.share_song
+import com.metrolist.shared.generated.resources.skip
+import com.metrolist.shared.generated.resources.song_already_in_playlist
+import com.metrolist.shared.generated.resources.suggestions
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -126,6 +161,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -145,6 +182,9 @@ fun PlaylistScreen(
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
 ) {
+    val sharePlaylistText = stringResource(Res.string.share_playlist)
+    val shareSongText = stringResource(Res.string.share_song)
+
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
     val suggestions by viewModel.suggestions
@@ -156,8 +196,10 @@ fun PlaylistScreen(
     val errorMessage by viewModel.errorMessage
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
+    val updateFailedText = stringResource(Res.string.playlist_update_failed)
+    val deleteFailedText = stringResource(Res.string.delete_failed)
+    val errorOccurredText = stringResource(Res.string.error_occurred)
     val context = LocalContext.current
-    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadManager: SongDownloadManager = koinInject()
@@ -232,7 +274,7 @@ fun PlaylistScreen(
         remember(displayedSongs, selectedSongKeys) {
             if (selectedSongKeys.isEmpty()) emptyList() else displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
         }
-    val suggestionsTitle = stringResource(R.string.suggestions)
+    val suggestionsTitle = stringResource(Res.string.suggestions)
 
     LaunchedEffect(playlistId, songs) {
         if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
@@ -289,7 +331,7 @@ fun PlaylistScreen(
                 Toast
                     .makeText(
                         context,
-                        resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
+                        getPluralString(Res.plurals.queued_songs, total, completed, total),
                         Toast.LENGTH_SHORT,
                     ).show()
             }
@@ -309,8 +351,8 @@ fun PlaylistScreen(
             if (isEditablePlaylist) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddSongSheet = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add_a_song)) },
-                    text = { Text(stringResource(R.string.add_a_song)) },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add_a_song)) },
+                    text = { Text(stringResource(Res.string.add_a_song)) },
                     expanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
                     modifier = Modifier.padding(bottom = miniPlayerInset),
                 )
@@ -332,7 +374,7 @@ fun PlaylistScreen(
                         IconButton(onClick = onBackClick) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
+                                contentDescription = stringResource(Res.string.back),
                             )
                         }
                     }
@@ -345,12 +387,12 @@ fun PlaylistScreen(
                         }) {
                             Icon(
                                 if (searchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                                contentDescription = stringResource(if (searchOpen) R.string.clear_search else R.string.search_songs),
+                                contentDescription = stringResource(if (searchOpen) Res.string.clear_search else Res.string.search_songs),
                             )
                         }
                     }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more))
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
                     }
                 },
                 colors =
@@ -367,8 +409,8 @@ fun PlaylistScreen(
                 CollectionLoadingPlaceholder(thumbnailHint, Modifier.padding(top = paddingValues.calculateTopPadding()))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(errorMessage ?: stringResource(R.string.error_unknown))
-                    TextButton(onClick = { viewModel.loadPlaylist() }) { Text(stringResource(R.string.retry)) }
+                    Text(errorMessage ?: stringResource(Res.string.error_unknown))
+                    TextButton(onClick = { viewModel.loadPlaylist() }) { Text(stringResource(Res.string.retry)) }
                 }
             } else {
                 PlaylistContent(
@@ -399,7 +441,7 @@ fun PlaylistScreen(
                                         ContainedLoadingIndicator()
                                     } else if (errorMessage != null) {
                                         TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) }) {
-                                            Text(stringResource(R.string.retry))
+                                            Text(stringResource(Res.string.retry))
                                         }
                                     }
                                 }
@@ -531,7 +573,7 @@ fun PlaylistScreen(
                                 TextButton(onClick = {
                                     selectionMode = false
                                     selectedSongKeys = emptySet()
-                                }) { Text(stringResource(R.string.done)) }
+                                }) { Text(stringResource(Res.string.done)) }
                                 TextButton(onClick = {
                                     selectedSongKeys =
                                         if (displayedSongs.isNotEmpty() && displayedSongs.all { occurrenceKey(it) in selectedSongKeys }) {
@@ -549,34 +591,34 @@ fun PlaylistScreen(
                                                     ) in selectedSongKeys
                                                 }
                                             ) {
-                                                R.string.clear
+                                                Res.string.clear
                                             } else {
-                                                R.string.select_all
+                                                Res.string.select_all
                                             },
                                         ),
                                     )
                                 }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true)
-                                }) { Text(stringResource(R.string.play)) }
+                                }) { Text(stringResource(Res.string.play)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     playerConnection?.addToQueue(selectedSongs, playNext = true)
-                                }) { Text(stringResource(R.string.play_next)) }
+                                }) { Text(stringResource(Res.string.play_next)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     playerConnection?.addToQueue(selectedSongs)
-                                }) { Text(stringResource(R.string.queue)) }
+                                }) { Text(stringResource(Res.string.queue)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                     downloadSongs(selectedSongs)
-                                }) { Text(stringResource(R.string.action_download)) }
+                                }) { Text(stringResource(Res.string.action_download)) }
                                 TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { addToPlaylist(selectedSongs) }) {
-                                    Text(stringResource(R.string.add_to_playlist))
+                                    Text(stringResource(Res.string.add_to_playlist))
                                 }
                                 if (isEditablePlaylist) {
                                     TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                         viewModel.removeSongs(selectedSongs)
                                         selectedSongKeys = emptySet()
                                         selectionMode = false
-                                    }) { Text(stringResource(R.string.remove_from_playlist)) }
+                                    }) { Text(stringResource(Res.string.remove_from_playlist)) }
                                 }
                             }
                         }
@@ -591,7 +633,7 @@ fun PlaylistScreen(
                                         onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
                                     )
                                     IconButton(onClick = { selectedSongForMenu = song }) {
-                                        Icon(MetrolistIcons.Default.MoreVert, stringResource(R.string.more))
+                                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
                                     }
                                 }
                             }
@@ -603,7 +645,7 @@ fun PlaylistScreen(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.more),
+                                        contentDescription = stringResource(Res.string.more),
                                     )
                                 }
                             }
@@ -660,7 +702,7 @@ fun PlaylistScreen(
                 ) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
+                        contentDescription = stringResource(Res.string.back),
                     )
                 }
             }
@@ -706,7 +748,7 @@ fun PlaylistScreen(
                                     "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}",
                                 )
                             }
-                        context.startActivity(Intent.createChooser(intent, resources.getString(R.string.share_playlist)))
+                        context.startActivity(Intent.createChooser(intent, sharePlaylistText))
                     },
                     onPlayNext = {
                         viewModel.withAllSongs { all ->
@@ -758,19 +800,19 @@ fun PlaylistScreen(
         if (showRenameDialog) {
             AlertDialog(
                 onDismissRequest = { showRenameDialog = false },
-                title = { Text(stringResource(R.string.edit_playlist)) },
+                title = { Text(stringResource(Res.string.edit_playlist)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = editName,
                             onValueChange = { editName = it },
-                            label = { Text(stringResource(R.string.playlist_name)) },
+                            label = { Text(stringResource(Res.string.playlist_name)) },
                             singleLine = true,
                         )
                         OutlinedTextField(
                             value = editDescription,
                             onValueChange = { editDescription = it },
-                            label = { Text(stringResource(R.string.description)) },
+                            label = { Text(stringResource(Res.string.description)) },
                             minLines = 3,
                             maxLines = 6,
                         )
@@ -785,16 +827,16 @@ fun PlaylistScreen(
                                     Toast
                                         .makeText(
                                             context,
-                                            localizePlaylistFailure(resources, it, R.string.playlist_update_failed),
+                                            if (it is PlaylistRemovalFailedException) errorOccurredText else updateFailedText,
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                 }
                             }
                             showRenameDialog = false
                         },
-                    ) { Text(stringResource(R.string.save)) }
+                    ) { Text(stringResource(Res.string.save)) }
                 },
-                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(Res.string.cancel)) } },
             )
         }
 
@@ -804,13 +846,19 @@ fun PlaylistScreen(
                 title = {
                     Text(
                         stringResource(
-                            if (isLocalPlaylist || isEditablePlaylist) R.string.delete_playlist_question else R.string.remove_from_library,
+                            if (isLocalPlaylist ||
+                                isEditablePlaylist
+                            ) {
+                                Res.string.delete_playlist_question
+                            } else {
+                                Res.string.remove_from_library
+                            },
                         ),
                     )
                 },
                 text =
                     if (isLocalPlaylist || isEditablePlaylist) {
-                        { Text(stringResource(R.string.action_cannot_be_undone)) }
+                        { Text(stringResource(Res.string.action_cannot_be_undone)) }
                     } else {
                         null
                     },
@@ -826,17 +874,27 @@ fun PlaylistScreen(
                                     Toast
                                         .makeText(
                                             context,
-                                            localizePlaylistFailure(resources, it, R.string.delete_failed),
+                                            if (it is PlaylistRemovalFailedException) errorOccurredText else deleteFailedText,
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                 }
                             }
                         },
                     ) {
-                        Text(stringResource(if (isLocalPlaylist || isEditablePlaylist) R.string.delete else R.string.remove_from_library))
+                        Text(
+                            stringResource(
+                                if (isLocalPlaylist ||
+                                    isEditablePlaylist
+                                ) {
+                                    Res.string.delete
+                                } else {
+                                    Res.string.remove_from_library
+                                },
+                            ),
+                        )
                     }
                 },
-                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(Res.string.cancel)) } },
             )
         }
 
@@ -865,13 +923,13 @@ fun PlaylistScreen(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                         }
-                    context.startActivity(Intent.createChooser(intent, resources.getString(R.string.share_song)))
+                    context.startActivity(Intent.createChooser(intent, shareSongText))
                 },
                 onDownload = { downloadSongs(listOf(song)) },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
                 onGoToArtist = onArtistClick,
                 onRemove = if (isEditablePlaylist) ({ viewModel.removeSong(song) }) else null,
-                removeLabel = stringResource(R.string.remove_from_playlist),
+                removeLabel = stringResource(Res.string.remove_from_playlist),
             )
         }
     }
@@ -899,7 +957,7 @@ private fun AddSongSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = stringResource(R.string.add_a_song),
+                text = stringResource(Res.string.add_a_song),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -949,7 +1007,7 @@ private fun AddSongSheet(
                             expanded = true,
                             onExpandedChange = {},
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.search_songs)) },
+                            placeholder = { Text(stringResource(Res.string.search_songs)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Search,
@@ -995,7 +1053,7 @@ private fun AddSongSheet(
                         }
                     },
                 ) {
-                    Text(stringResource(R.string.search))
+                    Text(stringResource(Res.string.search))
                 }
             }
             if (isSearching) {
@@ -1033,16 +1091,16 @@ private fun AddSongSheet(
     duplicateSong?.let { song ->
         AlertDialog(
             onDismissRequest = { duplicateSong = null },
-            title = { Text(stringResource(R.string.duplicate_song)) },
-            text = { Text(stringResource(R.string.song_already_in_playlist, song.title)) },
+            title = { Text(stringResource(Res.string.duplicate_song)) },
+            text = { Text(stringResource(Res.string.song_already_in_playlist, song.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     onAddSong(song, true)
                     duplicateSong = null
                     onDismiss()
-                }) { Text(stringResource(R.string.add_anyway)) }
+                }) { Text(stringResource(Res.string.add_anyway)) }
             },
-            dismissButton = { TextButton(onClick = { duplicateSong = null }) { Text(stringResource(R.string.skip)) } },
+            dismissButton = { TextButton(onClick = { duplicateSong = null }) { Text(stringResource(Res.string.skip)) } },
         )
     }
 }
@@ -1079,21 +1137,10 @@ private fun AddSongResultRow(
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 SongMetadataRow(song)
             }
-            Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add))
+            Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add))
         }
     }
 }
-
-private fun localizePlaylistFailure(
-    resources: Resources,
-    error: Throwable,
-    fallback: Int,
-): String =
-    if (error is PlaylistRemovalFailedException) {
-        resources.getString(R.string.error_occurred)
-    } else {
-        resources.getString(fallback)
-    }
 
 private fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
 

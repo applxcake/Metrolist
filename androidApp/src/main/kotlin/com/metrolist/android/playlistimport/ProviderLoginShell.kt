@@ -10,7 +10,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,15 +35,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -52,8 +53,8 @@ import timber.log.Timber
 @Composable
 @Suppress("FunctionName")
 internal fun <Credentials> ProviderLoginShell(
-    @StringRes titleRes: Int,
-    @StringRes loginErrorRes: Int,
+    titleRes: StringResource,
+    loginErrorRes: StringResource,
     cookieUrl: String,
     loginUrl: String,
     logTag: String,
@@ -69,7 +70,7 @@ internal fun <Credentials> ProviderLoginShell(
     onWebViewDisposed: () -> Unit = {},
 ) {
     BlockScreenshots()
-    val resources = LocalResources.current
+    val loginError = stringResource(loginErrorRes)
     val currentOnCredentials by rememberUpdatedState(onCredentials)
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isPageLoading by remember { mutableStateOf(true) }
@@ -112,7 +113,7 @@ internal fun <Credentials> ProviderLoginShell(
                     title = { Text(stringResource(titleRes)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -165,7 +166,7 @@ internal fun <Credentials> ProviderLoginShell(
                                         if (!request.isForMainFrame) return
                                         onWebViewError(error, request)
                                         isPageLoading = false
-                                        pageError = resources.getString(loginErrorRes)
+                                        pageError = loginError
                                     }
 
                                     override fun shouldOverrideUrlLoading(
@@ -207,7 +208,7 @@ internal fun <Credentials> ProviderLoginShell(
                                 },
                                 modifier = Modifier.padding(top = 16.dp),
                             ) {
-                                Text(stringResource(R.string.retry))
+                                Text(stringResource(Res.string.retry))
                             }
                         }
                     }

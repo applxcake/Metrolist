@@ -30,11 +30,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.android_auto_choose_pinned_playlists
+import com.metrolist.shared.generated.resources.android_auto_local_playlist
+import com.metrolist.shared.generated.resources.android_auto_no_playlists
+import com.metrolist.shared.generated.resources.android_auto_pinned_playlist_mode
+import com.metrolist.shared.generated.resources.android_auto_pinned_playlist_mode_desc
+import com.metrolist.shared.generated.resources.android_auto_pinned_playlists
+import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_count
+import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_desc
+import com.metrolist.shared.generated.resources.android_auto_play_in_order
+import com.metrolist.shared.generated.resources.android_auto_title
+import com.metrolist.shared.generated.resources.android_auto_youtube_playlist
+import com.metrolist.shared.generated.resources.cached_playlist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.downloaded_songs
+import com.metrolist.shared.generated.resources.hidden_item_type_auto
+import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.my_top_100
+import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
@@ -47,6 +67,7 @@ import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -89,30 +110,38 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
             }
     val automaticChoices =
         listOf(
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.LIKED.id, stringResource(R.string.liked_songs)),
+            AutomotivePinnedPlaylist(
+                AutomotivePlaylistSource.AUTO,
+                AutomotiveAutoPlaylist.LIKED.id,
+                stringResource(Res.string.liked_songs),
+            ),
             AutomotivePinnedPlaylist(
                 AutomotivePlaylistSource.AUTO,
                 AutomotiveAutoPlaylist.DOWNLOADED.id,
-                stringResource(R.string.downloaded_songs),
+                stringResource(Res.string.downloaded_songs),
             ),
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.TOP.id, stringResource(R.string.my_top_100)),
+            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.TOP.id, stringResource(Res.string.my_top_100)),
             AutomotivePinnedPlaylist(
                 AutomotivePlaylistSource.AUTO,
                 AutomotiveAutoPlaylist.CACHED.id,
-                stringResource(R.string.cached_playlist),
+                stringResource(Res.string.cached_playlist),
             ),
             AutomotivePinnedPlaylist(
                 AutomotivePlaylistSource.AUTO,
                 AutomotiveAutoPlaylist.UPLOADED.id,
-                stringResource(R.string.uploaded_playlist_name),
+                stringResource(Res.string.uploaded_playlist_name),
             ),
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.PODCASTS.id, stringResource(R.string.podcasts)),
+            AutomotivePinnedPlaylist(
+                AutomotivePlaylistSource.AUTO,
+                AutomotiveAutoPlaylist.PODCASTS.id,
+                stringResource(Res.string.podcasts),
+            ),
         )
     val availablePlaylists = (automaticChoices + localChoices + youtubeChoices).distinctBy { it.source to it.id }
     val pinnedDescription =
-        "${stringResource(R.string.android_auto_pinned_playlists_desc)} ${
+        "${stringResource(Res.string.android_auto_pinned_playlists_desc)} ${
             stringResource(
-                R.string.android_auto_pinned_playlists_count,
+                Res.string.android_auto_pinned_playlists_count,
                 pinnedPlaylists.size,
                 MAX_AUTOMOTIVE_PINNED_PLAYLISTS,
             )
@@ -145,14 +174,14 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
     }
 
     SettingsSubScreen(
-        title = stringResource(R.string.android_auto_title),
+        title = stringResource(Res.string.android_auto_title),
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
             items =
                 listOf(
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.android_auto_pinned_playlists),
+                        title = stringResource(Res.string.android_auto_pinned_playlists),
                         description = pinnedDescription,
                         onClick = {
                             draftPins = pinnedPlaylists
@@ -160,14 +189,14 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
                         },
                     ),
                     ListChooserSettingsItem(
-                        title = stringResource(R.string.android_auto_pinned_playlist_mode),
-                        description = stringResource(R.string.android_auto_pinned_playlist_mode_desc),
+                        title = stringResource(Res.string.android_auto_pinned_playlist_mode),
+                        description = stringResource(Res.string.android_auto_pinned_playlist_mode_desc),
                         options = AutomotivePinnedPlaylistPlaybackMode.entries,
                         selectedOption = Settings.shared.androidAutoPinnedPlaylistPlaybackMode,
                         optionToString = { mode ->
                             when (mode) {
-                                AutomotivePinnedPlaylistPlaybackMode.IN_ORDER -> stringResource(R.string.android_auto_play_in_order)
-                                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> stringResource(R.string.shuffle)
+                                AutomotivePinnedPlaylistPlaybackMode.IN_ORDER -> stringResource(Res.string.android_auto_play_in_order)
+                                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> stringResource(Res.string.shuffle)
                             }
                         },
                         onOptionSelected = { mode ->
@@ -191,13 +220,13 @@ private fun PinnedPlaylistDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.android_auto_choose_pinned_playlists)) },
+        title = { Text(stringResource(Res.string.android_auto_choose_pinned_playlists)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text =
                         stringResource(
-                            R.string.android_auto_pinned_playlists_count,
+                            Res.string.android_auto_pinned_playlists_count,
                             selected.size,
                             MAX_AUTOMOTIVE_PINNED_PLAYLISTS,
                         ),
@@ -212,7 +241,7 @@ private fun PinnedPlaylistDialog(
                         ContainedLoadingIndicator()
                     }
                 } else if (playlists.isEmpty()) {
-                    Text(stringResource(R.string.android_auto_no_playlists))
+                    Text(stringResource(Res.string.android_auto_no_playlists))
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
@@ -246,18 +275,18 @@ private fun PinnedPlaylistDialog(
                                             text =
                                                 when (playlist.source) {
                                                     AutomotivePlaylistSource.LOCAL -> {
-                                                        stringResource(R.string.android_auto_local_playlist)
+                                                        stringResource(Res.string.android_auto_local_playlist)
                                                     }
 
                                                     AutomotivePlaylistSource.YOUTUBE -> {
                                                         stringResource(
-                                                            R.string.android_auto_youtube_playlist,
+                                                            Res.string.android_auto_youtube_playlist,
                                                         )
                                                     }
 
                                                     AutomotivePlaylistSource.AUTO -> {
                                                         stringResource(
-                                                            R.string.hidden_item_type_auto,
+                                                            Res.string.hidden_item_type_auto,
                                                         )
                                                     }
                                                 },
@@ -277,7 +306,7 @@ private fun PinnedPlaylistDialog(
                 onClick = onSave,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(Res.string.save))
             }
         },
         dismissButton = {
@@ -285,7 +314,7 @@ private fun PinnedPlaylistDialog(
                 onClick = onDismiss,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

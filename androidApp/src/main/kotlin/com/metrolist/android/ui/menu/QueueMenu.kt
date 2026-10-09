@@ -29,20 +29,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.add_to_queue_desc
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.details_desc
+import com.metrolist.shared.generated.resources.download_desc
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.play_next_desc
+import com.metrolist.shared.generated.resources.refetch
+import com.metrolist.shared.generated.resources.refetch_desc
+import com.metrolist.shared.generated.resources.remove_from_queue
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.theme.uiEnhanced
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +122,7 @@ fun QueueMenu(
                             QueueMenuActionButton(
                                 modifier = Modifier.weight(1f),
                                 icon = MetrolistIcons.Outlined.Sensors,
-                                title = stringResource(R.string.start_radio),
+                                title = stringResource(Res.string.start_radio),
                                 onClick = {
                                     action()
                                     onDismiss()
@@ -116,7 +133,7 @@ fun QueueMenu(
                             QueueMenuActionButton(
                                 modifier = Modifier.weight(1f),
                                 icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                title = stringResource(R.string.add_to_playlist),
+                                title = stringResource(Res.string.add_to_playlist),
                                 onClick = {
                                     action()
                                     onDismiss()
@@ -127,7 +144,7 @@ fun QueueMenu(
                             QueueMenuActionButton(
                                 modifier = Modifier.weight(1f),
                                 icon = MetrolistIcons.Outlined.Share,
-                                title = stringResource(R.string.share),
+                                title = stringResource(Res.string.share),
                                 onClick = {
                                     action()
                                     onDismiss()
@@ -147,7 +164,7 @@ fun QueueMenu(
                             onRemoveFromQueue?.let { action ->
                                 Material3CardItem(
                                     icon = MetrolistIcons.Outlined.Delete,
-                                    title = { Text(stringResource(R.string.remove_from_queue)) },
+                                    title = { Text(stringResource(Res.string.remove_from_queue)) },
                                     onClick = {
                                         action()
                                         onDismiss()
@@ -157,8 +174,8 @@ fun QueueMenu(
                             onPlayNext?.let { action ->
                                 Material3CardItem(
                                     icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                    title = { Text(stringResource(R.string.play_next)) },
-                                    description = { Text(stringResource(R.string.play_next_desc)) },
+                                    title = { Text(stringResource(Res.string.play_next)) },
+                                    description = { Text(stringResource(Res.string.play_next_desc)) },
                                     onClick = {
                                         action()
                                         onDismiss()
@@ -168,8 +185,8 @@ fun QueueMenu(
                             onAddToQueue?.let { action ->
                                 Material3CardItem(
                                     icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                    title = { Text(stringResource(R.string.add_to_queue)) },
-                                    description = { Text(stringResource(R.string.add_to_queue_desc)) },
+                                    title = { Text(stringResource(Res.string.add_to_queue)) },
+                                    description = { Text(stringResource(Res.string.add_to_queue_desc)) },
                                     onClick = {
                                         action()
                                         onDismiss()
@@ -189,8 +206,8 @@ fun QueueMenu(
                             listOf(
                                 Material3CardItem(
                                     icon = MetrolistIcons.Outlined.Download,
-                                    title = { Text(stringResource(R.string.action_download)) },
-                                    description = { Text(stringResource(R.string.download_desc)) },
+                                    title = { Text(stringResource(Res.string.action_download)) },
+                                    description = { Text(stringResource(Res.string.download_desc)) },
                                     onClick = {
                                         onDownload()
                                         onDismiss()
@@ -209,7 +226,7 @@ fun QueueMenu(
                             listOf(
                                 Material3CardItem(
                                     icon = MetrolistIcons.Outlined.Group,
-                                    title = { Text(stringResource(R.string.listen_together)) },
+                                    title = { Text(stringResource(Res.string.listen_together)) },
                                     onClick = {
                                         onNavigateToListenTogether()
                                         onDismiss()
@@ -242,7 +259,7 @@ fun QueueMenu(
                                         add(
                                             Material3CardItem(
                                                 icon = MetrolistIcons.Outlined.Album,
-                                                title = { Text(stringResource(R.string.view_album)) },
+                                                title = { Text(stringResource(Res.string.view_album)) },
                                                 description = { Text(it) },
                                                 onClick = {
                                                     action()
@@ -267,8 +284,8 @@ fun QueueMenu(
                                 onRefetch?.let { action ->
                                     Material3CardItem(
                                         icon = MetrolistIcons.Outlined.Refresh,
-                                        title = { Text(stringResource(R.string.refetch)) },
-                                        description = { Text(stringResource(R.string.refetch_desc)) },
+                                        title = { Text(stringResource(Res.string.refetch)) },
+                                        description = { Text(stringResource(Res.string.refetch_desc)) },
                                         onClick = {
                                             action()
                                             onDismiss()
@@ -278,8 +295,8 @@ fun QueueMenu(
                                 onShowInfo?.let { action ->
                                     Material3CardItem(
                                         icon = MetrolistIcons.Outlined.Info,
-                                        title = { Text(stringResource(R.string.details)) },
-                                        description = { Text(stringResource(R.string.details_desc)) },
+                                        title = { Text(stringResource(Res.string.details)) },
+                                        description = { Text(stringResource(Res.string.details_desc)) },
                                         onClick = {
                                             action()
                                             onDismiss()
@@ -357,7 +374,7 @@ private fun QueueMenuHeader(
             IconButton(onClick = action) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = stringResource(R.string.action_like),
+                    contentDescription = stringResource(Res.string.action_like),
                     tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

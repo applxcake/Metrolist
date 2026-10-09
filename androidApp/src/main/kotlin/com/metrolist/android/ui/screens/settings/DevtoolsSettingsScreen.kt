@@ -13,12 +13,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_open
+import com.metrolist.shared.generated.resources.devtools_playback_benchmark_title
+import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
+import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content
+import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content_description
+import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first
+import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first_description
+import com.metrolist.shared.generated.resources.devtools_playback_direct_clients
+import com.metrolist.shared.generated.resources.devtools_playback_direct_clients_description
+import com.metrolist.shared.generated.resources.devtools_playback_sabr_clients
+import com.metrolist.shared.generated.resources.devtools_playback_sabr_clients_description
+import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DevtoolsSettingsScreen(
@@ -40,14 +57,14 @@ fun DevtoolsSettingsScreen(
     val automaticOption =
         ClientRow(
             id = PlaybackClientCatalog.AUTOMATIC_ID,
-            title = stringResource(R.string.devtools_playback_client_automatic),
-            description = stringResource(R.string.devtools_playback_client_automatic_description),
+            title = stringResource(Res.string.devtools_playback_client_automatic),
+            description = stringResource(Res.string.devtools_playback_client_automatic_description),
         )
     val sabrFirstOption =
         ClientRow(
             id = PlaybackClientCatalog.SABR_FIRST_ID,
-            title = stringResource(R.string.devtools_playback_client_sabr_first),
-            description = stringResource(R.string.devtools_playback_client_sabr_first_description),
+            title = stringResource(Res.string.devtools_playback_client_sabr_first),
+            description = stringResource(Res.string.devtools_playback_client_sabr_first_description),
             isSabr = true,
         )
     val clientOptions =
@@ -67,18 +84,18 @@ fun DevtoolsSettingsScreen(
     val sabrOptions = listOf(sabrFirstOption) + clientOptions.filter(ClientRow::isSabr)
 
     SettingsSubScreen(
-        title = stringResource(R.string.devtools_title),
+        title = stringResource(Res.string.devtools_title),
         onNavigateBack = onNavigateBack,
     ) {
         PlaybackEventLogSection()
         SettingsSubScreenGroup(
-            title = stringResource(R.string.devtools_playback_benchmark_title),
-            description = stringResource(R.string.devtools_playback_benchmark_description),
+            title = stringResource(Res.string.devtools_playback_benchmark_title),
+            description = stringResource(Res.string.devtools_playback_benchmark_description),
         ) {
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(
-                        title = stringResource(R.string.devtools_playback_benchmark_open),
+                        title = stringResource(Res.string.devtools_playback_benchmark_open),
                         onClick = onNavigateToPlaybackBenchmark,
                     ),
                 isFirst = true,
@@ -87,8 +104,8 @@ fun DevtoolsSettingsScreen(
         }
         ClientCapabilityLegend()
         ClientRadioGroup(
-            title = stringResource(R.string.devtools_playback_direct_clients),
-            description = stringResource(R.string.devtools_playback_direct_clients_description),
+            title = stringResource(Res.string.devtools_playback_direct_clients),
+            description = stringResource(Res.string.devtools_playback_direct_clients_description),
             options = directOptions,
             selectedClientId = selectedClientId,
             onSelect = { clientId ->
@@ -97,8 +114,8 @@ fun DevtoolsSettingsScreen(
             },
         )
         ClientRadioGroup(
-            title = stringResource(R.string.devtools_playback_sabr_clients),
-            description = stringResource(R.string.devtools_playback_sabr_clients_description),
+            title = stringResource(Res.string.devtools_playback_sabr_clients),
+            description = stringResource(Res.string.devtools_playback_sabr_clients_description),
             options = sabrOptions,
             selectedClientId = selectedClientId,
             onSelect = { clientId ->
@@ -111,20 +128,20 @@ fun DevtoolsSettingsScreen(
 
 @Composable
 internal fun ClientCapabilityLegend() {
-    SettingsSubScreenGroup(title = stringResource(R.string.devtools_playback_client_legend)) {
+    SettingsSubScreenGroup(title = stringResource(Res.string.devtools_playback_client_legend)) {
         SettingsSubScreenItemRow(
             item =
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.devtools_playback_client_legend_content),
-                    description = stringResource(R.string.devtools_playback_client_legend_content_description),
+                    title = stringResource(Res.string.devtools_playback_client_legend_content),
+                    description = stringResource(Res.string.devtools_playback_client_legend_content_description),
                 ),
             isFirst = true,
         )
         SettingsSubScreenItemRow(
             item =
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.devtools_playback_client_legend_access),
-                    description = stringResource(R.string.devtools_playback_client_legend_access_description),
+                    title = stringResource(Res.string.devtools_playback_client_legend_access),
+                    description = stringResource(Res.string.devtools_playback_client_legend_access_description),
                 ),
             isLast = true,
         )

@@ -65,9 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,7 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -92,6 +88,32 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cached_playlist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.episodes_for_later
+import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.more_actions
+import com.metrolist.shared.generated.resources.my_top_100
+import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.remove_all
+import com.metrolist.shared.generated.resources.remove_from_device
+import com.metrolist.shared.generated.resources.songs
+import com.metrolist.shared.generated.resources.stored_clear_cache_title
+import com.metrolist.shared.generated.resources.stored_clear_collection
+import com.metrolist.shared.generated.resources.stored_remove_all_downloads_title
+import com.metrolist.shared.generated.resources.stored_remove_all_message
+import com.metrolist.shared.generated.resources.stored_remove_selected_message
+import com.metrolist.shared.generated.resources.stored_remove_selected_title
+import com.metrolist.shared.generated.resources.upload
+import com.metrolist.shared.generated.resources.upload_failed
+import com.metrolist.shared.generated.resources.uploaded_playlist_name
+import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
+import com.metrolist.shared.generated.resources.uploading
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
@@ -137,6 +159,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,7 +178,6 @@ fun AutoPlaylistScreen(
     val songDownloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
@@ -161,24 +185,25 @@ fun AutoPlaylistScreen(
 
     var currentType by remember(type) { mutableStateOf(type) }
 
-    fun autoPlaylistTitle(type: String) =
-        resources.getString(
-            when (type) {
-                "liked" -> R.string.liked_songs
-                "downloaded" -> R.string.filter_downloaded
-                "top100" -> R.string.my_top_100
-                "cached" -> R.string.cached_playlist
-                "uploaded" -> R.string.uploaded_playlist_name
-                "podcasts" -> R.string.podcasts
-                "SE" -> R.string.episodes_for_later
-                else -> R.string.songs
-            },
+    val playlistTitles =
+        mapOf(
+            "liked" to stringResource(Res.string.liked_songs),
+            "downloaded" to stringResource(Res.string.filter_downloaded),
+            "top100" to stringResource(Res.string.my_top_100),
+            "cached" to stringResource(Res.string.cached_playlist),
+            "uploaded" to stringResource(Res.string.uploaded_playlist_name),
+            "podcasts" to stringResource(Res.string.podcasts),
+            "SE" to stringResource(Res.string.episodes_for_later),
         )
+    val songsTitle = stringResource(Res.string.songs)
+
+    fun autoPlaylistTitle(type: String) = playlistTitles[type] ?: songsTitle
 
     val hiddenVersion by HiddenLibraryItems.version.collectAsState()
     val hiddenItemKeys = remember(hiddenVersion) { HiddenLibraryItems.keys() }
     val galleryItems =
         remember(
+            playlistTitles,
             currentType,
             hiddenItemKeys,
             Settings.shared.showLikedPlaylist,
@@ -315,18 +340,18 @@ fun AutoPlaylistScreen(
                             }
                         }
                     if (result.success) {
-                        Toast.makeText(context, R.string.uploaded_song_to_youtube_music, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(Res.string.uploaded_song_to_youtube_music), Toast.LENGTH_SHORT).show()
                         if (currentType == "uploaded") songs = withContext(Dispatchers.IO) { loadUploadedSongs() }
                     } else {
                         Toast
                             .makeText(
                                 context,
-                                result.errorMessage ?: resources.getString(R.string.upload_failed),
+                                result.errorMessage ?: getString(Res.string.upload_failed),
                                 Toast.LENGTH_LONG,
                             ).show()
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: resources.getString(R.string.upload_failed), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, e.message ?: getString(Res.string.upload_failed), Toast.LENGTH_LONG).show()
                 } finally {
                     isUploading = false
                 }
@@ -469,7 +494,7 @@ fun AutoPlaylistScreen(
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
                 actions = {
@@ -494,9 +519,9 @@ fun AutoPlaylistScreen(
                                     },
                                 contentDescription =
                                     when (currentType) {
-                                        "downloaded", "cached" -> stringResource(R.string.stored_clear_collection)
-                                        "uploaded" -> stringResource(if (isUploading) R.string.uploading else R.string.upload)
-                                        else -> stringResource(R.string.more_actions)
+                                        "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
+                                        "uploaded" -> stringResource(if (isUploading) Res.string.uploading else Res.string.upload)
+                                        else -> stringResource(Res.string.more_actions)
                                     },
                             )
                         }
@@ -593,7 +618,7 @@ fun AutoPlaylistScreen(
                             })
                         }
                         IconButton(onClick = { selectedMenuSong = song }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(R.string.more))
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
                         }
                     }
                 },
@@ -730,7 +755,7 @@ fun AutoPlaylistScreen(
                 } else {
                     null
                 },
-            removeLabel = if (currentType == "cached") stringResource(R.string.remove_from_device) else null,
+            removeLabel = if (currentType == "cached") stringResource(Res.string.remove_from_device) else null,
         )
     }
 
@@ -769,14 +794,14 @@ fun AutoPlaylistScreen(
                         if (currentType ==
                             "downloaded"
                         ) {
-                            R.string.stored_remove_all_downloads_title
+                            Res.string.stored_remove_all_downloads_title
                         } else {
-                            R.string.stored_clear_cache_title
+                            Res.string.stored_clear_cache_title
                         },
                     ),
                 )
             },
-            text = { Text(stringResource(R.string.stored_remove_all_message)) },
+            text = { Text(stringResource(Res.string.stored_remove_all_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -791,9 +816,9 @@ fun AutoPlaylistScreen(
                             selectedSongIds = emptySet()
                         }
                     },
-                ) { Text(stringResource(R.string.remove_all)) }
+                ) { Text(stringResource(Res.string.remove_all)) }
             },
-            dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -801,9 +826,9 @@ fun AutoPlaylistScreen(
         AlertDialog(
             onDismissRequest = { showSelectedRemovalConfirmation = false },
             title = {
-                Text(pluralStringResource(R.plurals.stored_remove_selected_title, selectedSongIds.size, selectedSongIds.size))
+                Text(pluralStringResource(Res.plurals.stored_remove_selected_title, selectedSongIds.size, selectedSongIds.size))
             },
-            text = { Text(stringResource(R.string.stored_remove_selected_message)) },
+            text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     val ids = selectedSongIds
@@ -819,9 +844,13 @@ fun AutoPlaylistScreen(
                         }
                         selectedSongIds = emptySet()
                     }
-                }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { showSelectedRemovalConfirmation = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSelectedRemovalConfirmation = false },
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 }

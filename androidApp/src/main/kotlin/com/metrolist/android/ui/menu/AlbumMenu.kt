@@ -8,12 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.added_to_named_playlist
+import com.metrolist.shared.generated.resources.could_not_add_to_playlist
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -24,6 +27,7 @@ import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,7 +50,6 @@ fun AlbumMenu(
     val database: MusicDatabase = koinInject()
     val playlists = rememberEditablePlaylists(database)
     val context = LocalContext.current
-    val resources = LocalResources.current
     var showPlaylistChooser by remember(album.id) { mutableStateOf(false) }
     var adding by remember(album.id) { mutableStateOf(false) }
     if (showPlaylistChooser) {
@@ -68,14 +71,14 @@ fun AlbumMenu(
                             withContext(Dispatchers.IO) {
                                 val songs = loadSongs()
                                 check(songs.isNotEmpty()) {
-                                    resources.getString(R.string.home_load_item_failed, album.title)
+                                    getString(Res.string.home_load_item_failed, album.title)
                                 }
                                 songs.forEach { addSongToPlaylist(database, playlist, it) }
                             }
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    getString(Res.string.added_to_named_playlist, playlist.title),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             onDismiss()
@@ -85,10 +88,10 @@ fun AlbumMenu(
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getString(
-                                        R.string.could_not_add_to_playlist,
+                                    getString(
+                                        Res.string.could_not_add_to_playlist,
                                         playlist.title,
-                                        error.message ?: resources.getString(R.string.error_unknown),
+                                        error.message ?: getString(Res.string.error_unknown),
                                     ),
                                     Toast.LENGTH_LONG,
                                 ).show()

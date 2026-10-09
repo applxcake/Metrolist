@@ -8,12 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.blocked_artists_count
+import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArtistMenu(
@@ -26,6 +30,9 @@ fun ArtistMenu(
     onAddToQueue: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
 ) {
+    val unblockText = stringResource(Res.string.unblock)
+
+    val blockedArtistText = pluralStringResource(Res.plurals.blocked_artists_count, 1, 1)
     val context = LocalContext.current
     var details by remember(artist.id) { mutableStateOf(artist) }
     LaunchedEffect(artist.id) {
@@ -63,13 +70,13 @@ fun ArtistMenu(
             onBlock = {
                 if (isBlocked) {
                     BlockedContent.unblockArtist(artist.id)
-                    Toast.makeText(context, R.string.unblock, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, unblockText, Toast.LENGTH_SHORT).show()
                 } else {
                     BlockedContent.blockArtist(id = artist.id, name = artist.title, thumbnail = artist.thumbnail)
                     Toast
                         .makeText(
                             context,
-                            context.resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                            blockedArtistText,
                             Toast.LENGTH_SHORT,
                         ).show()
                 }

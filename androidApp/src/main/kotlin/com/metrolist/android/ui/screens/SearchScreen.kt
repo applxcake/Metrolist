@@ -93,16 +93,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
@@ -117,6 +114,20 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album_link
+import com.metrolist.shared.generated.resources.artist_link
+import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.play_playlist
+import com.metrolist.shared.generated.resources.playlist_link
+import com.metrolist.shared.generated.resources.recognize_music
+import com.metrolist.shared.generated.resources.remove_from_speed_dial
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_song
+import com.metrolist.shared.generated.resources.shuffle_playlist
+import com.metrolist.shared.generated.resources.voice_search_prompt
+import com.metrolist.shared.generated.resources.voice_search_unavailable
+import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -141,6 +152,8 @@ import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.parseYouTubeUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,6 +165,13 @@ fun SearchScreen(
     onSearchResultsVisible: (Boolean) -> Unit = {},
     searchViewModel: SearchViewModel = koinViewModel(),
 ) {
+    val voiceSearchPromptText = stringResource(Res.string.voice_search_prompt)
+    val voiceSearchUnavailableText = stringResource(Res.string.voice_search_unavailable)
+    val shareSongText = stringResource(Res.string.share_song)
+    val albumLinkText = stringResource(Res.string.album_link)
+    val artistLinkText = stringResource(Res.string.artist_link)
+    val playlistLinkText = stringResource(Res.string.playlist_link)
+
     val searchUiState by searchViewModel.shared.uiState.collectAsState()
     val query = searchUiState.query
     val isQuerySubmitted = searchUiState.isQuerySubmitted
@@ -178,7 +198,6 @@ fun SearchScreen(
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
 
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
@@ -267,7 +286,7 @@ fun SearchScreen(
                             id = parsed.id,
                             title = info?.title ?: parsed.id,
                             thumbnail = info?.thumbnail,
-                            artists = listOf(ArtistTiny(id = null, name = info?.artist ?: resources.getString(R.string.youtube_music))),
+                            artists = listOf(ArtistTiny(id = null, name = info?.artist ?: getString(Res.string.youtube_music))),
                             album = null,
                             duration = info?.durationSeconds,
                         )
@@ -323,13 +342,13 @@ fun SearchScreen(
         val intent =
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, resources.getString(R.string.voice_search_prompt))
+                putExtra(RecognizerIntent.EXTRA_PROMPT, voiceSearchPromptText)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
         if (intent.resolveActivity(context.packageManager) != null) {
             voiceSearchLauncher.launch(intent)
         } else {
-            Toast.makeText(context, R.string.voice_search_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, voiceSearchUnavailableText, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -630,7 +649,7 @@ fun SearchScreen(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.AudioCapture,
-                        contentDescription = stringResource(R.string.recognize_music),
+                        contentDescription = stringResource(Res.string.recognize_music),
                     )
                 }
             }
@@ -651,7 +670,7 @@ fun SearchScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                     }
-                val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
+                val chooser = Intent.createChooser(shareIntent, shareSongText)
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
             },
@@ -678,7 +697,7 @@ fun SearchScreen(
             },
             onShare = {
                 showAlbumMenu = null
-                context.copyTextToClipboard(resources.getString(R.string.album_link), "https://music.youtube.com/browse/${album.id}")
+                context.copyTextToClipboard(albumLinkText, "https://music.youtube.com/browse/${album.id}")
             },
         )
     }
@@ -697,7 +716,7 @@ fun SearchScreen(
             },
             onShare = {
                 showArtistMenu = null
-                context.copyTextToClipboard(resources.getString(R.string.artist_link), "https://music.youtube.com/channel/${artist.id}")
+                context.copyTextToClipboard(artistLinkText, "https://music.youtube.com/channel/${artist.id}")
             },
         )
     }
@@ -717,7 +736,7 @@ fun SearchScreen(
             onShare = {
                 showPlaylistMenu = null
                 context.copyTextToClipboard(
-                    resources.getString(R.string.playlist_link),
+                    playlistLinkText,
                     "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}",
                 )
             },
@@ -768,17 +787,17 @@ private fun PlaylistContextMenu(
                     listOf(
                         Material3MenuItemData(
                             icon = { Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null) },
-                            title = { Text(stringResource(R.string.play_playlist)) },
+                            title = { Text(stringResource(Res.string.play_playlist)) },
                             onClick = onPlayPlaylist,
                         ),
                         Material3MenuItemData(
                             icon = { Icon(MetrolistIcons.Filled.Shuffle, contentDescription = null) },
-                            title = { Text(stringResource(R.string.shuffle_playlist)) },
+                            title = { Text(stringResource(Res.string.shuffle_playlist)) },
                             onClick = onShufflePlaylist,
                         ),
                         Material3MenuItemData(
                             icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
-                            title = { Text(stringResource(R.string.share)) },
+                            title = { Text(stringResource(Res.string.share)) },
                             onClick = onShare,
                         ),
                         Material3MenuItemData(
@@ -787,9 +806,9 @@ private fun PlaylistContextMenu(
                                 Text(
                                     stringResource(
                                         if (speedDialToggle.isPinned) {
-                                            R.string.remove_from_speed_dial
+                                            Res.string.remove_from_speed_dial
                                         } else {
-                                            R.string.pin_to_speed_dial
+                                            Res.string.pin_to_speed_dial
                                         },
                                     ),
                                 )

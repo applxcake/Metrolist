@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,8 +46,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.enter_fullscreen
+import com.metrolist.shared.generated.resources.enter_pip
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
@@ -312,7 +315,7 @@ fun MusicVideoSurface(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Filled.PictureInPicture,
-                            contentDescription = stringResource(R.string.enter_pip),
+                            contentDescription = stringResource(Res.string.enter_pip),
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -331,7 +334,7 @@ fun MusicVideoSurface(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Fullscreen,
-                            contentDescription = stringResource(R.string.enter_fullscreen),
+                            contentDescription = stringResource(Res.string.enter_fullscreen),
                             modifier = Modifier.size(20.dp),
                         )
                     }

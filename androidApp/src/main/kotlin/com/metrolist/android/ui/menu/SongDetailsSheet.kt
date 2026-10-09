@@ -41,12 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.data.SongListeningStats
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -55,6 +52,47 @@ import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.bitrate
+import com.metrolist.shared.generated.resources.cached_audio
+import com.metrolist.shared.generated.resources.client
+import com.metrolist.shared.generated.resources.codecs
+import com.metrolist.shared.generated.resources.description
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.duration
+import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.file_size
+import com.metrolist.shared.generated.resources.hours
+import com.metrolist.shared.generated.resources.information
+import com.metrolist.shared.generated.resources.itag
+import com.metrolist.shared.generated.resources.likes
+import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.local_file
+import com.metrolist.shared.generated.resources.loudness
+import com.metrolist.shared.generated.resources.loudness_value
+import com.metrolist.shared.generated.resources.media_id
+import com.metrolist.shared.generated.resources.mime_type
+import com.metrolist.shared.generated.resources.minutes_short
+import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.no_song_selected
+import com.metrolist.shared.generated.resources.profile
+import com.metrolist.shared.generated.resources.sample_rate
+import com.metrolist.shared.generated.resources.seconds_short
+import com.metrolist.shared.generated.resources.source
+import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.subscribers
+import com.metrolist.shared.generated.resources.title
+import com.metrolist.shared.generated.resources.total_listening
+import com.metrolist.shared.generated.resources.total_time_listening
+import com.metrolist.shared.generated.resources.unavailable
+import com.metrolist.shared.generated.resources.unknown
+import com.metrolist.shared.generated.resources.views
+import com.metrolist.shared.generated.resources.volume
+import com.metrolist.shared.generated.resources.yes
+import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -62,6 +100,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatLoudness
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
 import kotlin.math.roundToInt
@@ -84,7 +124,7 @@ fun SongDetailsSheet(
     ) {
         if (song == null) {
             Text(
-                text = stringResource(R.string.no_song_selected),
+                text = stringResource(Res.string.no_song_selected),
                 modifier = Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -125,7 +165,7 @@ fun SongDetailsSheet(
                 ?.orderedArtists
                 ?.joinToString(", ") { it.name }
                 ?.takeIf { it.isNotBlank() }
-                ?: song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(R.string.unknown) }
+                ?: song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(Res.string.unknown) }
         val albumText = storedSong?.albumName ?: localSong?.album?.title ?: song.album?.name
         val duration = storedSong?.duration?.takeIf { it >= 0 }?.toLong() ?: song.duration
         val durationText = duration?.takeIf { it > 0 }?.let { formatDuration(it * 1000) }
@@ -135,62 +175,66 @@ fun SongDetailsSheet(
         val loudnessDb = runtimeResource?.loudnessDb ?: storedFormat?.loudnessDb
         val details =
             buildList {
-                add(stringResource(R.string.title) to title)
-                add(stringResource(R.string.artist) to artistText)
-                albumText?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.album) to it) }
-                durationText?.let { add(stringResource(R.string.duration) to it) }
-                add(stringResource(R.string.media_id) to song.id)
-                add(stringResource(R.string.explicit) to stringResource(if (isExplicit) R.string.yes else R.string.no))
-                runtimeResource?.let { add(stringResource(R.string.source) to streamSource(it)) }
+                add(stringResource(Res.string.title) to title)
+                add(stringResource(Res.string.artist) to artistText)
+                albumText?.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.album) to it) }
+                durationText?.let { add(stringResource(Res.string.duration) to it) }
+                add(stringResource(Res.string.media_id) to song.id)
+                add(stringResource(Res.string.explicit) to stringResource(if (isExplicit) Res.string.yes else Res.string.no))
+                runtimeResource?.let { add(stringResource(Res.string.source) to streamSource(it)) }
                 runtimeResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let {
                     add(
-                        stringResource(R.string.client) to it,
+                        stringResource(Res.string.client) to it,
                     )
                 }
                 runtimeResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let {
                     add(
-                        stringResource(R.string.profile) to it,
+                        stringResource(Res.string.profile) to it,
                     )
                 }
-                (runtimeResource?.itag ?: storedFormat?.itag)?.let { add(stringResource(R.string.itag) to it.toString()) }
+                (runtimeResource?.itag ?: storedFormat?.itag)?.let { add(stringResource(Res.string.itag) to it.toString()) }
                 (runtimeResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
-                    add(stringResource(R.string.mime_type) to it)
+                    add(stringResource(Res.string.mime_type) to it)
                 }
                 (runtimeResource?.codecs ?: storedFormat?.codecs)?.takeIf { it.isNotBlank() }?.let {
-                    add(stringResource(R.string.codecs) to it)
+                    add(stringResource(Res.string.codecs) to it)
                 }
                 (runtimeResource?.bitrate ?: storedFormat?.bitrate)?.takeIf { it > 0 }?.let {
-                    add(stringResource(R.string.bitrate) to "${it / 1000} Kbps")
+                    add(stringResource(Res.string.bitrate) to "${it / 1000} Kbps")
                 }
                 (runtimeResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
-                    add(stringResource(R.string.sample_rate) to "$it Hz")
+                    add(stringResource(Res.string.sample_rate) to "$it Hz")
                 }
-                loudnessDb?.let { add(stringResource(R.string.loudness) to stringResource(R.string.loudness_value, formatLoudness(it))) }
+                loudnessDb?.let {
+                    add(
+                        stringResource(Res.string.loudness) to stringResource(Res.string.loudness_value, formatLoudness(it)),
+                    )
+                }
                 if (runtimeResource != null && volume != null) {
-                    add(stringResource(R.string.volume) to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
+                    add(stringResource(Res.string.volume) to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
                 }
-                fileSize?.let { add(stringResource(R.string.file_size) to formatFileSize(it)) }
+                fileSize?.let { add(stringResource(Res.string.file_size) to formatFileSize(it)) }
             }
         val information =
             run {
                 val displayArtist =
-                    artistText.takeUnless { it == stringResource(R.string.unknown) }
+                    artistText.takeUnless { it == stringResource(Res.string.unknown) }
                         ?: watchInformation?.artist
                         ?: playerInformation?.artist
                 val views = watchInformation?.viewCount ?: playerInformation?.viewCount
                 val likes = watchInformation?.likeCount
                 buildList {
-                    add(stringResource(R.string.subscribers) to detailValue(watchInformation?.subscriberCount, watchInformationLoading))
+                    add(stringResource(Res.string.subscribers) to detailValue(watchInformation?.subscriberCount, watchInformationLoading))
                     add(
-                        stringResource(R.string.views) to
+                        stringResource(Res.string.views) to
                             detailCount(views, playerInformationLoading || watchInformationLoading),
                     )
-                    add(stringResource(R.string.likes) to detailCount(likes, watchInformationLoading))
+                    add(stringResource(Res.string.likes) to detailCount(likes, watchInformationLoading))
                     add(
-                        stringResource(R.string.artist) to
+                        stringResource(Res.string.artist) to
                             detailValue(displayArtist, playerInformationLoading || watchInformationLoading),
                     )
-                    add(stringResource(R.string.description) to detailValue(watchInformation?.description, watchInformationLoading))
+                    add(stringResource(Res.string.description) to detailValue(watchInformation?.description, watchInformationLoading))
                 }
             }
 
@@ -214,16 +258,16 @@ fun SongDetailsSheet(
 
             item {
                 SongDetailsSection(
-                    title = stringResource(R.string.statistics),
+                    title = stringResource(Res.string.statistics),
                     rows =
                         listOf(
-                            stringResource(R.string.total_listening) to
+                            stringResource(Res.string.total_listening) to
                                 pluralStringResource(
-                                    R.plurals.listening_times,
+                                    Res.plurals.listening_times,
                                     listeningStats.totalListening,
                                     numberFormatter(listeningStats.totalListening),
                                 ),
-                            stringResource(R.string.total_time_listening) to formatLongDuration(listeningStats.totalTimeMs),
+                            stringResource(Res.string.total_time_listening) to formatLongDuration(listeningStats.totalTimeMs),
                         ),
                 )
             }
@@ -231,7 +275,7 @@ fun SongDetailsSheet(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 SongDetailsSection(
-                    title = stringResource(R.string.details),
+                    title = stringResource(Res.string.details),
                     rows = details,
                 )
             }
@@ -239,7 +283,7 @@ fun SongDetailsSheet(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 SongDetailsSection(
-                    title = stringResource(R.string.information),
+                    title = stringResource(Res.string.information),
                     rows = information,
                 )
             }
@@ -359,8 +403,8 @@ private fun detailValue(
 ): String =
     when {
         !value.isNullOrBlank() -> value
-        loading -> stringResource(R.string.loading)
-        else -> stringResource(R.string.unavailable)
+        loading -> stringResource(Res.string.loading)
+        else -> stringResource(Res.string.unavailable)
     }
 
 @Composable
@@ -377,9 +421,9 @@ private fun formatDetailCount(value: Long): String =
 @Composable
 private fun streamSource(resource: PlaybackResource): String =
     when {
-        resource.profileId == "cached-audio" -> stringResource(R.string.cached_audio)
-        resource.url.startsWith("file:") -> stringResource(R.string.local_file)
-        else -> stringResource(R.string.youtube_music)
+        resource.profileId == "cached-audio" -> stringResource(Res.string.cached_audio)
+        resource.url.startsWith("file:") -> stringResource(Res.string.local_file)
+        else -> stringResource(Res.string.youtube_music)
     }
 
 @Composable
@@ -389,8 +433,8 @@ private fun formatLongDuration(durationMs: Long): String {
     val minutes = (totalSeconds % 3600L) / 60L
     val seconds = totalSeconds % 60L
     return buildList {
-        if (hours > 0L) add(pluralStringResource(R.plurals.hours, hours.toInt(), hours))
-        if (minutes > 0L) add(pluralStringResource(R.plurals.minutes_short, minutes.toInt(), minutes))
-        if (seconds > 0L || isEmpty()) add(pluralStringResource(R.plurals.seconds_short, seconds.toInt(), seconds))
+        if (hours > 0L) add(pluralStringResource(Res.plurals.hours, hours.toInt(), hours))
+        if (minutes > 0L) add(pluralStringResource(Res.plurals.minutes_short, minutes.toInt(), minutes))
+        if (seconds > 0L || isEmpty()) add(pluralStringResource(Res.plurals.seconds_short, seconds.toInt(), seconds))
     }.joinToString(" ")
 }

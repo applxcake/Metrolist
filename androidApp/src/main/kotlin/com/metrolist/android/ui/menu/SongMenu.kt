@@ -14,10 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalListenTogetherManager
-import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
@@ -25,6 +22,23 @@ import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_anyway
+import com.metrolist.shared.generated.resources.added_to_named_playlist
+import com.metrolist.shared.generated.resources.blocked_artists_count
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.could_not_add_to_playlist
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.disliked_song
+import com.metrolist.shared.generated.resources.duplicates
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.refetch
+import com.metrolist.shared.generated.resources.refetch_desc
+import com.metrolist.shared.generated.resources.removed_dislike
+import com.metrolist.shared.generated.resources.skip
+import com.metrolist.shared.generated.resources.song_already_in_named_playlist
+import com.metrolist.shared.generated.resources.song_updated
+import com.metrolist.shared.generated.resources.suggested_to_host
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
@@ -42,6 +56,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -66,8 +83,12 @@ fun SongMenu(
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
 ) {
+    val suggestedToHostText = stringResource(Res.string.suggested_to_host)
+
+    val blockedArtistText = pluralStringResource(Res.plurals.blocked_artists_count, 1, 1)
+    val dislikedText = stringResource(Res.string.disliked_song)
+    val removedDislikeText = stringResource(Res.string.removed_dislike)
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDownload)
@@ -86,7 +107,7 @@ fun SongMenu(
         onEdit ?: { title, artist ->
             scope.launch {
                 withContext(Dispatchers.IO) { editSongMetadata(database, song, title, artist) }
-                Toast.makeText(context, R.string.song_updated, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -133,10 +154,10 @@ fun SongMenu(
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getString(
-                                        R.string.could_not_add_to_playlist,
+                                    getString(
+                                        Res.string.could_not_add_to_playlist,
                                         playlist.title,
-                                        error.message ?: resources.getString(R.string.error_unknown),
+                                        error.message ?: getString(Res.string.error_unknown),
                                     ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
@@ -151,7 +172,7 @@ fun SongMenu(
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    getString(Res.string.added_to_named_playlist, playlist.title),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             onDismiss()
@@ -167,8 +188,8 @@ fun SongMenu(
         duplicatePlaylist?.let { playlist ->
             AlertDialog(
                 onDismissRequest = { duplicatePlaylist = null },
-                title = { Text(stringResource(R.string.duplicates)) },
-                text = { Text(stringResource(R.string.song_already_in_named_playlist, song.title, playlist.title)) },
+                title = { Text(stringResource(Res.string.duplicates)) },
+                text = { Text(stringResource(Res.string.song_already_in_named_playlist, song.title, playlist.title)) },
                 confirmButton = {
                     TextButton(onClick = {
                         duplicatePlaylist = null
@@ -178,20 +199,20 @@ fun SongMenu(
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    getString(Res.string.added_to_named_playlist, playlist.title),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             onDismiss()
                         }
-                    }) { Text(stringResource(R.string.add_anyway)) }
+                    }) { Text(stringResource(Res.string.add_anyway)) }
                 },
                 dismissButton = {
                     androidx.compose.foundation.layout.Row {
-                        TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(Res.string.cancel)) }
                         TextButton(onClick = {
                             duplicatePlaylist = null
                             onDismiss()
-                        }) { Text(stringResource(R.string.skip)) }
+                        }) { Text(stringResource(Res.string.skip)) }
                     }
                 },
             )
@@ -221,7 +242,7 @@ fun SongMenu(
                 Toast
                     .makeText(
                         context,
-                        resources.getString(if (isDisliked) R.string.disliked_song else R.string.removed_dislike),
+                        if (isDisliked) dislikedText else removedDislikeText,
                         Toast.LENGTH_SHORT,
                     ).show()
             },
@@ -230,7 +251,7 @@ fun SongMenu(
             onShare = onShare,
             onSuggestToHost = {
                 AndroidListenTogetherManager.suggestTrack(song)
-                Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
             },
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
@@ -243,7 +264,7 @@ fun SongMenu(
                         Toast
                             .makeText(
                                 context,
-                                resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                                blockedArtistText,
                                 Toast.LENGTH_SHORT,
                             ).show()
                     }
@@ -256,7 +277,7 @@ fun SongMenu(
             additionalActions =
                 listOfNotNull(
                     onShowInfo?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Info, stringResource(R.string.details)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Info, stringResource(Res.string.details)) {
                             it()
                             onDismiss()
                         }
@@ -264,8 +285,8 @@ fun SongMenu(
                     onRefetch?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Refresh,
-                            stringResource(R.string.refetch),
-                            stringResource(R.string.refetch_desc),
+                            stringResource(Res.string.refetch),
+                            stringResource(Res.string.refetch_desc),
                         ) {
                             it()
                             onDismiss()
