@@ -1909,4 +1909,7 @@
     <string name="lastfm_scrobble_percentage">Pourcentage : %1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Nom d\u0027utilisateur ou mot de passe invalide. Veuillez vérifier vos identifiants Last.fm.</string>
     <string name="lastfm_account_section">Compte</string>
+    <string name="subscribed_to_artist">Abonnement à %1$s confirmé</string>
+    <string name="mini_player_subscribe_artist">S\'abonner à l\'artiste</string>
+    <string name="mini_player_unsubscribe_artist">Se désabonner de l\'artiste</string>
 </resources>

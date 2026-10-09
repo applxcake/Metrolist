@@ -81,4 +81,15 @@
     <string name="play_next">Atskaņot nākamo</string>
     <string name="add_to_queue">Pievienot rindai</string>
     <string name="remove_from_playlist">Noņemt no atskaņošanas saraksta</string>
+    <string name="subscribed_to_artist">Abonējat %1$s</string>
+    <string name="add_to_playlist">Pievienot atskaņošanas sarakstam</string>
+    <string name="action_like">Patīk</string>
+    <string name="subscribe">Abonēt</string>
+    <string name="unsubscribe">Atcelt abonementu</string>
+    <string name="menu_controls">Vadīklas</string>
+    <string name="add_to_favorites">Pievienot izlasei</string>
+    <string name="remove_from_favorites">Noņemt no izlases</string>
+    <string name="error_occurred">Radās kļūda</string>
+    <string name="mini_player_subscribe_artist">Abonēt izpildītāju</string>
+    <string name="mini_player_unsubscribe_artist">Atcelt izpildītāja abonementu</string>
 </resources>

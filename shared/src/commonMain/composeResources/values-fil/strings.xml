@@ -2019,4 +2019,7 @@
     <string name="collection_sort_most_played">Pinakamadalas patugtugin</string>
     <string name="library_grid_columns">Mga column ng grid ng library</string>
     <string name="artist_play_all">Patugtugin lahat</string>
+    <string name="subscribed_to_artist">Naka-subscribe kay %1$s</string>
+    <string name="mini_player_subscribe_artist">Mag-subscribe sa artist</string>
+    <string name="mini_player_unsubscribe_artist">Mag-unsubscribe sa artist</string>
 </resources>

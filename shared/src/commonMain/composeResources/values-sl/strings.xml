@@ -379,4 +379,13 @@
     <string name="collection_sort_most_played">Največkrat predvajano</string>
     <string name="library_grid_columns">Stolpci mreže knjižnice</string>
     <string name="artist_play_all">Predvajaj vse</string>
+    <string name="subscribed_to_artist">Naročili ste se na %1$s</string>
+    <string name="subscribe">Naroči se</string>
+    <string name="unsubscribe">Prekliči naročnino</string>
+    <string name="menu_controls">Kontrolniki</string>
+    <string name="add_to_favorites">Dodaj med priljubljene</string>
+    <string name="remove_from_favorites">Odstrani iz priljubljenih</string>
+    <string name="error_occurred">Prišlo je do napake</string>
+    <string name="mini_player_subscribe_artist">Naroči se na izvajalca</string>
+    <string name="mini_player_unsubscribe_artist">Prekliči naročnino na izvajalca</string>
 </resources>

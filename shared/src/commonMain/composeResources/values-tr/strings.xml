@@ -2010,4 +2010,7 @@
     <string name="collection_sort_most_played">En çok çalınanlar</string>
     <string name="library_grid_columns">Kitaplık ızgarası sütunları</string>
     <string name="artist_play_all">Tümünü çal</string>
+    <string name="subscribed_to_artist">%1$s sanatçısına abone olundu</string>
+    <string name="mini_player_subscribe_artist">Sanatçıya abone ol</string>
+    <string name="mini_player_unsubscribe_artist">Sanatçı aboneliğini iptal et</string>
 </resources>

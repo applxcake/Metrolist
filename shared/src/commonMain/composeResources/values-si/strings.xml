@@ -81,4 +81,15 @@
     <string name="play_next">ඊළඟට වාදනය කරන්න</string>
     <string name="add_to_queue">පෝලිමට එක් කරන්න</string>
     <string name="remove_from_playlist">ධාවන ලැයිස්තුවෙන් ඉවත් කරන්න</string>
+    <string name="subscribed_to_artist">%1$s වෙත දායක විය</string>
+    <string name="add_to_playlist">ධාවන ලැයිස්තුවට එක් කරන්න</string>
+    <string name="action_like">කැමතියි</string>
+    <string name="subscribe">දායක වන්න</string>
+    <string name="unsubscribe">දායකත්වය අවලංගු කරන්න</string>
+    <string name="menu_controls">පාලන</string>
+    <string name="add_to_favorites">ප්‍රියතමයන්ට එක් කරන්න</string>
+    <string name="remove_from_favorites">ප්‍රියතමයන්ගෙන් ඉවත් කරන්න</string>
+    <string name="error_occurred">දෝෂයක් ඇති විය</string>
+    <string name="mini_player_subscribe_artist">කලාකරුවා වෙත දායක වන්න</string>
+    <string name="mini_player_unsubscribe_artist">කලාකරුවාගේ දායකත්වය අවලංගු කරන්න</string>
 </resources>

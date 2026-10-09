@@ -831,6 +831,25 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     selectedChoiceId = selectedMiniPlayerBackground,
                 ) { settings.miniPlayerBackgroundStyle = it }
             }
+            if (settings.miniPlayerType == MiniPlayerType.MODERN) {
+                group("controls", stringResource(Res.string.menu_controls)) {
+                    switch(
+                        id = "showMiniPlayerPlaylistButton",
+                        title = stringResource(Res.string.add_to_playlist),
+                        checked = settings.showMiniPlayerPlaylistButton,
+                    ) { settings.showMiniPlayerPlaylistButton = it }
+                    switch(
+                        id = "showMiniPlayerLikeButton",
+                        title = stringResource(Res.string.action_like),
+                        checked = settings.showMiniPlayerLikeButton,
+                    ) { settings.showMiniPlayerLikeButton = it }
+                    switch(
+                        id = "showMiniPlayerSubscribeButton",
+                        title = stringResource(Res.string.subscribe),
+                        checked = settings.showMiniPlayerSubscribeButton,
+                    ) { settings.showMiniPlayerSubscribeButton = it }
+                }
+            }
         }
     }
 }

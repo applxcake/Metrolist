@@ -252,4 +252,13 @@
     <string name="collection_sort_most_played">เล่นบ่อยที่สุด</string>
     <string name="library_grid_columns">จำนวนคอลัมน์ตารางคลังเพลง</string>
     <string name="artist_play_all">เล่นทั้งหมด</string>
+    <string name="subscribed_to_artist">ติดตาม %1$s แล้ว</string>
+    <string name="subscribe">ติดตาม</string>
+    <string name="unsubscribe">เลิกติดตาม</string>
+    <string name="menu_controls">การควบคุม</string>
+    <string name="add_to_favorites">เพิ่มในรายการโปรด</string>
+    <string name="remove_from_favorites">นำออกจากรายการโปรด</string>
+    <string name="error_occurred">เกิดข้อผิดพลาด</string>
+    <string name="mini_player_subscribe_artist">ติดตามศิลปิน</string>
+    <string name="mini_player_unsubscribe_artist">เลิกติดตามศิลปิน</string>
 </resources>

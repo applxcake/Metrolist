@@ -252,4 +252,13 @@
     <string name="collection_sort_most_played">가장 많이 재생한 순</string>
     <string name="library_grid_columns">라이브러리 격자 열 수</string>
     <string name="artist_play_all">모두 재생</string>
+    <string name="subscribed_to_artist">%1$s 구독 완료</string>
+    <string name="subscribe">구독</string>
+    <string name="unsubscribe">구독 취소</string>
+    <string name="menu_controls">컨트롤</string>
+    <string name="add_to_favorites">즐겨찾기에 추가</string>
+    <string name="remove_from_favorites">즐겨찾기에서 삭제</string>
+    <string name="error_occurred">오류가 발생했습니다</string>
+    <string name="mini_player_subscribe_artist">아티스트 구독</string>
+    <string name="mini_player_unsubscribe_artist">아티스트 구독 취소</string>
 </resources>

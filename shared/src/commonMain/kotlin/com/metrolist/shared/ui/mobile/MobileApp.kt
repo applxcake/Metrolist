@@ -106,6 +106,7 @@ import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
@@ -130,6 +131,7 @@ import com.metrolist.shared.generated.resources.settings_diagnostic_logging_desc
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.storage_in_total
+import com.metrolist.shared.generated.resources.subscribed_to_artist
 import com.metrolist.shared.generated.resources.token_adv_login_description
 import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
 import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
@@ -776,10 +778,11 @@ fun MobileApp(
                                             }
                                         },
                             ) {
-                                val artistId = song.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
-                                val artistName = song.artists.firstOrNull()?.displayName ?: ""
-                                val isArtistSubscribed =
-                                    rememberArtistSubscription(database, artistId)
+                                val artist = song.artists.firstOrNull { !it.id.isNullOrBlank() }
+                                val artistId = artist?.id
+                                val isArtistSubscribed = rememberArtistSubscription(database, artistId)
+                                val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
+                                val subscriptionError = stringResource(Res.string.error_occurred)
                                 MiniPlayer(
                                     isVisible = !showPlayer,
                                     song = song,
@@ -793,10 +796,23 @@ fun MobileApp(
                                     isArtistSubscribed = isArtistSubscribed,
                                     onSubscribeToggle =
                                         if (artistId != null) {
-                                            { toggleArtistSubscription(scope, database, artistId, artistName) }
+                                            {
+                                                toggleArtistSubscription(
+                                                    scope,
+                                                    database,
+                                                    GlobalYouTubeRepository.instance,
+                                                    artistId,
+                                                    artist.displayName,
+                                                    onSubscriptionChanged = { subscribed ->
+                                                        if (subscribed) onSwipeFeedback(subscribedMessage)
+                                                    },
+                                                    onError = { onSwipeFeedback(subscriptionError) },
+                                                )
+                                            }
                                         } else {
                                             null
                                         },
+                                    onAddToPlaylist = { playlistWorkflow.select(song) },
                                     onTogglePlay = playbackController::togglePlayPause,
                                     onSkipNext = playbackController::skipToNext,
                                     onSkipPrevious = playbackController::skipToPrevious,

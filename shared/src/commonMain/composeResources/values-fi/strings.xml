@@ -2099,4 +2099,7 @@
     <string name="max_canvas_cache_size">Canvas-välimuistin enimmäiskoko</string>
     <string name="clear_canvas_cache">Tyhjennä Canvas-välimuisti</string>
     <string name="clear_canvas_cache_dialog">Haluatko poistaa välimuistissa olevat Canvas-videot? Ne täytyy myöhemmin ladata uudelleen.</string>
+    <string name="subscribed_to_artist">Tilattu: %1$s</string>
+    <string name="mini_player_subscribe_artist">Tilaa artisti</string>
+    <string name="mini_player_unsubscribe_artist">Peru artistin tilaus</string>
 </resources>

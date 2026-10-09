@@ -252,4 +252,13 @@
     <string name="collection_sort_most_played">Phát nhiều nhất</string>
     <string name="library_grid_columns">Số cột lưới thư viện</string>
     <string name="artist_play_all">Phát tất cả</string>
+    <string name="subscribed_to_artist">Đã đăng ký %1$s</string>
+    <string name="subscribe">Đăng ký</string>
+    <string name="unsubscribe">Hủy đăng ký</string>
+    <string name="menu_controls">Điều khiển</string>
+    <string name="add_to_favorites">Thêm vào mục yêu thích</string>
+    <string name="remove_from_favorites">Xóa khỏi mục yêu thích</string>
+    <string name="error_occurred">Đã xảy ra lỗi</string>
+    <string name="mini_player_subscribe_artist">Đăng ký nghệ sĩ</string>
+    <string name="mini_player_unsubscribe_artist">Hủy đăng ký nghệ sĩ</string>
 </resources>

@@ -74,10 +74,7 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.mini_player_subscribe_artist
-import com.metrolist.shared.generated.resources.mini_player_unsubscribe_artist
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -112,6 +109,7 @@ fun MiniPlayer(
     artistId: String? = null,
     isArtistSubscribed: Boolean = false,
     onSubscribeToggle: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
@@ -209,7 +207,6 @@ fun MiniPlayer(
             }
 
             if (isModern) {
-                // Modern MiniPlayer: Circular thumbnail with progress arc on left, Like button on right
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier =
@@ -311,59 +308,15 @@ fun MiniPlayer(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Subscribe button (isolated circular button)
-                    if (artistId != null && onSubscribeToggle != null) {
-                        MiniPlayerSubscribeButton(
-                            isSubscribed = isArtistSubscribed,
-                            onClick = onSubscribeToggle,
-                            borderColor = buttonBorderColor,
-                            activeColor = MaterialTheme.colorScheme.primary,
-                            idleColor = secondaryContentColor,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-
-                    // Like Button
-                    if (onLike != null) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, buttonBorderColor, CircleShape)
-                                    .clickable(onClick = onLike),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                contentDescription = stringResource(Res.string.action_like),
-                                modifier = Modifier.size(20.dp),
-                                tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = onTogglePlay, enabled = !isLoading) {
-                            if (isLoading && active) {
-                                val loadingText = stringResource(Res.string.loading)
-                                LoadingIndicator(
-                                    modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
-                                    color = contentColor,
-                                )
-                            } else {
-                                AnimatedContent(
-                                    targetState = isPlaying,
-                                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
-                                    label = "miniPlayerPlayPause",
-                                ) { playing ->
-                                    Icon(
-                                        imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
-                                        tint = contentColor,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    MiniPlayerActions(
+                        isLiked = isLiked,
+                        isArtistSubscribed = isArtistSubscribed,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onLike = onLike,
+                        onSubscribeToggle = onSubscribeToggle.takeIf { artistId != null },
+                        borderColor = buttonBorderColor,
+                        contentColor = secondaryContentColor,
+                    )
                 }
             } else {
                 // Vintage MiniPlayer: Square thumbnail, Title, Play/Pause + SkipNext, linear progress at bottom
@@ -466,44 +419,5 @@ fun MiniPlayer(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MiniPlayerSubscribeButton(
-    isSubscribed: Boolean,
-    onClick: () -> Unit,
-    borderColor: Color,
-    activeColor: Color,
-    idleColor: Color,
-) {
-    val label =
-        stringResource(
-            if (isSubscribed) Res.string.mini_player_unsubscribe_artist else Res.string.mini_player_subscribe_artist,
-        )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.dp,
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.5f) else borderColor,
-                    shape = CircleShape,
-                ).background(
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.1f) else Color.Transparent,
-                    shape = CircleShape,
-                ).clickable(onClick = onClick)
-                .semantics {
-                    contentDescription = label
-                },
-    ) {
-        Icon(
-            imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Add,
-            contentDescription = null,
-            tint = if (isSubscribed) activeColor else idleColor,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }

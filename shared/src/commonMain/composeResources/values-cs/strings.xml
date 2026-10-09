@@ -2185,4 +2185,7 @@
     <string name="max_canvas_cache_size">Maximální velikost mezipaměti Canvasu</string>
     <string name="clear_canvas_cache">Vyčistit mezipaměť Canvasu</string>
     <string name="clear_canvas_cache_dialog">Opravdu smazat uložena Canvas videa v mezipaměti? Načtou se znovu až budete online.</string>
+    <string name="subscribed_to_artist">Odběr interpreta %1$s potvrzen</string>
+    <string name="mini_player_subscribe_artist">Odebírat interpreta</string>
+    <string name="mini_player_unsubscribe_artist">Zrušit odběr interpreta</string>
 </resources>

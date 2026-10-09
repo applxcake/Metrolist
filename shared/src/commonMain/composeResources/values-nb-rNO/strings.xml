@@ -249,4 +249,13 @@
     <string name="collection_sort_most_played">Mest spilte</string>
     <string name="library_grid_columns">Kolonner i bibliotekrutenettet</string>
     <string name="artist_play_all">Spill alle</string>
+    <string name="subscribed_to_artist">Abonnerer på %1$s</string>
+    <string name="subscribe">Abonner</string>
+    <string name="unsubscribe">Avslutt abonnement</string>
+    <string name="menu_controls">Kontroller</string>
+    <string name="add_to_favorites">Legg til i favoritter</string>
+    <string name="remove_from_favorites">Fjern fra favoritter</string>
+    <string name="error_occurred">Det oppstod en feil</string>
+    <string name="mini_player_subscribe_artist">Abonner på artisten</string>
+    <string name="mini_player_unsubscribe_artist">Avslutt abonnement på artisten</string>
 </resources>

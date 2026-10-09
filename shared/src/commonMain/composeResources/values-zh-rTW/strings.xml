@@ -432,4 +432,13 @@
     <string name="collection_sort_most_played">播放次數最多</string>
     <string name="library_grid_columns">音樂庫網格欄數</string>
     <string name="artist_play_all">全部播放</string>
+    <string name="subscribed_to_artist">已訂閱 %1$s</string>
+    <string name="subscribe">訂閱</string>
+    <string name="unsubscribe">取消訂閱</string>
+    <string name="menu_controls">控制項</string>
+    <string name="add_to_favorites">加入收藏</string>
+    <string name="remove_from_favorites">從收藏中移除</string>
+    <string name="error_occurred">發生錯誤</string>
+    <string name="mini_player_subscribe_artist">訂閱藝人</string>
+    <string name="mini_player_unsubscribe_artist">取消訂閱藝人</string>
 </resources>

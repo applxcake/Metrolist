@@ -2104,4 +2104,7 @@
     <string name="skip_silence_instant">Sofortiges Stilleüberspringen</string>
     <string name="skip_silence_instant_desc">Nach 2 Sekunden Stille bis zu 15 Sekunden vorspringen. Leise Audio kann übersprungen werden.</string>
     <string name="share_lyrics">Lyrics teilen</string>
+    <string name="subscribed_to_artist">%1$s abonniert</string>
+    <string name="mini_player_subscribe_artist">Künstler abonnieren</string>
+    <string name="mini_player_unsubscribe_artist">Künstler deabonnieren</string>
 </resources>

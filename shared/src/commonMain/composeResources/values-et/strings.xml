@@ -400,4 +400,13 @@
     <string name="collection_sort_most_played">Enim esitatud</string>
     <string name="library_grid_columns">Teegi ruudustiku veerud</string>
     <string name="artist_play_all">Esita kõik</string>
+    <string name="subscribed_to_artist">Tellitud: %1$s</string>
+    <string name="subscribe">Telli</string>
+    <string name="unsubscribe">Loobu tellimusest</string>
+    <string name="menu_controls">Juhtnupud</string>
+    <string name="add_to_favorites">Lisa lemmikutesse</string>
+    <string name="remove_from_favorites">Eemalda lemmikutest</string>
+    <string name="error_occurred">Ilmnes viga</string>
+    <string name="mini_player_subscribe_artist">Telli esitaja</string>
+    <string name="mini_player_unsubscribe_artist">Loobu esitaja tellimusest</string>
 </resources>

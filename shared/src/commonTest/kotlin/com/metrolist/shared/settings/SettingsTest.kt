@@ -65,6 +65,29 @@ class SettingsTest {
     }
 
     @Test
+    fun miniPlayerActionsDefaultToPlaylistAndLikeAndPersistIndependently() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(true, settings.showMiniPlayerPlaylistButton)
+        assertEquals(true, settings.showMiniPlayerLikeButton)
+        assertEquals(false, settings.showMiniPlayerSubscribeButton)
+
+        for (mask in 0..7) {
+            settings.showMiniPlayerPlaylistButton = mask and 1 != 0
+            settings.showMiniPlayerLikeButton = mask and 2 != 0
+            settings.showMiniPlayerSubscribeButton = mask and 4 != 0
+            val reloaded = Settings(backing)
+            val restored = Settings(MapSettings())
+            restored.importBackupSettings(settings.exportBackupSettings())
+            for (actual in listOf(reloaded, restored)) {
+                assertEquals(settings.showMiniPlayerPlaylistButton, actual.showMiniPlayerPlaylistButton)
+                assertEquals(settings.showMiniPlayerLikeButton, actual.showMiniPlayerLikeButton)
+                assertEquals(settings.showMiniPlayerSubscribeButton, actual.showMiniPlayerSubscribeButton)
+            }
+        }
+    }
+
+    @Test
     fun unchangedValuesAreNotWrittenAgain() {
         val backing = CountingSettings()
         val preferences = Settings(backing)

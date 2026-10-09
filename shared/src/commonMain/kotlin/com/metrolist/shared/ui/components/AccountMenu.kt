@@ -66,12 +66,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_login_with_token
 import com.metrolist.shared.generated.resources.account_login_with_token_hint
 import com.metrolist.shared.generated.resources.account_logout_confirm
-import com.metrolist.shared.generated.resources.account_menu_license
 import com.metrolist.shared.generated.resources.account_menu_title
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.credits_license_desc
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.stats_title
@@ -453,7 +453,7 @@ internal fun AccountMenuContent(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            stringResource(Res.string.account_menu_license),
+            stringResource(Res.string.credits_license_desc),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),

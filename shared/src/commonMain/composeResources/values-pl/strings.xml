@@ -2188,4 +2188,7 @@
     <string name="max_canvas_cache_size">Maksymalny rozmiar pamięci podręcznej animowanych teł (Canvas)</string>
     <string name="clear_canvas_cache">Wyczyść pamięć podręczną animowanych teł (Canvas)</string>
     <string name="clear_canvas_cache_dialog">Usunąć animowane tła z pamięci podręcznej? Będą musiały zostać pobrane ponownie po połączeniu z internetem.</string>
+    <string name="subscribed_to_artist">Subskrypcja %1$s potwierdzona</string>
+    <string name="mini_player_subscribe_artist">Subskrybuj wykonawcę</string>
+    <string name="mini_player_unsubscribe_artist">Anuluj subskrypcję wykonawcy</string>
 </resources>

@@ -1601,4 +1601,7 @@
     <string name="collection_sort_most_played">Mest spelade</string>
     <string name="library_grid_columns">Kolumner i biblioteksrutnätet</string>
     <string name="artist_play_all">Spela alla</string>
+    <string name="subscribed_to_artist">Prenumererar på %1$s</string>
+    <string name="mini_player_subscribe_artist">Prenumerera på artisten</string>
+    <string name="mini_player_unsubscribe_artist">Avsluta prenumeration på artisten</string>
 </resources>

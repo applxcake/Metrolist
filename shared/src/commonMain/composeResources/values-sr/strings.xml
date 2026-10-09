@@ -982,4 +982,10 @@
     <string name="collection_sort_most_played">Највише пуштано</string>
     <string name="library_grid_columns">Колоне мреже библиотеке</string>
     <string name="artist_play_all">Пусти све</string>
+    <string name="subscribed_to_artist">Претплатили сте се на %1$s</string>
+    <string name="add_to_favorites">Додај у омиљене</string>
+    <string name="remove_from_favorites">Уклони из омиљених</string>
+    <string name="error_occurred">Дошло је до грешке</string>
+    <string name="mini_player_subscribe_artist">Претплати се на извођача</string>
+    <string name="mini_player_unsubscribe_artist">Откажи претплату на извођача</string>
 </resources>

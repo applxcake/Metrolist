@@ -85,4 +85,15 @@
     <string name="play_next">Afspil som næste</string>
     <string name="add_to_queue">Føj til kø</string>
     <string name="remove_from_playlist">Fjern fra afspilningsliste</string>
+    <string name="subscribed_to_artist">Abonnerer på %1$s</string>
+    <string name="add_to_playlist">Føj til afspilningsliste</string>
+    <string name="action_like">Synes godt om</string>
+    <string name="subscribe">Abonner</string>
+    <string name="unsubscribe">Afmeld abonnement</string>
+    <string name="menu_controls">Betjening</string>
+    <string name="add_to_favorites">Føj til favoritter</string>
+    <string name="remove_from_favorites">Fjern fra favoritter</string>
+    <string name="error_occurred">Der opstod en fejl</string>
+    <string name="mini_player_subscribe_artist">Abonner på kunstneren</string>
+    <string name="mini_player_unsubscribe_artist">Afmeld abonnement på kunstneren</string>
 </resources>

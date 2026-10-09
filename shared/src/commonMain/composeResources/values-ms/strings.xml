@@ -1012,4 +1012,10 @@
     <string name="collection_sort_most_played">Paling kerap dimainkan</string>
     <string name="library_grid_columns">Lajur grid pustaka</string>
     <string name="artist_play_all">Mainkan semua</string>
+    <string name="subscribed_to_artist">Melanggan %1$s</string>
+    <string name="subscribe">Langgan</string>
+    <string name="unsubscribe">Nyahlanggan</string>
+    <string name="menu_controls">Kawalan</string>
+    <string name="mini_player_subscribe_artist">Langgan artis</string>
+    <string name="mini_player_unsubscribe_artist">Nyahlanggan artis</string>
 </resources>

@@ -228,4 +228,13 @@
     <string name="library_grid_columns">ਲਾਇਬ੍ਰੇਰੀ ਗਰਿੱਡ ਦੇ ਕਾਲਮ</string>
     <string name="artist_play_all">ਸਾਰੇ ਚਲਾਓ</string>
     <string name="remove_from_playlist">ਪਲੇਲਿਸਟ ਵਿੱਚੋਂ ਹਟਾਓ</string>
+    <string name="subscribed_to_artist">%1$s ਨੂੰ ਸਬਸਕ੍ਰਾਈਬ ਕੀਤਾ ਗਿਆ</string>
+    <string name="subscribe">ਸਬਸਕ੍ਰਾਈਬ ਕਰੋ</string>
+    <string name="unsubscribe">ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਰੱਦ ਕਰੋ</string>
+    <string name="menu_controls">ਕੰਟਰੋਲ</string>
+    <string name="add_to_favorites">ਮਨਪਸੰਦ ਵਿੱਚ ਜੋੜੋ</string>
+    <string name="remove_from_favorites">ਮਨਪਸੰਦ ਵਿੱਚੋਂ ਹਟਾਓ</string>
+    <string name="error_occurred">ਇੱਕ ਗਲਤੀ ਹੋਈ</string>
+    <string name="mini_player_subscribe_artist">ਕਲਾਕਾਰ ਨੂੰ ਸਬਸਕ੍ਰਾਈਬ ਕਰੋ</string>
+    <string name="mini_player_unsubscribe_artist">ਕਲਾਕਾਰ ਦੀ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਰੱਦ ਕਰੋ</string>
 </resources>

@@ -1040,4 +1040,11 @@
     <string name="listen_together_log_room_created">रूम बनाइयो</string>
     <string name="listen_together_log_server_error">सर्भर त्रुटि</string>
     <string name="listen_together_log_suggestion_received">गीतको सुझाव प्राप्त भयो</string>
+    <string name="subscribed_to_artist">%1$s को सदस्यता लिइयो</string>
+    <string name="subscribe">सदस्यता लिनुहोस्</string>
+    <string name="unsubscribe">सदस्यता रद्द गर्नुहोस्</string>
+    <string name="menu_controls">नियन्त्रणहरू</string>
+    <string name="remove_from_favorites">मनपर्नेबाट हटाउनुहोस्</string>
+    <string name="mini_player_subscribe_artist">कलाकारको सदस्यता लिनुहोस्</string>
+    <string name="mini_player_unsubscribe_artist">कलाकारको सदस्यता रद्द गर्नुहोस्</string>
 </resources>

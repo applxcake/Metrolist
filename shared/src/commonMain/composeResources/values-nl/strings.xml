@@ -1192,4 +1192,10 @@
     <string name="collection_sort_most_played">Meest afgespeeld</string>
     <string name="library_grid_columns">Kolommen in het bibliotheekraster</string>
     <string name="artist_play_all">Alles afspelen</string>
+    <string name="subscribed_to_artist">Geabonneerd op %1$s</string>
+    <string name="unsubscribe">Abonnement opzeggen</string>
+    <string name="menu_controls">Bediening</string>
+    <string name="add_to_favorites">Toevoegen aan favorieten</string>
+    <string name="mini_player_subscribe_artist">Abonneren op artiest</string>
+    <string name="mini_player_unsubscribe_artist">Abonnement op artiest opzeggen</string>
 </resources>

@@ -1463,4 +1463,7 @@
     <plurals name="downloads_failed_banner">
         <item quantity="other">%1$d unduhan gagal</item>
     </plurals>
+    <string name="subscribed_to_artist">Berlangganan ke %1$s</string>
+    <string name="mini_player_subscribe_artist">Berlangganan artis</string>
+    <string name="mini_player_unsubscribe_artist">Berhenti berlangganan artis</string>
 </resources>

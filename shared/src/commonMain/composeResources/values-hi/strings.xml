@@ -1019,4 +1019,12 @@
     <string name="collection_sort_most_played">सबसे ज़्यादा चलाए गए</string>
     <string name="library_grid_columns">लाइब्रेरी ग्रिड के कॉलम</string>
     <string name="artist_play_all">सभी चलाएँ</string>
+    <string name="subscribed_to_artist">%1$s को सब्सक्राइब किया गया</string>
+    <string name="subscribe">सब्सक्राइब करें</string>
+    <string name="unsubscribe">सदस्यता रद्द करें</string>
+    <string name="menu_controls">नियंत्रण</string>
+    <string name="remove_from_favorites">पसंदीदा से हटाएं</string>
+    <string name="error_occurred">एक त्रुटि हुई</string>
+    <string name="mini_player_subscribe_artist">कलाकार को सब्सक्राइब करें</string>
+    <string name="mini_player_unsubscribe_artist">कलाकार की सदस्यता रद्द करें</string>
 </resources>

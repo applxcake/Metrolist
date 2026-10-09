@@ -542,4 +542,13 @@
     <string name="collection_sort_most_played">播放次数最多</string>
     <string name="library_grid_columns">音乐库网格列数</string>
     <string name="artist_play_all">全部播放</string>
+    <string name="subscribed_to_artist">已订阅 %1$s</string>
+    <string name="subscribe">订阅</string>
+    <string name="unsubscribe">取消订阅</string>
+    <string name="menu_controls">控件</string>
+    <string name="add_to_favorites">添加到收藏</string>
+    <string name="remove_from_favorites">从收藏中移除</string>
+    <string name="error_occurred">发生错误</string>
+    <string name="mini_player_subscribe_artist">订阅艺人</string>
+    <string name="mini_player_unsubscribe_artist">取消订阅艺人</string>
 </resources>

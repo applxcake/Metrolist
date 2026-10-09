@@ -265,4 +265,13 @@
     <string name="collection_sort_most_played">המושמעים ביותר</string>
     <string name="library_grid_columns">עמודות ברשת הספרייה</string>
     <string name="artist_play_all">ניגון הכול</string>
+    <string name="subscribed_to_artist">נרשמת כמנוי ל־%1$s</string>
+    <string name="subscribe">הרשמה כמנוי</string>
+    <string name="unsubscribe">ביטול המנוי</string>
+    <string name="menu_controls">פקדים</string>
+    <string name="add_to_favorites">הוספה למועדפים</string>
+    <string name="remove_from_favorites">הסרה מהמועדפים</string>
+    <string name="error_occurred">אירעה שגיאה</string>
+    <string name="mini_player_subscribe_artist">הרשמה כמנוי לאמן</string>
+    <string name="mini_player_unsubscribe_artist">ביטול המנוי לאמן</string>
 </resources>

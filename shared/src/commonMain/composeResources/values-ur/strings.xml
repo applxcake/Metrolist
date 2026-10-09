@@ -80,4 +80,15 @@
     <string name="play_next">اگلا چلائیں</string>
     <string name="add_to_queue">قطار میں شامل کریں</string>
     <string name="remove_from_playlist">پلے لسٹ سے ہٹائیں</string>
+    <string name="subscribed_to_artist">%1$s کو سبسکرائب کر لیا گیا</string>
+    <string name="add_to_playlist">پلے لسٹ میں شامل کریں</string>
+    <string name="action_like">پسند کریں</string>
+    <string name="subscribe">سبسکرائب کریں</string>
+    <string name="unsubscribe">سبسکرپشن منسوخ کریں</string>
+    <string name="menu_controls">کنٹرولز</string>
+    <string name="add_to_favorites">پسندیدہ میں شامل کریں</string>
+    <string name="remove_from_favorites">پسندیدہ سے ہٹائیں</string>
+    <string name="error_occurred">ایک خرابی پیش آئی</string>
+    <string name="mini_player_subscribe_artist">فنکار کو سبسکرائب کریں</string>
+    <string name="mini_player_unsubscribe_artist">فنکار کی سبسکرپشن منسوخ کریں</string>
 </resources>

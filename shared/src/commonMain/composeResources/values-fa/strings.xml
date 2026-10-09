@@ -360,4 +360,13 @@
     <string name="collection_sort_most_played">بیشترین پخش</string>
     <string name="library_grid_columns">ستون‌های شبکهٔ کتابخانه</string>
     <string name="artist_play_all">پخش همه</string>
+    <string name="subscribed_to_artist">اشتراک %1$s فعال شد</string>
+    <string name="subscribe">اشتراک</string>
+    <string name="unsubscribe">لغو اشتراک</string>
+    <string name="menu_controls">کنترل‌ها</string>
+    <string name="add_to_favorites">افزودن به علاقه‌مندی‌ها</string>
+    <string name="remove_from_favorites">حذف از علاقه‌مندی‌ها</string>
+    <string name="error_occurred">خطایی رخ داد</string>
+    <string name="mini_player_subscribe_artist">اشتراک هنرمند</string>
+    <string name="mini_player_unsubscribe_artist">لغو اشتراک هنرمند</string>
 </resources>

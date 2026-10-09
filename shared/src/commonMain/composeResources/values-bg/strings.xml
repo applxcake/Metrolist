@@ -259,4 +259,13 @@
     <string name="collection_sort_most_played">Най-възпроизвеждани</string>
     <string name="library_grid_columns">Колони в мрежата на библиотеката</string>
     <string name="artist_play_all">Пускане на всички</string>
+    <string name="subscribed_to_artist">Абонирахте се за %1$s</string>
+    <string name="subscribe">Абониране</string>
+    <string name="unsubscribe">Отписване</string>
+    <string name="menu_controls">Контроли</string>
+    <string name="add_to_favorites">Добавяне в любими</string>
+    <string name="remove_from_favorites">Премахване от любими</string>
+    <string name="error_occurred">Възникна грешка</string>
+    <string name="mini_player_subscribe_artist">Абониране за изпълнителя</string>
+    <string name="mini_player_unsubscribe_artist">Отписване от изпълнителя</string>
 </resources>

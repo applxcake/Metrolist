@@ -491,4 +491,13 @@
     <string name="collection_sort_most_played">ఎక్కువగా ప్లే చేసినవి</string>
     <string name="library_grid_columns">లైబ్రరీ గ్రిడ్ నిలువు వరుసలు</string>
     <string name="artist_play_all">అన్నీ ప్లే చేయి</string>
+    <string name="subscribed_to_artist">%1$sకు సభ్యత్వం పొందారు</string>
+    <string name="subscribe">సభ్యత్వం పొందండి</string>
+    <string name="unsubscribe">సభ్యత్వాన్ని రద్దు చేయండి</string>
+    <string name="menu_controls">నియంత్రణలు</string>
+    <string name="add_to_favorites">ఇష్టమైనవాటికి జోడించండి</string>
+    <string name="remove_from_favorites">ఇష్టమైనవాటి నుండి తొలగించండి</string>
+    <string name="error_occurred">లోపం సంభవించింది</string>
+    <string name="mini_player_subscribe_artist">కళాకారుడికి సభ్యత్వం పొందండి</string>
+    <string name="mini_player_unsubscribe_artist">కళాకారుడి సభ్యత్వాన్ని రద్దు చేయండి</string>
 </resources>

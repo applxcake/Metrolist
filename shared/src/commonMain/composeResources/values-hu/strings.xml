@@ -258,4 +258,13 @@
     <string name="collection_sort_most_played">Legtöbbet játszott</string>
     <string name="library_grid_columns">Könyvtárrács oszlopai</string>
     <string name="artist_play_all">Összes lejátszása</string>
+    <string name="subscribed_to_artist">Feliratkozás erre: %1$s</string>
+    <string name="subscribe">Feliratkozás</string>
+    <string name="unsubscribe">Leiratkozás</string>
+    <string name="menu_controls">Vezérlők</string>
+    <string name="add_to_favorites">Hozzáadás a kedvencekhez</string>
+    <string name="remove_from_favorites">Eltávolítás a kedvencek közül</string>
+    <string name="error_occurred">Hiba történt</string>
+    <string name="mini_player_subscribe_artist">Feliratkozás az előadóra</string>
+    <string name="mini_player_unsubscribe_artist">Leiratkozás az előadóról</string>
 </resources>

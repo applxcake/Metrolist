@@ -2107,4 +2107,7 @@
     <string name="lyrics_share_failed">Não foi possível criar ou exportar a imagem. Tente novamente.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Salvar PNG</string>
+    <string name="subscribed_to_artist">Inscrição em %1$s confirmada</string>
+    <string name="mini_player_subscribe_artist">Inscrever-se no artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>
 </resources>

@@ -2150,4 +2150,7 @@
     <string name="loudness_level_balanced">Equilibrado (-14 dB)</string>
     <string name="loudness_level_quiet">Suave (-19 dB)</string>
     <string name="lyrics_share_limit">Puedes seleccionar hasta %1$d líneas.</string>
+    <string name="subscribed_to_artist">Suscripción a %1$s confirmada</string>
+    <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
 </resources>

@@ -70,4 +70,15 @@
     <string name="collection_sort_most_played">Most played</string>
     <string name="library_grid_columns">Library grid columns</string>
     <string name="artist_play_all">Play all</string>
+    <string name="subscribed_to_artist">Subscribed to %1$s</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="action_like">Like</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="menu_controls">Controls</string>
+    <string name="add_to_favorites">Add to favourites</string>
+    <string name="remove_from_favorites">Remove from favourites</string>
+    <string name="error_occurred">An error occurred</string>
+    <string name="mini_player_subscribe_artist">Subscribe to artist</string>
+    <string name="mini_player_unsubscribe_artist">Unsubscribe from artist</string>
 </resources>

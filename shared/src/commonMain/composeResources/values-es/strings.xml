@@ -2146,4 +2146,7 @@
     <string name="max_canvas_cache_size">Tamaño máximo de caché de canvas</string>
     <string name="clear_canvas_cache">Limpiar caché de canvas</string>
     <string name="clear_canvas_cache_dialog">¿Eliminar videos de canvas en caché? Tendrán que cargarse de nuevo cuando estés conectado.</string>
+    <string name="subscribed_to_artist">Suscripción a %1$s confirmada</string>
+    <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
 </resources>

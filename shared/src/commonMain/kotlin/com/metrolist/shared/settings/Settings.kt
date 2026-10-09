@@ -90,6 +90,9 @@ import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
+import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
+import com.metrolist.shared.constants.ShowMiniPlayerPlaylistButtonKey
+import com.metrolist.shared.constants.ShowMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
@@ -211,6 +214,9 @@ class Settings(
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey, true)
     var videoViewerVisible by preference(VideoViewerVisibleKey, false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey, false)
+    var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
+    var showMiniPlayerLikeButton by preference(ShowMiniPlayerLikeButtonKey, true)
+    var showMiniPlayerSubscribeButton by preference(ShowMiniPlayerSubscribeButtonKey, false)
 
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")

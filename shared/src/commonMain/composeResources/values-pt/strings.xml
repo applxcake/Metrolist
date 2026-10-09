@@ -698,4 +698,13 @@
     <string name="collection_sort_most_played">Mais reproduzidas</string>
     <string name="library_grid_columns">Colunas da grelha da biblioteca</string>
     <string name="artist_play_all">Reproduzir tudo</string>
+    <string name="subscribed_to_artist">Subscrição de %1$s confirmada</string>
+    <string name="subscribe">Subscrever</string>
+    <string name="unsubscribe">Cancelar subscrição</string>
+    <string name="menu_controls">Controlos</string>
+    <string name="add_to_favorites">Adicionar aos favoritos</string>
+    <string name="remove_from_favorites">Remover dos favoritos</string>
+    <string name="error_occurred">Ocorreu um erro</string>
+    <string name="mini_player_subscribe_artist">Subscrever o artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancelar subscrição do artista</string>
 </resources>

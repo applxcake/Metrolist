@@ -4992,4 +4992,5 @@
     <string name="mini_player_subscribe_artist">Subscribe to artist</string>
     <!-- Translators: Content description for the artist subscription button in the mini player. -->
     <string name="mini_player_unsubscribe_artist">Unsubscribe from artist</string>
+    <string name="subscribed_to_artist">Subscribed to %1$s</string>
 </resources>

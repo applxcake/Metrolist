@@ -2111,4 +2111,7 @@
     <string name="collection_sort_most_played">Чаще всего воспроизводимые</string>
     <string name="library_grid_columns">Столбцы сетки библиотеки</string>
     <string name="artist_play_all">Воспроизвести всё</string>
+    <string name="subscribed_to_artist">Подписка на %1$s оформлена</string>
+    <string name="mini_player_subscribe_artist">Подписаться на исполнителя</string>
+    <string name="mini_player_unsubscribe_artist">Отписаться от исполнителя</string>
 </resources>

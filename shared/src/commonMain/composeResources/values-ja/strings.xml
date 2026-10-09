@@ -252,4 +252,13 @@
     <string name="collection_sort_most_played">再生回数順</string>
     <string name="library_grid_columns">ライブラリのグリッド列数</string>
     <string name="artist_play_all">すべて再生</string>
+    <string name="subscribed_to_artist">%1$s を登録しました</string>
+    <string name="subscribe">登録</string>
+    <string name="unsubscribe">登録解除</string>
+    <string name="menu_controls">操作</string>
+    <string name="add_to_favorites">お気に入りに追加</string>
+    <string name="remove_from_favorites">お気に入りから削除</string>
+    <string name="error_occurred">エラーが発生しました</string>
+    <string name="mini_player_subscribe_artist">アーティストを登録</string>
+    <string name="mini_player_unsubscribe_artist">アーティストの登録を解除</string>
 </resources>

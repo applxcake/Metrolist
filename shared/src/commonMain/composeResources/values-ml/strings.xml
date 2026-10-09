@@ -250,4 +250,13 @@
     <string name="collection_sort_most_played">ഏറ്റവും കൂടുതൽ പ്ലേ ചെയ്തത്</string>
     <string name="library_grid_columns">ലൈബ്രറി ഗ്രിഡിലെ നിരകൾ</string>
     <string name="artist_play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
+    <string name="subscribed_to_artist">%1$s സബ്‌സ്‌ക്രൈബ് ചെയ്തു</string>
+    <string name="subscribe">സബ്‌സ്‌ക്രൈബ് ചെയ്യുക</string>
+    <string name="unsubscribe">സബ്‌സ്‌ക്രിപ്‌ഷൻ റദ്ദാക്കുക</string>
+    <string name="menu_controls">നിയന്ത്രണങ്ങൾ</string>
+    <string name="add_to_favorites">പ്രിയപ്പെട്ടവയിലേക്ക് ചേർക്കുക</string>
+    <string name="remove_from_favorites">പ്രിയപ്പെട്ടവയിൽ നിന്ന് നീക്കം ചെയ്യുക</string>
+    <string name="error_occurred">ഒരു പിശക് സംഭവിച്ചു</string>
+    <string name="mini_player_subscribe_artist">കലാകാരനെ സബ്‌സ്‌ക്രൈബ് ചെയ്യുക</string>
+    <string name="mini_player_unsubscribe_artist">കലാകാരന്റെ സബ്‌സ്‌ക്രിപ്‌ഷൻ റദ്ദാക്കുക</string>
 </resources>

@@ -235,4 +235,13 @@
     <string name="library_grid_columns">Слупкі сеткі бібліятэкі</string>
     <string name="artist_play_all">Прайграць усё</string>
     <string name="remove_from_playlist">Выдаліць з плэйліста</string>
+    <string name="subscribed_to_artist">Падпіска на %1$s аформлена</string>
+    <string name="subscribe">Падпісацца</string>
+    <string name="unsubscribe">Адпісацца</string>
+    <string name="menu_controls">Элементы кіравання</string>
+    <string name="add_to_favorites">Дадаць у абранае</string>
+    <string name="remove_from_favorites">Выдаліць з абранага</string>
+    <string name="error_occurred">Адбылася памылка</string>
+    <string name="mini_player_subscribe_artist">Падпісацца на выканаўцу</string>
+    <string name="mini_player_unsubscribe_artist">Адпісацца ад выканаўцы</string>
 </resources>

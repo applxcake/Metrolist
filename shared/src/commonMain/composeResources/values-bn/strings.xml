@@ -306,4 +306,13 @@
     <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
     <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
     <string name="artist_play_all">সব চালান</string>
+    <string name="subscribed_to_artist">%1$s-এর সদস্যতা নেওয়া হয়েছে</string>
+    <string name="subscribe">সদস্যতা নিন</string>
+    <string name="unsubscribe">সদস্যতা বাতিল করুন</string>
+    <string name="menu_controls">নিয়ন্ত্রণ</string>
+    <string name="add_to_favorites">প্রিয় তালিকায় যোগ করুন</string>
+    <string name="remove_from_favorites">প্রিয় তালিকা থেকে সরান</string>
+    <string name="error_occurred">একটি ত্রুটি ঘটেছে</string>
+    <string name="mini_player_subscribe_artist">শিল্পীর সদস্যতা নিন</string>
+    <string name="mini_player_unsubscribe_artist">শিল্পীর সদস্যতা বাতিল করুন</string>
 </resources>

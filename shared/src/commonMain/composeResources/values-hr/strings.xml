@@ -417,4 +417,13 @@
     <string name="collection_sort_most_played">Najviše reproducirano</string>
     <string name="library_grid_columns">Stupci mreže zbirke</string>
     <string name="artist_play_all">Reproduciraj sve</string>
+    <string name="subscribed_to_artist">Pretplatili ste se na %1$s</string>
+    <string name="subscribe">Pretplati se</string>
+    <string name="unsubscribe">Otkaži pretplatu</string>
+    <string name="menu_controls">Kontrole</string>
+    <string name="add_to_favorites">Dodaj u favorite</string>
+    <string name="remove_from_favorites">Ukloni iz favorita</string>
+    <string name="error_occurred">Došlo je do pogreške</string>
+    <string name="mini_player_subscribe_artist">Pretplati se na izvođača</string>
+    <string name="mini_player_unsubscribe_artist">Otkaži pretplatu na izvođača</string>
 </resources>

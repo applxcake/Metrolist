@@ -3,69 +3,74 @@ package com.metrolist.shared.state
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.withDatabaseTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 internal fun MusicDatabase.isArtistSubscribedFlow(artistId: String) = dao().artist(artistId).map { it?.artist?.bookmarkedAt != null }
 
-/**
- * Returns whether the artist with [artistId] is currently subscribed in the local library.
- * Returns `false` when [artistId] is null.
- */
 @Composable
 fun rememberArtistSubscription(
     database: MusicDatabase,
     artistId: String?,
 ): Boolean {
     if (artistId == null) return false
-    val subscribed by database.isArtistSubscribedFlow(artistId).collectAsState(initial = false)
-    return subscribed
+    return key(database, artistId) {
+        val flow = remember(database, artistId) { database.isArtistSubscribedFlow(artistId) }
+        val subscribed by flow.collectAsState(initial = false)
+        subscribed
+    }
 }
 
-/**
- * Toggles the subscription state of an artist in the local library and mirrors it to the
- * YouTube subscription channel when subscribing.
- */
+internal suspend fun MusicDatabase.toggleArtistSubscribed(
+    artistId: String,
+    artistName: String,
+): Boolean =
+    withDatabaseTransaction {
+        val entity = dao().getArtistById(artistId) ?: ArtistEntity(id = artistId, name = artistName)
+        val subscribed = entity.bookmarkedAt == null
+        dao().upsert(
+            entity.copy(bookmarkedAt = if (subscribed) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null),
+        )
+        subscribed
+    }
+
+// Keep local toggles and remote updates in the same order, including rapid repeated taps.
+private val artistSubscriptionMutex = Mutex()
+
+/** Toggles the local library subscription and mirrors it to YouTube when available. */
 fun toggleArtistSubscription(
     scope: CoroutineScope,
     database: MusicDatabase,
+    repository: YouTubeRepository,
     artistId: String,
     artistName: String,
-) {
-    scope.launch {
-        val existing = database.dao().getArtistById(artistId)
-        val nowSubscribed =
-            withContext(Dispatchers.Default) {
-                val entity =
-                    existing ?: ArtistEntity(
-                        id = artistId,
-                        name = artistName,
-                    )
-                val shouldSubscribe = entity.bookmarkedAt == null
-                database.dao().upsert(
-                    entity.copy(
-                        bookmarkedAt =
-                            if (shouldSubscribe) {
-                                Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                            } else {
-                                null
-                            },
-                    ),
-                )
-                shouldSubscribe
+    onSubscriptionChanged: (Boolean) -> Unit,
+    onError: () -> Unit,
+) = scope.launch {
+    artistSubscriptionMutex.withLock {
+        val subscribed =
+            try {
+                database.toggleArtistSubscribed(artistId, artistName)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onError()
+                return@withLock
             }
-        if (nowSubscribed) {
-            runCatching {
-                GlobalYouTubeRepository.instance.subscribeChannel(artistId, true)
-            }
-        }
+        onSubscriptionChanged(subscribed)
+        repository.subscribeChannel(artistId, subscribed)
     }
 }

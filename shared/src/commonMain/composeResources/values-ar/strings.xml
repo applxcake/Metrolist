@@ -380,4 +380,13 @@
     <string name="collection_sort_most_played">الأكثر تشغيلًا</string>
     <string name="library_grid_columns">أعمدة شبكة المكتبة</string>
     <string name="artist_play_all">تشغيل الكل</string>
+    <string name="subscribed_to_artist">تم الاشتراك في %1$s</string>
+    <string name="subscribe">اشتراك</string>
+    <string name="unsubscribe">إلغاء الاشتراك</string>
+    <string name="menu_controls">عناصر التحكم</string>
+    <string name="add_to_favorites">إضافة إلى المفضلة</string>
+    <string name="remove_from_favorites">إزالة من المفضلة</string>
+    <string name="error_occurred">حدث خطأ</string>
+    <string name="mini_player_subscribe_artist">الاشتراك في الفنان</string>
+    <string name="mini_player_unsubscribe_artist">إلغاء الاشتراك في الفنان</string>
 </resources>

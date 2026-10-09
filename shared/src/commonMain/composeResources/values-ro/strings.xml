@@ -2159,4 +2159,7 @@
     <string name="max_canvas_cache_size">Dimensiunea maximă a cache-ului Canvas</string>
     <string name="clear_canvas_cache">Șterge cache-ul Canvas</string>
     <string name="clear_canvas_cache_dialog">Ștergi videoclipurile Canvas din cache? Acestea vor trebui încărcate din nou atunci când ești online.</string>
+    <string name="subscribed_to_artist">Abonare la %1$s confirmată</string>
+    <string name="mini_player_subscribe_artist">Abonează-te la artist</string>
+    <string name="mini_player_unsubscribe_artist">Dezabonează-te de la artist</string>
 </resources>
