@@ -221,7 +221,7 @@
     <string name="search_history">Otsingute ajalugu</string>
     <string name="pause_search_history">Peata otsingute ajaloo salvestamine</string>
     <string name="clear_search_history">Kustuta otsingute ajalugu</string>
-    <string name="settings_clear_search_history_description">Eemalda salvestatud otsingud sellest seadmest ja Youtube\u0027ist.</string>
+    <string name="settings_clear_search_history_description">Eemalda salvestatud otsingud sellest seadmest ja Youtube\'ist.</string>
     <string name="settings_clear_search_history_confirm_message">See eemaldab kõik salvestatud otsingud. Seda ei saa tagasi pöörata.</string>
     <string name="settings_show_secret">Näita saladust</string>
     <string name="settings_hide_secret">Peida saladus</string>
