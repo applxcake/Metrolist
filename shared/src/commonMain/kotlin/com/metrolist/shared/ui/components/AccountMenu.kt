@@ -513,6 +513,7 @@ private fun AccountSettingsItem(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .clip(shape)
                 .then(focusModifier(shape))
                 .clickable(enabled = enabled, onClick = onClick),
         shape = shape,
