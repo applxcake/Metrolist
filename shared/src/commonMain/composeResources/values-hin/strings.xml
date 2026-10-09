@@ -724,7 +724,6 @@
     <string name="play_music_videos_description">Jin gaanon ka video hai, unka video dikhayein (zyada data lagta hai).</string>
     <string name="cast_description">Usi Wi-Fi se jude apne TV, Chromecast ya Sonos speaker par sangeet chalayein.</string>
     <string name="app_language">App ki bhasha</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">सुनने की संख्या</string>
     <string name="statistics_chart_less">कम</string>
