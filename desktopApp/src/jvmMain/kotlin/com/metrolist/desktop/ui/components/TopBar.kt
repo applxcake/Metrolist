@@ -140,6 +140,7 @@ import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.go_forward
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -238,8 +239,11 @@ fun WindowScope.CustomTitleBar(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(NavigationId.HISTORY) },
                     onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
+                )
+                TopBarHistoryButton(
+                    onClick = { navigateToNavItem(NavigationId.HISTORY) },
+                    colorScheme = colorScheme,
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -412,8 +416,11 @@ fun WindowScope.TopBarWithPlayer(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToHistory = { navigateToNavItem(NavigationId.HISTORY) },
                     onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
+                )
+                TopBarHistoryButton(
+                    onClick = { navigateToNavItem(NavigationId.HISTORY) },
+                    colorScheme = colorScheme,
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -853,12 +860,29 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
 }
 
 @Composable
+private fun TopBarHistoryButton(
+    onClick: () -> Unit,
+    colorScheme: ColorScheme,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Icon(
+            MetrolistIcons.Outlined.MusicHistory,
+            contentDescription = stringResource(Res.string.menu_history),
+            modifier = Modifier.size(24.dp),
+            tint = colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun AccountMenuButton(
     showAccountMenu: Boolean,
     onToggleAccountMenu: () -> Unit,
     onDismissAccountMenu: () -> Unit,
     colorScheme: ColorScheme,
-    onNavigateToHistory: () -> Unit,
     onNavigateToStatistics: () -> Unit,
 ) {
     Box {
@@ -884,7 +908,6 @@ private fun AccountMenuButton(
         if (showAccountMenu) {
             AccountMenu(
                 onDismiss = onDismissAccountMenu,
-                onNavigateToHistory = onNavigateToHistory,
                 onNavigateToStatistics = onNavigateToStatistics,
             )
         }
