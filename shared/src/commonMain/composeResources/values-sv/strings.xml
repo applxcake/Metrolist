@@ -617,7 +617,6 @@
     <string name="updates_changelogs">Ändringsloggar</string>
     <string name="updates_last_check">Senaste lyckade sökningen efter uppdateringar</string>
     <string name="updates_pending_title">Väntar på uppdatering</string>
-    <string name="updates_download_progress">Laddar ner uppdateringen: %1$d%2$s</string>
     <string name="updates_version">Metrolist-version</string>
     <string name="updates_size">Uppdateringsstorlek</string>
     <string name="updates_date">Datum</string>

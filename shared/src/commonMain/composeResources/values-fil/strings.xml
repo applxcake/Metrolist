@@ -1126,7 +1126,6 @@
     <string name="import_error_local_files_require_local_playlist">Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.</string>
     <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
     <string name="lyrics_source_preference">Manwal na mga source ng liriko</string>
-    <string name="updates_download_progress">Dina-download ang update: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Kailangan ng local network permission para mag-find at kumonekta sa mga device.</string>
     <string name="device_connect_summary">Mag-pair ng mga trusted devices sa iyong local network. Ang mga connection ay naka-encrypt.</string>
     <string name="lyrics_show_translations">Ipakita ang translations</string>

@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
@@ -317,7 +318,7 @@ internal fun SettingsSubScreenItemRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer },
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -329,7 +330,7 @@ internal fun SettingsSubScreenItemRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -394,6 +395,7 @@ data class SettingsSubScreenItem(
     val title: String,
     val description: String? = null,
     val icon: ImageVector? = null,
+    val iconTint: Color = Color.Unspecified,
     val trailingContent: (@Composable () -> Unit)? = null,
     val enabled: Boolean = true,
     val isBeta: Boolean = false,

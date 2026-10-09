@@ -643,7 +643,6 @@
     <string name="updates_changelogs">Listy zmian</string>
     <string name="updates_last_check">Ostatnie sprawdzenie aktualizacji</string>
     <string name="updates_pending_title">Oczekująca aktualizacja</string>
-    <string name="updates_download_progress">Pobieranie aktualizacji: %1$d%2$s</string>
     <string name="updates_version">Wersja Metrolist</string>
     <string name="updates_size">Rozmiar aktualizacji</string>
     <string name="updates_date">Data</string>

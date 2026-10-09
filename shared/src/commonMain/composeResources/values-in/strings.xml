@@ -531,7 +531,6 @@
     <string name="updates_changelogs">Catatan Perubahan</string>
     <string name="updates_last_check">Pemeriksaan pembaruan terakhir yang berhasil</string>
     <string name="updates_pending_title">Pembaruan tertunda</string>
-    <string name="updates_download_progress">Mengunduh pembaruan: %1$d%2$s</string>
     <string name="updates_version">Versi Metrolist</string>
     <string name="updates_size">Ukuran Pembaruan</string>
     <string name="updates_date">Tanggal</string>

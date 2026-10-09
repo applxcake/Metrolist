@@ -1593,14 +1593,17 @@
     <string name="updates_last_check">Last successful check for update</string>
     <!-- Translators: Heading for pending in the update settings. -->
     <string name="updates_pending_title">Pending update</string>
+    <string name="updates_installing_title">Installing the update</string>
+    <string name="updates_installing_description">Downloading and installing the update</string>
     <!-- Translators: Progress or status message for download progress in the update settings. %1$d is the percentage; %2$s is the percent symbol. -->
-    <string name="updates_download_progress">Downloading the update: %1$d%2$s</string>
     <!-- Translators: Option or section label for version in the update settings. -->
     <string name="updates_version">Metrolist version</string>
     <!-- Translators: Imperative action label for size in the update settings. -->
     <string name="updates_size">Update size</string>
     <!-- Translators: Option or section label for date in the update settings. -->
     <string name="updates_date">Date</string>
+    <!-- Release date and platform-localized relative age; no translatable text. -->
+    <string name="updates_release_date_age" translatable="false">%1$s · %2$s</string>
     <!-- Translators: Option or section label for changelog in the update settings. -->
     <string name="updates_changelog">Changelog</string>
     <!-- Translators: Option or section label for install in the update settings. -->

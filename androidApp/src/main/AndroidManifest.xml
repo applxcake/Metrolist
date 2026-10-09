@@ -423,6 +423,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="com.metrolist.android.update.UpdateInstallReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="com.metrolist.android.widget.MusicWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_music_player">

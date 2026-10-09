@@ -782,7 +782,6 @@
     <string name="history_delete_item_title">Eliminarlo dalla cronologia?</string>
     <string name="history_deleting_message">Attendere mentre l\u0027elemento viene eliminato.</string>
     <string name="lyrics_source_preference">Scelta fonti testi</string>
-    <string name="updates_download_progress">Sto scaricando l\u0027aggiornamento: %1$d%2$s</string>
     <string name="expanded">Espanso</string>
     <string name="authentication_data_extraction_failed">Estrazione dei dati di autenticazione non riuscita. Riprova.</string>
     <string name="hidden_item_type_auto">Playlist automatica</string>

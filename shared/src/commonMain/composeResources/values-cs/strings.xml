@@ -642,7 +642,6 @@
     <string name="updates_changelogs">Seznam změn</string>
     <string name="updates_last_check">Poslední úspěšná kontrola aktualizací</string>
     <string name="updates_pending_title">Čekající aktualizace</string>
-    <string name="updates_download_progress">Stahování aktualizace: %1$d%2$s</string>
     <string name="updates_version">Verze Metrolistu</string>
     <string name="updates_size">Velikost aktualizace</string>
     <string name="updates_date">Datum</string>

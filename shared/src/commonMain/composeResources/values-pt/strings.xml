@@ -623,7 +623,6 @@
     <string name="import_error_local_files_require_local_playlist">Os ficheiros de áudio locais só podem ser importados para uma lista de reprodução local.</string>
     <string name="import_error_file_read_failed">Não foi possível ler o ficheiro da lista de reprodução. Escolha-o novamente e conceda acesso ao ficheiro.</string>
     <string name="lyrics_source_preference">Preferencias das fontes de letras</string>
-    <string name="updates_download_progress">A transferir a atualização: %1$d%2$s</string>
     <string name="device_connect_summary">Ligue dispositivos na sua rede que tenham sessão iniciada na mesma conta. Encriptado (ECDH + AES-GCM).</string>
     <string name="lastfm_enable_description">Scroblar faixas reproduzidas para a tua conta do Last.fm</string>
     <string name="lastfm_connect_description">Coloca as tuas credenciais do Last.fm para ativar o scrobbling</string>

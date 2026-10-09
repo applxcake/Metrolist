@@ -2,51 +2,67 @@ package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
 import android.content.Intent
+import android.icu.text.RelativeDateTimeFormatter
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.update.UpdateFailure
+import com.metrolist.android.update.formatReleaseAge
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.general
-import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_auto_check
 import com.metrolist.shared.generated.resources.updates_changelog
@@ -56,96 +72,55 @@ import com.metrolist.shared.generated.resources.updates_checking
 import com.metrolist.shared.generated.resources.updates_date
 import com.metrolist.shared.generated.resources.updates_digest_failed
 import com.metrolist.shared.generated.resources.updates_download_failed
-import com.metrolist.shared.generated.resources.updates_download_progress
 import com.metrolist.shared.generated.resources.updates_error
 import com.metrolist.shared.generated.resources.updates_install
 import com.metrolist.shared.generated.resources.updates_installer_failed
+import com.metrolist.shared.generated.resources.updates_installing_description
+import com.metrolist.shared.generated.resources.updates_installing_title
 import com.metrolist.shared.generated.resources.updates_last_check
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.generated.resources.updates_notifications
 import com.metrolist.shared.generated.resources.updates_pending_title
+import com.metrolist.shared.generated.resources.updates_release_date_age
 import com.metrolist.shared.generated.resources.updates_release_unavailable
 import com.metrolist.shared.generated.resources.updates_retry
 import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
 import com.metrolist.shared.generated.resources.updates_version
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
+import java.time.Instant
 import java.util.Date
 import com.metrolist.shared.settings.Settings as AppSettings
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UpdatesScreen(onNavigateBack: () -> Unit) {
+fun UpdatesScreen(
+    onNavigateBack: () -> Unit,
+    onOpenDetails: () -> Unit,
+) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val state by AppUpdateManager.state.collectAsState()
     val releases by AppUpdateManager.releases.collectAsState()
     var expandedRelease by remember { mutableStateOf<GitHubRelease?>(null) }
-    var installAfterPermission by remember { mutableStateOf<AppUpdateState.Downloaded?>(null) }
-    var autoInstallHandled by rememberSaveable { mutableStateOf(false) }
-    var installerError by remember { mutableStateOf(false) }
 
-    val installPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            installAfterPermission?.let { downloaded ->
-                if (AppUpdateManager.canInstallPackages(context)) {
-                    installerError = !AppUpdateManager.install(context, downloaded.file)
-                    installAfterPermission = null
-                }
-            }
-        }
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             AppSettings.shared.updateNotifications = granted
         }
 
-    fun install(downloaded: AppUpdateState.Downloaded) {
-        installerError = false
-        if (AppUpdateManager.canInstallPackages(context)) {
-            installerError = !AppUpdateManager.install(context, downloaded.file)
-        } else {
-            installAfterPermission = downloaded
-            val permissionIntent =
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    "package:${context.packageName}".toUri(),
-                )
-            installerError =
-                runCatching {
-                    check(permissionIntent.resolveActivity(context.packageManager) != null)
-                    installPermissionLauncher.launch(permissionIntent)
-                }.isFailure
-        }
-    }
-
     LaunchedEffect(Unit) {
         if (state is AppUpdateState.Idle) AppUpdateManager.check(context)
-    }
-    LaunchedEffect(state) {
-        val downloaded = state as? AppUpdateState.Downloaded ?: return@LaunchedEffect
-        if (!autoInstallHandled) {
-            autoInstallHandled = true
-            install(downloaded)
-        }
     }
 
     SettingsSubScreen(
         title = stringResource(Res.string.updates_title),
         onNavigateBack = onNavigateBack,
     ) {
-        UpdateStatusCard(state)
-
-        if (installerError) {
-            Text(
-                text = stringResource(Res.string.updates_installer_failed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
+        SettingsSubScreenGroup(items = listOf(statusItem(state, onOpenDetails)))
 
         SettingsSubScreenGroup(
             title = stringResource(Res.string.general),
@@ -170,72 +145,31 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
                 ),
         )
 
-        when (val current = state) {
-            AppUpdateState.Checking -> {
-                CheckingContent()
-            }
-
-            is AppUpdateState.Available -> {
-                UpdateDetails(
-                    release = current.release,
-                    buttonText = stringResource(Res.string.action_download),
-                    onAction = { scope.launch { AppUpdateManager.download(context, current.release) } },
-                )
-            }
-
-            is AppUpdateState.Downloading -> {
-                UpdateDetails(
-                    release = current.release,
-                    progress = current.progress,
-                    buttonText =
-                        stringResource(
-                            Res.string.updates_download_progress,
-                            current.progress,
-                            stringResource(Res.string.percent_symbol),
-                        ),
-                    onAction = null,
-                )
-            }
-
-            is AppUpdateState.Downloaded -> {
-                UpdateDetails(
-                    release = current.release,
-                    buttonText = stringResource(Res.string.updates_install),
-                    onAction = { install(current) },
-                )
-            }
-
-            is AppUpdateState.Error -> {
-                ErrorContent(current.failure) {
-                    val release = current.release
-                    scope.launch {
-                        if (release == null || current.failure == UpdateFailure.CHECK) {
-                            AppUpdateManager.check(context)
-                        } else {
-                            AppUpdateManager.download(context, release)
-                        }
-                    }
-                }
-            }
-
-            AppUpdateState.Idle, is AppUpdateState.UpToDate -> {
-                UpToDateContent {
-                    scope.launch { AppUpdateManager.check(context) }
-                }
-            }
-        }
-
         if (releases.isNotEmpty()) {
-            SettingsSubScreenGroup(title = stringResource(Res.string.updates_changelogs)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    releases.forEach { release ->
-                        ReleaseRow(release) { expandedRelease = release }
-                    }
+            val locale = LocalConfiguration.current.locales[0]
+            val formatter = remember(locale) { RelativeDateTimeFormatter.getInstance(locale) }
+            val now by produceState(Instant.now()) {
+                while (true) {
+                    delay(60_000)
+                    value = Instant.now()
                 }
             }
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.updates_changelogs),
+                items =
+                    releases.map { release ->
+                        SettingsSubScreenItem(
+                            title = release.version,
+                            description =
+                                release.publishedAt?.let { publishedAt ->
+                                    val date = publishedAt.substringBefore('T')
+                                    val age = formatReleaseAge(publishedAt, now, formatter)
+                                    if (age == null) date else stringResource(Res.string.updates_release_date_age, date, age)
+                                },
+                            onClick = { expandedRelease = release },
+                        )
+                    },
+            )
         }
     }
 
@@ -245,170 +179,318 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
 }
 
 @Composable
-private fun UpdateStatusCard(state: AppUpdateState) {
-    val available =
-        when (state) {
-            is AppUpdateState.Available -> state.release
-            is AppUpdateState.Downloading -> state.release
-            is AppUpdateState.Downloaded -> state.release
-            is AppUpdateState.Error -> state.release
+private fun statusItem(
+    state: AppUpdateState,
+    onClick: () -> Unit,
+): SettingsSubScreenItem {
+    val pending = state.release != null
+    return SettingsSubScreenItem(
+        title = stringResource(Res.string.updates_title),
+        description =
+            when {
+                pending -> stringResource(Res.string.update_pending)
+                state is AppUpdateState.Checking -> stringResource(Res.string.updates_checking)
+                state is AppUpdateState.Error -> stringResource(Res.string.updates_error)
+                else -> stringResource(Res.string.updates_status_current, AppUpdateManager.currentVersion)
+            },
+        icon =
+            when {
+                pending -> MetrolistIcons.Filled.NewReleases
+                state is AppUpdateState.Error -> MetrolistIcons.Filled.Error
+                else -> MetrolistIcons.Filled.Verified
+            },
+        iconTint =
+            when {
+                pending -> MaterialTheme.colorScheme.tertiary
+                state is AppUpdateState.Error -> MaterialTheme.colorScheme.error
+                state is AppUpdateState.Checking -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.primary
+            },
+        onClick = onClick,
+    )
+}
+
+private val AppUpdateState.release: GitHubRelease?
+    get() =
+        when (this) {
+            is AppUpdateState.Available -> release
+            is AppUpdateState.Downloading -> release
+            is AppUpdateState.Downloaded -> release
+            is AppUpdateState.Error -> release
             else -> null
         }
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(28.dp),
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(stringResource(Res.string.updates_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                text =
-                    if (available == null) {
-                        stringResource(Res.string.updates_status_current, AppUpdateManager.currentVersion)
-                    } else {
-                        stringResource(Res.string.update_pending)
-                    },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UpToDateContent(onCheck: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            stringResource(Res.string.updates_no_updates),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        InfoCard(
-            primary = stringResource(Res.string.updates_version),
-            value = AppUpdateManager.currentVersion,
-            secondary = stringResource(Res.string.updates_last_check),
-            secondaryValue =
-                AppSettings.shared.lastUpdateCheckTimestamp
-                    .takeIf { it > 0 }
-                    ?.let {
-                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))
-                    }.orEmpty(),
-        )
-        Button(onClick = onCheck, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text(stringResource(Res.string.updates_check))
-        }
-    }
-}
+fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by AppUpdateManager.state.collectAsState()
+    var installAfterPermission by remember { mutableStateOf<AppUpdateState.Downloaded?>(null) }
+    var autoInstallHandled by rememberSaveable { mutableStateOf(false) }
+    var installerError by remember { mutableStateOf(false) }
 
-@Composable
-private fun CheckingContent() {
-    Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ContainedLoadingIndicator()
-            Text(stringResource(Res.string.updates_checking))
-        }
-    }
-}
-
-@Composable
-private fun ErrorContent(
-    failure: UpdateFailure,
-    onRetry: () -> Unit,
-) {
-    val message =
-        when (failure) {
-            UpdateFailure.NO_APK -> stringResource(Res.string.updates_release_unavailable)
-            UpdateFailure.DIGEST -> stringResource(Res.string.updates_digest_failed)
-            UpdateFailure.DOWNLOAD -> stringResource(Res.string.updates_download_failed)
-            UpdateFailure.CHECK -> stringResource(Res.string.updates_error)
-        }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(message, color = MaterialTheme.colorScheme.error)
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.updates_retry)) }
-    }
-}
-
-@Composable
-private fun UpdateDetails(
-    release: GitHubRelease,
-    progress: Int? = null,
-    buttonText: String,
-    onAction: (() -> Unit)?,
-) {
-    val asset = release.apk
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text(
-            stringResource(Res.string.updates_pending_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        InfoCard(
-            primary = stringResource(Res.string.updates_version),
-            value = release.version,
-            secondary = stringResource(Res.string.updates_size),
-            secondaryValue = asset?.size?.let(::formatFileSize).orEmpty(),
-            tertiary = stringResource(Res.string.updates_date),
-            tertiaryValue = release.publishedAt?.substringBefore('T').orEmpty(),
-        )
-        progress?.let {
-            LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth())
-        }
-        Text(stringResource(Res.string.updates_changelog), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        GitHubMarkdown(release.body.orEmpty())
-        Button(enabled = onAction != null, onClick = { onAction?.invoke() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text(buttonText)
-        }
-    }
-}
-
-@Composable
-private fun InfoCard(
-    primary: String,
-    value: String,
-    secondary: String? = null,
-    secondaryValue: String? = null,
-    tertiary: String? = null,
-    tertiaryValue: String? = null,
-) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(24.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            Text(primary, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            if (secondary != null || tertiary != null) {
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    secondary?.let { LabeledValue(it, secondaryValue.orEmpty(), Modifier.weight(1f)) }
-                    tertiary?.let { LabeledValue(it, tertiaryValue.orEmpty(), Modifier.weight(1f)) }
+    val installPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            installAfterPermission?.let { downloaded ->
+                if (AppUpdateManager.canInstallPackages(context)) {
+                    installerError = !AppUpdateManager.install(context, downloaded)
+                    installAfterPermission = null
                 }
+            }
+        }
+
+    fun install(downloaded: AppUpdateState.Downloaded) {
+        installerError = false
+        if (AppUpdateManager.canInstallPackages(context)) {
+            installerError = !AppUpdateManager.install(context, downloaded)
+        } else {
+            installAfterPermission = downloaded
+            val permissionIntent =
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    "package:${context.packageName}".toUri(),
+                )
+            installerError =
+                runCatching {
+                    check(permissionIntent.resolveActivity(context.packageManager) != null)
+                    installPermissionLauncher.launch(permissionIntent)
+                }.isFailure
+        }
+    }
+
+    LaunchedEffect(state) {
+        val downloaded = state as? AppUpdateState.Downloaded ?: return@LaunchedEffect
+        if (!autoInstallHandled && !downloaded.installing) {
+            autoInstallHandled = true
+            install(downloaded)
+        }
+    }
+
+    val current = state
+    val release = current.release
+    val installing = current is AppUpdateState.Downloading || (current as? AppUpdateState.Downloaded)?.installing == true
+    val title =
+        when {
+            current is AppUpdateState.Error -> {
+                when (current.failure) {
+                    UpdateFailure.NO_APK -> stringResource(Res.string.updates_release_unavailable)
+                    UpdateFailure.DIGEST -> stringResource(Res.string.updates_digest_failed)
+                    UpdateFailure.DOWNLOAD -> stringResource(Res.string.updates_download_failed)
+                    UpdateFailure.INSTALL -> stringResource(Res.string.updates_installer_failed)
+                    UpdateFailure.CHECK -> stringResource(Res.string.updates_error)
+                }
+            }
+
+            installing -> {
+                stringResource(Res.string.updates_installing_title)
+            }
+
+            release != null -> {
+                stringResource(Res.string.updates_pending_title)
+            }
+
+            current is AppUpdateState.Checking -> {
+                stringResource(Res.string.updates_checking)
+            }
+
+            else -> {
+                stringResource(Res.string.updates_no_updates)
+            }
+        }
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            )
+        },
+        bottomBar = {
+            val buttonModifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp + miniPlayerInset)
+                    .heightIn(min = 56.dp)
+            when {
+                current is AppUpdateState.Downloading -> {
+                    OutlinedButton(onClick = AppUpdateManager::cancelDownload, modifier = buttonModifier) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                }
+
+                current is AppUpdateState.Downloaded -> {
+                    Button(enabled = !current.installing, onClick = { install(current) }, modifier = buttonModifier) {
+                        Text(stringResource(Res.string.updates_install))
+                    }
+                }
+
+                current is AppUpdateState.Available -> {
+                    Button(
+                        onClick = { scope.launch { AppUpdateManager.download(context, current.release) } },
+                        modifier = buttonModifier,
+                    ) {
+                        Text(stringResource(Res.string.action_download))
+                    }
+                }
+
+                current is AppUpdateState.Error -> {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                if (release == null || current.failure == UpdateFailure.CHECK) {
+                                    AppUpdateManager.check(context)
+                                } else {
+                                    AppUpdateManager.download(context, release)
+                                }
+                            }
+                        },
+                        modifier = buttonModifier,
+                    ) {
+                        Text(stringResource(Res.string.updates_retry))
+                    }
+                }
+
+                else -> {
+                    Button(
+                        enabled = current !is AppUpdateState.Checking,
+                        onClick = { scope.launch { AppUpdateManager.check(context) } },
+                        modifier = buttonModifier,
+                    ) {
+                        Text(stringResource(Res.string.updates_check))
+                    }
+                }
+            }
+        },
+    ) { paddingValues ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.headlineLarge)
+
+            if (installing || current is AppUpdateState.Checking) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (current is AppUpdateState.Downloading) {
+                        LinearWavyProgressIndicator(progress = { current.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    if (installing) {
+                        Text(
+                            text = stringResource(Res.string.updates_installing_description),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+
+            if (installerError) {
+                Text(
+                    text = stringResource(Res.string.updates_installer_failed),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            if (release == null) {
+                UpdateInfo(
+                    version = AppUpdateManager.currentVersion,
+                    details =
+                        listOf(
+                            stringResource(Res.string.updates_last_check) to
+                                AppSettings.shared.lastUpdateCheckTimestamp
+                                    .takeIf { it > 0 }
+                                    ?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+                                    .orEmpty(),
+                        ),
+                )
+            } else {
+                UpdateInfo(
+                    version = release.version,
+                    details =
+                        listOf(
+                            stringResource(Res.string.updates_size) to
+                                release.apk
+                                    ?.size
+                                    ?.let(::formatFileSize)
+                                    .orEmpty(),
+                            stringResource(Res.string.updates_date) to release.publishedAt?.substringBefore('T').orEmpty(),
+                        ),
+                )
+                Text(stringResource(Res.string.updates_changelog), style = MaterialTheme.typography.headlineLarge)
+                GitHubMarkdown(release.body.orEmpty())
             }
         }
     }
 }
 
 @Composable
-private fun LabeledValue(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
+private fun UpdateInfo(
+    version: String,
+    details: List<Pair<String, String>>,
 ) {
-    Column(modifier) {
-        Text(label, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    val outer = 24.dp
+    val inner = 4.dp
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        InfoTile(
+            label = stringResource(Res.string.updates_version),
+            value = version,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            details.forEachIndexed { index, (label, value) ->
+                InfoTile(
+                    label = label,
+                    value = value,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape =
+                        RoundedCornerShape(
+                            topStart = inner,
+                            topEnd = inner,
+                            bottomStart = if (index == 0) outer else inner,
+                            bottomEnd = if (index == details.lastIndex) outer else inner,
+                        ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun ReleaseRow(
-    release: GitHubRelease,
-    onClick: () -> Unit,
+private fun InfoTile(
+    label: String,
+    value: String,
+    containerColor: Color,
+    contentColor: Color,
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(8.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(release.version, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(release.publishedAt?.substringBefore('T').orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Column(modifier.background(containerColor, shape).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = contentColor)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+            color = contentColor,
+        )
     }
 }

@@ -6,11 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.Call
 import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 import java.io.File
@@ -92,6 +93,7 @@ sealed interface AppUpdateState {
     data class Downloaded(
         val release: GitHubRelease,
         val file: File,
+        val installing: Boolean = false,
     ) : AppUpdateState
 
     data class Error(
@@ -100,11 +102,11 @@ sealed interface AppUpdateState {
     ) : AppUpdateState
 }
 
-enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST }
+enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST, INSTALL }
 
 object AppUpdateManager {
     const val CHANNEL_ID = "updates"
-    private const val RELEASES_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist-KMP/releases?per_page=50"
+    private const val RELEASES_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases?per_page=50"
     private const val NOTIFICATION_ID = 1400
     private const val MAX_APK_BYTES = 512L * 1024 * 1024
     private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
@@ -119,6 +121,8 @@ object AppUpdateManager {
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val mutableReleases = MutableStateFlow<List<GitHubRelease>>(emptyList())
     private val operationMutex = Mutex()
+
+    @Volatile private var activeDownload: Call? = null
 
     val state: StateFlow<AppUpdateState> = mutableState.asStateFlow()
     val releases: StateFlow<List<GitHubRelease>> = mutableReleases.asStateFlow()
@@ -228,7 +232,8 @@ object AppUpdateManager {
                         .header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}")
                         .build()
                 var downloaded = 0L
-                client.newCall(request).execute().use { response ->
+                val call = client.newCall(request).also { activeDownload = it }
+                call.execute().use { response ->
                     check(response.isSuccessful) { "Download returned ${response.code}" }
                     val body = checkNotNull(response.body)
                     val responseLength = body.contentLength()
@@ -267,31 +272,77 @@ object AppUpdateManager {
                 Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
                 mutableState.value = AppUpdateState.Downloaded(release, output)
             }.onFailure {
-                mutableState.value = AppUpdateState.Error(UpdateFailure.DOWNLOAD, release)
+                mutableState.value =
+                    if (activeDownload?.isCanceled() == true) {
+                        AppUpdateState.Available(release)
+                    } else {
+                        AppUpdateState.Error(UpdateFailure.DOWNLOAD, release)
+                    }
             }
+            activeDownload = null
         }
+    }
+
+    fun cancelDownload() {
+        activeDownload?.cancel()
     }
 
     fun canInstallPackages(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
     fun install(
         context: Context,
-        file: File,
-    ): Boolean =
-        runCatching {
-            if (!verifyApkIdentity(context, file)) {
-                file.delete()
+        downloaded: AppUpdateState.Downloaded,
+    ): Boolean {
+        val installer = context.packageManager.packageInstaller
+        var sessionId = -1
+        return runCatching {
+            if (!verifyApkIdentity(context, downloaded.file)) {
+                downloaded.file.delete()
                 error("Update package identity does not match the installed app")
             }
-            val intent =
-                Intent(Intent.ACTION_VIEW).apply {
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val params =
+                PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(context.packageName)
+                    setSize(downloaded.file.length())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    }
                 }
-            check(intent.resolveActivity(context.packageManager) != null) { "No package installer available" }
-            context.startActivity(intent)
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                downloaded.file.inputStream().use { input ->
+                    session.openWrite("base.apk", 0, downloaded.file.length()).use { output ->
+                        input.copyTo(output)
+                        session.fsync(output)
+                    }
+                }
+                // FLAG_MUTABLE: the installer fills in the status extras.
+                val callback =
+                    PendingIntent.getBroadcast(
+                        context,
+                        sessionId,
+                        Intent(context, UpdateInstallReceiver::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                    )
+                mutableState.value = downloaded.copy(installing = true)
+                session.commit(callback.intentSender)
+            }
+        }.onFailure {
+            if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
+            mutableState.value = downloaded.copy(installing = false)
         }.isSuccess
+    }
+
+    internal fun onInstallFinished(success: Boolean) {
+        val current = mutableState.value as? AppUpdateState.Downloaded ?: return
+        mutableState.value =
+            if (success) current.copy(installing = false) else AppUpdateState.Error(UpdateFailure.INSTALL, current.release)
+    }
+
+    internal fun onInstallAborted() {
+        val current = mutableState.value as? AppUpdateState.Downloaded ?: return
+        mutableState.value = current.copy(installing = false)
+    }
 
     fun pendingReleaseForInstalledVersion(): GitHubRelease? =
         runCatching { json.decodeFromString<GitHubRelease>(Settings.shared.pendingUpdateReleaseJson) }
@@ -416,10 +467,11 @@ object AppUpdateManager {
 }
 
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
-private const val CACHE_SOURCE = "github-releases-kmp-v2"
+private const val CACHE_SOURCE = "github-releases-metrolist-v1"
 private val PREFERRED_APK_NAMES =
     listOf(
         "Metrolist-KMP.apk",
+        "Metrolist.apk",
         "Metrolist-Android-release.apk",
         "androidApp-release.apk",
         "nightly-Metrolist-Android-release.apk",

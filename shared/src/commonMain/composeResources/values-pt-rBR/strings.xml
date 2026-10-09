@@ -1484,7 +1484,6 @@
     <string name="import_error_unsupported_playlist_entries">Esta playlist contém arquivos locais ou links diretos que o Android não consegue acessar. Importe uma playlist com links do YouTube ou escolha os arquivos locais no computador.</string>
     <string name="import_error_local_files_require_local_playlist">Arquivos de áudio locais só podem ser importados para uma playlist local.</string>
     <string name="import_error_file_read_failed">Não foi possível ler o arquivo da playlist. Escolha-o novamente e conceda acesso ao arquivo.</string>
-    <string name="updates_download_progress">Baixando a atualização: %1$d%2$s</string>
     <string name="device_connect_summary">Emparelhe dispositivos confiáveis na sua rede local. As conexões são criptografadas.</string>
     <string name="device_connect_permission_needed">Permissão de rede local é necessária para encontrar e conectar a dispositivos.</string>
     <string name="lyrics_offset">Deslocamento das letras</string>

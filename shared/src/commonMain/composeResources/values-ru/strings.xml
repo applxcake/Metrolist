@@ -643,7 +643,6 @@
     <string name="updates_changelogs">Список изменений</string>
     <string name="updates_last_check">Последняя успешная проверка на наличие обновлений</string>
     <string name="updates_pending_title">Ожидающее обновление</string>
-    <string name="updates_download_progress">Скачивание обновления: %1$d%2$s</string>
     <string name="updates_version">Версия Metrolist</string>
     <string name="updates_size">Размер обновления</string>
     <string name="updates_date">Дата</string>

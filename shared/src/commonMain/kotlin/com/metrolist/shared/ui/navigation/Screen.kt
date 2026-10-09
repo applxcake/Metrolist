@@ -140,6 +140,9 @@ sealed class Screen : NavKey {
     data object Updates : Screen()
 
     @Serializable
+    data object UpdateDetails : Screen()
+
+    @Serializable
     data object About : Screen()
 
     @Serializable

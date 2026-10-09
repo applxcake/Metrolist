@@ -621,7 +621,6 @@
     <string name="updates_changelogs">Değişiklik günlükleri</string>
     <string name="updates_last_check">Son başarılı güncelleme kontrolü</string>
     <string name="updates_pending_title">Bekleyen güncelleme</string>
-    <string name="updates_download_progress">Güncelleme indiriliyor: %2$s%1$d</string>
     <string name="updates_version">Metrolist sürümü</string>
     <string name="updates_size">Güncelleme boyutu</string>
     <string name="updates_date">Tarih</string>

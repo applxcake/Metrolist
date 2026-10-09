@@ -963,7 +963,6 @@
     <string name="import_error_file_read_failed">प्लेलिस्ट फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें और फ़ाइल की अनुमति दें।</string>
     <string name="lyrics_source_preference">लिरिक्स स्रोत प्राथमिकता</string>
     <string name="device_connect_summary">अपने नेटवर्क पर उपकरणों को कनेक्ट करें जो एक ही खाते में लॉग इन हैं। एन्क्रिप्टेड (ECDH + AES-GCM)।</string>
-    <string name="updates_download_progress">अपडेट डाउनलोड हो रहा है: %1$d%2$s</string>
     <string name="device_connect_permission_needed">LAN खोज के लिए आसपास के उपकरणों की अनुमति आवश्यक है।</string>
     <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%2$s</string>
     <string name="lyrics_show_translations">अनुवाद दिखाएँ</string>

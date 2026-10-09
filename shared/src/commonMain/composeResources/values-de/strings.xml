@@ -617,7 +617,6 @@
     <string name="updates_changelogs">Änderungsprotokolle</string>
     <string name="updates_last_check">Letzte erfolgreiche Updateprüfung</string>
     <string name="updates_pending_title">Ausstehendes Update</string>
-    <string name="updates_download_progress">Update wird heruntergeladen: %1$d%2$s</string>
     <string name="updates_version">Metrolist-Version</string>
     <string name="updates_size">Größe des Updates</string>
     <string name="updates_date">Datum</string>

@@ -670,7 +670,6 @@
     <string name="import_error_local_files_require_local_playlist">Sthaniy aawaz ki file sirf sthaniy geet suchi mein aayat ki ja sakti hain.</string>
     <string name="import_error_file_read_failed">Geet suchi file padhi nahi ja saki. Ise dobara chune aur file ki anumati de.</string>
     <string name="lyrics_source_preference">Lyrics ke sutro ki pasand</string>
-    <string name="updates_download_progress">Badlaw download kiya jaa raha hai:%1$d%2$s</string>
     <string name="device_connect_summary">Apne network ke devices ko jode jo ek khate me sign in hai. Gopniy (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">LAN khoj ke liye aas pas device ki anumati jaruri hai.</string>
     <string name="startup_error_title">Metrolist shuru karne mein gadbadi</string>
