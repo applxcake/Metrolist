@@ -358,8 +358,14 @@ fun PlayerScreen(
     val isPlayerContentVisible by remember(bottomSheetState) {
         derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
     }
-    val isPlayerVisible = isPlayerContentVisible && isScreenVisible && !LocalIsInPipMode.current
-    val isPlayerSettled = bottomSheetState.isSettledExpanded && isPlayerVisible
+    val playerContentState =
+        resolvePlayerContentState(
+            isContentVisible = isPlayerContentVisible,
+            isSettledExpanded = bottomSheetState.isSettledExpanded,
+            isScreenVisible = isScreenVisible,
+            isInPipMode = LocalIsInPipMode.current,
+        )
+    val isPlayerSettled = playerContentState.isSettled
     val uiState by viewModel.uiState.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
     val currentSong = uiState.currentSong
     val isPlaying = uiState.isPlaying
@@ -542,11 +548,9 @@ fun PlayerScreen(
             isVideoModeActive = isVideoModeActive,
             isVideoViewerVisible = isVideoViewerVisible,
             hasVideo = playbackResource?.hasVideo == true,
+            presentationAllowed = isPlayerSettled,
         )
-    val showVideoSurface =
-        shouldPresentMusicVideo &&
-            isPlayerSettled &&
-            !uiState.isLyricsVisible
+    val showVideoSurface = shouldPresentMusicVideo && !uiState.isLyricsVisible
 
     val isCanvasBackdropVisible =
         showCanvas &&
@@ -570,7 +574,7 @@ fun PlayerScreen(
                     PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
                 }
             },
-        animationSpec = if (reduceVisualEffects || !isPlayerSettled) snap() else spring(),
+        animationSpec = if (reduceVisualEffects || !playerContentState.isActive) snap() else spring(),
         label = "TextBackgroundColor",
     )
 
@@ -581,7 +585,7 @@ fun PlayerScreen(
         minimalUiSongId = currentSong?.id
         if (!showCanvas) canvasMinimalUi = false
     }
-    val shouldLoadLyrics = isPlayerSettled && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
+    val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
         if (shouldLoadLyrics && currentSong != null && lastFetchedSongId != currentSong.id) {
@@ -707,7 +711,7 @@ fun PlayerScreen(
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
             val contentActive =
-                isPlayerSettled && !queueOpen && !showQueue && !showPlayerMenu &&
+                playerContentState.isActive && !queueOpen && !showQueue && !showPlayerMenu &&
                     !showSongDetails && !showSleepTimerDialog && !showLyricsMenu && !showDeviceConnectSheet
             val canvasMotionDuration = if (reduceVisualEffects) 0 else 320
             val canvasFadeDuration = if (reduceVisualEffects) 0 else 180
@@ -939,7 +943,7 @@ fun PlayerScreen(
                                 isLiked = isLiked,
                                 uiState = uiState,
                                 textBackgroundColor = textBackgroundColor,
-                                showVideoSurface = shouldPresentMusicVideo && contentActive,
+                                showVideoSurface = shouldPresentMusicVideo,
                                 onNavigateToArtist = onNavigateToArtist,
                                 onToggleLike = viewModel::toggleLike,
                                 onShareSong = viewModel::shareSong,
@@ -988,7 +992,7 @@ fun PlayerScreen(
                                     seekFeedbackVisible = seekFeedbackVisible,
                                     playerType = playerType,
                                     playPauseFocusRequester = playPauseFocusRequester,
-                                    showVideoSurface = showVideoSurface && contentActive,
+                                    showVideoSurface = showVideoSurface,
                                     onOpenCast = openCastDialog,
                                     castState = castState,
                                     showVideoButton = showVideoButton,
@@ -1034,7 +1038,7 @@ fun PlayerScreen(
                                     seekFeedbackVisible = seekFeedbackVisible,
                                     playerType = playerType,
                                     playPauseFocusRequester = playPauseFocusRequester,
-                                    showVideoSurface = showVideoSurface && contentActive,
+                                    showVideoSurface = showVideoSurface,
                                     onOpenCast = openCastDialog,
                                     castState = castState,
                                     showVideoButton = showVideoButton,
@@ -1379,7 +1383,7 @@ fun PlayerScreen(
                                                                 onSeek = onArtworkSeek,
                                                             ),
                                                 ) {
-                                                    if (showVideoSurface && contentActive) {
+                                                    if (showVideoSurface) {
                                                         platform.MusicVideoSurface(
                                                             cornerRadius = 0.dp,
                                                             showControls = true,
@@ -1891,7 +1895,7 @@ fun PlayerScreen(
                                                     alpha = ((queueSheetState.progress - 0.4f) * 2.5f).coerceIn(0f, 1f)
                                                 },
                                     )
-                                    if (isPlayerContentVisible && isScreenVisible) {
+                                    if (playerContentState.isVisible) {
                                         QueueScreen(
                                             session = queueSession,
                                             viewModel = viewModel,

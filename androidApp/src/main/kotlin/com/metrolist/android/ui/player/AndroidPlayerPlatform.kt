@@ -33,6 +33,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -107,7 +109,7 @@ class AndroidPlayerPlatform(
 
     @Composable
     override fun artworkCrossfade(): PlayerArtworkCrossfade {
-        val crossfade by playerConnection.crossfadeState.collectAsState()
+        val crossfade by playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
         return PlayerArtworkCrossfade(nextArtworkUrl = crossfade?.nextSong?.thumbnail, progress = crossfade?.progress ?: 0f)
     }
 

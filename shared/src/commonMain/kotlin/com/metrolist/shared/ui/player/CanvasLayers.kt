@@ -95,7 +95,6 @@ internal class CanvasLayers {
         onFrame: ((ImageBitmap?) -> Unit)? = null,
         onError: (CanvasLayer) -> Unit = {},
     ) {
-        if (!LocalPlayerContentActive.current) return
         val reduceVisualEffects = rememberReduceVisualEffects()
         if (active?.key != current?.key && (current == null || current.key in ready)) {
             outgoing = active?.takeIf { !reduceVisualEffects && it.key in ready }

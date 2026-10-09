@@ -233,7 +233,7 @@ fun FullscreenPlayerContent(
                                 isCasting = isCasting,
                             )
                         }
-                    } else if (uiState.isQueueVisible && LocalPlayerContentActive.current) {
+                    } else if (uiState.isQueueVisible) {
                         QueueScreen(
                             onClose = { viewModel.setQueueVisible(false) },
                             onNavigateToArtist = onNavigateToArtist,
