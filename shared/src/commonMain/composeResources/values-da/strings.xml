@@ -72,7 +72,6 @@
     <string name="play_music_videos_description">Vis videoen til sange, der har en (bruger mere data).</string>
     <string name="cast_description">Afspil musik på dit tv, Chromecast eller Sonos-højttalere på samme Wi-Fi.</string>
     <string name="app_language">Appens sprog</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Afspilninger</string>
     <string name="statistics_chart_less">Færre</string>
