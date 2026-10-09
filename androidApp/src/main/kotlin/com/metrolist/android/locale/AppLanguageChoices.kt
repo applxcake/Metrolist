@@ -2,16 +2,18 @@ package com.metrolist.android.locale
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
 import com.metrolist.android.BuildConfig
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_language_system
+import com.metrolist.shared.generated.resources.language_hinglish
 import com.metrolist.shared.ui.settings.SettingsChoice
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 
 @Composable
 fun rememberAppLanguageChoices(): List<SettingsChoice> {
-    val systemDefaultLabel = stringResource(R.string.app_language_system)
-    val hinglishLabel = stringResource(R.string.language_hinglish)
+    val systemDefaultLabel = stringResource(Res.string.app_language_system)
+    val hinglishLabel = stringResource(Res.string.language_hinglish)
     return remember(systemDefaultLabel, hinglishLabel) {
         listOf(SettingsChoice(AppLocale.SYSTEM, systemDefaultLabel)) +
             BuildConfig.BUNDLED_LANGUAGE_TAGS

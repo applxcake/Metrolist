@@ -58,8 +58,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -68,7 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
@@ -92,6 +89,27 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
+import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.home_load_item_failed
+import com.metrolist.shared.generated.resources.metadata_refreshed
+import com.metrolist.shared.generated.resources.no_newer_metadata
+import com.metrolist.shared.generated.resources.no_playable_items
+import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.player_not_ready
+import com.metrolist.shared.generated.resources.recognize_music
+import com.metrolist.shared.generated.resources.refresh
+import com.metrolist.shared.generated.resources.refreshing
+import com.metrolist.shared.generated.resources.share_album
+import com.metrolist.shared.generated.resources.share_artist
+import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.share_podcast
+import com.metrolist.shared.generated.resources.share_song
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.song_updated
+import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -122,6 +140,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -143,10 +164,18 @@ fun HomeScreen(
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
 ) {
+    val playerNotReadyText = stringResource(Res.string.player_not_ready)
+    val noPlayableItemsText = stringResource(Res.string.no_playable_items)
+    val shuffleText = stringResource(Res.string.shuffle)
+    val shareSongText = stringResource(Res.string.share_song)
+    val sharePlaylistText = stringResource(Res.string.share_playlist)
+    val shareAlbumText = stringResource(Res.string.share_album)
+    val shareArtistText = stringResource(Res.string.share_artist)
+    val sharePodcastText = stringResource(Res.string.share_podcast)
+
     val rootActive = LocalRootContentActive.current
     val rootLifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
-    val resources = LocalResources.current
     val uiState by viewModel.shared.uiState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
@@ -235,17 +264,17 @@ fun HomeScreen(
 
     fun shuffleHomeContent() {
         if (playerConnection == null) {
-            Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, playerNotReadyText, Toast.LENGTH_SHORT).show()
             return
         }
         val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled)
         if (songs.isEmpty()) {
-            Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, noPlayableItemsText, Toast.LENGTH_SHORT).show()
             return
         }
         playerConnection.shuffleQueue(
             songs,
-            queueTitle = resources.getString(R.string.shuffle),
+            queueTitle = shuffleText,
         )
     }
 
@@ -318,7 +347,7 @@ fun HomeScreen(
                                     .focusRequester(initialTvFocusRequester)
                                     .tvFocusHighlight(),
                         ) {
-                            Text(stringResource(if (showTopRefreshIndicator) R.string.refreshing else R.string.refresh))
+                            Text(stringResource(if (showTopRefreshIndicator) Res.string.refreshing else Res.string.refresh))
                         }
                     }
                 }
@@ -334,8 +363,8 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier.padding(16.dp),
                             ) {
-                                Text(stringResource(R.string.error_occurred))
-                                ErrorBox(uiState.error ?: stringResource(R.string.error_unknown))
+                                Text(stringResource(Res.string.error_occurred))
+                                ErrorBox(uiState.error ?: stringResource(Res.string.error_unknown))
                             }
                         }
                     }
@@ -410,7 +439,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Outlined.AudioCapture,
-                            contentDescription = stringResource(R.string.recognize_music),
+                            contentDescription = stringResource(Res.string.recognize_music),
                         )
                     }
                     FloatingActionButton(
@@ -419,7 +448,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Shuffle,
-                            contentDescription = stringResource(R.string.shuffle),
+                            contentDescription = stringResource(Res.string.shuffle),
                         )
                     }
                 }
@@ -453,13 +482,13 @@ fun HomeScreen(
                     Toast
                         .makeText(
                             context,
-                            resources.getString(R.string.home_load_item_failed, item.title),
+                            getString(Res.string.home_load_item_failed, item.title),
                             Toast.LENGTH_SHORT,
                         ).show()
                     return@launch
                 }
             if (songs.isEmpty()) {
-                Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, getString(Res.string.no_playable_items), Toast.LENGTH_SHORT).show()
             } else {
                 action(songs)
             }
@@ -491,7 +520,7 @@ fun HomeScreen(
                     onShare = {
                         share(
                             "https://music.youtube.com/watch?v=${song.id}",
-                            resources.getString(R.string.share_song),
+                            shareSongText,
                         )
                     },
                     onGoToAlbum =
@@ -513,7 +542,7 @@ fun HomeScreen(
                             Toast
                                 .makeText(
                                     context,
-                                    if (refreshed != null) R.string.metadata_refreshed else R.string.no_newer_metadata,
+                                    getString(if (refreshed != null) Res.string.metadata_refreshed else Res.string.no_newer_metadata),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                         }
@@ -521,7 +550,7 @@ fun HomeScreen(
                     onEdit = { title, artist ->
                         scope.launch {
                             editSongMetadata(database, song, title, artist)
-                            Toast.makeText(context, R.string.song_updated, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
                         }
                     },
                 )
@@ -540,7 +569,7 @@ fun HomeScreen(
                     onShare = {
                         share(
                             "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
-                            resources.getString(R.string.share_playlist),
+                            sharePlaylistText,
                         )
                     },
                     onPlayNext = { queueCollection(item, playNext = true) },
@@ -562,7 +591,7 @@ fun HomeScreen(
                     onShare = {
                         share(
                             "https://music.youtube.com/browse/${item.id}",
-                            resources.getString(R.string.share_album),
+                            shareAlbumText,
                         )
                     },
                     onPlayNext = { queueCollection(item, playNext = true) },
@@ -585,7 +614,7 @@ fun HomeScreen(
                     onShare = {
                         share(
                             "https://music.youtube.com/channel/${item.id}",
-                            resources.getString(R.string.share_artist),
+                            shareArtistText,
                         )
                     },
                 )
@@ -604,7 +633,7 @@ fun HomeScreen(
                     onShare = {
                         share(
                             "https://music.youtube.com/browse/${item.id}",
-                            resources.getString(R.string.share_podcast),
+                            sharePodcastText,
                         )
                     },
                     onPlayNext = { queueCollection(item, playNext = true) },
@@ -660,8 +689,8 @@ fun HomeScreen(
                     Toast
                         .makeText(
                             context,
-                            resources.getQuantityString(
-                                R.plurals.added_songs_to_playlist,
+                            getPluralString(
+                                Res.plurals.added_songs_to_playlist,
                                 added,
                                 added,
                                 playlist.title,
@@ -693,13 +722,13 @@ private fun HomeSpeedDialSurpriseMenu(
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                text = stringResource(R.string.shuffle),
+                text = stringResource(Res.string.shuffle),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
                 headlineContent = {
-                    Text(stringResource(if (isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial))
+                    Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
                 },
                 leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
                 modifier =

@@ -56,13 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -79,6 +76,25 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.isHistoryPlaylistId
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.create_playlist
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_playlist_question
+import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.hide_from_library
+import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.new_playlist
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.remove_from_library
+import com.metrolist.shared.generated.resources.rename
+import com.metrolist.shared.generated.resources.rename_playlist
+import com.metrolist.shared.generated.resources.share_album
+import com.metrolist.shared.generated.resources.share_artist
+import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
@@ -112,6 +128,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -132,13 +149,18 @@ fun LibraryScreen(
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
+    val shareAlbumText = stringResource(Res.string.share_album)
+    val shareArtistText = stringResource(Res.string.share_artist)
+    val sharePlaylistText = stringResource(Res.string.share_playlist)
+    val sharePodcastText = stringResource(Res.string.share_podcast)
+    val errorOccurredText = stringResource(Res.string.error_occurred)
+
     val playerConnection = LocalPlayerConnection.current
     val rootActive = LocalRootContentActive.current
     val currentRootActive by rememberUpdatedState(rootActive)
     // Invalidate pending navigation even if this root is reopened before a callback completes.
     val navigationScope = key(rootActive) { rememberCoroutineScope() }
     val context = LocalContext.current
-    val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val libraryGridState = rememberLazyGridState()
@@ -236,7 +258,7 @@ fun LibraryScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val topPadding = tabContentTopPadding()
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
-    val moreOptionsLabel = stringResource(R.string.more_options)
+    val moreOptionsLabel = stringResource(Res.string.more_options)
     val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
 
     fun share(
@@ -568,7 +590,7 @@ fun LibraryScreen(
                             playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
                         }
                     },
-                    onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
+                    onShare = { share("https://music.youtube.com/browse/${item.id}", shareAlbumText) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
                     onGoToArtist = onNavigateToArtist,
@@ -586,7 +608,7 @@ fun LibraryScreen(
                             playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
-                    onShare = { share("https://music.youtube.com/channel/${item.id}", resources.getString(R.string.share_artist)) },
+                    onShare = { share("https://music.youtube.com/channel/${item.id}", shareArtistText) },
                     onHideFromLibrary = hideFromLibrary,
                 )
             }
@@ -607,7 +629,7 @@ fun LibraryScreen(
                             {
                                 share(
                                     "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
-                                    resources.getString(R.string.share_playlist),
+                                    sharePlaylistText,
                                 )
                             }
                         },
@@ -637,7 +659,7 @@ fun LibraryScreen(
                             playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
                         }
                     },
-                    onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_podcast)) },
+                    onShare = { share("https://music.youtube.com/browse/${item.id}", sharePodcastText) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
                     onRemoveFromLibrary = hideFromLibrary,
@@ -648,7 +670,7 @@ fun LibraryScreen(
                 AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.hide_from_library)) },
+                            headlineContent = { Text(stringResource(Res.string.hide_from_library)) },
                             leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
                             modifier =
                                 Modifier
@@ -711,21 +733,21 @@ fun LibraryScreen(
                 expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
                 onClick = { showNewPlaylistMenu = true },
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.new_playlist)) },
+                text = { Text(stringResource(Res.string.new_playlist)) },
             )
             DropdownMenu(
                 expanded = rootActive && showNewPlaylistMenu,
                 onDismissRequest = { showNewPlaylistMenu = false },
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.create_playlist)) },
+                    text = { Text(stringResource(Res.string.create_playlist)) },
                     onClick = {
                         showNewPlaylistMenu = false
                         showCreateDialog = true
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.import_playlist)) },
+                    text = { Text(stringResource(Res.string.import_playlist)) },
                     onClick = {
                         showNewPlaylistMenu = false
                         onNavigateToPlaylistImport()
@@ -737,8 +759,8 @@ fun LibraryScreen(
 
     if (rootActive && showCreateDialog) {
         PlaylistNameDialog(
-            title = stringResource(R.string.create_playlist),
-            confirmLabel = stringResource(R.string.create_playlist),
+            title = stringResource(Res.string.create_playlist),
+            confirmLabel = stringResource(Res.string.create_playlist),
             value = createName,
             onValueChange = { createName = it },
             onDismiss = { showCreateDialog = false },
@@ -757,8 +779,8 @@ fun LibraryScreen(
     }
     playlistToRename?.takeIf { rootActive }?.let { playlist ->
         PlaylistNameDialog(
-            title = stringResource(R.string.rename_playlist),
-            confirmLabel = stringResource(R.string.rename),
+            title = stringResource(Res.string.rename_playlist),
+            confirmLabel = stringResource(Res.string.rename),
             value = renameName,
             onValueChange = { renameName = it },
             onDismiss = { playlistToRename = null },
@@ -773,12 +795,12 @@ fun LibraryScreen(
             onDismissRequest = { playlistToDelete = null },
             title = {
                 Text(
-                    if (deletesPlaylist) stringResource(R.string.delete_playlist_question) else playlist.title,
+                    if (deletesPlaylist) stringResource(Res.string.delete_playlist_question) else playlist.title,
                 )
             },
             text = {
                 Text(
-                    stringResource(if (deletesPlaylist) R.string.action_cannot_be_undone else R.string.remove_from_library),
+                    stringResource(if (deletesPlaylist) Res.string.action_cannot_be_undone else Res.string.remove_from_library),
                 )
             },
             confirmButton = {
@@ -786,14 +808,14 @@ fun LibraryScreen(
                     viewModel.deletePlaylist(playlist) { result ->
                         result.onSuccess { playlistToDelete = null }
                         result.onFailure {
-                            Toast.makeText(context, R.string.error_occurred, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, errorOccurredText, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }) {
-                    Text(stringResource(if (deletesPlaylist) R.string.delete else R.string.remove_from_library))
+                    Text(stringResource(if (deletesPlaylist) Res.string.delete else Res.string.remove_from_library))
                 }
             },
-            dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -810,9 +832,9 @@ private fun PlaylistNameDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(R.string.playlist_name)) }, singleLine = true) },
+        text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
         confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

@@ -3,7 +3,9 @@ package com.metrolist.android.playlistimport
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import androidx.compose.runtime.Composable
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.apple_music_login_failed
+import com.metrolist.shared.generated.resources.apple_music_sign_in
 import com.metrolist.shared.playlistimport.AppleMusicPlaylistImporter
 import timber.log.Timber
 
@@ -17,8 +19,8 @@ fun AppleMusicLoginScreen(
     onNavigateBack: () -> Unit,
 ) {
     ProviderLoginShell(
-        titleRes = R.string.apple_music_sign_in,
-        loginErrorRes = R.string.apple_music_login_failed,
+        titleRes = Res.string.apple_music_sign_in,
+        loginErrorRes = Res.string.apple_music_login_failed,
         cookieUrl = "https://music.apple.com",
         loginUrl = "https://music.apple.com",
         logTag = "AppleMusicImport",

@@ -12,15 +12,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.update.GitHubRelease
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.updates_release_notes_title
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +42,7 @@ fun ReleaseNotesSheet(
         ) {
             item {
                 Text(
-                    stringResource(R.string.updates_release_notes_title, release.version),
+                    stringResource(Res.string.updates_release_notes_title, release.version),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -48,7 +50,7 @@ fun ReleaseNotesSheet(
             item { GitHubMarkdown(release.body.orEmpty()) }
             item {
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.close))
+                    Text(stringResource(Res.string.close))
                 }
             }
         }

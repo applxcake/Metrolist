@@ -18,20 +18,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.removed_from_library
+import com.metrolist.shared.generated.resources.saved_to_library
+import com.metrolist.shared.generated.resources.unable_to_load_podcast
+import com.metrolist.shared.generated.resources.unable_to_update_podcast
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.screens.PodcastContent
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 
 @Composable
@@ -41,7 +45,6 @@ fun PodcastScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
@@ -59,9 +62,9 @@ fun PodcastScreen(
         error = null
         try {
             page = GlobalYouTubeRepository.instance.getPodcast(podcastId)
-            if (page == null) error = resources.getString(R.string.unable_to_load_podcast)
+            if (page == null) error = getString(Res.string.unable_to_load_podcast)
         } catch (throwable: Throwable) {
-            error = throwable.message ?: resources.getString(R.string.unable_to_load_podcast)
+            error = throwable.message ?: getString(Res.string.unable_to_load_podcast)
         } finally {
             isLoading = false
         }
@@ -96,11 +99,11 @@ fun PodcastScreen(
                             .onSuccess {
                                 page = page?.copy(saved = saved)
                                 snackbarHostState.showSnackbar(
-                                    resources.getString(if (saved) R.string.saved_to_library else R.string.removed_from_library),
+                                    getString(if (saved) Res.string.saved_to_library else Res.string.removed_from_library),
                                 )
                             }.onFailure {
                                 snackbarHostState.showSnackbar(
-                                    it.message ?: resources.getString(R.string.unable_to_update_podcast),
+                                    it.message ?: getString(Res.string.unable_to_update_podcast),
                                 )
                             }
                         isSaving = false

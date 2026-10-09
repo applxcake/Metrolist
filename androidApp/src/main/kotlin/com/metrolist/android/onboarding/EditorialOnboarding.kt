@@ -31,13 +31,20 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_login
+import com.metrolist.shared.generated.resources.migrated
+import com.metrolist.shared.generated.resources.onboarding_account_picture
+import com.metrolist.shared.generated.resources.onboarding_no_saved_accounts
+import com.metrolist.shared.generated.resources.onboarding_restore_backup
+import com.metrolist.shared.generated.resources.onboarding_settings_hint
+import com.metrolist.shared.generated.resources.ready_to_migrate
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -46,6 +53,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
+import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.BuildConfig as SharedBuildConfig
 import com.metrolist.shared.ui.onboarding.OnboardingContent as SharedOnboardingContent
 
@@ -139,17 +147,17 @@ private fun FinishActions(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
-            Text(stringResource(R.string.action_login), modifier = Modifier.padding(start = 10.dp))
+            Text(stringResource(Res.string.action_login), modifier = Modifier.padding(start = 10.dp))
         }
         OutlinedButton(
             onClick = onRestore,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
-            Text(stringResource(R.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
+            Text(stringResource(Res.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
         }
         Text(
-            stringResource(R.string.onboarding_settings_hint),
+            stringResource(Res.string.onboarding_settings_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -168,7 +176,7 @@ private fun MigratedAccountsCard(
                     listOf(
                         Material3SettingsItem(
                             icon = MetrolistIcons.Filled.Info,
-                            title = { Text(stringResource(R.string.onboarding_no_saved_accounts)) },
+                            title = { Text(stringResource(Res.string.onboarding_no_saved_accounts)) },
                         ),
                     )
                 } else {
@@ -218,7 +226,7 @@ private fun OnboardingAccountAvatar(
             } else {
                 SubcomposeAsyncImage(
                     model = resolvedImage,
-                    contentDescription = stringResource(R.string.onboarding_account_picture, account.service),
+                    contentDescription = stringResource(Res.string.onboarding_account_picture, account.service),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     loading = { Icon(account.fallbackIcon, contentDescription = null, modifier = Modifier.padding(13.dp)) },
@@ -234,7 +242,7 @@ private fun OnboardingAccountAvatar(
         ) {
             Icon(
                 if (migrated) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Info,
-                contentDescription = stringResource(if (migrated) R.string.migrated else R.string.ready_to_migrate),
+                contentDescription = stringResource(if (migrated) Res.string.migrated else Res.string.ready_to_migrate),
                 modifier = Modifier.padding(4.dp),
             )
         }

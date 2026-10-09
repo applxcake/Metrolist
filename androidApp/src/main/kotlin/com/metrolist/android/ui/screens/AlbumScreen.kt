@@ -46,12 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -61,6 +58,14 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album_load_error
+import com.metrolist.shared.generated.resources.album_no_songs
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.more_actions
+import com.metrolist.shared.generated.resources.queued_songs
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -74,6 +79,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -94,7 +102,6 @@ fun AlbumScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
-    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val database: MusicDatabase = koinInject()
@@ -142,7 +149,7 @@ fun AlbumScreen(
                 Toast
                     .makeText(
                         context,
-                        resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
+                        getPluralString(Res.plurals.queued_songs, total, completed, total),
                         Toast.LENGTH_SHORT,
                     ).show()
             }
@@ -156,7 +163,7 @@ fun AlbumScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -198,13 +205,13 @@ fun AlbumScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
+                            contentDescription = stringResource(Res.string.back),
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
                     }
                 },
                 colors =
@@ -234,9 +241,9 @@ fun AlbumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(text = error?.takeIf(String::isNotBlank) ?: stringResource(R.string.album_load_error))
+                        Text(text = error?.takeIf(String::isNotBlank) ?: stringResource(Res.string.album_load_error))
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(R.string.retry)) }
+                        TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
@@ -248,7 +255,7 @@ fun AlbumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(stringResource(R.string.album_no_songs))
+                        Text(stringResource(Res.string.album_no_songs))
                     }
                 }
 
@@ -264,7 +271,7 @@ fun AlbumScreen(
                                         ContainedLoadingIndicator()
                                     } else if (error != null) {
                                         TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }) {
-                                            Text(stringResource(R.string.retry))
+                                            Text(stringResource(Res.string.retry))
                                         }
                                     }
                                 }

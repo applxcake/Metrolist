@@ -92,7 +92,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -120,7 +119,6 @@ import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
-import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -194,6 +192,52 @@ import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.account_sign_in
+import com.metrolist.shared.generated.resources.action_login
+import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.continue_playback_message
+import com.metrolist.shared.generated.resources.continue_playback_title
+import com.metrolist.shared.generated.resources.devtools_title
+import com.metrolist.shared.generated.resources.downloads
+import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.filter_library
+import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.listen_together_guest_choice_message
+import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
+import com.metrolist.shared.generated.resources.listen_together_guest_queue
+import com.metrolist.shared.generated.resources.listen_together_guest_solo
+import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.mysterious_fourth_tab
+import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
+import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.offline_mode
+import com.metrolist.shared.generated.resources.profile
+import com.metrolist.shared.generated.resources.save_changes
+import com.metrolist.shared.generated.resources.token_adv_login_description
+import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
+import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
+import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
+import com.metrolist.shared.generated.resources.token_login_hide_token
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
+import com.metrolist.shared.generated.resources.token_login_show_token
+import com.metrolist.shared.generated.resources.token_login_title
+import com.metrolist.shared.generated.resources.token_login_token_label
+import com.metrolist.shared.generated.resources.token_login_token_placeholder
+import com.metrolist.shared.generated.resources.update_pending
+import com.metrolist.shared.generated.resources.updates_action
+import com.metrolist.shared.generated.resources.updates_available_message
+import com.metrolist.shared.generated.resources.updates_available_title
+import com.metrolist.shared.generated.resources.updates_changelog_preview
+import com.metrolist.shared.generated.resources.updates_pending_parenthetical
+import com.metrolist.shared.generated.resources.yes
+import com.metrolist.shared.generated.resources.youtube_music
+import com.metrolist.shared.generated.resources.youtube_session_expired_message
+import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -252,11 +296,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
-import org.jetbrains.compose.resources.stringResource as sharedStringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -407,8 +451,8 @@ fun MetrolistApp(
         if (YouTubeSessionState.showExpiredSessionNotice) {
             AlertDialog(
                 onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
-                title = { Text(stringResource(R.string.youtube_session_expired_title)) },
-                text = { Text(stringResource(R.string.youtube_session_expired_message)) },
+                title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
+                text = { Text(stringResource(Res.string.youtube_session_expired_message)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -416,12 +460,12 @@ fun MetrolistApp(
                             navigator.navigate(Screen.Login)
                         },
                     ) {
-                        Text(stringResource(R.string.action_login))
+                        Text(stringResource(Res.string.action_login))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
-                        Text(stringResource(R.string.action_not_now))
+                        Text(stringResource(Res.string.action_not_now))
                     }
                 },
             )
@@ -484,12 +528,12 @@ fun MetrolistApp(
         updatePrompt?.let { release ->
             AlertDialog(
                 onDismissRequest = { updatePrompt = null },
-                title = { Text(stringResource(R.string.updates_available_title, release.version)) },
+                title = { Text(stringResource(Res.string.updates_available_title, release.version)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.updates_available_message))
+                        Text(stringResource(Res.string.updates_available_message))
                         Text(
-                            text = stringResource(R.string.updates_changelog_preview),
+                            text = stringResource(Res.string.updates_changelog_preview),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                         )
@@ -508,12 +552,12 @@ fun MetrolistApp(
                             updateScope.launch { AppUpdateManager.download(context, release) }
                         },
                     ) {
-                        Text(stringResource(R.string.updates_action))
+                        Text(stringResource(Res.string.updates_action))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { updatePrompt = null }) {
-                        Text(stringResource(R.string.action_not_now))
+                        Text(stringResource(Res.string.action_not_now))
                     }
                 },
             )
@@ -733,7 +777,7 @@ fun MetrolistApp(
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
-                    val youtubeMusicLabel = stringResource(R.string.youtube_music)
+                    val youtubeMusicLabel = stringResource(Res.string.youtube_music)
                     val focusManager = LocalFocusManager.current
                     val keyboardController = LocalSoftwareKeyboardController.current
                     val hapticManager = rememberHapticManager()
@@ -1033,20 +1077,20 @@ fun MetrolistApp(
                                                         title =
                                                             when (navigationState.topLevelRoute) {
                                                                 Screen.Home -> {
-                                                                    val home = stringResource(R.string.home)
+                                                                    val home = stringResource(Res.string.home)
                                                                     if (playbackNetworkState.connected) {
                                                                         home
                                                                     } else {
-                                                                        "$home · ${stringResource(R.string.offline_mode)}"
+                                                                        "$home · ${stringResource(Res.string.offline_mode)}"
                                                                     }
                                                                 }
 
                                                                 Screen.Library -> {
-                                                                    stringResource(R.string.filter_library)
+                                                                    stringResource(Res.string.filter_library)
                                                                 }
 
                                                                 Screen.EasterEgg -> {
-                                                                    stringResource(R.string.mysterious_fourth_tab)
+                                                                    stringResource(Res.string.mysterious_fourth_tab)
                                                                 }
 
                                                                 else -> {
@@ -1061,7 +1105,7 @@ fun MetrolistApp(
                                                         IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Download,
-                                                                contentDescription = stringResource(R.string.downloads),
+                                                                contentDescription = stringResource(Res.string.downloads),
                                                             )
                                                         }
                                                     }
@@ -1112,7 +1156,7 @@ fun MetrolistApp(
                                                             ) {
                                                                 Icon(
                                                                     item.icon,
-                                                                    contentDescription = sharedStringResource(item.labelRes),
+                                                                    contentDescription = stringResource(item.labelRes),
                                                                     modifier = Modifier.size(24.dp),
                                                                 )
                                                             }
@@ -1130,7 +1174,7 @@ fun MetrolistApp(
                                                         ) {
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Settings,
-                                                                contentDescription = stringResource(R.string.devtools_title),
+                                                                contentDescription = stringResource(Res.string.devtools_title),
                                                                 modifier = Modifier.size(24.dp),
                                                             )
                                                         }
@@ -1146,11 +1190,11 @@ fun MetrolistApp(
                                                     ) {
                                                         Icon(
                                                             MetrolistIcons.Outlined.Group,
-                                                            contentDescription = stringResource(R.string.listen_together),
+                                                            contentDescription = stringResource(Res.string.listen_together),
                                                             modifier = Modifier.size(24.dp),
                                                         )
                                                     }
-                                                    val updatePending = stringResource(R.string.update_pending)
+                                                    val updatePending = stringResource(Res.string.update_pending)
                                                     Box {
                                                         IconButton(
                                                             onClick = { showAccountMenu = true },
@@ -1448,11 +1492,11 @@ fun MetrolistApp(
                                 Settings.shared.pendingContinuePlayback = false
                                 showContinuePlaybackPrompt = false
                             },
-                            title = { Text(stringResource(R.string.continue_playback_title)) },
+                            title = { Text(stringResource(Res.string.continue_playback_title)) },
                             text = {
                                 Text(
                                     stringResource(
-                                        R.string.continue_playback_message,
+                                        Res.string.continue_playback_message,
                                         currentSong?.title.orEmpty(),
                                     ),
                                 )
@@ -1467,7 +1511,7 @@ fun MetrolistApp(
                                         }
                                     },
                                 ) {
-                                    Text(stringResource(R.string.yes))
+                                    Text(stringResource(Res.string.yes))
                                 }
                             },
                             dismissButton = {
@@ -1477,7 +1521,7 @@ fun MetrolistApp(
                                         showContinuePlaybackPrompt = false
                                     },
                                 ) {
-                                    Text(stringResource(R.string.no))
+                                    Text(stringResource(Res.string.no))
                                 }
                             },
                         )
@@ -1539,8 +1583,8 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                     tint = MaterialTheme.colorScheme.primary,
                 )
             },
-            title = { Text(stringResource(R.string.listen_together_guest_choice_title)) },
-            text = { Text(stringResource(R.string.listen_together_guest_choice_message)) },
+            title = { Text(stringResource(Res.string.listen_together_guest_choice_title)) },
+            text = { Text(stringResource(Res.string.listen_together_guest_choice_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1548,13 +1592,13 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                         request = null
                     },
                 ) {
-                    Text(stringResource(R.string.listen_together_guest_queue))
+                    Text(stringResource(Res.string.listen_together_guest_queue))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { request = null }) {
-                        Text(stringResource(R.string.cancel))
+                        Text(stringResource(Res.string.cancel))
                     }
                     TextButton(
                         onClick = {
@@ -1575,7 +1619,7 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                             }
                         },
                     ) {
-                        Text(stringResource(R.string.listen_together_guest_solo))
+                        Text(stringResource(Res.string.listen_together_guest_solo))
                     }
                 }
             },
@@ -1602,13 +1646,13 @@ private fun TopBarProfileAvatar(
             if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
                 AsyncImage(
                     url = accountThumbnail,
-                    contentDescription = stringResource(R.string.profile),
+                    contentDescription = stringResource(Res.string.profile),
                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                 )
             } else {
                 Icon(
                     MetrolistIcons.Outlined.AccountCircle,
-                    contentDescription = stringResource(R.string.profile),
+                    contentDescription = stringResource(Res.string.profile),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp),
                 )
@@ -1647,7 +1691,7 @@ private fun AppTitleWithUpdateWarning(
         )
         if (showWarning) {
             Text(
-                text = stringResource(R.string.updates_pending_parenthetical),
+                text = stringResource(Res.string.updates_pending_parenthetical),
                 modifier = Modifier.padding(start = 8.dp),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelLarge,
@@ -1852,7 +1896,7 @@ fun getEntryProvider(
 
         entry<Screen.EasterEgg>(metadata = navTabMetadata) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.mysterious_fourth_tab_description))
+                Text(stringResource(Res.string.mysterious_fourth_tab_description))
             }
         }
 
@@ -1947,21 +1991,21 @@ fun getEntryProvider(
             TokenLoginScreen(
                 text =
                     TokenLoginText(
-                        title = stringResource(R.string.token_login_title),
-                        back = stringResource(R.string.back),
-                        parsedCookieMissingAuthError = stringResource(R.string.token_login_error_parsed_missing_auth),
-                        emptyCookieError = stringResource(R.string.token_login_error_empty_cookie),
-                        missingAuthCookieError = stringResource(R.string.token_login_error_missing_auth_cookie),
-                        loginFailed = stringResource(R.string.login_failed_with_error, stringResource(R.string.error)),
-                        sensitiveWarningTitle = stringResource(R.string.token_login_sensitive_warning_title),
-                        sensitiveWarning = stringResource(R.string.token_login_sensitive_warning),
-                        description = stringResource(R.string.token_adv_login_description),
-                        showToken = stringResource(R.string.token_login_show_token),
-                        hideToken = stringResource(R.string.token_login_hide_token),
-                        tokenLabel = stringResource(R.string.token_login_token_label),
-                        tokenPlaceholder = stringResource(R.string.token_login_token_placeholder),
-                        signIn = stringResource(R.string.account_sign_in),
-                        saveChanges = stringResource(R.string.save_changes),
+                        title = stringResource(Res.string.token_login_title),
+                        back = stringResource(Res.string.back),
+                        parsedCookieMissingAuthError = stringResource(Res.string.token_login_error_parsed_missing_auth),
+                        emptyCookieError = stringResource(Res.string.token_login_error_empty_cookie),
+                        missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
+                        loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
+                        sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
+                        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
+                        description = stringResource(Res.string.token_adv_login_description),
+                        showToken = stringResource(Res.string.token_login_show_token),
+                        hideToken = stringResource(Res.string.token_login_hide_token),
+                        tokenLabel = stringResource(Res.string.token_login_token_label),
+                        tokenPlaceholder = stringResource(Res.string.token_login_token_placeholder),
+                        signIn = stringResource(Res.string.account_sign_in),
+                        saveChanges = stringResource(Res.string.save_changes),
                     ),
                 onNavigateBack = { navigator.goBack() },
                 bottomContentPadding = miniPlayerInset,

@@ -32,22 +32,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
-import com.metrolist.android.R
 import com.metrolist.android.playlistimport.ProviderLoginWindow
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.spotify_login_page_failed
+import com.metrolist.shared.generated.resources.spotify_sign_in
+import com.metrolist.shared.generated.resources.spotify_sign_in_again
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.spotifyimport.spotifySessionCookie
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -60,8 +67,8 @@ fun SpotifyLoginScreen(
     onSessionCookie: (String) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     BlockScreenshots()
-    val resources = LocalResources.current
     val currentOnSessionCookie by rememberUpdatedState(onSessionCookie)
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isPageLoading by remember { mutableStateOf(true) }
@@ -100,10 +107,10 @@ fun SpotifyLoginScreen(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.spotify_sign_in)) },
+                    title = { Text(stringResource(Res.string.spotify_sign_in)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -154,7 +161,7 @@ fun SpotifyLoginScreen(
                                             request.url.host,
                                         )
                                         isPageLoading = false
-                                        pageError = resources.getString(R.string.spotify_login_page_failed, error.description)
+                                        scope.launch { pageError = getString(Res.string.spotify_login_page_failed, error.description) }
                                     }
 
                                     override fun shouldOverrideUrlLoading(
@@ -202,7 +209,7 @@ fun SpotifyLoginScreen(
                                 },
                                 modifier = Modifier.padding(top = 16.dp),
                             ) {
-                                Text(stringResource(R.string.retry))
+                                Text(stringResource(Res.string.retry))
                             }
                             if (authenticationError != null) {
                                 Button(
@@ -215,7 +222,7 @@ fun SpotifyLoginScreen(
                                     },
                                     modifier = Modifier.padding(top = 8.dp),
                                 ) {
-                                    Text(stringResource(R.string.spotify_sign_in_again))
+                                    Text(stringResource(Res.string.spotify_sign_in_again))
                                 }
                             }
                         }

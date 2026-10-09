@@ -1,7 +1,6 @@
 package com.metrolist.android.playback
 
 import android.content.Context
-import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -11,6 +10,10 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcSyncError
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.music_track_unavailable
+import com.metrolist.shared.generated.resources.music_video_not_found
+import com.metrolist.shared.generated.resources.music_video_unavailable
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
@@ -162,7 +165,7 @@ internal class AndroidVideoModeController(
                                     result.positionMap != null,
                                 )
                                 playbackSong = GlobalYouTubeRepository.instance.getSongMetadata(result.videoId)
-                                    ?: throw IOException(context.getString(R.string.music_video_unavailable))
+                                    ?: throw IOException(getString(Res.string.music_video_unavailable))
                                 positionMap = result.positionMap
                             }
 
@@ -173,7 +176,7 @@ internal class AndroidVideoModeController(
                                     sourceSong.id,
                                 )
                                 if (isCurrentVideoModeTarget(target, generation)) {
-                                    onError(context.getString(R.string.music_video_not_found))
+                                    onError(getString(Res.string.music_video_not_found))
                                 }
                                 return@launch
                             }
@@ -185,7 +188,7 @@ internal class AndroidVideoModeController(
                                     sourceSong.id,
                                 )
                                 if (isCurrentVideoModeTarget(target, generation)) {
-                                    onError(context.getString(R.string.music_video_unavailable))
+                                    onError(getString(Res.string.music_video_unavailable))
                                 }
                                 return@launch
                             }
@@ -263,11 +266,11 @@ internal class AndroidVideoModeController(
                             resource?.hasVideo,
                         )
                         onError(
-                            context.getString(
+                            getString(
                                 if (wantVideo) {
-                                    R.string.music_video_unavailable
+                                    Res.string.music_video_unavailable
                                 } else {
-                                    R.string.music_track_unavailable
+                                    Res.string.music_track_unavailable
                                 },
                             ),
                         )
@@ -360,11 +363,11 @@ internal class AndroidVideoModeController(
                             error::class.simpleName,
                         )
                         onError(
-                            context.getString(
+                            getString(
                                 if (wantVideo) {
-                                    R.string.music_video_unavailable
+                                    Res.string.music_video_unavailable
                                 } else {
-                                    R.string.music_track_unavailable
+                                    Res.string.music_track_unavailable
                                 },
                             ),
                         )

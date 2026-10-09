@@ -6,6 +6,8 @@ import android.os.SystemClock
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.listentogether.ListenTogetherLogLevel
 import com.metrolist.shared.listentogether.ListenTogetherLogger
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getString
 import timber.log.Timber
 import java.time.Instant
 import java.time.ZoneId
@@ -150,7 +153,7 @@ object AndroidListenTogetherManager {
                         .orEmpty()
                         .firstOrNull { it.id == track.id }
                         ?: track.toSongItem(
-                            fallbackArtist = context.getString(R.string.unknown_artist),
+                            fallbackArtist = getString(Res.string.unknown_artist),
                             omitNonPositiveDuration = true,
                         )
                 },

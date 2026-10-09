@@ -13,17 +13,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.queued_downloads
+import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.removed_downloads
+import com.metrolist.shared.generated.resources.stored_remove_selected_message
+import com.metrolist.shared.generated.resources.stored_remove_selected_title
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -31,6 +34,9 @@ import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 internal class MediaDownloadAction(
@@ -47,7 +53,6 @@ internal fun rememberMediaDownloadAction(
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(item) },
 ): MediaDownloadAction {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = LocalLifecycleOwner.current.lifecycleScope
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
@@ -89,7 +94,7 @@ internal fun rememberMediaDownloadAction(
             Toast
                 .makeText(
                     context,
-                    resources.getQuantityString(R.plurals.removed_downloads, removed, removed),
+                    getPluralString(Res.plurals.removed_downloads, removed, removed),
                     Toast.LENGTH_SHORT,
                 ).show()
             refreshKey++
@@ -113,7 +118,7 @@ internal fun rememberMediaDownloadAction(
                             Toast
                                 .makeText(
                                     context,
-                                    resources.getQuantityString(R.plurals.queued_downloads, count, count),
+                                    getPluralString(Res.plurals.queued_downloads, count, count),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             refreshKey++
@@ -127,17 +132,17 @@ internal fun rememberMediaDownloadAction(
             pendingRemovalIds?.let { ids ->
                 AlertDialog(
                     onDismissRequest = { pendingRemovalIds = null },
-                    title = { Text(pluralStringResource(R.plurals.stored_remove_selected_title, ids.size, ids.size)) },
-                    text = { Text(stringResource(R.string.stored_remove_selected_message)) },
+                    title = { Text(pluralStringResource(Res.plurals.stored_remove_selected_title, ids.size, ids.size)) },
+                    text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
                     confirmButton = {
                         TextButton(onClick = {
                             pendingRemovalIds = null
                             remove(ids)
                             onConfirmed()
-                        }) { Text(stringResource(R.string.remove)) }
+                        }) { Text(stringResource(Res.string.remove)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingRemovalIds = null }) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = { pendingRemovalIds = null }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }

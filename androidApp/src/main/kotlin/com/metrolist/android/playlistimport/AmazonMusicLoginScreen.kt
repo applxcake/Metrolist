@@ -1,8 +1,10 @@
 package com.metrolist.android.playlistimport
 
 import androidx.compose.runtime.Composable
-import com.metrolist.android.R
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.amazon_music_login_failed
+import com.metrolist.shared.generated.resources.import_connect_amazon_music_account
 
 @Composable
 @Suppress("FunctionName")
@@ -14,8 +16,8 @@ fun AmazonMusicLoginScreen(
     onNavigateBack: () -> Unit,
 ) {
     ProviderLoginShell(
-        titleRes = R.string.import_connect_amazon_music_account,
-        loginErrorRes = R.string.amazon_music_login_failed,
+        titleRes = Res.string.import_connect_amazon_music_account,
+        loginErrorRes = Res.string.amazon_music_login_failed,
         cookieUrl = "https://music.amazon.com",
         loginUrl = "https://music.amazon.com",
         logTag = "AmazonMusicImport",

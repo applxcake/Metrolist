@@ -11,10 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -22,6 +19,10 @@ import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.share_album
+import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowsePageData
@@ -32,6 +33,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.BrowseContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun BrowseScreen(
@@ -45,6 +47,9 @@ fun BrowseScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
+    val shareAlbumText = stringResource(Res.string.share_album)
+    val shareSongText = stringResource(Res.string.share_song)
+
     var page by remember(browseId, params, title) { mutableStateOf(BrowsePageData(title = title)) }
     var isLoading by remember(browseId, params) { mutableStateOf(true) }
     var isLoadingMore by remember(browseId, params) { mutableStateOf(false) }
@@ -102,7 +107,7 @@ fun BrowseScreen(
         title = page.title ?: title,
         isLoading = isLoading,
         isLoadingMore = isLoadingMore,
-        error = stringResource(R.string.error).takeIf { loadFailed },
+        error = stringResource(Res.string.error).takeIf { loadFailed },
         onRetry = { reloadKey++ },
         onBackClick = onBackClick,
         onItemClick = { item, _ ->
@@ -126,14 +131,13 @@ fun BrowseScreen(
         onSectionClick = { section ->
             section.browseId?.let { onNavigateToBrowse(it, section.params, section.title) }
         },
-        loadMoreError = stringResource(R.string.error).takeIf { loadMoreFailed },
+        loadMoreError = stringResource(Res.string.error).takeIf { loadMoreFailed },
         onLoadMore = loadMore,
         onLoadMoreRetry = loadMore,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
     )
 
     val context = LocalContext.current
-    val resources = LocalResources.current
 
     fun withAlbumSongs(
         album: AlbumItem,
@@ -185,7 +189,7 @@ fun BrowseScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${album.id}")
                             },
-                            resources.getString(R.string.share_album),
+                            shareAlbumText,
                         ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                 context.startActivitySafely(chooser)
             },
@@ -211,7 +215,7 @@ fun BrowseScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                             },
-                            resources.getString(R.string.share_song),
+                            shareSongText,
                         ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                 context.startActivitySafely(chooser)
             },

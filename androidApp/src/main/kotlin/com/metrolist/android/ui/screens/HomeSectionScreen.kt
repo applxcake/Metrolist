@@ -1,7 +1,6 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
-import android.content.res.Resources
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,13 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
@@ -57,6 +53,14 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.auto_playlist
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.n_track
+import com.metrolist.shared.generated.resources.nothing_to_show
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.share_song
+import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -71,6 +75,8 @@ import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -86,13 +92,11 @@ fun HomeSectionScreen(
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
 ) {
+    val shareSongText = stringResource(Res.string.share_song)
+
     val context = LocalContext.current
-    val resources = LocalResources.current
     val uiState by viewModel.shared.uiState.collectAsState()
-    val items =
-        remember(uiState, sectionKey, title, resources) {
-            uiState.itemsForSection(sectionKey, title, resources)
-        }
+    val items = uiState.itemsForSection(sectionKey, title)
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val showSongActions = songs.isNotEmpty() && songs.size == items.size
     val playerConnection = LocalPlayerConnection.current
@@ -120,7 +124,7 @@ fun HomeSectionScreen(
                         onClick = onBackClick,
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
                 colors =
@@ -179,7 +183,7 @@ fun HomeSectionScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = stringResource(R.string.nothing_to_show),
+                                text = stringResource(Res.string.nothing_to_show),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -256,7 +260,7 @@ fun HomeSectionScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                     }
-                val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
+                val chooser = Intent.createChooser(shareIntent, shareSongText)
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
                 selectedMenuSong = null
@@ -286,7 +290,7 @@ private fun HomeSectionActions(
             ) {
                 Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.play))
+                Text(stringResource(Res.string.play))
             }
             FilledTonalButton(
                 onClick = onShuffle,
@@ -294,7 +298,7 @@ private fun HomeSectionActions(
             ) {
                 Icon(MetrolistIcons.Default.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.shuffle))
+                Text(stringResource(Res.string.shuffle))
             }
         }
 
@@ -302,10 +306,10 @@ private fun HomeSectionActions(
     }
 }
 
+@Composable
 private fun HomeUiState.itemsForSection(
     sectionKey: String,
     title: String,
-    resources: Resources,
 ): List<YTItem> =
     when (sectionKey) {
         "keep_listening" -> {
@@ -313,7 +317,7 @@ private fun HomeUiState.itemsForSection(
         }
 
         "user_playlists" -> {
-            userPlaylists.toPlaylistItems(resources)
+            userPlaylists.toPlaylistItems()
         }
 
         "new_releases" -> {
@@ -360,15 +364,16 @@ private fun HomeUiState.itemsForSection(
         }
     }
 
-private fun List<UserPlaylist>.toPlaylistItems(resources: Resources): List<PlaylistItem> =
+@Composable
+private fun List<UserPlaylist>.toPlaylistItems(): List<PlaylistItem> =
     distinctBy { it.id }.map { item ->
         val subtitle =
             when {
                 item.isAutoPlaylist -> {
-                    resources.getString(R.string.auto_playlist) +
+                    stringResource(Res.string.auto_playlist) +
                         item.songCount
                             ?.let {
-                                " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
+                                " \u00B7 " + pluralStringResource(Res.plurals.n_track, it, it)
                             }.orEmpty()
                 }
 
@@ -376,12 +381,12 @@ private fun List<UserPlaylist>.toPlaylistItems(resources: Resources): List<Playl
                     item.author +
                         item.songCount
                             ?.let {
-                                " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
+                                " \u00B7 " + pluralStringResource(Res.plurals.n_track, it, it)
                             }.orEmpty()
                 }
 
                 else -> {
-                    item.songCount?.let { resources.getQuantityString(R.plurals.n_track, it, it) }.orEmpty()
+                    item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) }.orEmpty()
                 }
             }
         val thumbnail = item.thumbnailUrl

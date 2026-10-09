@@ -28,12 +28,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.filter_library
+import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.mysterious_fourth_tab
+import com.metrolist.shared.generated.resources.recognize_nearby_music
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -48,16 +53,18 @@ import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
-val Screen.labelRes: Int?
+val Screen.labelRes: StringResource?
     get() =
         when (this) {
-            Screen.Home -> R.string.home
-            Screen.Library -> R.string.filter_library
-            Screen.Search -> R.string.search
-            Screen.EasterEgg -> R.string.mysterious_fourth_tab
-            Screen.Settings -> R.string.settings
+            Screen.Home -> Res.string.home
+            Screen.Library -> Res.string.filter_library
+            Screen.Search -> Res.string.search
+            Screen.EasterEgg -> Res.string.mysterious_fourth_tab
+            Screen.Settings -> Res.string.settings
             else -> null
         }
 
@@ -112,7 +119,7 @@ fun MetrolistNavigationScaffold(
     val hapticManager = rememberHapticManager()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
-    val recognizeNearbyMusic = stringResource(R.string.recognize_nearby_music)
+    val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
     val usesNavigationRail = !navigationSuiteType.isNavigationBar
 
     fun searchLongPressModifier(screen: Screen): Modifier =

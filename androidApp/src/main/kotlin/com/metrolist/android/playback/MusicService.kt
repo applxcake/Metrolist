@@ -69,6 +69,9 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToAudioTrack
@@ -1155,7 +1158,7 @@ class MusicService :
                 error = playbackFailure,
             )
             showPlaybackErrorToast(
-                errorReason ?: getString(R.string.playback_unable_to_play_queued_track),
+                errorReason ?: getString(Res.string.playback_unable_to_play_queued_track),
             )
             return
         }
@@ -1633,7 +1636,7 @@ class MusicService :
                 emptyList()
             }
         if (songs.isEmpty()) {
-            val message = getString(R.string.search_no_results)
+            val message = getString(Res.string.search_no_results)
             showPlaybackErrorToast(message)
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             throw IllegalArgumentException(message)

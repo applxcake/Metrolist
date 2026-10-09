@@ -2,7 +2,6 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.os.SystemClock
-import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.canUseDeviceConnectTrack
 import com.metrolist.android.deviceconnect.requiresDeviceConnectTrackReload
@@ -13,6 +12,8 @@ import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -118,7 +119,7 @@ internal class AndroidDeviceConnectPlayback(
                 if (song != null && !canUseDeviceConnectTrack(song, AndroidDeviceConnect.manager.remote.isFollowing, trackChanged)) {
                     syncTargetLoaded = false
                     player.pause()
-                    throw IOException(context.getString(R.string.playback_unable_to_play_queued_track))
+                    throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                 }
                 if (song == null) {
                     player.stop()
@@ -134,7 +135,7 @@ internal class AndroidDeviceConnectPlayback(
                         queue.withQueueLoading(isPlaybackLoading = true) {
                             val resource =
                                 fetchPlaybackResource(song, wantVideo)
-                                    ?: throw IOException(context.getString(R.string.playback_unable_to_play_queued_track))
+                                    ?: throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                             if (playbackReleased || !shouldCommit()) return@withQueueLoading false
                             player.prepareAndPlay(
                                 song = song,
@@ -148,7 +149,7 @@ internal class AndroidDeviceConnectPlayback(
                             )
                         }
                     if (playbackReleased || !shouldCommit()) return@withContext
-                    if (!started) throw IOException(context.getString(R.string.playback_unable_to_play_queued_track))
+                    if (!started) throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                     if (desired.playing) player.resume() else player.pause()
                     val hasVideo =
                         shouldActivateQueueVideoMode(

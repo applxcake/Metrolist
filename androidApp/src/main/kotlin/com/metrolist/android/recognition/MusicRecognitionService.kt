@@ -8,9 +8,12 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
-import com.metrolist.android.R
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.recognition_failed
+import com.metrolist.shared.generated.resources.recognition_microphone_permission_not_granted
+import com.metrolist.shared.generated.resources.recognition_no_match_try_clearer_section
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.recognition.RecognitionResult
@@ -28,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.ByteArrayOutputStream
@@ -56,7 +60,7 @@ object MusicRecognitionService : KoinComponent {
         withContext(Dispatchers.IO) {
             if (!hasRecordPermission(context)) {
                 return@withContext RecognitionStatus
-                    .Error(context.getString(R.string.recognition_microphone_permission_not_granted))
+                    .Error(getString(Res.string.recognition_microphone_permission_not_granted))
                     .also { _status.value = it }
             }
             if (!mutex.tryLock()) {
@@ -69,7 +73,7 @@ object MusicRecognitionService : KoinComponent {
                 val resampled = resample16BitMono(audio, INPUT_SAMPLE_RATE, FINGERPRINT_SAMPLE_RATE)
                 val signature = ShazamSignatureGenerator.fromI16(resampled)
                 val sampleDurationMs = (resampled.size / 2) * 1000L / FINGERPRINT_SAMPLE_RATE
-                val result = ShazamRecognitionClient.recognize(context, signature, sampleDurationMs).getOrThrow()
+                val result = ShazamRecognitionClient.recognize(signature, sampleDurationMs).getOrThrow()
                 val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
                 val finalResult = result.copy(youtubeVideoId = playable)
                 val isLiked = playable?.let { SongLikeState.isLiked(it) } == true
@@ -101,10 +105,10 @@ object MusicRecognitionService : KoinComponent {
                 throw e
             } catch (e: Exception) {
                 if (e is NoRecognitionMatchException) {
-                    RecognitionStatus.NoMatch(context.getString(R.string.recognition_no_match_try_clearer_section))
+                    RecognitionStatus.NoMatch(getString(Res.string.recognition_no_match_try_clearer_section))
                 } else {
                     RecognitionStatus.Error(
-                        e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.recognition_failed),
+                        e.message?.takeIf { it.isNotBlank() } ?: getString(Res.string.recognition_failed),
                     )
                 }.also { _status.value = it }
             } finally {

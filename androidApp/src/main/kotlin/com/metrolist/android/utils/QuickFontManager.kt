@@ -8,12 +8,16 @@ package com.metrolist.android.utils
 import android.content.Context
 import android.graphics.Typeface
 import android.system.Os
-import androidx.annotation.StringRes
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_font_atkinson_hyperlegible_next
+import com.metrolist.shared.generated.resources.app_font_comic_neue
+import com.metrolist.shared.generated.resources.app_font_google_sans
+import com.metrolist.shared.generated.resources.app_font_lato
+import com.metrolist.shared.generated.resources.app_font_roboto
 import com.metrolist.shared.network.sharedOkHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -23,6 +27,7 @@ import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
+import org.jetbrains.compose.resources.StringResource
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -41,7 +46,7 @@ object QuickFontManager {
 
     data class QuickFont(
         val id: String,
-        @StringRes val labelRes: Int,
+        val labelRes: StringResource,
         val regularUrl: String,
         val boldUrl: String,
         val directoryName: String = id,
@@ -53,7 +58,7 @@ object QuickFontManager {
         listOf(
             QuickFont(
                 GOOGLE_SANS_ID,
-                R.string.app_font_google_sans,
+                Res.string.app_font_google_sans,
                 regularUrl =
                     "https://fonts.gstatic.com/s/googlesans/v70/4Ua_rENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iqcsih3SAyH6cAwhX9RFD48TE63OOYKtrwEIKlirS7iEw.ttf",
                 boldUrl =
@@ -63,7 +68,7 @@ object QuickFontManager {
             ),
             QuickFont(
                 LATO_ID,
-                R.string.app_font_lato,
+                Res.string.app_font_lato,
                 regularUrl = "https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHvxk6WQev.ttf",
                 boldUrl = "https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVew-FHi_o.ttf",
                 regularFileName = "Lato-Regular.ttf",
@@ -71,7 +76,7 @@ object QuickFontManager {
             ),
             QuickFont(
                 ROBOTO_ID,
-                R.string.app_font_roboto,
+                Res.string.app_font_roboto,
                 regularUrl = "https://fonts.gstatic.com/s/roboto/v51/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbWmTgg3Wlg.ttf",
                 boldUrl = "https://fonts.gstatic.com/s/roboto/v51/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjammTgg3Wlg.ttf",
                 regularFileName = "Roboto-Regular.ttf",
@@ -79,7 +84,7 @@ object QuickFontManager {
             ),
             QuickFont(
                 COMIC_NEUE_ID,
-                R.string.app_font_comic_neue,
+                Res.string.app_font_comic_neue,
                 regularUrl = "https://fonts.gstatic.com/s/comicneue/v9/4UaHrEJDsxBrF37olUeDx63j4JN0.ttf",
                 boldUrl = "https://fonts.gstatic.com/s/comicneue/v9/4UaErEJDsxBrF37olUeD_xHMwpteKQtG.ttf",
                 regularFileName = "ComicNeue-Regular.ttf",
@@ -87,7 +92,7 @@ object QuickFontManager {
             ),
             QuickFont(
                 ATKINSON_HYPERLEGIBLE_NEXT_ID,
-                R.string.app_font_atkinson_hyperlegible_next,
+                Res.string.app_font_atkinson_hyperlegible_next,
                 regularUrl =
                     "https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaP4cYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGscKFt4tOOfV4ZmW37LQhtNl73T0.ttf",
                 boldUrl =

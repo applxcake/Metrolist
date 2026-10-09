@@ -32,17 +32,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.export_as_format
+import com.metrolist.shared.generated.resources.export_collection
+import com.metrolist.shared.generated.resources.export_failed
+import com.metrolist.shared.generated.resources.export_saved
+import com.metrolist.shared.generated.resources.exporting_collection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.CollectionExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CollectionExportDialog(
@@ -51,7 +57,6 @@ fun CollectionExportDialog(
     loadSongs: suspend () -> List<SongItem>,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
 
@@ -77,7 +82,7 @@ fun CollectionExportDialog(
             Toast
                 .makeText(
                     context,
-                    resources.getString(if (success) R.string.export_saved else R.string.export_failed),
+                    getString(if (success) Res.string.export_saved else Res.string.export_failed),
                     Toast.LENGTH_SHORT,
                 ).show()
             onDismiss()
@@ -108,7 +113,7 @@ fun CollectionExportDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularWavyProgressIndicator()
-                    Text(stringResource(R.string.exporting_collection, title), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(Res.string.exporting_collection, title), style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
@@ -118,12 +123,12 @@ fun CollectionExportDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
-        title = { Text(stringResource(R.string.export_collection, title)) },
+        title = { Text(stringResource(Res.string.export_collection, title)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 CollectionExportFormat.entries.forEach { format ->
                     Text(
-                        text = stringResource(R.string.export_as_format, format.extension),
+                        text = stringResource(Res.string.export_as_format, format.extension),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier =
                             Modifier
@@ -135,7 +140,7 @@ fun CollectionExportDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,15 +48,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.select_all
+import com.metrolist.shared.generated.resources.spotify_choose_playlists_supporting
+import com.metrolist.shared.generated.resources.spotify_import_picker_title
+import com.metrolist.shared.generated.resources.spotify_import_review
+import com.metrolist.shared.generated.resources.spotify_import_review_title
+import com.metrolist.shared.generated.resources.spotify_playlist_count
+import com.metrolist.shared.generated.resources.spotify_playlist_track_count
+import com.metrolist.shared.generated.resources.spotify_preview_summary
+import com.metrolist.shared.generated.resources.spotify_selected_playlist_count
+import com.metrolist.shared.generated.resources.spotify_track_limit_warning
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import meow.nyx.spotlib.PlaylistMeta
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPickerSheet(
-    title: String = stringResource(R.string.spotify_import_picker_title),
+    title: String = stringResource(Res.string.spotify_import_picker_title),
     playlists: List<PlaylistMeta>,
     selectedUris: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
@@ -83,7 +99,7 @@ internal fun SpotifyPlaylistPickerSheet(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    stringResource(R.string.spotify_choose_playlists_supporting),
+                    stringResource(Res.string.spotify_choose_playlists_supporting),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -92,8 +108,8 @@ internal fun SpotifyPlaylistPickerSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        resources.getQuantityString(
-                            R.plurals.spotify_selected_playlist_count,
+                        pluralStringResource(
+                            Res.plurals.spotify_selected_playlist_count,
                             selectedUris.size,
                             selectedUris.size,
                         ),
@@ -108,7 +124,7 @@ internal fun SpotifyPlaylistPickerSheet(
                             )
                         },
                     ) {
-                        Text(stringResource(if (allSelected) R.string.clear else R.string.select_all))
+                        Text(stringResource(if (allSelected) Res.string.clear else Res.string.select_all))
                     }
                 }
             }
@@ -154,7 +170,7 @@ internal fun SpotifyPlaylistPickerSheet(
                                 val details =
                                     listOfNotNull(
                                         playlist.trackCount.takeIf { it > 0 }?.let {
-                                            resources.getQuantityString(R.plurals.spotify_playlist_track_count, it, it)
+                                            pluralStringResource(Res.plurals.spotify_playlist_track_count, it, it)
                                         },
                                         playlist.owner?.takeIf(String::isNotBlank),
                                         playlist.folderPath.takeIf(List<String>::isNotEmpty)?.joinToString(" / "),
@@ -181,11 +197,11 @@ internal fun SpotifyPlaylistPickerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(androidStringResource(android.R.string.cancel))
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = onReview, enabled = selectedUris.isNotEmpty()) {
-                    Text(resources.getString(R.string.spotify_import_review, selectedUris.size))
+                    Text(stringResource(Res.string.spotify_import_review, selectedUris.size))
                 }
             }
         }
@@ -195,7 +211,7 @@ internal fun SpotifyPlaylistPickerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPreviewSheet(
-    title: String = stringResource(R.string.spotify_import_review_title),
+    title: String = stringResource(Res.string.spotify_import_review_title),
     playlists: List<SpotifyImportManager.LoadedPlaylist>,
     selectedPlaylistUri: String?,
     onPlaylistSelected: (String) -> Unit,
@@ -222,10 +238,10 @@ internal fun SpotifyPlaylistPreviewSheet(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    resources.getString(
-                        R.string.spotify_preview_summary,
-                        resources.getQuantityString(R.plurals.spotify_playlist_count, playlists.size, playlists.size),
-                        resources.getQuantityString(R.plurals.spotify_playlist_track_count, totalTracks, totalTracks),
+                    stringResource(
+                        Res.string.spotify_preview_summary,
+                        pluralStringResource(Res.plurals.spotify_playlist_count, playlists.size, playlists.size),
+                        pluralStringResource(Res.plurals.spotify_playlist_track_count, totalTracks, totalTracks),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -260,7 +276,7 @@ internal fun SpotifyPlaylistPreviewSheet(
                     if (playlists.any { it.reachedTrackLimit }) {
                         item(key = "track-limit-warning") {
                             Text(
-                                stringResource(R.string.spotify_track_limit_warning),
+                                stringResource(Res.string.spotify_track_limit_warning),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
@@ -283,8 +299,8 @@ internal fun SpotifyPlaylistPreviewSheet(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    resources.getQuantityString(
-                                        R.plurals.spotify_playlist_track_count,
+                                    pluralStringResource(
+                                        Res.plurals.spotify_playlist_track_count,
                                         selectedPlaylist.tracks.size,
                                         selectedPlaylist.tracks.size,
                                     ),
@@ -343,11 +359,11 @@ internal fun SpotifyPlaylistPreviewSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.back))
+                    Text(stringResource(Res.string.back))
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = onContinue) {
-                    Text(stringResource(R.string.continue_action))
+                    Text(stringResource(Res.string.continue_action))
                 }
             }
         }

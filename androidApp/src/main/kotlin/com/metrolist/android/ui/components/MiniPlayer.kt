@@ -81,7 +81,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +99,6 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
@@ -108,6 +106,18 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_favorites
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.mini_player_subscribe_artist
+import com.metrolist.shared.generated.resources.mini_player_unsubscribe_artist
+import com.metrolist.shared.generated.resources.mute
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.remove_from_favorites
+import com.metrolist.shared.generated.resources.unknown
+import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
@@ -135,6 +145,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.math.abs
@@ -760,7 +771,7 @@ private fun ModernMiniPlayerContent(
             )
 
             Text(
-                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(Res.string.unknown),
                 color = secondaryContentColor,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
@@ -803,7 +814,7 @@ private fun MiniPlayerSubscribeButton(
 ) {
     val label =
         stringResource(
-            if (isSubscribed) R.string.mini_player_unsubscribe_artist else R.string.mini_player_subscribe_artist,
+            if (isSubscribed) Res.string.mini_player_unsubscribe_artist else Res.string.mini_player_subscribe_artist,
         )
     Box(
         contentAlignment = Alignment.Center,
@@ -855,7 +866,7 @@ private fun MiniPlayerLikeButton(
     ) {
         Icon(
             imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-            contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
+            contentDescription = stringResource(if (isLiked) Res.string.remove_from_favorites else Res.string.add_to_favorites),
             modifier = Modifier.size(20.dp),
             tint = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
         )
@@ -931,7 +942,7 @@ private fun VintageMiniPlayerContent(
             )
 
             Text(
-                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(Res.string.unknown),
                 color = secondaryContentColor,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
@@ -946,7 +957,7 @@ private fun VintageMiniPlayerContent(
             modifier = Modifier.testTag("mini_player_play"),
         ) {
             if (isPlaybackLoading) {
-                val loadingText = stringResource(R.string.loading)
+                val loadingText = stringResource(Res.string.loading)
                 LoadingIndicator(
                     modifier = Modifier.size(32.dp).semantics { contentDescription = loadingText },
                     color = contentColor,
@@ -963,10 +974,10 @@ private fun VintageMiniPlayerContent(
                     contentDescription =
                         stringResource(
                             when {
-                                isListenTogetherGuest && isMuted -> R.string.unmute
-                                isListenTogetherGuest -> R.string.mute
-                                isPlaying -> R.string.pause
-                                else -> R.string.play
+                                isListenTogetherGuest && isMuted -> Res.string.unmute
+                                isListenTogetherGuest -> Res.string.mute
+                                isPlaying -> Res.string.pause
+                                else -> Res.string.play
                             },
                         ),
                     modifier = Modifier.size(28.dp),
@@ -982,7 +993,7 @@ private fun VintageMiniPlayerContent(
         ) {
             Icon(
                 imageVector = MetrolistIcons.Rounded.SkipNext,
-                contentDescription = stringResource(R.string.next),
+                contentDescription = stringResource(Res.string.next),
                 modifier = Modifier.size(28.dp),
                 tint = contentColor,
             )
@@ -1096,7 +1107,7 @@ private fun PlayButtonWithProgress(
                         if (isListenTogetherGuest) {
                             null
                         } else {
-                            stringResource(R.string.play)
+                            stringResource(Res.string.play)
                         },
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),

@@ -18,6 +18,9 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcSyncError
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
@@ -48,6 +51,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
 
@@ -571,7 +575,7 @@ class PlayerConnection(
                 if (generation != playlistRequestGeneration) return@launch
                 val songs = BlockedContent.filterSongs(page.songs)
                 if (songs.isEmpty()) {
-                    Toast.makeText(context, R.string.playlist_unavailable, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, getString(Res.string.playlist_unavailable), Toast.LENGTH_SHORT).show()
                 } else if (shuffle) {
                     shuffleQueue(songs, title, finite = true, playlistPage = page)
                 } else {
@@ -580,7 +584,11 @@ class PlayerConnection(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (generation == playlistRequestGeneration) Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+                if (generation ==
+                    playlistRequestGeneration
+                ) {
+                    Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -631,7 +639,11 @@ class PlayerConnection(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (generation == playlistRequestGeneration) Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+                    if (generation ==
+                        playlistRequestGeneration
+                    ) {
+                        Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             return

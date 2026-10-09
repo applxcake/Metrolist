@@ -53,14 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
-import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -74,6 +71,50 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.added_to_named_playlist
+import com.metrolist.shared.generated.resources.adjust_audio_equalizer
+import com.metrolist.shared.generated.resources.already_in_playlist_name
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.block_artist
+import com.metrolist.shared.generated.resources.blocked_artists_count
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.could_not_add_to_playlist
+import com.metrolist.shared.generated.resources.could_not_queue_download
+import com.metrolist.shared.generated.resources.create_playlist
+import com.metrolist.shared.generated.resources.dislike_song
+import com.metrolist.shared.generated.resources.disliked_song
+import com.metrolist.shared.generated.resources.download_not_found
+import com.metrolist.shared.generated.resources.equalizer
+import com.metrolist.shared.generated.resources.equalizer_not_found
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.music_video_quality_auto
+import com.metrolist.shared.generated.resources.music_video_quality_resolution
+import com.metrolist.shared.generated.resources.music_video_resolution
+import com.metrolist.shared.generated.resources.music_video_resolution_current
+import com.metrolist.shared.generated.resources.music_video_resolution_desc
+import com.metrolist.shared.generated.resources.percent_symbol
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.queued_song
+import com.metrolist.shared.generated.resources.remove_dislike
+import com.metrolist.shared.generated.resources.remove_download
+import com.metrolist.shared.generated.resources.removed_dislike
+import com.metrolist.shared.generated.resources.removed_download
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.song_count
+import com.metrolist.shared.generated.resources.song_details
+import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.suggest_to_host
+import com.metrolist.shared.generated.resources.suggested_to_host
+import com.metrolist.shared.generated.resources.tempo_and_pitch
+import com.metrolist.shared.generated.resources.unknown
+import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.generated.resources.view_album
+import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -97,6 +138,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
@@ -116,12 +160,18 @@ fun PlayerMenu(
     onNavigateToListenTogether: () -> Unit = {},
     onShowSongDetails: () -> Unit = onDismiss,
 ) {
+    val equalizerNotFoundText = stringResource(Res.string.equalizer_not_found)
+    val suggestedToHostText = stringResource(Res.string.suggested_to_host)
+
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
-    val songTitle = currentSong?.title ?: stringResource(R.string.unknown)
-    val artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(R.string.unknown_artist)
+    val songTitle = currentSong?.title ?: stringResource(Res.string.unknown)
+    val artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown_artist)
     val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
+    val blockedArtistText = pluralStringResource(Res.plurals.blocked_artists_count, 1, 1)
+    val dislikedText = stringResource(Res.string.disliked_song)
+    val removedDislikeText = stringResource(Res.string.removed_dislike)
     val context = LocalContext.current
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
@@ -159,7 +209,7 @@ fun PlayerMenu(
                 if (audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null) {
                     context.startActivity(intent)
                 } else {
-                    Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, equalizerNotFoundText, Toast.LENGTH_SHORT).show()
                 }
             },
             rememberProfilePicker = { onPicked -> rememberEqualizerProfilePicker(onPicked) },
@@ -227,12 +277,12 @@ fun PlayerMenu(
                                     }
 
                                     AddSongToPlaylistResult.Added -> {
-                                        resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                        getString(Res.string.added_to_named_playlist, playlist.title)
                                     }
 
                                     AddSongToPlaylistResult.AlreadyPresent -> {
-                                        resources.getString(
-                                            R.string.already_in_playlist_name,
+                                        getString(
+                                            Res.string.already_in_playlist_name,
                                             playlist.title,
                                         )
                                     }
@@ -240,10 +290,10 @@ fun PlayerMenu(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                resources.getString(
-                                    R.string.could_not_add_to_playlist,
+                                getString(
+                                    Res.string.could_not_add_to_playlist,
                                     playlist.title,
-                                    e.message ?: resources.getString(R.string.error_unknown),
+                                    e.message ?: getString(Res.string.error_unknown),
                                 )
                             }
                         Toast
@@ -313,7 +363,7 @@ fun PlayerMenu(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.volume),
+                                text = stringResource(Res.string.volume),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -337,7 +387,7 @@ fun PlayerMenu(
                                 Text(
                                     text =
                                         "${(volume.coerceIn(0f, 1f) * 100).roundToInt()}" +
-                                            stringResource(R.string.percent_symbol),
+                                            stringResource(Res.string.percent_symbol),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -356,18 +406,24 @@ fun PlayerMenu(
                                     ?.takeUnless {
                                         isGuest
                                     }?.let { song ->
-                                        PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
-                                            playerViewModel.startRadio(song.toSongItem())
-                                            onDismiss()
-                                        })
+                                        PlayerMenuAction(
+                                            MetrolistIcons.Outlined.Sensors,
+                                            stringResource(
+                                                Res.string.start_radio,
+                                            ),
+                                            onClick = {
+                                                playerViewModel.startRadio(song.toSongItem())
+                                                onDismiss()
+                                            },
+                                        )
                                     },
                                 PlayerMenuAction(
                                     MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                    stringResource(R.string.add_to_playlist),
+                                    stringResource(Res.string.add_to_playlist),
                                 ) {
                                     showPlaylistChooser = true
                                 },
-                                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
+                                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
                                     playerViewModel.shareSong()
                                     onDismiss()
                                 },
@@ -382,13 +438,13 @@ fun PlayerMenu(
                                 listOf(
                                     PlayerMenuAction(
                                         icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                        title = stringResource(R.string.suggest_to_host),
+                                        title = stringResource(Res.string.suggest_to_host),
                                         onClick = {
                                             currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
                                             Toast
                                                 .makeText(
                                                     context,
-                                                    resources.getString(R.string.suggested_to_host),
+                                                    suggestedToHostText,
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             onDismiss()
@@ -409,7 +465,7 @@ fun PlayerMenu(
                                     add(
                                         PlayerMenuAction(
                                             icon = MetrolistIcons.Outlined.Album,
-                                            title = stringResource(R.string.view_album),
+                                            title = stringResource(Res.string.view_album),
                                             description = currentSong.album?.takeIf { it.isNotBlank() },
                                             onClick = {
                                                 onNavigateToAlbum(albumId)
@@ -421,7 +477,7 @@ fun PlayerMenu(
                                 add(
                                     PlayerMenuAction(
                                         icon = MetrolistIcons.Outlined.Info,
-                                        title = stringResource(R.string.song_details),
+                                        title = stringResource(Res.string.song_details),
                                         onClick = onShowSongDetails,
                                     ),
                                 )
@@ -436,8 +492,8 @@ fun PlayerMenu(
                                 listOf(
                                     PlayerMenuAction(
                                         icon = MetrolistIcons.Outlined.Tune,
-                                        title = stringResource(R.string.music_video_resolution),
-                                        description = stringResource(R.string.music_video_resolution_desc),
+                                        title = stringResource(Res.string.music_video_resolution),
+                                        description = stringResource(Res.string.music_video_resolution_desc),
                                         onClick = { showVideoResolution = true },
                                     ),
                                 ),
@@ -458,7 +514,10 @@ fun PlayerMenu(
                                             } else {
                                                 MetrolistIcons.Outlined.Download
                                             },
-                                        title = stringResource(if (isDownloaded) R.string.remove_download else R.string.action_download),
+                                        title =
+                                            stringResource(
+                                                if (isDownloaded) Res.string.remove_download else Res.string.action_download,
+                                            ),
                                         onClick = {
                                             val song = currentSong?.toSongItem()
                                             if (song != null) {
@@ -468,8 +527,12 @@ fun PlayerMenu(
                                                         Toast
                                                             .makeText(
                                                                 context,
-                                                                resources.getString(
-                                                                    if (removed) R.string.removed_download else R.string.download_not_found,
+                                                                getString(
+                                                                    if (removed) {
+                                                                        Res.string.removed_download
+                                                                    } else {
+                                                                        Res.string.download_not_found
+                                                                    },
                                                                 ),
                                                                 Toast.LENGTH_SHORT,
                                                             ).show()
@@ -484,12 +547,12 @@ fun PlayerMenu(
                                                                 .makeText(
                                                                     context,
                                                                     if (ok) {
-                                                                        resources.getString(
-                                                                            R.string.queued_song,
+                                                                        getString(
+                                                                            Res.string.queued_song,
                                                                             song.title,
                                                                         )
                                                                     } else {
-                                                                        resources.getString(R.string.could_not_queue_download)
+                                                                        getString(Res.string.could_not_queue_download)
                                                                     },
                                                                     Toast.LENGTH_SHORT,
                                                                 ).show()
@@ -505,15 +568,13 @@ fun PlayerMenu(
                                 add(
                                     PlayerMenuAction(
                                         icon = if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                                        title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
+                                        title = stringResource(if (isDisliked) Res.string.remove_dislike else Res.string.dislike_song),
                                         onClick = {
                                             playerViewModel.toggleDislikeCurrentSong()
                                             Toast
                                                 .makeText(
                                                     context,
-                                                    resources.getString(
-                                                        if (isDisliked) R.string.removed_dislike else R.string.disliked_song,
-                                                    ),
+                                                    if (isDisliked) removedDislikeText else dislikedText,
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             onDismiss()
@@ -524,14 +585,14 @@ fun PlayerMenu(
                                     add(
                                         PlayerMenuAction(
                                             icon = MetrolistIcons.Outlined.Block,
-                                            title = stringResource(R.string.block_artist),
+                                            title = stringResource(Res.string.block_artist),
                                             description = artistName,
                                             onClick = {
                                                 playerViewModel.blockCurrentArtist()
                                                 Toast
                                                     .makeText(
                                                         context,
-                                                        resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                                                        blockedArtistText,
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 onDismiss()
@@ -549,7 +610,7 @@ fun PlayerMenu(
                             listOf(
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Default.Groups,
-                                    title = stringResource(R.string.listen_together),
+                                    title = stringResource(Res.string.listen_together),
                                     onClick = {
                                         onDismiss()
                                         onNavigateToListenTogether()
@@ -565,13 +626,13 @@ fun PlayerMenu(
                             listOfNotNull(
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.BarChart,
-                                    title = stringResource(R.string.equalizer),
-                                    description = stringResource(R.string.adjust_audio_equalizer),
+                                    title = stringResource(Res.string.equalizer),
+                                    description = stringResource(Res.string.adjust_audio_equalizer),
                                     onClick = { showEqualizer = true },
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
-                                    title = stringResource(R.string.tempo_and_pitch),
+                                    title = stringResource(Res.string.tempo_and_pitch),
                                     onClick = { showPlaybackSpeed = true },
                                 ),
                             ),
@@ -599,7 +660,7 @@ private fun PlaybackSpeedPage(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = stringResource(R.string.tempo_and_pitch),
+            text = stringResource(Res.string.tempo_and_pitch),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -632,9 +693,9 @@ private fun VideoResolutionPage(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+                TextButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
                 Text(
-                    text = stringResource(R.string.music_video_resolution),
+                    text = stringResource(Res.string.music_video_resolution),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp),
@@ -653,7 +714,7 @@ private fun VideoResolutionPage(
                                     quality == selectedQuality ||
                                     (quality.targetHeight != null && quality.targetHeight == currentHeight)
                                 ) {
-                                    stringResource(R.string.music_video_resolution_current)
+                                    stringResource(Res.string.music_video_resolution_current)
                                 } else {
                                     null
                                 },
@@ -668,9 +729,9 @@ private fun VideoResolutionPage(
 @Composable
 private fun MusicVideoQuality.displayName(): String =
     when (this) {
-        MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
+        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
         MusicVideoQuality.P2160 -> "4K (2160p)"
-        else -> stringResource(R.string.music_video_quality_resolution, name.drop(1))
+        else -> stringResource(Res.string.music_video_quality_resolution, name.drop(1))
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -699,10 +760,10 @@ internal fun PlaylistChooser(
                 Toast
                     .makeText(
                         context,
-                        resources.getString(
-                            R.string.could_not_add_to_playlist,
+                        getString(
+                            Res.string.could_not_add_to_playlist,
                             playlist.title,
-                            error.message ?: resources.getString(R.string.error_unknown),
+                            error.message ?: getString(Res.string.error_unknown),
                         ),
                         Toast.LENGTH_LONG,
                     ).show()
@@ -717,12 +778,12 @@ internal fun PlaylistChooser(
     if (showCreateDialog && onCreatePlaylist != null) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text(stringResource(R.string.create_playlist)) },
+            title = { Text(stringResource(Res.string.create_playlist)) },
             text = {
                 OutlinedTextField(
                     value = playlistName,
                     onValueChange = { playlistName = it },
-                    label = { Text(stringResource(R.string.playlist_name)) },
+                    label = { Text(stringResource(Res.string.playlist_name)) },
                     singleLine = true,
                 )
             },
@@ -739,11 +800,11 @@ internal fun PlaylistChooser(
                         }
                     },
                 ) {
-                    Text(stringResource(R.string.save))
+                    Text(stringResource(Res.string.save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -764,12 +825,12 @@ internal fun PlaylistChooser(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.add_to_playlist),
+                        text = stringResource(Res.string.add_to_playlist),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     TextButton(onClick = onBack, enabled = !choosing) {
-                        Text(stringResource(R.string.cancel))
+                        Text(stringResource(Res.string.cancel))
                     }
                 }
             }
@@ -780,7 +841,7 @@ internal fun PlaylistChooser(
                         items =
                             listOf(
                                 Material3MenuItemData(
-                                    title = { Text(stringResource(R.string.create_playlist)) },
+                                    title = { Text(stringResource(Res.string.create_playlist)) },
                                     icon = {
                                         Icon(
                                             imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
@@ -822,7 +883,11 @@ internal fun PlaylistChooser(
                                     }
                                 },
                                 title = { Text(playlist.title) },
-                                description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                                description = {
+                                    Text(
+                                        pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
+                                    )
+                                },
                                 onClick =
                                     if (choosing) {
                                         null

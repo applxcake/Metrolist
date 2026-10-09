@@ -20,18 +20,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.metrolist.android.R
 import com.metrolist.android.playback.DownloadQueueState
 import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.dismiss
+import com.metrolist.shared.generated.resources.download_cancel_all
+import com.metrolist.shared.generated.resources.download_pause_all
+import com.metrolist.shared.generated.resources.download_paused
+import com.metrolist.shared.generated.resources.download_queue_pending
+import com.metrolist.shared.generated.resources.download_resume_all
+import com.metrolist.shared.generated.resources.downloading
+import com.metrolist.shared.generated.resources.downloads
+import com.metrolist.shared.generated.resources.downloads_failed_banner
+import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.nothing_to_show
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.queued
+import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -40,30 +57,30 @@ fun DownloadsScreen(onNavigateBack: () -> Unit) {
     val requests by manager.requests.collectAsStateWithLifecycle()
     val visible = remember(requests) { requests.pendingDownloads() }
     SettingsSubScreen(
-        title = stringResource(R.string.downloads),
+        title = stringResource(Res.string.downloads),
         onNavigateBack = onNavigateBack,
         contentScrollable = false,
         actions = {
             if (visible.any { it.state.isRunnable }) {
                 IconButton(onClick = manager::pauseAll) {
-                    Icon(MetrolistIcons.Filled.Pause, stringResource(R.string.download_pause_all))
+                    Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.download_pause_all))
                 }
             }
             if (visible.any { it.state == DownloadQueueState.PAUSED }) {
                 IconButton(onClick = manager::resumeAll) {
-                    Icon(MetrolistIcons.Filled.PlayArrow, stringResource(R.string.download_resume_all))
+                    Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.download_resume_all))
                 }
             }
             if (visible.isNotEmpty()) {
                 IconButton(onClick = manager::cancelAll) {
-                    Icon(MetrolistIcons.Default.Close, stringResource(R.string.download_cancel_all))
+                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.download_cancel_all))
                 }
             }
         },
     ) {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             if (visible.isEmpty()) {
-                item { Text(stringResource(R.string.nothing_to_show), modifier = Modifier.padding(16.dp)) }
+                item { Text(stringResource(Res.string.nothing_to_show), modifier = Modifier.padding(16.dp)) }
             }
             items(visible, key = { it.song.id }) { request ->
                 DownloadQueueRow(request, manager, Modifier.animateItem())
@@ -94,33 +111,33 @@ internal fun DownloadQueuePanel(
                 Column(Modifier.weight(1f)) {
                     if (waitingCount > 0) {
                         Text(
-                            pluralStringResource(R.plurals.download_queue_pending, waitingCount, waitingCount),
+                            pluralStringResource(Res.plurals.download_queue_pending, waitingCount, waitingCount),
                             style = MaterialTheme.typography.titleSmall,
                         )
                     }
                     if (failedCount > 0) {
                         Text(
-                            pluralStringResource(R.plurals.downloads_failed_banner, failedCount, failedCount),
+                            pluralStringResource(Res.plurals.downloads_failed_banner, failedCount, failedCount),
                             style = if (waitingCount > 0) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
-                TextButton(onClick = onSeeAll) { Text(stringResource(R.string.see_all)) }
+                TextButton(onClick = onSeeAll) { Text(stringResource(Res.string.see_all)) }
             }
             pending.take(PANEL_ROWS).forEach { DownloadQueueRow(it, manager) }
             Row(Modifier.align(Alignment.End)) {
                 if (failedCount > 0) {
-                    TextButton(onClick = manager::dismissFailed) { Text(stringResource(R.string.dismiss)) }
-                    TextButton(onClick = manager::retryFailed) { Text(stringResource(R.string.retry)) }
+                    TextButton(onClick = manager::dismissFailed) { Text(stringResource(Res.string.dismiss)) }
+                    TextButton(onClick = manager::retryFailed) { Text(stringResource(Res.string.retry)) }
                 }
                 when {
                     pending.any { it.state.isRunnable } -> {
-                        TextButton(onClick = manager::pauseAll) { Text(stringResource(R.string.download_pause_all)) }
+                        TextButton(onClick = manager::pauseAll) { Text(stringResource(Res.string.download_pause_all)) }
                     }
 
                     pending.any { it.state == DownloadQueueState.PAUSED } -> {
-                        TextButton(onClick = manager::resumeAll) { Text(stringResource(R.string.download_resume_all)) }
+                        TextButton(onClick = manager::resumeAll) { Text(stringResource(Res.string.download_resume_all)) }
                     }
                 }
             }
@@ -141,10 +158,10 @@ private fun DownloadQueueRow(
             val progress = request.totalBytes?.takeIf { it > 0 }?.let { (request.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
             val status =
                 when (request.state) {
-                    DownloadQueueState.RUNNING -> stringResource(R.string.downloading)
-                    DownloadQueueState.QUEUED -> stringResource(R.string.queued)
-                    DownloadQueueState.PAUSED -> stringResource(R.string.download_paused)
-                    else -> request.lastError ?: stringResource(R.string.error)
+                    DownloadQueueState.RUNNING -> stringResource(Res.string.downloading)
+                    DownloadQueueState.QUEUED -> stringResource(Res.string.queued)
+                    DownloadQueueState.PAUSED -> stringResource(Res.string.download_paused)
+                    else -> request.lastError ?: stringResource(Res.string.error)
                 }
             Text(
                 status,
@@ -169,24 +186,24 @@ private fun DownloadQueueRow(
         when (request.state) {
             DownloadQueueState.RUNNING, DownloadQueueState.QUEUED -> {
                 IconButton(onClick = { manager.pause(songId) }) {
-                    Icon(MetrolistIcons.Filled.Pause, stringResource(R.string.pause))
+                    Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.pause))
                 }
             }
 
             DownloadQueueState.PAUSED -> {
                 IconButton(onClick = { manager.resume(songId) }) {
-                    Icon(MetrolistIcons.Filled.PlayArrow, stringResource(R.string.continue_action))
+                    Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.continue_action))
                 }
             }
 
             else -> {
                 IconButton(onClick = { manager.retryFailed(songId) }) {
-                    Icon(MetrolistIcons.Filled.Refresh, stringResource(R.string.retry))
+                    Icon(MetrolistIcons.Filled.Refresh, stringResource(Res.string.retry))
                 }
             }
         }
         IconButton(onClick = { manager.cancel(request.song) }) {
-            Icon(MetrolistIcons.Default.Close, stringResource(R.string.remove))
+            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.remove))
         }
     }
 }

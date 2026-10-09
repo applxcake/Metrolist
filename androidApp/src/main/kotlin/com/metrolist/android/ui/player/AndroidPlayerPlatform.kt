@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -36,7 +35,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
-import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -48,6 +46,12 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cast_permission_required
+import com.metrolist.shared.generated.resources.queued_songs
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_lyrics
+import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
@@ -61,6 +65,8 @@ import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
@@ -107,13 +113,15 @@ class AndroidPlayerPlatform(
 
     @Composable
     override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit {
+        val castPermissionRequiredText = stringResource(Res.string.cast_permission_required)
+
         val context = LocalContext.current
         val permissionLauncher =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted && Settings.shared.castEnabled) {
                     onShowCastDialog()
                 } else {
-                    Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, castPermissionRequiredText, Toast.LENGTH_SHORT).show()
                 }
             }
         return launch@{
@@ -280,7 +288,7 @@ class AndroidPlayerPlatform(
         val song = uiState.currentSong ?: return null
         val context = LocalContext.current
         var selectedText by remember(song.id) { mutableStateOf<String?>(null) }
-        val shareTitle = stringResource(R.string.share_lyrics)
+        val shareTitle = stringResource(Res.string.share_lyrics)
         selectedText?.let { text ->
             LyricsShareDialog(
                 text = text,
@@ -288,7 +296,7 @@ class AndroidPlayerPlatform(
                 title = song.title,
                 artist = song.artists.joinToString { it.name },
                 artworkUrl = song.displayThumbnail,
-                exportLabel = stringResource(R.string.share),
+                exportLabel = stringResource(Res.string.share),
                 onExport = { shareLyricsImage(context, it, shareTitle) },
                 onShareText = { content ->
                     context.startActivity(
@@ -318,8 +326,8 @@ class AndroidPlayerPlatform(
         AndroidLyricsMenu(
             lyrics = uiState.lyrics,
             rawLyrics = uiState.rawLyrics,
-            songTitle = currentSong?.title ?: stringResource(R.string.unknown),
-            artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(R.string.unknown),
+            songTitle = currentSong?.title ?: stringResource(Res.string.unknown),
+            artistName = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown),
             searchTitle = uiState.lyricsQueryTitle ?: currentSong?.title.orEmpty(),
             searchArtist = uiState.lyricsQueryArtist ?: currentSong?.artists?.joinToString(", ") { it.name }.orEmpty(),
             artworkUrl = currentSong?.displayThumbnail,
@@ -409,7 +417,7 @@ class AndroidPlayerPlatform(
                     Toast
                         .makeText(
                             context,
-                            resources.getQuantityString(R.plurals.queued_songs, requested, completed, requested),
+                            getPluralString(Res.plurals.queued_songs, requested, completed, requested),
                             Toast.LENGTH_SHORT,
                         ).show()
                 }
@@ -438,7 +446,7 @@ class AndroidPlayerPlatform(
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
         songTitle = song.title,
-        artistName = song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(R.string.unknown) },
+        artistName = song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(Res.string.unknown) },
         artists = song.artists,
         albumName = song.album?.name,
         duration = durationText,

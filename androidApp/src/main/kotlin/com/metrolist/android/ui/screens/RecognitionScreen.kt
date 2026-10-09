@@ -76,8 +76,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -87,7 +85,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -99,6 +96,34 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.added_to_named_playlist
+import com.metrolist.shared.generated.resources.already_in_playlist_name
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.could_not_add_to_playlist
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.device_has_no_microphone
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.liked
+import com.metrolist.shared.generated.resources.listening
+import com.metrolist.shared.generated.resources.microphone_unavailable
+import com.metrolist.shared.generated.resources.no_match_found
+import com.metrolist.shared.generated.resources.no_matches
+import com.metrolist.shared.generated.resources.no_recognized_songs_yet
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.play_on_app
+import com.metrolist.shared.generated.resources.processing
+import com.metrolist.shared.generated.resources.re_listen
+import com.metrolist.shared.generated.resources.recognition
+import com.metrolist.shared.generated.resources.recognition_error
+import com.metrolist.shared.generated.resources.recognition_history
+import com.metrolist.shared.generated.resources.search_recognized_songs
+import com.metrolist.shared.generated.resources.tap_to_recognize
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.recognition.RecognitionResult
 import com.metrolist.shared.recognition.RecognitionStatus
@@ -112,6 +137,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -121,7 +148,6 @@ fun RecognitionScreen(
     onNavigateToHistory: () -> Unit,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -154,13 +180,13 @@ fun RecognitionScreen(
     }
 
     SettingsSubScreen(
-        title = stringResource(R.string.recognition),
+        title = stringResource(Res.string.recognition),
         onNavigateBack = onNavigateBack,
         actions = {
             IconButton(onClick = onNavigateToHistory) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.History,
-                    contentDescription = stringResource(R.string.recognition_history),
+                    contentDescription = stringResource(Res.string.recognition_history),
                 )
             }
         },
@@ -189,8 +215,8 @@ fun RecognitionScreen(
                             RecognitionReadyState(onStartRecognition = ::startRecognition)
                         } else {
                             RecognitionMessageState(
-                                title = stringResource(R.string.microphone_unavailable),
-                                message = stringResource(R.string.device_has_no_microphone),
+                                title = stringResource(Res.string.microphone_unavailable),
+                                message = stringResource(Res.string.device_has_no_microphone),
                                 icon = MetrolistIcons.Rounded.Mic,
                                 onRetry = null,
                             )
@@ -297,12 +323,12 @@ fun RecognitionScreen(
                                 }
 
                                 AddSongToPlaylistResult.Added -> {
-                                    resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                    getString(Res.string.added_to_named_playlist, playlist.title)
                                 }
 
                                 AddSongToPlaylistResult.AlreadyPresent -> {
-                                    resources.getString(
-                                        R.string.already_in_playlist_name,
+                                    getString(
+                                        Res.string.already_in_playlist_name,
                                         playlist.title,
                                     )
                                 }
@@ -310,10 +336,10 @@ fun RecognitionScreen(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            resources.getString(
-                                R.string.could_not_add_to_playlist,
+                            getString(
+                                Res.string.could_not_add_to_playlist,
                                 playlist.title,
-                                e.message ?: resources.getString(R.string.error_unknown),
+                                e.message ?: getString(Res.string.error_unknown),
                             )
                         }
                     Toast
@@ -379,7 +405,7 @@ fun RecognitionHistoryContent(
                     onExpandedChange = {},
                     modifier = Modifier.fillMaxSize(),
                     placeholder = {
-                        Text(stringResource(R.string.search_recognized_songs))
+                        Text(stringResource(Res.string.search_recognized_songs))
                     },
                     leadingIcon = {
                         Icon(
@@ -412,7 +438,7 @@ fun RecognitionHistoryContent(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Delete,
-                    contentDescription = stringResource(R.string.clear),
+                    contentDescription = stringResource(Res.string.clear),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
@@ -421,7 +447,7 @@ fun RecognitionHistoryContent(
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    stringResource(if (query.isBlank()) R.string.no_recognized_songs_yet else R.string.no_matches),
+                    stringResource(if (query.isBlank()) Res.string.no_recognized_songs_yet else Res.string.no_matches),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -455,12 +481,12 @@ fun RecognitionHistoryContent(
                                 )
                             }
                             IconButton(onClick = { onPlay(entry) }, enabled = entry.toSongItem() != null) {
-                                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = stringResource(R.string.play))
+                                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = stringResource(Res.string.play))
                             }
                             IconButton(onClick = { onDelete(entry) }) {
                                 Icon(
                                     MetrolistIcons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.delete),
+                                    contentDescription = stringResource(Res.string.delete),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -514,7 +540,7 @@ private fun RecognitionReadyState(onStartRecognition: () -> Unit) {
         }
 
         Text(
-            text = stringResource(R.string.tap_to_recognize),
+            text = stringResource(Res.string.tap_to_recognize),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -585,7 +611,7 @@ private fun RecognitionListeningState(onCancel: () -> Unit) {
         }
 
         Text(
-            text = stringResource(R.string.listening),
+            text = stringResource(Res.string.listening),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -594,7 +620,7 @@ private fun RecognitionListeningState(onCancel: () -> Unit) {
             onClick = onCancel,
             modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
         ) {
-            Text(stringResource(R.string.cancel))
+            Text(stringResource(Res.string.cancel))
         }
     }
 }
@@ -652,7 +678,7 @@ private fun RecognitionProcessingState() {
         }
 
         Text(
-            text = stringResource(R.string.processing),
+            text = stringResource(Res.string.processing),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -742,7 +768,7 @@ private fun RecognitionSuccessState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.play_on_app))
+                Text(stringResource(Res.string.play_on_app))
             }
 
             FilledTonalButton(
@@ -755,7 +781,7 @@ private fun RecognitionSuccessState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.re_listen))
+                Text(stringResource(Res.string.re_listen))
             }
 
             // Close button
@@ -769,7 +795,7 @@ private fun RecognitionSuccessState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.close))
+                Text(stringResource(Res.string.close))
             }
         }
 
@@ -796,7 +822,7 @@ private fun RecognitionSuccessState(
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = stringResource(if (isLiked) R.string.liked else R.string.action_like),
+                        text = stringResource(if (isLiked) Res.string.liked else Res.string.action_like),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -815,7 +841,7 @@ private fun RecognitionSuccessState(
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = stringResource(R.string.add_to_playlist),
+                        text = stringResource(Res.string.add_to_playlist),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -878,7 +904,7 @@ private fun RecognitionMessageState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.try_again))
+                Text(stringResource(Res.string.try_again))
             }
         }
     }
@@ -890,7 +916,7 @@ private fun RecognitionNoMatchState(
     onTryAgain: () -> Unit,
 ) {
     RecognitionMessageState(
-        title = stringResource(R.string.no_match_found),
+        title = stringResource(Res.string.no_match_found),
         message = message,
         icon = MetrolistIcons.Outlined.Close,
         onRetry = onTryAgain,
@@ -903,7 +929,7 @@ private fun RecognitionErrorState(
     onTryAgain: () -> Unit,
 ) {
     RecognitionMessageState(
-        title = stringResource(R.string.recognition_error),
+        title = stringResource(Res.string.recognition_error),
         message = message,
         icon = MetrolistIcons.Filled.Error,
         onRetry = onTryAgain,

@@ -1,7 +1,9 @@
 package com.metrolist.android.playlistimport
 
 import androidx.compose.runtime.Composable
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_connect_tidal_account
+import com.metrolist.shared.generated.resources.tidal_login_failed
 import com.metrolist.shared.tidalimport.TidalImportManager
 
 @Composable
@@ -14,8 +16,8 @@ fun TidalLoginScreen(
     onNavigateBack: () -> Unit,
 ) {
     ProviderLoginShell(
-        titleRes = R.string.import_connect_tidal_account,
-        loginErrorRes = R.string.tidal_login_failed,
+        titleRes = Res.string.import_connect_tidal_account,
+        loginErrorRes = Res.string.tidal_login_failed,
         cookieUrl = "https://listen.tidal.com",
         loginUrl = "https://listen.tidal.com/login",
         logTag = "TidalImport",

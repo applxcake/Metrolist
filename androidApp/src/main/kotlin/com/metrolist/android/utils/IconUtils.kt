@@ -9,63 +9,72 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_icon_arctic_haze
+import com.metrolist.shared.generated.resources.app_icon_lavender_leap
+import com.metrolist.shared.generated.resources.app_icon_metromallow
+import com.metrolist.shared.generated.resources.app_icon_original
+import com.metrolist.shared.generated.resources.app_icon_pride_special
+import com.metrolist.shared.generated.resources.app_icon_static
+import com.metrolist.shared.generated.resources.app_icon_zenith_black
+import com.metrolist.shared.generated.resources.app_icon_zenith_white
+import org.jetbrains.compose.resources.StringResource
 
 private const val MANIFEST_PACKAGE = "com.metrolist.android"
 private val LEGACY_ALIAS_NAMES = listOf("MainActivityDefault", "MainActivityDynamic", "MainActivityDynamicBg")
 
 enum class AppIcon(
     val aliasName: String,
-    @StringRes val labelRes: Int,
+    val labelRes: StringResource,
     @DrawableRes val previewRes: Int,
     @DrawableRes val previewBackgroundRes: Int? = null,
     val enabledByDefault: Boolean = false,
 ) {
     ORIGINAL(
         aliasName = "MainActivityOriginal",
-        labelRes = R.string.app_icon_original,
+        labelRes = Res.string.app_icon_original,
         previewRes = R.drawable.app_icon_original_preview,
         enabledByDefault = true,
     ),
     ARCTIC_HAZE(
         aliasName = "MainActivityArcticHaze",
-        labelRes = R.string.app_icon_arctic_haze,
+        labelRes = Res.string.app_icon_arctic_haze,
         previewRes = R.drawable.app_icon_arctic_haze_foreground,
         previewBackgroundRes = R.drawable.app_icon_arctic_haze_background,
     ),
     LAVENDER_LEAP(
         aliasName = "MainActivityLavenderLeap",
-        labelRes = R.string.app_icon_lavender_leap,
+        labelRes = Res.string.app_icon_lavender_leap,
         previewRes = R.drawable.app_icon_lavender_leap_foreground,
         previewBackgroundRes = R.drawable.app_icon_lavender_leap_background,
     ),
     METROMALLOW(
         aliasName = "MainActivityMetromallow",
-        labelRes = R.string.app_icon_metromallow,
+        labelRes = Res.string.app_icon_metromallow,
         previewRes = R.drawable.app_icon_metromallow_foreground,
         previewBackgroundRes = R.drawable.app_icon_metromallow_background,
     ),
     PRIDE_SPECIAL(
         aliasName = "MainActivityPrideSpecial",
-        labelRes = R.string.app_icon_pride_special,
+        labelRes = Res.string.app_icon_pride_special,
         previewRes = R.drawable.app_icon_pride_special_foreground,
         previewBackgroundRes = R.drawable.app_icon_pride_special_background,
     ),
     STATIC(
         aliasName = "MainActivityKayeStatic",
-        labelRes = R.string.app_icon_static,
+        labelRes = Res.string.app_icon_static,
         previewRes = R.drawable.app_icon_static_foreground,
         previewBackgroundRes = R.drawable.app_icon_static_background,
     ),
     ZENITH_BLACK(
         aliasName = "MainActivityZenithBlack",
-        labelRes = R.string.app_icon_zenith_black,
+        labelRes = Res.string.app_icon_zenith_black,
         previewRes = R.drawable.app_icon_zenith_black_full,
     ),
     ZENITH_WHITE(
         aliasName = "MainActivityZenithWhite",
-        labelRes = R.string.app_icon_zenith_white,
+        labelRes = Res.string.app_icon_zenith_white,
         previewRes = R.drawable.app_icon_zenith_white_full,
     ),
     ;

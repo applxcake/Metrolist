@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -61,9 +60,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
-import com.metrolist.android.R
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.update_available_title
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
+import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
 /**
@@ -180,7 +181,7 @@ private fun Material3SettingsItemRow(
             },
         label = "backgroundColor",
     )
-    val badgeDescription = item.badgeDescription ?: stringResource(R.string.update_available_title)
+    val badgeDescription = item.badgeDescription ?: stringResource(Res.string.update_available_title)
 
     Row(
         modifier =

@@ -21,17 +21,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.DeviceConnectSheet
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.openDiscordUrl
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.discord_error_missing_code
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -41,6 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 /** State bridge from MainActivity.onNewIntent to the active Discord OAuth flow. */
@@ -59,6 +62,7 @@ fun IntegrationsScreen(
     onNavigateBack: () -> Unit,
     initialPage: SettingsPageId? = null,
 ) {
+    val copiedMessage = stringResource(Res.string.copied)
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
@@ -107,7 +111,7 @@ fun IntegrationsScreen(
                 },
                 onOpenDeviceConnect = { showDeviceConnect = true },
                 onOpenUrl = { url -> runCatching { context.openDiscordUrl(url) } },
-                onCopyText = context::copyToClipboard,
+                onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },
                 onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
             ),
     )
@@ -121,7 +125,6 @@ private fun AndroidDiscordLoginEffect(
     onLoginInProgressChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
     val callbackIntent = DiscordLoginFlow.callbackIntent.value
 
     LaunchedEffect(callbackIntent) {
@@ -145,7 +148,7 @@ private fun AndroidDiscordLoginEffect(
             code == null || receivedState == null -> {
                 DiscordRpcManager.setError(
                     "discord_error_token_exchange_failed",
-                    resources.getString(R.string.discord_error_missing_code),
+                    getString(Res.string.discord_error_missing_code),
                 )
                 onLoginInProgressChange(false)
             }
@@ -215,8 +218,9 @@ private fun AndroidDiscordLoginEffect(
 private fun Context.copyToClipboard(
     label: String,
     text: String,
+    copiedMessage: String,
 ) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, copiedMessage, Toast.LENGTH_SHORT).show()
 }
