@@ -68,7 +68,6 @@
     <string name="play_music_videos_description">වීඩියෝ ඇති ගීතවල වීඩියෝ පෙන්වන්න (වැඩි දත්ත ප්‍රමාණයක් වැය වේ).</string>
     <string name="cast_description">එකම Wi-Fi ජාලයට සම්බන්ධ ඔබේ රූපවාහිනිය, Chromecast හෝ Sonos ස්පීකරවල සංගීතය වාදනය කරන්න.</string>
     <string name="app_language">යෙදුමේ භාෂාව</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">සවන් දුන් වාර</string>
     <string name="statistics_chart_less">අඩු</string>
