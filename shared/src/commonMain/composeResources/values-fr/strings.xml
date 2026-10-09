@@ -1455,7 +1455,7 @@
     <string name="wizard_multiple_variants">Plusieurs variantes disponibles</string>
     <string name="equalizer_invalid_profile">Ce fichier n\u0027est pas un profil EQ paramétrique</string>
     <string name="equalizer_autoeq_unavailable">Échec de chargement du profil AutoEQ</string>
-    <string name="player_canvas_desc">Affiche le contenu Canvas animé dans le lecteur étendu si disponible</string>
+    <string name="player_canvas_desc">Affiche les Canvas dans le lecteur étendu si disponible</string>
     <plurals name="equalizer_profile_count">
         <item quantity="one">%1$d profil</item>
         <item quantity="many">%1$d profils</item>
@@ -1663,7 +1663,7 @@
     <string name="unlike">Retirer des favoris</string>
     <string name="skip_silence_instant">Sauter instantanément les silences</string>
     <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\u0027à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
-    <string name="cast">Écouter sur une TV ou enceinte</string>
+    <string name="cast">Écouter sur un téléviseur ou des enceintes</string>
     <string name="discord_activity_playing">Joue</string>
     <string name="discord_activity_listening">Écoute</string>
     <string name="discord_activity_watching">Regarde</string>
