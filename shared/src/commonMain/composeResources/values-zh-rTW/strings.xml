@@ -423,7 +423,6 @@
     <string name="play_music_videos_description">歌曲有影片時顯示影片（會消耗更多流量）。</string>
     <string name="cast_description">在連接同一 Wi-Fi 的電視、Chromecast 或 Sonos 喇叭上播放音樂。</string>
     <string name="app_language">應用程式語言</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">聆聽次數</string>
     <string name="statistics_chart_less">較少</string>
