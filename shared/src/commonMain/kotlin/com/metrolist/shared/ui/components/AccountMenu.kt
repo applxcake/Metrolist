@@ -282,7 +282,7 @@ internal fun AccountMenuContent(
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -404,8 +404,6 @@ internal fun AccountMenuContent(
                 )
             }
         }
-
-        Spacer(Modifier.height(8.dp))
 
         Column(
             modifier = Modifier.fillMaxWidth(),
