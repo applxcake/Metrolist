@@ -1461,4 +1461,7 @@
     <string name="collection_sort_most_played">Paling sering diputar</string>
     <string name="library_grid_columns">Kolom kisi koleksi</string>
     <string name="artist_play_all">Putar semua</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="other">%1$d unduhan gagal</item>
+    </plurals>
 </resources>

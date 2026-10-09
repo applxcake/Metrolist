@@ -766,4 +766,10 @@
     <string name="collection_sort_most_played">Najprehrávanejšie</string>
     <string name="library_grid_columns">Stĺpce mriežky knižnice</string>
     <string name="artist_play_all">Prehrať všetko</string>
+    <string name="settings_history_playlists">História počúvania playlistov</string>
+    <string name="settings_history_playlists_desc">Vytvárajte si týždenné a mesačné playlisty na základe histórie počúvania. Automaticky sa aktualizujú a zobrazia vo vašej knižnici.</string>
+    <string name="history_playlist_weekly">Najpočúvanejšie skladby týždňa</string>
+    <string name="history_playlist_monthly">Najpočúvanejšie skladby mesiaca</string>
+    <string name="lyrics_provider_unison_description">Crowdsourcingové priraďovanie zdrojov na základe ID na YouTube alebo metadát, ktoré umožňuje získať text piesne synchronizovaný po slovách, po riadkoch alebo vo čistom texte.</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML synchronizovaný na úrovni slov, obsahujúci úlohy spevákov, sprievodné vokály a transliterácie, ak sú k dispozícii.</string>
 </resources>
