@@ -58,11 +58,11 @@ val ffmpegNativeSource = configurations.create("ffmpegNativeSource") { isTransit
 dependencies.add(ffmpegNativeSource.name, "org.bytedeco:ffmpeg:$ffmpegVersion:$javacppPlatform")
 val ffmpegNativeSourceJar = ffmpegNativeSource.elements.map { it.single().asFile }
 
-interface FfmpegArchiveOps {
+interface ArchiveOps {
     @get:Inject
     val archiveOperations: ArchiveOperations
 }
-val ffmpegArchiveOps = objects.newInstance<FfmpegArchiveOps>().archiveOperations
+val archiveOps = objects.newInstance<ArchiveOps>().archiveOperations
 val desktopFfmpegNatives =
     tasks.register<Jar>("desktopFfmpegNatives") {
         archiveFileName.set("ffmpeg-$ffmpegVersion-$javacppPlatform.jar")
@@ -70,11 +70,32 @@ val desktopFfmpegNatives =
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
         manifest.attributes["Multi-Release"] = "true"
-        from(ffmpegNativeSourceJar.map(ffmpegArchiveOps::zipTree)) {
+        from(ffmpegNativeSourceJar.map(archiveOps::zipTree)) {
             exclude("META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
-            // Playback, tempo control, video, and JavaCV transcoding need all shared libraries, but no CLI tools.
+            // Playback, tempo control, video, and download transcoding need all shared libraries, but no CLI tools.
             exclude("**/ffmpeg", "**/ffmpeg.exe", "**/ffprobe", "**/ffprobe.exe")
             exclude("META-INF/native-image/**/ffmpeg/**", "META-INF/native-image/**/ffprobe/**")
+        }
+    }
+
+val icu4jSource = configurations.create("icu4jSource") { isTransitive = false }
+dependencies.add(icu4jSource.name, "com.ibm.icu:icu4j:78.3")
+val icu4jSourceJar = icu4jSource.elements.map { it.single().asFile }
+// Only RelativeDateTimeFormatter is used (YouTube history headings in any content language). It needs
+// locale, plural, number and currency data; collation, break iteration, time zones, units, display
+// names, transliteration and spell-out rules are dropped. Output was verified identical to the full
+// jar for every ICU locale, unit, and numeric/named style.
+val desktopIcu4j =
+    tasks.register<Jar>("desktopIcu4j") {
+        archiveFileName.set("icu4j-78.3-relative-dates.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("platform-libs"))
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+        from(icu4jSourceJar.map(archiveOps::zipTree)) {
+            exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
+            val data = "com/ibm/icu/impl/data/icudata"
+            listOf("brkitr", "coll", "lang", "rbnf", "region", "translit", "unit", "zone").forEach { exclude("$data/$it/**") }
+            listOf("unames.icu", "zoneinfo64.res", "uts46.nrm", "confusables*.cfu", "*.spp", "nfkc*.nrm").forEach { exclude("$data/$it") }
         }
     }
 
@@ -284,7 +305,6 @@ kotlin {
                 implementation(libs.ktor.serialization.json)
 
                 implementation(libs.kotlinx.serialization.json)
-                implementation("no.synth:kmp-zip:1.0.0")
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.datetime)
 
@@ -365,10 +385,7 @@ kotlin {
             dependsOn(jvmSharedMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
-                implementation("com.ibm.icu:icu4j:78.3")
-                implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
-                    exclude(group = "org.jetbrains.skiko", module = "skiko")
-                }
+                implementation(files(desktopIcu4j))
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)
@@ -381,8 +398,6 @@ kotlin {
                 implementation(files(desktopFfmpegNatives))
                 implementation(libs.kuromoji.core)
                 implementation(kuromojiCodeOnlyDependency)
-                implementation(libs.dbusJavaCore)
-                implementation(libs.dbusJavaTransportNativeUnix)
             }
         }
         getByName("desktopTest") {
@@ -399,6 +414,7 @@ kotlin {
                 }
                 implementation(libs.ktor.client.darwin)
                 implementation(libs.sqlite.bundled)
+                implementation("no.synth:kmp-zip:1.0.0")
             }
         }
     }

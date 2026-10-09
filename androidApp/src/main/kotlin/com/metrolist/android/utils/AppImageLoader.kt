@@ -16,6 +16,7 @@ import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import coil3.size.Dimension
 import com.metrolist.shared.network.PublicArtworkDns
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.utils.isLowEndDevice
 import com.metrolist.shared.utils.artworkCacheCandidates
@@ -23,7 +24,6 @@ import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
@@ -40,8 +40,8 @@ fun createAppImageLoader(context: Context): ImageLoader {
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
     val memoryCacheRatio = if (isLowEndDevice(appContext)) 0.12 else 0.25
     val okHttpClient =
-        OkHttpClient
-            .Builder()
+        sharedOkHttpClient
+            .newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)

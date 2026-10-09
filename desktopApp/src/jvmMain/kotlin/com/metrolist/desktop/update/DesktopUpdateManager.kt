@@ -8,6 +8,7 @@ package com.metrolist.desktop.update
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_not_published_stable
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 import java.nio.file.Files
@@ -28,7 +28,7 @@ object DesktopUpdateManager {
     private const val REGISTRY_PATH = "Software\\Metrolist\\Desktop"
     private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
 
-    private val client = OkHttpClient()
+    private val client = sharedOkHttpClient
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun check(): String? =

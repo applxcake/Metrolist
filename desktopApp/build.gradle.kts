@@ -9,11 +9,16 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 val currentOperatingSystem =
     org.gradle.internal.os.OperatingSystem
@@ -58,6 +63,9 @@ plugins {
 // Apply to the real runtime consumed by run, ProGuard, and jpackage.
 configurations.matching { it.name.startsWith("jvm") }.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+    // Ktor's JSON converter links its OpenAPI schema model, whose YAML adapter is never used here.
+    exclude(group = "com.charleskorn.kaml")
+    exclude(group = "it.krzeminski")
 }
 
 group = "com.metrolist"
@@ -115,6 +123,52 @@ val platformSqliteJdbc =
             include("org/sqlite/native/$sqliteNativePath/**")
         }
     }
+
+// JNA, QuickJS and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
+// library versions resolved; ProGuard output feeds every release package.
+val jnaPlatform =
+    when (platform) {
+        "win" -> if (isArm64) "win32-aarch64" else "win32-x86-64"
+        "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
+        else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
+    }
+val quickJsPlatform =
+    when (platform) {
+        "win" -> "windows_x64"
+        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
+        else -> if (isArm64) "linux_aarch64" else "linux_x64"
+    }
+tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
+    // Jar name prefix -> the only native directory to keep. JNA and WRY share platform names.
+    val keptNatives =
+        mapOf(
+            "jna-5" to "com/sun/jna/$jnaPlatform/",
+            "quickjs-jvm-" to "jni/$quickJsPlatform/",
+            "wrywebview-" to "$jnaPlatform/",
+        )
+    val outputFiles = outputs.files
+    doLast {
+        val nativeExtensions = setOf("so", "dll", "dylib", "jnilib")
+        outputFiles.asFileTree.matching { include("*.jar") }.forEach { jar ->
+            val keep = keptNatives.entries.firstOrNull { jar.name.startsWith(it.key) }?.value ?: return@forEach
+            val stripped = File(jar.parentFile, "${jar.name}.tmp")
+            ZipFile(jar).use { source ->
+                ZipOutputStream(stripped.outputStream().buffered()).use { destination ->
+                    source
+                        .entries()
+                        .asSequence()
+                        .filter { it.name.substringAfterLast('.') !in nativeExtensions || it.name.startsWith(keep) }
+                        .forEach { entry ->
+                            destination.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                            source.getInputStream(entry).use { it.copyTo(destination) }
+                            destination.closeEntry()
+                        }
+                }
+            }
+            Files.move(stripped.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
 
 val linuxArm64WebViewJar =
     if (currentOperatingSystem.isLinux && isArm64) {
@@ -191,9 +245,6 @@ kotlin {
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
-                implementation(libs.dbusJavaCore)
-                implementation(libs.dbusJavaTransportNativeUnix)
-
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.client.websockets)
@@ -214,15 +265,16 @@ kotlin {
                 implementation(libs.windowstaskbar)
                 implementation(libs.mediacontrols)
                 implementation(libs.notifications)
-                implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
-                    isTransitive = false
-                }
             }
         }
 
         getByName("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
+                // Only the transcoder test reads M4A tags back through JavaCV.
+                implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
+                    isTransitive = false
+                }
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
             }
         }

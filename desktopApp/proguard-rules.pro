@@ -22,6 +22,7 @@
 -keep class io.sentry.** { *; }
 -keep class com.google.protobuf.** { *; }
 -keep class org.bytedeco.** { *; }
+# FileKit opens Linux portal file dialogs through dbus-java, which is reflection-backed.
 -keep class org.freedesktop.dbus.** { *; }
 -keep class org.sqlite.** { *; }
 -keep class org.jetbrains.skiko.** { *; }
@@ -52,7 +53,6 @@
 -keep class androidx.compose.ui.scene.PlatformLayersComposeSceneImpl { *; }
 
 # ServiceLoader providers.
--keep class coil3.network.ktor3.internal.KtorNetworkFetcherServiceLoaderTarget { *; }
 -keep class coil3.network.okhttp.internal.OkHttpNetworkFetcherServiceLoaderTarget { *; }
 -keep class io.ktor.client.engine.cio.CIOEngineContainer { *; }
 -keep class io.ktor.client.engine.okhttp.OkHttpEngineContainer { *; }
@@ -74,8 +74,8 @@
 -dontwarn okhttp3.internal.graal.**
 -dontwarn okhttp3.internal.platform.**
 -dontwarn org.bytedeco.javacpp.**
--dontwarn org.bytedeco.javacv.**
 -dontwarn io.github.kdroidfilter.**
 -dontwarn uniffi.**
+-dontwarn com.charleskorn.kaml.**
 
 -keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*

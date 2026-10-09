@@ -22,6 +22,7 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -40,7 +41,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
@@ -124,8 +124,8 @@ class AudioCacheManager(
     private val database: MusicDatabase,
 ) {
     private val client =
-        OkHttpClient
-            .Builder()
+        sharedOkHttpClient
+            .newBuilder()
             .build()
     private val activeDownloads = mutableSetOf<String>()
 

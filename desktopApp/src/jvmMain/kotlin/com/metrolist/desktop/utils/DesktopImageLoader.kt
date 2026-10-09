@@ -9,10 +9,10 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import com.metrolist.shared.network.PublicArtworkDns
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.utils.evictArtworkCache
-import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
@@ -47,8 +47,8 @@ object DesktopImageLoader {
                 add(
                     OkHttpNetworkFetcherFactory(
                         callFactory = {
-                            OkHttpClient
-                                .Builder()
+                            sharedOkHttpClient
+                                .newBuilder()
                                 .dns(PublicArtworkDns)
                                 .addNetworkInterceptor(ResponseSizeLimitInterceptor)
                                 .build()

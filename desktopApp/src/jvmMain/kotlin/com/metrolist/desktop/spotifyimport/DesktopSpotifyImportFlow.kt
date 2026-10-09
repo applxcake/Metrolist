@@ -32,6 +32,7 @@ import com.metrolist.shared.generated.resources.spotify_import_loading_library
 import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.spotify_imported_song
+import com.metrolist.shared.network.sharedHttpEngine
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -39,7 +40,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -81,7 +81,7 @@ internal fun DesktopSpotifyImportFlow(
             SpotifyImportManager(clientFactory = {
                 SpotifyClient.create(
                     SpotifyConfig(
-                        engine = CIO.create(),
+                        engine = sharedHttpEngine,
                         logLevel = LogLevel.SUMMARY,
                         logger = SpotifyLogger { _, message -> logger.fine(message) },
                     ),

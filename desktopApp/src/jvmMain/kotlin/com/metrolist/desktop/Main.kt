@@ -120,7 +120,6 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopSingleInstance
-import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -584,7 +583,6 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
             runCatching { SystemMediaManager.shutdown() }
-            runCatching { MprisManager.shutdown() }
             runCatching { AppState.release() }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
@@ -736,12 +734,9 @@ private fun runDesktopApp() {
         GlobalContext.get().get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
     }
 
-    if (isLinux) {
-        MprisManager.initialize()
-        MprisManager.onQuit = {
-            AppLogger.info("Main", "MPRIS quit requested, shutting down")
-            shutdownApp { exitProcess(0) }
-        }
+    SystemMediaManager.onQuit = {
+        AppLogger.info("Main", "Media controls requested quit, shutting down")
+        shutdownApp { exitProcess(0) }
     }
 
     SkiaCacheCleaner.initialize()
@@ -1128,16 +1123,9 @@ private fun runDesktopApp() {
                 }
             }
 
-            if (OsUtil.isWindows || OsUtil.isMac) {
-                SystemMediaManager.initialize()
-                LaunchedEffect(PlayerState.currentTrack) {
-                    val track = PlayerState.currentTrack ?: return@LaunchedEffect
-                    SystemMediaManager.updateMetadata()
-                }
-            }
-
             LaunchedEffect(window) {
-                MprisManager.onRaise = {
+                SystemMediaManager.initialize()
+                SystemMediaManager.onRaise = {
                     try {
                         window.toFront()
                         window.requestFocus()

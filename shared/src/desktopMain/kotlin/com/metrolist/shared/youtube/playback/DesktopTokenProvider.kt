@@ -5,11 +5,11 @@ import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
+import com.metrolist.shared.network.sharedHttpEngine
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.post
@@ -800,7 +800,7 @@ internal fun DesktopPoTokenEndpoint.providerKinds(externalProviderKinds: Set<PoT
 }
 
 private fun createTokenHttpClient(): HttpClient =
-    HttpClient(OkHttp) {
+    HttpClient(sharedHttpEngine) {
         install(HttpTimeout) {
             requestTimeoutMillis = 5 * 60 * 1_000L
             connectTimeoutMillis = 30_000L

@@ -19,6 +19,7 @@ import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContex
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
@@ -413,8 +413,8 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val WATCH_PAGE_BODY_LIMIT_BYTES = 4 * 1024 * 1024
         private const val INTERPRETER_BODY_LIMIT_BYTES = 8 * 1024 * 1024
         private val httpClient =
-            OkHttpClient
-                .Builder()
+            sharedOkHttpClient
+                .newBuilder()
                 .followRedirects(false)
                 .followSslRedirects(false)
                 .build()

@@ -1,7 +1,7 @@
 package com.metrolist.shared.cast
 
 import com.metrolist.shared.network.PublicArtworkDns
-import okhttp3.OkHttpClient
+import com.metrolist.shared.network.sharedOkHttpClient
 import okhttp3.Request
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -65,8 +65,8 @@ internal class CastProxyServer(
             Thread(runnable, "cast-media-proxy").apply { isDaemon = true }
         }
     private val client =
-        OkHttpClient
-            .Builder()
+        sharedOkHttpClient
+            .newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
             .dns(PublicArtworkDns)

@@ -2,6 +2,7 @@ package com.metrolist.android.recognition
 
 import android.content.Context
 import com.metrolist.android.R
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.recognition.RecognitionResult
 import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
@@ -32,8 +32,8 @@ object ShazamRecognitionClient {
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val client =
-        OkHttpClient
-            .Builder()
+        sharedOkHttpClient
+            .newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(35, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
