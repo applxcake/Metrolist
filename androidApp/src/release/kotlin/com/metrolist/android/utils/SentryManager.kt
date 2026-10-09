@@ -48,7 +48,6 @@ object SentryManager {
             options.tracesSampleRate = 0.0
             options.isDebug = false
             options.environment = "production"
-            options.isSendDefaultPii = false
             options.isAttachServerName = false
             options.isEnableUncaughtExceptionHandler = true
             options.isEnableAutoSessionTracking = true

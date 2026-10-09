@@ -86,7 +86,6 @@ internal fun configureDesktopSentry(
     options.release = release
     options.environment = environment
     sourceRevision.takeIf(String::isNotBlank)?.let { options.setTag("source_revision", it) }
-    options.isSendDefaultPii = false
     options.isAttachServerName = false
     options.isEnableUncaughtExceptionHandler = true
     options.isEnableAutoSessionTracking = false
