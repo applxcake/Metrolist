@@ -2089,7 +2089,7 @@
     <string name="equalizer_invalid_profile">Questo file non è un profilo EQ parametrico</string>
     <string name="equalizer_autoeq_unavailable">Impossibile caricare profili AutoEQ</string>
     <string name="skip_silence_instant">Salto istantaneo del silenzio</string>
-    <string name="skip_silence_instant_desc">Dopo 2 secondi di silenzio, salta fino a 15 secondi. Potrebbe saltare l\'audio a basso volume.</string>
+    <string name="skip_silence_instant_desc">Dopo 2 secondi di silenzio, salta fino a 15 secondi. Potrebbe saltare l\u0027audio a basso volume.</string>
     <string name="share_lyrics">Condividi testo</string>
     <string name="share_as_image">Condividi come immagine</string>
     <string name="share_as_text">Condividi come testo</string>
@@ -2098,7 +2098,7 @@
     <string name="text_color">Colore testo</string>
     <string name="secondary_text_color">Colore testo secondario</string>
     <string name="lyrics_share_artwork_failed">Impossibile caricare la copertina. Puoi comunque condividere con un colore di sfondo.</string>
-    <string name="lyrics_share_failed">Impossibile creare o esportare l\'immagine. Riprova.</string>
+    <string name="lyrics_share_failed">Impossibile creare o esportare l\u0027immagine. Riprova.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Salva PNG</string>
     <string name="lyrics_share_replace">Sostituire il file esistente?</string>
@@ -2107,14 +2107,14 @@
     <string name="artist_name">Nome artista</string>
     <string name="clear_artist_alias">Cancella alias artista</string>
     <string name="csv_mapping_title">Mappa colonne CSV</string>
-    <string name="csv_first_row_header">La prima riga è l\'header</string>
+    <string name="csv_first_row_header">La prima riga è l\u0027header</string>
     <string name="csv_column_label">Colonna %1$d</string>
     <string name="csv_named_column">Colonna %1$d: %2$s</string>
     <string name="csv_url_column">URL o ID YouTube</string>
     <string name="csv_mapping_hint">Scegli una colonna di titoli o URL YouTube. Artista e album sono opzionali. Usa una colonna diversa per ciascun campo.</string>
     <string name="display_density">Densità display</string>
     <string name="enable_landscape_scaling">Ridimensionamento orizzontale</string>
-    <string name="enable_landscape_scaling_desc">Ridimensiona l\'UI in modalità orizzontale per gli schermi grandi</string>
+    <string name="enable_landscape_scaling_desc">Ridimensiona l\u0027UI in modalità orizzontale per gli schermi grandi</string>
     <string name="force_bottom_navbar">Forza la barra di navigazione inferiore</string>
     <string name="density_large">Largo (125%)</string>
     <string name="density_slightly_large">Leggermente largo (115%)</string>
@@ -2133,7 +2133,7 @@
     <string name="lyrics_share_text_size">Dimensione testo: %1$d%</string>
     <string name="lyrics_share_content_scale">Dimensione contenuti: %1$d%</string>
     <string name="lyrics_share_auto_fit">Ripristina adattamento automatico</string>
-    <string name="lyrics_share_scroll_options">Scorri in basso l\'anteprima per personalizzare la tua immagine.</string>
+    <string name="lyrics_share_scroll_options">Scorri in basso l\u0027anteprima per personalizzare la tua immagine.</string>
     <string name="canvas_cache">Cache canvas</string>
     <string name="max_canvas_cache_size">Dimensiona massima cache canvas</string>
     <string name="clear_canvas_cache">Pulisci cache canvas</string>
