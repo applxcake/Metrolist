@@ -2028,7 +2028,6 @@
     <string name="app_language_description">Die Sprache, in der die App angezeigt wird.</string>
     <string name="play_music_videos_description">Zeigt bei Liedern mit Musikvideo das Video an (verbraucht mehr Daten).</string>
     <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Wiedergaben</string>
     <string name="statistics_chart_less">Weniger</string>
