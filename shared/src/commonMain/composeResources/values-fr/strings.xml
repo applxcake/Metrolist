@@ -229,7 +229,7 @@
     <string name="search_history">Rechercher dans l\u0027historique</string>
     <string name="pause_search_history">Suspendre l\u0027historique de recherche</string>
     <string name="clear_search_history">Effacer l\u0027historique de recherche</string>
-    <string name="settings_clear_search_history_description">Effacer l\u0027historique des recherches de cet appareil et de YouTube.</string>
+    <string name="settings_clear_search_history_description">Effacer l\'historique des recherches de cet appareil et de YouTube.</string>
     <string name="settings_clear_search_history_confirm_message">Toutes les recherches enregistrées seront supprimées. Cette action est irréversible.</string>
     <string name="settings_show_secret">Afficher le jeton</string>
     <string name="settings_hide_secret">Masquer le jeton</string>
@@ -238,7 +238,7 @@
     <string name="hidden_playlists">Éléments masqués de la bibliothèque</string>
     <string name="hidden_playlists_desc">Restaure les éléments que vous avez masqués de votre bibliothèque</string>
     <string name="hidden_playlists_empty">Aucun élément masqué</string>
-    <string name="hidden_playlists_empty_desc">Les éléments que vous masquez depuis l\u0027affichage de la bibliothèque apparaissent ici.</string>
+    <string name="hidden_playlists_empty_desc">Les éléments que vous masquez depuis l\'affichage de la bibliothèque apparaissent ici.</string>
     <string name="hide_from_library">Masquer de la bibliothèque</string>
     <string name="hide_from_library_local">Masquer localement</string>
     <string name="hide_explicit">Masquer le contenu explicite</string>
