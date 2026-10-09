@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,8 +122,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
@@ -183,14 +182,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
-
-/** Square filling the width up to [maxSide], capped by the height on offer so short or square windows shrink it instead of overflowing. */
-private fun Modifier.fitSquare(maxSide: Dp): Modifier =
-    layout { measurable, constraints ->
-        val side = minOf(constraints.maxWidth, constraints.maxHeight, maxSide.roundToPx())
-        val placeable = measurable.measure(Constraints.fixed(side, side))
-        layout(side, side) { placeable.place(0, 0) }
-    }
 
 internal fun Modifier.artworkSwipe(
     enabled: Boolean,
@@ -1431,7 +1422,7 @@ fun PlayerScreen(
                                                                             animatedVisibilityScope = this@AnimatedContent,
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
-                                                                        ).fitSquare(364.dp)
+                                                                        ).aspectRatio(1f)
                                                                         .clip(albumArtShape)
                                                                         .graphicsLayer {
                                                                             val scale = lerp(0.8f, 1f, bottomSheetState.progress)
@@ -1456,7 +1447,7 @@ fun PlayerScreen(
                                                                         onError = { failedArtworkUrls = failedArtworkUrls + coverUrl },
                                                                         modifier =
                                                                             Modifier
-                                                                                .fitSquare(364.dp)
+                                                                                .aspectRatio(1f)
                                                                                 .clip(albumArtShape)
                                                                                 .graphicsLayer {
                                                                                     val scale = lerp(0.8f, 1f, bottomSheetState.progress)
