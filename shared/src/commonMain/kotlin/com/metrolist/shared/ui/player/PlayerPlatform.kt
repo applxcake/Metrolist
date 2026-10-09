@@ -179,7 +179,6 @@ internal fun AnimatedCoverVideo(
     onReadyChanged: ((Boolean) -> Unit)? = null,
     onFrame: ((ImageBitmap?) -> Unit)? = null,
 ) {
-    if (!LocalPlayerContentActive.current) return
     LocalPlayerPlatform.current.AnimatedCoverVideo(
         url = url,
         headers = headers,
@@ -187,7 +186,7 @@ internal fun AnimatedCoverVideo(
         cacheKey = cacheKey,
         videoBytes = videoBytes,
         clips = clips,
-        playing = playing,
+        playing = playing && LocalPlayerContentActive.current,
         onError = onError,
         onReadyChanged = onReadyChanged,
         onFrame = onFrame,
