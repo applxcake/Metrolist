@@ -482,7 +482,6 @@
     <string name="play_music_videos_description">వీడియో ఉన్న పాటలకు వీడియో చూపించండి (ఎక్కువ డేటా ఖర్చవుతుంది).</string>
     <string name="cast_description">అదే వైఫైకి కనెక్ట్ అయిన మీ టీవీ, Chromecast లేదా Sonos స్పీకర్లలో సంగీతం వినండి.</string>
     <string name="app_language">యాప్ భాష</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">విన్న సార్లు</string>
     <string name="statistics_chart_less">తక్కువ</string>
