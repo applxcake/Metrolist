@@ -2105,7 +2105,6 @@
     <string name="app_language_description">Jazyk, ve kterém se aplikace zobrazuje.</string>
     <string name="play_music_videos_description">Zobrazí video u písní, které ho mají (spotřebuje více dat).</string>
     <string name="cast_description">Přehrává hudbu na televizi, Chromecastu nebo reproduktorech Sonos ve stejné síti Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Poslechy</string>
     <string name="statistics_chart_less">Méně</string>
