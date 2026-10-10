@@ -127,6 +127,7 @@ import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
+import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
@@ -677,6 +678,7 @@ private fun runDesktopApp() {
     }
     configureLinuxWindowIdentity()
     if (isLinux) {
+        configureLinuxWebKitRenderer()
         WaylandScale.ensureDisplay()
     }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")

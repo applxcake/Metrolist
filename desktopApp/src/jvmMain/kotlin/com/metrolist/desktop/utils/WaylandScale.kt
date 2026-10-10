@@ -66,13 +66,6 @@ object WaylandScale {
             System.setProperty("GDK_SCALE", "1")
         }
 
-        try {
-            val libc = Native.load("c", LibC::class.java) as LibC
-            libc.setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 1)
-            libc.setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 1)
-        } catch (_: Throwable) {
-        }
-
         applyCursorTheme()
 
         val scale = forceScale ?: detectScale()

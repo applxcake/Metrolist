@@ -368,6 +368,8 @@ tasks.withType<JavaExec>().configureEach {
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
+        // Match packaged Linux startup while tracking explicit user overrides.
+        environment("WEBKIT_DMABUF_RENDERER_FORCE_SHM", providers.environmentVariable("WEBKIT_DMABUF_RENDERER_FORCE_SHM").orElse("1").get())
         // Keep large freed native allocations from becoming retained malloc-arena pages.
         environment("MALLOC_MMAP_THRESHOLD_", providers.environmentVariable("MALLOC_MMAP_THRESHOLD_").orElse("131072").get())
         // Gradle daemons can outlive the terminal or graphical session that created them.
@@ -421,10 +423,6 @@ tasks.withType<JavaExec>().configureEach {
             "SKIKO_WAYLAND",
             providers.environmentVariable("SKIKO_WAYLAND").orNull ?: "1",
         )
-
-        // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
-        environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
-        environment("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 
         fun detectXAuthority(): String? {
             val runtimeDirectory = System.getenv("XDG_RUNTIME_DIR")?.let(::File)

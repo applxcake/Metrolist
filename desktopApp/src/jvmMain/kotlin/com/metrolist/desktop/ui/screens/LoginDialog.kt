@@ -1,14 +1,13 @@
 package com.metrolist.desktop.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,11 +65,13 @@ import com.metrolist.shared.generated.resources.webview_cleanup_failed
 import com.metrolist.shared.generated.resources.windows_login_helper
 import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
+import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
+import io.github.kdroidfilter.webview.cookie.CookieManager
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.WebViewNavigator
@@ -80,11 +82,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -141,6 +143,9 @@ fun LoginDialog(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val shapes = MaterialTheme.shapes
     DialogWindow(
         onCloseRequest = requestDismiss,
         title =
@@ -154,81 +159,85 @@ fun LoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
-        WaylandDensityProvider {
-            val webKitAvailable = rememberLinuxWebKitAvailable()
-            if (cleanupRequested) {
-                LaunchedEffect(cleanupAttempt) {
-                    delay(250L.milliseconds)
-                    val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
-                    result.onSuccess { onDismissRequest() }
-                    result.onFailure {
-                        cleanupError = it.message ?: defaultCleanupError
-                    }
-                }
-                Column(
-                    Modifier.fillMaxSize().padding(24.dp),
-                    verticalArrangement =
-                        Arrangement
-                            .spacedBy(12.dp),
-                ) {
-                    Text(
-                        if (cleanupError ==
-                            null
-                        ) {
-                            stringResource(Res.string.clearing_signin_session)
-                        } else {
-                            stringResource(Res.string.signin_cleanup_failed)
-                        },
-                    )
-                    cleanupError?.let { Text(it) }
-                    if (cleanupError != null) {
-                        Button(
-                            onClick = {
-                                cleanupError = null
-                                cleanupAttempt++
-                            },
-                        ) {
-                            Text(stringResource(Res.string.retry_cleanup))
+        MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
+            Surface(Modifier.fillMaxSize()) {
+                WaylandDensityProvider {
+                    val webKitAvailable = rememberLinuxWebKitAvailable()
+                    if (cleanupRequested) {
+                        LaunchedEffect(cleanupAttempt) {
+                            delay(250L.milliseconds)
+                            val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
+                            result.onSuccess { onDismissRequest() }
+                            result.onFailure {
+                                cleanupError = it.message ?: defaultCleanupError
+                            }
                         }
+                        Column(
+                            Modifier.fillMaxSize().padding(24.dp),
+                            verticalArrangement =
+                                Arrangement
+                                    .spacedBy(12.dp),
+                        ) {
+                            Text(
+                                if (cleanupError ==
+                                    null
+                                ) {
+                                    stringResource(Res.string.clearing_signin_session)
+                                } else {
+                                    stringResource(Res.string.signin_cleanup_failed)
+                                },
+                            )
+                            cleanupError?.let { Text(it) }
+                            if (cleanupError != null) {
+                                Button(
+                                    onClick = {
+                                        cleanupError = null
+                                        cleanupAttempt++
+                                    },
+                                ) {
+                                    Text(stringResource(Res.string.retry_cleanup))
+                                }
+                            }
+                        }
+                    } else if (OsUtil.isWindows && isSwitchingChannel) {
+                        WindowsAccountContent(
+                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                                loginCompleted = true
+                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                            },
+                            onDismissRequest = requestDismiss,
+                        )
+                    } else if (OsUtil.isWindows) {
+                        WindowsHelperContent(
+                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                                loginCompleted = true
+                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                            },
+                            onDismissRequest = requestDismiss,
+                        )
+                    } else if (!webKitAvailable) {
+                        WebViewUnavailableContent(
+                            title =
+                                if (isSwitchingChannel) {
+                                    stringResource(
+                                        Res.string.channel_switch_unavailable,
+                                    )
+                                } else {
+                                    stringResource(Res.string.youtube_signin_unavailable)
+                                },
+                            onDismissRequest = onDismissRequest,
+                        )
+                    } else {
+                        WebViewContent(
+                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                                loginCompleted = true
+                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                            },
+                            onDismissRequest = requestDismiss,
+                            isSwitchingChannel = isSwitchingChannel,
+                        )
                     }
                 }
-            } else if (OsUtil.isWindows && isSwitchingChannel) {
-                WindowsAccountContent(
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                        loginCompleted = true
-                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                    },
-                    onDismissRequest = requestDismiss,
-                )
-            } else if (OsUtil.isWindows) {
-                WindowsHelperContent(
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                        loginCompleted = true
-                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                    },
-                    onDismissRequest = requestDismiss,
-                )
-            } else if (!webKitAvailable) {
-                WebViewUnavailableContent(
-                    title =
-                        if (isSwitchingChannel) {
-                            stringResource(
-                                Res.string.channel_switch_unavailable,
-                            )
-                        } else {
-                            stringResource(Res.string.youtube_signin_unavailable)
-                        },
-                    onDismissRequest = onDismissRequest,
-                )
-            } else {
-                WebViewContent(
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                        loginCompleted = true
-                        onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
-                    },
-                    onDismissRequest = requestDismiss,
-                    isSwitchingChannel = isSwitchingChannel,
-                )
             }
         }
     }
@@ -470,6 +479,8 @@ private fun WebViewContent(
         }
     val webViewState =
         rememberWebViewState(initialUrl).apply {
+            webSettings.backgroundColor = MaterialTheme.colorScheme.surface
+            webSettings.desktopWebSettings.transparent = false
             webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
             webSettings.desktopWebSettings.initScript = LOGIN_WEBVIEW_INIT_SCRIPT
             webSettings.customUserAgentString = buildBrowserUserAgent()
@@ -485,76 +496,14 @@ private fun WebViewContent(
     val authManager = remember { AuthManager() }
 
     suspend fun extractAuthData(): AuthData? {
-        val maxAttempts = 8
-        repeat(maxAttempts) { attempt ->
-            if (hasCompletedLogin) return null
-            if (attempt > 0) delay(1000L.milliseconds)
-
-            val urlCookies =
-                try {
-                    val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
-                    val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
-                    val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                    // Auth cookies are set on the .google.com scope; the per-domain API only returns cookies for the requested host.
-                    val googleCookies = webViewState.cookieManager.getCookies("https://accounts.google.com")
-                    val rootGoogleCookies = webViewState.cookieManager.getCookies("https://google.com")
-                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies + googleCookies + rootGoogleCookies)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-
-            val nativeCookies =
-                if (!hasAuthCookie(buildCookieString(urlCookies))) {
-                    readNativeCookiePairs(webViewState.cookieManager)
-                } else {
-                    emptyList()
-                }
-
-            val jsCookieString = normalizeJsValue(evaluateJs(navigator, "document.cookie"))
-            val jsCookies =
-                if (jsCookieString.isNotBlank()) {
-                    jsCookieString.split(";").mapNotNull {
-                        val parts = it.split("=", limit = 2)
-                        val name = parts.getOrNull(0)?.trim() ?: return@mapNotNull null
-                        val value = parts.getOrNull(1)?.trim() ?: ""
-                        name to value
-                    }
-                } else {
-                    emptyList()
-                }
-
-            val allCookies = urlCookies + nativeCookies + jsCookies
-            val cookieString = buildCookieString(allCookies)
-
-            val visitorData =
-                normalizeJsValue(
-                    evaluateJs(
-                        navigator,
-                        "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
-                    ),
-                ).ifBlank { cookieValue(cookieString, "VISITOR_INFO1_LIVE") }
-
-            val dataSyncId =
-                normalizeJsValue(
-                    evaluateJs(
-                        navigator,
-                        "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
-                    ),
-                ).substringBefore("||")
-
-            val authUser =
-                normalizeJsValue(
-                    evaluateJs(
-                        navigator,
-                        "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
-                    ),
-                ).ifBlank { "0" }
-
-            if (hasAuthCookie(cookieString) && visitorData.isNotBlank()) {
-                return AuthData(cookieString, visitorData, dataSyncId, authUser)
+        if (hasCompletedLogin) return null
+        return awaitProviderCredentials {
+            if (webViewState.loadingState is LoadingState.Finished && isYouTubeMusicUrl(webViewState.lastLoadedUrl)) {
+                readWebViewAuthData(webViewState.cookieManager) { script -> evaluateJs(navigator, script) }
+            } else {
+                null
             }
         }
-        return null
     }
 
     suspend fun finalizeLogin(authData: AuthData) {
@@ -608,16 +557,9 @@ private fun WebViewContent(
     }
 
     LaunchedEffect(webViewState, navigator, completionAttempt) {
-        snapshotFlow { webViewState.loadingState }
-            .filterIsInstance<LoadingState.Finished>()
-            .collect {
-                if (hasCompletedLogin) return@collect
-
-                val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
-                if (
-                    !lastLoadedUrl.startsWith("https://music.youtube.com/") &&
-                    lastLoadedUrl != "https://music.youtube.com"
-                ) {
+        snapshotFlow { webViewState.loadingState to webViewState.lastLoadedUrl }
+            .collect { (loadingState, lastLoadedUrl) ->
+                if (hasCompletedLogin || loadingState !is LoadingState.Finished || !isYouTubeMusicUrl(lastLoadedUrl)) {
                     return@collect
                 }
 
@@ -651,43 +593,47 @@ private fun WebViewContent(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         WebView(
             state = webViewState,
             navigator = navigator,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
         )
-
-        if (loginStage == LoginStage.SelectingAccount) {
-            val accounts = pendingAccounts
-            if (accounts != null) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+        // Native WebViews draw above Compose overlays, so keep completion controls outside the browser.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            if (loginStage == LoginStage.CheckingAccounts || loginStage == LoginStage.Completing) {
+                CircularProgressIndicator()
+            } else {
+                Button(
+                    onClick = { completionAttempt++ },
+                    enabled = loginStage != LoginStage.SelectingAccount,
                 ) {
-                    Text(
-                        text = stringResource(Res.string.account_picker_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Text(
-                        text = stringResource(Res.string.account_picker_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Column(
-                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    ) {
-                        AccountPickerList(
-                            accounts = accounts,
-                            selectedAccount = selectedAccount,
-                            onAccountSelected = { selectedAccount = it },
-                        )
+                    Text(stringResource(Res.string.complete_sign_in))
+                }
+            }
+        }
+    }
+
+    if (loginStage == LoginStage.SelectingAccount) {
+        val accounts = pendingAccounts
+        if (accounts != null) {
+            AlertDialog(
+                onDismissRequest = onDismissRequest,
+                title = { Text(stringResource(Res.string.account_picker_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(stringResource(Res.string.account_picker_subtitle))
+                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                            AccountPickerList(accounts, selectedAccount, onAccountSelected = { selectedAccount = it })
+                        }
                     }
+                },
+                confirmButton = {
                     Button(
+                        enabled = selectedAccount != null,
                         onClick = {
                             val account = selectedAccount ?: return@Button
                             if (account.isSelected) {
@@ -708,19 +654,12 @@ private fun WebViewContent(
                                 navigator.loadUrl(absoluteUrl)
                             }
                         },
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Text(stringResource(Res.string.continue_action))
-                    }
-                }
-            }
-        } else if (loginStage != LoginStage.CheckingAccounts && loginStage != LoginStage.Completing) {
-            Button(
-                onClick = { completionAttempt++ },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) {
-                Text(stringResource(Res.string.complete_sign_in))
-            }
+                    ) { Text(stringResource(Res.string.continue_action)) }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                },
+            )
         }
     }
 }
@@ -766,9 +705,69 @@ private const val LOGIN_WEBVIEW_INIT_SCRIPT =
     }, true);
     """
 
-private fun normalizeJsValue(value: String?): String {
-    val raw = value?.trim()?.trim('"') ?: ""
-    return if (raw == "null" || raw == "undefined") "" else raw
+internal fun isYouTubeMusicUrl(url: String?): Boolean =
+    url == "https://music.youtube.com" || url?.startsWith("https://music.youtube.com/") == true
+
+private const val LOGIN_WEB_CONFIG_SCRIPT =
+    """
+    (() => {
+        if (location.origin !== 'https://music.youtube.com') return null;
+        return JSON.stringify({
+            cookie: document.cookie,
+            visitorData: globalThis.ytcfg?.get?.('VISITOR_DATA') || globalThis.yt?.config_?.VISITOR_DATA || '',
+            dataSyncId: globalThis.ytcfg?.get?.('DATASYNC_ID') || globalThis.yt?.config_?.DATASYNC_ID || '',
+            authUser: String(globalThis.ytcfg?.get?.('SESSION_INDEX') ?? globalThis.yt?.config_?.SESSION_INDEX ?? '')
+        });
+    })()
+    """
+
+@Serializable
+private data class WebViewAuthConfig(
+    val cookie: String,
+    val visitorData: String,
+    val dataSyncId: String,
+    val authUser: String,
+)
+
+internal suspend fun readWebViewAuthData(
+    cookieManager: CookieManager,
+    evaluateJavaScript: suspend (String) -> String,
+): AuthData? {
+    val config =
+        runCatching {
+            val result = evaluateJavaScript(LOGIN_WEB_CONFIG_SCRIPT).trim()
+            val decoded = runCatching { Json.decodeFromString<String>(result) }.getOrDefault(result)
+            Json.decodeFromString<WebViewAuthConfig>(decoded)
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return null
+    if (config.visitorData.isBlank()) return null
+
+    val urlCookies =
+        try {
+            val musicCookies = cookieManager.getCookies("https://music.youtube.com")
+            val youtubeCookies = cookieManager.getCookies("https://www.youtube.com") + cookieManager.getCookies("https://youtube.com")
+            val googleCookies = cookieManager.getCookies("https://accounts.google.com") + cookieManager.getCookies("https://google.com")
+            buildCookiePairs(musicCookies, youtubeCookies + googleCookies)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    val nativeCookies = if (hasAuthCookie(buildCookieString(urlCookies))) emptyList() else readNativeCookiePairs(cookieManager)
+    val jsCookies =
+        config.cookie
+            .split(';')
+            .mapNotNull { entry ->
+                val parts = entry.trim().split('=', limit = 2)
+                if (parts.size == 2) parts[0] to parts[1] else null
+            }
+    val cookie = buildCookieString(urlCookies + nativeCookies + jsCookies)
+    if (!hasAuthCookie(cookie)) return null
+    return AuthData(
+        cookie = cookie,
+        visitorData = config.visitorData,
+        dataSyncId = config.dataSyncId.substringBefore("||"),
+        authUser = config.authUser,
+    )
 }
 
 private suspend fun evaluateJs(
@@ -785,7 +784,9 @@ private suspend fun evaluateJs(
                 }
             }
         } ?: ""
-    } catch (e: Exception) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
         ""
     }
 
@@ -826,18 +827,6 @@ private fun buildCookieString(cookies: List<Pair<String, String>>): String =
         .distinctBy { it.first }
         .joinToString(separator = "; ") { "${it.first}=${it.second}" }
 
-private fun cookieValue(
-    cookieString: String,
-    name: String,
-): String =
-    cookieString
-        .split(';')
-        .asSequence()
-        .map(String::trim)
-        .firstOrNull { it.startsWith("$name=") }
-        ?.substringAfter('=')
-        .orEmpty()
-
 private suspend fun readNativeCookiePairs(cookieManager: Any): List<Pair<String, String>> =
     withContext(Dispatchers.IO) {
         runCatching {
@@ -846,6 +835,15 @@ private suspend fun readNativeCookiePairs(cookieManager: Any): List<Pair<String,
             val cookies = panel.javaClass.getMethod("getCookies").invoke(panel) as? List<*> ?: return@runCatching emptyList()
             cookies.mapNotNull { cookie ->
                 cookie ?: return@mapNotNull null
+                val domain =
+                    (cookie.javaClass.getMethod("getDomain").invoke(cookie) as? String)
+                        ?.removePrefix(".")
+                        ?.lowercase() ?: return@mapNotNull null
+                if (domain != "youtube.com" && !domain.endsWith(".youtube.com") &&
+                    domain != "google.com" && !domain.endsWith(".google.com")
+                ) {
+                    return@mapNotNull null
+                }
                 val name = cookie.javaClass.getMethod("getName").invoke(cookie) as? String ?: return@mapNotNull null
                 val value = cookie.javaClass.getMethod("getValue").invoke(cookie) as? String ?: return@mapNotNull null
                 name to value
