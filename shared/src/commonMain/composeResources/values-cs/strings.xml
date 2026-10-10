@@ -237,7 +237,7 @@
     <string name="search_history">Historie vyhledávání</string>
     <string name="pause_search_history">Pozastavit historii vyhledávání</string>
     <string name="clear_search_history">Vymazat historii vyhledávání</string>
-    <string name="settings_clear_search_history_description">Odstranit uložené výsledky vyhledávání z tohoto zařízení a z YouTube.</string>
+    <string name="settings_clear_search_history_description">Odstranit uložené výsledky vyhledávání z tohoto zařízení a z YouTube</string>
     <string name="settings_clear_search_history_confirm_message">Toto odstraní všechny uložené výsledky vyhledávání. Tato akce nelze vrátit zpět.</string>
     <string name="settings_show_secret">Zobrazit tajný klíč</string>
     <string name="settings_hide_secret">Skrýt tajný klíč</string>
@@ -246,13 +246,13 @@
     <string name="hidden_playlists">Skryté položky v knihovně</string>
     <string name="hidden_playlists_desc">Obnovit položky skryté z knihovny</string>
     <string name="hidden_playlists_empty">Žádné skryté položky v knihovně</string>
-    <string name="hidden_playlists_empty_desc">Položky skryté ze stránky Knihovny se zobrazí zde.</string>
+    <string name="hidden_playlists_empty_desc">Položky skryté ze stránky Knihovny se zobrazí zde</string>
     <string name="hide_from_library">Skrýt z knihovny</string>
     <string name="hide_from_library_local">Skrýt místně</string>
     <string name="hide_explicit">Skrýt explicitní obsah</string>
-    <string name="hide_explicit_desc">Skrýt explicitní skladby při procházení, vyhledávání a přehrávání.</string>
+    <string name="hide_explicit_desc">Skrýt explicitní skladby při procházení, vyhledávání a přehrávání</string>
     <string name="explicit_only">Zobrazit pouze explicitní skladby</string>
-    <string name="explicit_only_desc">Skrýt skladby, které nejsou označené jako explicitní.</string>
+    <string name="explicit_only_desc">Skrýt skladby, které nejsou označené jako explicitní</string>
     <string name="action_backup">Zálohovat</string>
     <string name="action_restore">Obnovit</string>
     <string name="backup_create_success">Záloha úspěšně vytvořena</string>
@@ -277,7 +277,7 @@
     <string name="sponsor_developer">Podpořit vývojáře</string>
     <string name="credits_view_repo">Zobrazit repozitář</string>
     <string name="credits_license_name">Licence</string>
-    <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0 licencí.</string>
+    <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0 licencí</string>
     <string name="yeah">Ano!</string>
     <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="community_and_info">Komunita &amp; Informace</string>
@@ -421,14 +421,14 @@
     <string name="player_settings_title">Přehrávač a zvuk</string>
     <string name="lyrics_settings_title">Text skladby</string>
     <string name="sources">Zdroje</string>
-    <string name="lyrics_provider_better_lyrics_description">Text písně synchronizován po slově ve formátu TTML se zpěváckými rolemi, doprovodném vokály a přepisy, jsou-li k dispozici.</string>
+    <string name="lyrics_provider_better_lyrics_description">Text písně synchronizován po slově ve formátu TTML se zpěváckými rolemi, doprovodném vokály a přepisy, jsou-li k dispozici</string>
     <string name="lyrics_provider_unison_description">Porovnávání zdrojů pomocí crowdsourcingu podle YouTube ID nebo metadata které můžou vrátit text písně synchronizované s textem, synchronizované po řádku nebo čistý text písně</string>
-    <string name="lyrics_provider_lrclib_description">Komunitní databáze s textem synchronizovaným po řádcích nebo v čisté textové podobě.</string>
-    <string name="lyrics_provider_kugou_description">Texty ve formátu LRC synchonizované po řádcích s odpovídající délkou skladeb, vhodné zejména pro čínskou a asijskou hudbu.</string>
-    <string name="lyrics_provider_paxsenix_description">Vyhledává na Apple Music a stahuje texty synchronizované se slovy, doprovodné vokály a přepisy.</string>
-    <string name="lyrics_provider_lyrics_plus_description">Vícezdrojový poskytovatel s časováním slov či řádků, rolemi zpěváků, doprovodnými vokál a přepisy.</string>
-    <string name="lyrics_provider_zemer_description">Texty skladeb pro židovskou hudbu párované podle přesného ID videa.</string>
-    <string name="lyrics_provider_unknown_description">Další zdroj textů skladeb.</string>
+    <string name="lyrics_provider_lrclib_description">Komunitní databáze s textem synchronizovaným po řádcích nebo v čisté textové podobě</string>
+    <string name="lyrics_provider_kugou_description">Texty ve formátu LRC synchonizované po řádcích s odpovídající délkou skladeb, vhodné zejména pro čínskou a asijskou hudbu</string>
+    <string name="lyrics_provider_paxsenix_description">Vyhledává na Apple Music a stahuje texty synchronizované se slovy, doprovodné vokály a přepisy</string>
+    <string name="lyrics_provider_lyrics_plus_description">Vícezdrojový poskytovatel s časováním slov či řádků, rolemi zpěváků, doprovodnými vokál a přepisy</string>
+    <string name="lyrics_provider_zemer_description">Texty skladeb pro židovskou hudbu párované podle přesného ID videa</string>
+    <string name="lyrics_provider_unknown_description">Další zdroj textů skladeb</string>
     <string name="lyrics_text_position_left">Vlevo</string>
     <string name="lyrics_text_position_center">Uprostřed</string>
     <string name="lyrics_text_position_right">Vpravo</string>
@@ -441,9 +441,9 @@
     <string name="lyrics_change_on_tap">Změnit text skladby při klepnutí</string>
     <string name="lyrics_change_on_tap_desc">Když je zapnuto, klepnutí na řádek přeskočí na začátek toho řádku. Když je vypnuto, klepnutí nedělá nic.</string>
     <string name="lyrics_auto_scroll">Automaticky posouvat text skladby</string>
-    <string name="lyrics_auto_scroll_desc">Automaticky posouvat synchronizovaný text skladby při přehrávání.</string>
+    <string name="lyrics_auto_scroll_desc">Automaticky posouvat synchronizovaný text skladby při přehrávání</string>
     <string name="lyrics_show_on_player">Zobrazit text skladby v přehrávači</string>
-    <string name="lyrics_show_on_player_desc">Zobrazit aktivní řádek textu skladby pod obalem alba.</string>
+    <string name="lyrics_show_on_player_desc">Zobrazit aktivní řádek textu skladby pod obalem alba</string>
     <string name="lyrics_display">Zobrazení</string>
     <string name="privacy_settings_title">Soukromí</string>
     <string name="history_duration_desc">Minimální doba přehrání před uložením do historie</string>
@@ -453,7 +453,7 @@
     <string name="blocked_artists">Zablokování umělci</string>
     <string name="blocked_artists_desc">Umělci blokování z front, doporučení a statistik</string>
     <string name="blocked_songs_empty">Žádné skladby, které se ti nelíbí</string>
-    <string name="blocked_songs_empty_desc">Zablokovat skladbu z menu přehrávače, abys je vyloučil z přehrávání a doporučení.</string>
+    <string name="blocked_songs_empty_desc">Zablokovat skladbu z menu přehrávače, abys je vyloučil z přehrávání a doporučení</string>
     <string name="blocked_artists_empty">Žádní zablokovaní umělci</string>
     <string name="blocked_artists_empty_desc">Zablokovat umělce z menu přehrávače, abys je vyloučil z přehrávání a doporučení</string>
     <plurals name="blocked_artists_count">
@@ -467,7 +467,7 @@
     <string name="android_auto_pinned_playlists_count">Připnuto: %1$d z %2$d</string>
     <string name="android_auto_choose_pinned_playlists">Vybrat playlisty pro řízení</string>
     <string name="android_auto_pinned_playlist_mode">Přehrávání playlistu</string>
-    <string name="android_auto_pinned_playlist_mode_desc">Vybrat, jak začínají připnuté playlisty pro řízení.</string>
+    <string name="android_auto_pinned_playlist_mode_desc">Vybrat, jak začínají připnuté playlisty pro řízení</string>
     <string name="android_auto_play_in_order">Přehrát v pořadí</string>
     <string name="android_auto_no_playlists">Nejsou dostupné žádné playlisty.</string>
     <string name="android_auto_local_playlist">Uložený playlist</string>
@@ -476,7 +476,7 @@
     <string name="my_top_100">Moje top 100</string>
     <string name="uploaded_playlist_name">Nahráno</string>
     <string name="prompt_continue_playback">Zeptat se před pokračováním přehrávání</string>
-    <string name="prompt_continue_playback_desc">Obnovit předchozí frontu, jak byla pozastavena, a při spuštění aplikace se zeptat před pokračováním přehrávání .</string>
+    <string name="prompt_continue_playback_desc">Obnovit předchozí frontu, jak byla pozastavena, a při spuštění aplikace se zeptat před pokračováním přehrávání</string>
     <string name="continue_playback_title">Pokračovat v přehrávání?</string>
     <string name="continue_playback_message">Pokračovat v přehrávání \"%1$s\"?</string>
     <string name="yes">Ano</string>
@@ -523,7 +523,7 @@
         <item quantity="many">Importováno %1$d skladeb</item>
         <item quantity="other">Importováno %1$d skladeb</item>
     </plurals>
-    <string name="backup_restore_export_desc">Exportovat nastavení, databázi knihovny, oblíbené a historii do zip soubrou.</string>
+    <string name="backup_restore_export_desc">Exportovat nastavení, databázi knihovny, oblíbené a historii do zip soubrou</string>
     <string name="backup_restore_import_desc">Obnovit Metrolist zálohu. Aplikace se restartuje po úspěšném obnovení.</string>
     <string name="backup_restore_busy">Zpracovávání…</string>
     <string name="backup_sensitive_title">Citlivá záloha</string>
@@ -579,7 +579,7 @@
     <string name="hide_podcasts">Skrýt podcasty</string>
     <string name="hide_podcasts_desc">Skrýt podcasty a epizody z procházení, vyhledávání a přehrávání</string>
     <string name="hide_short_songs">Skrýt krátké skladby</string>
-    <string name="hide_short_songs_desc">Skrýt náhledy, Shorts audio a ostatní skladby kratší než stanovený limit.</string>
+    <string name="hide_short_songs_desc">Skrýt náhledy, Shorts audio a ostatní skladby kratší než stanovený limit</string>
     <string name="minimum_song_duration">Minimální délka skladby</string>
     <string name="minimum_song_duration_desc">Skrýt skladby kratší než %1$d sekund</string>
     <string name="block_ai_slop_artists">Zablokovat známé AI generované umělce</string>
@@ -1102,10 +1102,10 @@
         <item quantity="other">%1$d skladeb</item>
     </plurals>
     <plurals name="queued_downloads">
-        <item quantity="one">%1$d skladba je ve frontě ke stažení</item>
-        <item quantity="few">%1$d skladby jsou ve frontě ke stažení</item>
-        <item quantity="many">%1$d skladeb jsou ve frontě ke stažení</item>
-        <item quantity="other">%1$d skladeb jsou ve frontě ke stažení</item>
+        <item quantity="one">%1$d stažení ve frontě</item>
+        <item quantity="few">%1$d stažení ve frontě</item>
+        <item quantity="many">%1$d stažení ve frontě</item>
+        <item quantity="other">%1$d stažení ve frontě</item>
     </plurals>
     <plurals name="queued_songs">
         <item quantity="one">ve frontě je %1$d/%2$d skladby</item>
@@ -1612,7 +1612,7 @@
     <string name="radio">Rádio</string>
     <string name="link_copied_to_clipboard">Odkaz zkopírován do schránky</string>
     <string name="downloaded">Staženo</string>
-    <string name="apple_music_artist_images_description">Používat profilové obrázky Apple Music ve vysokém rozlišení na stránkách umělců.</string>
+    <string name="apple_music_artist_images_description">Používat profilové obrázky Apple Music ve vysokém rozlišení na stránkách umělců</string>
     <string name="playback_error_sabr_attestation">YouTube zamítl potvrzení SABR streamu.</string>
     <string name="playback_error_explicit_signed_in">Tato explicitní skladba není přehratelná v současné YouTube relaci.</string>
     <string name="playback_error_explicit_sign_in">Přihlaš se do YouTube Music pro přehrátí této explicitní skladby.</string>
@@ -1868,14 +1868,14 @@
     <string name="change_folder">Změnit složku</string>
     <string name="limit_with_value">Limit: %1$s</string>
     <string name="pinned">Připnuto</string>
-    <string name="animated_cover_resolution_desc">Klipy s jedním rozlišením používají své původní rozlišení.</string>
+    <string name="animated_cover_resolution_desc">Klipy s jedním rozlišením používají své původní rozlišení</string>
     <string name="apple_music_artist_images_title">Obrázky umělců Apple Music</string>
     <string name="apple_music_artist_videos_title">Profilová videa interpreta Apple Music</string>
-    <string name="apple_music_artist_videos_description">Přehrávejte animovaná videa profilu Apple Music na stránkách interpretů, pokud jsou k dispozici.</string>
+    <string name="apple_music_artist_videos_description">Přehrávejte animovaná videa profilu Apple Music na stránkách interpretů, pokud jsou k dispozici</string>
     <string name="apple_music_artist_video_quality_title">Kvalita videa profilu umělce</string>
-    <string name="apple_music_artist_video_quality_description">Vyberte maximální rozlišení pro animovaná videa s profilem umělce.</string>
+    <string name="apple_music_artist_video_quality_description">Vyberte maximální rozlišení pro animovaná videa s profilem umělce</string>
     <string name="youtube_canvas_quality">Kvalita plátna YouTube</string>
-    <string name="youtube_canvas_quality_desc">Rozlišení použité pro hudební videa YouTube zobrazená jako pozadí plátna.</string>
+    <string name="youtube_canvas_quality_desc">Rozlišení použité pro hudební videa YouTube zobrazená jako pozadí plátna</string>
     <string name="youtube_canvas_mode">Přehrávání plátna YouTube</string>
     <string name="youtube_video_canvas">Videoplátno YouTube</string>
     <string name="play_music_videos">Přehrávat hudební videa</string>
@@ -2088,7 +2088,7 @@
     <string name="settings_history_playlists">Playlist Historie poslechu</string>
     <string name="settings_history_playlists_desc">Vytvořit týdenní a měsíční playlisty podle tvé historie poslechu. Aktualizují se automaticky a ukazují se v tvé knihovně.</string>
     <string name="history_playlist_monthly">Měsíční top skladby</string>
-    <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné.</string>
+    <string name="player_canvas_desc">Zobrazit animovaný plátno v rozšířeném přehrávači, pokud je dostupné</string>
     <string name="history_playlist_weekly">Týdenní top skladby</string>
     <string name="language_hinglish">Hinglish (latinka)</string>
     <string name="connected_devices">Připojená zařízení</string>
@@ -2184,4 +2184,17 @@
     <string name="max_canvas_cache_size">Maximální velikost mezipaměti Canvasu</string>
     <string name="clear_canvas_cache">Vyčistit mezipaměť Canvasu</string>
     <string name="clear_canvas_cache_dialog">Opravdu smazat uložena Canvas videa v mezipaměti? Načtou se znovu až budete online.</string>
+    <plurals name="download_queue_pending">
+        <item quantity="one">%1$d skladba je ve frontě ke stažení</item>
+        <item quantity="few">%1$d skladby jsou ve frontě ke stažení</item>
+        <item quantity="many">%1$d skladeb je ve frontě ke stažení</item>
+        <item quantity="other">%1$d skladeb je ve frontě ke stažení</item>
+    </plurals>
+    <string name="download_paused">Pozastaveno</string>
+    <string name="ui_enhancements">Vylepšení uživatelského rozhraní</string>
+    <string name="ui_enhancements_description">Kulatý obal skladby, expresivní tvary u umělců a indikátory při poslechu namísto tlačítek pro poslech</string>
+    <string name="updates_installing_title">Aktualizace se instaluje</string>
+    <string name="updates_installing_description">Aktualizace se stahuje a instaluje</string>
+    <string name="ai_provider_group_gateways">Brány</string>
+    <string name="ai_provider_group_direct">Přímí poskytovatelé</string>
 </resources>
