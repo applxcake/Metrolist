@@ -42,7 +42,13 @@ class CastSettingsTest {
                     CastMedia(
                         "test",
                         null,
-                        PlaybackResource("id", "https://example.invalid/audio", emptyMap(), null, Instant.DISTANT_FUTURE),
+                        PlaybackResource(
+                            "id",
+                            "https://example.invalid/audio",
+                            emptyMap(),
+                            null,
+                            Instant.DISTANT_FUTURE,
+                        ),
                         1000L,
                     )
                 CastProtocol.entries.forEach { protocol ->
@@ -61,7 +67,7 @@ class CastSettingsTest {
     fun disablingStopsDiscoveryClearsDevicesAndAllowsLaterReenable() =
         runBlocking {
             val settings = Settings(MapSettings())
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             var started = CompletableDeferred<Unit>()
             val stopped = CompletableDeferred<Unit>()
             val discovery =

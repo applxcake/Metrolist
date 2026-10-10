@@ -8,8 +8,6 @@ import com.metrolist.shared.settings.Settings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.DataLine
 import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.log10
@@ -377,14 +375,6 @@ class AudioRenderer private constructor(
         }
     }
 }
-
-private fun openAudioLine(
-    format: AudioFormat,
-    bufferSize: Int,
-): SourceDataLine =
-    (AudioSystem.getLine(DataLine.Info(SourceDataLine::class.java, format)) as SourceDataLine).apply {
-        open(format, bufferSize)
-    }
 
 internal class AudioPositionClock(
     private val sampleRate: Float,

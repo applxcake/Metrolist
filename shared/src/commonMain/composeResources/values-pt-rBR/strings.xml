@@ -1999,7 +1999,7 @@
     <string name="shortcuts_navigation_interface">Navegação e interface</string>
     <string name="shortcut_play_pause">Continuar / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avançar pra trás / pra frente 5s</string>
-    <string name="shortcut_jump_percent" formatted="false">Pular para 0% - 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Pular para 0\u0025 - 90\u0025</string>
     <string name="shortcut_next_track">Próxima faixa</string>
     <string name="shortcut_previous_track">Faixa prévia</string>
     <string name="shortcut_cycle_repeat">Modo de repetição em ciclo</string>
