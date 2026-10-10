@@ -534,12 +534,14 @@ fun PlayerScreen(
 
     val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
 
+    // Present the video as soon as the sheet is visible rather than waiting for it to settle: waiting made the
+    // artwork show first on reopen, and hid the video again as soon as the sheet was dragged closed.
     val shouldPresentMusicVideo =
         shouldShowMusicVideoSurface(
             isVideoModeActive = isVideoModeActive,
             isVideoViewerVisible = isVideoViewerVisible,
             hasVideo = playbackResource?.hasVideo == true,
-            presentationAllowed = isPlayerSettled,
+            presentationAllowed = playerContentState.isVisible,
         )
     val showVideoSurface = shouldPresentMusicVideo && !uiState.isLyricsVisible
 
