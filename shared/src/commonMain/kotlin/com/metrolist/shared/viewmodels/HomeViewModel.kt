@@ -208,6 +208,9 @@ class HomeViewModel(
     @Volatile private var cachedAllContent: HomeUiState? = null
 
     @Volatile private var cachedSelectedChipContent: HomeUiState? = null
+
+    // Last loaded page per genre/mood chip, so reopening one shows instantly while it refreshes silently.
+    @Volatile private var chipContentCache: Map<String, HomeUiState> = emptyMap()
     private var cachedLastFmMatches: List<LastFmArtistMatch>? = null
     private var cachedLastFmObsession: LastFmObsession? = null
 
@@ -340,6 +343,7 @@ class HomeViewModel(
                     val visibleSelectedChip = selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                     if (selectedChip != visibleSelectedChip) {
                         cachedSelectedChipContent = null
+                        chipContentCache = emptyMap()
                         _uiState.value =
                             (cachedAllContent ?: currentState)
                                 .copy(selectedChip = null)
@@ -491,8 +495,15 @@ class HomeViewModel(
                         // Fetch home page data and playlists in parallel
                         val homePageDataDeferred =
                             async { homeRequestResult { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) } }
+                        // A genre/mood page has no speed dial, so skip the extra logged-in home request.
                         val authenticatedSpeedDialSectionsDeferred =
-                            async { homeRequestResult { authenticatedSpeedDialSections(params, browseId) } }
+                            async {
+                                if (isFiltered) {
+                                    Result.success(emptyList<HomeSection>())
+                                } else {
+                                    homeRequestResult { authenticatedSpeedDialSections(params, browseId) }
+                                }
+                            }
                         val exploreSectionsDeferred =
                             async {
                                 homeRequestResult {
@@ -505,19 +516,31 @@ class HomeViewModel(
                                     }
                                 }
                             }
-                        val userPlaylistsDeferred = async { fetchUserPlaylists() }
+                        val userPlaylistsDeferred =
+                            async {
+                                if (isFiltered && _uiState.value.userPlaylists.isNotEmpty()) {
+                                    _uiState.value.userPlaylists
+                                } else {
+                                    fetchUserPlaylists()
+                                }
+                            }
 
                         // Fetch local data for personalized sections
-                        val quickPicksDeferred = async { database.dao().quickPicks().first() }
-                        val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
+                        val quickPicksDeferred = async { if (isFiltered) emptyList() else database.dao().quickPicks().first() }
+                        val forgottenFavoritesDeferred =
+                            async { if (isFiltered) emptyList() else database.dao().forgottenFavorites().first() }
                         val keepListeningDeferred =
                             async {
-                                database
-                                    .dao()
-                                    .mostPlayedSongs(
-                                        fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
-                                        limit = 20,
-                                    ).first()
+                                if (isFiltered) {
+                                    emptyList()
+                                } else {
+                                    database
+                                        .dao()
+                                        .mostPlayedSongs(
+                                            fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
+                                            limit = 20,
+                                        ).first()
+                                }
                             }
                         val homePageData = homePageDataDeferred.await().getOrThrow()
                         val exploreSections = exploreSectionsDeferred.await().getOrDefault(emptyList())
@@ -609,7 +632,7 @@ class HomeViewModel(
                         if (generation != contentLoadGeneration) return@supervisorScope
                         if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
-                        val (_, _) = lastFmDeferred.await()
+                        if (!isFiltered) lastFmDeferred.await()
                         if (generation != contentLoadGeneration) return@supervisorScope
 
                         val loadedState =
@@ -659,6 +682,9 @@ class HomeViewModel(
 
                         if (isFiltered) {
                             cachedSelectedChipContent = loadedState
+                            loadedState.selectedChip?.let { chip ->
+                                chipContentCache = chipContentCache + (chipCacheKey(chip) to loadedState)
+                            }
                         } else {
                             // Cache the unfiltered "All" state so local filter changes are reversible offline.
                             cacheAllContentState(loadedState)
@@ -1009,6 +1035,7 @@ class HomeViewModel(
     private fun String?.toSongCount(): Int? = this?.toIntOrNull()
 
     fun refresh(onComplete: () -> Unit) {
+        chipContentCache = emptyMap()
         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
         loadHomeData(
             params = selectedChip?.params,
@@ -1023,6 +1050,7 @@ class HomeViewModel(
         lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
         cachedAllContent = null
         cachedSelectedChipContent = null
+        chipContentCache = emptyMap()
         Settings.shared.lastHomePageJson = ""
         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
         loadHomeData(
@@ -1092,13 +1120,31 @@ class HomeViewModel(
             cacheAllContentState()
         }
 
-        cachedSelectedChipContent = null
-        _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
+        val cachedChipContent = chipContentCache[chipCacheKey(chip)]
+        if (cachedChipContent != null) {
+            cachedSelectedChipContent = cachedChipContent
+            _uiState.value =
+                cachedChipContent
+                    .copy(
+                        selectedChip = chip,
+                        chips = homeChipsForSelection(cachedChipContent.chips, chip),
+                        isLoading = false,
+                        isRefreshing = false,
+                        isContentLoading = false,
+                        isLoadingMore = false,
+                        error = null,
+                    ).withoutBlockedContent()
+        } else {
+            cachedSelectedChipContent = null
+            _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
+        }
         loadHomeData(
             params = chip.params,
             browseId = chip.browseId ?: "FEmusic_home",
         )
     }
+
+    private fun chipCacheKey(chip: Chip): String = "${chip.browseId.orEmpty()}|${chip.params.orEmpty()}"
 
     fun pinSpeedDialItem(item: YTItem) {
         latestSpeedDialItemMetadata += item.id to item
