@@ -2110,6 +2110,6 @@
     <string name="clear_canvas_cache">Netejar memòria cau de Canvas</string>
     <string name="clear_canvas_cache_dialog">Eliminar els vídeos de Canvas emmagatzemats a la memòria cau? S\u0027hauran de tornar a carregar quan estiguis en línia.</string>
     <string name="subscribed_to_artist">Subscripció a %1$s confirmada</string>
-    <string name="mini_player_subscribe_artist">Subscriu-te a l\'artista</string>
-    <string name="mini_player_unsubscribe_artist">Cancel·la la subscripció a l\'artista</string>
+    <string name="mini_player_subscribe_artist">Subscriu-te a l’artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancel·la la subscripció a l’artista</string>
 </resources>

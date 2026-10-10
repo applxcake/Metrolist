@@ -2138,6 +2138,6 @@
     <string name="clear_canvas_cache">Pulisci cache canvas</string>
     <string name="clear_canvas_cache_dialog">Eliminare la cache dei video canvas? Dovranno essere ricaricati quando sarai online.</string>
     <string name="subscribed_to_artist">Iscrizione a %1$s effettuata</string>
-    <string name="mini_player_subscribe_artist">Iscriviti all\'artista</string>
-    <string name="mini_player_unsubscribe_artist">Annulla iscrizione all\'artista</string>
+    <string name="mini_player_subscribe_artist">Iscriviti all’artista</string>
+    <string name="mini_player_unsubscribe_artist">Annulla iscrizione all’artista</string>
 </resources>
