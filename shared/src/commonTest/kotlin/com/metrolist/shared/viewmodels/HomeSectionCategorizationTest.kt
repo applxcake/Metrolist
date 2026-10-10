@@ -360,7 +360,6 @@ class HomeSectionCategorizationTest {
     private fun dummyText() =
         HomeContentText(
             moodsAndGenres = "Moods & genres",
-            footerGreeting = "Footer",
             speedDial = "Speed dial",
             newReleases = "New releases",
             similarTo = "Similar to",
