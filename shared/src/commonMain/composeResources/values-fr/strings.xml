@@ -93,7 +93,7 @@
     <string name="edit_lyrics">Modifier les paroles</string>
     <string name="search_lyrics">Rechercher des paroles</string>
     <string name="select_songs">Sélectionner des titres</string>
-    <string name="edit_song">Éditer le titre</string>
+    <string name="edit_song">Modifier</string>
     <string name="song_title">Titre</string>
     <string name="song_artists">Artistes</string>
     <string name="save">Sauvegarder</string>
@@ -811,7 +811,7 @@
     <string name="crossfade">Fondu enchaîné</string>
     <string name="crossfade_duration">Durée du fondu enchaîné</string>
     <string name="persistent_shuffle_title">Lecture aléatoire persistante</string>
-    <string name="persistent_shuffle_desc">La lecture aléatoire reste activée à la lecture d\u0027un autre titre ou playlist</string>
+    <string name="persistent_shuffle_desc">Le mode aléatoire reste activé à la lecture d\'un autre titre ou playlist</string>
     <string name="prevent_duplicate_tracks_in_queue">Empêcher les doublons</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Lorsqu\u0027un titre est ajouté à la file d\u0027attente, le supprime de sa position précédente s\u0027il était déjà dans la file</string>
     <string name="remove_from_speed_dial">Retirer de l\u0027Accès rapide</string>
