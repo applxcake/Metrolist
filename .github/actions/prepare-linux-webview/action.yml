@@ -1,0 +1,42 @@
+name: Prepare Linux ARM64 WebView
+description: Install the pinned Rust toolchain and reuse locked WebView dependencies
+
+inputs:
+  cache-read-only:
+    description: Restore without saving caches for pull requests
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Install WebView build dependencies
+      id: toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev
+        if ! command -v rustup >/dev/null; then sudo apt-get install -y rustup; fi
+        rustup toolchain install 1.97.1 --profile minimal --no-self-update
+        libraries=$(dpkg-query -W -f='${Package}=${Version}\n' gcc libc6-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev | sha256sum | cut -d ' ' -f 1)
+        echo "libraries=$libraries" >> "$GITHUB_OUTPUT"
+
+    # Keep registry sources too: restoring target alone leaves Cargo downloading and
+    # rebuilding dependencies when their source timestamps change on a fresh runner.
+    - name: Restore WebView compilation (read-only)
+      if: inputs.cache-read-only == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.cargo/registry
+          desktopApp/build/linux-webview/target
+        key: linux-webview-v2-ubuntu-2404-${{ runner.arch }}-${{ steps.toolchain.outputs.libraries }}-${{ hashFiles('scripts/build_linux_webview.sh', '.github/actions/prepare-linux-webview/action.yml') }}
+
+    - name: Cache WebView compilation
+      if: inputs.cache-read-only != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.cargo/registry
+          desktopApp/build/linux-webview/target
+        key: linux-webview-v2-ubuntu-2404-${{ runner.arch }}-${{ steps.toolchain.outputs.libraries }}-${{ hashFiles('scripts/build_linux_webview.sh', '.github/actions/prepare-linux-webview/action.yml') }}

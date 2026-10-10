@@ -549,7 +549,8 @@ val generateBuildConfig =
         inputs.property("lyprioHmacKey", lyprioHmacKey)
         val sourceRevision =
             providers
-                .environmentVariable("GITHUB_SHA")
+                .gradleProperty("metrolist.sourceRevision")
+                .orElse(providers.environmentVariable("GITHUB_SHA"))
                 .map(String::trim)
                 .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
                 .orElse("")

@@ -73,6 +73,7 @@ jobs:
         uses: ./.github/actions/prepare-ci-gradle
         with:
           cache-scope: desktop-windows
+          persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -120,11 +121,9 @@ jobs:
           set -euo pipefail
           rm -rf dist
           ./gradlew \
-            :desktopApp:clean \
             :desktopApp:jvmTest \
             :desktopApp:assembleWindowsRelease \
             --no-daemon \
-            --no-build-cache \
             --no-configuration-cache
 
       - name: Upload desktop Sentry source context

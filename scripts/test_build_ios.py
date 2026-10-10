@@ -53,6 +53,22 @@ def main():
     assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable_purged
     assert "if: inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != ''" in reusable_purged
     assert "Build iOS Simulator" not in reusable_purged
+    native_cache = reusable_purged.split("      - name: Cache Kotlin Native\n", 1)[1].split("      - name:", 1)[0]
+    native_restore = reusable_purged.split("      - name: Restore Kotlin Native (read-only)\n", 1)[1].split("      - name:", 1)[0]
+    assert "if: ${{ !inputs.cache-read-only }}" in native_cache
+    assert "uses: actions/cache@" in native_cache
+    assert "if: inputs.cache-read-only" in native_restore
+    assert "uses: actions/cache/restore@" in native_restore
+    for cache in (native_cache, native_restore):
+        assert "path: ~/.konan" in cache
+        assert "steps.native-toolchain.outputs.xcode" in cache
+        assert "'package' || 'test'" in cache, "Release caches must not be frozen by earlier test-only runs"
+        assert "restore-keys:" not in cache, "Native caches must match their toolchain"
+    assert native_cache.split("key: ")[1].strip() == native_restore.split("key: ")[1].strip()
+    tests = reusable_purged.split("      - name: Run iOS backend tests\n", 1)[1].split("      - name:", 1)[0]
+    package = reusable_purged.split("      - name: Build iOS IPA\n", 1)[1].split("      - name:", 1)[0]
+    assert "-Pmetrolist.sourceRevision=" in tests
+    assert "sourceRevision" not in package, "Published apps must retain commit provenance"
     gradle_props = (repository / "gradle.properties").read_text()
     assert "org.gradle.jvmargs=-Xmx4096M" in gradle_props, "Local Gradle daemons must remain bounded"
     assert '-Dkotlin.daemon.jvm.options\\="-Xmx4096M"' in gradle_props, "Local Kotlin daemons must remain bounded"

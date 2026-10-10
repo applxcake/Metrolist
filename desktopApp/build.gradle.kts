@@ -585,7 +585,8 @@ tasks.withType<JavaExec>().configureEach {
 val sentryDebugMetaProperties = layout.buildDirectory.file("generated/sentry/sentry-debug-meta.properties")
 val sentrySourceRevision =
     providers
-        .environmentVariable("GITHUB_SHA")
+        .gradleProperty("metrolist.sourceRevision")
+        .orElse(providers.environmentVariable("GITHUB_SHA"))
         .map(String::trim)
         .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
         .orElse("local")

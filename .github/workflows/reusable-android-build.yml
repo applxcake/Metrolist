@@ -157,6 +157,7 @@ jobs:
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
+          VERIFICATION_ONLY: ${{ inputs.variant == 'debug' && !inputs.upload-artifact && inputs.staging-release-tag == '' }}
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -169,6 +170,9 @@ jobs:
         run: |
           set -euo pipefail
           extra_args=()
+          if [[ "$VERIFICATION_ONLY" == "true" ]]; then
+            extra_args+=(-Pmetrolist.sourceRevision=)
+          fi
           if [[ "$BUILD_VARIANT" == "release" ]]; then
             tasks=(":androidApp:assembleRelease")
             # Matches persist-configuration-cache above: keep credentials out of the entry.

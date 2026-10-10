@@ -74,6 +74,26 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
 
+      - name: Fingerprint Kotlin Native toolchain
+        id: native-toolchain
+        shell: bash
+        run: echo "xcode=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      # setup-gradle caches Gradle User Home, not Kotlin/Native's compiler and library caches.
+      - name: Cache Kotlin Native
+        if: ${{ !inputs.cache-read-only }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.konan
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.native-toolchain.outputs.xcode }}-${{ hashFiles('gradle/libs.versions.toml', 'shared/build.gradle.kts') }}-${{ (inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != '') && 'package' || 'test' }}
+
+      - name: Restore Kotlin Native (read-only)
+        if: inputs.cache-read-only
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.konan
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.native-toolchain.outputs.xcode }}-${{ hashFiles('gradle/libs.versions.toml', 'shared/build.gradle.kts') }}-${{ (inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != '') && 'package' || 'test' }}
+
       - name: Validate tester release credentials
         if: inputs.staging-release-tag != ''
         env:
@@ -101,7 +121,7 @@ jobs:
           devices = json.load(sys.stdin)["devices"]
           print(next(device["udid"] for runtime, items in devices.items() if ".iOS-" in runtime for device in items if device["name"].startswith("iPhone")))')
           xcrun simctl bootstatus "$device" -b
-          ./gradlew :shared:iosSimulatorArm64Test --device "$device"
+          ./gradlew :shared:iosSimulatorArm64Test --device "$device" -Pmetrolist.sourceRevision=
 
       - name: Shut down iOS simulator
         if: always()
