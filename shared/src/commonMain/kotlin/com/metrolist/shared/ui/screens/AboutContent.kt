@@ -17,14 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -315,7 +317,6 @@ fun AuthorInfoSheet(
     onDismiss: () -> Unit,
     onOpenUrl: (String) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
     val roleLabel =
         when (contributor.role) {
             AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
@@ -333,51 +334,52 @@ fun AuthorInfoSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colorScheme.surfaceContainerLow,
-        dragHandle = null,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
         ) {
-            AsyncImage(
-                url = contributor.avatarUrl,
-                modifier =
-                    Modifier
-                        .size(80.dp)
-                        .clip(CircleShape),
-                contentDescription = contributor.name,
-                shape = CircleShape,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = contributor.name,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = roleLabel,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    AsyncImage(
+                        url = contributor.avatarUrl,
+                        modifier = Modifier.size(72.dp).clip(CircleShape),
+                        contentDescription = contributor.name,
+                        shape = CircleShape,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = contributor.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = roleLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 contributor.websiteUrl?.let { url ->
                     Surface(
                         modifier =
@@ -452,6 +454,15 @@ fun AuthorInfoSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
+                            if (url.contains("buymeacoffee.com", ignoreCase = true)) {
+                                Icon(
+                                    imageVector = MetrolistIconsBrand.BuyMeACoffee,
+                                    contentDescription = null,
+                                    tint = colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
                             Text(
                                 text = sharedStringResource(Res.string.sponsor_developer),
                                 color = colorScheme.onSecondaryContainer,
