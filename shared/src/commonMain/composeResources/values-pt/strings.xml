@@ -182,7 +182,7 @@
     <string name="storage">Armazenamento</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade dos vídeos músicas</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada nos vídeos musicais</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para este vídeo musical</string>
