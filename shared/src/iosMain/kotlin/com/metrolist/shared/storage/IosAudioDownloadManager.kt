@@ -25,12 +25,6 @@ import com.metrolist.shared.youtube.playback.withCachedFormat
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.utils.io.readAvailable
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -72,6 +66,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.fileHandleForWritingAtPath
+import platform.Foundation.seekToFileOffset
 import kotlin.time.Clock
 
 /** Keep one manager for the app lifetime, using the app-owned coroutine scope. */
@@ -589,7 +584,7 @@ class IosAudioDownloadManager(
             song
                 .toContentHints()
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
-                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = false)
+                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
         return resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh ->
             if (isRefresh) {
@@ -736,70 +731,19 @@ class IosAudioDownloadManager(
         path: String,
     ): Pair<String?, Long> {
         val availableBytes = availableSpace(path.substringBeforeLast('/'))
-        var url = resource.url
-        require(isTrustedAudioDownloadUrl(url)) { "Audio resource is not a trusted media endpoint" }
-        var redirectCount = 0
-        while (true) {
-            var redirectTarget: String? = null
-            val output =
-                clientPrepare(resource, url, includeResourceHeaders = redirectCount == 0).execute { response ->
-                    if (response.status.value in 300..399) {
-                        val location = response.headers[HttpHeaders.Location]
-                        response.bodyAsChannel().cancel(null)
-                        val target =
-                            location
-                                ?.let { NSURL.URLWithString(it, NSURL.URLWithString(url))?.absoluteURL?.absoluteString }
-                                ?: error("Audio redirect location is missing or invalid")
-                        redirectTarget = target
-                        return@execute null
-                    }
-                    check(response.status == HttpStatusCode.OK) { "Audio request failed with HTTP ${response.status.value}" }
-                    val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                    val expectedBytes = contentLength ?: resource.contentLengthBytes
-                    if (expectedBytes != null) {
-                        check(
-                            expectedBytes >= MINIMUM_AUDIO_BYTES &&
-                                canWriteAudioChunk(0, expectedBytes, availableBytes, STORAGE_RESERVE_BYTES),
-                        ) {
-                            "Audio file exceeds available storage"
-                        }
-                    }
-                    val mimeType =
-                        response.headers[HttpHeaders.ContentType]
-                            ?.substringBefore(';')
-                            ?.trim()
-                            ?.lowercase()
-                            ?.takeIf(String::isNotBlank)
-                    check(fileManager.createFileAtPath(path, contents = null, attributes = null)) { "Could not create audio file" }
-                    val file = NSFileHandle.fileHandleForWritingAtPath(path) ?: error("Could not open audio file")
-                    val channel = response.bodyAsChannel()
-                    val buffer = ByteArray(STREAM_BUFFER_BYTES)
-                    var writtenBytes = 0L
-                    try {
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = channel.readAvailable(buffer, 0, buffer.size)
-                            if (read < 0) break
-                            if (read == 0) continue
-                            check(canWriteAudioChunk(writtenBytes, read.toLong(), availableBytes, STORAGE_RESERVE_BYTES)) {
-                                "Audio file exceeds available storage"
-                            }
-                            writeChunk(file, buffer, read)
-                            writtenBytes += read
-                        }
-                        check(isCompleteAudioDownload(writtenBytes, expectedBytes)) { "Downloaded audio is incomplete or too small" }
-                    } finally {
-                        channel.cancel(null)
-                        file.closeFile()
-                    }
-                    mimeType to writtenBytes
-                }
-            val nextUrl = redirectTarget ?: return requireNotNull(output)
-            check(canFollowAudioDownloadRedirect(redirectCount, nextUrl)) {
-                "Audio redirect is untrusted or exceeded the redirect limit"
+        check(fileManager.createFileAtPath(path, contents = null, attributes = null)) { "Could not create audio file" }
+        val file = NSFileHandle.fileHandleForWritingAtPath(path) ?: error("Could not open audio file")
+        try {
+            return downloadAudioWithRanges(
+                client = httpClient,
+                resource = resource,
+                maxBytes = (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+            ) { offset, bytes, length ->
+                file.seekToFileOffset(offset.toULong())
+                writeChunk(file, bytes, length)
             }
-            redirectCount++
-            url = nextUrl
+        } finally {
+            file.closeFile()
         }
     }
 
@@ -921,16 +865,7 @@ class IosAudioDownloadManager(
         check(file.writeData(data, error = null)) { "Could not write audio file" }
     }
 
-    private suspend fun clientPrepare(
-        resource: PlaybackResource,
-        url: String,
-        includeResourceHeaders: Boolean,
-    ) = httpClient.prepareGet(url) {
-        if (includeResourceHeaders) resource.headers.forEach { (name, value) -> header(name, value) }
-    }
-
     companion object {
-        private const val STREAM_BUFFER_BYTES = 64 * 1024
         private const val STORAGE_RESERVE_BYTES = 16L * 1024L * 1024L
         private const val BYTES_PER_MEGABYTE = 1_048_576L
         private const val IOS_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT"

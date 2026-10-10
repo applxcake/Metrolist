@@ -27,12 +27,16 @@ class PlayerPresentationPolicyTest {
         val foreground = resolvePlayerContentState(true, true, true, false)
         val background = resolvePlayerContentState(true, true, false, false)
         val resumed = resolvePlayerContentState(true, true, true, false)
+        val collapsedInBackground = resolvePlayerContentState(false, false, false, false)
+        val resumedCollapsed = resolvePlayerContentState(false, false, true, false)
 
         assertTrue(foreground.isActive)
         assertTrue(background.isVisible)
         assertTrue(background.isSettled)
         assertFalse(background.isActive)
         assertEquals(foreground, resumed)
+        assertEquals(PlayerContentState(false, false, false), collapsedInBackground)
+        assertEquals(collapsedInBackground, resumedCollapsed)
     }
 
     @Test

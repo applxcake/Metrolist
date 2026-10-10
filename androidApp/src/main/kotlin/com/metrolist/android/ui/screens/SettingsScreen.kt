@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -81,6 +82,7 @@ import com.metrolist.shared.generated.resources.theme_palette_style_system_descr
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHostAction
@@ -328,11 +330,20 @@ fun SettingsScreen(
         }
 
     fun openSupportedLinks() {
-        val intent =
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
+        val packageUri = Uri.fromParts("package", context.packageName, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri)
+            if (intent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(intent)
+                    return
+                } catch (_: ActivityNotFoundException) {
+                    // The settings handler may disappear between resolution and launch.
+                }
             }
-        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
+        }
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+        if (fallback.resolveActivity(context.packageManager) != null) context.startActivity(fallback)
     }
 
     var showSpotifyLogin by remember { mutableStateOf(false) }
@@ -431,8 +442,7 @@ fun SettingsScreen(
                             GlobalYouTube.applyContentRegion(
                                 contentCountry = SharedPreferences.shared.contentCountry,
                                 contentLanguage = SharedPreferences.shared.contentLanguage,
-                                systemCountry = systemLocale.country,
-                                systemLanguage = systemLocale.language,
+                                systemLocale = systemLocale,
                             )
                             homeViewModel.shared.refresh {}
                         }

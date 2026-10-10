@@ -726,7 +726,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     custom(
                         id = "canvasContentOrder",
                         title = stringResource(Res.string.canvas_content_order),
-                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers, host.onSpotifySignIn) }
+                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers) }
                 }
                 group("artistArtwork", stringResource(Res.string.settings_artist_sources), enabled = settings.enableAnimatedCovers) {
                     switch(

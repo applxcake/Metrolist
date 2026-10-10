@@ -155,6 +155,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -757,14 +758,11 @@ private fun runDesktopApp() {
         .restorePersistedAccounts()
 
     val systemJvmLocale = DesktopLocaleManager.systemLocale
-    val systemCountry = systemJvmLocale.country
-    val systemLanguage = systemJvmLocale.language
 
     GlobalYouTube.applyContentRegion(
         contentCountry = settings.contentCountry,
         contentLanguage = settings.contentLanguage,
-        systemCountry = systemCountry,
-        systemLanguage = systemLanguage,
+        systemLocale = systemJvmLocale,
     )
 
     applicationScope.launchVisitorDataFetch(

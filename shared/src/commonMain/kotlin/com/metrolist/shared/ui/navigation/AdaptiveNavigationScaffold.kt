@@ -33,6 +33,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
@@ -54,6 +55,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -279,6 +281,10 @@ fun <T> AdaptiveNavigationScaffold(
     content: @Composable () -> Unit,
 ) {
     val visibleItems = if (isEditing) items else items.filter { it.visible }
+    // Custom navigation layouts must provide the same content color as a Material surface.
+    val themedContent: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+    }
 
     val navigationItems: @Composable () -> Unit = {
         visibleItems.forEach { item ->
@@ -339,7 +345,7 @@ fun <T> AdaptiveNavigationScaffold(
             onToggleVisibility = onToggleVisibility,
             navigationSuiteType = navigationSuiteType,
             modifier = modifier,
-            content = content,
+            content = themedContent,
         )
     } else if (navigationSuiteType.isShortNavigationBar) {
         SlimNavigationBar(
@@ -351,7 +357,7 @@ fun <T> AdaptiveNavigationScaffold(
             itemModifier = itemModifier,
             navigationSuiteType = navigationSuiteType,
             modifier = modifier,
-            content = content,
+            content = themedContent,
         )
     } else {
         NavigationSuiteScaffold(
@@ -363,7 +369,7 @@ fun <T> AdaptiveNavigationScaffold(
             containerColor = containerColor,
             navigationItemVerticalArrangement = navigationItemVerticalArrangement,
             primaryActionContent = { navigationHeader(navigationSuiteType) },
-            content = content,
+            content = themedContent,
         )
     }
 }

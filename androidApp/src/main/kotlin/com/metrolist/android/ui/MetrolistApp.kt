@@ -58,7 +58,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.HostDefaultKey
+import androidx.compose.runtime.HostDefaultProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LocalHostDefaultProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -111,7 +114,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
@@ -252,6 +255,7 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
@@ -351,14 +355,11 @@ fun MetrolistApp(
     }
 
     val systemJvmLocale = AppLocale.systemLocale(context)
-    val systemCountry = systemJvmLocale.country
-    val systemLanguage = systemJvmLocale.language
 
     GlobalYouTube.applyContentRegion(
         contentCountry = Settings.shared.contentCountry,
         contentLanguage = Settings.shared.contentLanguage,
-        systemCountry = systemCountry,
-        systemLanguage = systemLanguage,
+        systemLocale = systemJvmLocale,
     )
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
@@ -1015,6 +1016,19 @@ fun MetrolistApp(
                             derivedStateOf { playerBottomSheetState.progress > 0.2f && !playerBottomSheetState.isDismissed }
                         }
                         val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = !playerHandlesBack)
+                        val hostDefaults = LocalHostDefaultProvider.current
+                        val routeHostDefaults =
+                            remember(hostDefaults, routeBackDispatcher) {
+                                object : HostDefaultProvider {
+                                    override fun <T> getHostDefault(key: HostDefaultKey<T>): T {
+                                        if (key == NavigationEventDispatcherOwnerHostDefaultKey) {
+                                            @Suppress("UNCHECKED_CAST")
+                                            return routeBackDispatcher as T
+                                        }
+                                        return hostDefaults.getHostDefault(key)
+                                    }
+                                }
+                            }
                         MetrolistNavigationScaffold(
                             navigator = navigator,
                             navigationState = navigationState,
@@ -1341,7 +1355,8 @@ fun MetrolistApp(
                                                             onSearchResultsVisible = { searchResultsVisible = it },
                                                         )
                                                     }
-                                                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides routeBackDispatcher) {
+                                                // Scope the host default so dialogs can still resolve their own back dispatcher.
+                                                CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
                                                     if (reduceNavigationEffects) {
                                                         RetainedRootNavDisplay(
                                                             navigationState = navigationState,
@@ -1461,7 +1476,7 @@ fun MetrolistApp(
                         ) {
                             val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
                             PlayerScreen(
-                                isScreenVisible = playerLifecycleState == Lifecycle.State.RESUMED,
+                                isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
                                 viewModel = playerViewModel,
                                 bottomSheetState = playerBottomSheetState,
                                 requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,

@@ -39,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +71,6 @@ import kotlin.math.roundToInt
 internal fun CanvasContentOrderSetting(
     platform: SettingsPlatform,
     enabled: Boolean,
-    onSpotifySignIn: (() -> Unit)?,
 ) {
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
@@ -106,15 +104,6 @@ internal fun CanvasContentOrderSetting(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
                     )
-                    if (source == CanvasContentSource.SPOTIFY_CANVAS && settings.spotifySession.isBlank()) {
-                        if (onSpotifySignIn != null) {
-                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled) {
-                                Text(stringResource(Res.string.spotify_sign_in))
-                            }
-                        } else {
-                            Text(stringResource(Res.string.spotify_session_sign_in), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
                 }
                 IconButton(
                     onClick = {

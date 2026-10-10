@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
@@ -138,6 +139,7 @@ import kotlin.math.max
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun TabletPlayerContent(
     viewModel: PlayerViewModel,
+    artworkOverlay: @Composable (Modifier) -> Unit,
     showLyricsOffsetEditor: Boolean,
     onLyricsOffsetChange: (Int) -> Unit,
     onDoneLyricsOffset: () -> Unit,
@@ -296,7 +298,21 @@ internal fun TabletPlayerContent(
                                 } else {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.requiredSize(artworkSize),
+                                        modifier =
+                                            Modifier
+                                                .requiredSize(artworkSize)
+                                                .artworkSwipe(
+                                                    enabled = artworkSwipeEnabled,
+                                                    sensitivity = artworkSwipeSensitivity,
+                                                    onPrevious = viewModel::previous,
+                                                    onNext = viewModel::next,
+                                                ).artworkSeekGestures(
+                                                    seekEnabled = !isListenTogetherGuest,
+                                                    stepMs = artworkSeekStepMs,
+                                                    onTap = null,
+                                                    tapLabel = null,
+                                                    onSeek = onArtworkSeek,
+                                                ),
                                     ) {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerContentActive.current,
@@ -307,20 +323,11 @@ internal fun TabletPlayerContent(
                                             modifier =
                                                 Modifier
                                                     .requiredSize(artworkSize)
-                                                    .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
-                                                    .artworkSwipe(
-                                                        enabled = artworkSwipeEnabled,
-                                                        sensitivity = artworkSwipeSensitivity,
-                                                        onPrevious = viewModel::previous,
-                                                        onNext = viewModel::next,
-                                                    ).artworkSeekGestures(
-                                                        seekEnabled = !isListenTogetherGuest,
-                                                        stepMs = artworkSeekStepMs,
-                                                        onTap = null,
-                                                        tapLabel = null,
-                                                        onSeek = onArtworkSeek,
-                                                    ),
+                                                    .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                             contentScale = ContentScale.Crop,
+                                        )
+                                        artworkOverlay(
+                                            Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                         )
                                         SeekFeedbackOverlay(
                                             feedback = seekFeedback,
@@ -657,6 +664,7 @@ private fun LandscapePlayerCastButton(
 @Composable
 internal fun LandscapePlayerContent(
     viewModel: PlayerViewModel,
+    artworkOverlay: @Composable (Modifier) -> Unit,
     showLyricsOffsetEditor: Boolean,
     onLyricsOffsetChange: (Int) -> Unit,
     onDoneLyricsOffset: () -> Unit,
@@ -817,7 +825,21 @@ internal fun LandscapePlayerContent(
                             } else {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.requiredSize(artworkSize),
+                                    modifier =
+                                        Modifier
+                                            .requiredSize(artworkSize)
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ).artworkSeekGestures(
+                                                seekEnabled = !isListenTogetherGuest,
+                                                stepMs = artworkSeekStepMs,
+                                                onTap = null,
+                                                tapLabel = null,
+                                                onSeek = onArtworkSeek,
+                                            ),
                                 ) {
                                     CrossfadeArtwork(
                                         animate = LocalPlayerContentActive.current,
@@ -828,20 +850,11 @@ internal fun LandscapePlayerContent(
                                         modifier =
                                             Modifier
                                                 .requiredSize(artworkSize)
-                                                .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
-                                                .artworkSwipe(
-                                                    enabled = artworkSwipeEnabled,
-                                                    sensitivity = artworkSwipeSensitivity,
-                                                    onPrevious = viewModel::previous,
-                                                    onNext = viewModel::next,
-                                                ).artworkSeekGestures(
-                                                    seekEnabled = !isListenTogetherGuest,
-                                                    stepMs = artworkSeekStepMs,
-                                                    onTap = null,
-                                                    tapLabel = null,
-                                                    onSeek = onArtworkSeek,
-                                                ),
+                                                .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                         contentScale = ContentScale.Crop,
+                                    )
+                                    artworkOverlay(
+                                        Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                     )
                                     SeekFeedbackOverlay(
                                         feedback = seekFeedback,
@@ -1325,12 +1338,15 @@ internal fun ActiveLyricsLine(
     if (!showLyrics || lyrics.isEmpty()) return
     val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val lyricsPosition =
-        rememberSmoothLyricsPosition(
-            currentPosition = currentPosition,
-            isPlaying = isPlaying && LocalPlayerContentActive.current,
-            songId = songId,
-            isCasting = isCasting,
-        ) - timingOffsetMs
+        lyricsPositionForOffset(
+            rememberSmoothLyricsPosition(
+                currentPosition = currentPosition,
+                isPlaying = isPlaying && LocalPlayerContentActive.current,
+                songId = songId,
+                isCasting = isCasting,
+            ),
+            timingOffsetMs,
+        )
 
     // Resolve from the offset-adjusted smooth position so line-synced lyrics do not lag the player state collector.
     val currentLineIndex = if (showLyrics) LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition) else -1

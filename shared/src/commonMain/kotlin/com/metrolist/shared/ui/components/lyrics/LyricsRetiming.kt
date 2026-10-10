@@ -19,16 +19,6 @@ internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCRO
 
 internal fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float = scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
 
-internal fun lyricsPositionForOffset(
-    playbackPositionMs: Long,
-    offsetMs: Int,
-): Long = playbackPositionMs - offsetMs
-
-internal fun lyricsSeekPositionForOffset(
-    lyricPositionMs: Long,
-    offsetMs: Int,
-): Long = (lyricPositionMs + offsetMs).coerceAtLeast(0L)
-
 internal data class RetimedEntry(
     val entry: LyricsEntry,
     val actualEndTimeMs: Long,

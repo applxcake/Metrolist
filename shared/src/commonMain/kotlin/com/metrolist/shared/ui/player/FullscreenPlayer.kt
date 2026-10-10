@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.close
@@ -593,7 +594,7 @@ private fun SubtitleOverlay(
 ) {
     val lyrics = uiState.lyrics
     val lyricsOffsetMs = uiState.lyricsOffsetMs
-    val lyricsPosition = currentPosition - lyricsOffsetMs
+    val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)
 
     val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)

@@ -37,7 +37,7 @@ import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
 
-/** Catalog artwork is resolved on the device; credentials never go to the lyrics service. */
+/** Catalog tracks are matched locally; the public Canvas service never receives account credentials. */
 class DirectCanvasProvider(
     client: HttpClient,
     private val session: () -> String = { Settings.shared.spotifySession },
@@ -63,6 +63,7 @@ class DirectCanvasProvider(
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
     private var token: Pair<String, Long>? = null
+    private var anonymousSpotifySession = SpotifySession()
     private val cache = LinkedHashMap<List<Any?>, Pair<DirectCanvasUrls, Long>>(32, 0.75f, true)
 
     suspend fun getSpotifyCanvas(
@@ -134,21 +135,22 @@ class DirectCanvasProvider(
         duration: Long?,
         login: String,
     ): String? {
-        if (login.isBlank()) {
-            YtLogger.d("Canvas", "Spotify Canvas requires a Spotify sign-in")
-            return null
-        }
-        val stored = json.decodeFromString<SpotifySession>(login)
-        if (!stored.hasLoginCookie) return null
-        SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
-            client.attachSession(stored)
-            try {
-                return spotifyCanvas(client, title, artist, primaryArtist, album, duration)
-            } finally {
-                // Artwork rejection must never erase the user's Spotify import login.
-                if (client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
+        val stored = if (login.isBlank()) anonymousSpotifySession else json.decodeFromString<SpotifySession>(login)
+        SpotifyClient
+            .create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE, allowAnonymous = !stored.hasLoginCookie))
+            .use { client ->
+                client.attachSession(stored)
+                try {
+                    return spotifyCanvas(client, title, artist, primaryArtist, album, duration)
+                } finally {
+                    // Artwork rejection must never erase the user's Spotify import login.
+                    if (!stored.hasLoginCookie) {
+                        anonymousSpotifySession = client.session
+                    } else if (client.session != stored && session() == login) {
+                        saveSession(json.encodeToString(client.session))
+                    }
+                }
             }
-        }
     }
 
     private suspend fun spotifyCanvas(
@@ -216,18 +218,35 @@ class DirectCanvasProvider(
                 continue
             }
             val canvas =
-                client
-                    .canvasQuery("canvas", SPOTIFY_CANVAS_HASH, buildJsonObject { put("trackUri", "spotify:track:$id") })
-                    .obj("data")
-                    ?.obj("trackUnion")
-                    ?.obj("canvas")
-                    ?.text("url")
+                if (client.session.hasLoginCookie) {
+                    client
+                        .canvasQuery("canvas", SPOTIFY_CANVAS_HASH, buildJsonObject { put("trackUri", "spotify:track:$id") })
+                        .obj("data")
+                        ?.obj("trackUnion")
+                        ?.obj("canvas")
+                        ?.text("url")
+                } else {
+                    publicSpotifyCanvas(id)
+                }
             if (trustedMedia(canvas, false)) {
                 YtLogger.d("Canvas", "Resolved Spotify Canvas")
                 return canvas
             }
         }
         return null
+    }
+
+    private suspend fun publicSpotifyCanvas(trackId: String): String? {
+        if (!trackId.matches(Regex("[A-Za-z0-9]{22}"))) return null
+        // This client has no Spotify auth or cookie plugins; only the matched track ID leaves the device.
+        val response =
+            http.prepareGet("https://spotify-canva.vercel.app/api/canvas") { parameter("trackId", trackId) }.readTextLimited(256 * 1024)
+        if (!response.status.isSuccess()) return null
+        val canvases = (response.body?.let { json.parseToJsonElement(it) } as? JsonObject)?.array("canvasesList") ?: return null
+        return canvases
+            .mapNotNull { it as? JsonObject }
+            .firstOrNull { it.text("trackUri") == "spotify:track:$trackId" && trustedMedia(it.text("canvasUrl"), false) }
+            ?.text("canvasUrl")
     }
 
     private suspend fun apple(

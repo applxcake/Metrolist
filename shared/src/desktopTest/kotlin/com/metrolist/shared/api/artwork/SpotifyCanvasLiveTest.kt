@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.runBlocking
@@ -14,6 +15,18 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SpotifyCanvasLiveTest {
+    @Test
+    fun publicCanvasResolvesWithoutASpotifyLogin() =
+        runBlocking {
+            assumeTrue(getBoolean("runLiveSpotifyTests"))
+            createHttpClient().use { client ->
+                val provider = DirectCanvasProvider(client, session = { "" }, saveSession = { error("Do not save an anonymous login") })
+                val url = provider.getSpotifyCanvas("Woman", "Doja Cat", null, primaryArtist = "Doja Cat")
+                assertNotNull(url)
+                assertTrue(DirectCanvasProvider.trustedMedia(url, false))
+            }
+        }
+
     @Test
     fun reportedTracksResolveWithAnAuthenticatedSpotifySession() =
         runBlocking {

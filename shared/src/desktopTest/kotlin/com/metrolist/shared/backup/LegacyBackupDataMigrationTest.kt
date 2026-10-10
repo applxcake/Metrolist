@@ -1,5 +1,6 @@
 package com.metrolist.shared.backup
 
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.JdbcSQLiteDriver
 import kotlin.test.Test
@@ -45,7 +46,14 @@ class LegacyBackupDataMigrationTest {
                 }
                 connection.prepare("SELECT offsetMs FROM lyrics WHERE id = 'song'").use {
                     assertEquals(true, it.step())
-                    assertEquals(425L, it.getLong(0), "lyrics offset for version $version")
+                    val offset = it.getLong(0)
+                    assertEquals(425L, offset, "lyrics offset for version $version")
+                    val lines = LyricsUtils.parseLyrics("[00:01.00]First\n[00:02.00]Second")
+                    assertEquals(
+                        1,
+                        LyricsUtils.findCurrentLineIndex(lines, LyricsUtils.lyricsPositionForOffset(1_575, offset.toInt())),
+                        "restored positive offset advances lyrics for version $version",
+                    )
                 }
                 connection.prepare("SELECT type FROM speed_dial WHERE id = 'MPSPpodcast'").use {
                     assertEquals(true, it.step())

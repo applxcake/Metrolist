@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import kotlin.math.roundToInt
@@ -48,7 +49,7 @@ fun SubtitleOverlay(
     if (lyrics.isEmpty()) return
 
     val lyricsOffsetMs = LyricsState.currentLyricsOffsetMs
-    val lyricsPosition = currentPosition - lyricsOffsetMs
+    val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)
 
     val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)

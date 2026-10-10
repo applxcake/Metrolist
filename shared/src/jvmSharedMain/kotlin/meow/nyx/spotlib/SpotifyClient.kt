@@ -92,7 +92,7 @@ class SpotifyClient internal constructor(
         try {
             query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
         } catch (error: SpotifySessionExpiredException) {
-            if (!currentSession.hasLoginCookie) throw error
+            if (!currentSession.hasLoginCookie && !config.allowAnonymous) throw error
             attachSession(currentSession.copy(accessToken = null, clientToken = null))
             query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
         }

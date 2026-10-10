@@ -16,6 +16,74 @@ import kotlin.test.assertFailsWith
 
 class SpotifyClientRateLimitTest {
     @Test
+    fun importAuthenticationStillRejectsAnonymousTokens() =
+        runBlocking {
+            SpotifyClient
+                .create(
+                    SpotifyConfig(
+                        engine =
+                            MockEngine { request ->
+                                assertEquals("open.spotify.com", request.url.host)
+                                respond(
+                                    """{"accessToken":"anonymous","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":true}""",
+                                )
+                            },
+                        logLevel = LogLevel.NONE,
+                    ),
+                ).use { client ->
+                    assertFailsWith<SpotifySessionExpiredException> { client.loginWithSession("own-cookie") }
+                    assertEquals("own-cookie", client.session.cookies["sp_dc"])
+                }
+        }
+
+    @Test
+    fun anonymousCanvas401RefreshesOnlyOnce() =
+        runBlocking {
+            var queries = 0
+            var refreshes = 0
+            SpotifyClient
+                .create(
+                    SpotifyConfig(
+                        engine =
+                            MockEngine { request ->
+                                when (request.url.host) {
+                                    "api-partner.spotify.com" -> {
+                                        queries++
+                                        assertEquals(
+                                            if (queries == 1) "Bearer stale" else "Bearer fresh",
+                                            request.headers[HttpHeaders.Authorization],
+                                        )
+                                        respond("", HttpStatusCode.Unauthorized)
+                                    }
+
+                                    "open.spotify.com" -> {
+                                        refreshes++
+                                        respond(
+                                            """{"accessToken":"fresh","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":true}""",
+                                        )
+                                    }
+
+                                    "clienttoken.spotify.com" -> {
+                                        respond("""{"granted_token":{"token":"new-client"}}""")
+                                    }
+
+                                    else -> {
+                                        error("Unexpected host ${request.url.host}")
+                                    }
+                                }
+                            },
+                        logLevel = LogLevel.NONE,
+                        allowAnonymous = true,
+                    ),
+                ).use { client ->
+                    client.attachSession(SpotifySession(accessToken = "stale", clientToken = "client"))
+                    assertFailsWith<SpotifySessionExpiredException> { client.canvasQuery("canvas", "hash", buildJsonObject {}) }
+                    assertEquals(2, queries)
+                    assertEquals(1, refreshes)
+                }
+        }
+
+    @Test
     fun retryRevalidatesBearerTokenAfterRateLimit() =
         runBlocking {
             lateinit var client: SpotifyClient

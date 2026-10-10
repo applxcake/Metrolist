@@ -67,7 +67,7 @@ internal class AuthHttp(
                     response.body ?: throw SpotifyAuthException("token response too large"),
                 ).jsonObject
         val token = json.decodeFromJsonElement(TokenResponse.serializer(), body)
-        if (token.isAnonymous) {
+        if (token.isAnonymous && !config.allowAnonymous) {
             throw SpotifySessionExpiredException("Spotify reports the session is anonymous. Sign in to Spotify and try again.")
         }
         if (token.accessToken == null) throw SpotifyAuthException("/api/token returned no access token")

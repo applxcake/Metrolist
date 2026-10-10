@@ -90,6 +90,7 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -434,8 +435,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 GlobalYouTube.applyContentRegion(
                                     contentCountry = Settings.shared.contentCountry,
                                     contentLanguage = Settings.shared.contentLanguage,
-                                    systemCountry = systemLocale.country,
-                                    systemLanguage = systemLocale.language,
+                                    systemLocale = systemLocale,
                                 )
                                 HomeState.fetchHomeData()
                             }

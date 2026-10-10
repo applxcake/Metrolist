@@ -8,6 +8,24 @@ import kotlin.test.assertTrue
 
 class AnimatedCoverSelectionTest {
     @Test
+    fun missingOrFailedAnimatedSourcesLeaveStaticArtworkInPlace() {
+        for (state in CanvasArtworkState.entries) {
+            assertNull(selectAnimatedCoverUrl(null, null, null, state, canvasEnabled = true, animatedCoversEnabled = true))
+            assertNull(
+                selectAnimatedCoverUrl(
+                    "spotify",
+                    "youtube",
+                    "apple",
+                    state,
+                    canvasEnabled = true,
+                    animatedCoversEnabled = true,
+                    failedUrls = setOf("spotify", "youtube", "apple"),
+                ),
+            )
+        }
+    }
+
+    @Test
     fun appleMusicRemainsCoverArtworkWhenCanvasModeSelectsIt() {
         val selected =
             selectAnimatedCoverUrl(

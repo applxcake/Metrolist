@@ -37,6 +37,17 @@ object LyricsUtils {
 
     // Playback
 
+    // Positive offsets advance lyrics, matching legacy backups.
+    fun lyricsPositionForOffset(
+        playbackPositionMs: Long,
+        offsetMs: Int,
+    ): Long = playbackPositionMs + offsetMs
+
+    fun lyricsSeekPositionForOffset(
+        lyricPositionMs: Long,
+        offsetMs: Int,
+    ): Long = (lyricPositionMs - offsetMs).coerceAtLeast(0L)
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
