@@ -278,7 +278,6 @@ internal fun AccountMenuContent(
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val optionFontSize = (MaterialTheme.typography.bodyLarge.fontSize.value + 2).sp
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -337,7 +336,6 @@ internal fun AccountMenuContent(
                     },
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
-                titleFontSize = optionFontSize,
                 first = true,
                 last = false,
                 modifier =
@@ -387,7 +385,6 @@ internal fun AccountMenuContent(
                 icon = MetrolistIcons.Outlined.Token,
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
-                titleFontSize = optionFontSize,
                 trailingContent = null,
                 first = false,
                 last = !isSignedIn,
@@ -403,7 +400,6 @@ internal fun AccountMenuContent(
                     icon = MetrolistIcons.Outlined.SwitchAccount,
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
-                    titleFontSize = optionFontSize,
                     trailingContent = null,
                     first = false,
                     last = true,
@@ -426,7 +422,6 @@ internal fun AccountMenuContent(
                     icon = MetrolistIcons.Filled.SsidChart,
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
-                    titleFontSize = optionFontSize,
                     trailingContent = null,
                     first = true,
                     last = false,
@@ -443,7 +438,6 @@ internal fun AccountMenuContent(
                     icon = MetrolistIcons.Outlined.Api,
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
-                    titleFontSize = optionFontSize,
                     trailingContent = null,
                     first = !showStatistics,
                     last = false,
@@ -459,7 +453,6 @@ internal fun AccountMenuContent(
                 icon = MetrolistIcons.Outlined.Settings,
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
-                titleFontSize = optionFontSize,
                 trailingContent = null,
                 first = !showStatistics && !showIntegrations,
                 last = true,
