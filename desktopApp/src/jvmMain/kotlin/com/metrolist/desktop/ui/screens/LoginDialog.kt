@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
@@ -582,8 +585,9 @@ private fun WebViewContent(
     }
 
     if (validationFailed) {
-        AlertDialog(
-            onDismissRequest = { validationFailed = false },
+        WebViewPromptWindow(
+            onCloseRequest = { validationFailed = false },
+            title = stringResource(Res.string.error),
             text = { Text(stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))) },
             confirmButton = {
                 Button(onClick = { validationFailed = false }) {
@@ -620,9 +624,9 @@ private fun WebViewContent(
     if (loginStage == LoginStage.SelectingAccount) {
         val accounts = pendingAccounts
         if (accounts != null) {
-            AlertDialog(
-                onDismissRequest = onDismissRequest,
-                title = { Text(stringResource(Res.string.account_picker_title)) },
+            WebViewPromptWindow(
+                onCloseRequest = onDismissRequest,
+                title = stringResource(Res.string.account_picker_title),
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(Res.string.account_picker_subtitle))
@@ -660,6 +664,52 @@ private fun WebViewContent(
                     OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
                 },
             )
+        }
+    }
+}
+
+// Compose dialogs share the parent canvas and can be covered by the native WebView.
+@Composable
+private fun WebViewPromptWindow(
+    onCloseRequest: () -> Unit,
+    title: String,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit = {},
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val shapes = MaterialTheme.shapes
+    DialogWindow(
+        onCloseRequest = onCloseRequest,
+        title = title,
+        state = rememberDialogState(width = 480.dp, height = Dp.Unspecified),
+        resizable = false,
+        onPreviewKeyEvent = { event ->
+            if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                onCloseRequest()
+                true
+            } else {
+                false
+            }
+        },
+    ) {
+        MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
+            WaylandDensityProvider {
+                Surface(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(title, style = MaterialTheme.typography.headlineSmall)
+                        text()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            dismissButton()
+                            confirmButton()
+                        }
+                    }
+                }
+            }
         }
     }
 }
