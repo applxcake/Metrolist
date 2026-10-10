@@ -2167,4 +2167,5 @@
     <string name="ai_model_api_key_needed">Adicione uma chave de API para carregar a lista de modelos</string>
     <string name="ai_model_none_found">Nenhum modelo corresponde à sua busca</string>
     <string name="openrouter_account">Conta OpenRouter</string>
+    <string name="openrouter_sign_in_title">Login no navegador</string>
 </resources>
