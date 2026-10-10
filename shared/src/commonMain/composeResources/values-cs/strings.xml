@@ -691,7 +691,7 @@
     <string name="ai_provider_keyless">%1$s (bez klíče)</string>
     <string name="ai_runtime">Runtime</string>
     <string name="ai_same_provider_default">Stejné jako výchozí nastavení poskytovatele</string>
-    <string name="ai_api_key_label">AI API klíč</string>
+    <string name="ai_api_key_label">API klíč</string>
     <string name="ai_system_prompt_label">Systémový prompt</string>
     <string name="ai_translation_enable">Překládat texty písní</string>
     <string name="ai_translation_enable_description">Zobrazí text písně ve vašem jazyce pod původními slovy.</string>
@@ -844,11 +844,11 @@
     <string name="login_failed_with_error">Přihlášení selhalo: %1$s</string>
     <string name="lyrics_romanization_as_main_description">Původní řádek se zobrazí pod ním. Zvýrazňování po slově zůstane pouze u původního textu.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detekovat cyrilici řádek po řádku</string>
-    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Užitečné pro skladby, které kombinují několik jazyků s cyrilicí.</string>
+    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Užitečné pro skladby, které kombinují několik jazyků s cyrilicí</string>
     <string name="lyrics_romanization_display">Zobrazení</string>
     <string name="lyrics_romanization_enable">Texty písní latinkou</string>
     <string name="lyrics_romanization_enable_description">Ukáže latinkou, jak se vyslovují texty v jazycích jako japonština, korejština nebo ruština.</string>
-    <string name="lyrics_romanization_languages_description">Řádky pouze s čínskými znaky vyžadují režím AI pro přepis do latinky pro přesný pinyin.</string>
+    <string name="lyrics_romanization_languages_description">Řádky pouze s čínskými znaky vyžadují režím AI pro přepis do latinky pro přesný pinyin</string>
     <string name="manual">Manuální</string>
     <string name="metadata_refreshed">Metadata obnoveny</string>
     <string name="microphone_unavailable">Mikrofon není dostupný</string>
@@ -1311,7 +1311,7 @@
     <string name="ai_provider">Poskytovatel</string>
     <string name="ai_base_url">Základní URL</string>
     <string name="ai_translation_model">Překladový model</string>
-    <string name="ai_judge_detector_model">Model Soudce/detektoru</string>
+    <string name="ai_judge_detector_model">Model detektoru</string>
     <string name="ai_target_language">Cílový jazyk</string>
     <string name="ai_deepl_formality">Formálnost</string>
     <string name="ai_deepl_formality_default">Výchozí</string>
@@ -1882,7 +1882,7 @@
     <string name="youtube_canvas_mode_short_clips">Krátké klipy</string>
     <string name="youtube_canvas_mode_full_video">Kompletní hudební video</string>
     <string name="canvas_content_order">Objednávka obsahu plátna</string>
-    <string name="canvas_content_order_desc">Vyberte, který zdroj animované kresby chcete vyzkoušet jako první.</string>
+    <string name="canvas_content_order_desc">Vyberte, který zdroj animované kresby chcete vyzkoušet jako první</string>
     <string name="canvas_source_youtube_music_video">Hudební video na YouTube</string>
     <string name="all">Vše</string>
     <string name="shortcut_reload_app">Načíst znovu aplikaci</string>
@@ -1969,7 +1969,7 @@
     <string name="video_stats_resolution">Rozlišení</string>
     <string name="video_stats_current_fps">Aktuální FPS</string>
     <string name="video_stats_position_vol">Pozice / Hlasitost</string>
-    <string name="device_connect_sync_conflict">Opustit současnou relaci před synchronizací.</string>
+    <string name="device_connect_sync_conflict">Zastavit přehrávání na dálku před synchronizací.</string>
     <string name="device_connect_sync_stale_queue">Fronta se změnila. Zkus to znovu.</string>
     <string name="device_connect_sync_too_large">Fronta je příliš velká na synchronizaci.</string>
     <string name="device_connect_this_device_label">Toto zařízení</string>
@@ -2017,7 +2017,7 @@
     <string name="shortcut_dismiss_dialogs">Zavřít dialogová okna nebo režim celé obrazovky</string>
     <string name="romanize_track">Převést skladbu do latinky</string>
     <string name="select_to_cancel">Kliknutím zrušíte</string>
-    <string name="listenbrainz_description">Propojte si ListenBrainz účet a nastavte jsi chovaní scrobbleru.</string>
+    <string name="listenbrainz_description">Propojte si ListenBrainz účet a nastavte jsi chovaní scrobbleru</string>
     <string name="lastfm_invalid_credentials">Neplatné uživatelské jméno nebo heslo. Prosím zkontrolujte jsi vaše Last.fm údaje.</string>
     <string name="lastfm_login_session_invalid">Neplatná odpověď relace</string>
     <string name="downloaded_songs_empty_hint">Podpora stahovaní je nyní možná!\nKliknutím u libovolné skladby na tlačítko Stáhnout ji uložíte pro přehrávání v režimu offline.</string>
@@ -2179,7 +2179,7 @@
     <string name="lyrics_share_text_size">Velikost textu: %1$d%</string>
     <string name="lyrics_share_content_scale">Velikost obsahu: %1$d%</string>
     <string name="lyrics_share_auto_fit">Obnovit do automatického přizpůsobení</string>
-    <string name="lyrics_share_scroll_options">Přejdete pod náhledem abyste si mohl přizpůsobit váš obrázek.</string>
+    <string name="lyrics_share_scroll_options">Posuňte se pod náhledem abyste si mohl přizpůsobit váš obrázek.</string>
     <string name="canvas_cache">Mezipaměť Canvasu</string>
     <string name="max_canvas_cache_size">Maximální velikost mezipaměti Canvasu</string>
     <string name="clear_canvas_cache">Vyčistit mezipaměť Canvasu</string>
@@ -2197,4 +2197,25 @@
     <string name="updates_installing_description">Aktualizace se stahuje a instaluje</string>
     <string name="ai_provider_group_gateways">Brány</string>
     <string name="ai_provider_group_direct">Přímí poskytovatelé</string>
+    <string name="ai_provider_group_custom">Vlastní endpointy</string>
+    <string name="ai_model_free">Zdarma</string>
+    <string name="ai_model_speed">~%1$s tokenu/s</string>
+    <string name="lyrics_translation_unavailable">Překlad textu písně je nedostupný</string>
+    <string name="export_as_format">Exportovat jako \"%1$s\"</string>
+    <string name="exporting_collection">Exportuji %1$s</string>
+    <string name="device_connect_play_on">Hraje na</string>
+    <string name="device_connect_pair_hint">Pro spárovaní nového zařízení, otevřte integrace v Nastavení.</string>
+    <string name="playlist_order_original">Pořadí skladeb v playlistu</string>
+    <string name="tap_to_recognize">Klepnutím rozpoznávat skladbu</string>
+    <string name="processing">Zpracovává se.…</string>
+    <string name="no_match_found">Nebyly nalezeny žádné výsledky</string>
+    <string name="recognition_error">Chyba rozpoznávaní</string>
+    <string name="try_again">Zkusit znova</string>
+    <string name="play_on_app">Přehrát na Metrolistu</string>
+    <string name="re_listen">Poslechnout znovu</string>
+    <string name="buy_mo_a_coffee">Kup mi kávu!</string>
+    <string name="wanna_play_favorite_song">Chceš si pustit jejich oblíbenou písničku?</string>
+    <string name="stands_with_palestine">Tento projekt podporuje Palestinu 🇵🇸</string>
+    <string name="mini_player_subscribe_artist">Odebírat umělce</string>
+    <string name="mini_player_unsubscribe_artist">Zrušit odběr umělcovi</string>
 </resources>
