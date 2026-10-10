@@ -34,7 +34,6 @@ import com.metrolist.shared.generated.resources.filter_videos
 import com.metrolist.shared.generated.resources.forgotten_favorites
 import com.metrolist.shared.generated.resources.grid_view
 import com.metrolist.shared.generated.resources.history_sort_listening_time
-import com.metrolist.shared.generated.resources.home_footer_greeting
 import com.metrolist.shared.generated.resources.home_unavailable
 import com.metrolist.shared.generated.resources.keep_listening
 import com.metrolist.shared.generated.resources.library_cached_songs
@@ -141,7 +140,6 @@ fun albumContentText() =
 fun homeContentText() =
     HomeContentText(
         moodsAndGenres = stringResource(Res.string.mood_and_genres),
-        footerGreeting = stringResource(Res.string.home_footer_greeting),
         speedDial = stringResource(Res.string.speed_dial),
         newReleases = stringResource(Res.string.new_releases),
         similarTo = stringResource(Res.string.similar_to),

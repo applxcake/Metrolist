@@ -89,7 +89,6 @@ data class HomeShelf(
 
 data class HomeContentText(
     val moodsAndGenres: String,
-    val footerGreeting: String,
     val speedDial: String,
     val newReleases: String,
     val similarTo: String,
@@ -174,20 +173,10 @@ fun HomeContent(
                 isWide = isWide,
             )
 
-            if (!uiState.isLoading && uiState.error.isNullOrBlank()) {
-                item(key = "home_footer") {
-                    if (uiState.loadMoreError && onLoadMoreRetry != null) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            TextButton(onClick = onLoadMoreRetry) { Text(text.tryAgain) }
-                        }
-                    } else {
-                        Text(
-                            text = text.footerGreeting,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                        )
+            if (!uiState.isLoading && uiState.error.isNullOrBlank() && uiState.loadMoreError && onLoadMoreRetry != null) {
+                item(key = "home_load_more_retry") {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = onLoadMoreRetry) { Text(text.tryAgain) }
                     }
                 }
             }
