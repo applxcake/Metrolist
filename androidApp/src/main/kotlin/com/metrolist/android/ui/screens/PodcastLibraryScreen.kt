@@ -6,7 +6,6 @@ package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -29,7 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +78,7 @@ import com.metrolist.shared.generated.resources.sort_by_name
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -98,6 +96,7 @@ fun PodcastLibraryScreen(
     onNavigateToPodcast: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAutoPlaylist: (String) -> Unit = {},
+    onExit: () -> Unit = {},
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
@@ -113,7 +112,8 @@ fun PodcastLibraryScreen(
     )
     val bookmarkedChannels by database.dao().bookmarkedPodcastChannels().collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var selectedTab by remember { mutableStateOf(PodcastLibraryTab.EPISODES) }
+    // null means no chip is selected and every section is shown, like the main library chips.
+    var selectedTab by remember { mutableStateOf<PodcastLibraryTab?>(null) }
     var downloadSort by remember { mutableStateOf(DownloadSort.CREATE_DATE) }
     var sortDescending by remember { mutableStateOf(true) }
     val podcastQueueTitle = stringResource(Res.string.downloaded_episodes)
@@ -180,100 +180,103 @@ fun PodcastLibraryScreen(
                 PodcastFilterChips(
                     selectedTab = selectedTab,
                     onSelected = { selectedTab = it },
+                    onExit = onExit,
                 )
             }
 
-            when (selectedTab) {
-                PodcastLibraryTab.EPISODES -> {
-                    item(key = "rdpn_playlist") {
-                        AutoPlaylistCard(
-                            title = stringResource(Res.string.new_episodes),
-                            subtitle = stringResource(Res.string.auto_playlist),
-                            icon = MetrolistIcons.Outlined.Podcasts,
-                            onClick = { onNavigateToAutoPlaylist("podcasts") },
+            val showEpisodes = selectedTab == null || selectedTab == PodcastLibraryTab.EPISODES
+            val showChannels = selectedTab == null || selectedTab == PodcastLibraryTab.CHANNELS
+            val showDownloaded = selectedTab == null || selectedTab == PodcastLibraryTab.DOWNLOADED
+
+            if (showEpisodes) {
+                item(key = "rdpn_playlist") {
+                    AutoPlaylistCard(
+                        title = stringResource(Res.string.new_episodes),
+                        subtitle = stringResource(Res.string.auto_playlist),
+                        icon = MetrolistIcons.Outlined.Podcasts,
+                        onClick = { onNavigateToAutoPlaylist("podcasts") },
+                    )
+                }
+                item(key = "se_playlist") {
+                    AutoPlaylistCard(
+                        title = stringResource(Res.string.episodes_for_later),
+                        subtitle = stringResource(Res.string.auto_playlist),
+                        icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                        onClick = { onNavigateToAutoPlaylist("SE") },
+                    )
+                }
+                if (subscribedPodcasts.isNotEmpty()) {
+                    item(key = "saved_shows_header") {
+                        SectionLabel(text = stringResource(Res.string.podcasts))
+                    }
+                    items(subscribedPodcasts, key = { "podcast_${it.id}" }) { podcast ->
+                        PodcastShowRow(
+                            podcast = podcast,
+                            onClick = { onNavigateToPodcast(podcast.id) },
                         )
                     }
-                    item(key = "se_playlist") {
-                        AutoPlaylistCard(
-                            title = stringResource(Res.string.episodes_for_later),
-                            subtitle = stringResource(Res.string.auto_playlist),
-                            icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            onClick = { onNavigateToAutoPlaylist("SE") },
-                        )
-                    }
-                    if (subscribedPodcasts.isNotEmpty()) {
-                        item(key = "saved_shows_header") {
-                            SectionLabel(text = stringResource(Res.string.podcasts))
-                        }
-                        items(subscribedPodcasts, key = { "podcast_${it.id}" }) { podcast ->
-                            PodcastShowRow(
-                                podcast = podcast,
-                                onClick = { onNavigateToPodcast(podcast.id) },
-                            )
-                        }
-                    } else if (savedEpisodes.isEmpty()) {
-                        item(key = "episodes_empty") {
-                            EmptyPodcastLibrary(stringResource(Res.string.library_empty))
-                        }
+                } else if (savedEpisodes.isEmpty() && selectedTab != null) {
+                    item(key = "episodes_empty") {
+                        EmptyPodcastLibrary(stringResource(Res.string.library_empty))
                     }
                 }
+            }
 
-                PodcastLibraryTab.CHANNELS -> {
-                    item(key = "channels_header") {
-                        SectionLabel(text = stringResource(Res.string.artists))
-                    }
-                    if (podcastChannels.isEmpty()) {
-                        item(key = "channels_empty") {
-                            EmptyPodcastLibrary(stringResource(Res.string.no_subscribed_channels))
-                        }
-                    } else {
-                        items(podcastChannels, key = { "channel_${it.id}" }) { channel ->
-                            PodcastLibraryChannelRow(
-                                channel = channel,
-                                onClick = {
-                                    if (channel.id.startsWith("MPSP")) {
-                                        onNavigateToPodcast(channel.id)
-                                    } else {
-                                        onNavigateToArtist(channel.id)
-                                    }
-                                },
-                            )
-                        }
-                    }
+            if (showChannels && (selectedTab != null || podcastChannels.isNotEmpty())) {
+                item(key = "channels_header") {
+                    SectionLabel(text = stringResource(Res.string.artists))
                 }
-
-                PodcastLibraryTab.DOWNLOADED -> {
-                    item(key = "downloaded_sort") {
-                        DownloadSortHeader(
-                            sort = downloadSort,
-                            descending = sortDescending,
-                            onSortSelected = { downloadSort = it },
-                            onToggleDirection = { sortDescending = !sortDescending },
-                            count = sortedDownloaded.size,
+                if (podcastChannels.isEmpty()) {
+                    item(key = "channels_empty") {
+                        EmptyPodcastLibrary(stringResource(Res.string.no_subscribed_channels))
+                    }
+                } else {
+                    items(podcastChannels, key = { "channel_${it.id}" }) { channel ->
+                        PodcastLibraryChannelRow(
+                            channel = channel,
+                            onClick = {
+                                if (channel.id.startsWith("MPSP")) {
+                                    onNavigateToPodcast(channel.id)
+                                } else {
+                                    onNavigateToArtist(channel.id)
+                                }
+                            },
                         )
                     }
-                    if (sortedDownloaded.isEmpty()) {
-                        item(key = "downloaded_empty") {
-                            EmptyPodcastLibrary(stringResource(Res.string.no_downloaded_episodes))
-                        }
-                    } else {
-                        items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
-                            PodcastLibraryEpisodeRow(
-                                song = song,
-                                isActive = currentSong?.id == song.song.id,
-                                isPlaying = isPlaying,
-                                onClick = {
-                                    playerConnection?.playQueue(
-                                        sortedDownloaded.map { it.toSongItem() },
-                                        sortedDownloaded.indexOf(song).coerceAtLeast(0),
-                                        podcastQueueTitle,
-                                        finite = true,
-                                    )
-                                },
-                                onPlayNext = { playerConnection?.addToQueue(song.toSongItem(), playNext = true) },
-                                onDownload = null,
-                            )
-                        }
+                }
+            }
+
+            if (showDownloaded && (selectedTab != null || sortedDownloaded.isNotEmpty())) {
+                item(key = "downloaded_sort") {
+                    DownloadSortHeader(
+                        sort = downloadSort,
+                        descending = sortDescending,
+                        onSortSelected = { downloadSort = it },
+                        onToggleDirection = { sortDescending = !sortDescending },
+                        count = sortedDownloaded.size,
+                    )
+                }
+                if (sortedDownloaded.isEmpty()) {
+                    item(key = "downloaded_empty") {
+                        EmptyPodcastLibrary(stringResource(Res.string.no_downloaded_episodes))
+                    }
+                } else {
+                    items(sortedDownloaded, key = { "downloaded_${it.song.id}" }) { song ->
+                        PodcastLibraryEpisodeRow(
+                            song = song,
+                            isActive = currentSong?.id == song.song.id,
+                            isPlaying = isPlaying,
+                            onClick = {
+                                playerConnection?.playQueue(
+                                    sortedDownloaded.map { it.toSongItem() },
+                                    sortedDownloaded.indexOf(song).coerceAtLeast(0),
+                                    podcastQueueTitle,
+                                    finite = true,
+                                )
+                            },
+                            onPlayNext = { playerConnection?.addToQueue(song.toSongItem(), playNext = true) },
+                            onDownload = null,
+                        )
                     }
                 }
             }
@@ -298,45 +301,28 @@ fun PodcastLibraryScreen(
 
 @Composable
 private fun PodcastFilterChips(
-    selectedTab: PodcastLibraryTab,
-    onSelected: (PodcastLibraryTab) -> Unit,
+    selectedTab: PodcastLibraryTab?,
+    onSelected: (PodcastLibraryTab?) -> Unit,
+    onExit: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PodcastLibraryTab.entries.forEach { tab ->
-            FilterChip(
-                selected = selectedTab == tab,
-                onClick = { onSelected(tab) },
-                label = {
-                    Text(
-                        when (tab) {
-                            PodcastLibraryTab.EPISODES -> stringResource(Res.string.filter_episodes)
-                            PodcastLibraryTab.CHANNELS -> stringResource(Res.string.filter_channels)
-                            PodcastLibraryTab.DOWNLOADED -> stringResource(Res.string.filter_downloaded)
-                        },
-                        maxLines = 1,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        when (tab) {
-                            PodcastLibraryTab.EPISODES -> MetrolistIcons.Outlined.Podcasts
-                            PodcastLibraryTab.CHANNELS -> MetrolistIcons.Outlined.Person
-                            PodcastLibraryTab.DOWNLOADED -> MetrolistIcons.Outlined.Download
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+    // Same shelf and toggle rules as the main library chips: tapping the selected chip clears it.
+    ChipShelf(
+        options = PodcastLibraryTab.entries,
+        selectedOption = selectedTab,
+        onSelectionChange = onSelected,
+        label = { tab ->
+            stringResource(
+                when (tab) {
+                    PodcastLibraryTab.EPISODES -> Res.string.filter_episodes
+                    PodcastLibraryTab.CHANNELS -> Res.string.filter_channels
+                    PodcastLibraryTab.DOWNLOADED -> Res.string.filter_downloaded
                 },
             )
-        }
-    }
+        },
+        pinnedLabel = stringResource(Res.string.podcasts),
+        onPinnedClick = onExit,
+        modifier = Modifier.padding(top = 1.dp),
+    )
 }
 
 @Composable

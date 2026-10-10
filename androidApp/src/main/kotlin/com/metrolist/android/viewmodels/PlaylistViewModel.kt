@@ -569,7 +569,7 @@ class PlaylistViewModel(
         val currentSongs = _songs.value
         if (fromIndex !in currentSongs.indices || toIndex !in currentSongs.indices || fromIndex == toIndex) return
         val reorderedSongs = currentSongs.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
-        _songs.value = reorderedSongs
+        applyMoveToPresentation(currentSongs, reorderedSongs, fromIndex, toIndex)
         pendingRemoteMove = null
         pendingRemoteMoveCommit = false
         preparingRemoteMove = true
@@ -625,6 +625,39 @@ class PlaylistViewModel(
                     if (pendingRemoteMoveCommit) commitPreparedRemoteMove()
                 }
             }
+        }
+    }
+
+    /**
+     * While reordering, the dragged list must reflect each move on the very next frame. Waiting for the
+     * background presentation rebuild lets the list lag behind the gesture and makes the rows jitter, so the
+     * displayed order and keys are moved synchronously together with the source list.
+     */
+    private fun applyMoveToPresentation(
+        previousSongs: List<SongItem>,
+        reorderedSongs: List<SongItem>,
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val options = presentationOptions.value
+        val current = _presentation.value
+        val canMoveInPlace =
+            options.reorder &&
+                options.query.isBlank() &&
+                current.songs === previousSongs &&
+                current.keys.size == previousSongs.size
+        if (!canMoveInPlace) {
+            _songs.value = reorderedSongs
+            return
+        }
+        val keys = current.keys.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        val indices = IdentityHashMap<SongItem, Int>().apply { reorderedSongs.forEachIndexed { index, song -> put(song, index) } }
+        Snapshot.withMutableSnapshot {
+            _songs.value = reorderedSongs
+            sourceIndices = indices
+            _presentation.value = PlaylistPresentation(reorderedSongs, keys, keys.withIndex().associate { (index, key) -> key to index })
+            preparedSongs = reorderedSongs
+            preparedOptions = options
         }
     }
 

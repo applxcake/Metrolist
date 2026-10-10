@@ -414,9 +414,12 @@ fun QueueScreen(
                                     state = reorderableState,
                                     key = track.uniqueKey,
                                 ) {
+                                    // The handle stays composed while a committed move awaits the player;
+                                    // only the gesture is disabled, so the row layout never shifts.
                                     val dragModifier =
-                                        if (canControlPlayback && reorderEnabled && track.canRemove) {
+                                        if (canControlPlayback && track.canRemove) {
                                             Modifier.draggableHandle(
+                                                enabled = reorderEnabled,
                                                 onDragStarted = {
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 },
@@ -437,7 +440,7 @@ fun QueueScreen(
                                             track = track,
                                             trackIndex = queueIndex,
                                             isSelected = isSelected,
-                                            isReorderable = canControlPlayback && reorderEnabled && track.canRemove,
+                                            isReorderable = canControlPlayback && track.canRemove,
                                             onEvent = onEvent,
                                             onClick = {
                                                 if (hasSelection) {

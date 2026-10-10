@@ -437,6 +437,10 @@ fun LibraryScreen(
                     onNavigateToPodcast = onNavigateToPodcast,
                     onNavigateToArtist = onNavigateToArtist,
                     onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                    onExit = {
+                        selectedFilter = null
+                        Settings.shared.libraryFilter = LibraryFilterType.ALL
+                    },
                 )
             }
         } else {
