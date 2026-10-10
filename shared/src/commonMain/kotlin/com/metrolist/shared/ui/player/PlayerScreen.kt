@@ -1387,13 +1387,7 @@ fun PlayerScreen(
                                                                 )
                                                             },
                                                             modifier =
-                                                                Modifier
-                                                                    .requiredWidth(windowWidth)
-                                                                    .graphicsLayer {
-                                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                        scaleX = scale
-                                                                        scaleY = scale
-                                                                    },
+                                                                Modifier.requiredWidth(windowWidth),
                                                         )
                                                     } else if (
                                                         !usesFullscreenThumbnail &&
@@ -1423,12 +1417,7 @@ fun PlayerScreen(
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                                         ).aspectRatio(1f)
-                                                                        .clip(albumArtShape)
-                                                                        .graphicsLayer {
-                                                                            val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                            scaleX = scale
-                                                                            scaleY = scale
-                                                                        },
+                                                                        .clip(albumArtShape),
                                                                 contentScale = ContentScale.Crop,
                                                             )
                                                         }
@@ -1448,12 +1437,7 @@ fun PlayerScreen(
                                                                         modifier =
                                                                             Modifier
                                                                                 .aspectRatio(1f)
-                                                                                .clip(albumArtShape)
-                                                                                .graphicsLayer {
-                                                                                    val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                                    scaleX = scale
-                                                                                    scaleY = scale
-                                                                                },
+                                                                                .clip(albumArtShape),
                                                                     )
                                                                 }
                                                         }
