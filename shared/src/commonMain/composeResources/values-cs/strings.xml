@@ -1102,10 +1102,10 @@
         <item quantity="other">%1$d skladeb</item>
     </plurals>
     <plurals name="queued_downloads">
-        <item quantity="one">%1$d skladba ve frontě ke stažení</item>
-        <item quantity="few">%1$d skladby ve frontě ke stažení</item>
-        <item quantity="many">%1$d skladeb ve frontě ke stažení</item>
-        <item quantity="other">%1$d skladeb ve frontě ke stažení</item>
+        <item quantity="one">%1$d skladba je ve frontě ke stažení</item>
+        <item quantity="few">%1$d skladby jsou ve frontě ke stažení</item>
+        <item quantity="many">%1$d skladeb jsou ve frontě ke stažení</item>
+        <item quantity="other">%1$d skladeb jsou ve frontě ke stažení</item>
     </plurals>
     <plurals name="queued_songs">
         <item quantity="one">ve frontě je %1$d/%2$d skladby</item>
