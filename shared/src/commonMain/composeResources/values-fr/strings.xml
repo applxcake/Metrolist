@@ -1661,7 +1661,7 @@
     <string name="unavailable">Indisponible</string>
     <string name="unknown_artist">Artiste inconnu·e</string>
     <string name="unlike">Retirer des favoris</string>
-    <string name="skip_silence_instant">Sauter instantanément les silences</string>
+    <string name="skip_silence_instant">Passer instantanément les silences</string>
     <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\u0027à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
     <string name="cast">Écouter sur un téléviseur ou des enceintes</string>
     <string name="discord_activity_playing">Joue</string>
