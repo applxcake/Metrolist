@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.brand_discord
+import com.metrolist.shared.generated.resources.brand_github
 import com.metrolist.shared.generated.resources.brand_telegram
-import com.metrolist.shared.generated.resources.community_and_info
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
@@ -48,13 +47,14 @@ import com.metrolist.shared.generated.resources.credits_license_desc
 import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
 import com.metrolist.shared.generated.resources.credits_macos_developer
-import com.metrolist.shared.generated.resources.credits_view_repo
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.sponsor_developer
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
@@ -65,7 +65,6 @@ fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
         contributors = sharedStringResource(Res.string.credits_collaborators_section),
-        communityAndInfo = sharedStringResource(Res.string.community_and_info),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
         desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
@@ -79,7 +78,7 @@ fun rememberAboutScreenText(): AboutScreenText =
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
         discord = sharedStringResource(Res.string.brand_discord),
         telegram = sharedStringResource(Res.string.brand_telegram),
-        viewRepository = sharedStringResource(Res.string.credits_view_repo),
+        github = sharedStringResource(Res.string.brand_github),
         license = sharedStringResource(Res.string.credits_license_name),
         licenseDescription = sharedStringResource(Res.string.credits_license_desc),
     )
@@ -231,13 +230,14 @@ val aboutCommunityLinks: List<AboutCommunityLink> =
         AboutCommunityLink(AboutCommunityLinkKind.DISCORD, "https://discord.com/invite/zrdbeRG2Mt"),
         AboutCommunityLink(AboutCommunityLinkKind.TELEGRAM, "https://t.me/metrolistapp"),
         AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/MetrolistGroup/Metrolist-KMP"),
-        AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist-KMP/blob/main/LICENSE"),
     )
+
+val aboutLicenseLink: AboutCommunityLink =
+    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist-KMP/blob/main/LICENSE")
 
 data class AboutScreenText(
     val title: String,
     val contributors: String,
-    val communityAndInfo: String,
     val creatorRole: String,
     val androidLeadRole: String,
     val desktopLeadRole: String,
@@ -251,7 +251,7 @@ data class AboutScreenText(
     val wearOsDesignerRole: String,
     val discord: String,
     val telegram: String,
-    val viewRepository: String,
+    val github: String,
     val license: String,
     val licenseDescription: String,
 ) {
@@ -274,7 +274,7 @@ data class AboutScreenText(
         when (kind) {
             AboutCommunityLinkKind.DISCORD -> discord
             AboutCommunityLinkKind.TELEGRAM -> telegram
-            AboutCommunityLinkKind.REPOSITORY -> viewRepository
+            AboutCommunityLinkKind.REPOSITORY -> github
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
@@ -282,98 +282,24 @@ data class AboutScreenText(
 @Composable
 internal fun CommunitySection(
     text: AboutScreenText,
-    colorScheme: ColorScheme,
     onOpenLink: (AboutCommunityLink) -> Unit,
 ) {
-    AboutSection(
-        title = text.communityAndInfo,
-        itemCount = aboutCommunityLinks.size,
-        colorScheme = colorScheme,
-        onClickLabel = { index -> text.communityLabel(aboutCommunityLinks[index].kind) },
-        itemContent = { index ->
-            val link = aboutCommunityLinks[index]
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector =
+    PlayerMenuPrimaryActions(
+        actions =
+            aboutCommunityLinks.map { link ->
+                PlayerMenuAction(
+                    icon =
                         when (link.kind) {
                             AboutCommunityLinkKind.DISCORD -> MetrolistIconsBrand.Discord
                             AboutCommunityLinkKind.TELEGRAM -> MetrolistIconsBrand.Telegram
                             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
                             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
                         },
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
+                    title = text.communityLabel(link.kind),
+                    onClick = { onOpenLink(link) },
                 )
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(text = text.communityLabel(link.kind), fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                    if (link.kind == AboutCommunityLinkKind.LICENSE) {
-                        Text(
-                            text = text.licenseDescription,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        },
-        onClick = { index ->
-            onOpenLink(aboutCommunityLinks[index])
-        },
+            },
     )
-}
-
-@Composable
-private fun AboutSection(
-    title: String,
-    itemCount: Int,
-    colorScheme: ColorScheme,
-    onClickLabel: (Int) -> String,
-    itemContent: @Composable (Int) -> Unit,
-    onClick: (Int) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-            color = colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(itemCount) { index ->
-                val shape =
-                    RoundedCornerShape(
-                        topStart = if (index == 0) 20.dp else 5.dp,
-                        topEnd = if (index == 0) 20.dp else 5.dp,
-                        bottomStart = if (index == itemCount - 1) 20.dp else 5.dp,
-                        bottomEnd = if (index == itemCount - 1) 20.dp else 5.dp,
-                    )
-                Surface(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (onClickLabel(index).isNotEmpty()) {
-                                    Modifier.clickable(
-                                        onClickLabel = onClickLabel(index),
-                                        onClick = { onClick(index) },
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    shape = shape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    itemContent(index)
-                }
-            }
-        }
-    }
 }
 
 @Composable

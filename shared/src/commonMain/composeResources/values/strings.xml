@@ -702,6 +702,8 @@
     <string name="brand_discord" translatable="false">Discord</string>
     <!-- Translators: Label for telegram in the About screen. -->
     <string name="brand_telegram" translatable="false">Telegram</string>
+    <!-- Translators: Brand name for the source repository host in the About screen. -->
+    <string name="brand_github" translatable="false">GitHub</string>
     <!-- Translators: Imperative action label for credits view repo in the About screen. -->
     <string name="credits_view_repo">View Repository</string>
     <!-- Translators: Label for credits license name in the About screen. -->
@@ -1902,6 +1904,7 @@
     <string name="browse">Browse</string>
     <!-- Translators: Label for build type debug in the About screen. -->
     <string name="build_type_debug" translatable="false">Debug</string>
+    <string name="build_type_release" translatable="false">Release</string>
     <!-- Translators: Label for cached audio in the song details. -->
     <string name="cached_audio">Cached audio</string>
     <!-- Translators: Imperative action label for choose lyrics in the player menu and lyrics view. -->

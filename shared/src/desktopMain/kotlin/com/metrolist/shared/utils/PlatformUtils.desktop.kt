@@ -59,6 +59,8 @@ actual fun getDeviceDisplayMaxVideoHeight(): Int =
 
 private const val DEFAULT_DESKTOP_MAX_VIDEO_HEIGHT = 2160
 
+actual fun getAppArchitecture(): String = checkNotNull(System.getProperty("os.arch"))
+
 actual val isPullToRefreshSupported: Boolean = false
 
 actual val isDesktop: Boolean = true

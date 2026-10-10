@@ -119,7 +119,6 @@ import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
-import com.metrolist.shared.generated.resources.platform_ios
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
@@ -1308,7 +1307,6 @@ fun MobileApp(
 
                             MobileRoute.About -> {
                                 AboutScreen(
-                                    platformLabel = stringResource(Res.string.platform_ios),
                                     logo = painterResource(Res.drawable.logo),
                                     appName = stringResource(Res.string.app_name),
                                     onNavigateBack = ::back,
