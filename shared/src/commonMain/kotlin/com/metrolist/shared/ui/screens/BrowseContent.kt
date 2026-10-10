@@ -3,7 +3,6 @@ package com.metrolist.shared.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +47,6 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
@@ -55,6 +57,9 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
+import com.metrolist.shared.ui.components.SectionTitle
+import com.metrolist.shared.ui.components.YTGridItem
+import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +89,6 @@ fun BrowseContent(
     val layoutDirection = LocalLayoutDirection.current
     val categoriesOnly =
         page.sections.any { it.items.isNotEmpty() } && page.sections.all { section -> section.items.all { it is BrowseItem } }
-    val shuffleLabel = stringResource(Res.string.shuffle)
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -177,9 +181,9 @@ fun BrowseContent(
             }
 
             else -> {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val isWide = maxWidth > 840.dp
-                    LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(140.dp),
+                    modifier =
                         Modifier.fillMaxSize().then(
                             if (categoriesOnly) {
                                 Modifier
@@ -190,107 +194,115 @@ fun BrowseContent(
                                 Modifier
                             },
                         ),
-                        contentPadding = padding,
-                    ) {
-                        if (categoriesOnly) {
-                            item(key = "browse_divider") {
-                                HorizontalDivider(Modifier.padding(horizontal = 30.dp, vertical = 16.dp))
-                            }
+                    contentPadding =
+                        PaddingValues(
+                            start = padding.calculateLeftPadding(layoutDirection) + if (categoriesOnly) 0.dp else 16.dp,
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateRightPadding(layoutDirection) + if (categoriesOnly) 0.dp else 16.dp,
+                            bottom = padding.calculateBottomPadding(),
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (categoriesOnly) {
+                        item(key = "browse_divider", span = { GridItemSpan(maxLineSpan) }) {
+                            HorizontalDivider(Modifier.padding(horizontal = 30.dp, vertical = 16.dp))
                         }
-                        page.sections.forEachIndexed { sectionIndex, section ->
-                            if (section.items.isEmpty()) return@forEachIndexed
-                            val songs = section.items.toPlayableSongs()
-                            if (section.items.all { it is BrowseItem }) {
-                                item(key = "section_${sectionIndex}_title") {
-                                    Text(
-                                        section.title,
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier =
-                                            Modifier
-                                                .padding(
-                                                    horizontal = if (categoriesOnly) 6.dp else 22.dp,
-                                                ).padding(top = 15.dp, bottom = 10.dp),
+                    }
+                    page.sections.forEachIndexed { sectionIndex, section ->
+                        if (section.items.isEmpty()) return@forEachIndexed
+                        val songs = section.items.toPlayableSongs()
+                        if (section.items.all { it is BrowseItem }) {
+                            item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    section.title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier =
+                                        Modifier
+                                            .padding(
+                                                horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                            ).padding(top = 15.dp, bottom = 10.dp),
+                                )
+                            }
+                            section.items.chunked(2).forEachIndexed { row, items ->
+                                item(key = "section_${sectionIndex}_row_$row", span = { GridItemSpan(maxLineSpan) }) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                            ).padding(bottom = if (row == (section.items.size - 1) / 2) 0.dp else 3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        items.forEachIndexed { column, item ->
+                                            val lastRow = row == (section.items.size - 1) / 2
+                                            GenreCard(
+                                                title = item.title,
+                                                onClick = { onItemClick(item, songs) },
+                                                shape =
+                                                    RoundedCornerShape(
+                                                        topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
+                                                        topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
+                                                        bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
+                                                        bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
+                                                    ),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (items.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            if (section.title.isNotBlank() && (page.sections.size > 1 || page.title.isNullOrBlank())) {
+                                item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
+                                    SectionTitle(
+                                        title = section.title,
+                                        onClick = if (section.browseId != null) ({ onSectionClick(section) }) else null,
+                                        modifier = Modifier.padding(vertical = 8.dp),
                                     )
                                 }
-                                section.items.chunked(2).forEachIndexed { row, items ->
-                                    item(key = "section_${sectionIndex}_row_$row") {
-                                        Row(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(
-                                                    horizontal = if (categoriesOnly) 6.dp else 22.dp,
-                                                ).padding(bottom = if (row == (section.items.size - 1) / 2) 0.dp else 3.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                        ) {
-                                            items.forEachIndexed { column, item ->
-                                                val lastRow = row == (section.items.size - 1) / 2
-                                                GenreCard(
-                                                    title = item.title,
-                                                    onClick = { onItemClick(item, songs) },
-                                                    shape =
-                                                        RoundedCornerShape(
-                                                            topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
-                                                            topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
-                                                            bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
-                                                            bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
-                                                        ),
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (items.size == 1) Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            } else {
-                                item(key = "section_$sectionIndex") {
-                                    Box(Modifier.padding(vertical = 8.dp)) {
-                                        DefaultHomeShelf(
-                                            shelf = section.toBrowseShelf(sectionIndex),
-                                            shuffleLabel = shuffleLabel,
-                                            onItemClick = { item ->
-                                                if (item is BrowseItem && item.id == section.browseId &&
-                                                    item.params == section.params
-                                                ) {
-                                                    onSectionClick(section)
-                                                } else {
-                                                    onItemClick(item, songs)
-                                                }
-                                            },
-                                            onItemLongClick = onItemLongClick,
-                                            onShuffleSongs = null,
-                                            onLibraryClick = null,
-                                            onSpeedDialItemLongClick = null,
-                                            onSpeedDialItemSecondaryClick = null,
-                                            onPlayAlbum = onPlayAlbum,
-                                            isWide = isWide,
-                                        )
-                                    }
+                            }
+                            val isList = section.isListStyle || section.items.all { it is SongItem || it is EpisodeItem }
+                            itemsIndexed(
+                                items = section.items,
+                                key = { index, item -> "section_${sectionIndex}_${item.id}_$index" },
+                                span = { _, _ -> GridItemSpan(if (isList) maxLineSpan else 1) },
+                                contentType = { _, item -> item::class },
+                            ) { _, item ->
+                                val onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { { it(album) } } }
+                                if (isList) {
+                                    YTListItem(
+                                        item = item,
+                                        onClick = { onItemClick(item, songs) },
+                                        onShowMenu = onItemLongClick?.let { callback -> { callback(item) } },
+                                        onAlbumPlay = onAlbumPlay,
+                                    )
+                                } else {
+                                    YTGridItem(
+                                        item = item,
+                                        onClick = { onItemClick(item, songs) },
+                                        onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                        onShowMenu = onItemLongClick,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        fillWidth = true,
+                                        onAlbumPlay = onAlbumPlay,
+                                    )
                                 }
                             }
                         }
-                        if (isLoadingMore || hasMore) {
-                            item(key = "browse_more") { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) }
-                        }
+                    }
+                    if (isLoadingMore || hasMore) {
+                        item(key = "browse_more", span = {
+                            GridItemSpan(maxLineSpan)
+                        }) { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) }
                     }
                 }
             }
         }
     }
 }
-
-internal fun HomeSection.toBrowseShelf(index: Int) =
-    HomeShelf(
-        key = "browse_$index",
-        title = title,
-        items = items,
-        style = HomeShelfStyle.SONG_GRID,
-        rows = if (isListStyle || items.all { it is SongItem || it is EpisodeItem }) 4 else 2,
-        headerAction = if (browseId != null) HomeShelfHeaderAction.BROWSE else HomeShelfHeaderAction.NONE,
-        browseId = browseId,
-        params = params,
-    )
 
 @Composable
 private fun LoadMore(

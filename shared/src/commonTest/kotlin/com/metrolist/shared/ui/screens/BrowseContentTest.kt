@@ -1,5 +1,7 @@
 package com.metrolist.shared.ui.screens
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
@@ -8,13 +10,30 @@ import kotlin.test.assertEquals
 
 class BrowseContentTest {
     @Test
-    fun playableSongsIncludePodcastEpisodes() {
+    fun browseQueuePreservesTrackOrderAndEpisodePlaybackMetadata() {
         val song = SongItem("song", "Song", null, emptyList(), null)
-        val episode = EpisodeItem("episode", "Episode", null, podcastId = "podcast")
+        val author = ArtistTiny("author", "Author")
+        val episode =
+            EpisodeItem(
+                "episode",
+                "Episode",
+                "artwork",
+                author = author,
+                duration = 120,
+                podcastId = "podcast",
+                playlistSetVideoId = "playlist-entry",
+            )
+        val album = AlbumItem("album", "Album", null, emptyList())
 
-        val playable = listOf(song, episode, BrowseItem("browse", "Browse")).toPlayableSongs()
+        val playable = listOf(song, album, episode, BrowseItem("browse", "Browse"), song).toPlayableSongs()
 
-        assertEquals(listOf("song", "episode"), playable.map { it.id })
-        assertEquals("podcast", playable.last().podcastId)
+        assertEquals(listOf("song", "episode", "song"), playable.map { it.id })
+        assertEquals(song, playable.first())
+        assertEquals(song, playable.last())
+        assertEquals("podcast", playable[1].podcastId)
+        assertEquals(listOf(author), playable[1].artists)
+        assertEquals(120L, playable[1].duration)
+        assertEquals("artwork", playable[1].thumbnail)
+        assertEquals("playlist-entry", playable[1].playlistSetVideoId)
     }
 }
