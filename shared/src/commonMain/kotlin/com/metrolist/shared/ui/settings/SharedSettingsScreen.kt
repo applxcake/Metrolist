@@ -85,6 +85,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -109,6 +111,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -753,8 +756,10 @@ private fun SettingsRootGroup(
         ) {
             group.pages.forEachIndexed { index, pageId ->
                 registry[pageId]?.let { page ->
-                    SettingsRootRow(
-                        page = page,
+                    SettingsNavigationRow(
+                        title = page.title,
+                        subtitle = page.subtitle,
+                        icon = page.icon,
                         customIcon = customPageIcons[pageId],
                         showIconContainer = showIconContainers,
                         first = index == 0,
@@ -768,13 +773,23 @@ private fun SettingsRootGroup(
 }
 
 @Composable
-private fun SettingsRootRow(
-    page: SettingsPageRegistration,
-    customIcon: (@Composable (Color) -> Unit)?,
-    showIconContainer: Boolean,
+internal fun SettingsNavigationRow(
+    title: String,
+    icon: ImageVector,
     first: Boolean,
     last: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    customIcon: (@Composable (Color) -> Unit)? = null,
+    showIconContainer: Boolean = false,
+    iconSize: Dp = 24.dp,
+    iconTint: Color? = null,
+    titleFontSize: TextUnit = TextUnit.Unspecified,
+    trailingContent: (@Composable () -> Unit)? = {
+        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant)
+    },
+    focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
     val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
@@ -786,9 +801,10 @@ private fun SettingsRootRow(
     )
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = 72.dp)
+                .then(focusModifier(shape))
                 .clip(shape)
                 .background(containerColor)
                 .border(
@@ -801,30 +817,34 @@ private fun SettingsRootRow(
     ) {
         val tone = colors()
         val iconContainerColor = if (showIconContainer) tone.first else Color.Transparent
-        val iconTint = if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
+        val resolvedIconTint = iconTint ?: if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
         Box(
-            modifier = Modifier.size(32.dp).clip(CircleShape).background(iconContainerColor),
+            modifier = Modifier.size(iconSize + 8.dp).clip(CircleShape).background(iconContainerColor),
             contentAlignment = Alignment.Center,
         ) {
             if (customIcon != null) {
-                customIcon(iconTint)
+                customIcon(resolvedIconTint)
             } else {
-                Icon(page.icon, null, tint = iconTint, modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = resolvedIconTint, modifier = Modifier.size(iconSize))
             }
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(page.title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                page.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = titleFontSize)
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        trailingContent?.let {
+            Spacer(Modifier.width(12.dp))
+            it()
+        }
     }
 }
 
