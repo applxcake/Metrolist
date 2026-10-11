@@ -2121,4 +2121,7 @@
     <string name="ai_openrouter_oauth_active">Mit OpenRouter angemeldet. Der API-Schlüssel unten wird ignoriert, solange du angemeldet bist.</string>
     <string name="ai_model_same_as_translation">Wie das Übersetzungsmodell</string>
     <string name="ai_model_search">Modelle suchen</string>
+    <string name="ai_model_custom_id">Benutzerdefinierte Modell-ID verwenden</string>
+    <string name="ai_model_price">%1$s Eingabe / %2$s Ausgabe pro 1M Token</string>
+    <string name="ai_model_free">Kostenlos</string>
 </resources>
