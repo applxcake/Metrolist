@@ -390,7 +390,7 @@ fun HomeScreen(
         if (enablePullToRefresh) {
             val pullToRefreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = showTopRefreshIndicator,
+                isRefreshing = isRefreshing,
                 onRefresh = {
                     isRefreshing = true
                     viewModel.shared.refresh { isRefreshing = false }
@@ -399,7 +399,7 @@ fun HomeScreen(
                 indicator = {
                     PullToRefreshDefaults.LoadingIndicator(
                         state = pullToRefreshState,
-                        isRefreshing = showTopRefreshIndicator,
+                        isRefreshing = isRefreshing,
                         modifier =
                             Modifier
                                 .align(Alignment.TopCenter)

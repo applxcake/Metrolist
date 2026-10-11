@@ -51,6 +51,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -238,7 +240,7 @@ import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MobileApp(
     database: MusicDatabase,
@@ -845,7 +847,6 @@ fun MobileApp(
                             MobileRoute.Home -> {
                                 val text = homeContentText()
                                 var isRefreshing by remember { mutableStateOf(false) }
-                                val showTopRefreshIndicator = isRefreshing || homeState.isLoading
                                 var showFloatingActions by remember { mutableStateOf(true) }
                                 val fabNestedScrollConnection =
                                     remember {
@@ -877,12 +878,19 @@ fun MobileApp(
                                     ) {
                                         val pullToRefreshState = rememberPullToRefreshState()
                                         PullToRefreshBox(
-                                            isRefreshing = showTopRefreshIndicator,
+                                            isRefreshing = isRefreshing,
                                             onRefresh = {
                                                 isRefreshing = true
                                                 homeViewModel.refresh { isRefreshing = false }
                                             },
                                             state = pullToRefreshState,
+                                            indicator = {
+                                                PullToRefreshDefaults.LoadingIndicator(
+                                                    state = pullToRefreshState,
+                                                    isRefreshing = isRefreshing,
+                                                    modifier = Modifier.align(Alignment.TopCenter),
+                                                )
+                                            },
                                             modifier = Modifier.fillMaxSize(),
                                         ) {
                                             HomeContent(

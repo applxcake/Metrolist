@@ -59,6 +59,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -139,6 +141,8 @@ import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun ArtistScreen(
@@ -270,16 +274,28 @@ private fun ArtistScreenLayout(
         }
 
         if (isPullToRefreshSupported) {
+            var userRefreshing by remember { mutableStateOf(false) }
+            val isLoadingNow by rememberUpdatedState(isLoading && hasContent)
+            // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+            LaunchedEffect(userRefreshing) {
+                if (!userRefreshing) return@LaunchedEffect
+                withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+                snapshotFlow { isLoadingNow }.first { !it }
+                userRefreshing = false
+            }
             val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = isLoading && hasContent,
-                onRefresh = onRefresh,
+                isRefreshing = userRefreshing,
+                onRefresh = {
+                    userRefreshing = true
+                    if (!isLoadingNow) onRefresh()
+                },
                 state = refreshState,
                 indicator = {
                     Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars)) {
                         PullToRefreshDefaults.LoadingIndicator(
                             state = refreshState,
-                            isRefreshing = isLoading && hasContent,
+                            isRefreshing = userRefreshing,
                         )
                     }
                 },

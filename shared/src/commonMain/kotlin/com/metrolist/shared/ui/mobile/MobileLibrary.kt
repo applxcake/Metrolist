@@ -30,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +41,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -116,6 +120,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.model.toSongItem as episodeToSongItem
 
@@ -123,6 +128,7 @@ import com.metrolist.shared.model.toSongItem as episodeToSongItem
     ExperimentalComposeUiApi::class,
     ExperimentalFoundationApi::class,
     ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
 internal fun MobileLibrary(
@@ -201,12 +207,31 @@ internal fun MobileLibrary(
 
     @Suppress("UNUSED_EXPRESSION")
     hiddenVersion
+    var userRefreshing by remember { mutableStateOf(false) }
+    val isLoadingNow by rememberUpdatedState(uiState.isLoading)
+    // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+    LaunchedEffect(userRefreshing) {
+        if (!userRefreshing) return@LaunchedEffect
+        withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+        snapshotFlow { isLoadingNow }.first { !it }
+        userRefreshing = false
+    }
     val pullToRefreshState = rememberPullToRefreshState()
     Box(modifier = modifier.fillMaxSize()) {
         PullToRefreshBox(
-            isRefreshing = uiState.isLoading,
-            onRefresh = { viewModel.refresh() },
+            isRefreshing = userRefreshing,
+            onRefresh = {
+                userRefreshing = true
+                if (!isLoadingNow) viewModel.refresh()
+            },
             state = pullToRefreshState,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = userRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
             LibraryContent(

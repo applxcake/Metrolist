@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -137,6 +138,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -741,15 +743,27 @@ fun LibraryScreen(
         if (isLandscape) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
+            var userRefreshing by remember { mutableStateOf(false) }
+            val isLoadingNow by rememberUpdatedState(uiState.isRefreshing)
+            // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+            LaunchedEffect(userRefreshing) {
+                if (!userRefreshing) return@LaunchedEffect
+                withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+                snapshotFlow { isLoadingNow }.first { !it }
+                userRefreshing = false
+            }
             val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = { if (networkAvailable) viewModel.refresh() },
+                isRefreshing = userRefreshing,
+                onRefresh = {
+                    userRefreshing = true
+                    if (networkAvailable && !isLoadingNow) viewModel.refresh()
+                },
                 state = refreshState,
                 indicator = {
                     PullToRefreshDefaults.LoadingIndicator(
                         state = refreshState,
-                        isRefreshing = uiState.isRefreshing,
+                        isRefreshing = userRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
                     )
                 },
