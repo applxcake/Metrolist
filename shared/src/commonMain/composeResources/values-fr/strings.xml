@@ -2011,4 +2011,12 @@
     <string name="update_available">Mise à jour disponible</string>
     <string name="update_version_available">La version %1$s est disponible</string>
     <string name="monthly_audience_short">auditeurs mensuels</string>
+    <string name="artist_actions">Actions liées à l\'artiste</string>
+    <string name="library_filter_playlists">Playlists</string>
+    <string name="library_filter_albums">Albums</string>
+    <string name="library_filter_podcasts">Podcasts</string>
+    <string name="library_sort_recently_added">Date d\'ajout</string>
+    <string name="library_sort_name">Nom</string>
+    <string name="uploaded_songs_empty_hint">Les titres que vous importez vers YouTube Music apparaîtront ici</string>
+    <string name="upload_action">Importer</string>
 </resources>
