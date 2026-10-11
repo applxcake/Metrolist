@@ -76,6 +76,7 @@ internal class ClusterMaskCache(
     }
 }
 
+internal const val MASK_PREWARM_SCALE = 1.25f
 internal const val WIPE_PAST = 0
 internal const val WIPE_UNLIT = 1
 internal const val WIPE_BAND = 2

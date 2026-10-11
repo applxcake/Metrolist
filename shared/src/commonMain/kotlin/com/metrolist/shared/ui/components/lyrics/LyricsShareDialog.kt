@@ -83,6 +83,7 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
@@ -163,6 +164,7 @@ fun LyricsShareDialog(
     var bitmap by remember(text, style, artwork) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(text, style, artwork, loadingArtwork) {
         if (!loadingArtwork) {
+            delay(80)
             failed = false
             try {
                 bitmap = renderLyricsImage(text, title, artist, appName, artwork, blurredArtwork, palette, style, measurer, logo, direction)

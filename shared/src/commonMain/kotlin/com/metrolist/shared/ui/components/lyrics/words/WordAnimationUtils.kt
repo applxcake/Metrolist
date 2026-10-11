@@ -911,6 +911,12 @@ internal class ClusterMeta(
     var sharedElevationCenter: Float = -1f
 }
 
+internal data class ActiveSylInfo(
+    val index: Int,
+    val lineIdx: Int,
+    val isLastOfLine: Boolean,
+)
+
 internal data class AlignedSyllable(
     val syllable: WordTimestamp,
     val startOffset: Int,

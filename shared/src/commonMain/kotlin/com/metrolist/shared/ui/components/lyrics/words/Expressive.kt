@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -553,8 +557,11 @@ internal fun ExpressiveWordAnimation(
             alignedSyllables.forEachIndexed { idx, s ->
                 val ssMs = (s.syllable.startTime * 1000).toLong()
                 val seMs = (s.syllable.endTime * 1000).toLong()
-                val isActive by remember(ssMs, seMs) { derivedStateOf { currentPositionProvider() in ssMs..seMs } }
-                val isSung by remember(seMs) { derivedStateOf { currentPositionProvider() > seMs } }
+                val isActive by remember(
+                    ssMs,
+                    seMs,
+                ) { derivedStateOf(structuralEqualityPolicy()) { currentPositionProvider() in ssMs..seMs } }
+                val isSung by remember(seMs) { derivedStateOf(structuralEqualityPolicy()) { currentPositionProvider() > seMs } }
                 LaunchedEffect(isActive, isSung, isPlaying, playbackSpeed) {
                     val currentPosition = currentPositionProvider()
                     if (!isPlaying) {
@@ -586,7 +593,7 @@ internal fun ExpressiveWordAnimation(
 
         val activeSylIdxState =
             remember(alignedSyllables) {
-                derivedStateOf {
+                derivedStateOf(structuralEqualityPolicy()) {
                     val pos = currentPositionProvider()
                     var lo = 0
                     var hi = alignedSyllables.size - 1
@@ -604,49 +611,43 @@ internal fun ExpressiveWordAnimation(
                     ans
                 }
             }
-        val activeSylIdx by activeSylIdxState
-
-        val activeS = remember(activeSylIdx, alignedSyllables) { alignedSyllables.getOrNull(activeSylIdx) }
-        val activeLineIdx =
-            remember(activeS, textLayoutResult) {
-                if (activeS != null) {
-                    textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)))
-                } else {
-                    -1
+        val activeInfoState =
+            remember(activeSylIdxState, alignedSyllables, textLayoutResult, formattedMainText) {
+                derivedStateOf(structuralEqualityPolicy()) {
+                    val idx = activeSylIdxState.value
+                    val s = alignedSyllables.getOrNull(idx)
+                    val lineIdx =
+                        if (s != null) {
+                            textLayoutResult.getLineForOffset(s.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)))
+                        } else {
+                            -1
+                        }
+                    val lastOfLine =
+                        if (idx != -1 && idx < alignedSyllables.size && lineIdx != -1) {
+                            if (idx == alignedSyllables.lastIndex) {
+                                true
+                            } else {
+                                val currentSyl = alignedSyllables[idx]
+                                val nextSyl = alignedSyllables[idx + 1]
+                                val nextLineIdx =
+                                    textLayoutResult.getLineForOffset(
+                                        nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
+                                    )
+                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                                nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
+                            }
+                        } else {
+                            false
+                        }
+                    ActiveSylInfo(idx, lineIdx, lastOfLine)
                 }
             }
-        val isActiveSylLastOfLine =
-            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult, formattedMainText) {
-                if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
-                    if (activeSylIdx == alignedSyllables.lastIndex) {
-                        true
-                    } else {
-                        val currentSyl = alignedSyllables[activeSylIdx]
-                        val nextSyl = alignedSyllables[activeSylIdx + 1]
-                        val nextLineIdx =
-                            textLayoutResult.getLineForOffset(
-                                nextSyl.startOffset.coerceIn(
-                                    0,
-                                    maxOf(
-                                        0,
-                                        formattedMainText.length - 1,
-                                    ),
-                                ),
-                            )
-                        val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
-                        val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
-                        val hasNewlineBetween = formattedMainText.substring(sOffset, eOffset).contains('\n')
-                        nextLineIdx > activeLineIdx || hasNewlineBetween
-                    }
-                } else {
-                    false
-                }
-            }
-
         val activeSylProgressState =
-            remember(activeS) {
-                derivedStateOf {
+            remember(alignedSyllables) {
+                derivedStateOf(structuralEqualityPolicy()) {
                     val currentPosition = currentPositionProvider()
+                    val activeS = alignedSyllables.getOrNull(activeSylIdxState.value)
                     if (activeS != null) {
                         val ssMs = (activeS.syllable.startTime * 1000).toLong()
                         val seMs = (activeS.syllable.endTime * 1000).toLong()
@@ -658,48 +659,56 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
-            val currentPosition = currentPositionProvider()
-            if (!isPlaying) {
-                animState.globalX.stop()
-                return@LaunchedEffect
-            }
-            if (activeSylIdx == -1) {
-                if (animState.isFirstRun) {
-                    animState.globalX.snapTo(0f)
+        LaunchedEffect(alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+            var firstEmission = animState.isFirstRun
+            snapshotFlow { activeSylIdxState.value }.collectLatest { activeSylIdx ->
+                val isFirstRun = firstEmission
+                firstEmission = false
+                val currentPosition = currentPositionProvider()
+                if (!isPlaying) {
+                    animState.globalX.stop()
+                    return@collectLatest
+                }
+                if (activeSylIdx == -1) {
+                    if (isFirstRun) {
+                        animState.globalX.snapTo(0f)
+                    } else {
+                        animState.globalX.animateTo(
+                            0f,
+                            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
+                        )
+                    }
                 } else {
-                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
-                }
-            } else {
-                val s = alignedSyllables[activeSylIdx]
-                val ssMs = (s.syllable.startTime * 1000).toLong()
-                val seMs = (s.syllable.endTime * 1000).toLong()
-                val sgStart = globalX(s.startOffset)
-                val sgEnd = globalX(s.endOffset)
-                val dur = maxOf(1L, seMs - ssMs)
-                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                val progress = elapsed.toFloat() / dur.toFloat()
-                val startValue = sgStart + (sgEnd - sgStart) * progress
+                    val s = alignedSyllables[activeSylIdx]
+                    val ssMs = (s.syllable.startTime * 1000).toLong()
+                    val seMs = (s.syllable.endTime * 1000).toLong()
+                    val sgStart = globalX(s.startOffset)
+                    val sgEnd = globalX(s.endOffset)
+                    val dur = maxOf(1L, seMs - ssMs)
+                    val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                    val progress = elapsed.toFloat() / dur.toFloat()
+                    val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                if (animState.isFirstRun || jumpedFar) {
-                    animState.globalX.snapTo(startValue)
-                }
+                    val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                    if (isFirstRun || jumpedFar) {
+                        animState.globalX.snapTo(startValue)
+                    }
 
-                val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
-                if (remainingMs > 0) {
-                    withContext(FixedMotionDurationScale) {
-                        animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                    val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
+                    if (remainingMs > 0) {
+                        withContext(FixedMotionDurationScale) {
+                            animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                        }
                     }
                 }
             }
         }
 
         val targetCS by remember(effectiveEndTimeMs) {
-            derivedStateOf { if (currentPositionProvider() > effectiveEndTimeMs) 1f else 0f }
+            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() > effectiveEndTimeMs) 1f else 0f }
         }
         val targetSS by remember(lineStartTime, effectiveEndTimeMs) {
-            derivedStateOf { if (currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f }
+            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f }
         }
 
         LaunchedEffect(targetCS) {
@@ -722,7 +731,7 @@ internal fun ExpressiveWordAnimation(
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
-            derivedStateOf {
+            derivedStateOf(structuralEqualityPolicy()) {
                 val currentPosition = currentPositionProvider()
                 currentPosition > 0L && currentPosition >= lineStartMs
             }
@@ -743,9 +752,7 @@ internal fun ExpressiveWordAnimation(
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
         val curGX by animState.globalX.asState()
-        val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
-        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
-        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
+        val finishing = { !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f) }
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
         val sylSungFactorValues = remember(sylSungFactors) { FloatArray(sylSungFactors.size) }
@@ -785,14 +792,22 @@ internal fun ExpressiveWordAnimation(
         val clusterIsGlowing = remember(clusters) { BooleanArray(clusters.size) }
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
-        var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
+        val glowPossible = remember(clusters) { clusters.any { it.isHeavy } }
 
         val lineTotalPushScratch = remember(lineCount) { FloatArray(lineCount) }
         val lineCurrentPushScratch = remember(lineCount) { FloatArray(lineCount) }
-        val maskCache =
-            remember(clusters, isActiveLine, extraPaddingPx) {
-                if (isActiveLine && isLyricsBitmapRenderingRequired) ClusterMaskCache(clusters.size, extraPaddingPx) else null
+        val maskCacheStore =
+            remember(clusters, extraPaddingPx) {
+                if (isLyricsBitmapRenderingRequired) ClusterMaskCache(clusters.size, extraPaddingPx) else null
             }
+        LaunchedEffect(maskCacheStore) {
+            val cache = maskCacheStore ?: return@LaunchedEffect
+            for (idx in clusters.indices) {
+                val vc = clusters[idx]
+                cache.obtain(idx, vc.subLayout, if (vc.isHeavy) MASK_PREWARM_SCALE else 1f, density)
+                if (idx % 4 == 3) withFrameNanos { }
+            }
+        }
         val wipeScratch = remember { WipeResult() }
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
 
@@ -827,9 +842,10 @@ internal fun ExpressiveWordAnimation(
                         }
                     }.graphicsLayer {
                         clip = false
+                        val isFinishing = finishing()
                         compositingStrategy =
                             if ((isActiveLine || isFinishing) &&
-                                anyGlowPossible
+                                glowPossible
                             ) {
                                 CompositingStrategy.Offscreen
                             } else {
@@ -838,6 +854,12 @@ internal fun ExpressiveWordAnimation(
                     },
         ) {
             val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
+            val isFinishing = finishing()
+            val activeInfo = activeInfoState.value
+            val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
+            val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx
+            val isActiveSylLastOfLine = activeInfo.isLastOfLine
+            val maskCache = if (isActiveLine) maskCacheStore else null
             val activeSylProgress = activeSylProgressState.value
             if (isActiveLine) {
                 for (i in sylSungFactorValues.indices) sylSungFactorValues[i] = sylSungFactors[i].value
@@ -977,7 +999,6 @@ internal fun ExpressiveWordAnimation(
 
                 lineTotalPushScratch[vc.lineIdx] += vc.width * (scaleX - 1f)
             }
-            anyGlowPossible = anyGlow
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
