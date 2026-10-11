@@ -13,6 +13,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -42,7 +44,7 @@ internal fun SimpleWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
-    currentPosition: Long,
+    positionProvider: () -> Long,
     adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
     lineColor: Color,
@@ -56,6 +58,7 @@ internal fun SimpleWordAnimation(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
 ) {
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1.25f
@@ -351,15 +354,17 @@ internal fun SimpleWordAnimation(
 
         val animState = remember(mainText) { LyricAnimationState() }
 
-        val activeSylIdx =
-            remember(currentPosition, alignedSyllables) {
+        val activeSylIdxState =
+            remember(alignedSyllables) {
+                derivedStateOf {
+                val pos = currentPositionProvider()
                 var lo = 0
                 var hi = alignedSyllables.size - 1
                 var ans = -1
                 while (lo <= hi) {
                     val mid = (lo + hi) / 2
                     val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
-                    if (ss <= currentPosition) {
+                    if (ss <= pos) {
                         ans = mid
                         lo = mid + 1
                     } else {
@@ -367,7 +372,9 @@ internal fun SimpleWordAnimation(
                     }
                 }
                 ans
+                }
             }
+        val activeSylIdx by activeSylIdxState
 
         val activeS = remember(activeSylIdx, alignedSyllables) { alignedSyllables.getOrNull(activeSylIdx) }
         val activeLineIdx =
@@ -406,8 +413,10 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        val activeSylProgress =
-            remember(currentPosition, activeS) {
+        val activeSylProgressState =
+            remember(activeS) {
+                derivedStateOf {
+                val currentPosition = currentPositionProvider()
                 if (activeS != null) {
                     val ssMs = (activeS.syllable.startTime * 1000).toLong()
                     val seMs = (activeS.syllable.endTime * 1000).toLong()
@@ -416,10 +425,12 @@ internal fun SimpleWordAnimation(
                 } else {
                     0f
                 }
+                }
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+            val currentPosition = currentPositionProvider()
             if (!isPlaying) {
                 animState.globalX.stop()
                 return@LaunchedEffect
@@ -458,7 +469,12 @@ internal fun SimpleWordAnimation(
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
-        val reachedLineEnd = currentPosition > 0L && currentPosition >= lineStartMs
+        val reachedLineEnd by remember(lineStartMs) {
+            derivedStateOf {
+                val currentPosition = currentPositionProvider()
+                currentPosition > 0L && currentPosition >= lineStartMs
+            }
+        }
 
         LaunchedEffect(isActiveLine, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
@@ -514,6 +530,8 @@ internal fun SimpleWordAnimation(
                         compositingStrategy = if (showWipe) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
+            val currentPosition = currentPositionProvider()
+            val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)

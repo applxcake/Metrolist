@@ -12,24 +12,23 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,23 +45,19 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.exp
-import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
 @Composable
 internal fun AppleWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
-    currentPosition: Long,
+    positionProvider: () -> Long,
     adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
     lineColor: Color,
@@ -76,6 +71,7 @@ internal fun AppleWordAnimation(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
 ) {
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1f
@@ -619,15 +615,17 @@ internal fun AppleWordAnimation(
 
         val animState = remember(mainText) { LyricAnimationState() }
 
-        val activeSylIdx =
-            remember(currentPosition, alignedSyllables) {
+        val activeSylIdxState =
+            remember(alignedSyllables) {
+                derivedStateOf {
+                val pos = currentPositionProvider()
                 var lo = 0
                 var hi = alignedSyllables.size - 1
                 var ans = -1
                 while (lo <= hi) {
                     val mid = (lo + hi) / 2
                     val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
-                    if (ss <= currentPosition) {
+                    if (ss <= pos) {
                         ans = mid
                         lo = mid + 1
                     } else {
@@ -635,7 +633,9 @@ internal fun AppleWordAnimation(
                     }
                 }
                 ans
+                }
             }
+        val activeSylIdx by activeSylIdxState
 
         val activeS = remember(activeSylIdx, alignedSyllables) { alignedSyllables.getOrNull(activeSylIdx) }
         val activeLineIdx =
@@ -674,8 +674,10 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        val activeSylProgress =
-            remember(currentPosition, activeS) {
+        val activeSylProgressState =
+            remember(activeS) {
+                derivedStateOf {
+                val currentPosition = currentPositionProvider()
                 if (activeS != null) {
                     val ssMs = (activeS.syllable.startTime * 1000).toLong()
                     val seMs = (activeS.syllable.endTime * 1000).toLong()
@@ -684,10 +686,12 @@ internal fun AppleWordAnimation(
                 } else {
                     0f
                 }
+                }
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+            val currentPosition = currentPositionProvider()
             if (!isPlaying) {
                 animState.globalX.stop()
                 return@LaunchedEffect
@@ -723,8 +727,12 @@ internal fun AppleWordAnimation(
             }
         }
 
-        val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
-        val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
+        val targetCS by remember(effectiveEndTimeMs) {
+            derivedStateOf { if (currentPositionProvider() > effectiveEndTimeMs) 1f else 0f }
+        }
+        val targetSS by remember(lineStartTime, effectiveEndTimeMs) {
+            derivedStateOf { if (currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f }
+        }
 
         LaunchedEffect(targetCS) {
             if (animState.isFirstRun) {
@@ -754,7 +762,7 @@ internal fun AppleWordAnimation(
                 if (isActiveLine) {
                     releaseAnim.snapTo(0f)
                 } else {
-                    val pos = currentPosition
+                    val pos = currentPositionProvider()
                     var wordRemaining = 0f
                     for (c in clusters) {
                         if (c.isHeavy && c.wordStartMs == hc.wordStartMs) {
@@ -797,32 +805,36 @@ internal fun AppleWordAnimation(
                         ?.startTime
                         ?.times(1000)
                 )?.toLong() ?: 0L
-            val targetElev = if (isActiveLine && currentPosition >= startMs) -elevationAmount else 0f
+            val targetElev by remember(sIdx, isActiveLine, startMs, elevationAmount) {
+                derivedStateOf { if (isActiveLine && currentPositionProvider() >= startMs) -elevationAmount else 0f }
+            }
             val elevAnim = remember(sIdx) { animState.elevationFor(packElevationKey(false, sIdx.toLong())) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(targetElev, tween(durationMillis = 1000, easing = FastOutSlowInEasing))
             }
         }
 
-        val lastLinePosition = remember { longArrayOf(-1L) }
         val seekGeneration = remember { mutableStateOf(0) }
-        SideEffect {
-            val previousPosition = lastLinePosition[0]
-            if (previousPosition >= 0L && kotlin.math.abs(currentPosition - previousPosition) > 250L) {
-                seekGeneration.value += 1
+        LaunchedEffect(Unit) {
+            var last = -1L
+            snapshotFlow { currentPositionProvider() }.collect { pos ->
+                if (last >= 0L && kotlin.math.abs(pos - last) > 250L) seekGeneration.value += 1
+                last = pos
             }
-            lastLinePosition[0] = currentPosition
         }
 
         val clusterGrowStates: List<State<Float>> =
             clusters.mapIndexed { idx, vc ->
                 val spanMs = if (vc.isHeavy) vc.emphasisSpanMs() else 1f
                 val charDelayMs = vc.charDelayMs
-                val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
+                val wordActive by remember(vc, isActiveLine) {
+                    derivedStateOf { isActiveLine && vc.isHeavy && currentPositionProvider() >= vc.wordStartMs }
+                }
                 val growAnim = animState.growAnimFor(idx)
 
                 LaunchedEffect(wordActive, isActiveLine, seekGeneration.value, isPlaying, playbackSpeed) {
                     if (!vc.isHeavy) return@LaunchedEffect
+                    val currentPosition = currentPositionProvider()
                     if (!isPlaying) {
                         growAnim.stop()
                         return@LaunchedEffect
@@ -860,7 +872,12 @@ internal fun AppleWordAnimation(
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
-        val reachedLineEnd = currentPosition > 0L && currentPosition >= lineStartMs
+        val reachedLineEnd by remember(lineStartMs) {
+            derivedStateOf {
+                val currentPosition = currentPositionProvider()
+                currentPosition > 0L && currentPosition >= lineStartMs
+            }
+        }
 
         LaunchedEffect(isActiveLine, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
@@ -901,20 +918,11 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        val maxClusterW =
-            remember(clusters) {
-                (clusters.maxOfOrNull { it.subLayout.size.width } ?: 1).coerceIn(1, 2048)
+        val maskCache =
+            remember(clusters, isActiveLine, extraPaddingPx) {
+                if (isActiveLine && isLyricsBitmapRenderingRequired) ClusterMaskCache(clusters.size, extraPaddingPx) else null
             }
-        val maxClusterH =
-            remember(clusters) {
-                (clusters.maxOfOrNull { it.subLayout.size.height } ?: 1).coerceIn(1, 2048)
-            }
-        val scratchBmp =
-            remember(maxClusterW, maxClusterH, isActiveLine) {
-                if (isActiveLine && isLyricsBitmapRenderingRequired) ImageBitmap(maxClusterW, maxClusterH) else null
-            }
-        val scratchCanvas = remember(scratchBmp) { scratchBmp?.let { GraphicsCanvas(it) } }
-        val scratchScope = remember { CanvasDrawScope() }
+        val wipeScratch = remember { WipeResult() }
         val sample = remember { EmphasisSample() }
 
         Canvas(
@@ -958,6 +966,8 @@ internal fun AppleWordAnimation(
                             }
                     },
         ) {
+            val currentPosition = currentPositionProvider()
+            val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
@@ -1076,6 +1086,10 @@ internal fun AppleWordAnimation(
 
             val pastBrush = SolidColor(pastColor)
             val unlitBrush = SolidColor(unlitColor)
+            val pastFilter = if (maskCache != null) ColorFilter.tint(pastColor) else null
+            val unlitFilter = if (maskCache != null) ColorFilter.tint(unlitColor) else null
+            val inactiveFilter =
+                if (maskCache != null && inactiveBrush != null) ColorFilter.tint(inactiveBrush.value) else null
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
@@ -1092,7 +1106,7 @@ internal fun AppleWordAnimation(
                 val isScaling = cdScale != 1.0f
                 val isElevating = clusterIsYMoving[idx]
                 val isAnimating = isActiveLine && (isScaling || isElevating)
-                if (!isLyricsBitmapRenderingRequired || !isAnimating || scratchCanvas == null || scratchBmp == null) {
+                if (maskCache == null || !isAnimating) {
                     if (isScaling) {
                         withTransform({
                             translate(topLeft.x, topLeft.y)
@@ -1170,48 +1184,8 @@ internal fun AppleWordAnimation(
                         }
                     }
                 } else {
-                    val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
-                    val h = minOf(scratchBmp.height, maxOf(1, vc.subLayout.size.height))
-                    scratchScope.draw(
-                        density = this,
-                        layoutDirection = LayoutDirection.Ltr,
-                        canvas = scratchCanvas,
-                        size = Size(w.toFloat(), h.toFloat()),
-                    ) {
-                        drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                        if (inactiveBrush != null) {
-                            drawText(
-                                textLayoutResult = vc.subLayout,
-                                topLeft = Offset.Zero,
-                                brush = inactiveBrush,
-                                shadow = LyricsClearShadow,
-                            )
-                        } else {
-                            drawWipeText(
-                                vc = vc,
-                                topLeft = Offset.Zero,
-                                cdDrawX = cdDrawX,
-                                isRtlLine = isRtlLine,
-                                lineLeft = ll,
-                                lineRight = lr,
-                                lineStart = lgs,
-                                lineWidth = lw,
-                                activeSylIdx = wipeSylIdx,
-                                activeLineIdx = wipeLineIdx,
-                                curGX = curGX,
-                                charXMap = charXMap,
-                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
-                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
-                                gradientWidth = gradientWidth,
-                                pastBrush = pastBrush,
-                                unlitBrush = unlitBrush,
-                                litColor = litColor,
-                                unlitColor = unlitColor,
-                                shadow = LyricsClearShadow,
-                                gapShift = clusterGapShifts[idx],
-                            )
-                        }
-                    }
+                    val mask = maskCache.obtain(idx, vc.subLayout, cdScale, this)
+                    val maskScale = maskCache.scaleOf(idx)
                     withTransform({
                         translate(topLeft.x, topLeft.y)
                         if (isScaling) {
@@ -1222,14 +1196,30 @@ internal fun AppleWordAnimation(
                             )
                         }
                     }) {
-                        drawImage(
-                            image = scratchBmp,
-                            srcOffset = IntOffset.Zero,
-                            srcSize = IntSize(w, h),
-                            dstOffset = IntOffset.Zero,
-                            dstSize = IntSize(w, h),
-                            filterQuality = FilterQuality.Low,
-                        )
+                        if (inactiveBrush != null) {
+                            drawMaskTinted(mask, maskScale, maskCache.padPx, inactiveFilter!!)
+                        } else {
+                            computeWipe(
+                                vc = vc,
+                                isRtlLine = isRtlLine,
+                                lineLeft = ll,
+                                lineRight = lr,
+                                lineStart = lgs,
+                                lineWidth = lw,
+                                activeSylIdx = wipeSylIdx,
+                                activeLineIdx = wipeLineIdx,
+                                curGX = curGX,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
+                                gradientWidth = gradientWidth,
+                                out = wipeScratch,
+                            )
+                            when (wipeScratch.mode) {
+                                WIPE_PAST -> drawMaskTinted(mask, maskScale, maskCache.padPx, pastFilter!!)
+                                WIPE_UNLIT -> drawMaskTinted(mask, maskScale, maskCache.padPx, unlitFilter!!)
+                                else -> drawMaskBand(mask, maskScale, maskCache.padPx, wipeScratch, litColor, unlitColor, maskCache.layerPaint)
+                            }
+                        }
                     }
                 }
             }

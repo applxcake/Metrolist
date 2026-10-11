@@ -800,68 +800,37 @@ internal fun DrawScope.drawWipeText(
     shadow: Shadow = LyricsClearShadow,
     gapShift: Float = 0f,
 ) {
-    val halfGradientWidth = gradientWidth / 2f
-    val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft
-    val localEnd = localStart + vc.width
-
-    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
-    val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
-
-    val rawLocalX = curGX - lineStart
-    val brushShift =
-        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
-            activeSylProgress * halfGradientWidth
-        } else {
-            0f
+    val wipe = WipeResult()
+    computeWipe(
+        vc = vc,
+        isRtlLine = isRtlLine,
+        lineLeft = lineLeft,
+        lineRight = lineRight,
+        lineStart = lineStart,
+        lineWidth = lineWidth,
+        activeSylIdx = activeSylIdx,
+        activeLineIdx = activeLineIdx,
+        curGX = curGX,
+        isActiveSylLastOfLine = isActiveSylLastOfLine,
+        activeSylProgress = activeSylProgress,
+        gradientWidth = gradientWidth,
+        out = wipe,
+    )
+    when (wipe.mode) {
+        WIPE_PAST -> drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
+        WIPE_UNLIT -> drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+        else -> {
+            val brush =
+                Brush.linearGradient(
+                    0.0f to litColor,
+                    0.1f to litColor,
+                    0.9f to unlitColor,
+                    1.0f to unlitColor,
+                    start = Offset(wipe.bandStart, 0f),
+                    end = Offset(wipe.bandEnd, 0f),
+                )
+            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
         }
-
-    val localX =
-        when {
-            activeSylIdx == -1 -> -gradientWidth * 2f
-            isPartOfActiveSyl -> rawLocalX + brushShift
-            vc.lineIdx < activeLineIdx -> lineWidth + gradientWidth * 2f
-            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
-            else -> rawLocalX + brushShift
-        }
-
-    if (localX >= localEnd + halfGradientWidth) {
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
-    } else if (localX <= localStart - halfGradientWidth) {
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
-    } else {
-        val relWiperX = localX - localStart
-        val bandStartRel: Float
-        val bandEndRel: Float
-        if (localX < halfGradientWidth) {
-            val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
-            val growWidth = maxOf(0.1f, gradientWidth * growProgress)
-            if (isRtlLine) {
-                bandStartRel = vc.width + localStart
-                bandEndRel = vc.width + localStart - growWidth
-            } else {
-                bandStartRel = -localStart
-                bandEndRel = growWidth - localStart
-            }
-        } else {
-            if (isRtlLine) {
-                bandStartRel = vc.width - (relWiperX - halfGradientWidth)
-                bandEndRel = vc.width - (relWiperX + halfGradientWidth)
-            } else {
-                bandStartRel = relWiperX - halfGradientWidth
-                bandEndRel = relWiperX + halfGradientWidth
-            }
-        }
-
-        val brush =
-            Brush.linearGradient(
-                0.0f to litColor,
-                0.1f to litColor,
-                0.9f to unlitColor,
-                1.0f to unlitColor,
-                start = Offset(bandStartRel, 0f),
-                end = Offset(bandEndRel, 0f),
-            )
-        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
     }
 }
 
