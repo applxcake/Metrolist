@@ -236,8 +236,6 @@ internal class CastProxyServer(
         closed = true
         runCatching { server.close() }
         workers.shutdownNow()
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
     }
 }
 

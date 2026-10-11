@@ -4,6 +4,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -309,5 +310,32 @@ class CastProtocolTest {
         assertTrue(isLocalNetworkAddress(InetAddress.getByName("172.16.0.1")))
         assertTrue(isLocalNetworkAddress(InetAddress.getByName("127.0.0.1")))
         assertFalse(isLocalNetworkAddress(InetAddress.getByName("8.8.8.8")))
+    }
+
+    @Test
+    fun proxyClosePreservesSharedOkHttpClientDispatcher() {
+        val song =
+            SongItem(
+                "id",
+                "Title",
+                "https://example.com/art",
+                listOf(ArtistTiny(null, "Artist")),
+                AlbumTiny(null, "Album"),
+            )
+        val resource =
+            PlaybackResource(
+                "id",
+                "https://r1---sn.example.googlevideo.com/videoplayback?id=media",
+                emptyMap(),
+                null,
+                Instant.DISTANT_FUTURE,
+                contentLengthBytes = 1024L,
+                mimeType = "audio/mp4",
+            )
+        val media = CastMedia(song, song.thumbnail, resource, 12_000L)
+        val proxy = CastProxyServer(InetAddress.getLoopbackAddress(), InetAddress.getLoopbackAddress(), media)
+        proxy.close()
+        assertFalse(sharedOkHttpClient.dispatcher.executorService.isShutdown)
+        assertFalse(sharedOkHttpClient.dispatcher.executorService.isTerminated)
     }
 }
