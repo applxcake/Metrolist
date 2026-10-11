@@ -166,12 +166,7 @@ fun FrameWindowScope.DesktopMenuBar(
 
     // Dynamically match appearance (light vs dark mode)
     val isDark = Settings.shared.systemInDarkTheme || ThemeUtils.getCurrentThemeIsDark()
-    val iconColor =
-        if (isDark) {
-            Color(0xFFE8E8E8)
-        } else {
-            Color(0xFF242424)
-        }
+    val iconColor = if (isDark) Color(0xFFE8E8E8) else Color(0xFF242424)
     val likedColor = Color(0xFFFF2D55)
 
     // Tinted painters for menu icons (used on non-macOS platforms)

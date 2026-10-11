@@ -336,11 +336,7 @@ private fun Modifier.miniPlayerGestures(
         },
         onHorizontalDrag = { change, dragAmount ->
             val adjustedDragAmount =
-                if (layoutDirection == LayoutDirection.Rtl) {
-                    -dragAmount
-                } else {
-                    dragAmount
-                }
+                if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
             val tryingToSwipeRight = adjustedDragAmount > 0
             val tryingToSwipeLeft = adjustedDragAmount < 0
             val allowLeft = tryingToSwipeLeft && canSkipNext
@@ -456,18 +452,9 @@ internal fun MiniPlayerCard(
             }
         }
     }
-    val backgroundColor =
-        if (useSolidBlackMiniPlayer) {
-            Color.Black
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        }
+    val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val contentColor =
-        if (useSolidBlackMiniPlayer || useGradientMiniPlayer) {
-            Color.White
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
+        if (useSolidBlackMiniPlayer || useGradientMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }
@@ -484,12 +471,7 @@ internal fun MiniPlayerCard(
             label = "miniPlayerScale",
         )
 
-    val cornerRadius =
-        if (isModern) {
-            ModernMiniPlayerHeight / 2
-        } else {
-            16.dp
-        }
+    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     Card(
         modifier =

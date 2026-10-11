@@ -239,14 +239,7 @@ object DownloadManager {
         name: String,
         isImage: Boolean = false,
     ): File {
-        val base =
-            (
-                if (isImage) {
-                    getDefaultDownloadDir()
-                } else {
-                    downloadBaseDir
-                }
-            ).canonicalFile
+        val base = (if (isImage) getDefaultDownloadDir() else downloadBaseDir).canonicalFile
         val file = File(base, name).canonicalFile
         require(file.parentFile == base) { "Invalid download path" }
         return file
@@ -476,34 +469,19 @@ object DownloadManager {
                             }
                             return@execute null
                         }
-                        val limit =
-                            if (isImage) {
-                                MAX_THUMBNAIL_BYTES
-                            } else {
-                                MAX_AUDIO_BYTES
-                            }
+                        val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
                         val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
                         totalBytes?.let { if (it > limit) return@execute null }
                         val destination =
                             fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
                         val pendingFile = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
                         temp = pendingFile
-                        val targetBaseDir =
-                            if (isImage) {
-                                getDefaultDownloadDir()
-                            } else {
-                                downloadBaseDir
-                            }
+                        val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
                         if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
                             return@execute null
                         }
                         var written = 0L
-                        val bufferSize =
-                            if (isImage) {
-                                DEFAULT_BUFFER_SIZE
-                            } else {
-                                64 * 1024
-                            }
+                        val bufferSize = if (isImage) DEFAULT_BUFFER_SIZE else 64 * 1024
                         pendingFile.outputStream().use { output ->
                             response.bodyAsChannel().toInputStream().use { input ->
                                 val buffer = ByteArray(bufferSize)
@@ -520,12 +498,7 @@ object DownloadManager {
                             }
                             output.flush()
                         }
-                        val minimum =
-                            if (isImage) {
-                                MIN_THUMBNAIL_BYTES
-                            } else {
-                                MIN_AUDIO_BYTES
-                            }
+                        val minimum = if (isImage) MIN_THUMBNAIL_BYTES else MIN_AUDIO_BYTES
                         if (written < minimum || (totalBytes != null && written != totalBytes)) return@execute null
                         if (!promoteTempFile(pendingFile, destination, minimum)) return@execute null
                         destination.absolutePath

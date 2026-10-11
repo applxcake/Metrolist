@@ -100,12 +100,7 @@ internal class AndroidDeviceConnectPlayback(
                 val startedAt = SystemClock.elapsedRealtime()
 
                 fun targetPosition(): Long {
-                    val elapsed =
-                        if (desired.playing) {
-                            ((SystemClock.elapsedRealtime() - startedAt) * desired.speed).toLong()
-                        } else {
-                            0L
-                        }
+                    val elapsed = if (desired.playing) ((SystemClock.elapsedRealtime() - startedAt) * desired.speed).toLong() else 0L
                     val target = (positionMs + elapsed).coerceAtLeast(0L)
                     return desired.durationMs.takeIf { it > 0L }?.let { target.coerceAtMost(it) } ?: target
                 }

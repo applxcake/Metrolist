@@ -133,12 +133,7 @@ fun BottomSheet(
     val density = LocalDensity.current
     val reduceVisualEffects = rememberReduceVisualEffects()
     // Per-draw alpha avoids a full-screen offscreen buffer per faded layer during the sheet animation.
-    val fadeStrategy =
-        if (reduceVisualEffects) {
-            CompositingStrategy.ModulateAlpha
-        } else {
-            CompositingStrategy.Auto
-        }
+    val fadeStrategy = if (reduceVisualEffects) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val mandatoryGestureBottom by rememberUpdatedState(WindowInsets.mandatorySystemGestures.getBottom(density))

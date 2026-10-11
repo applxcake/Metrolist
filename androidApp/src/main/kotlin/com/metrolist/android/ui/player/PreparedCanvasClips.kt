@@ -49,12 +49,7 @@ internal suspend fun prepareCanvasClips(
             }
         require(selectedClips.isNotEmpty()) { "Canvas video has no clip duration" }
         val webm = format.getString(MediaFormat.KEY_MIME) in setOf("video/x-vnd.on2.vp8", "video/x-vnd.on2.vp9")
-        val container =
-            if (webm) {
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
-            } else {
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
-            }
+        val container = if (webm) MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
         val writer = MediaMuxer(output.absolutePath, container).also { muxer = it }
         if (format.containsKey(MediaFormat.KEY_ROTATION)) writer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
         val outputTrack = writer.addTrack(format)
@@ -83,12 +78,7 @@ internal suspend fun prepareCanvasClips(
                 val read = extractor.readSampleData(buffer, 0)
                 check(read == size.toInt()) { "Incomplete Canvas sample" }
                 check(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) { "Encrypted Canvas sample" }
-                val flags =
-                    if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-                        MediaCodec.BUFFER_FLAG_KEY_FRAME
-                    } else {
-                        0
-                    }
+                val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 info.set(0, read, timelineUs + sampleTime - startUs, flags)
                 writer.writeSampleData(outputTrack, buffer, info)
                 if (sampleTime > lastUs) {

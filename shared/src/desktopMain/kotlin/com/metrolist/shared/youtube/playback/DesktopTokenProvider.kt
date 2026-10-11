@@ -178,12 +178,7 @@ class DesktopTokenProvider internal constructor(
                             }?.let { PotResponse(it, visitorData) }
                     val (playerToken, streamingToken) =
                         coroutineScope {
-                            val playerRequest =
-                                if (cachedPlayerToken == null) {
-                                    async { requestToken(visitorData) }
-                                } else {
-                                    null
-                                }
+                            val playerRequest = if (cachedPlayerToken == null) async { requestToken(visitorData) } else null
                             val streamingRequest = async { requestToken(videoId) }
                             (cachedPlayerToken ?: checkNotNull(playerRequest).await()) to streamingRequest.await()
                         }

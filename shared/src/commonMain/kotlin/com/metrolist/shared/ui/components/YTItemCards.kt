@@ -428,12 +428,7 @@ fun YTGridItem(
             modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
             contentAlignment = Alignment.Center,
         ) {
-            val aspectRatio =
-                if (squareArtwork) {
-                    1f
-                } else {
-                    (item as? SongItem)?.previewAspectRatio ?: 1f
-                }
+            val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
             val imageModifier =
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
@@ -660,12 +655,7 @@ fun YTListItem(
                 .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shape =
-            if (item is ArtistItem) {
-                artistArtworkShape(item.id)
-            } else {
-                RoundedCornerShape(4.dp)
-            }
+        val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)
 
         Box(
             modifier =
@@ -864,12 +854,7 @@ private fun SongSubtitle(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
         val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
-        val suffix =
-            if (artistWidth.toLong() + full.width <= constraints.maxWidth) {
-                full
-            } else {
-                measurables[2].measure(loose)
-            }
+        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else measurables[2].measure(loose)
         val artist = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - suffix.width).coerceAtLeast(0)))
         val width = constraints.constrainWidth(artist.width + suffix.width)
         val height = constraints.constrainHeight(maxOf(artist.height, suffix.height))

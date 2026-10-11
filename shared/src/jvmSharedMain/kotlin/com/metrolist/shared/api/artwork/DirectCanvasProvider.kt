@@ -361,12 +361,7 @@ class DirectCanvasProvider(
         val script =
             Regex("""<script type="module" crossorigin src="([^"]+\.js)"""").find(html)?.groupValues?.get(1)
                 ?: Regex("""/assets/index[^"'\s]*\.js""").find(html)?.value ?: return null
-        val scriptUrl =
-            if (script.startsWith('/')) {
-                "https://music.apple.com$script"
-            } else {
-                script
-            }
+        val scriptUrl = if (script.startsWith('/')) "https://music.apple.com$script" else script
         if (!trustedHost(scriptUrl, setOf("music.apple.com"))) return null
         val bundle = http.prepareGet(scriptUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(16 * 1024 * 1024)
         if (!bundle.status.isSuccess()) return null

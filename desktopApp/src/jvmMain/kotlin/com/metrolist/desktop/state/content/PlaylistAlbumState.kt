@@ -191,11 +191,7 @@ object PlaylistAlbumState {
                         val dao = database.dao()
                         val existing = dao.findPlaylistEntity(id)
                         val bookmarkedAt =
-                            if (bookmarked) {
-                                Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                            } else {
-                                null
-                            }
+                            if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
                         dao.upsert(
                             existing?.copy(
                                 name = playlist.title,
@@ -414,12 +410,7 @@ object PlaylistAlbumState {
         val reorderedRaw = rawSongs.toMutableList()
         val moving = reorderedRaw.removeAt(rawFrom)
         val adjustedTarget = reorderedRaw.indexOfFirst { it.playlistSetVideoId == targetSetVideoId }
-        val insertionIndex =
-            if (offset < 0) {
-                adjustedTarget
-            } else {
-                adjustedTarget + 1
-            }
+        val insertionIndex = if (offset < 0) adjustedTarget else adjustedTarget + 1
         reorderedRaw.add(insertionIndex.coerceIn(0, reorderedRaw.size), moving)
         val successor = reorderedRaw.getOrNull(reorderedRaw.indexOf(moving) + 1)?.playlistSetVideoId
         AppState.scope.launch {

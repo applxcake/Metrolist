@@ -69,12 +69,7 @@ class ClientHealthTracker(
     private fun healthAdjustment(health: ClientHealth): Int {
         val successBonus = min(health.successes, MAX_SUCCESS_BONUS_COUNT) * SUCCESS_BONUS
         val failurePenalty = min(health.consecutiveFailures, MAX_CONSECUTIVE_FAILURES) * FAILURE_PENALTY
-        val cooldownPenalty =
-            if ((health.cooldownUntilMs ?: 0L) > nowMs()) {
-                COOLDOWN_PENALTY
-            } else {
-                0
-            }
+        val cooldownPenalty = if ((health.cooldownUntilMs ?: 0L) > nowMs()) COOLDOWN_PENALTY else 0
         return successBonus - failurePenalty - cooldownPenalty
     }
 
@@ -95,12 +90,7 @@ class ClientHealthTracker(
     ) {
         synchronized(persistenceLock) {
             synchronized(lock) {
-                val healthByClient =
-                    if (persistenceEnabled) {
-                        load()
-                    } else {
-                        state.value
-                    }
+                val healthByClient = if (persistenceEnabled) load() else state.value
                 val key = key(clientId, scope)
                 val current = healthByClient[key] ?: ClientHealth()
                 state.value =
@@ -126,12 +116,7 @@ class ClientHealthTracker(
         val timestamp = nowMs()
         synchronized(persistenceLock) {
             synchronized(lock) {
-                val healthByClient =
-                    if (persistenceEnabled) {
-                        load()
-                    } else {
-                        state.value
-                    }
+                val healthByClient = if (persistenceEnabled) load() else state.value
                 val key = key(clientId, scope)
                 val current = healthByClient[key] ?: ClientHealth()
                 val consecutive = current.consecutiveFailures + 1
@@ -190,12 +175,7 @@ class ClientHealthTracker(
     ) {
         synchronized(persistenceLock) {
             synchronized(lock) {
-                val persisted =
-                    if (persistenceEnabled) {
-                        load()
-                    } else {
-                        state.value
-                    }
+                val persisted = if (persistenceEnabled) load() else state.value
                 state.value =
                     if (clientId == null) {
                         emptyMap()

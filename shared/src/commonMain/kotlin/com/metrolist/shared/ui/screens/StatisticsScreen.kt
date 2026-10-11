@@ -448,12 +448,7 @@ fun StatisticsDetailScreen(
             verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
         ) {
             items(items, key = { it.id }) { item ->
-                val artworkShape =
-                    if (item.circularArtwork) {
-                        CircleShape
-                    } else {
-                        RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
-                    }
+                val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
                 val isTrack = item.id.startsWith("track:")
                 Column(
                     Modifier

@@ -171,12 +171,7 @@ internal fun lrcToMlx(
             val min = match.groupValues[1].toLong()
             val sec = match.groupValues[2].toLong()
             val msRaw = match.groupValues[3].toLong()
-            val ms =
-                if (match.groupValues[3].length == 2) {
-                    msRaw * 10L
-                } else {
-                    msRaw
-                }
+            val ms = if (match.groupValues[3].length == 2) msRaw * 10L else msRaw
             val time = min * 60_000L + sec * 1_000L + ms
             val text = match.groupValues[4].trim()
             if (text.isNotBlank()) {

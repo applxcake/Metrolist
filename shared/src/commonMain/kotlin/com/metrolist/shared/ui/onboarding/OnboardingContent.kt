@@ -143,12 +143,7 @@ fun OnboardingContent(
         }
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight
-            val gutter =
-                if (wide) {
-                    56.dp
-                } else {
-                    24.dp
-                }
+            val gutter = if (wide) 56.dp else 24.dp
             val stageWidth = minOf(maxWidth, 600.dp)
             val availableHeight = maxHeight
             Column(Modifier.width(stageWidth).fillMaxHeight().align(Alignment.Center)) {
@@ -157,12 +152,7 @@ fun OnboardingContent(
                     contentKey = { it.step },
                     modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
                     transitionSpec = {
-                        val direction =
-                            if (targetState.step > initialState.step) {
-                                1
-                            } else {
-                                -1
-                            }
+                        val direction = if (targetState.step > initialState.step) 1 else -1
                         slideInHorizontally(tween(320)) { direction * it } togetherWith
                             slideOutHorizontally(tween(320)) { -direction * it }
                     },

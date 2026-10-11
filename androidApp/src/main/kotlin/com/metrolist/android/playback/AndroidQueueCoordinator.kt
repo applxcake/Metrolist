@@ -519,12 +519,7 @@ internal class AndroidQueueCoordinator(
                 isBlocked = { song -> isSongBlocked(song.id) },
                 songsOnly = player.queueSnapshots.value.recommendationsSongsOnly,
             )
-        val additions =
-            if (limit != null && limit > 0) {
-                rawAdditions.take(limit)
-            } else {
-                rawAdditions
-            }
+        val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
 
         val chips = page.chips.ifEmpty { queueChipsState.value }
         queueChipsState.value = selectedChipId?.let(chips::selectRadioQueueChip) ?: chips

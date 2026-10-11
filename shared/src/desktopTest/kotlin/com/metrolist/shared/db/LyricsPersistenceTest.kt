@@ -248,12 +248,7 @@ class LyricsPersistenceTest {
                                 releaseWrite.complete(Unit)
                                 runCurrent()
                             }
-                            val provider =
-                                if (secondIsCustom) {
-                                    LOCAL_LYRICS_PROVIDER
-                                } else {
-                                    "Selected"
-                                }
+                            val provider = if (secondIsCustom) LOCAL_LYRICS_PROVIDER else "Selected"
                             assertEquals(secondLyrics, actualDao.cachedLyrics(song.id)?.lyrics)
                             assertEquals(provider, actualDao.cachedLyrics(song.id)?.provider)
                             assertEquals(350, actualDao.cachedLyrics(song.id)?.offsetMs)

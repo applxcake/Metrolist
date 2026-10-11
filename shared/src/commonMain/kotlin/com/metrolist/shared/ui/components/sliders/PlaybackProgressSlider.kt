@@ -69,18 +69,8 @@ fun PlaybackProgressSlider(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val dragging by interactionSource.collectIsDraggedAsState()
-    val activeColor =
-        if (enabled) {
-            colors.activeTrackColor
-        } else {
-            colors.disabledActiveTrackColor
-        }
-    val inactiveColor =
-        if (enabled) {
-            colors.inactiveTrackColor
-        } else {
-            colors.disabledInactiveTrackColor
-        }
+    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
     val reduceVisualEffects = rememberReduceVisualEffects()
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val motionEnabled = animate && !reduceVisualEffects && motionScale > 0f
@@ -163,12 +153,7 @@ fun PlaybackProgressSlider(
                             )
                         }
                         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
-                            val fraction =
-                                if (layoutDirection == LayoutDirection.Rtl) {
-                                    1f - state.value
-                                } else {
-                                    state.value
-                                }
+                            val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - state.value else state.value
                             drawCircle(
                                 color = if (enabled) colors.thumbColor else colors.disabledThumbColor,
                                 radius = 8.dp.toPx(),

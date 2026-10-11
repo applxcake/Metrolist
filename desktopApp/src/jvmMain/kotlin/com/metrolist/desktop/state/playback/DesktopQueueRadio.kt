@@ -98,12 +98,7 @@ internal class DesktopQueueRadio(
                     queuedIds.add(song.id)
                     changed = true
                 }
-                val next =
-                    if (playImmediately) {
-                        queue.getNext()
-                    } else {
-                        null
-                    }
+                val next = if (playImmediately) queue.getNext() else null
                 if (changed || next != null) onQueueChanged()
                 next
             } catch (cancelled: CancellationException) {

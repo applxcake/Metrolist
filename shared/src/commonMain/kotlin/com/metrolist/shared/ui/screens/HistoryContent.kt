@@ -577,12 +577,7 @@ private fun groupHistory(
     val groups = LinkedHashMap<String, MutableList<HistoryEntryUi>>()
     entries.forEach { entry ->
         val bucket = historyDateBucket(entry.playedAt, nowMs)
-        val title =
-            if (bucket == HistoryDateBucket.MONTH) {
-                formatMonth(entry.playedAt)
-            } else {
-                bucketLabels.getValue(bucket)
-            }
+        val title = if (bucket == HistoryDateBucket.MONTH) formatMonth(entry.playedAt) else bucketLabels.getValue(bucket)
         groups.getOrPut(title) { mutableListOf() }.add(entry)
     }
     return groups

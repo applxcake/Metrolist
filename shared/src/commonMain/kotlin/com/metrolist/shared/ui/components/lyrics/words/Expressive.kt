@@ -313,12 +313,7 @@ internal fun ExpressiveWordAnimation(
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                    val hEnd =
-                        if (li == eli) {
-                            textLayoutResult.getHorizontalPosition(end, true)
-                        } else {
-                            textLayoutResult.getLineRight(li)
-                        }
+                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -396,21 +391,11 @@ internal fun ExpressiveWordAnimation(
                             m.normX = if (sw > 0f) ((cc - ssx) / sw) * 2f - 1f else 0f
                             m.charDelayMs = (baseDelayPerChar * charIdx).toLong()
 
-                            val positionInWord =
-                                if (numChars > 1) {
-                                    charIdx.toFloat() / (numChars - 1).toFloat()
-                                } else {
-                                    0f
-                                }
+                            val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
                             val decayFactor = 1.0f - positionInWord * maxDecayRate
                             val charProgress = intensity * decayFactor
 
-                            val baseGrowth =
-                                if (numChars <= 3) {
-                                    0.04f
-                                } else {
-                                    0.03f
-                                }
+                            val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
                             m.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
                             m.charShadowIntensity = 0.15f + charProgress * 0.2f
 
@@ -733,12 +718,7 @@ internal fun ExpressiveWordAnimation(
             }
         }
 
-        val lineEndX =
-            if (alignedSyllables.isEmpty()) {
-                0f
-            } else {
-                globalX(alignedSyllables.last().endOffset)
-            }
+        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
@@ -764,18 +744,8 @@ internal fun ExpressiveWordAnimation(
 
         val curGX by animState.globalX.asState()
         val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
-        val wipeSylIdx =
-            if (isFinishing) {
-                lastSylIdx
-            } else {
-                activeSylIdx
-            }
-        val wipeLineIdx =
-            if (isFinishing) {
-                lineCount - 1
-            } else {
-                activeLineIdx
-            }
+        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
+        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
         val sylSungFactorValues = remember(sylSungFactors) { FloatArray(sylSungFactors.size) }
@@ -834,12 +804,7 @@ internal fun ExpressiveWordAnimation(
                     .layout { measurable, constraints ->
                         val extraPx = extraPaddingPx.toInt()
                         val totalExtraPx = (lineCount * lineExtraHeight).toInt()
-                        val bottomMargin =
-                            if (hasSyllableRomanization) {
-                                (fontSizePx * 0.25f).toInt()
-                            } else {
-                                0
-                            }
+                        val bottomMargin = if (hasSyllableRomanization) (fontSizePx * 0.25f).toInt() else 0
                         val originalHeight = textLayoutResult.size.height + totalExtraPx + bottomMargin
                         val newConstraints =
                             if (constraints.hasBoundedWidth) {
@@ -856,12 +821,7 @@ internal fun ExpressiveWordAnimation(
                                 )
                             }
                         val placeable = measurable.measure(newConstraints)
-                        val originalWidth =
-                            if (constraints.hasBoundedWidth) {
-                                constraints.maxWidth
-                            } else {
-                                placeable.width - extraPx * 2
-                            }
+                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
                         layout(originalWidth, originalHeight) {
                             placeable.placeRelative(-extraPx, -extraPx)
                         }
@@ -877,12 +837,7 @@ internal fun ExpressiveWordAnimation(
                             }
                     },
         ) {
-            val currentPosition =
-                if (isActiveLine) {
-                    currentPositionProvider()
-                } else {
-                    0L
-                }
+            val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
             val activeSylProgress = activeSylProgressState.value
             if (isActiveLine) {
                 for (i in sylSungFactorValues.indices) sylSungFactorValues[i] = sylSungFactors[i].value
@@ -890,18 +845,8 @@ internal fun ExpressiveWordAnimation(
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
-            val pastColor =
-                if (curColorState <= 0f) {
-                    litColor
-                } else {
-                    lerp(litColor, unlitColor, curColorState)
-                }
-            val lineColorValue =
-                if (isActiveLine || isFinishing) {
-                    Color.Unspecified
-                } else {
-                    lineColor()
-                }
+            val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
+            val lineColorValue = if (isActiveLine || isFinishing) Color.Unspecified else lineColor()
             val inactiveBrush =
                 if (!isActiveLine && !isFinishing) {
                     SolidColor(lerp(lineColorValue, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
@@ -970,12 +915,7 @@ internal fun ExpressiveWordAnimation(
                     val inWordGroup = sylIdx != -1 && sylGroupSize[sylIdx] > 1
                     val isNextOfDash = sylIdx != -1 && sylIsNextOfDash[sylIdx]
                     if (isActiveLine && (inWordGroup || isNextOfDash)) {
-                        val groupPos =
-                            if (sylIdx != -1) {
-                                sylGroupPos[sylIdx]
-                            } else {
-                                0
-                            }
+                        val groupPos = if (sylIdx != -1) sylGroupPos[sylIdx] else 0
                         val timeSinceEnd = (currentPosition - wEndMs).toFloat()
                         val exitDuration = 600f
                         val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
@@ -1003,12 +943,7 @@ internal fun ExpressiveWordAnimation(
                                 crescendoDeltaY = base + springPart
                             }
                         } else if (inWordGroup) {
-                            val boost =
-                                if (sungFactor > 0f) {
-                                    0.02f * (1f - sungFactor)
-                                } else {
-                                    0f
-                                }
+                            val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
                             val base = (groupPos * baseScalePerSegment) + boost
                             crescendoDeltaX = base
                             crescendoDeltaY = base
@@ -1021,12 +956,7 @@ internal fun ExpressiveWordAnimation(
                     if (!isWordSung && sungFactor > 0.001f) {
                         val wDurMs = (wEndMs - wStartMs)
                         val sylIdxForFactor = vc.syllableIndex
-                        val wordLenChars =
-                            if (sylIdxForFactor != -1) {
-                                sylTextLen[sylIdxForFactor]
-                            } else {
-                                (vc.end - vc.start).coerceAtLeast(1)
-                            }
+                        val wordLenChars = if (sylIdxForFactor != -1) sylTextLen[sylIdxForFactor] else (vc.end - vc.start).coerceAtLeast(1)
                         val impactRatio = wDurMs.toFloat() / wordLenChars
                         val fadeFactor = (sungFactor * 5f).coerceIn(0f, 1f) * ((1f - sungFactor) * 8f).coerceIn(0f, 1f)
                         val impactFactor =
@@ -1116,24 +1046,10 @@ internal fun ExpressiveWordAnimation(
 
             val pastBrush = SolidColor(pastColor)
             val unlitBrush = SolidColor(unlitColor)
-            val pastFilter =
-                if (maskCache != null) {
-                    ColorFilter.tint(pastColor)
-                } else {
-                    null
-                }
-            val unlitFilter =
-                if (maskCache != null) {
-                    ColorFilter.tint(unlitColor)
-                } else {
-                    null
-                }
+            val pastFilter = if (maskCache != null) ColorFilter.tint(pastColor) else null
+            val unlitFilter = if (maskCache != null) ColorFilter.tint(unlitColor) else null
             val inactiveFilter =
-                if (maskCache != null && inactiveBrush != null) {
-                    ColorFilter.tint(inactiveBrush.value)
-                } else {
-                    null
-                }
+                if (maskCache != null && inactiveBrush != null) ColorFilter.tint(inactiveBrush.value) else null
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]

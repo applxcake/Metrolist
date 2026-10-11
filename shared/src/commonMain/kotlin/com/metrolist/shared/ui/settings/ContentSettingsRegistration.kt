@@ -39,12 +39,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
             append(blocklistDescription)
             val sourceName = AiSlopBlocklist.CONTRIBUTION_URL.substringAfterLast('/')
             val sourceIndex = blocklistDescription.indexOf(sourceName)
-            val start =
-                if (sourceIndex >= 0) {
-                    sourceIndex
-                } else {
-                    length.also { append(" ") } + 1
-                }
+            val start = if (sourceIndex >= 0) sourceIndex else length.also { append(" ") } + 1
             if (sourceIndex < 0) append(AiSlopBlocklist.CONTRIBUTION_URL)
             addLink(
                 LinkAnnotation.Url(

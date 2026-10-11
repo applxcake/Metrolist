@@ -68,11 +68,7 @@ internal fun mergeSelectedQueueSong(
 ): SongItem {
     if (selectedSong.id == sourceSongAtSelection.id) return currentQueueSong
     val customTitle =
-        if (sourceSongAtSelection.customTitle != currentQueueSong.customTitle) {
-            currentQueueSong.customTitle
-        } else {
-            selectedSong.customTitle
-        }
+        if (sourceSongAtSelection.customTitle != currentQueueSong.customTitle) currentQueueSong.customTitle else selectedSong.customTitle
     val customArtist =
         if (sourceSongAtSelection.customArtist !=
             currentQueueSong.customArtist

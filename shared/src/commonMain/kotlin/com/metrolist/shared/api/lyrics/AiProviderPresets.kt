@@ -157,12 +157,7 @@ object AiProviderPresets {
 
     /** Resolves stored ids, including the legacy "Custom" entry. */
     fun find(id: String): AiProviderPreset? {
-        val resolved =
-            if (id == LEGACY_CUSTOM) {
-                "OpenAI-compatible"
-            } else {
-                id
-            }
+        val resolved = if (id == LEGACY_CUSTOM) "OpenAI-compatible" else id
         return all.firstOrNull { it.id == resolved }
     }
 

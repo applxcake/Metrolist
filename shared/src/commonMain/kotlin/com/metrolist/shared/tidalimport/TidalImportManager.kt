@@ -107,18 +107,8 @@ class TidalImportManager internal constructor(
         val sid = sessionId ?: error("Sign in to Tidal first")
         val uid = userId ?: error("Sign in to Tidal first")
         val favorites = playlist.type == PlaylistType.FAVORITES
-        val path =
-            if (favorites) {
-                "users/$uid/favorites/tracks"
-            } else {
-                "playlists/${playlist.id}/tracks"
-            }
-        val playlistName =
-            if (favorites) {
-                likedSongsName
-            } else {
-                playlist.name
-            }
+        val path = if (favorites) "users/$uid/favorites/tracks" else "playlists/${playlist.id}/tracks"
+        val playlistName = if (favorites) likedSongsName else playlist.name
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
         var offset = 0
         val limit = 50

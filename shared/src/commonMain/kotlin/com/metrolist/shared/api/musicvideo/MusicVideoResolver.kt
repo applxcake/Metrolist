@@ -376,12 +376,7 @@ class MusicVideoResolver(
     }
 
     private fun isExpired(entry: CacheEntry): Boolean {
-        val ttlMs =
-            if (entry.videoId != null) {
-                CACHE_FOUND_TTL_MS
-            } else {
-                CACHE_NEGATIVE_TTL_MS
-            }
+        val ttlMs = if (entry.videoId != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
         return clock.nowMs() - entry.cachedAtMs > ttlMs
     }
 
@@ -390,12 +385,7 @@ class MusicVideoResolver(
         val iterator = cache.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next().value
-            val ttlMs =
-                if (entry.videoId != null) {
-                    CACHE_FOUND_TTL_MS
-                } else {
-                    CACHE_NEGATIVE_TTL_MS
-                }
+            val ttlMs = if (entry.videoId != null) CACHE_FOUND_TTL_MS else CACHE_NEGATIVE_TTL_MS
             if (nowMs - entry.cachedAtMs > ttlMs) iterator.remove()
         }
         while (cache.size > CACHE_MAX_ENTRIES) {
@@ -476,12 +466,7 @@ class MusicVideoResolver(
                 else -> artists.take(2).joinToString(" ")
             }
         val cleanTitle = song.title.trim()
-        val base =
-            if (artistPart.isBlank()) {
-                cleanTitle
-            } else {
-                "$cleanTitle $artistPart"
-            }
+        val base = if (artistPart.isBlank()) cleanTitle else "$cleanTitle $artistPart"
         return if (includeOfficial) "$base official video" else base
     }
 
@@ -491,12 +476,7 @@ class MusicVideoResolver(
                 .map { MusicVideoMatcher.normalizeName(it.name) }
                 .filter { it.isNotBlank() }
                 .sorted()
-        val artistPart =
-            if (artists.isEmpty()) {
-                ""
-            } else {
-                artists.joinToString(",")
-            }
+        val artistPart = if (artists.isEmpty()) "" else artists.joinToString(",")
         return "v:${item.id}|$artistPart|${MusicVideoMatcher.normalizeTitle(item.title)}"
     }
 

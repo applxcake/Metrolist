@@ -132,12 +132,7 @@ internal fun deviceConnectSegmentedShapes(
     count: Int,
 ): ListItemShapes {
     val shapes = ListItemDefaults.segmentedShapes(index, count)
-    val groupedShape =
-        if (count == 1) {
-            shapes.selectedShape
-        } else {
-            shapes.shape
-        }
+    val groupedShape = if (count == 1) shapes.selectedShape else shapes.shape
     return shapes.copy(
         shape = groupedShape,
         selectedShape = groupedShape,
@@ -177,11 +172,7 @@ internal fun deviceConnectSegmentedColors(
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
     val disabledContentColor =
-        if (offline) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        } else {
-            contentColor
-        }
+        if (offline) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else contentColor
     return ListItemDefaults.segmentedColors(
         containerColor = containerColor,
         contentColor = contentColor,

@@ -664,12 +664,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             sourceInputStream?.let { is_ ->
-                val bis =
-                    if (is_ is SeekableMediaInput || is_.markSupported()) {
-                        is_
-                    } else {
-                        BufferedInputStream(is_)
-                    }
+                val bis = if (is_ is SeekableMediaInput || is_.markSupported()) is_ else BufferedInputStream(is_)
                 if (bis.markSupported()) bis.mark(maximumSize)
                 sourceInputStream = bis
                 oc = avformat_alloc_context()
@@ -768,12 +763,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             video_st?.let { st ->
-                var codec =
-                    if (videoCodecName != null) {
-                        avcodec_find_decoder_by_name(videoCodecName)
-                    } else {
-                        null
-                    }
+                var codec = if (videoCodecName != null) avcodec_find_decoder_by_name(videoCodecName) else null
                 if (codec == null) codec = avcodec_find_decoder(video_par!!.codec_id())
                 if (codec ==
                     null
@@ -905,12 +895,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             audio_st?.let { st ->
-                var codec =
-                    if (audioCodecName != null) {
-                        avcodec_find_decoder_by_name(audioCodecName)
-                    } else {
-                        null
-                    }
+                var codec = if (audioCodecName != null) avcodec_find_decoder_by_name(audioCodecName) else null
                 if (codec == null) codec = avcodec_find_decoder(audio_par!!.codec_id())
                 if (codec ==
                     null
@@ -946,18 +931,8 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     private fun initPictureRGB() {
-        val width =
-            if (super.imageWidth > 0) {
-                super.imageWidth
-            } else {
-                video_c?.takeUnless { it.isNull }?.width() ?: 0
-            }
-        val height =
-            if (super.imageHeight > 0) {
-                super.imageHeight
-            } else {
-                video_c?.takeUnless { it.isNull }?.height() ?: 0
-            }
+        val width = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        val height = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: 0
         if (width <= 0 || height <= 0) return
 
         when (imageMode) {
@@ -1071,18 +1046,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                         pic
                     }
 
-                val srcW =
-                    if (sourceFrame.width() > 0) {
-                        sourceFrame.width()
-                    } else {
-                        video_c?.takeUnless { it.isNull }?.width() ?: 0
-                    }
-                val srcH =
-                    if (sourceFrame.height() > 0) {
-                        sourceFrame.height()
-                    } else {
-                        video_c?.takeUnless { it.isNull }?.height() ?: 0
-                    }
+                val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+                val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
                 val srcFmt = sourceFrame.format()
                 val dstFmt = pixelFormat
                 val dstW = frame!!.imageWidth
@@ -1183,18 +1148,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                 pic
             }
 
-        val srcW =
-            if (sourceFrame.width() > 0) {
-                sourceFrame.width()
-            } else {
-                video_c?.takeUnless { it.isNull }?.width() ?: 0
-            }
-        val srcH =
-            if (sourceFrame.height() > 0) {
-                sourceFrame.height()
-            } else {
-                video_c?.takeUnless { it.isNull }?.height() ?: 0
-            }
+        val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
         val srcFmt = sourceFrame.format()
         val dstFmt = pixelFormat
 
@@ -1308,18 +1263,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                 pic
             }
 
-        val srcW =
-            if (sourceFrame.width() > 0) {
-                sourceFrame.width()
-            } else {
-                video_c?.takeUnless { it.isNull }?.width() ?: 0
-            }
-        val srcH =
-            if (sourceFrame.height() > 0) {
-                sourceFrame.height()
-            } else {
-                video_c?.takeUnless { it.isNull }?.height() ?: 0
-            }
+        val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
+        val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
         if (!canDirectCopyPlanar(srcW, srcH, destinationWidth, destinationHeight)) return null
 
         val srcFmt = sourceFrame.format()
@@ -1461,12 +1406,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         val nbChannels = audioCtx.ch_layout().nb_channels()
         if (nbChannels !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
 
-        val planes =
-            if (av_sample_fmt_is_planar(sample_format) != 0) {
-                sFrame.ch_layout().nb_channels()
-            } else {
-                1
-            }
+        val planes = if (av_sample_fmt_is_planar(sample_format) != 0) sFrame.ch_layout().nb_channels() else 1
         if (planes !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
         val data_size =
             av_samples_get_buffer_size(
@@ -1537,12 +1477,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             val sample_size_in = sFrame.nb_samples()
-            val planes_out =
-                if (av_sample_fmt_is_planar(samples_format) != 0) {
-                    audioChannels
-                } else {
-                    1
-                }
+            val planes_out = if (av_sample_fmt_is_planar(samples_format) != 0) audioChannels else 1
             if (planes_out !in 1..AVFrame.AV_NUM_DATA_POINTERS) return
             val sample_size_out = swr_get_out_samples(samples_convert_ctx, sample_size_in)
             val sample_bytes_out = av_get_bytes_per_sample(samples_format)
@@ -1709,12 +1644,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                             val pts = picture!!.best_effort_timestamp()
                             val tb = video_st!!.time_base()
                             _timestamp = 1000000L * pts * tb.num() / tb.den()
-                            val ts0 =
-                                if (oc!!.start_time() != AV_NOPTS_VALUE) {
-                                    oc!!.start_time()
-                                } else {
-                                    0L
-                                }
+                            val ts0 = if (oc!!.start_time() != AV_NOPTS_VALUE) oc!!.start_time() else 0L
                             _frameNumber =
                                 ((_timestamp - ts0) * frameRate / 1000000L)
                                     .roundToLong()
@@ -1808,12 +1738,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             _timestamp = ts
         } else {
             ts = ts * AV_TIME_BASE / 1000000L
-            var ts0 =
-                if (oc!!.start_time() != AV_NOPTS_VALUE) {
-                    oc!!.start_time()
-                } else {
-                    0L
-                }
+            var ts0 = if (oc!!.start_time() != AV_NOPTS_VALUE) oc!!.start_time() else 0L
 
             if (checkFrame && (hasVideo() || hasAudio())) {
                 var early_ts = ts + ts0

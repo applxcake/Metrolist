@@ -385,18 +385,8 @@ internal fun deviceConnectTranscriptHash(
     peer: DeviceConnectHelloMaterial,
 ): ByteArray {
     require(local.role != peer.role) { "duplicate hello role" }
-    val initiator =
-        if (local.role == DeviceConnectRole.INITIATOR) {
-            local
-        } else {
-            peer
-        }
-    val responder =
-        if (local.role == DeviceConnectRole.RESPONDER) {
-            local
-        } else {
-            peer
-        }
+    val initiator = if (local.role == DeviceConnectRole.INITIATOR) local else peer
+    val responder = if (local.role == DeviceConnectRole.RESPONDER) local else peer
     validateHelloMaterial(initiator)
     validateHelloMaterial(responder)
     val initiatorCommitment = deviceConnectHelloCommitment(initiator)
@@ -426,18 +416,8 @@ internal fun deviceConnectCodePairingTranscript(
     local: IdentityPayload,
     peer: IdentityPayload,
 ): ByteArray {
-    val initiator =
-        if (localRole == DeviceConnectRole.INITIATOR) {
-            local
-        } else {
-            peer
-        }
-    val responder =
-        if (localRole == DeviceConnectRole.RESPONDER) {
-            local
-        } else {
-            peer
-        }
+    val initiator = if (localRole == DeviceConnectRole.INITIATOR) local else peer
+    val responder = if (localRole == DeviceConnectRole.RESPONDER) local else peer
 
     fun metadata(identity: IdentityPayload): ByteArray =
         lengthPrefixed(

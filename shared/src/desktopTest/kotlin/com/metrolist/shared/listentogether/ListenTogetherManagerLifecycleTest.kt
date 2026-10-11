@@ -1076,12 +1076,7 @@ class ListenTogetherManagerLifecycleTest {
         }
 
         private fun roomState(): RoomState {
-            val hostId =
-                if (reconnectAsHost) {
-                    "room-user"
-                } else {
-                    "server-host"
-                }
+            val hostId = if (reconnectAsHost) "room-user" else "server-host"
             val users =
                 if (reconnectAsHost) {
                     listOf(UserInfo("room-user", "Listener", true))

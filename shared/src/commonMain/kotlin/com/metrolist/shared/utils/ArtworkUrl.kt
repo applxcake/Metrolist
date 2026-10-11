@@ -49,12 +49,7 @@ private fun canonicalArtworkUrlUncached(url: String): String {
         GoogleArtworkSizeSuffix
             .find(url)
             ?.let { it.groupValues[1].ifEmpty { it.groupValues[2] }.toIntOrNull() }
-    val canonicalSize =
-        if ((requestedSize ?: 0) > CANONICAL_ARTWORK_SIZE_PX) {
-            MAX_ARTWORK_SIZE_PX
-        } else {
-            CANONICAL_ARTWORK_SIZE_PX
-        }
+    val canonicalSize = if ((requestedSize ?: 0) > CANONICAL_ARTWORK_SIZE_PX) MAX_ARTWORK_SIZE_PX else CANONICAL_ARTWORK_SIZE_PX
     return sizedArtworkUrl(url, canonicalSize)
 }
 

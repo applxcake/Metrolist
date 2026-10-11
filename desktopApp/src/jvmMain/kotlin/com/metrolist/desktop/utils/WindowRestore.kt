@@ -94,12 +94,7 @@ object WindowRestore {
                             // and cancelling AppKit traffic-light click recognition or button presses.
                             val dx = e.xOnScreen - start.x
                             val dy = e.yOnScreen - start.y
-                            val slopPx =
-                                if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame) {
-                                    8
-                                } else {
-                                    4
-                                }
+                            val slopPx = if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame) 8 else 4
                             if (dx * dx + dy * dy < slopPx * slopPx) return
 
                             if (isMaximized) {

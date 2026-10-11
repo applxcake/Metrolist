@@ -99,12 +99,7 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
             val volumeIcon = File(mountDir, ".VolumeIcon.icns")
             volumeIcon.setWritable(true)
             iconFile.copyTo(volumeIcon, overwrite = true)
-            val setFileBin =
-                if (File("/usr/bin/SetFile").exists()) {
-                    "/usr/bin/SetFile"
-                } else {
-                    "SetFile"
-                }
+            val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
             ProcessBuilder(setFileBin, "-c", "icnC", volumeIcon.absolutePath).start().waitFor()
             ProcessBuilder(setFileBin, "-a", "C", mountDir.absolutePath).start().waitFor()
             volumeIcon.setWritable(false)
@@ -201,12 +196,7 @@ val verifyReleaseDistributableJars =
                 else -> "linux-${if (isArm64) "arm64" else "x86_64"}"
             }
         val expectedFfmpegPrefix = "org/bytedeco/ffmpeg/$ffmpegPlatform/"
-        val jniPrefix =
-            if (platform == "win") {
-                "jni"
-            } else {
-                "libjni"
-            }
+        val jniPrefix = if (platform == "win") "jni" else "libjni"
         val jniExtension =
             if (platform == "win") {
                 "dll"

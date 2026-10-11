@@ -119,12 +119,7 @@ fun MiniPlayer(
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
-    val cornerRadius =
-        if (isModern) {
-            ModernMiniPlayerHeight / 2
-        } else {
-            16.dp
-        }
+    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
     val useSolidBlack = bgStyle == "SOLID_BLACK"
@@ -135,29 +130,14 @@ fun MiniPlayer(
     val effectiveSeedColor = artworkSeedColor ?: baseSeedColor
     val gradientColors = remember(effectiveSeedColor) { getGradientColors(effectiveSeedColor) }
 
-    val backgroundColor =
-        if (useSolidBlack) {
-            Color.Black
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        }
-    val contentColor =
-        if (useSolidBlack || useBlur || useGradient) {
-            Color.White
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
+    val backgroundColor = if (useSolidBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val contentColor = if (useSolidBlack || useBlur || useGradient) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.25f)
 
     val coroutineScope = rememberCoroutineScope()
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val progress =
-        if (durationMs > 0L) {
-            (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
+    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
     Card(
         modifier =

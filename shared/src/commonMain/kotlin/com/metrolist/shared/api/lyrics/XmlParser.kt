@@ -169,12 +169,7 @@ private class SimpleXmlParser(
             if (pos + 1 < input.length && input[pos + 1] == '!') {
                 if (pos + 8 < input.length && input.substring(pos, pos + 9) == "<![CDATA[") {
                     val end = input.indexOf("]]>", pos + 9)
-                    val cdataText =
-                        if (end != -1) {
-                            input.substring(pos + 9, end)
-                        } else {
-                            input.substring(pos + 9)
-                        }
+                    val cdataText = if (end != -1) input.substring(pos + 9, end) else input.substring(pos + 9)
                     pos = if (end != -1) end + 3 else input.length
                     if (cdataText.isNotEmpty()) {
                         addChild(parent, XmlText(cdataText))

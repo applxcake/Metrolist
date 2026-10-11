@@ -544,12 +544,7 @@ private fun LyricsToggleRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val contentAlpha =
-        if (enabled) {
-            1f
-        } else {
-            0.5f
-        }
+    val contentAlpha = if (enabled) 1f else 0.5f
     Row(
         modifier =
             modifier

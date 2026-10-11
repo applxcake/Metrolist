@@ -169,12 +169,7 @@ fun VideoRenderer(
                                     VideoColorSpace.BT2020 -> 2
                                     VideoColorSpace.BT709 -> 0
                                 }
-                            val crUniform =
-                                if (frame.colorRange == VideoColorRange.FULL) {
-                                    1
-                                } else {
-                                    0
-                                }
+                            val crUniform = if (frame.colorRange == VideoColorRange.FULL) 1 else 0
 
                             try {
                                 when (frame.format) {

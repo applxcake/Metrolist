@@ -263,12 +263,7 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                             OpenRouterAuthSetting()
                         }
                     }
-                    val apiKey =
-                        if (provider == "DeepL") {
-                            settings.lyricsDeepLApiKey
-                        } else {
-                            settings.lyricsAiApiKeyFor(provider)
-                        }
+                    val apiKey = if (provider == "DeepL") settings.lyricsDeepLApiKey else settings.lyricsAiApiKeyFor(provider)
                     text(
                         id = "apiKey",
                         title = stringResource(if (provider == "DeepL") Res.string.deepl_api_key else Res.string.ai_api_key_label),

@@ -553,11 +553,7 @@ fun LyricsView(
                     target.activeIndices
                         .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
                 val blockListIndices =
-                    if (targetIndex in highlightListIndices) {
-                        highlightListIndices
-                    } else {
-                        listOf(targetIndex)
-                    }
+                    if (targetIndex in highlightListIndices) highlightListIndices else listOf(targetIndex)
                 val activeSet = HashSet<Int>(blockListIndices).apply { add(targetIndex) }
                 var runStart = targetIndex
                 while ((runStart - 1) in activeSet) runStart--
@@ -726,12 +722,7 @@ fun LyricsView(
 
                                 else -> {
                                     val durationMs = calculateScrollDuration(scrollLookAheadMsState.value)
-                                    val previousIndex =
-                                        if (lastTargetIndex >= 0) {
-                                            lastTargetIndex
-                                        } else {
-                                            targetIndex
-                                        }
+                                    val previousIndex = if (lastTargetIndex >= 0) lastTargetIndex else targetIndex
                                     val scrollingDown =
                                         when {
                                             targetIndex > previousIndex -> true
@@ -975,12 +966,7 @@ fun LyricsView(
                                         is LyricsListItem.Line -> {
                                             val entry = listItem.entry
                                             val idx = listItem.index
-                                            val isActive =
-                                                if (!isLrcSynced) {
-                                                    true
-                                                } else {
-                                                    activeLineIndices.contains(idx)
-                                                }
+                                            val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                             val signedDistance =
                                                 if (!isLrcSynced) {
                                                     0

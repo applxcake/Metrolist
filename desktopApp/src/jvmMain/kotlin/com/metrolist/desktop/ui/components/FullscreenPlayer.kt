@@ -121,18 +121,8 @@ fun FullscreenPlayerView(
         PlayerState.exitExpanded()
     }
     val isSolid = playerBackgroundStyle == PlayerBackgroundStyle.SOLID
-    val baseBackgroundColor =
-        if (isSolid) {
-            colorScheme.surfaceContainer
-        } else {
-            Color.Black
-        }
-    val iconTint =
-        if (isSolid) {
-            colorScheme.onSurface.copy(alpha = 0.8f)
-        } else {
-            Color.White.copy(alpha = 0.8f)
-        }
+    val baseBackgroundColor = if (isSolid) colorScheme.surfaceContainer else Color.Black
+    val iconTint = if (isSolid) colorScheme.onSurface.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f)
 
     Box(
         modifier =

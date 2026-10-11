@@ -218,12 +218,7 @@ class HttpRangeInputStream(
     override fun seekToMediaPosition(position: Long): Long {
         require(position >= 0L) { "Direct media seek position cannot be negative" }
         check(!closed) { "Direct media stream is closed" }
-        val bounded =
-            if (mediaSize > 0L) {
-                position.coerceAtMost(mediaSize)
-            } else {
-                position
-            }
+        val bounded = if (mediaSize > 0L) position.coerceAtMost(mediaSize) else position
         synchronized(this) {
             this.position = bounded
             if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
@@ -240,12 +235,7 @@ class HttpRangeInputStream(
         if (n <= 0L) return 0L
         val oldPos = position
         val target = position + n
-        val bounded =
-            if (mediaSize > 0L) {
-                minOf(target, mediaSize)
-            } else {
-                target
-            }
+        val bounded = if (mediaSize > 0L) minOf(target, mediaSize) else target
         seekToMediaPosition(bounded)
         return bounded - oldPos
     }
@@ -254,12 +244,7 @@ class HttpRangeInputStream(
         if (closed || (mediaSize > 0L && position >= mediaSize)) return 0
         val offsetInChunk = (position - activeChunkStart).toInt()
         val inChunk = (activeChunkBytes.size - offsetInChunk).coerceAtLeast(0)
-        val bounded =
-            if (mediaSize > 0L) {
-                minOf(inChunk.toLong(), mediaSize - position).toInt()
-            } else {
-                inChunk
-            }
+        val bounded = if (mediaSize > 0L) minOf(inChunk.toLong(), mediaSize - position).toInt() else inChunk
         return bounded
     }
 
@@ -404,12 +389,7 @@ class HttpRangeInputStream(
                 start + sizeToFetch.toLong() - 1L
             }
         val expected = (end - start + 1L).toInt()
-        val timeoutMs =
-            if (activeChunkStart < 0L) {
-                startupRequestTimeoutMs
-            } else {
-                requestTimeoutMs
-            }
+        val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
         val reqNum = ++chunkRequestCount
         val elapsedSec = (System.currentTimeMillis() - createdAtMs) / 1000.0
         var lastError: Throwable? = null

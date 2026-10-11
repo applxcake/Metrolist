@@ -167,12 +167,7 @@ internal fun parseTtmlToMlx(
 
             val startMs = (line.startTime * 1000).toLong()
             val endMs = line.endTime?.let { (it * 1000).toLong() }
-            val agentId =
-                if (isMultiAgent) {
-                    line.agent?.let { agentMap[it]?.mlxId }
-                } else {
-                    null
-                }
+            val agentId = if (isMultiAgent) line.agent?.let { agentMap[it]?.mlxId } else null
 
             val nextBg = sortedLines.getOrNull(idx + 1)?.takeIf { it.isBackground }
             val bgWords =
@@ -396,12 +391,7 @@ private fun parseP(
     val begin = timingAttr(p, "begin").ifEmpty { findFirstSpanBegin(p) } ?: return
     val startTime = parseTime(begin) + offset
     val end = timingAttr(p, "end")
-    val endTime =
-        if (end.isNotEmpty()) {
-            parseTime(end) + offset
-        } else {
-            null
-        }
+    val endTime = if (end.isNotEmpty()) parseTime(end) + offset else null
 
     val agent = getAttr(p, "agent").ifEmpty { divAgent }
     val isPBackground = getAttr(p, "role") == "x-bg"
@@ -438,12 +428,7 @@ private fun parseP(
     }
 
     val words = spanInfos.filter { it.text.isNotEmpty() }
-    val lineText =
-        if (words.isEmpty()) {
-            getDirectText(p).trim()
-        } else {
-            buildLineText(words)
-        }
+    val lineText = if (words.isEmpty()) getDirectText(p).trim() else buildLineText(words)
 
     if (lineText.isNotEmpty()) {
         lines.add(TtmlLine(lineText, startTime, endTime, words, agent, isPBackground, pKey, pSongPart))
@@ -463,12 +448,7 @@ private fun parseWordSpan(
     if (begin.isEmpty() || end.isEmpty()) return
     val text = span.textContent
     val next = span.nextSibling
-    val nextText =
-        if (next is XmlText) {
-            next.value
-        } else {
-            ""
-        }
+    val nextText = if (next is XmlText) next.value else ""
     val extraWhitespace =
         if (nextText.startsWith("\n") || nextText.startsWith("\r")) {
             if (nextText.trim().isEmpty()) "" else " "
@@ -477,12 +457,7 @@ private fun parseWordSpan(
         }
     val fullText = text + extraWhitespace
     val hasTrailingSpace = fullText.isNotEmpty() && fullText.last().isWhitespace()
-    val wordText =
-        if (hasTrailingSpace && fullText.endsWith(' ')) {
-            fullText.dropLast(1)
-        } else {
-            fullText
-        }
+    val wordText = if (hasTrailingSpace && fullText.endsWith(' ')) fullText.dropLast(1) else fullText
     out.add(TtmlWord(wordText, parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
 }
 
@@ -494,18 +469,8 @@ private fun parseBackgroundSpan(
 ): TtmlLine? {
     val begin = timingAttr(span, "begin")
     val end = timingAttr(span, "end")
-    val start =
-        if (begin.isNotEmpty()) {
-            parseTime(begin) + offset
-        } else {
-            parentStart
-        }
-    val endTime =
-        if (end.isNotEmpty()) {
-            parseTime(end) + offset
-        } else {
-            null
-        }
+    val start = if (begin.isNotEmpty()) parseTime(begin) + offset else parentStart
+    val endTime = if (end.isNotEmpty()) parseTime(end) + offset else null
 
     val spanInfos = mutableListOf<TtmlWord>()
     var hasSpans = false
@@ -523,12 +488,7 @@ private fun parseBackgroundSpan(
     }
 
     val words = spanInfos.filter { it.text.isNotEmpty() }
-    val text =
-        if (words.isEmpty()) {
-            getDirectText(span).trim()
-        } else {
-            buildLineText(words)
-        }
+    val text = if (words.isEmpty()) getDirectText(span).trim() else buildLineText(words)
     return if (text.isEmpty()) null else TtmlLine(text, start, endTime, words, null, true, songPart = songPart)
 }
 
@@ -618,12 +578,7 @@ private fun parseTransliterationElement(
                 }
             }
             val words = spanInfos.filter { it.text.isNotEmpty() }
-            val lineText =
-                if (words.isEmpty()) {
-                    child.textContent.trim()
-                } else {
-                    buildLineText(words)
-                }
+            val lineText = if (words.isEmpty()) child.textContent.trim() else buildLineText(words)
             val startSec = (firstBegin?.let { parseTime(it) } ?: words.firstOrNull()?.startSec ?: 0.0) + offset
             val endSec = (lastEnd?.let { parseTime(it) } ?: words.lastOrNull()?.endSec)
             if (lineText.isNotEmpty()) {
@@ -646,12 +601,7 @@ private fun parseTime(time: String): Double {
         }
     }
     if (t.endsWith("ms")) return (t.substring(0, t.length - 2).toDoubleOrNull() ?: 0.0) / 1000.0
-    val s =
-        if (t.endsWith("s") || t.endsWith("m") || t.endsWith("h")) {
-            t.substring(0, t.length - 1)
-        } else {
-            t
-        }
+    val s = if (t.endsWith("s") || t.endsWith("m") || t.endsWith("h")) t.substring(0, t.length - 1) else t
     val v = s.toDoubleOrNull() ?: 0.0
     return when {
         t.endsWith("m") -> v * 60.0

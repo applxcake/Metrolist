@@ -139,12 +139,7 @@ fun Color.toHsv(): FloatArray {
             g -> (b - r) / d + 2
             else -> (r - g) / d + 4
         }
-    val s =
-        if (max == 0f) {
-            0f
-        } else {
-            d / max
-        }
+    val s = if (max == 0f) 0f else d / max
 
     val normalizedH = (h * 60f + 360f) % 360f
     return floatArrayOf(normalizedH, s, max)

@@ -201,25 +201,10 @@ fun LibraryContent(
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
     val sizedGrid = isGridView && useGridItemSize
-    val gridGap =
-        if (isGridView) {
-            (14 - gridColumns * 2).dp
-        } else {
-            8.dp
-        }
+    val gridGap = if (isGridView) (14 - gridColumns * 2).dp else 8.dp
     // Sized grids use the same cell size and spacing as the home carousels and the speed dial.
-    val horizontalGap =
-        if (sizedGrid) {
-            GridTileSpacing
-        } else {
-            gridGap
-        }
-    val verticalGap =
-        if (sizedGrid) {
-            GridRowSpacing
-        } else {
-            gridGap
-        }
+    val horizontalGap = if (sizedGrid) GridTileSpacing else gridGap
+    val verticalGap = if (sizedGrid) GridRowSpacing else gridGap
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
     val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
     val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
@@ -602,18 +587,8 @@ private fun LibraryHeader(
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
                 listOf(false, true).forEachIndexed { index, grid ->
-                    val icon =
-                        if (grid) {
-                            MetrolistIcons.Default.GridView
-                        } else {
-                            MetrolistIcons.AutoMirrored.Outlined.List
-                        }
-                    val label =
-                        if (grid) {
-                            text.grid
-                        } else {
-                            text.list
-                        }
+                    val icon = if (grid) MetrolistIcons.Default.GridView else MetrolistIcons.AutoMirrored.Outlined.List
+                    val label = if (grid) text.grid else text.list
                     customItem(
                         buttonGroupContent = {
                             ToggleButton(
@@ -723,12 +698,7 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius =
-        if (isGridView) {
-            uiEnhanced(6.dp, 12.dp)
-        } else {
-            4.dp
-        }
+    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -840,12 +810,7 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius =
-        if (isGridView) {
-            uiEnhanced(6.dp, 12.dp)
-        } else {
-            4.dp
-        }
+    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     LibraryCardLayout(
@@ -869,12 +834,7 @@ private fun LibraryItem(
                 animatedVisibilityScope = this@LibraryCardLayout,
             )
 
-        val artworkShape =
-            if (isArtist) {
-                CircleShape
-            } else {
-                RoundedCornerShape(artworkRadius)
-            }
+        val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         if (grid) {
             Column {
                 Box {

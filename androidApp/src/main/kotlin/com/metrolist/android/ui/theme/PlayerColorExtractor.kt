@@ -84,12 +84,7 @@ object PlayerColorExtractor {
         population: Int,
     ): Float {
         val hsv = Color(argb).toHsv()
-        val vibrancyBonus =
-            if (hsv[1] > 0.3f && hsv[2] > 0.3f) {
-                1.5f
-            } else {
-                1f
-            }
+        val vibrancyBonus = if (hsv[1] > 0.3f && hsv[2] > 0.3f) 1.5f else 1f
         return population * vibrancyBonus * (hsv[1] + hsv[2])
     }
 

@@ -78,18 +78,8 @@ fun SectionTitle(
     onShuffleClick: (() -> Unit)? = null,
     isWide: Boolean = false,
 ) {
-    val titleStyle =
-        if (isWide) {
-            MaterialTheme.typography.headlineMedium
-        } else {
-            MaterialTheme.typography.headlineSmall
-        }
-    val rowHeight =
-        if (isWide || label != null) {
-            60.dp
-        } else {
-            50.dp
-        }
+    val titleStyle = if (isWide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
+    val rowHeight = if (isWide || label != null) 60.dp else 50.dp
 
     Row(
         modifier =
@@ -187,12 +177,7 @@ private fun SectionActionButton(
     onClick: () -> Unit,
     isWide: Boolean = false,
 ) {
-    val boxSize =
-        if (isWide) {
-            56.dp
-        } else {
-            48.dp
-        }
+    val boxSize = if (isWide) 56.dp else 48.dp
     val surfaceSize = Modifier.size(40.dp, 32.dp)
     val iconSize = 20.dp
 

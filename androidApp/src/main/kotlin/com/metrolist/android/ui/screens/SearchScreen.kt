@@ -438,12 +438,7 @@ fun SearchScreen(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .graphicsLayer {
                                 alpha = predictiveBackProgress
-                                val scale =
-                                    if (reduceVisualEffects) {
-                                        1f
-                                    } else {
-                                        0.96f + (0.04f * predictiveBackProgress)
-                                    }
+                                val scale = if (reduceVisualEffects) 1f else 0.96f + (0.04f * predictiveBackProgress)
                                 scaleX = scale
                                 scaleY = scale
                             },
@@ -527,12 +522,7 @@ fun SearchScreen(
                                 val backProgress = predictiveBackProgress
                                 translationX = size.width * 0.32f * backProgress
                                 alpha = 1f - (0.28f * backProgress)
-                                val scale =
-                                    if (reduceVisualEffects) {
-                                        1f
-                                    } else {
-                                        1f - (0.04f * backProgress)
-                                    }
+                                val scale = if (reduceVisualEffects) 1f else 1f - (0.04f * backProgress)
                                 scaleX = scale
                                 scaleY = scale
                             }

@@ -410,18 +410,8 @@ fun PlayerProgressSection() {
             frameInterval = PlaybackAnimationFrameInterval,
             isCasting = castState.isConnected,
         )
-    val progress =
-        if (duration > 0) {
-            position.toFloat() / duration.toFloat()
-        } else {
-            0f
-        }
-    val bufferedProgress =
-        if (duration > 0) {
-            (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
+    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -445,12 +435,7 @@ fun PlayerProgressSection() {
         }
     }
 
-    val displayPosition =
-        if (isDragging || pendingSeekTargetMs != null) {
-            (sliderValue * duration).toLong()
-        } else {
-            position
-        }
+    val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else position
 
     val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
     val textSecondaryColor by animateColorAsState(

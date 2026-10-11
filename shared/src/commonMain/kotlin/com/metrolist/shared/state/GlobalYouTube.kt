@@ -62,18 +62,8 @@ object GlobalYouTube {
         systemLanguage: String,
         settings: Settings = Settings.shared,
     ) {
-        val resolvedHl =
-            if (contentLanguage == SYSTEM) {
-                systemLanguage
-            } else {
-                contentLanguage
-            }
-        val resolvedGl =
-            if (contentCountry != SYSTEM) {
-                contentCountry
-            } else {
-                systemCountry
-            }
+        val resolvedHl = if (contentLanguage == SYSTEM) systemLanguage else contentLanguage
+        val resolvedGl = if (contentCountry != SYSTEM) contentCountry else systemCountry
 
         if (resolvedGl != settings.lastResolvedContentCountry) {
             settings.lastResolvedContentCountry = resolvedGl

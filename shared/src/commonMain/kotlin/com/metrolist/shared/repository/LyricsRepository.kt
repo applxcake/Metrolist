@@ -919,12 +919,7 @@ class LyricsRepository(
         sourceLines: List<String>,
         sourceWordsPerLine: List<List<String>?>?,
     ): Boolean {
-        val outputLines =
-            if (translationStyle == "Romanized") {
-                result.romanizedLines
-            } else {
-                result.translatedLines
-            }
+        val outputLines = if (translationStyle == "Romanized") result.romanizedLines else result.translatedLines
         if (outputLines == null || outputLines.size != sourceLines.size) return false
         if (sourceLines.indices.any { sourceLines[it].isBlank() != outputLines[it].isBlank() }) return false
         val outputWords = result.romanizedWordsPerLine ?: return true

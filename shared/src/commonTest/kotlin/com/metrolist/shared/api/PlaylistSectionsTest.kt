@@ -109,12 +109,7 @@ class PlaylistSectionsTest {
                                 else -> {
                                     val page = token.removePrefix("tracks-").toInt()
                                     val items = rows(((page - 1) * 100 + 1)..minOf(page * 100, 1250))
-                                    val next =
-                                        if (page < 13) {
-                                            ",${cursor("tracks-${page + 1}")}"
-                                        } else {
-                                            ""
-                                        }
+                                    val next = if (page < 13) ",${cursor("tracks-${page + 1}")}" else ""
                                     """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[$items$next]}}]}"""
                                 }
                             }

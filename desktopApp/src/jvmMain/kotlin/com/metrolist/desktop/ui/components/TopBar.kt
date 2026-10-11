@@ -279,12 +279,7 @@ fun WindowScope.CustomTitleBar(
 
     if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
         // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
-        val trafficLightOffset =
-            if (UiState.isNativeFullscreen) {
-                0.dp
-            } else {
-                78.dp
-            }
+        val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
@@ -327,12 +322,7 @@ fun WindowScope.TopBarWithPlayer(
     val duration by PlayerState.playbackDuration.collectAsState()
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
-    val progress =
-        if (duration > 0) {
-            position.toFloat() / duration.toFloat()
-        } else {
-            0f
-        }
+    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac
@@ -760,12 +750,7 @@ fun WindowScope.TopBarWithPlayer(
 
     if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
         // Traffic lights are hidden in macOS native fullscreen — use no offset there.
-        val trafficLightOffset =
-            if (UiState.isNativeFullscreen) {
-                0.dp
-            } else {
-                78.dp
-            }
+        val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
@@ -982,12 +967,7 @@ fun M3ExpressiveSearchBar(
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
     )
 
-    val shortcutBadgeText =
-        if (OsUtil.isMac) {
-            "⌘K"
-        } else {
-            "Ctrl+K"
-        }
+    val shortcutBadgeText = if (OsUtil.isMac) "⌘K" else "Ctrl+K"
 
     val searchMusicDesc = stringResource(Res.string.search_music)
 
@@ -1052,12 +1032,7 @@ fun M3ExpressiveSearchBar(
                                 Key.Enter -> {
                                     if (isSearchFocused) {
                                         PlayerState.exitExpanded()
-                                        val targetQuery =
-                                            if (selectedIndex in history.indices) {
-                                                history[selectedIndex]
-                                            } else {
-                                                searchText
-                                            }
+                                        val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
                                         if (targetQuery.isNotBlank()) {
                                             if (SearchState.search(targetQuery)) onSearchChange("")
                                         }
@@ -1172,24 +1147,9 @@ fun M3ExpressiveSearchBar(
                 Column {
                     SearchState.searchHistory.forEachIndexed { index, query ->
                         val isSelected = index == selectedIndex
-                        val bg =
-                            if (isSelected) {
-                                colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            } else {
-                                Color.Transparent
-                            }
-                        val contentColor =
-                            if (isSelected) {
-                                colorScheme.onPrimaryContainer
-                            } else {
-                                colorScheme.onSurface
-                            }
-                        val iconColor =
-                            if (isSelected) {
-                                colorScheme.onPrimaryContainer
-                            } else {
-                                colorScheme.onSurfaceVariant
-                            }
+                        val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
+                        val contentColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                        val iconColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
 
                         Row(
                             modifier =

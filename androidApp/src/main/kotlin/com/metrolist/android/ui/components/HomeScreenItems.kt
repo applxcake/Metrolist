@@ -314,12 +314,7 @@ fun YtGridItem(
         ) {
             Box {
                 if (item.thumbnail.isAutoPlaylistIcon()) {
-                    val base =
-                        if (fillWidth) {
-                            Modifier.fillMaxWidth().aspectRatio(1f)
-                        } else {
-                            Modifier.size(imageSize)
-                        }
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
                     AutoPlaylistThumbnail(
                         iconIdentifier = item.thumbnail,
                         modifier = base.shadow(8.dp, shape),
@@ -333,12 +328,7 @@ fun YtGridItem(
                         } else {
                             Modifier.width(imageSize).aspectRatio(aspectRatio)
                         }
-                    val imageModifier =
-                        if (useInternalClip) {
-                            base.clipToBounds().clip(shape)
-                        } else {
-                            base.clipToBounds()
-                        }
+                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
 
                     AsyncImage(
                         url = item.displayThumbnailUrl,

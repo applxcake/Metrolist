@@ -124,24 +124,9 @@ fun ShortcutsOverlay(
     colorScheme: ColorScheme,
     onDismiss: () -> Unit,
 ) {
-    val modKey =
-        if (OsUtil.isMac) {
-            "⌘"
-        } else {
-            "Ctrl"
-        }
-    val altKey =
-        if (OsUtil.isMac) {
-            "⌥"
-        } else {
-            "Alt"
-        }
-    val shiftKey =
-        if (OsUtil.isMac) {
-            "⇧"
-        } else {
-            "Shift"
-        }
+    val modKey = if (OsUtil.isMac) "⌘" else "Ctrl"
+    val altKey = if (OsUtil.isMac) "⌥" else "Alt"
+    val shiftKey = if (OsUtil.isMac) "⇧" else "Shift"
 
     val categories = shortcutCategories(modKey, altKey, shiftKey)
 

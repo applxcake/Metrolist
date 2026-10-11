@@ -25,12 +25,7 @@ internal class PcmSilenceSkipper(
         skipped: (Long, Long) -> Unit,
     ): ByteArray {
         if (!enabled) {
-            val output =
-                if (pendingBytes == 0) {
-                    data
-                } else {
-                    pending.copyOf(pendingBytes) + data
-                }
+            val output = if (pendingBytes == 0) data else pending.copyOf(pendingBytes) + data
             pendingBytes = 0
             retainedFrames = 0
             instantDetector.reset()

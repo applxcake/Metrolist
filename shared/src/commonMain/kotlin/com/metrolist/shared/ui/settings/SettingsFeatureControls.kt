@@ -137,12 +137,7 @@ internal fun CanvasContentOrderSetting(
                     enabled = sourceEnabled,
                     modifier = Modifier.semantics { contentDescription = label },
                     onCheckedChange = { enabled ->
-                        val updated =
-                            if (enabled) {
-                                enabledSources + source
-                            } else {
-                                enabledSources - source
-                            }
+                        val updated = if (enabled) enabledSources + source else enabledSources - source
                         settings.canvasEnabledSources =
                             if (updated.isEmpty()) "NONE" else contentOrder.filter { it in updated }.joinToString(",") { it.name }
                     },
@@ -202,12 +197,7 @@ internal fun LyricsProviderOrderSetting() {
                 ExpressiveSwitch(
                     checked = provider in enabledProviders,
                     onCheckedChange = { enabled ->
-                        val updated =
-                            if (enabled) {
-                                enabledProviders + provider
-                            } else {
-                                enabledProviders - provider
-                            }
+                        val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
                         settings.lyricsEnabledProviders =
                             if (updated.isEmpty()) {
                                 "NONE"

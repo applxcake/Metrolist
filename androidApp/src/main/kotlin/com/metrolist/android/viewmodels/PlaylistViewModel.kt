@@ -518,11 +518,7 @@ class PlaylistViewModel(
                 val dao = database.dao()
                 val existing = dao.findPlaylistEntity(id)
                 val bookmarkedAt =
-                    if (bookmarked) {
-                        Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                    } else {
-                        null
-                    }
+                    if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
                 dao.upsert(
                     existing?.copy(
                         name = playlist.title,
@@ -607,12 +603,7 @@ class PlaylistViewModel(
                             val rawMoving = rawOrder.removeAt(rawMovingIndex)
                             val adjustedTarget = rawOrder.indexOfFirst { it.setVideoId == target.setVideoId }
                             if (adjustedTarget >= 0) {
-                                val insertionIndex =
-                                    if (fromIndex > toIndex) {
-                                        adjustedTarget
-                                    } else {
-                                        adjustedTarget + 1
-                                    }
+                                val insertionIndex = if (fromIndex > toIndex) adjustedTarget else adjustedTarget + 1
                                 rawOrder.add(insertionIndex.coerceIn(0, rawOrder.size), rawMoving)
                                 successor = rawOrder.getOrNull(rawOrder.indexOf(rawMoving) + 1)?.setVideoId
                             }

@@ -209,12 +209,7 @@ class ContinuationPagerTest {
                         setOf(ContinuationBranch("first"), ContinuationBranch("second")),
                     ),
                 ) { branch ->
-                    val next =
-                        if (branch.token == "first") {
-                            "second"
-                        } else {
-                            "first"
-                        }
+                    val next = if (branch.token == "first") "second" else "first"
                     BranchingParsedPage(listOf(branch.token), setOf(ContinuationBranch(next)))
                 }
 

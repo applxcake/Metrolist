@@ -53,18 +53,8 @@ internal fun blurLyricsArtwork(
                 var green = 0
                 var blue = 0
                 for (offset in -radius..radius) {
-                    val sx =
-                        if (horizontal) {
-                            (x + offset).coerceIn(0, width - 1)
-                        } else {
-                            x
-                        }
-                    val sy =
-                        if (horizontal) {
-                            y
-                        } else {
-                            (y + offset).coerceIn(0, height - 1)
-                        }
+                    val sx = if (horizontal) (x + offset).coerceIn(0, width - 1) else x
+                    val sy = if (horizontal) y else (y + offset).coerceIn(0, height - 1)
                     val color = source[sy * width + sx]
                     red += color ushr 16 and 255
                     green += color ushr 8 and 255
@@ -113,12 +103,7 @@ internal fun fitLyricsImageText(
     }
     val automatic = fit(50f)
     val requested = automatic * textScale.coerceIn(0.5f, 2f)
-    val fontSize =
-        if (requested <= automatic) {
-            requested
-        } else {
-            fit(requested)
-        }
+    val fontSize = if (requested <= automatic) requested else fit(requested)
     // Very long lines may still exceed the box at the minimum font size. Scale the entire
     // measured layout so every selected character fits, including its line spacing.
     return LyricsTextFit(fontSize, (height / measureHeight(fontSize).coerceAtLeast(1f)).coerceAtMost(1f))

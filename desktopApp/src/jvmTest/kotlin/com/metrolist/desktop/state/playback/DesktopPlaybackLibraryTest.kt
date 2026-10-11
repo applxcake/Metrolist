@@ -113,12 +113,7 @@ class DesktopPlaybackLibraryTest {
                     scope = this,
                     database = { error("The injected loader does not use a database") },
                     loadPlaylists = { _, _ ->
-                        val pending =
-                            if (++request == 1) {
-                                old
-                            } else {
-                                current
-                            }
+                        val pending = if (++request == 1) old else current
                         withContext(NonCancellable) { pending.await() }
                         playlists
                     },

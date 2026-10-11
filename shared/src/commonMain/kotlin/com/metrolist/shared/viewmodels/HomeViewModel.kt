@@ -962,12 +962,7 @@ class HomeViewModel(
                 emptyList()
             }
 
-        val ytLikedMusic =
-            if (canManageRemote) {
-                ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() }
-            } else {
-                null
-            }
+        val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
         playlists.add(
             ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)?.withLikedThumbnailFallback()
                 ?: UserPlaylist(

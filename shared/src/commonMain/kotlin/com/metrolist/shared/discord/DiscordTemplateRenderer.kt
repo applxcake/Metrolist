@@ -11,24 +11,9 @@ object DiscordTemplateRenderer {
         albumId: String = "",
         unknownAlbum: String = "",
     ): String {
-        val artistUrl =
-            if (artistId.isNotEmpty()) {
-                "https://music.youtube.com/channel/$artistId"
-            } else {
-                ""
-            }
-        val songUrl =
-            if (songId.isNotEmpty()) {
-                "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId"
-            } else {
-                ""
-            }
-        val albumUrl =
-            if (albumId.isNotEmpty()) {
-                "https://music.youtube.com/playlist?list=$albumId"
-            } else {
-                songUrl
-            }
+        val artistUrl = if (artistId.isNotEmpty()) "https://music.youtube.com/channel/$artistId" else ""
+        val songUrl = if (songId.isNotEmpty()) "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId" else ""
+        val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else songUrl
         return template
             .replace("{song.name}", title)
             .replace("{song_name}", title)

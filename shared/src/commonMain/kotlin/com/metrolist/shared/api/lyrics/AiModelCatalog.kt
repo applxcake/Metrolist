@@ -50,12 +50,7 @@ class AiModelCatalog(
         val cacheKey = "${preset.id}|$baseUrl|${apiKey.isNotBlank()}"
         if (!refresh) lock.withLock { cache[cacheKey] }?.let { return Result.success(it) }
         return try {
-            val fromApi =
-                if (preset.modelsEndpoint.isNotBlank()) {
-                    fetchProviderModels(preset, apiKey, baseUrl)
-                } else {
-                    null
-                }
+            val fromApi = if (preset.modelsEndpoint.isNotBlank()) fetchProviderModels(preset, apiKey, baseUrl) else null
             val dev = preset.modelsDevId?.let { devProvider(it) }
             var result = fromApi?.getOrNull()?.let { priceFromModelsDev(it, dev, preset) }
             if (result.isNullOrEmpty()) {

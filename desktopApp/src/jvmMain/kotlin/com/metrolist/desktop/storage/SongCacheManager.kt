@@ -291,12 +291,7 @@ object SongCacheManager {
                             output.flush()
                         }
                     }
-                    val minimumBytes =
-                        if (image) {
-                            256L
-                        } else {
-                            1024L
-                        }
+                    val minimumBytes = if (image) 256L else 1024L
                     if (total < minimumBytes || (expected != null && total != expected)) return@execute null
                     if (!DownloadManager.promoteTempFile(pendingFile, destination, minimumBytes)) return@execute null
                     if (!image && reserveCacheBytes(total) < total) {
@@ -350,12 +345,7 @@ object SongCacheManager {
                             return@withLock
                         }
                         val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
-                        val cacheBudget =
-                            if (maximumCacheBytes < 0L) {
-                                MAX_AUDIO_BYTES
-                            } else {
-                                minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
-                            }
+                        val cacheBudget = if (maximumCacheBytes < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
                         audio =
                             fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
                                 ?: throw IOException("Audio download failed")

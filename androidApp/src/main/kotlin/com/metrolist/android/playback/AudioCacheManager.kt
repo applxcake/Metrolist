@@ -438,12 +438,7 @@ class AudioCacheManager(
             control?.awaitIfPaused()
             check(control?.isCancelled != true) { "Download cancelled" }
             val extension = extensionForMimeType(storedMimeType)
-            val baseName =
-                if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) {
-                    downloadFileBaseName(song)
-                } else {
-                    safeId
-                }
+            val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId
             val storedPath =
                 if (kind == KIND_DOWNLOAD && isShared(kind)) {
                     publishSharedAudio(

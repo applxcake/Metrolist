@@ -415,12 +415,7 @@ fun MetrolistApp(
             val listener = composeView.doOnPreDraw { context.findActivity()?.window?.setBackgroundDrawable(null) }
             onDispose { listener.removeListener() }
         }
-        val appBackground =
-            if (pureBlack) {
-                Color.Black
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
+        val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         // Side system bars plus the camera cutout, so landscape content never sits under the punch hole.
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
@@ -708,12 +703,7 @@ fun MetrolistApp(
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
         val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
-        val miniPlayerBottomSpacing =
-            if (isModernMiniPlayer) {
-                ModernMiniPlayerBottomSpacing
-            } else {
-                0.dp
-            }
+        val miniPlayerBottomSpacing = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp
         val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {
@@ -721,12 +711,7 @@ fun MetrolistApp(
             } else {
                 hiddenMiniPlayerBottomOffset
             }
-        val miniPlayerHeight =
-            if (isModernMiniPlayer) {
-                ModernMiniPlayerHeight
-            } else {
-                MiniPlayerHeight
-            }
+        val miniPlayerHeight = if (isModernMiniPlayer) ModernMiniPlayerHeight else MiniPlayerHeight
         val miniPlayerCollapsedBound =
             if (!shouldShowMiniPlayer) {
                 0.dp
@@ -740,12 +725,7 @@ fun MetrolistApp(
             } else {
                 navigationBarBottomPadding
             }
-        val visibleMiniPlayerContentInset =
-            if (shouldShowMiniPlayer) {
-                miniPlayerHeight + miniPlayerBottomSpacing
-            } else {
-                0.dp
-            }
+        val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
         val miniPlayerContentInset =
             if (hasBottomNavigation) {
                 hiddenMiniPlayerContentInset +
@@ -767,12 +747,7 @@ fun MetrolistApp(
         val navigationEnter = navigationEnterTransition(reduceNavigationEffects)
         val navigationExit = navigationExitTransition(reduceNavigationEffects)
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
-        val overscrollFactory =
-            if (reduceNavigationEffects) {
-                null
-            } else {
-                LocalOverscrollFactory.current
-            }
+        val overscrollFactory = if (reduceNavigationEffects) null else LocalOverscrollFactory.current
 
         CompositionLocalProvider(
             LocalOverscrollFactory provides overscrollFactory,
@@ -1036,12 +1011,7 @@ fun MetrolistApp(
                     }
 
                     val isPlayerConnected by playerConnection.isConnected.collectAsState()
-                    val videoPlayer =
-                        if (isPlayerConnected) {
-                            playerConnection.videoPlayer
-                        } else {
-                            null
-                        }
+                    val videoPlayer = if (isPlayerConnected) playerConnection.videoPlayer else null
                     val playbackResource by playerConnection.currentPlaybackResource.collectAsState()
                     val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
                     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()

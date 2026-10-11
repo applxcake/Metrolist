@@ -34,12 +34,7 @@ class ServerClock(
         var firstSample = false
         state.update { current ->
             firstSample = current.offsetMs == null
-            val weight =
-                if (roundTrip <= current.bestRoundTripMs + GOOD_SAMPLE_MARGIN_MS) {
-                    0.25
-                } else {
-                    0.05
-                }
+            val weight = if (roundTrip <= current.bestRoundTripMs + GOOD_SAMPLE_MARGIN_MS) 0.25 else 0.05
             State(
                 offsetMs = current.offsetMs?.let { it + (sampleOffset - it) * weight } ?: sampleOffset,
                 bestRoundTripMs = minOf(current.bestRoundTripMs, roundTrip),

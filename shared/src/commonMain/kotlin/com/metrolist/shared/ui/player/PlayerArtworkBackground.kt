@@ -217,12 +217,7 @@ private fun LyricsBlurredArtworkBackground(
     reduceVisualEffects: Boolean,
 ) {
     val nativeBlur = supportsNativeBlur(reduceVisualEffects)
-    val blurRadiusPx =
-        if (reduceVisualEffects) {
-            LYRICS_BACKGROUND_REDUCED_BLUR_RADIUS_PX
-        } else {
-            LYRICS_BACKGROUND_BLUR_RADIUS_PX
-        }
+    val blurRadiusPx = if (reduceVisualEffects) LYRICS_BACKGROUND_REDUCED_BLUR_RADIUS_PX else LYRICS_BACKGROUND_BLUR_RADIUS_PX
     AsyncImage(
         url = thumbnailUrl,
         contentDescription = null,
@@ -633,12 +628,7 @@ private fun rememberFullscreenArtworkBitmap(
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(thumbnailUrl, reduceVisualEffects) {
-        val targetSize =
-            if (reduceVisualEffects) {
-                480
-            } else {
-                720
-            }
+        val targetSize = if (reduceVisualEffects) 480 else 720
         val loaded =
             withContext(Dispatchers.IO) {
                 val request =
@@ -729,12 +719,7 @@ private fun FullscreenBlurredBackdropCanvas(
                     dstHeight = fullHeightPx,
                 )
             }
-        val effectiveBlurRadius =
-            if (reduceVisualEffects) {
-                FullscreenReducedBlurRadius
-            } else {
-                blurRadius
-            }
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
@@ -745,12 +730,7 @@ private fun FullscreenBlurredBackdropCanvas(
                     .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur)
                     .drawWithContent {
                         drawContent()
-                        val effectiveScrimAlpha =
-                            if (nativeBlur) {
-                                scrimAlpha
-                            } else {
-                                max(scrimAlpha, 0.34f)
-                            }
+                        val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.34f)
                         if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
                     },
         ) {
@@ -784,12 +764,7 @@ private fun FullscreenMirroredBlurCanvas(
                     zoneHeight = seamPx,
                 )
             }
-        val effectiveBlurRadius =
-            if (reduceVisualEffects) {
-                FullscreenReducedBlurRadius
-            } else {
-                blurRadius
-            }
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
@@ -805,12 +780,7 @@ private fun FullscreenMirroredBlurCanvas(
                         },
                     ).drawWithContent {
                         drawContent()
-                        val effectiveScrimAlpha =
-                            if (nativeBlur) {
-                                scrimAlpha
-                            } else {
-                                max(scrimAlpha, 0.24f)
-                            }
+                        val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.24f)
                         if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
                         drawRect(
                             brush = mirrorRevealMask,

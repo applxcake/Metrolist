@@ -375,12 +375,7 @@ private fun localHttpRequest(
             append(uri.rawPath?.takeIf(String::isNotEmpty) ?: "/")
             uri.rawQuery?.let { append('?').append(it) }
         }
-    val host =
-        if (uri.host.contains(':')) {
-            "[${uri.host}]"
-        } else {
-            uri.host
-        }
+    val host = if (uri.host.contains(':')) "[${uri.host}]" else uri.host
     return Socket().use { socket ->
         socket.connect(InetSocketAddress(address, port), HTTP_TIMEOUT_MS)
         socket.soTimeout = HTTP_TIMEOUT_MS
@@ -463,12 +458,7 @@ private fun readHttpLine(input: BufferedInputStream): String? {
         if (value < 0) return null
         if (value == '\n'.code) {
             val bytes = output.toByteArray()
-            val length =
-                if (bytes.lastOrNull() == '\r'.code.toByte()) {
-                    bytes.size - 1
-                } else {
-                    bytes.size
-                }
+            val length = if (bytes.lastOrNull() == '\r'.code.toByte()) bytes.size - 1 else bytes.size
             return bytes.copyOf(length).toString(Charsets.US_ASCII)
         }
         output.write(value)
@@ -490,23 +480,13 @@ private fun parseXml(bytes: ByteArray): Document {
 
 private fun Document.elements(localName: String): List<Element> {
     val namespaced = getElementsByTagNameNS("*", localName)
-    val nodes =
-        if (namespaced.length > 0) {
-            namespaced
-        } else {
-            getElementsByTagName(localName)
-        }
+    val nodes = if (namespaced.length > 0) namespaced else getElementsByTagName(localName)
     return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
 }
 
 private fun Element.text(localName: String): String? {
     val namespaced = getElementsByTagNameNS("*", localName)
-    val nodes =
-        if (namespaced.length > 0) {
-            namespaced
-        } else {
-            getElementsByTagName(localName)
-        }
+    val nodes = if (namespaced.length > 0) namespaced else getElementsByTagName(localName)
     return nodes.item(0)?.textContent
 }
 

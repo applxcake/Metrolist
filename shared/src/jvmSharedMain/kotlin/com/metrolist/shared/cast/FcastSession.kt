@@ -172,12 +172,7 @@ internal class FcastSession(
                 if (opcode < 0) break
                 val bodyBytes = input.readUpTo(size - 1)
                 if (bodyBytes.size != size - 1) break
-                val body =
-                    if (bodyBytes.isNotEmpty()) {
-                        bodyBytes.toString(Charsets.UTF_8)
-                    } else {
-                        null
-                    }
+                val body = if (bodyBytes.isNotEmpty()) bodyBytes.toString(Charsets.UTF_8) else null
                 handle(opcode, body)
             }
         } catch (_: Exception) {

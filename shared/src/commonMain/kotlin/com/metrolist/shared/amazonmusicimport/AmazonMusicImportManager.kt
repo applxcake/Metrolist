@@ -94,12 +94,7 @@ class AmazonMusicImportManager internal constructor(
     ): ImportedPlaylistData {
         val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
         val likedSongs = playlist.type == PlaylistType.LIKED_SONGS
-        val playlistName =
-            if (likedSongs) {
-                likedSongsName
-            } else {
-                playlist.name
-            }
+        val playlistName = if (likedSongs) likedSongsName else playlist.name
         val path =
             if (likedSongs) {
                 "tracks?maxResults=500&sortColumn=default&sortDirection=ASC"

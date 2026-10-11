@@ -369,12 +369,7 @@ fun LyricsMenu(
                             Material3MenuItemData(
                                 title = { Text(stringResource(Res.string.lyrics_offset)) },
                                 description = {
-                                    val sign =
-                                        if (lyricsUiState.timingOffsetMs > 0) {
-                                            "+"
-                                        } else {
-                                            ""
-                                        }
+                                    val sign = if (lyricsUiState.timingOffsetMs > 0) "+" else ""
                                     Text(sign + stringResource(Res.string.offset_ms, lyricsUiState.timingOffsetMs))
                                 },
                                 icon = {

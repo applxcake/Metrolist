@@ -1181,12 +1181,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             pl.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         }
                     val spotifyDefaultName = importProviderSpotifyText
-                    val name =
-                        if (loaded.size == 1) {
-                            loaded.first().name
-                        } else {
-                            spotifyDefaultName
-                        }
+                    val name = if (loaded.size == 1) loaded.first().name else spotifyDefaultName
                     customPlaylistTitle = name
                     val data =
                         ImportedPlaylistData(
@@ -1296,12 +1291,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         loaded.flatMap { pl ->
                             pl.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         }
-                    val name =
-                        if (loaded.size == 1) {
-                            loaded.first().name
-                        } else {
-                            appleMusicDefaultName
-                        }
+                    val name = if (loaded.size == 1) loaded.first().name else appleMusicDefaultName
                     customPlaylistTitle = name
                     val data =
                         ImportedPlaylistData(

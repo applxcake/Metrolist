@@ -51,12 +51,7 @@ class CsvPlaylist(
                 val rawUrl = cell(mapping.url)
                 val videoId = UniversalPlaylistParser.extractVideoId(rawUrl)
                 val resolvedLocal = rawUrl.takeIf { it.isNotBlank() && videoId == null }?.let(resolveLocalReference)
-                val reference =
-                    if (videoId == null) {
-                        rawUrl.takeIf(UniversalPlaylistParser::looksLikeDirectReference)
-                    } else {
-                        null
-                    }
+                val reference = if (videoId == null) rawUrl.takeIf(UniversalPlaylistParser::looksLikeDirectReference) else null
                 if (title.isBlank() && reference == null && resolvedLocal == null && videoId == null) return@mapNotNull null
                 PlaylistImportManager.CsvTrack(
                     title = title,

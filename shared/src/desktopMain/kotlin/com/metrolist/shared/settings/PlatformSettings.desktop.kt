@@ -384,12 +384,7 @@ internal class UnavailableSecretStore(
                 val prefix = ByteArray(MAC_ENCRYPTED_FILE_MAGIC.size)
                 input.read(prefix) == prefix.size && prefix.contentEquals(MAC_ENCRYPTED_FILE_MAGIC)
             }
-    private val properties =
-        if (encryptedFilePresent) {
-            Properties()
-        } else {
-            loadProperties(legacyFile)
-        }
+    private val properties = if (encryptedFilePresent) Properties() else loadProperties(legacyFile)
 
     init {
         System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
@@ -885,12 +880,7 @@ private fun atomicWrite(
         restrictToOwner(temp.toFile(), false)
         Files.newOutputStream(temp).use { it.write(bytes) }
         // Stage a complete public snapshot so a denied replacement can be recovered on the next launch.
-        val staged =
-            if (deferAccessDenied) {
-                pendingFile(file).toPath()
-            } else {
-                file.toPath()
-            }
+        val staged = if (deferAccessDenied) pendingFile(file).toPath() else file.toPath()
         moveReplacing(temp, staged)
         if (deferAccessDenied) {
             try {

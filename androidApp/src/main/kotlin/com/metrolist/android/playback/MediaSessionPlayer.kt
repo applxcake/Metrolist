@@ -486,12 +486,7 @@ class MediaSessionPlayer(
         positionMs: Long,
     ) {
         if (isPlaybackLockedProvider()) return
-        val action =
-            if (mediaItemIndex == getCurrentMediaItemIndex()) {
-                DcPlaybackAction.SEEK
-            } else {
-                DcPlaybackAction.SELECT
-            }
+        val action = if (mediaItemIndex == getCurrentMediaItemIndex()) DcPlaybackAction.SEEK else DcPlaybackAction.SELECT
         if (interceptDeviceConnect(
                 DcPlaybackCommand(action, index = mediaItemIndex, positionMs = positionMs),
                 expectedQueue = musicPlayer.queueSnapshot(),
@@ -935,25 +930,11 @@ class MediaSessionPlayer(
         automotiveSelection: AutomotiveMediaItemsApplication.Apply?,
     ) {
         val playableIndices =
-            if (automotiveSelection == null) {
-                songs.indices.toList()
-            } else {
-                songs.indices.filterNot { isAutomotiveSongBlocked(songs[it]) }
-            }
+            if (automotiveSelection == null) songs.indices.toList() else songs.indices.filterNot { isAutomotiveSongBlocked(songs[it]) }
         val playableStartIndex = playableIndices.indexOf(startIndex)
         if (automotiveSelection != null && playableStartIndex < 0) return
-        val playableMediaItems =
-            if (automotiveSelection == null) {
-                mediaItems
-            } else {
-                playableIndices.map(mediaItems::get)
-            }
-        val playableSongs =
-            if (automotiveSelection == null) {
-                songs
-            } else {
-                playableIndices.map(songs::get)
-            }
+        val playableMediaItems = if (automotiveSelection == null) mediaItems else playableIndices.map(mediaItems::get)
+        val playableSongs = if (automotiveSelection == null) songs else playableIndices.map(songs::get)
         if (playableSongs.isEmpty()) {
             clearMediaItems()
             return

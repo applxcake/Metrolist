@@ -225,12 +225,7 @@ class PlaylistImportManager(
                         }
                     if (!voteResult.authenticated) remoteSongs.forEach { persistLikedSong(it) }
                     songsToLike.filter(SongItem::isLocal).forEach { persistLikedSong(it) }
-                    val failedSongCount =
-                        if (voteResult.authenticated) {
-                            remoteSongs.size - voteResult.succeededIds.size
-                        } else {
-                            0
-                        }
+                    val failedSongCount = if (voteResult.authenticated) remoteSongs.size - voteResult.succeededIds.size else 0
                     if (failedSongCount > 0) {
                         return Result.failure(
                             IncompleteImportException(playlist, importedSongCount, failedSongCount, null),

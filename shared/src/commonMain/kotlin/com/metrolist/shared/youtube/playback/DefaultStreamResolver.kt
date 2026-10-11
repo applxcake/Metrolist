@@ -285,12 +285,7 @@ class DefaultStreamResolver(
         invalidateNetworkScope(scope)
         val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint, scope.cacheScope())
         val nowMs = Clock.System.now().toEpochMilliseconds()
-        val flightMap =
-            if (refresh) {
-                refreshFlights
-            } else {
-                normalFlights
-            }
+        val flightMap = if (refresh) refreshFlights else normalFlights
         var owner = false
         val flight =
             stateMutex.withLock {

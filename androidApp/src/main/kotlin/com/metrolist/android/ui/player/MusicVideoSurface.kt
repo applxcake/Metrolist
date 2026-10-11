@@ -74,12 +74,7 @@ fun MusicVideoSurface(
     onPlayerError: ((PlaybackException) -> Unit)? = null,
 ) {
     val isInPipMode = LocalIsInPipMode.current
-    val isSurfaceActive =
-        if (isPip) {
-            isInPipMode
-        } else {
-            !isInPipMode
-        }
+    val isSurfaceActive = if (isPip) isInPipMode else !isInPipMode
     val effectivePlayer = player.takeIf { isSurfaceActive }
 
     var hasFrame by remember(effectivePlayer) {
@@ -220,12 +215,7 @@ fun MusicVideoSurface(
 
     if (effectivePlayer == null) return
 
-    val shape =
-        if (useSurfaceView) {
-            null
-        } else {
-            RoundedCornerShape(cornerRadius)
-        }
+    val shape = if (useSurfaceView) null else RoundedCornerShape(cornerRadius)
     val targetLayoutId =
         if (useSurfaceView) {
             R.layout.music_video_fullscreen_player_view

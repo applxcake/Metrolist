@@ -66,12 +66,7 @@ internal fun RetainedRootNavDisplay(
     val navigationEvents = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, navigationEvents, onBackCompleted = onBack)
     val predictingBack = navigationEvents.transitionState is InProgress
-    val visibleScene =
-        if (predictingBack) {
-            sceneState.previousScenes.lastOrNull() ?: sceneState.currentScene
-        } else {
-            sceneState.currentScene
-        }
+    val visibleScene = if (predictingBack) sceneState.previousScenes.lastOrNull() ?: sceneState.currentScene else sceneState.currentScene
     val visibleRoot = roots.firstOrNull { root -> visibleScene.entries.any { it.contentKey == rootEntries.getValue(root).contentKey } }
     val activeRoot = visibleRoot.takeUnless { predictingBack || sceneState.overlayScenes.isNotEmpty() }
     var visited by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -102,15 +97,7 @@ internal fun RetainedRootNavDisplay(
         roots.filter { it.toString() in slots }.forEach { root ->
             key(root) {
                 val active = root == activeRoot
-                val owner =
-                    rememberLifecycleOwner(
-                        maxLifecycle =
-                            if (active) {
-                                Lifecycle.State.RESUMED
-                            } else {
-                                Lifecycle.State.CREATED
-                            },
-                    )
+                val owner = rememberLifecycleOwner(maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
                 CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRootContentActive provides active) {
                     stateHolder.SaveableStateProvider(root.toString()) {
                         ParkedRoot(visible = root == visibleRoot, active = active) {
@@ -153,12 +140,7 @@ private fun ParkedRoot(
                 .focusGroup(),
     ) { measurables, constraints ->
         // Do not measure hidden children: skipping only placement still pays for the whole root.
-        val children =
-            if (visible) {
-                measurables.map { it.measure(constraints) }
-            } else {
-                emptyList()
-            }
+        val children = if (visible) measurables.map { it.measure(constraints) } else emptyList()
         layout(constraints.maxWidth, constraints.maxHeight) {
             children.forEach { it.place(0, 0) }
         }

@@ -582,12 +582,7 @@ tasks.withType<JavaExec>().configureEach {
             providers.environmentVariable("SKIKO_RENDER_API").orNull ?: "METAL",
         )
 
-        val brewPath =
-            if (System.getProperty("os.arch").lowercase().contains("aarch64")) {
-                "/opt/homebrew/lib"
-            } else {
-                "/usr/local/lib"
-            }
+        val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
         environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) brewPath else "$existing:$brewPath")
     }

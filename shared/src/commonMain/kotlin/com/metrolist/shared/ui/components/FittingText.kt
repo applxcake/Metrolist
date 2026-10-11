@@ -51,11 +51,7 @@ fun FittingText(
                     val loose = constraints.copy(minWidth = 0, minHeight = 0)
                     val full = measurables[0].measure(loose.copy(maxWidth = Constraints.Infinity))
                     val placeable =
-                        if (full.width <= constraints.maxWidth) {
-                            full
-                        } else {
-                            measurables[1].measure(loose)
-                        }
+                        if (full.width <= constraints.maxWidth) full else measurables[1].measure(loose)
                     return layout(
                         placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth),
                         placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight),

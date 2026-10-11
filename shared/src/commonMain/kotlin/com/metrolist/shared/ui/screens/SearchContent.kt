@@ -572,12 +572,7 @@ private fun RecentSearchItemCard(
     onLongClick: () -> Unit,
     isWide: Boolean = false,
 ) {
-    val cardSize =
-        if (isWide) {
-            180.dp
-        } else {
-            130.dp
-        }
+    val cardSize = if (isWide) 180.dp else 130.dp
     Column(
         modifier =
             Modifier
@@ -1411,11 +1406,7 @@ private fun TopResultCard(
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         val subtitleStyle =
-                                            if (isWide) {
-                                                MaterialTheme.typography.bodyLarge
-                                            } else {
-                                                MaterialTheme.typography.bodyMedium
-                                            }
+                                            if (isWide) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
                                         val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                                         if (mainItem is SongItem) {

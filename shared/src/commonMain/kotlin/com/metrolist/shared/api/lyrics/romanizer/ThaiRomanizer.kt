@@ -216,12 +216,7 @@ internal fun romanizeThai(text: String): String {
         out.addSpace()
 
         val hasLeadingVowel = ch in leadingVowels
-        val leadingCh =
-            if (hasLeadingVowel) {
-                ch
-            } else {
-                null
-            }
+        val leadingCh = if (hasLeadingVowel) ch else null
         if (hasLeadingVowel) i++
 
         if (i >= n || text[i] !in initialConsonant) {
@@ -255,12 +250,7 @@ internal fun romanizeThai(text: String): String {
         // consonant, a tone mark, or syllable end) rather than ร/ล/ว itself being
         // the vowel-bearing onset of the *next* syllable.
         if (onsetCh in clusterLeaders && i < n && text[i] in clusterSecond) {
-            val next2 =
-                if (i + 1 < n) {
-                    text[i + 1]
-                } else {
-                    null
-                }
+            val next2 = if (i + 1 < n) text[i + 1] else null
             val looksLikeCluster =
                 next2 == null ||
                     next2 in topBottomVowels || next2 == SARA_A || next2 == SARA_AA ||
@@ -481,12 +471,7 @@ internal fun romanizeThai(text: String): String {
             if (i < n && text[i] in finalConsonant) {
                 val nxt = text[i]
                 val after = i + 1
-                val afterCh =
-                    if (after < n) {
-                        text[after]
-                    } else {
-                        null
-                    }
+                val afterCh = if (after < n) text[after] else null
                 val startsNextSyllable =
                     afterCh == MAI_HAN_AKAT || afterCh in topBottomVowels ||
                         afterCh == SARA_A || afterCh == SARA_AA || afterCh == SARA_AM ||

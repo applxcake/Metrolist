@@ -75,12 +75,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
     var seekPosition by remember(result) { mutableLongStateOf(lyrics.firstOrNull { it.text.isNotBlank() }?.time ?: 0L) }
     var position by remember(result) { mutableLongStateOf(seekPosition) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val frameInterval =
-        if (rememberReduceVisualEffects()) {
-            100.milliseconds
-        } else {
-            50.milliseconds
-        }
+    val frameInterval = if (rememberReduceVisualEffects()) 100.milliseconds else 50.milliseconds
     var previewPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(result, seekPosition, duration, lifecycleState, frameInterval) {
         if (result == null || lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect

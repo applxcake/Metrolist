@@ -63,12 +63,7 @@ class DesktopTokenProviderTest {
 
                         "/get_pot" -> {
                             val body = (request.body as TextContent).text
-                            val binding =
-                                if ("visitor" in body) {
-                                    "visitor"
-                                } else {
-                                    "video"
-                                }
+                            val binding = if ("visitor" in body) "visitor" else "video"
                             respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
                         }
 
@@ -151,12 +146,7 @@ class DesktopTokenProviderTest {
                         }
 
                         "/get_pot" -> {
-                            val binding =
-                                if ("visitor" in (request.body as TextContent).text) {
-                                    "visitor"
-                                } else {
-                                    "video"
-                                }
+                            val binding = if ("visitor" in (request.body as TextContent).text) "visitor" else "video"
                             respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
                         }
 

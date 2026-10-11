@@ -237,12 +237,7 @@ internal fun alignSyllablesForFormatting(
     val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
     return words.mapIndexed { _, syl ->
         val sylText = syl.text.stripBidiControls()
-        val found =
-            if (sylText.isEmpty()) {
-                -1
-            } else {
-                strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
-            }
+        val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
         val si: Int
         val ei: Int
         if (found != -1) {
@@ -427,12 +422,7 @@ internal fun buildCharXMap(
         val idx = minOf(i, maxOf(0, mainText.length - 1))
         val li = textLayoutResult.getLineForOffset(idx)
         val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-        val local =
-            if (lineIsRtl[li]) {
-                textLayoutResult.getLineRight(li) - h
-            } else {
-                h - textLayoutResult.getLineLeft(li)
-            }
+        val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
         lineStarts[li] + local
     }
 
@@ -491,12 +481,7 @@ internal fun buildRomanStartShift(
             val syl = alignedSyllables.getOrNull(idx) ?: continue
             val li = textLayoutResult.getLineForOffset(syl.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
             val totalExtra = lineTotalExtra.getOrElse(li) { 0f }
-            val correction =
-                if (alignment == TextAlign.Center) {
-                    totalExtra / 2f
-                } else {
-                    totalExtra
-                }
+            val correction = if (alignment == TextAlign.Center) totalExtra / 2f else totalExtra
             shiftByWordIndex[idx] -= correction
         }
     }

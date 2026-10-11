@@ -1009,18 +1009,8 @@ class DeviceConnectManager
             private val allowNewPairing: Boolean = true,
         ) {
             private val keypair = DeviceCrypto.generateEcKeyPair()
-            private val localRole =
-                if (isIncoming) {
-                    DeviceConnectRole.RESPONDER
-                } else {
-                    DeviceConnectRole.INITIATOR
-                }
-            private val peerRole =
-                if (isIncoming) {
-                    DeviceConnectRole.INITIATOR
-                } else {
-                    DeviceConnectRole.RESPONDER
-                }
+            private val localRole = if (isIncoming) DeviceConnectRole.RESPONDER else DeviceConnectRole.INITIATOR
+            private val peerRole = if (isIncoming) DeviceConnectRole.INITIATOR else DeviceConnectRole.RESPONDER
             private val helloNonce = DeviceCrypto.secureRandomBytes(DEVICE_CONNECT_HELLO_NONCE_BYTES)
             private val localHelloMaterial =
                 DeviceConnectHelloMaterial(

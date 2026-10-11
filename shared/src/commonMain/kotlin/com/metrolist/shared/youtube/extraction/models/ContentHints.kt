@@ -65,11 +65,6 @@ fun automaticVideoMaxHeight(
             bandwidthBps >= 2_000_000L -> 720
             else -> 480
         }
-    val effectiveCap =
-        if (isCellular) {
-            minOf(720, bandwidthCap)
-        } else {
-            bandwidthCap
-        }
+    val effectiveCap = if (isCellular) minOf(720, bandwidthCap) else bandwidthCap
     return minOf(effectiveCap, deviceMaxHeight)
 }

@@ -744,12 +744,7 @@ private fun ArtistHeaderDetails(
         }
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }
-        val buttonPadding =
-            if (isWide) {
-                20.dp
-            } else {
-                14.dp
-            }
+        val buttonPadding = if (isWide) 20.dp else 14.dp
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -858,12 +853,7 @@ private fun ArtistSectionContent(
     isMedium: Boolean,
 ) {
     val isSpacious = isWide || isMedium
-    val horizontalPadding =
-        if (isWide) {
-            24.dp
-        } else {
-            16.dp
-        }
+    val horizontalPadding = if (isWide) 24.dp else 16.dp
     val showReleaseType =
         items
             .filterIsInstance<AlbumItem>()
@@ -873,12 +863,7 @@ private fun ArtistSectionContent(
     val release = (items.singleOrNull() as? AlbumItem)?.takeIf { isLatestRelease }
     if (release != null) {
         LaunchedEffect(release.id, release.songCount) { onItemsVisible?.invoke(listOf(release)) }
-        val imageSize =
-            if (isSpacious) {
-                180.dp
-            } else {
-                135.dp
-            }
+        val imageSize = if (isSpacious) 180.dp else 135.dp
         Row(
             modifier =
                 Modifier
