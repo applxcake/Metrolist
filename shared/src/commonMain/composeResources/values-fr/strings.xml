@@ -383,7 +383,7 @@
     <string name="lyrics_text_position_center">Centre</string>
     <string name="lyrics_text_position_right">Droite</string>
     <string name="privacy_settings_title">Confidentialité</string>
-    <string name="import_playlist">Importer une playlist</string>
+    <string name="import_playlist">Importation</string>
     <string name="playlist_name">Nom de la playlist</string>
     <string name="scrobble_login_failed">Échec de la connexion</string>
     <string name="equalizer">Égaliseur</string>
@@ -1979,7 +1979,13 @@
     <string name="uploaded_songs_empty">Aucun titre téléversé</string>
     <string name="import_spotify_account_playlists">Choisissez depuis votre bibliothèque Spotify</string>
     <string name="import_action_start">Importer</string>
-    <string name="import_status_fetching_metadata">Récupération des données des playlists…</string>
+    <string name="import_status_fetching_metadata">Récupération des playlists…</string>
     <string name="import_status_fetching_tracks">Chargement des titres  : %1$d / %2$s…</string>
     <string name="spotify_import_review_title">Vérifier les playlists</string>
+    <string name="import_large_playlist_notice">La playlist contient beaucoup de titres (%1$d). L\'importation va s\'exécuter en arrière-plan et vous notifier quand elle sera terminée.</string>
+    <string name="import_destination_favorites">Favoris</string>
+    <string name="favorites">Favoris</string>
+    <string name="import_duplicate_playlist_message">Une playlist nommée \"%1$s\" existe déjà et contient %2$d titres. Importer quand même ?</string>
+    <string name="import_duplicate_playlist_import_anyway">Importer quand même</string>
+    <string name="import_duplicate_playlist_skip">Annuler</string>
 </resources>
