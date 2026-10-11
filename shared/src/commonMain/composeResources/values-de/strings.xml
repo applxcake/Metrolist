@@ -2124,4 +2124,19 @@
     <string name="ai_model_custom_id">Benutzerdefinierte Modell-ID verwenden</string>
     <string name="ai_model_price">%1$s Eingabe / %2$s Ausgabe pro 1M Token</string>
     <string name="ai_model_free">Kostenlos</string>
+    <string name="ai_model_speed">~%1$s Token pro Sekunde</string>
+    <string name="ai_model_load_failed">Modelle konnten nicht geladen werden</string>
+    <string name="ai_model_api_key_needed">Füge einen API-Schlüssel hinzu, um die Modellliste zu laden</string>
+    <string name="ai_model_none_found">Keine Modelle passen zu deiner Suche</string>
+    <string name="openrouter_account">OpenRouter-Konto</string>
+    <string name="openrouter_sign_in_title">Browser-Anmeldung</string>
+    <string name="openrouter_sign_in_description">Melde dich in deinem Browser an oder gebe unten einen API-Schlüssel ein</string>
+    <string name="ai_test_connection">Verbindung testen</string>
+    <string name="ai_test_connection_running">Testen…</string>
+    <string name="ai_test_connection_description">Sende eine Beispiel-Lyrics-Anfrage mit deinen aktuellen Einstellungen</string>
+    <string name="ai_test_connection_success">Verbindung war erfolgreich.</string>
+    <string name="ai_test_connection_failed">Verbindung fehlgeschlagen. Prüfe deine Zugangsdaten und Modelle.</string>
+    <string name="ai_test_missing_credentials">Fügen vor dem Testen Zugangsdaten hinzu.</string>
+    <string name="ai_test_detection_result">Erkennung: Übersetzung erforderlich = %1$s</string>
+    <string name="ai_test_translation_result">Beispielübersetzung: %1$s</string>
 </resources>
