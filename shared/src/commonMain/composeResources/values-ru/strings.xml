@@ -2113,4 +2113,7 @@
     <string name="subscribed_to_artist">Подписка на %1$s оформлена</string>
     <string name="mini_player_subscribe_artist">Подписаться на исполнителя</string>
     <string name="mini_player_unsubscribe_artist">Отписаться от исполнителя</string>
+    <string name="grid_cell_size">Размер ячейки сетки</string>
+    <string name="small">Маленький</string>
+    <string name="big">Большой</string>
 </resources>

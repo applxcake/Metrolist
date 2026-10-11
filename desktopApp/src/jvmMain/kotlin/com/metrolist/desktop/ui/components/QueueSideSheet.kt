@@ -37,6 +37,7 @@ import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -117,6 +118,7 @@ internal fun DesktopQueueContent(
         queueIndex = queueIndex,
         entryKey = entryKey,
         uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),
+        thumbnailAspectRatio = previewAspectRatio,
     )
 
     // Like the previous desktop queue, played tracks stay out of the side sheet: it starts at the current track.

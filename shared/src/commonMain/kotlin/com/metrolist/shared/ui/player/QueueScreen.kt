@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -222,6 +223,7 @@ data class QueueTrack(
     val sourceTitle: String? = null,
     val entryKey: Long = -1L,
     val uniqueKey: String = id,
+    val thumbnailAspectRatio: Float = 1f,
 )
 
 internal fun reconcileReorderedTracks(
@@ -989,7 +991,8 @@ private fun TrackItem(
             Box(
                 modifier =
                     Modifier
-                        .size(44.dp)
+                        .height(44.dp)
+                        .aspectRatio(track.thumbnailAspectRatio)
                         .clip(RoundedCornerShape(6.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
@@ -1267,6 +1270,7 @@ fun QueueScreen(
                     sourceTitle = item.sourceTitle ?: defaultSourceTitle,
                     entryKey = entryKey,
                     uniqueKey = entryKey.toString(),
+                    thumbnailAspectRatio = item.thumbnailAspectRatio,
                 )
             }
         }

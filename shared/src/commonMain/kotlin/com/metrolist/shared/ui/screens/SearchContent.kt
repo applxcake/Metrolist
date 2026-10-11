@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +98,9 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterAvailableSearchFilters
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -583,15 +586,15 @@ private fun RecentSearchItemCard(
         Box(
             modifier =
                 Modifier
-                    .size(
-                        cardSize,
-                    ).clip(ComponentShapes.ThumbnailShape)
+                    .width(cardSize)
+                    .aspectRatio(item.thumbnailAspectRatio)
+                    .clip(ComponentShapes.ThumbnailShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    url = item.thumbnail,
+                    url = item.displayThumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
@@ -820,7 +823,8 @@ private fun SearchRecommendationRow(
             Box(
                 modifier =
                     Modifier
-                        .size(52.dp)
+                        .height(52.dp)
+                        .aspectRatio(item.thumbnailAspectRatio)
                         .clipToBounds()
                         .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
@@ -828,7 +832,7 @@ private fun SearchRecommendationRow(
             ) {
                 if (item.thumbnail != null) {
                     AsyncImage(
-                        url = item.thumbnail,
+                        url = item.displayThumbnailUrl,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )
@@ -1616,14 +1620,15 @@ private fun TopResultItem(
         Box(
             modifier =
                 Modifier
-                    .size(56.dp)
+                    .height(56.dp)
+                    .aspectRatio(item.thumbnailAspectRatio)
                     .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    url = item.thumbnail,
+                    url = item.displayThumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,

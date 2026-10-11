@@ -2109,4 +2109,7 @@
     <string name="subscribed_to_artist">Inscrição em %1$s confirmada</string>
     <string name="mini_player_subscribe_artist">Inscrever-se no artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>
+    <string name="grid_cell_size">Tamanho da célula da grade</string>
+    <string name="small">Pequeno</string>
+    <string name="big">Grande</string>
 </resources>

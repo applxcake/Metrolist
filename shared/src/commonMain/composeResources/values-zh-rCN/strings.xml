@@ -550,4 +550,7 @@
     <string name="error_occurred">发生错误</string>
     <string name="mini_player_subscribe_artist">订阅艺人</string>
     <string name="mini_player_unsubscribe_artist">取消订阅艺人</string>
+    <string name="grid_cell_size">网格大小</string>
+    <string name="small">小</string>
+    <string name="big">大</string>
 </resources>

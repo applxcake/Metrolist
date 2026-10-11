@@ -19,6 +19,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -79,6 +80,23 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         icon = MetrolistIcons.Outlined.Palette,
         tone = SettingsTone.ORANGE,
     ) {
+        // Applies to every grid in the app (home, speed dial, library, browse), so it lives at the top of the page.
+        val gridSizeChoices =
+            GridItemSize.entries.map { size ->
+                SettingsChoice(
+                    size.name,
+                    stringResource(if (size == GridItemSize.BIG) Res.string.big else Res.string.small),
+                )
+            }
+        group("gridSize", stringResource(Res.string.grid_cell_size)) {
+            choice(
+                id = "gridItemSize",
+                title = stringResource(Res.string.grid_cell_size),
+                valueLabel = gridSizeChoices.first { it.id == settings.gridItemSize.name }.label,
+                choices = gridSizeChoices,
+                selectedChoiceId = settings.gridItemSize.name,
+            ) { settings.gridItemSize = GridItemSize.valueOf(it) }
+        }
         group("theme", stringResource(Res.string.appearance_theme)) {
             choice(
                 id = "themeMode",
@@ -170,23 +188,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 )
             }
         }
-        group("libraryGrid", stringResource(Res.string.library)) {
-            choice(
-                id = "libraryGridColumns",
-                title =
-                    stringResource(
-                        if (host.platform ==
-                            SettingsPlatform.DESKTOP
-                        ) {
-                            Res.string.display_density
-                        } else {
-                            Res.string.library_grid_columns
-                        },
-                    ),
-                valueLabel = settings.libraryGridColumns.toString(),
-                choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
-                selectedChoiceId = settings.libraryGridColumns.toString(),
-            ) { settings.libraryGridColumns = it.toInt() }
+        if (host.platform == SettingsPlatform.DESKTOP) {
+            group("libraryGrid", stringResource(Res.string.library)) {
+                choice(
+                    id = "libraryGridColumns",
+                    title = stringResource(Res.string.display_density),
+                    valueLabel = settings.libraryGridColumns.toString(),
+                    choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
+                    selectedChoiceId = settings.libraryGridColumns.toString(),
+                ) { settings.libraryGridColumns = it.toInt() }
+            }
         }
         if (host.platform == SettingsPlatform.ANDROID) {
             val densityChoices =

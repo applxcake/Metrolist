@@ -178,3 +178,8 @@ enum class DensityScale(
         fun fromValue(value: Float): DensityScale = entries.find { it.value == value } ?: NATIVE
     }
 }
+
+enum class GridItemSize {
+    BIG,
+    SMALL,
+}

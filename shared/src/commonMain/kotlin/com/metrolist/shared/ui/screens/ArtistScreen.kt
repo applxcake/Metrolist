@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,8 +59,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -84,6 +85,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.action_like
@@ -117,6 +120,8 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.ExpandableText
@@ -139,10 +144,10 @@ import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArtistScreen(
@@ -961,7 +966,7 @@ private fun ArtistSectionContent(
             } else if (isMedium) {
                 160.dp
             } else {
-                115.dp
+                currentGridThumbnailHeight()
             }
         val imageSize =
             if (isWide) {
@@ -969,14 +974,14 @@ private fun ArtistSectionContent(
             } else if (isMedium) {
                 150.dp
             } else {
-                115.dp
+                currentGridThumbnailHeight()
             }
         val rowState = rememberLazyListState()
         LazyRow(
             state = rowState,
             modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
         ) {
             itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
                 LaunchedEffect(item.id, (item as? AlbumItem)?.songCount) { onItemsVisible?.invoke(listOf(item)) }
@@ -1042,8 +1047,8 @@ private fun ArtistSongListItem(
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-            AsyncImage(url = song.thumbnail, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.height(40.dp).aspectRatio(song.previewAspectRatio).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+            AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             SongThumbnailPlayingIndicator(
                 isActive = isCurrent,
                 isPlaying = isPlaying,

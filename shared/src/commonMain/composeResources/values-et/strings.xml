@@ -408,4 +408,7 @@
     <string name="error_occurred">Ilmnes viga</string>
     <string name="mini_player_subscribe_artist">Telli esitaja</string>
     <string name="mini_player_unsubscribe_artist">Loobu esitaja tellimusest</string>
+    <string name="grid_cell_size">Ruudustiku elemendi suurus</string>
+    <string name="small">Väike</string>
+    <string name="big">Suur</string>
 </resources>

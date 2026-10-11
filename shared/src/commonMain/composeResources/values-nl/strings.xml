@@ -1197,4 +1197,7 @@
     <string name="add_to_favorites">Toevoegen aan favorieten</string>
     <string name="mini_player_subscribe_artist">Abonneren op artiest</string>
     <string name="mini_player_unsubscribe_artist">Abonnement op artiest opzeggen</string>
+    <string name="grid_cell_size">Rastercelgrootte</string>
+    <string name="small">Klein</string>
+    <string name="big">Groot</string>
 </resources>

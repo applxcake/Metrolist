@@ -2106,4 +2106,7 @@
     <string name="subscribed_to_artist">%1$s abonniert</string>
     <string name="mini_player_subscribe_artist">Künstler abonnieren</string>
     <string name="mini_player_unsubscribe_artist">Künstler deabonnieren</string>
+    <string name="grid_cell_size">Größe der Rasterzellen</string>
+    <string name="small">Klein</string>
+    <string name="big">Groß</string>
 </resources>

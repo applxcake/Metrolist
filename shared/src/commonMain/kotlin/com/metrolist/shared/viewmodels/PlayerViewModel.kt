@@ -37,6 +37,7 @@ import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
@@ -1785,6 +1786,7 @@ class PlayerViewModel(
         val isSaved: Boolean = false,
         val sourceTitle: String? = null,
         val isSuggested: Boolean = false,
+        val thumbnailAspectRatio: Float = 1f,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
@@ -1799,6 +1801,7 @@ class PlayerViewModel(
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
             isSuggested = isSuggested,
+            thumbnailAspectRatio = previewAspectRatio,
         )
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)

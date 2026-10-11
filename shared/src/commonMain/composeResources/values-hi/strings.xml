@@ -1026,4 +1026,6 @@
     <string name="error_occurred">एक त्रुटि हुई</string>
     <string name="mini_player_subscribe_artist">कलाकार को सब्सक्राइब करें</string>
     <string name="mini_player_unsubscribe_artist">कलाकार की सदस्यता रद्द करें</string>
+    <string name="small">छोटा</string>
+    <string name="big">बड़ा</string>
 </resources>

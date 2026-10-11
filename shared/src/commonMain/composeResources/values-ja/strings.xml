@@ -260,4 +260,7 @@
     <string name="error_occurred">エラーが発生しました</string>
     <string name="mini_player_subscribe_artist">アーティストを登録</string>
     <string name="mini_player_unsubscribe_artist">アーティストの登録を解除</string>
+    <string name="grid_cell_size">グリッドのマス目のサイズ</string>
+    <string name="small">小</string>
+    <string name="big">大</string>
 </resources>

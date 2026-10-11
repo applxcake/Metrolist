@@ -2021,4 +2021,7 @@
     <string name="subscribed_to_artist">Naka-subscribe kay %1$s</string>
     <string name="mini_player_subscribe_artist">Mag-subscribe sa artist</string>
     <string name="mini_player_unsubscribe_artist">Mag-unsubscribe sa artist</string>
+    <string name="grid_cell_size">Sukat ng grid cell</string>
+    <string name="small">Maliit</string>
+    <string name="big">Malaki</string>
 </resources>

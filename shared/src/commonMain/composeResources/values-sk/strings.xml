@@ -778,4 +778,7 @@
     <string name="error_occurred">Vyskytla sa chyba</string>
     <string name="mini_player_subscribe_artist">Odoberať interpreta</string>
     <string name="mini_player_unsubscribe_artist">Zrušiť odber interpreta</string>
+    <string name="grid_cell_size">Veľkosť bunky mriežky</string>
+    <string name="small">Malé</string>
+    <string name="big">Veľké</string>
 </resources>

@@ -4987,6 +4987,9 @@
     <string name="statistics_chart_range" translatable="false">%1$s–%2$s</string>
     <string name="statistics_chart_detail" translatable="false">%1$s · %2$s: %3$s</string>
     <string name="collection_sort_most_played">Most played</string>
+    <string name="grid_cell_size">Grid cell size</string>
+    <string name="small">Small</string>
+    <string name="big">Big</string>
     <string name="library_grid_columns">Library grid columns</string>
     <string name="artist_play_all">Play all</string>
 

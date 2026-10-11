@@ -266,4 +266,7 @@
     <string name="error_occurred">Hiba történt</string>
     <string name="mini_player_subscribe_artist">Feliratkozás az előadóra</string>
     <string name="mini_player_unsubscribe_artist">Leiratkozás az előadóról</string>
+    <string name="grid_cell_size">Cella méret</string>
+    <string name="small">Kicsi</string>
+    <string name="big">Nagy</string>
 </resources>

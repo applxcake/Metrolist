@@ -265,4 +265,7 @@
     <string name="error_occurred">Došlo je do greške</string>
     <string name="mini_player_subscribe_artist">Pretplati se na izvođača</string>
     <string name="mini_player_unsubscribe_artist">Otkaži pretplatu na izvođača</string>
+    <string name="grid_cell_size">Veličina ćelije mreže</string>
+    <string name="small">Malo</string>
+    <string name="big">Veliko</string>
 </resources>

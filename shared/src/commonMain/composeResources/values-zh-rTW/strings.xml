@@ -440,4 +440,7 @@
     <string name="error_occurred">發生錯誤</string>
     <string name="mini_player_subscribe_artist">訂閱藝人</string>
     <string name="mini_player_unsubscribe_artist">取消訂閱藝人</string>
+    <string name="grid_cell_size">網格大小</string>
+    <string name="small">小</string>
+    <string name="big">大</string>
 </resources>

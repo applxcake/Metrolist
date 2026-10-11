@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,7 +66,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.GridThumbnailHeight
+import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.ThumbnailCornerRadius
+import com.metrolist.shared.constants.speedDialLayout
+import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
@@ -76,6 +81,8 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -116,19 +123,58 @@ fun SpeedDialGrid(
     val showSurprise =
         showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
     val contentCount = items.size + if (showSurprise) 1 else 0
-    val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(8) else 0
+    val gridItemSize = Settings.shared.gridItemSize
+    val itemGap = GridTileSpacing
 
-    fun contentKey(index: Int): String {
+    fun contentKey(
+        index: Int,
+        surpriseIndex: Int,
+    ): String {
         if (showSurprise && index == surpriseIndex) return "speed_dial_surprise"
         val itemIndex = if (!showSurprise || index < surpriseIndex) index else index - 1
         return canonicalHomeItemId(items[itemIndex])
     }
-    val itemGap = 6.dp
+
+    @Composable
+    fun Cell(
+        contentIndex: Int,
+        surpriseIndex: Int,
+        itemModifier: Modifier,
+    ) {
+        if (showSurprise && contentIndex == surpriseIndex) {
+            Dice(
+                items = enabledItems,
+                isPinned = surprisePinned,
+                onShowMenu = onShowSurpriseMenu,
+                onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
+                modifier = itemModifier,
+                onItemClick = onItemClick,
+            )
+        } else {
+            val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
+            val item = items[itemIndex]
+            val enabled = isItemEnabled(item)
+            SpeedDialGridItem(
+                item = item,
+                isPinned = item.id in pinnedIds,
+                modifier = itemModifier,
+                onClick = { onItemClick(item) },
+                onShowMenu = onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
+                onShowSecondaryMenu =
+                    onShowSpeedDialSecondaryMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
+                isCurrent = item.id == currentSongId,
+                isPlaying = isPlaying,
+                enabled = enabled,
+            )
+        }
+    }
 
     if (isLandscape) {
         val rows = 3
+        val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(8) else 0
+        val landscapeItemSize = landscapeMaxItemSize * (gridItemSize.thumbnailHeight / GridThumbnailHeight)
         val flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start)
-        val gridHeight = landscapeMaxItemSize * rows + itemGap * (rows - 1)
+        val gridHeight = landscapeItemSize * rows + itemGap * (rows - 1)
 
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
@@ -147,119 +193,63 @@ fun SpeedDialGrid(
         ) {
             items(
                 count = contentCount,
-                key = ::contentKey,
+                key = { index -> contentKey(index, surpriseIndex) },
                 contentType = { index -> if (showSurprise && index == surpriseIndex) "surprise" else "artwork" },
             ) { index ->
-                val itemModifier = Modifier.size(landscapeMaxItemSize)
-                if (showSurprise && index == surpriseIndex) {
-                    Dice(
-                        items = enabledItems,
-                        isPinned = surprisePinned,
-                        onShowMenu = onShowSurpriseMenu,
-                        onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
-                        modifier = itemModifier,
-                        onItemClick = onItemClick,
-                    )
-                } else {
-                    val itemIndex = if (!showSurprise || index < surpriseIndex) index else index - 1
-                    val item = items[itemIndex]
-                    val enabled = isItemEnabled(item)
-                    SpeedDialGridItem(
-                        item = item,
-                        isPinned = item.id in pinnedIds,
-                        modifier = itemModifier,
-                        onClick = { onItemClick(item) },
-                        onShowMenu = onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
-                        onShowSecondaryMenu =
-                            onShowSpeedDialSecondaryMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
-                        isCurrent = item.id == currentSongId,
-                        isPlaying = isPlaying,
-                        enabled = enabled,
-                    )
-                }
+                Cell(index, surpriseIndex, Modifier.size(landscapeItemSize))
             }
         }
     } else {
-        val pagerState = rememberPagerState(pageCount = { (contentCount + 8) / 9 })
-        val flingBehavior = PagerDefaults.flingBehavior(pagerState)
-        Column(modifier = modifier) {
-            HorizontalPager(
-                state = pagerState,
-                key = { page -> contentKey(page * 9) },
-                pageSpacing = 16.dp,
-                flingBehavior = flingBehavior,
-                modifier = Modifier.clipToBounds().focusGroup().carouselScroll(pagerState, flingBehavior),
-            ) { page ->
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
-                    verticalArrangement = Arrangement.spacedBy(itemGap),
-                ) {
-                    for (row in 0..2) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(itemGap),
-                        ) {
-                            for (col in 0..2) {
-                                val index = col * 3 + row
-                                val contentIndex = page * 9 + index
-                                if (contentIndex < contentCount) {
-                                    key(contentKey(contentIndex)) {
-                                        val itemModifier = Modifier.weight(1f).fillMaxHeight()
-                                        if (showSurprise && contentIndex == surpriseIndex) {
-                                            Dice(
-                                                items = enabledItems,
-                                                isPinned = surprisePinned,
-                                                onShowMenu = onShowSurpriseMenu,
-                                                onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
-                                                modifier = itemModifier,
-                                                onItemClick = onItemClick,
-                                            )
-                                        } else {
-                                            val itemIndex =
-                                                if (!showSurprise ||
-                                                    contentIndex < surpriseIndex
-                                                ) {
-                                                    contentIndex
-                                                } else {
-                                                    contentIndex - 1
-                                                }
-                                            val item = items[itemIndex]
-                                            val enabled = isItemEnabled(item)
-                                            SpeedDialGridItem(
-                                                item = item,
-                                                isPinned = item.id in pinnedIds,
-                                                modifier = itemModifier,
-                                                onClick = { onItemClick(item) },
-                                                onShowMenu =
-                                                    onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
-                                                onShowSecondaryMenu =
-                                                    onShowSpeedDialSecondaryMenu
-                                                        ?.takeIf { enabled }
-                                                        ?.let { menu -> { menu(item) } },
-                                                isCurrent = item.id == currentSongId,
-                                                isPlaying = isPlaying,
-                                                enabled = enabled,
-                                            )
+        BoxWithConstraints(modifier) {
+            val layout = speedDialLayout(maxWidth, gridItemSize)
+            val itemsPerPage = layout.itemsPerPage
+            val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(itemsPerPage - 1) else 0
+            val tileSize = (maxWidth - itemGap * (layout.columns - 1)) / layout.columns
+            val pageHeight = tileSize * layout.rows + itemGap * (layout.rows - 1)
+            val pagerState = rememberPagerState(pageCount = { (contentCount + itemsPerPage - 1) / itemsPerPage })
+            val flingBehavior = PagerDefaults.flingBehavior(pagerState)
+            Column {
+                HorizontalPager(
+                    state = pagerState,
+                    key = { page -> contentKey(page * itemsPerPage, surpriseIndex) },
+                    pageSpacing = 16.dp,
+                    flingBehavior = flingBehavior,
+                    modifier = Modifier.clipToBounds().focusGroup().carouselScroll(pagerState, flingBehavior),
+                ) { page ->
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(pageHeight),
+                        verticalArrangement = Arrangement.spacedBy(itemGap),
+                    ) {
+                        for (row in 0 until layout.rows) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(itemGap),
+                            ) {
+                                for (col in 0 until layout.columns) {
+                                    val contentIndex = page * itemsPerPage + col * layout.rows + row
+                                    if (contentIndex < contentCount) {
+                                        key(contentKey(contentIndex, surpriseIndex)) {
+                                            Cell(contentIndex, surpriseIndex, Modifier.weight(1f).fillMaxHeight())
                                         }
+                                    } else {
+                                        Spacer(Modifier.weight(1f).fillMaxHeight())
                                     }
-                                } else {
-                                    Spacer(Modifier.weight(1f).fillMaxHeight())
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (pagerState.pageCount > 1) {
-                Spacer(Modifier.height(8.dp))
-                SpeedDialPageIndicator(pagerState)
+                if (pagerState.pageCount > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    SpeedDialPageIndicator(pagerState)
+                }
             }
         }
     }
@@ -332,12 +322,28 @@ fun SpeedDialGridItem(
                 ).onSecondaryClick(onShowSecondaryMenu),
     ) {
         if (item.thumbnail != null) {
-            AsyncImage(
-                url = item.thumbnail,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(artworkShape),
-            )
+            val aspectRatio = item.thumbnailAspectRatio
+            if (aspectRatio == 1f) {
+                AsyncImage(
+                    url = item.thumbnail,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(artworkShape),
+                )
+            } else {
+                // Videos keep their 16:9 frame inside the square tile so they stay recognizable.
+                Box(
+                    modifier = Modifier.fillMaxSize().clip(artworkShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        url = item.displayThumbnailUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
+                    )
+                }
+            }
         }
 
         Box(

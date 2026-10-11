@@ -2148,4 +2148,7 @@
     <string name="subscribed_to_artist">Suscripción a %1$s confirmada</string>
     <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
+    <string name="grid_cell_size">Tamaño de la celda de la cuadrícula</string>
+    <string name="small">Pequeño</string>
+    <string name="big">Grande</string>
 </resources>

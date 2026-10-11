@@ -206,6 +206,7 @@ fun LibraryScreen(
                 manualOrder = manualOrder,
                 topPadding = MdSpacing.sm,
                 compactGrid = false,
+                useGridItemSize = false,
                 onFilterChange = {
                     selectedFilter = it
                     Settings.shared.libraryFilter =

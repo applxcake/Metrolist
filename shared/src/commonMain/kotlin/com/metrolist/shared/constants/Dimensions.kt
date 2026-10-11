@@ -7,8 +7,15 @@ package com.metrolist.shared.constants
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.GridItemSize
+import com.metrolist.shared.settings.Settings
 
 val MiniPlayerHeight = 64.dp
 val ModernMiniPlayerHeight = 66.dp
@@ -18,6 +25,18 @@ val QueuePeekHeight = 64.dp
 
 val ListItemHeight = 64.dp
 val ListThumbnailSize = 48.dp
+val SmallGridThumbnailHeight = 104.dp
+val GridThumbnailHeight = 128.dp
+val SpeedDialTargetItemSize = 160.dp
+
+/** Horizontal gap between grid cells and carousel items; the same everywhere so every cell has one size. */
+val GridTileSpacing = 6.dp
+
+/** Vertical gap between grid rows (leaves room for the title and subtitle under each cell). */
+val GridRowSpacing = 12.dp
+
+/** Horizontal screen inset used by home carousels, the speed dial and the vertical grids. */
+val GridScreenPadding = 16.dp
 
 val ThumbnailCornerRadius = 3.dp
 
@@ -29,3 +48,80 @@ val NavigationBarAnimationSpec =
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessLow,
     )
+
+val GridItemSize.thumbnailHeight: Dp
+    get() = if (this == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
+
+/**
+ * Width of one grid cell for the given content width. Every grid, carousel and the speed dial derive their cell size
+ * from here, so a tile has the same size wherever it appears.
+ */
+fun gridTileSize(
+    availableWidth: Dp,
+    size: GridItemSize,
+): Dp {
+    val columns = gridTileColumns(availableWidth, size)
+    return ((availableWidth - GridTileSpacing * (columns - 1)) / columns).coerceAtLeast(0.dp)
+}
+
+fun gridTileColumns(
+    availableWidth: Dp,
+    size: GridItemSize,
+): Int = speedDialLayout(availableWidth, size).columns
+
+/**
+ * Cell size used by carousels and placeholders: the same tile the vertical grids and the speed dial use, derived from
+ * the window width. Falls back to the static thumbnail height until the window has been measured.
+ */
+@Composable
+fun currentGridThumbnailHeight(): Dp {
+    val size = Settings.shared.gridItemSize
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    if (windowWidthPx <= 0) return size.thumbnailHeight
+    val windowWidth = with(LocalDensity.current) { windowWidthPx.toDp() }
+    return gridTileSize(windowWidth - GridScreenPadding * 2, size)
+}
+
+/** Vertical grid columns that give every cell exactly the tile size shared with the carousels and the speed dial. */
+data class TileGridCells(
+    val size: GridItemSize,
+) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(
+        availableSize: Int,
+        spacing: Int,
+    ): List<Int> {
+        val columns = gridTileColumns(availableSize.toDp(), size).coerceAtLeast(1)
+        val cellArea = (availableSize - spacing * (columns - 1)).coerceAtLeast(0)
+        val cell = cellArea / columns
+        val remainder = cellArea - cell * columns
+        return List(columns) { index -> if (index < remainder) cell + 1 else cell }
+    }
+}
+
+@Composable
+fun currentGridCells(): GridCells = TileGridCells(Settings.shared.gridItemSize)
+
+data class SpeedDialLayout(
+    val columns: Int,
+    val rows: Int,
+) {
+    val itemsPerPage: Int get() = columns * rows
+}
+
+// Speed dial tile size and paging rules come from the original app (160dp tiles, at least 3 columns,
+// 3/2/1 rows by column count). SMALL scales the tile by the grid thumbnail ratio and keeps at least 4 columns.
+fun speedDialLayout(
+    availableWidth: Dp,
+    size: GridItemSize,
+): SpeedDialLayout {
+    val target = SpeedDialTargetItemSize * (size.thumbnailHeight / GridThumbnailHeight)
+    val minColumns = if (size == GridItemSize.BIG) 3 else 4
+    val columns = (availableWidth / target).toInt().coerceAtLeast(minColumns)
+    val rows =
+        when {
+            columns >= 6 -> 1
+            columns >= 4 -> 2
+            else -> 3
+        }
+    return SpeedDialLayout(columns, rows)
+}

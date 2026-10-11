@@ -2187,4 +2187,7 @@
     <string name="subscribed_to_artist">Odběr interpreta %1$s potvrzen</string>
     <string name="mini_player_subscribe_artist">Odebírat interpreta</string>
     <string name="mini_player_unsubscribe_artist">Zrušit odběr interpreta</string>
+    <string name="grid_cell_size">Velikost položek mřížky</string>
+    <string name="small">Malé</string>
+    <string name="big">Velké</string>
 </resources>

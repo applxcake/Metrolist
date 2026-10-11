@@ -257,4 +257,7 @@
     <string name="error_occurred">Det oppstod en feil</string>
     <string name="mini_player_subscribe_artist">Abonner på artisten</string>
     <string name="mini_player_unsubscribe_artist">Avslutt abonnement på artisten</string>
+    <string name="grid_cell_size">Rutenettscellestørrelse</string>
+    <string name="small">Liten</string>
+    <string name="big">Stor</string>
 </resources>

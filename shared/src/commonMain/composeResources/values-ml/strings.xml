@@ -258,4 +258,7 @@
     <string name="error_occurred">ഒരു പിശക് സംഭവിച്ചു</string>
     <string name="mini_player_subscribe_artist">കലാകാരനെ സബ്‌സ്‌ക്രൈബ് ചെയ്യുക</string>
     <string name="mini_player_unsubscribe_artist">കലാകാരന്റെ സബ്‌സ്‌ക്രിപ്‌ഷൻ റദ്ദാക്കുക</string>
+    <string name="grid_cell_size">ഗ്രിഡ് സെൽ വലുപ്പം</string>
+    <string name="small">ചെറുത്</string>
+    <string name="big">വലുത്</string>
 </resources>

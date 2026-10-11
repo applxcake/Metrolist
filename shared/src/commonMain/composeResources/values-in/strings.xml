@@ -1465,4 +1465,7 @@
     <string name="subscribed_to_artist">Berlangganan ke %1$s</string>
     <string name="mini_player_subscribe_artist">Berlangganan artis</string>
     <string name="mini_player_unsubscribe_artist">Berhenti berlangganan artis</string>
+    <string name="grid_cell_size">Ukuran sel grid</string>
+    <string name="small">Kecil</string>
+    <string name="big">Besar</string>
 </resources>

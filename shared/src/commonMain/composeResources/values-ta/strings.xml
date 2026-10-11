@@ -258,4 +258,7 @@
     <string name="error_occurred">பிழை ஏற்பட்டது</string>
     <string name="mini_player_subscribe_artist">கலைஞருக்கு சந்தா செய்யவும்</string>
     <string name="mini_player_unsubscribe_artist">கலைஞரின் சந்தாவை ரத்து செய்யவும்</string>
+    <string name="grid_cell_size">கட்டம் செல் அளவு</string>
+    <string name="small">சிறிய</string>
+    <string name="big">பெரியது</string>
 </resources>

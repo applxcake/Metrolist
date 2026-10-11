@@ -386,6 +386,14 @@ val SongItem.previewAspectRatio: Float
             1f
         }
 
+/** Aspect ratio of an item's artwork in cards and lists: 16:9 for videos, 1:1 for everything else. */
+val YTItem.thumbnailAspectRatio: Float
+    get() = (this as? SongItem)?.previewAspectRatio ?: 1f
+
+/** Artwork URL to render for an item: the 16:9 preview for videos, the regular thumbnail otherwise. */
+val YTItem.displayThumbnailUrl: String?
+    get() = (this as? SongItem)?.previewThumbnailUrl ?: thumbnail
+
 val YTItem.isPodcast: Boolean
     get() =
         when (this) {

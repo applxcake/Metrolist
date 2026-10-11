@@ -260,4 +260,7 @@
     <string name="error_occurred">เกิดข้อผิดพลาด</string>
     <string name="mini_player_subscribe_artist">ติดตามศิลปิน</string>
     <string name="mini_player_unsubscribe_artist">เลิกติดตามศิลปิน</string>
+    <string name="grid_cell_size">ขนาดช่องตาราง</string>
+    <string name="small">เล็ก</string>
+    <string name="big">ใหญ่</string>
 </resources>

@@ -273,4 +273,7 @@
     <string name="error_occurred">אירעה שגיאה</string>
     <string name="mini_player_subscribe_artist">הרשמה כמנוי לאמן</string>
     <string name="mini_player_unsubscribe_artist">ביטול המנוי לאמן</string>
+    <string name="grid_cell_size">גודל תא הרשת</string>
+    <string name="small">קטן</string>
+    <string name="big">גדול</string>
 </resources>

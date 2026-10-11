@@ -260,4 +260,7 @@
     <string name="error_occurred">오류가 발생했습니다</string>
     <string name="mini_player_subscribe_artist">아티스트 구독</string>
     <string name="mini_player_unsubscribe_artist">아티스트 구독 취소</string>
+    <string name="grid_cell_size">그리드 셀 크기</string>
+    <string name="small">작게</string>
+    <string name="big">크게</string>
 </resources>

@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.ThumbnailCornerRadius
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
@@ -91,8 +92,11 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
@@ -277,11 +281,16 @@ fun SongListItem(
 
         if (hasArtwork) {
             Box(
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                modifier =
+                    Modifier
+                        .height(48.dp)
+                        .aspectRatio(song.previewAspectRatio)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    url = song.thumbnail,
+                    url = song.previewThumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -366,9 +375,9 @@ fun YTGridItem(
     onShowMenu: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
-    imageSize: Dp = 140.dp,
+    imageSize: Dp = currentGridThumbnailHeight(),
     imageShape: Shape? = null,
-    contentPadding: Dp = 4.dp,
+    contentPadding: Dp = 0.dp,
     subtitleOverride: String? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
@@ -404,17 +413,18 @@ fun YTGridItem(
                 ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
                 .padding(contentPadding),
     ) {
-        Box {
+        // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
+        // up with the titles of the square song covers next to it.
+        Box(
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            contentAlignment = Alignment.Center,
+        ) {
             val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
             val imageModifier =
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                 } else {
-                    if (aspectRatio != 1f) {
-                        Modifier.size(width = imageSize * aspectRatio, height = imageSize)
-                    } else {
-                        Modifier.size(imageSize)
-                    }
+                    Modifier.width(imageSize).aspectRatio(aspectRatio)
                 }
 
             Box(
@@ -427,7 +437,7 @@ fun YTGridItem(
             ) {
                 if (item.thumbnail != null) {
                     AsyncImage(
-                        url = item.thumbnail,
+                        url = if (squareArtwork) item.thumbnail else item.displayThumbnailUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
@@ -475,19 +485,18 @@ fun YTGridItem(
                         onClick = onAlbumPlay,
                     )
                 }
-            }
-
-            if (onShowMenu != null) {
-                IconButton(
-                    onClick = { onShowMenu(item) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
+                if (onShowMenu != null) {
+                    IconButton(
+                        onClick = { onShowMenu(item) },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.MoreVert,
+                            contentDescription = stringResource(Res.string.more_options),
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -640,12 +649,17 @@ fun YTListItem(
         val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)
 
         Box(
-            modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+            modifier =
+                Modifier
+                    .height(48.dp)
+                    .aspectRatio(item.thumbnailAspectRatio)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    url = item.thumbnail,
+                    url = item.displayThumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -859,23 +873,27 @@ fun GridCard(
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    artworkAspectRatio: Float = 1f,
 ) {
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(
-            thumbnail,
-            icon,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
-            cover = cover,
-            localArtwork = localArtwork,
-            iconSize = 56.dp,
-            cornerRadius = 12.dp,
-            shape = artworkShape,
-            iconModifier = iconModifier,
-            overlay = artworkOverlay,
-        )
+        // Square slot: a 16:9 video thumbnail is centered in it so titles line up across the grid.
+        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            Artwork(
+                thumbnail,
+                icon,
+                modifier = Modifier.fillMaxWidth().aspectRatio(artworkAspectRatio).then(artworkModifier),
+                cover = cover,
+                localArtwork = localArtwork,
+                iconSize = 56.dp,
+                cornerRadius = 12.dp,
+                shape = artworkShape,
+                iconModifier = iconModifier,
+                overlay = artworkOverlay,
+            )
+        }
         Text(
             title,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
@@ -916,6 +934,7 @@ fun ListCard(
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    artworkAspectRatio: Float = 1f,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -924,7 +943,7 @@ fun ListCard(
         Artwork(
             thumbnail,
             icon,
-            modifier = Modifier.size(48.dp).then(artworkModifier),
+            modifier = Modifier.height(48.dp).aspectRatio(artworkAspectRatio).then(artworkModifier),
             iconSize = 24.dp,
             cover = cover,
             localArtwork = localArtwork,

@@ -1017,4 +1017,7 @@
     <string name="menu_controls">Kawalan</string>
     <string name="mini_player_subscribe_artist">Langgan artis</string>
     <string name="mini_player_unsubscribe_artist">Nyahlanggan artis</string>
+    <string name="grid_cell_size">Saiz sel grid</string>
+    <string name="small">Kecil</string>
+    <string name="big">Besar</string>
 </resources>

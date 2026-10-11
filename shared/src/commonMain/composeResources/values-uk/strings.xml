@@ -281,4 +281,7 @@
     <string name="error_occurred">Сталася помилка</string>
     <string name="mini_player_subscribe_artist">Підписатися на виконавця</string>
     <string name="mini_player_unsubscribe_artist">Відписатися від виконавця</string>
+    <string name="grid_cell_size">Розмір клітинки сітки</string>
+    <string name="small">Малий</string>
+    <string name="big">Великий</string>
 </resources>

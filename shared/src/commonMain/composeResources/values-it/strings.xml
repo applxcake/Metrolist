@@ -2139,4 +2139,7 @@
     <string name="subscribed_to_artist">Iscrizione a %1$s effettuata</string>
     <string name="mini_player_subscribe_artist">Iscriviti all’artista</string>
     <string name="mini_player_unsubscribe_artist">Annulla iscrizione all’artista</string>
+    <string name="grid_cell_size">Dimensione delle celle della griglia</string>
+    <string name="small">Piccolo</string>
+    <string name="big">Grande</string>
 </resources>

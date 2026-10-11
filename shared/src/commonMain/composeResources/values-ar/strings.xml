@@ -388,4 +388,7 @@
     <string name="error_occurred">حدث خطأ</string>
     <string name="mini_player_subscribe_artist">الاشتراك في الفنان</string>
     <string name="mini_player_unsubscribe_artist">إلغاء الاشتراك في الفنان</string>
+    <string name="grid_cell_size">حجم خلايا الشبكة</string>
+    <string name="small">صغير</string>
+    <string name="big">كبير</string>
 </resources>

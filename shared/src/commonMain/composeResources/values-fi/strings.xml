@@ -2101,4 +2101,7 @@
     <string name="subscribed_to_artist">Tilattu: %1$s</string>
     <string name="mini_player_subscribe_artist">Tilaa artisti</string>
     <string name="mini_player_unsubscribe_artist">Peru artistin tilaus</string>
+    <string name="grid_cell_size">Ruudukon solun koko</string>
+    <string name="small">Pieni</string>
+    <string name="big">Suuri</string>
 </resources>

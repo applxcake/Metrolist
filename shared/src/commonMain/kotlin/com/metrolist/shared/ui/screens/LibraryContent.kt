@@ -71,6 +71,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
@@ -83,9 +86,12 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterForLibrarySearch
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
@@ -169,6 +175,7 @@ fun LibraryContent(
     manualOrder: String,
     topPadding: Dp,
     compactGrid: Boolean,
+    useGridItemSize: Boolean = true,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
     onSortTypeChange: (LibrarySortType) -> Unit,
@@ -193,7 +200,11 @@ fun LibraryContent(
     val reduceVisualEffects = rememberReduceVisualEffects()
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
+    val sizedGrid = isGridView && useGridItemSize
     val gridGap = if (isGridView) (14 - gridColumns * 2).dp else 8.dp
+    // Sized grids use the same cell size and spacing as the home carousels and the speed dial.
+    val horizontalGap = if (sizedGrid) GridTileSpacing else gridGap
+    val verticalGap = if (sizedGrid) GridRowSpacing else gridGap
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
     val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
     val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
@@ -263,13 +274,15 @@ fun LibraryContent(
                 columns =
                     if (!isGridView) {
                         GridCells.Fixed(1)
+                    } else if (useGridItemSize) {
+                        currentGridCells()
                     } else if (compactGrid) {
                         GridCells.Fixed(gridColumns)
                     } else {
                         GridCells.Adaptive((360f / gridColumns).dp)
                     },
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView),
+                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView, useGridItemSize),
                 contentPadding =
                     PaddingValues(
                         top = topPadding,
@@ -277,8 +290,8 @@ fun LibraryContent(
                         end = 16.dp,
                         bottom = bottomPadding + extraBottomPadding,
                     ),
-                horizontalArrangement = Arrangement.spacedBy(gridGap),
-                verticalArrangement = Arrangement.spacedBy(gridGap),
+                horizontalArrangement = Arrangement.spacedBy(horizontalGap),
+                verticalArrangement = Arrangement.spacedBy(verticalGap),
             ) {
                 item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
                     LibraryHeader(
@@ -414,17 +427,34 @@ fun LibraryContent(
     }
 }
 
-private fun Modifier.libraryGridPinch(enabled: Boolean): Modifier =
-    pointerInput(enabled) {
+private fun Modifier.libraryGridPinch(
+    enabled: Boolean,
+    useGridItemSize: Boolean,
+): Modifier =
+    pointerInput(enabled, useGridItemSize) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var pinch: LibraryGridPinch? = null
+            var sizeZoom = 1f
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.changes.count { it.pressed } >= 2) {
-                    val activePinch = pinch ?: LibraryGridPinch(Settings.shared.libraryGridColumns).also { pinch = it }
-                    Settings.shared.libraryGridColumns = activePinch.zoomBy(event.calculateZoom())
+                    pinch = pinch ?: LibraryGridPinch(Settings.shared.libraryGridColumns)
+                    if (useGridItemSize) {
+                        val factor = event.calculateZoom()
+                        if (factor.isFinite() && factor > 0f) sizeZoom *= factor
+                        // Pinching out enlarges the cells, pinching in shrinks them.
+                        if (sizeZoom >= 1.25f) {
+                            Settings.shared.gridItemSize = GridItemSize.BIG
+                            sizeZoom = 1f
+                        } else if (sizeZoom <= 0.8f) {
+                            Settings.shared.gridItemSize = GridItemSize.SMALL
+                            sizeZoom = 1f
+                        }
+                    } else {
+                        Settings.shared.libraryGridColumns = pinch.zoomBy(event.calculateZoom())
+                    }
                 }
                 // Keep ownership until both fingers lift, including the final up, to cancel tile clicks.
                 if (pinch != null) event.changes.forEach { it.consume() }
@@ -811,7 +841,7 @@ private fun LibraryItem(
                     GridCard(
                         title = item.displayTitle,
                         subtitle = subtitle,
-                        thumbnail = item.thumbnail,
+                        thumbnail = item.displayThumbnailUrl,
                         localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
                         icon = null,
                         isArtist = isArtist,
@@ -820,6 +850,7 @@ private fun LibraryItem(
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                        artworkAspectRatio = item.thumbnailAspectRatio,
                     )
                     if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
@@ -831,7 +862,7 @@ private fun LibraryItem(
                     ListCard(
                         title = item.displayTitle,
                         subtitle = subtitle,
-                        thumbnail = item.thumbnail,
+                        thumbnail = item.displayThumbnailUrl,
                         localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
                         icon = null,
                         isArtist = isArtist,
@@ -840,6 +871,7 @@ private fun LibraryItem(
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                        artworkAspectRatio = item.thumbnailAspectRatio,
                     )
                 }
                 if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))

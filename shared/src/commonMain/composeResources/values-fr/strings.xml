@@ -1911,4 +1911,7 @@
     <string name="subscribed_to_artist">Abonnement à %1$s confirmé</string>
     <string name="mini_player_subscribe_artist">S’abonner à l’artiste</string>
     <string name="mini_player_unsubscribe_artist">Se désabonner de l’artiste</string>
+    <string name="grid_cell_size">Taille des cellules de la grille</string>
+    <string name="small">Petites</string>
+    <string name="big">Grandes</string>
 </resources>

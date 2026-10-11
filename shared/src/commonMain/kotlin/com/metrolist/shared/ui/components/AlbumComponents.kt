@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.model.AlbumItem
@@ -417,16 +418,17 @@ fun OtherVersionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val thumbnailSize = currentGridThumbnailHeight()
     Column(
         modifier =
             modifier
-                .width(140.dp)
+                .width(thumbnailSize)
                 .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(140.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(thumbnailSize).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop,
         )
 

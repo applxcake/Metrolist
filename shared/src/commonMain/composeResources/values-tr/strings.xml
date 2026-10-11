@@ -2012,4 +2012,7 @@
     <string name="subscribed_to_artist">%1$s sanatçısına abone olundu</string>
     <string name="mini_player_subscribe_artist">Sanatçıya abone ol</string>
     <string name="mini_player_unsubscribe_artist">Sanatçı aboneliğini iptal et</string>
+    <string name="grid_cell_size">Izgara boyutu</string>
+    <string name="small">Küçük</string>
+    <string name="big">Büyük</string>
 </resources>

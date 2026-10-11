@@ -264,4 +264,7 @@
     <string name="error_occurred">Παρουσιάστηκε σφάλμα</string>
     <string name="mini_player_subscribe_artist">Εγγραφή στον καλλιτέχνη</string>
     <string name="mini_player_unsubscribe_artist">Κατάργηση εγγραφής στον καλλιτέχνη</string>
+    <string name="grid_cell_size">Μέγεθος κελιού πλέγματος</string>
+    <string name="small">Μικρό</string>
+    <string name="big">Μεγάλο</string>
 </resources>

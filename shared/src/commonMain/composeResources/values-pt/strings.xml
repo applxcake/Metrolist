@@ -706,4 +706,7 @@
     <string name="error_occurred">Ocorreu um erro</string>
     <string name="mini_player_subscribe_artist">Subscrever o artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar subscrição do artista</string>
+    <string name="grid_cell_size">Tamanho da grelha</string>
+    <string name="small">Pequena</string>
+    <string name="big">Grande</string>
 </resources>

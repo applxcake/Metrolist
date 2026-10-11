@@ -2190,4 +2190,7 @@
     <string name="subscribed_to_artist">Subskrypcja %1$s potwierdzona</string>
     <string name="mini_player_subscribe_artist">Subskrybuj wykonawcę</string>
     <string name="mini_player_unsubscribe_artist">Anuluj subskrypcję wykonawcy</string>
+    <string name="grid_cell_size">Rozmiar komórki siatki</string>
+    <string name="small">Mały</string>
+    <string name="big">Duży</string>
 </resources>

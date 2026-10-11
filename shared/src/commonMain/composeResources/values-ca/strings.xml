@@ -2111,4 +2111,7 @@
     <string name="subscribed_to_artist">Subscripció a %1$s confirmada</string>
     <string name="mini_player_subscribe_artist">Subscriu-te a l’artista</string>
     <string name="mini_player_unsubscribe_artist">Cancel·la la subscripció a l’artista</string>
+    <string name="grid_cell_size">Mida de les caselles</string>
+    <string name="small">Petita</string>
+    <string name="big">Gran</string>
 </resources>

@@ -314,4 +314,7 @@
     <string name="error_occurred">একটি ত্রুটি ঘটেছে</string>
     <string name="mini_player_subscribe_artist">শিল্পীর সদস্যতা নিন</string>
     <string name="mini_player_unsubscribe_artist">শিল্পীর সদস্যতা বাতিল করুন</string>
+    <string name="grid_cell_size">গ্রিড সেল সাইজ</string>
+    <string name="small">ছোট</string>
+    <string name="big">বড়</string>
 </resources>

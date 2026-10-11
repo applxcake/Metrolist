@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -40,6 +39,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.browse
@@ -181,7 +183,7 @@ fun BrowseContent(
 
             else -> {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(140.dp),
+                    columns = currentGridCells(),
                     modifier =
                         Modifier.fillMaxSize().then(
                             if (categoriesOnly) {
@@ -200,7 +202,8 @@ fun BrowseContent(
                             end = padding.calculateRightPadding(layoutDirection) + if (categoriesOnly) 0.dp else 16.dp,
                             bottom = padding.calculateBottomPadding(),
                         ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+                    verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
                 ) {
                     page.sections.forEachIndexed { sectionIndex, section ->
                         if (section.items.isEmpty()) return@forEachIndexed
@@ -279,7 +282,7 @@ fun BrowseContent(
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                                         onShowMenu = onItemLongClick,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
                                         onAlbumPlay = onAlbumPlay,
                                     )

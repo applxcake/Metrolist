@@ -368,4 +368,7 @@
     <string name="error_occurred">خطایی رخ داد</string>
     <string name="mini_player_subscribe_artist">اشتراک هنرمند</string>
     <string name="mini_player_unsubscribe_artist">لغو اشتراک هنرمند</string>
+    <string name="grid_cell_size">اندازه‌ی سلول های شبکه</string>
+    <string name="small">کوچیک</string>
+    <string name="big">بزرگ</string>
 </resources>

@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridScreenPadding
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
@@ -443,12 +446,12 @@ private fun HomeCarouselShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val imageSize = if (isWide) 180.dp else 115.dp
+    val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val itemWidth = imageSize
     val itemHeight =
         imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
 
-    HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else 5.dp, isWide = isWide) { _, item ->
+    HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else GridTileSpacing, isWide = isWide) { _, item ->
         CarouselItem(
             item,
             itemWidth,
@@ -495,7 +498,6 @@ private fun CarouselItem(
             enabled = enabled,
             imageSize = imageSize,
             contentPadding = 0.dp,
-            squareArtwork = true,
             largeText = isWide,
             clickableMetadata = isWide,
         )
@@ -517,7 +519,7 @@ private fun HomeGridShelf(
 ) {
     val rows = shelf.rows ?: 2
     val useCards = rows == 2
-    val imageSize = if (isWide) 180.dp else 135.dp
+    val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val rowHeight =
         if (useCards) {
             imageSize + 4.dp +
@@ -536,7 +538,7 @@ private fun HomeGridShelf(
             } else {
                 (maxWidth - 66.dp).coerceIn(240.dp, 346.dp)
             }
-        HomeGallery(shelf, rows, itemWidth, rowHeight, if (useCards) 10.dp else 18.dp, isWide = isWide) { _, item ->
+        HomeGallery(shelf, rows, itemWidth, rowHeight, if (useCards) (if (isWide) 10.dp else GridTileSpacing) else 18.dp, isWide = isWide) { _, item ->
             if (useCards) {
                 CarouselItem(
                     item,
@@ -675,10 +677,11 @@ private fun HomeGallery(
         flingBehavior = flingBehavior,
         key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) },
         verticalAlignment = Alignment.Top,
+        // Content padding (instead of outer padding) lets the next item peek in at the screen edge.
+        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else GridScreenPadding),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isWide) 24.dp else 16.dp)
                 .height(rowHeight * rows + rowSpacing * (rows - 1))
                 .clipToBounds()
                 .carouselScroll(state, flingBehavior),

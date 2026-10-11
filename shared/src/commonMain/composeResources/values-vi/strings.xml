@@ -260,4 +260,7 @@
     <string name="error_occurred">Đã xảy ra lỗi</string>
     <string name="mini_player_subscribe_artist">Đăng ký nghệ sĩ</string>
     <string name="mini_player_unsubscribe_artist">Hủy đăng ký nghệ sĩ</string>
+    <string name="grid_cell_size">Kích thước ô lưới</string>
+    <string name="small">Nhỏ</string>
+    <string name="big">Lớn</string>
 </resources>
