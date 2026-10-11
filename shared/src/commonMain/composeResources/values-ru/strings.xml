@@ -84,7 +84,7 @@
     <string name="media_id">ID медиа</string>
     <string name="mime_type">Тип MIME</string>
     <string name="codecs">Кодеки</string>
-    <string name="bitrate">Битрейт</string>
+    <string name="bitrate">Битрейт</string~
     <string name="sample_rate">Частота дискретизации</string>
     <string name="loudness">Громкость</string>
     <string name="loudness_value">%1$s дБ</string>
