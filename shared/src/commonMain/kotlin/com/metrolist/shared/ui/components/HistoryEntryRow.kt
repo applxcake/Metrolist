@@ -36,6 +36,7 @@ import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,7 +84,8 @@ fun HistoryEntryRow(
                 .combinedClickable(
                     onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
                     onLongClick = onSongMenu,
-                ).semantics {
+                ).onSecondaryClick(onSongMenu)
+                .semantics {
                     if (isSelectMode) this.selected = isSelected
                 },
         shape = shape,

@@ -99,6 +99,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
@@ -242,7 +243,8 @@ fun SongListItem(
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick ?: onShowMenu,
-                ).padding(horizontal = 8.dp, vertical = 8.dp),
+                ).onSecondaryClick(onShowMenu)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent?.let {
@@ -399,7 +401,8 @@ fun YTGridItem(
                     enabled = enabled,
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
-                ).padding(contentPadding),
+                ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
+                .padding(contentPadding),
     ) {
         Box {
             val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -630,7 +633,8 @@ fun YTListItem(
                     enabled = enabled,
                     onClick = onClick,
                     onLongClick = onLongClick ?: onShowMenu,
-                ).padding(contentPadding),
+                ).onSecondaryClick(onLongClick ?: onShowMenu)
+                .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)

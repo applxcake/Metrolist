@@ -126,6 +126,7 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.formatDuration
@@ -848,7 +849,7 @@ private fun ArtistSectionContent(
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },
-                    ),
+                    ).onSecondaryClick { onItemLongClick(release) },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AsyncImage(
@@ -1018,6 +1019,7 @@ private fun ArtistSongListItem(
                 .height(56.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
+                .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

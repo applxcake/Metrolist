@@ -112,6 +112,7 @@ import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
@@ -1286,6 +1287,7 @@ private fun TopResultCard(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
+                                        .onSecondaryClick { onItemLongClick(mainItem) }
                                         .padding(horizontal = 8.dp),
                             ) {
                                 Box(
@@ -1362,6 +1364,7 @@ private fun TopResultCard(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
+                                        .onSecondaryClick { onItemLongClick(mainItem) }
                                         .padding(horizontal = 8.dp, vertical = 16.dp),
                             ) {
                                 Box(
@@ -1606,6 +1609,7 @@ private fun TopResultItem(
                 .heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
+                .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

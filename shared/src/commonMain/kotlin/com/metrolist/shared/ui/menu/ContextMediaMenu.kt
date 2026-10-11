@@ -140,6 +140,20 @@ fun Modifier.cursorContextMenu(
             }
     }
 
+fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) {
+        this
+    } else {
+        pointerInput(onClick) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onClick()
+                }
+            }
+        }
+    }
+
 @Composable
 fun CursorDropdownMenu(
     expanded: Boolean,

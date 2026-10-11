@@ -94,6 +94,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -453,7 +454,8 @@ fun StatisticsDetailScreen(
                         .combinedClickable(
                             onClick = { onItemClick(item) },
                             onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
-                        ).padding(4.dp),
+                        ).onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null)
+                        .padding(4.dp),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
@@ -583,6 +585,7 @@ private fun StatisticsCarousel(
                             .combinedClickable(role = Role.Button, onClick = {
                                 onItemClick(item)
                             }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)
+                            .onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null)
                             .padding(6.dp),
                     ) {
                         Box(
