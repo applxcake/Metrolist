@@ -2113,4 +2113,8 @@
     <string name="max_animated_artwork_cache_size">Maximale Cache-Größe für animierte Grafiken</string>
     <string name="clear_animated_artwork_cache">Cache für animierte Grafiken leeren</string>
     <string name="clear_animated_artwork_cache_dialog">Alle zwischengespeicherten animierten Cover und Canvas-Videos löschen? Sie müssen bei bestehender Internetverbindung erneut geladen werden.</string>
+    <string name="appearance_home_actions">Aktionen auf der Startseite</string>
+    <string name="home_action_app_bar">App-Leiste</string>
+    <string name="home_action_account_menu">Kontomenü</string>
+    <string name="home_action_nowhere">Nirgends</string>
 </resources>

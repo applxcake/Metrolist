@@ -5,6 +5,7 @@
 
 import AVFoundation
 import Combine
+import Foundation
 import Sentry
 import Shared
 import SwiftUI
@@ -60,6 +61,10 @@ private struct AppHostView: View {
                 statusBarHidden = (notification.object as? NSNumber)?.boolValue ?? false
             }
             .onOpenURL { url in
+                MainViewControllerKt.handleOpenUrl(url: url.absoluteString)
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                guard let url = activity.webpageURL else { return }
                 MainViewControllerKt.handleOpenUrl(url: url.absoluteString)
             }
     }

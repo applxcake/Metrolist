@@ -267,4 +267,8 @@
     <string name="max_animated_artwork_cache_size">ขนาดสูงสุดของแคชภาพเคลื่อนไหว</string>
     <string name="clear_animated_artwork_cache">ล้างแคชภาพเคลื่อนไหว</string>
     <string name="clear_animated_artwork_cache_dialog">ลบภาพปกเคลื่อนไหวและวิดีโอ Canvas ทั้งหมดที่แคชไว้หรือไม่? จะต้องโหลดใหม่เมื่อเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="appearance_home_actions">การดำเนินการบนหน้าหลัก</string>
+    <string name="home_action_app_bar">แถบแอป</string>
+    <string name="home_action_account_menu">เมนูบัญชี</string>
+    <string name="home_action_nowhere">ไม่แสดงที่ใด</string>
 </resources>

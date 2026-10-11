@@ -21,6 +21,7 @@ import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PingPayload
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PongPayload
+import com.metrolist.shared.listentogether.network.PortableMessageCodec
 import com.metrolist.shared.listentogether.network.ReconnectPayload
 import com.metrolist.shared.listentogether.network.ReconnectedPayload
 import com.metrolist.shared.listentogether.network.RejectJoinPayload
@@ -50,6 +51,7 @@ import kotlin.test.assertNull
 
 class MessageCodecTest {
     private val codec = MessageCodec()
+    private val portable = PortableMessageCodec()
 
     @Test
     fun liteMessagesPreserveExistingWireFormatAndUnknownFields() {
@@ -63,6 +65,8 @@ class MessageCodecTest {
         assertContentEquals(withFutureField, Listentogether.Envelope.parseFrom(withFutureField).toByteArray())
         val (futureType, futurePayload) = codec.decode(withFutureField)
         assertEquals(PingPayload(123L, 7L), codec.decodePayload(futureType, futurePayload))
+        val (nativeType, nativePayload) = portable.decode(withFutureField)
+        assertEquals(PingPayload(123L, 7L), portable.decodePayload(nativeType, nativePayload))
     }
 
     @Test
@@ -161,8 +165,11 @@ class MessageCodecTest {
             )
 
         cases.forEach { (messageType, payload) ->
-            val (decodedType, payloadBytes) = codec.decode(codec.encode(messageType, payload))
+            val encoded = codec.encode(messageType, payload)
+            assertContentEquals(encoded, portable.encode(messageType, payload), messageType)
+            val (decodedType, payloadBytes) = portable.decode(encoded)
             assertEquals(messageType, decodedType)
+            assertEquals(payload, portable.decodePayload(decodedType, payloadBytes), messageType)
             assertEquals(payload, codec.decodePayload(decodedType, payloadBytes), messageType)
         }
     }
@@ -206,6 +213,7 @@ class MessageCodecTest {
 
         assertNull(decoded.currentTrack)
         assertEquals(0f, decoded.volume)
+        assertEquals(decoded, portable.decodePayload(MessageTypes.SYNC_STATE, bytes))
     }
 
     @Test
@@ -226,6 +234,7 @@ class MessageCodecTest {
         val decoded = codec.decodePayload(MessageTypes.JOIN_APPROVED, bytes) as JoinApprovedPayload
 
         assertNull(decoded.state.currentTrack)
+        assertEquals(decoded, portable.decodePayload(MessageTypes.JOIN_APPROVED, bytes))
     }
 
     @Test
@@ -240,7 +249,12 @@ class MessageCodecTest {
 
         val (type, bytes) = compressedCodec.decode(encoded)
         val decoded = compressedCodec.decodePayload(type, bytes) as PlaybackActionPayload
-
+        val (portableType, portableBytes) = portable.decode(encoded)
+        assertEquals(decoded, portable.decodePayload(portableType, portableBytes))
+        val portableCompressed = PortableMessageCodec(compressionEnabled = true)
+        val nativeEncoded = portableCompressed.encode(type, decoded)
+        val (jvmType, jvmBytes) = compressedCodec.decode(nativeEncoded)
+        assertEquals(decoded, compressedCodec.decodePayload(jvmType, jvmBytes))
         assertEquals(300, decoded.queue?.size)
     }
 
@@ -292,13 +306,20 @@ class MessageCodecTest {
         assertFailsWith<IllegalArgumentException> {
             codec.decode(envelope)
         }
+        assertFailsWith<IllegalArgumentException> {
+            portable.decode(envelope)
+        }
     }
 
     private fun roundTrip(
         messageType: String,
         payload: Any?,
     ): Any? {
-        val (decodedType, payloadBytes) = codec.decode(codec.encode(messageType, payload))
-        return codec.decodePayload(decodedType, payloadBytes)
+        val encoded = codec.encode(messageType, payload)
+        assertContentEquals(encoded, portable.encode(messageType, payload))
+        val (decodedType, payloadBytes) = codec.decode(encoded)
+        val decoded = codec.decodePayload(decodedType, payloadBytes)
+        assertEquals(decoded, portable.decodePayload(decodedType, payloadBytes))
+        return decoded
     }
 }

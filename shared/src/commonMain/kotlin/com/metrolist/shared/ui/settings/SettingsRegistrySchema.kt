@@ -53,6 +53,7 @@ enum class SettingsPageId {
     LAST_FM,
     LISTEN_BRAINZ,
     DEVICE_CONNECT,
+    LISTEN_TOGETHER,
 }
 
 enum class SettingsChangeEffect {

@@ -1918,4 +1918,8 @@
     <string name="max_animated_artwork_cache_size">Taille maximale du cache des illustrations animées</string>
     <string name="clear_animated_artwork_cache">Vider le cache des illustrations animées</string>
     <string name="clear_animated_artwork_cache_dialog">Supprimer toutes les pochettes animées et vidéos Canvas en cache ? Elles devront être rechargées lorsque vous serez en ligne.</string>
+    <string name="appearance_home_actions">Actions de l’accueil</string>
+    <string name="home_action_app_bar">Barre supérieure</string>
+    <string name="home_action_account_menu">Menu du compte</string>
+    <string name="home_action_nowhere">Nulle part</string>
 </resources>

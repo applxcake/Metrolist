@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -237,6 +238,11 @@ class MusicPlayer constructor() {
         )
     val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
+    internal var isListenTogetherGuest: () -> Boolean = { false }
+    internal var isListenTogetherActive: () -> Boolean = { false }
+    private val readinessFlow = MutableStateFlow(PlaybackReadiness.IDLE)
+    internal val readiness: StateFlow<PlaybackReadiness> = readinessFlow.asStateFlow()
+
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError: StateFlow<String?> = _loadError.asStateFlow()
 
@@ -305,6 +311,14 @@ class MusicPlayer constructor() {
                     if (currentItem.status == AVPlayerItemStatusFailed) {
                         handlePlaybackFailed()
                     } else {
+                        readinessFlow.value =
+                            if (currentItem.status ==
+                                AVPlayerItemStatusReadyToPlay
+                            ) {
+                                PlaybackReadiness.READY
+                            } else {
+                                PlaybackReadiness.BUFFERING
+                            }
                         if (currentItem.status == AVPlayerItemStatusReadyToPlay && isRendering) resourceReloadFallback = null
                         val durSec = CMTimeGetSeconds(currentItem.duration)
                         val actualDurMs = if (!durSec.isNaN() && durSec > 0) (durSec * 1000).toLong() else 0L
@@ -420,8 +434,8 @@ class MusicPlayer constructor() {
                 val typeNumber = userInfo[AVAudioSessionInterruptionTypeKey] as? NSNumber ?: return@addObserverForName
                 if (typeNumber.unsignedLongValue == AVAudioSessionInterruptionTypeBegan) {
                     if (wantsPlayback) {
-                        wasPlayingBeforeInterruption = true
                         pause()
+                        wasPlayingBeforeInterruption = true
                     }
                 } else if (typeNumber.unsignedLongValue == AVAudioSessionInterruptionTypeEnded) {
                     val optionsNumber = userInfo[AVAudioSessionInterruptionOptionKey] as? NSNumber
@@ -466,6 +480,7 @@ class MusicPlayer constructor() {
         headers: Map<String, String>,
         resource: PlaybackResource?,
         preservePlaybackInstance: Boolean = false,
+        startPlaying: Boolean = true,
     ): Boolean {
         val wasPlaying = wantsPlayback
         val positionMs = _currentPosition.value
@@ -526,6 +541,7 @@ class MusicPlayer constructor() {
             cleanupItemObservers()
             isResourceReloadSeekPending = false
         }
+        readinessFlow.value = PlaybackReadiness.BUFFERING
         _currentPlaybackResource.value = resource
         _currentSong.value = song
         metadataDurationSeconds = song.duration?.takeIf { it > 0L } ?: resource?.durationSeconds?.takeIf { it > 0L }
@@ -594,11 +610,15 @@ class MusicPlayer constructor() {
             }
             _currentPosition.value = positionMs
         } else {
-            configureAudioSession()
-            player.play()
-            if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
-            wantsPlayback = true
-            _isPlaying.value = true
+            if (startPlaying) {
+                configureAudioSession()
+                player.play()
+                if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
+            } else {
+                player.pause()
+            }
+            wantsPlayback = startPlaying
+            _isPlaying.value = startPlaying
         }
         updateNowPlayingInfo()
         return true
@@ -618,12 +638,14 @@ class MusicPlayer constructor() {
     fun play(
         song: SongItem,
         resource: PlaybackResource,
+        startPlaying: Boolean = true,
     ) {
         require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
-        play(song, resource.url, resource.headers, resource)
+        play(song, resource.url, resource.headers, resource, startPlaying = startPlaying)
     }
 
     fun pause() {
+        wasPlayingBeforeInterruption = false
         cancelActiveCrossfade()
         player.pause()
         wantsPlayback = false
@@ -642,6 +664,10 @@ class MusicPlayer constructor() {
     internal fun suspendForQueueTransition() {
         isQueueTransitionPending = true
         pause()
+    }
+
+    internal fun cancelQueueTransition() {
+        isQueueTransitionPending = false
     }
 
     fun resume() {
@@ -685,6 +711,7 @@ class MusicPlayer constructor() {
     }
 
     fun stop() {
+        readinessFlow.value = PlaybackReadiness.IDLE
         isQueueTransitionPending = false
         cancelPreparedPlayback()
         silenceAnalysisJob?.cancel()
@@ -777,6 +804,7 @@ class MusicPlayer constructor() {
         resource: PlaybackResource,
         queueIndex: Int,
     ) {
+        if (isListenTogetherActive()) return
         require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
         if (queue.songs.value
                 .getOrNull(queueIndex)
@@ -1085,7 +1113,7 @@ class MusicPlayer constructor() {
 
     private fun skipDetectedSilence(positionMs: Long) {
         val currentPlayerInstanceId = playbackInstanceIdForCurrentPlayer(playbackInstanceId, crossfadeOutgoingInstance?.first)
-        if (!wantsPlayback || !Settings.shared.skipSilence || silenceMapSongId != _currentSong.value?.id ||
+        if (isListenTogetherActive() || !wantsPlayback || !Settings.shared.skipSilence || silenceMapSongId != _currentSong.value?.id ||
             silenceMapPlaybackInstanceId != currentPlayerInstanceId
         ) {
             return
@@ -1314,6 +1342,7 @@ class MusicPlayer constructor() {
                 generateSequence(error) { it.userInfo[NSUnderlyingErrorKey] as? NSError }
                     .take(4)
                     .joinToString(prefix = "playback-failed", separator = "") { " ${it.domain}:${it.code}" }
+            readinessFlow.value = PlaybackReadiness.FAILED
             cancelPreparedPlayback()
             player.pause()
             wantsPlayback = false
@@ -1339,6 +1368,7 @@ class MusicPlayer constructor() {
         if (crossfadeWasPending) cancelPreparedPlayback()
         resourceReloadFallback = null
         didEmitEof = true
+        readinessFlow.value = PlaybackReadiness.IDLE
         playbackReporter.onPlaybackEnded(playbackInstanceId, _currentPosition.value)
         playbackInstanceId = 0L
         playbackInstanceFlow.value = null
@@ -1351,14 +1381,17 @@ class MusicPlayer constructor() {
     private fun configureRemoteCommands() {
         val center = MPRemoteCommandCenter.sharedCommandCenter()
         register(center.playCommand) {
+            if (isListenTogetherGuest()) return@register MPRemoteCommandHandlerStatusCommandFailed
             resume()
             MPRemoteCommandHandlerStatusSuccess
         }
         register(center.pauseCommand) {
+            if (isListenTogetherGuest()) return@register MPRemoteCommandHandlerStatusCommandFailed
             pause()
             MPRemoteCommandHandlerStatusSuccess
         }
         register(center.togglePlayPauseCommand) {
+            if (isListenTogetherGuest()) return@register MPRemoteCommandHandlerStatusCommandFailed
             if (_isPlaying.value) pause() else resume()
             MPRemoteCommandHandlerStatusSuccess
         }
@@ -1369,6 +1402,7 @@ class MusicPlayer constructor() {
         center.skipForwardCommand.enabled = false
         center.skipBackwardCommand.enabled = false
         register(center.changePlaybackPositionCommand) { event ->
+            if (isListenTogetherGuest()) return@register MPRemoteCommandHandlerStatusCommandFailed
             val position =
                 (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
                     ?: return@register MPRemoteCommandHandlerStatusCommandFailed
@@ -1377,10 +1411,20 @@ class MusicPlayer constructor() {
         }
     }
 
+    internal fun updateRemotePlaybackLock() {
+        val center = MPRemoteCommandCenter.sharedCommandCenter()
+        val enabled = !isListenTogetherGuest()
+        center.playCommand.enabled = enabled
+        center.pauseCommand.enabled = enabled
+        center.togglePlayPauseCommand.enabled = enabled
+        center.changePlaybackPositionCommand.enabled = enabled
+    }
+
     internal fun requestSeek(
         positionMs: Long,
         relative: Boolean = false,
     ) {
+        if (isListenTogetherGuest()) return
         seekRequestFlow.tryEmit(positionMs to relative)
     }
 
@@ -1396,7 +1440,7 @@ class MusicPlayer constructor() {
     internal fun handleRemoteSkip(next: Boolean): Long {
         val center = MPRemoteCommandCenter.sharedCommandCenter()
         val command = if (next) center.nextTrackCommand else center.previousTrackCommand
-        if (!command.enabled) return MPRemoteCommandHandlerStatusCommandFailed
+        if (isListenTogetherGuest() || !command.enabled) return MPRemoteCommandHandlerStatusCommandFailed
         if (next) skipToNext() else skipToPrevious()
         return MPRemoteCommandHandlerStatusSuccess
     }

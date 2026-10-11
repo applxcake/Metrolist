@@ -3,6 +3,7 @@ package com.metrolist.shared.listentogether
 import com.metrolist.listentogether.codec.MessageCodec
 import com.metrolist.shared.listentogether.network.ErrorPayload
 import com.metrolist.shared.listentogether.network.JoinRejectedPayload
+import com.metrolist.shared.listentogether.network.JoinRoomPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PlaybackActions
@@ -14,6 +15,9 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.mobile.MobileDeepLink
+import com.metrolist.shared.ui.mobile.MobileRoute
+import com.metrolist.shared.ui.mobile.resolveMobileDeepLink
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -849,11 +853,11 @@ class ListenTogetherManagerLifecycleTest {
         }
 
     @Test
-    fun `room request remains busy until the server responds`() =
+    fun `invitation joins after username setup and stays busy until the server responds`() =
         runBlocking {
             val codec = MessageCodec()
             val requests = AtomicInteger(0)
-            val firstRequest = CompletableDeferred<Unit>()
+            val firstRequest = CompletableDeferred<JoinRoomPayload>()
             val rejectRequest = CompletableDeferred<Unit>()
             val server =
                 embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
@@ -862,7 +866,7 @@ class ListenTogetherManagerLifecycleTest {
                         webSocket("/ws") {
                             for (frame in incoming) {
                                 if (frame !is Frame.Binary) continue
-                                val (type, _) = codec.decode(frame.data)
+                                val (type, payload) = codec.decode(frame.data)
                                 when (type) {
                                     MessageTypes.CLIENT_CAPABILITIES -> {
                                         send(
@@ -878,7 +882,7 @@ class ListenTogetherManagerLifecycleTest {
 
                                     MessageTypes.JOIN_ROOM -> {
                                         if (requests.incrementAndGet() == 1) {
-                                            firstRequest.complete(Unit)
+                                            firstRequest.complete(codec.decodePayload(type, payload) as JoinRoomPayload)
                                             rejectRequest.await()
                                             send(
                                                 Frame.Binary(
@@ -909,8 +913,15 @@ class ListenTogetherManagerLifecycleTest {
                 )
             try {
                 manager.setServerUrl("wss://127.0.0.1:$port/ws")
-                manager.joinRoom("ROOM1234", "Listener")
-                withTimeout(5_000L.milliseconds) { firstRequest.await() }
+                val invitation = resolveMobileDeepLink("https://metrolist.cc/listen?code=room1234") as MobileDeepLink.Destination
+                val route = invitation.route as MobileRoute.ListenTogether
+                val invitedCode = requireNotNull(route.initialRoomCode)
+                assertFalse(manager.joinRoom(invitedCode))
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertEquals(0, requests.get())
+                manager.setUsername("Listener")
+                assertTrue(manager.joinRoom(requireNotNull(route.initialRoomCode)))
+                assertEquals(JoinRoomPayload("ROOM1234", "Listener"), withTimeout(5_000L.milliseconds) { firstRequest.await() })
                 assertTrue(manager.hasPendingRoomRequest)
                 assertTrue(manager.joinRequestPending.value)
                 assertEquals("ROOM1234", manager.pendingRoomCode)

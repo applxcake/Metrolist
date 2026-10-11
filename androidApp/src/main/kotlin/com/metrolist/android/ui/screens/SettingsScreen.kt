@@ -499,6 +499,7 @@ fun SettingsScreen(
                             SettingsPageId.LAST_FM,
                             SettingsPageId.LISTEN_BRAINZ,
                             SettingsPageId.DEVICE_CONNECT,
+                            SettingsPageId.LISTEN_TOGETHER,
                             -> {
                             }
                         }

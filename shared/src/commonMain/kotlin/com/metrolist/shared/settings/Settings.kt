@@ -51,6 +51,7 @@ import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HideShortSongsKey
+import com.metrolist.shared.constants.HistoryActionPlacementKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
@@ -67,6 +68,7 @@ import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.ListenTogetherActionPlacementKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
@@ -102,6 +104,7 @@ import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
+import com.metrolist.shared.constants.StatisticsActionPlacementKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VarispeedKey
@@ -139,6 +142,7 @@ class Settings(
     init {
         migrateLegacySettings(settings)
         migrateAnimatedArtworkCacheSettings(settings)
+        migrateHomeActionPlacements(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
             if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
         }
@@ -213,6 +217,9 @@ class Settings(
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
     var pinnedAppItemIds by preference(PinnedAppItemIdsKey, "")
+    var historyActionPlacement by preference(HistoryActionPlacementKey, HomeActionPlacement.ACCOUNT_MENU)
+    var listenTogetherActionPlacement by preference(ListenTogetherActionPlacementKey, HomeActionPlacement.APP_BAR)
+    var statisticsActionPlacement by preference(StatisticsActionPlacementKey, HomeActionPlacement.ACCOUNT_MENU)
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
@@ -809,6 +816,7 @@ class Settings(
                     ?.toBooleanStrict() ?: false
             settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
         }
+        migrateHomeActionPlacements(settings)
         (settings as? FlushableSettings)?.flush()
         preferenceRefreshers.forEach { it() }
     }

@@ -321,4 +321,8 @@
     <string name="max_animated_artwork_cache_size">অ্যানিমেটেড ছবির ক্যাশের সর্বোচ্চ আকার</string>
     <string name="clear_animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ মুছুন</string>
     <string name="clear_animated_artwork_cache_dialog">ক্যাশে রাখা সব অ্যানিমেটেড প্রচ্ছদ ও Canvas ভিডিও মুছে ফেলবেন? ইন্টারনেটে সংযুক্ত হলে এগুলো আবার লোড করতে হবে।</string>
+    <string name="appearance_home_actions">হোমের কার্যক্রম</string>
+    <string name="home_action_app_bar">অ্যাপ বার</string>
+    <string name="home_action_account_menu">অ্যাকাউন্ট মেনু</string>
+    <string name="home_action_nowhere">কোথাও নয়</string>
 </resources>

@@ -20,6 +20,7 @@ import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
 import com.metrolist.shared.settings.GridItemSize
+import com.metrolist.shared.settings.HomeActionPlacement
 import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -96,6 +97,37 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 choices = gridSizeChoices,
                 selectedChoiceId = settings.gridItemSize.name,
             ) { settings.gridItemSize = GridItemSize.valueOf(it) }
+        }
+        if (host.platform != SettingsPlatform.DESKTOP) {
+            val homeActionChoices =
+                listOf(
+                    SettingsChoice(HomeActionPlacement.APP_BAR.name, stringResource(Res.string.home_action_app_bar)),
+                    SettingsChoice(HomeActionPlacement.ACCOUNT_MENU.name, stringResource(Res.string.home_action_account_menu)),
+                    SettingsChoice(HomeActionPlacement.NOWHERE.name, stringResource(Res.string.home_action_nowhere)),
+                )
+            group("homeActions", stringResource(Res.string.appearance_home_actions)) {
+                choice(
+                    id = "historyActionPlacement",
+                    title = stringResource(Res.string.menu_history),
+                    valueLabel = homeActionChoices.first { it.id == settings.historyActionPlacement.name }.label,
+                    choices = homeActionChoices,
+                    selectedChoiceId = settings.historyActionPlacement.name,
+                ) { settings.historyActionPlacement = HomeActionPlacement.valueOf(it) }
+                choice(
+                    id = "listenTogetherActionPlacement",
+                    title = stringResource(Res.string.listen_together),
+                    valueLabel = homeActionChoices.first { it.id == settings.listenTogetherActionPlacement.name }.label,
+                    choices = homeActionChoices,
+                    selectedChoiceId = settings.listenTogetherActionPlacement.name,
+                ) { settings.listenTogetherActionPlacement = HomeActionPlacement.valueOf(it) }
+                choice(
+                    id = "statisticsActionPlacement",
+                    title = stringResource(Res.string.statistics),
+                    valueLabel = homeActionChoices.first { it.id == settings.statisticsActionPlacement.name }.label,
+                    choices = homeActionChoices,
+                    selectedChoiceId = settings.statisticsActionPlacement.name,
+                ) { settings.statisticsActionPlacement = HomeActionPlacement.valueOf(it) }
+            }
         }
         group("theme", stringResource(Res.string.appearance_theme)) {
             choice(

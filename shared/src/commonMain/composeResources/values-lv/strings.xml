@@ -95,4 +95,8 @@
     <string name="max_animated_artwork_cache_size">Maksimālais animēto attēlu kešatmiņas lielums</string>
     <string name="clear_animated_artwork_cache">Notīrīt animēto attēlu kešatmiņu</string>
     <string name="clear_animated_artwork_cache_dialog">Dzēst visus kešatmiņā saglabātos animētos vāciņus un Canvas videoklipus? Tie būs jāielādē atkārtoti, kad būs savienojums ar internetu.</string>
+    <string name="appearance_home_actions">Sākumekrāna darbības</string>
+    <string name="home_action_app_bar">Lietotnes josla</string>
+    <string name="home_action_account_menu">Konta izvēlne</string>
+    <string name="home_action_nowhere">Nekur</string>
 </resources>

@@ -271,4 +271,8 @@
     <string name="max_animated_artwork_cache_size">Μέγιστο μέγεθος κρυφής μνήμης κινούμενων εικόνων</string>
     <string name="clear_animated_artwork_cache">Εκκαθάριση κρυφής μνήμης κινούμενων εικόνων</string>
     <string name="clear_animated_artwork_cache_dialog">Να διαγραφούν όλα τα αποθηκευμένα κινούμενα εξώφυλλα και βίντεο Canvas; Θα πρέπει να φορτωθούν ξανά όταν συνδεθείτε στο διαδίκτυο.</string>
+    <string name="appearance_home_actions">Ενέργειες αρχικής οθόνης</string>
+    <string name="home_action_app_bar">Γραμμή εφαρμογής</string>
+    <string name="home_action_account_menu">Μενού λογαριασμού</string>
+    <string name="home_action_nowhere">Πουθενά</string>
 </resources>

@@ -785,4 +785,8 @@
     <string name="max_animated_artwork_cache_size">Maximálna veľkosť vyrovnávacej pamäte animovaných obrázkov</string>
     <string name="clear_animated_artwork_cache">Vymazať vyrovnávaciu pamäť animovaných obrázkov</string>
     <string name="clear_animated_artwork_cache_dialog">Odstrániť všetky animované obaly a videá Canvas z vyrovnávacej pamäte? Po pripojení k internetu sa budú musieť znova načítať.</string>
+    <string name="appearance_home_actions">Akcie na domovskej obrazovke</string>
+    <string name="home_action_app_bar">Lišta aplikácie</string>
+    <string name="home_action_account_menu">Ponuka účtu</string>
+    <string name="home_action_nowhere">Nikde</string>
 </resources>

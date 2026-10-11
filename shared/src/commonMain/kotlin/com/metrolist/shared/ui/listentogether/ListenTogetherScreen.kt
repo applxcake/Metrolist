@@ -252,6 +252,7 @@ fun ListenTogetherScreen(
     onEventMessage: (message: String, isFailure: Boolean) -> Unit = { _, _ -> },
     bottomInset: Dp = 0.dp,
     onDebugUpload: (() -> Unit)? = null,
+    initialRoomCode: String? = null,
 ) {
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
@@ -268,7 +269,7 @@ fun ListenTogetherScreen(
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val pendingQueueImport by manager.pendingQueueImport.collectAsState()
-    var roomCode by remember(manager) { mutableStateOf("") }
+    var roomCode by remember(manager, initialRoomCode) { mutableStateOf(initialRoomCode.orEmpty()) }
     var usernameError by remember { mutableStateOf<String?>(null) }
     var roomCodeError by remember { mutableStateOf<String?>(null) }
     val usernameRequired = stringResource(Res.string.listen_together_username_required)
@@ -293,6 +294,7 @@ fun ListenTogetherScreen(
         ListenTogetherCreateJoinScreen(
             username = username,
             roomCode = roomCode,
+            initialJoinMode = !initialRoomCode.isNullOrBlank(),
             connectionState = connectionState,
             joinRequestPending = joinRequestPending,
             usernameError = usernameError,
@@ -700,6 +702,7 @@ fun ListenTogetherLogsScreen(
 private fun ListenTogetherCreateJoinScreen(
     username: String,
     roomCode: String,
+    initialJoinMode: Boolean,
     connectionState: ListenTogetherConnectionState,
     joinRequestPending: Boolean,
     usernameError: String?,
@@ -717,7 +720,7 @@ private fun ListenTogetherCreateJoinScreen(
         connectionState == ListenTogetherConnectionState.CONNECTING ||
             connectionState == ListenTogetherConnectionState.RECONNECTING
     val enabled = !isConnecting && !joinRequestPending
-    var joinMode by remember { mutableStateOf(false) }
+    var joinMode by remember(initialJoinMode) { mutableStateOf(initialJoinMode) }
     var showUsernameDialog by remember { mutableStateOf(false) }
 
     if (showUsernameDialog) {
@@ -777,6 +780,13 @@ private fun ListenTogetherCreateJoinScreen(
                         )
                     }
                     item {
+                        UsernameRow(
+                            username = username,
+                            error = usernameError,
+                            onEdit = { showUsernameDialog = true },
+                        )
+                    }
+                    item {
                         RoomCodeInput(
                             value = roomCode,
                             onValueChange = onRoomCodeChange,
@@ -792,9 +802,6 @@ private fun ListenTogetherCreateJoinScreen(
                         ) {
                             Text(stringResource(Res.string.join_room))
                         }
-                    }
-                    usernameError?.let { message ->
-                        item { ErrorText(message) }
                     }
                 } else {
                     item {
@@ -2096,26 +2103,29 @@ private fun ListenTogetherUnavailable(
 }
 
 @Composable
+internal fun listenTogetherPresentationMessages(): Map<ListenTogetherText, String> =
+    mapOf(
+        ListenTogetherText.CONNECTION_FAILED to stringResource(Res.string.scrobble_connection_failed),
+        ListenTogetherText.ROOM_CREATED to stringResource(Res.string.listen_together_log_room_created),
+        ListenTogetherText.JOINED_ROOM to stringResource(Res.string.listen_together_log_joined_room),
+        ListenTogetherText.JOIN_REJECTED to stringResource(Res.string.listen_together_log_join_rejected),
+        ListenTogetherText.KICKED to stringResource(Res.string.listen_together_log_kicked_from_room),
+        ListenTogetherText.SERVER_ERROR to stringResource(Res.string.listen_together_log_server_error),
+        ListenTogetherText.BLOCKED_BY_HOST to stringResource(Res.string.listen_together_blocked_by_host),
+        ListenTogetherText.BUFFER_WAIT to stringResource(Res.string.listen_together_log_waiting_for_buffers),
+        ListenTogetherText.HOST_CHANGED to stringResource(Res.string.listen_together_log_host_changed),
+        ListenTogetherText.USER_JOINED to stringResource(Res.string.listen_together_log_user_joined),
+        ListenTogetherText.USER_LEFT to stringResource(Res.string.listen_together_log_user_left),
+        ListenTogetherText.RECONNECTED to stringResource(Res.string.listen_together_log_reconnected_to_room),
+        ListenTogetherText.SUGGESTION_RECEIVED to stringResource(Res.string.listen_together_log_suggestion_received),
+    )
+
+@Composable
 private fun ListenTogetherEvents(
     manager: ListenTogetherManager,
     onMessage: (message: String, isFailure: Boolean) -> Unit,
 ) {
-    val messages =
-        mapOf(
-            ListenTogetherText.CONNECTION_FAILED to stringResource(Res.string.scrobble_connection_failed),
-            ListenTogetherText.ROOM_CREATED to stringResource(Res.string.listen_together_log_room_created),
-            ListenTogetherText.JOINED_ROOM to stringResource(Res.string.listen_together_log_joined_room),
-            ListenTogetherText.JOIN_REJECTED to stringResource(Res.string.listen_together_log_join_rejected),
-            ListenTogetherText.KICKED to stringResource(Res.string.listen_together_log_kicked_from_room),
-            ListenTogetherText.SERVER_ERROR to stringResource(Res.string.listen_together_log_server_error),
-            ListenTogetherText.BLOCKED_BY_HOST to stringResource(Res.string.listen_together_blocked_by_host),
-            ListenTogetherText.BUFFER_WAIT to stringResource(Res.string.listen_together_log_waiting_for_buffers),
-            ListenTogetherText.HOST_CHANGED to stringResource(Res.string.listen_together_log_host_changed),
-            ListenTogetherText.USER_JOINED to stringResource(Res.string.listen_together_log_user_joined),
-            ListenTogetherText.USER_LEFT to stringResource(Res.string.listen_together_log_user_left),
-            ListenTogetherText.RECONNECTED to stringResource(Res.string.listen_together_log_reconnected_to_room),
-            ListenTogetherText.SUGGESTION_RECEIVED to stringResource(Res.string.listen_together_log_suggestion_received),
-        )
+    val messages = listenTogetherPresentationMessages()
     val roomCode =
         manager.roomState
             .collectAsState()

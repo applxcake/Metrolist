@@ -415,4 +415,8 @@
     <string name="max_animated_artwork_cache_size">Animeeritud piltide vahemälu suurim maht</string>
     <string name="clear_animated_artwork_cache">Tühjenda animeeritud piltide vahemälu</string>
     <string name="clear_animated_artwork_cache_dialog">Kas kustutada kõik vahemällu salvestatud animeeritud kaanepildid ja Canvas-videod? Võrguühenduse korral tuleb need uuesti laadida.</string>
+    <string name="appearance_home_actions">Avalehe toimingud</string>
+    <string name="home_action_app_bar">Rakenduse riba</string>
+    <string name="home_action_account_menu">Konto menüü</string>
+    <string name="home_action_nowhere">Mitte kusagil</string>
 </resources>

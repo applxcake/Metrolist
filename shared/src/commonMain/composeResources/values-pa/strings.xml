@@ -240,4 +240,8 @@
     <string name="max_animated_artwork_cache_size">ਐਨੀਮੇਟਡ ਤਸਵੀਰਾਂ ਦੀ ਕੈਸ਼ ਦਾ ਵੱਧ ਤੋਂ ਵੱਧ ਆਕਾਰ</string>
     <string name="clear_animated_artwork_cache">ਐਨੀਮੇਟਡ ਤਸਵੀਰਾਂ ਦੀ ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ</string>
     <string name="clear_animated_artwork_cache_dialog">ਕੈਸ਼ ਵਿੱਚ ਸੰਭਾਲੇ ਸਾਰੇ ਐਨੀਮੇਟਡ ਕਵਰ ਅਤੇ Canvas ਵੀਡੀਓ ਮਿਟਾਉਣੇ ਹਨ? ਇੰਟਰਨੈੱਟ ਨਾਲ ਜੁੜਨ ਉੱਤੇ ਇਹਨਾਂ ਨੂੰ ਮੁੜ ਲੋਡ ਕਰਨਾ ਪਵੇਗਾ।</string>
+    <string name="appearance_home_actions">ਮੁੱਖ ਸਕ੍ਰੀਨ ਦੀਆਂ ਕਾਰਵਾਈਆਂ</string>
+    <string name="home_action_app_bar">ਐਪ ਬਾਰ</string>
+    <string name="home_action_account_menu">ਖਾਤਾ ਮੀਨੂ</string>
+    <string name="home_action_nowhere">ਕਿਤੇ ਵੀ ਨਹੀਂ</string>
 </resources>

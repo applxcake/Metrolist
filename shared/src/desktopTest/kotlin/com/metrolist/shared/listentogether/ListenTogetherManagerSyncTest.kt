@@ -35,6 +35,71 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class ListenTogetherManagerSyncTest {
     @Test
+    fun `an empty guest room pauses local playback without discarding its queue`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("local")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current)
+            playback.playing.value = true
+            val testManager = newManager(playback)
+            val reconnected =
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = roomState(current, emptyList()).copy(currentTrack = null, isPlaying = false, position = 0L),
+                    isHost = false,
+                )
+            try {
+                testManager.manager.handleReconnected(reconnected)
+                assertTrue(testManager.manager.isGuestPlaybackLocked)
+                assertFalse(playback.playing.value)
+                assertEquals(current, playback.currentSong.value)
+                assertEquals(listOf(current), playback.queue.value)
+                assertEquals(0, playback.playQueueCalls)
+
+                testManager.manager.handleReconnected(reconnected.copy(state = roomState(current, emptyList())))
+                assertTrue(playback.playing.value)
+                assertEquals(10_000L, playback.lastRemotePosition)
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `host queue import starts playback and leave clears pending imports`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            val testManager = newManager(playback)
+            try {
+                testManager.manager.handleReconnected(ReconnectedPayload("ROOM1234", "host", roomState(current, emptyList()), true))
+                playback.playing.value = false
+                val imported = listOf(song("first"), song("second"))
+                testManager.manager.prepareQueueImport("Imported", imported)
+                testManager.manager.replaceWithPendingQueueImport()
+                withTimeout(1_000.milliseconds) {
+                    while (testManager.manager.pendingQueueImport.value != null) yield()
+                }
+                assertEquals(imported, playback.queue.value)
+                assertTrue(playback.playing.value)
+                playback.queueLoadGate = CompletableDeferred()
+                playback.playing.value = false
+                testManager.manager.prepareQueueImport("Pending", listOf(song("cancelled")))
+                testManager.manager.replaceWithPendingQueueImport()
+                testManager.manager.leaveRoomAndWait()
+                playback.queueLoadGate?.complete(Unit)
+                yield()
+                assertNull(testManager.manager.pendingQueueImport.value)
+                assertEquals(imported, playback.queue.value)
+                assertFalse(playback.playing.value)
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
     fun `same-track change does not restart an already loaded guest`() =
         runBlocking {
             val playback = FakePlayback()
@@ -701,6 +766,7 @@ class ListenTogetherManagerSyncTest {
         override val queue = MutableStateFlow<List<SongItem>>(emptyList())
         override val readiness = MutableStateFlow(PlaybackReadiness.READY)
         var playQueueCalls = 0
+        var queueLoadGate: CompletableDeferred<Unit>? = null
         var addToQueueCalls = 0
         var staleQueueIndex: Int? = null
         var lastRemotePosition: Long? = null
@@ -723,6 +789,7 @@ class ListenTogetherManagerSyncTest {
             title: String?,
         ) {
             playQueueCalls++
+            queueLoadGate?.await()
             queue.value = songs
             currentSong.value = songs.getOrNull(startIndex)
         }

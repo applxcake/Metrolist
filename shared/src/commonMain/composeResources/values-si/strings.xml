@@ -95,4 +95,8 @@
     <string name="max_animated_artwork_cache_size">සජීවිකරණ රූප හැඹිලියේ උපරිම ප්‍රමාණය</string>
     <string name="clear_animated_artwork_cache">සජීවිකරණ රූප හැඹිලිය හිස් කරන්න</string>
     <string name="clear_animated_artwork_cache_dialog">හැඹිලියේ ඇති සියලු සජීවිකරණ කවර සහ Canvas වීඩියෝ මකන්නද? අන්තර්ජාලයට සම්බන්ධ වූ විට ඒවා නැවත පූරණය කළ යුතුය.</string>
+    <string name="appearance_home_actions">මුල් තිරයේ ක්‍රියා</string>
+    <string name="home_action_app_bar">යෙදුම් තීරුව</string>
+    <string name="home_action_account_menu">ගිණුම් මෙනුව</string>
+    <string name="home_action_nowhere">කිසි තැනක නැත</string>
 </resources>

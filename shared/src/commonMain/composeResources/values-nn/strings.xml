@@ -265,4 +265,8 @@
     <string name="max_animated_artwork_cache_size">Maksimal storleik på mellomlager for animerte bilete</string>
     <string name="clear_animated_artwork_cache">Tøm mellomlager for animerte bilete</string>
     <string name="clear_animated_artwork_cache_dialog">Slette alle mellomlagra animerte omslag og Canvas-videoar? Dei må lastast inn att når du er på nett.</string>
+    <string name="appearance_home_actions">Handlingar på startskjermen</string>
+    <string name="home_action_app_bar">Applinje</string>
+    <string name="home_action_account_menu">Kontomeny</string>
+    <string name="home_action_nowhere">Ingen stader</string>
 </resources>

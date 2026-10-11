@@ -2168,4 +2168,8 @@
     <string name="max_animated_artwork_cache_size">Dimensiunea maximă a memoriei cache pentru imagini animate</string>
     <string name="clear_animated_artwork_cache">Golește memoria cache pentru imagini animate</string>
     <string name="clear_animated_artwork_cache_dialog">Ștergi toate coperțile animate și videoclipurile Canvas din memoria cache? Vor trebui încărcate din nou când te conectezi la internet.</string>
+    <string name="appearance_home_actions">Acțiuni pe ecranul principal</string>
+    <string name="home_action_app_bar">Bara aplicației</string>
+    <string name="home_action_account_menu">Meniul contului</string>
+    <string name="home_action_nowhere">Nicăieri</string>
 </resources>

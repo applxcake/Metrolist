@@ -117,6 +117,7 @@ import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.logo
@@ -150,6 +151,8 @@ import com.metrolist.shared.generated.resources.token_login_token_placeholder
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
@@ -158,6 +161,7 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.HomeActionPlacement
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
@@ -249,6 +253,7 @@ import kotlin.time.Instant
 fun MobileApp(
     database: MusicDatabase,
     playbackController: PlaybackController,
+    listenTogetherManager: ListenTogetherManager,
     playerServices: PlayerPlatformServices,
     resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
@@ -315,6 +320,9 @@ fun MobileApp(
     val homeState by homeViewModel.uiState.collectAsState()
     val searchState by searchViewModel.uiState.collectAsState()
     val playerState by playbackController.state.collectAsState()
+    val listenTogetherRole by listenTogetherManager.role.collectAsState()
+    val inListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
+    val isListenTogetherGuest = inListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val homeListState = rememberLazyListState()
     val visibleTabRoutes =
         buildList {
@@ -451,10 +459,11 @@ fun MobileApp(
 
     LaunchedEffect(oauthCallbackUrls) {
         oauthCallbackUrls.collect { callback ->
+            val link = resolveMobileDeepLink(callback)
             if (account.handleDiscordCallback(callback)) {
                 Unit
-            } else if (callback.startsWith("metrolist://")) {
-                when (val link = resolveMobileDeepLink(callback)) {
+            } else if (link != null) {
+                when (link) {
                     is MobileDeepLink.Tab -> {
                         selectTab(link.route)
                         link.query?.let { query ->
@@ -473,10 +482,6 @@ fun MobileApp(
 
                     MobileDeepLink.Player -> {
                         setPlayerVisible(true)
-                    }
-
-                    null -> {
-                        Unit
                     }
                 }
             } else {
@@ -716,6 +721,15 @@ fun MobileApp(
                                             )
                                         }
                                     }
+                                    if (Settings.shared.listenTogetherActionPlacement == HomeActionPlacement.APP_BAR) {
+                                        IconButton(onClick = { open(MobileRoute.ListenTogether()) }) {
+                                            Icon(
+                                                MetrolistIcons.Outlined.Group,
+                                                contentDescription = stringResource(Res.string.listen_together),
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    }
                                     Box {
                                         IconButton(onClick = { showAccountMenu = true }) {
                                             if (authManager.isLoggedIn && authManager.accountThumbnail.isNotBlank()) {
@@ -743,6 +757,8 @@ fun MobileApp(
                                                 onSignIn = { open(MobileRoute.Login(isSwitchingChannel = false)) },
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
+                                                onNavigateToHistory = { open(MobileRoute.History) },
+                                                onNavigateToListenTogether = { open(MobileRoute.ListenTogether()) },
                                                 onNavigateToStatistics = { open(MobileRoute.Statistics) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
@@ -835,8 +851,9 @@ fun MobileApp(
                                     onTogglePlay = playbackController::togglePlayPause,
                                     onSkipNext = playbackController::skipToNext,
                                     onSkipPrevious = playbackController::skipToPrevious,
-                                    canSkipNext = playbackController.canSkipNext,
-                                    canSkipPrevious = playbackController.canSkipPrevious,
+                                    canSkipNext = !isListenTogetherGuest && playbackController.canSkipNext,
+                                    canSkipPrevious = !isListenTogetherGuest && playbackController.canSkipPrevious,
+                                    playbackEnabled = !isListenTogetherGuest,
                                     error = playbackState.error?.let { stringResource(Res.string.playback_error_no_playable_stream) },
                                     onExpand = { setPlayerVisible(true) },
                                 )
@@ -1110,6 +1127,18 @@ fun MobileApp(
                                 )
                             }
 
+                            is MobileRoute.ListenTogether -> {
+                                MobileListenTogetherScreen(
+                                    manager = listenTogetherManager,
+                                    initialRoomCode = route.initialRoomCode,
+                                    onBack = ::back,
+                                    onCopyText = { _, text -> scope.launch { clipboard.setText(text) } },
+                                    onShareText = playerServices::shareText,
+                                    onMessage = onSwipeFeedback,
+                                    bottomInset = padding.calculateBottomPadding(),
+                                )
+                            }
+
                             MobileRoute.Integrations -> {
                                 SharedIntegrationsScreen(
                                     host =
@@ -1118,6 +1147,7 @@ fun MobileApp(
                                             onClose = ::back,
                                             bottomContentPadding = padding.calculateBottomPadding(),
                                             discordLoginInProgress = account.loginInProgress,
+                                            onOpenListenTogether = { open(MobileRoute.ListenTogether()) },
                                             onStartDiscordLogin = { session ->
                                                 account.startDiscordLogin(session)
                                                 openUrl(session.authorizeUrl)
@@ -1504,6 +1534,7 @@ fun MobileApp(
                     removeFromPlaylist = removeFromPlaylist,
                     database = database,
                     playbackController = playbackController,
+                    listenTogetherManager = listenTogetherManager,
                     downloadedSongIds = downloadedSongIds,
                     onDownloadSong = onDownloadSong,
                     onRemoveDownloads = onRemoveDownloads,
@@ -1608,8 +1639,8 @@ fun MobileApp(
                 exit = slideOutVertically(tween(220)) { it },
             ) {
                 val playerPlatform =
-                    remember(database, onDownloadSongs) {
-                        MobilePlayerPlatform(database, onDownloadSongs, playlistWorkflow::select)
+                    remember(database, onDownloadSongs, listenTogetherManager) {
+                        MobilePlayerPlatform(database, onDownloadSongs, playlistWorkflow::select, listenTogetherManager)
                     }
                 val playerUiState by playerViewModel.uiState.collectAsState()
                 IosPlayerVisibilityEffect(
@@ -1639,6 +1670,10 @@ fun MobileApp(
                                 viewModel = playerViewModel,
                                 bottomSheetState = sheetState,
                                 onClose = { setPlayerVisible(false) },
+                                onNavigateToListenTogether = {
+                                    showPlayer = false
+                                    open(MobileRoute.ListenTogether())
+                                },
                                 onNavigateToArtist = { artistId ->
                                     showPlayer = false
                                     open(

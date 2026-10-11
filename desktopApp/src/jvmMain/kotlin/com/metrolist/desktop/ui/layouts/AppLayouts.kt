@@ -90,7 +90,6 @@ data class LayoutState(
     val isSearchFocused: Boolean,
     val onSearchFocusChange: (Boolean) -> Unit,
     val selectedNavIndex: Int,
-    val onNavSelect: (Int) -> Unit,
 )
 
 private var searchText by mutableStateOf("")
@@ -299,14 +298,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 UiState.isSearchFocused = it
             },
             selectedNavIndex = currentNavIndex,
-            onNavSelect = onNavSelect@{ index ->
-                val item = visibleItems.getOrNull(index) ?: return@onNavSelect
-                val destination = screenForNavigationId(item.id) ?: return@onNavSelect
-                selectedNavId = item.id
-                searchText = ""
-                requestBackgroundFocus()
-                navigator.navigate(destination)
-            },
         )
 
     Column(Modifier.fillMaxSize()) {
@@ -319,7 +310,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 onMaximized = onMaximized,
                 toggleWindowFullscreen = toggleWindowFullscreen,
                 showSearchInTopBar = true,
-                onNavSelect = layoutState.onNavSelect,
                 onRefresh = refreshActionFor(route),
             )
         } else {
@@ -332,7 +322,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 onSearchFocusChange = layoutState.onSearchFocusChange,
                 onMaximize = onMaximized,
                 selectedNavIndex = layoutState.selectedNavIndex,
-                onNavSelect = layoutState.onNavSelect,
                 hideSearch = adaptiveLayout.widthBreakpoint < AdaptiveWidthBreakpoint.MEDIUM,
                 onRefresh = refreshActionFor(route),
             )

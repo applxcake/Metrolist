@@ -2194,4 +2194,8 @@
     <string name="max_animated_artwork_cache_size">Maximální velikost mezipaměti animovaných obrázků</string>
     <string name="clear_animated_artwork_cache">Vymazat mezipaměť animovaných obrázků</string>
     <string name="clear_animated_artwork_cache_dialog">Smazat všechny animované obaly a videa Canvas z mezipaměti? Po připojení k internetu je bude nutné znovu načíst.</string>
+    <string name="appearance_home_actions">Akce na domovské obrazovce</string>
+    <string name="home_action_app_bar">Lišta aplikace</string>
+    <string name="home_action_account_menu">Nabídka účtu</string>
+    <string name="home_action_nowhere">Nikde</string>
 </resources>

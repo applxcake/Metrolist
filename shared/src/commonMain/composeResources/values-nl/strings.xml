@@ -1204,4 +1204,8 @@
     <string name="max_animated_artwork_cache_size">Maximale cachegrootte voor geanimeerde afbeeldingen</string>
     <string name="clear_animated_artwork_cache">Cache voor geanimeerde afbeeldingen wissen</string>
     <string name="clear_animated_artwork_cache_dialog">Alle geanimeerde hoezen en Canvas-video’s uit de cache verwijderen? Ze moeten opnieuw worden geladen wanneer je online bent.</string>
+    <string name="appearance_home_actions">Acties op het startscherm</string>
+    <string name="home_action_app_bar">Appbalk</string>
+    <string name="home_action_account_menu">Accountmenu</string>
+    <string name="home_action_nowhere">Nergens</string>
 </resources>

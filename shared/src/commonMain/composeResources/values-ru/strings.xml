@@ -2120,4 +2120,8 @@
     <string name="max_animated_artwork_cache_size">Максимальный размер кэша анимированных изображений</string>
     <string name="clear_animated_artwork_cache">Очистить кэш анимированных изображений</string>
     <string name="clear_animated_artwork_cache_dialog">Удалить все анимированные обложки и видео Canvas из кэша? Их потребуется загрузить заново при подключении к интернету.</string>
+    <string name="appearance_home_actions">Действия на главном экране</string>
+    <string name="home_action_app_bar">Панель приложения</string>
+    <string name="home_action_account_menu">Меню аккаунта</string>
+    <string name="home_action_nowhere">Нигде</string>
 </resources>

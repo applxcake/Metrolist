@@ -222,7 +222,6 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
-import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.no
@@ -255,6 +254,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.settings.HomeActionPlacement
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
@@ -1222,35 +1222,22 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    IconButton(
-                                                        onClick = { navigator.navigate(Screen.History) },
-                                                        modifier =
-                                                            Modifier.tvFocusHighlight(
-                                                                CircleShape,
-                                                                scale = 1.08f,
-                                                                bringIntoView = false,
-                                                            ),
-                                                    ) {
-                                                        Icon(
-                                                            MetrolistIcons.Outlined.MusicHistory,
-                                                            contentDescription = stringResource(Res.string.menu_history),
-                                                            modifier = Modifier.size(24.dp),
-                                                        )
-                                                    }
-                                                    IconButton(
-                                                        onClick = { navigator.navigate(Screen.ListenTogether) },
-                                                        modifier =
-                                                            Modifier.tvFocusHighlight(
-                                                                CircleShape,
-                                                                scale = 1.08f,
-                                                                bringIntoView = false,
-                                                            ),
-                                                    ) {
-                                                        Icon(
-                                                            MetrolistIcons.Outlined.Group,
-                                                            contentDescription = stringResource(Res.string.listen_together),
-                                                            modifier = Modifier.size(24.dp),
-                                                        )
+                                                    if (Settings.shared.listenTogetherActionPlacement == HomeActionPlacement.APP_BAR) {
+                                                        IconButton(
+                                                            onClick = { navigator.navigate(Screen.ListenTogether) },
+                                                            modifier =
+                                                                Modifier.tvFocusHighlight(
+                                                                    CircleShape,
+                                                                    scale = 1.08f,
+                                                                    bringIntoView = false,
+                                                                ),
+                                                        ) {
+                                                            Icon(
+                                                                MetrolistIcons.Outlined.Group,
+                                                                contentDescription = stringResource(Res.string.listen_together),
+                                                                modifier = Modifier.size(24.dp),
+                                                            )
+                                                        }
                                                     }
                                                     val updatePending = stringResource(Res.string.update_pending)
                                                     Box {
@@ -1283,6 +1270,8 @@ fun MetrolistApp(
                                                                 onNavigateToSwitchChannel = {
                                                                     navigator.navigate(Screen.SwitchChannel)
                                                                 },
+                                                                onNavigateToHistory = { navigator.navigate(Screen.History) },
+                                                                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
                                                                 onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                                                                 onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                                                                 onNavigateToSettings = { navigator.navigate(Screen.Settings) },

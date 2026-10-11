@@ -1607,4 +1607,8 @@
     <string name="max_animated_artwork_cache_size">Maximal cachestorlek för animerade bilder</string>
     <string name="clear_animated_artwork_cache">Rensa cache för animerade bilder</string>
     <string name="clear_animated_artwork_cache_dialog">Ta bort alla cachelagrade animerade omslag och Canvas-videor? De måste läsas in igen när du är online.</string>
+    <string name="appearance_home_actions">Åtgärder på startskärmen</string>
+    <string name="home_action_app_bar">Appfält</string>
+    <string name="home_action_account_menu">Kontomeny</string>
+    <string name="home_action_nowhere">Ingenstans</string>
 </resources>

@@ -2108,4 +2108,8 @@
     <string name="max_animated_artwork_cache_size">Animoitujen kuvien välimuistin enimmäiskoko</string>
     <string name="clear_animated_artwork_cache">Tyhjennä animoitujen kuvien välimuisti</string>
     <string name="clear_animated_artwork_cache_dialog">Poistetaanko kaikki välimuistiin tallennetut animoidut kansikuvat ja Canvas-videot? Ne on ladattava uudelleen, kun olet verkossa.</string>
+    <string name="appearance_home_actions">Aloitusnäkymän toiminnot</string>
+    <string name="home_action_app_bar">Sovelluspalkki</string>
+    <string name="home_action_account_menu">Tilivalikko</string>
+    <string name="home_action_nowhere">Ei missään</string>
 </resources>

@@ -991,4 +991,8 @@
     <string name="max_animated_artwork_cache_size">Максимална величина кеша анимираних слика</string>
     <string name="clear_animated_artwork_cache">Обриши кеш анимираних слика</string>
     <string name="clear_animated_artwork_cache_dialog">Обрисати све анимиране омоте и Canvas видео-снимке из кеша? Мораће поново да се учитају када се повежете на интернет.</string>
+    <string name="appearance_home_actions">Радње на почетном екрану</string>
+    <string name="home_action_app_bar">Трака апликације</string>
+    <string name="home_action_account_menu">Мени налога</string>
+    <string name="home_action_nowhere">Нигде</string>
 </resources>

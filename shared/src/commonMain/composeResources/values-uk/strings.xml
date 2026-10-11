@@ -288,4 +288,8 @@
     <string name="max_animated_artwork_cache_size">Максимальний розмір кешу анімованих зображень</string>
     <string name="clear_animated_artwork_cache">Очистити кеш анімованих зображень</string>
     <string name="clear_animated_artwork_cache_dialog">Видалити всі анімовані обкладинки та відео Canvas із кешу? Їх потрібно буде завантажити знову після підключення до інтернету.</string>
+    <string name="appearance_home_actions">Дії на головному екрані</string>
+    <string name="home_action_app_bar">Панель застосунку</string>
+    <string name="home_action_account_menu">Меню облікового запису</string>
+    <string name="home_action_nowhere">Ніде</string>
 </resources>

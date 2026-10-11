@@ -2146,4 +2146,8 @@
     <string name="max_animated_artwork_cache_size">Dimensione massima della cache delle immagini animate</string>
     <string name="clear_animated_artwork_cache">Svuota la cache delle immagini animate</string>
     <string name="clear_animated_artwork_cache_dialog">Eliminare tutte le copertine animate e i video Canvas nella cache? Dovranno essere ricaricati quando sarai online.</string>
+    <string name="appearance_home_actions">Azioni della schermata iniziale</string>
+    <string name="home_action_app_bar">Barra superiore</string>
+    <string name="home_action_account_menu">Menu account</string>
+    <string name="home_action_nowhere">Da nessuna parte</string>
 </resources>

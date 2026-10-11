@@ -391,4 +391,8 @@
     <string name="max_animated_artwork_cache_size">Največja velikost predpomnilnika animiranih slik</string>
     <string name="clear_animated_artwork_cache">Počisti predpomnilnik animiranih slik</string>
     <string name="clear_animated_artwork_cache_dialog">Izbrisati vse animirane naslovnice in videoposnetke Canvas iz predpomnilnika? Ob povezavi z internetom jih bo treba znova naložiti.</string>
+    <string name="appearance_home_actions">Dejanja na začetnem zaslonu</string>
+    <string name="home_action_app_bar">Vrstica aplikacije</string>
+    <string name="home_action_account_menu">Meni računa</string>
+    <string name="home_action_nowhere">Nikjer</string>
 </resources>

@@ -2159,4 +2159,8 @@
     <string name="max_animated_artwork_cache_size">Tamaño máximo de la caché de imágenes animadas</string>
     <string name="clear_animated_artwork_cache">Borrar caché de imágenes animadas</string>
     <string name="clear_animated_artwork_cache_dialog">¿Borrar todas las portadas animadas y los videos Canvas de la caché? Tendrán que volver a cargarse cuando tengas conexión.</string>
+    <string name="appearance_home_actions">Acciones de inicio</string>
+    <string name="home_action_app_bar">Barra de la aplicación</string>
+    <string name="home_action_account_menu">Menú de la cuenta</string>
+    <string name="home_action_nowhere">En ningún lugar</string>
 </resources>

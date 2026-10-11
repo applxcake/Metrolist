@@ -2028,4 +2028,8 @@
     <string name="max_animated_artwork_cache_size">Pinakamalaking sukat ng cache ng gumagalaw na larawan</string>
     <string name="clear_animated_artwork_cache">Burahin ang cache ng gumagalaw na larawan</string>
     <string name="clear_animated_artwork_cache_dialog">Burahin ang lahat ng naka-cache na gumagalaw na pabalat at Canvas video? Kakailanganing i-load muli ang mga ito kapag nakakonekta ka sa internet.</string>
+    <string name="appearance_home_actions">Mga aksyon sa pangunahing pahina</string>
+    <string name="home_action_app_bar">Bar ng app</string>
+    <string name="home_action_account_menu">Menu ng account</string>
+    <string name="home_action_nowhere">Wala saanman</string>
 </resources>

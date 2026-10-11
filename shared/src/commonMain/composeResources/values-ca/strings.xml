@@ -2118,4 +2118,8 @@
     <string name="max_animated_artwork_cache_size">Mida màxima de la memòria cau d’imatges animades</string>
     <string name="clear_animated_artwork_cache">Buida la memòria cau d’imatges animades</string>
     <string name="clear_animated_artwork_cache_dialog">Voleu esborrar totes les portades animades i els vídeos Canvas de la memòria cau? S’hauran de tornar a carregar quan tingueu connexió.</string>
+    <string name="appearance_home_actions">Accions de la pantalla inicial</string>
+    <string name="home_action_app_bar">Barra superior</string>
+    <string name="home_action_account_menu">Menú del compte</string>
+    <string name="home_action_nowhere">Enlloc</string>
 </resources>

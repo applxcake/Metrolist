@@ -45,9 +45,35 @@ class MobileRoutesTest {
     }
 
     @Test
+    fun listenTogetherInvitationsKeepTheirRoomCode() {
+        val expected = MobileDeepLink.Destination(MobileRoute.ListenTogether("ROOM1234"))
+        assertEquals(expected, resolveMobileDeepLink("metrolist://listen-together/room1234"))
+        assertEquals(expected, resolveMobileDeepLink("https://metrolist.cc/listen?code=room1234"))
+        assertEquals(expected, resolveMobileDeepLink("https://METROLIST.CC/listen?code=%72oom1234"))
+    }
+
+    @Test
+    fun malformedOrUntrustedInvitationsAreIgnored() {
+        listOf(
+            "metrolist://listen-together/SHORT",
+            "metrolist://listen-together/ROOM12345",
+            "metrolist://listen-together/ROOM1234/extra",
+            "metrolist://listen-together/ROOM123!",
+            "https://metrolist.cc/listen",
+            "https://metrolist.cc/listen?code=SHORT",
+            "http://metrolist.cc/listen?code=ROOM1234",
+            "https://example.com/listen?code=ROOM1234",
+            "https://metrolist.cc.example.com/listen?code=ROOM1234",
+            "https://metrolist.cc/other?code=ROOM1234",
+            "https://www.youtube.com/watch?v=123456789ab",
+        ).forEach { assertNull(resolveMobileDeepLink(it), it) }
+    }
+
+    @Test
     fun videoAndPlayerLinksStayDistinct() {
         assertEquals(MobileDeepLink.Video("123456789ab"), resolveMobileDeepLink("metrolist://123456789ab"))
         assertEquals(MobileDeepLink.Player, resolveMobileDeepLink("metrolist://player"))
+        assertEquals(MobileDeepLink.Destination(MobileRoute.ListenTogether()), resolveMobileDeepLink("metrolist://listen-together"))
         assertNull(resolveMobileDeepLink("metrolist://unknown"))
     }
 }

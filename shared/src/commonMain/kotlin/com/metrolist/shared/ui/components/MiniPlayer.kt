@@ -114,6 +114,7 @@ fun MiniPlayer(
     canSkipPrevious: Boolean = true,
     error: String? = null,
     isVisible: Boolean = true,
+    playbackEnabled: Boolean = true,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
@@ -247,7 +248,7 @@ fun MiniPlayer(
                                         size = arcSize,
                                         style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                                     )
-                                }.clickable(enabled = !isLoading, onClick = onTogglePlay),
+                                }.clickable(enabled = playbackEnabled && !isLoading, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
@@ -365,7 +366,7 @@ fun MiniPlayer(
                     ) {
                         IconButton(
                             onClick = onTogglePlay,
-                            enabled = !isLoading,
+                            enabled = playbackEnabled && !isLoading,
                         ) {
                             if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)

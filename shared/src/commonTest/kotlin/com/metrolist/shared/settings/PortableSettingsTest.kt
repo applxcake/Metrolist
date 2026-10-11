@@ -251,6 +251,9 @@ class PortableSettingsTest {
             source.playbackSpeed = 1.5f
             source.themeMode = ThemeMode.DARK
             source.musicVideoQuality = MusicVideoQuality.entries.last()
+            source.historyActionPlacement = HomeActionPlacement.APP_BAR
+            source.listenTogetherActionPlacement = HomeActionPlacement.NOWHERE
+            source.statisticsActionPlacement = HomeActionPlacement.NOWHERE
 
             val backup = source.exportPortableSettings()
             val expectedTypes =
@@ -267,6 +270,9 @@ class PortableSettingsTest {
                     "playbackSpeed" to SettingType.FLOAT,
                     "themeMode" to SettingType.INT,
                     "musicVideoQuality" to SettingType.INT,
+                    "historyActionPlacement" to SettingType.INT,
+                    "listenTogetherActionPlacement" to SettingType.INT,
+                    "statisticsActionPlacement" to SettingType.INT,
                 )
             assertEquals(expectedTypes, backup.entries.associate { it.key to it.type })
 

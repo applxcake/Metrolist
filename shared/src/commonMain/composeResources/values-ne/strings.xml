@@ -1050,4 +1050,8 @@
     <string name="max_animated_artwork_cache_size">एनिमेटेड चित्रहरूको क्यासको अधिकतम आकार</string>
     <string name="clear_animated_artwork_cache">एनिमेटेड चित्रहरूको क्यास खाली गर्नुहोस्</string>
     <string name="clear_animated_artwork_cache_dialog">क्यासमा राखिएका सबै एनिमेटेड आवरण र Canvas भिडियोहरू मेटाउने हो? इन्टरनेटमा जोडिएपछि तिनीहरू फेरि लोड गर्नुपर्नेछ।</string>
+    <string name="appearance_home_actions">गृहपृष्ठका कार्यहरू</string>
+    <string name="home_action_app_bar">एप बार</string>
+    <string name="home_action_account_menu">खाता मेनु</string>
+    <string name="home_action_nowhere">कतै पनि होइन</string>
 </resources>

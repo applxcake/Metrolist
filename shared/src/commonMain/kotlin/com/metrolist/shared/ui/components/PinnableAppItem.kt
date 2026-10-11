@@ -7,6 +7,7 @@ import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.getPinnedAppBarItemIds
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.StringResource
 
@@ -22,12 +23,7 @@ enum class PinnableAppItem(
     ;
 
     companion object {
-        fun loadPinnedIds(): Set<String> =
-            Settings.shared.pinnedAppItemIds
-                .split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .toSet()
+        fun loadPinnedIds(): Set<String> = Settings.shared.getPinnedAppBarItemIds()
 
         fun isPinned(id: String): Boolean = id in loadPinnedIds()
     }

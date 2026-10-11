@@ -2,6 +2,7 @@
 """Check iOS build configurations without invoking Xcode or touching build outputs."""
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
@@ -35,6 +36,7 @@ def main():
     inherited_settings = {
         "PRODUCT_NAME": "Metrolist",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.metrolist.MetrolistApp",
+        "CODE_SIGN_ENTITLEMENTS": "Configuration/iosApp.entitlements",
         "SWIFT_VERSION": "5.9",
         "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
         "SDKROOT": "iphoneos",
@@ -44,8 +46,8 @@ def main():
     for setting, value in inherited_settings.items():
         assert f"{setting} = {value}" in xcconfig, setting
         assert f"{setting} =" not in xcode_project, setting
-    assert "iosApp.entitlements" not in xcode_project
-    assert not (repository / "iosApp/Configuration/iosApp.entitlements").exists()
+    entitlements = plistlib.loads((repository / "iosApp/Configuration/iosApp.entitlements").read_bytes())
+    assert entitlements["com.apple.developer.associated-domains"] == ["applinks:metrolist.cc"]
 
     reusable = (repository / ".github/workflows/reusable-ios-build.yml").read_text()
     reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))

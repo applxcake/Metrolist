@@ -157,7 +157,6 @@ import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.generated.resources.toggle_sidebar
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerControlAction
@@ -180,7 +179,6 @@ fun WindowScope.CustomTitleBar(
     onMaximize: () -> Unit,
     requestBackgroundFocus: () -> Unit,
     selectedNavIndex: Int = 0,
-    onNavSelect: (Int) -> Unit = {},
     hideSearch: Boolean = false,
     onRefresh: (() -> Unit)? = null,
 ) {
@@ -205,14 +203,6 @@ fun WindowScope.CustomTitleBar(
             onRefresh = onRefresh,
         )
     }
-    val navigateToNavItem: (String) -> Unit = { navId ->
-        LibraryState.sidebarNavItems
-            .filter { it.visible }
-            .indexOfFirst { it.id == navId }
-            .takeIf { it >= 0 }
-            ?.let(onNavSelect)
-    }
-
     val titlebarContent: @Composable () -> Unit = {
         Row(
             modifier =
@@ -238,7 +228,6 @@ fun WindowScope.CustomTitleBar(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -313,7 +302,6 @@ fun WindowScope.TopBarWithPlayer(
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     showSearchInTopBar: Boolean = true,
-    onNavSelect: (Int) -> Unit = {},
     onRefresh: (() -> Unit)? = null,
 ) {
     val currentTrack = PlayerState.currentTrack
@@ -332,14 +320,6 @@ fun WindowScope.TopBarWithPlayer(
             onRefresh = onRefresh,
         )
     }
-    val navigateToNavItem: (String) -> Unit = { navId ->
-        LibraryState.sidebarNavItems
-            .filter { it.visible }
-            .indexOfFirst { it.id == navId }
-            .takeIf { it >= 0 }
-            ?.let(onNavSelect)
-    }
-
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
     val playPauseInteractionSource = remember { MutableInteractionSource() }
@@ -411,7 +391,6 @@ fun WindowScope.TopBarWithPlayer(
                     onToggleAccountMenu = { showAccountPanel = !showAccountPanel },
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
-                    onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -856,7 +835,6 @@ private fun AccountMenuButton(
     onToggleAccountMenu: () -> Unit,
     onDismissAccountMenu: () -> Unit,
     colorScheme: ColorScheme,
-    onNavigateToStatistics: () -> Unit,
 ) {
     Box {
         IconButton(
@@ -881,7 +859,6 @@ private fun AccountMenuButton(
         if (showAccountMenu) {
             AccountMenu(
                 onDismiss = onDismissAccountMenu,
-                onNavigateToStatistics = onNavigateToStatistics,
             )
         }
     }

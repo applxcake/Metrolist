@@ -267,4 +267,8 @@
     <string name="max_animated_artwork_cache_size">Dung lượng tối đa của bộ nhớ đệm ảnh động</string>
     <string name="clear_animated_artwork_cache">Xóa bộ nhớ đệm ảnh động</string>
     <string name="clear_animated_artwork_cache_dialog">Xóa tất cả ảnh bìa động và video Canvas đã lưu trong bộ nhớ đệm? Chúng sẽ cần được tải lại khi bạn có kết nối mạng.</string>
+    <string name="appearance_home_actions">Thao tác trên trang chủ</string>
+    <string name="home_action_app_bar">Thanh ứng dụng</string>
+    <string name="home_action_account_menu">Menu tài khoản</string>
+    <string name="home_action_nowhere">Không hiển thị</string>
 </resources>

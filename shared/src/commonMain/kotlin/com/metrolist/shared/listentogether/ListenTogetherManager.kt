@@ -1,6 +1,5 @@
 package com.metrolist.shared.listentogether
 
-import com.metrolist.listentogether.codec.MessageCodec
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
@@ -17,6 +16,7 @@ import com.metrolist.shared.listentogether.network.JoinRequestPayload
 import com.metrolist.shared.listentogether.network.JoinRoomPayload
 import com.metrolist.shared.listentogether.network.KickUserPayload
 import com.metrolist.shared.listentogether.network.KickedPayload
+import com.metrolist.shared.listentogether.network.ListenTogetherMessageCodec
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PingPayload
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
@@ -42,6 +42,7 @@ import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.listentogether.network.UserJoinedPayload
 import com.metrolist.shared.listentogether.network.UserLeftPayload
 import com.metrolist.shared.listentogether.network.UserReconnectedPayload
+import com.metrolist.shared.listentogether.network.createListenTogetherMessageCodec
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -53,6 +54,8 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.send
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -130,9 +134,7 @@ class ListenTogetherManager(
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
-            if (javaClass != other?.javaClass) return false
-
-            other as OutgoingMessage
+            if (other !is OutgoingMessage) return false
 
             if (session != other.session) return false
             if (!bytes.contentEquals(other.bytes)) return false
@@ -160,7 +162,7 @@ class ListenTogetherManager(
 
     private val managerJob = SupervisorJob(callerScope.coroutineContext[Job])
     private val scope = CoroutineScope(callerScope.coroutineContext + managerJob)
-    private val codec = MessageCodec()
+    private val codec = createListenTogetherMessageCodec()
     private val serverClock = ServerClock(monotonicClockMs)
     private val revisionFilter = PlaybackRevisionFilter()
     private val outgoing = Channel<OutgoingMessage>(OUTGOING_CAPACITY)
@@ -216,6 +218,7 @@ class ListenTogetherManager(
     private var pingJob: Job? = null
     private var reconnectJob: Job? = null
     private var remotePlaybackJob: Job? = null
+    private var queueImportJob: Job? = null
     private var sameTrackChangeJob: Job? = null
     private var readinessRecoveryJob: Job? = null
     private var driftJob: Job? = null
@@ -506,10 +509,15 @@ class ListenTogetherManager(
     fun replaceWithPendingQueueImport() {
         if (_role.value != ListenTogetherRoomRole.HOST) return
         val pending = _pendingQueueImport.value ?: return
-        scope.launch {
-            if (pending.songs.isNotEmpty()) playback.playQueueFromRemote(pending.songs, title = pending.title)
-            _pendingQueueImport.value = null
-        }
+        queueImportJob?.cancel()
+        queueImportJob =
+            scope.launch {
+                if (pending.songs.isNotEmpty()) {
+                    playback.playQueueFromRemote(pending.songs, title = pending.title)
+                    playback.setPlayingFromRemote(true)
+                }
+                _pendingQueueImport.value = null
+            }
     }
 
     fun setUsername(value: String) {
@@ -710,7 +718,7 @@ class ListenTogetherManager(
     private var restoredRoomCode: String? = null
     private val hostPublicationMutex = Mutex()
     private val sessionHandoffMutex = Mutex()
-    private val participationLock = Any()
+    private val participationLock = SynchronizedObject()
 
     @Volatile private var playbackParticipationAllowed = true
 
@@ -1498,8 +1506,10 @@ class ListenTogetherManager(
                 syncPosition(state.position, state.lastUpdate, state.isPlaying)
                 playback.setPlayingFromRemote(state.isPlaying)
             }
+        } else if (track != null) {
+            startRemotePlayback(track, state.queue, state.position, state.isPlaying, state.lastUpdate, barrier)
         } else {
-            track?.let { startRemotePlayback(it, state.queue, state.position, state.isPlaying, state.lastUpdate, barrier) }
+            playback.setPlayingFromRemote(false)
         }
         applyHostVolume(state.volume)
     }
@@ -1908,6 +1918,8 @@ class ListenTogetherManager(
         reconnectJob?.cancel()
         reconnectJob = null
         cancelRemotePlayback()
+        queueImportJob?.cancel()
+        queueImportJob = null
         cancelDrift()
         _roomState.value = null
         _role.value = ListenTogetherRoomRole.NONE
@@ -1917,6 +1929,7 @@ class ListenTogetherManager(
         _joinRequestPending.value = false
         _pendingJoinRequests.value = emptyList()
         _pendingSuggestions.value = emptyList()
+        _pendingQueueImport.value = null
         reconnectAttempts = 0
         sessionReconnectRejected = false
         resetHostObservation()
@@ -2121,7 +2134,7 @@ class ListenTogetherManager(
     private fun persistSet(values: Set<String>): String = values.sorted().joinToString(LIST_SEPARATOR)
 }
 
-internal fun MessageCodec.decodeServerCapabilities(data: ByteArray): ServerCapabilities? {
+internal fun ListenTogetherMessageCodec.decodeServerCapabilities(data: ByteArray): ServerCapabilities? {
     val (type, payloadBytes) = decode(data)
     if (type != MessageTypes.SERVER_CAPABILITIES) return null
     return decodePayload(type, payloadBytes) as? ServerCapabilities

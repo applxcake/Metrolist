@@ -395,4 +395,8 @@
     <string name="max_animated_artwork_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور المتحركة</string>
     <string name="clear_animated_artwork_cache">مسح ذاكرة التخزين المؤقت للصور المتحركة</string>
     <string name="clear_animated_artwork_cache_dialog">هل تريد حذف جميع الأغلفة المتحركة وفيديوهات Canvas المخزنة مؤقتًا؟ ستحتاج إلى تحميلها مجددًا عند الاتصال بالإنترنت.</string>
+    <string name="appearance_home_actions">إجراءات الصفحة الرئيسية</string>
+    <string name="home_action_app_bar">شريط التطبيق</string>
+    <string name="home_action_account_menu">قائمة الحساب</string>
+    <string name="home_action_nowhere">لا مكان</string>
 </resources>

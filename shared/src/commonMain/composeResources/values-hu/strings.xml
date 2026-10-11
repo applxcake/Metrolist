@@ -273,4 +273,8 @@
     <string name="max_animated_artwork_cache_size">Animált képek gyorsítótárának maximális mérete</string>
     <string name="clear_animated_artwork_cache">Animált képek gyorsítótárának törlése</string>
     <string name="clear_animated_artwork_cache_dialog">Törlöd az összes gyorsítótárazott animált borítót és Canvas-videót? Internetkapcsolat esetén újra be kell tölteni őket.</string>
+    <string name="appearance_home_actions">Kezdőképernyő műveletei</string>
+    <string name="home_action_app_bar">Alkalmazássáv</string>
+    <string name="home_action_account_menu">Fiókmenü</string>
+    <string name="home_action_nowhere">Sehol</string>
 </resources>

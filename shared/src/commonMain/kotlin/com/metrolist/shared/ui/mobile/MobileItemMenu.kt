@@ -26,6 +26,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -77,6 +79,7 @@ internal fun MobileItemMenu(
     removeFromPlaylist: (() -> Unit)?,
     database: MusicDatabase,
     playbackController: PlaybackController,
+    listenTogetherManager: ListenTogetherManager,
     downloadedSongIds: Set<String>,
     onDownloadSong: (SongItem) -> Unit,
     onRemoveDownloads: (List<String>) -> Unit,
@@ -91,6 +94,9 @@ internal fun MobileItemMenu(
     onCopyText: (String) -> Unit,
     scope: CoroutineScope,
 ) {
+    val inRoom by listenTogetherManager.isInRoom.collectAsState()
+    val role by listenTogetherManager.role.collectAsState()
+    val isGuest = inRoom && role == ListenTogetherRoomRole.GUEST
     when (item) {
         is SongItem, is EpisodeItem -> {
             val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
@@ -116,6 +122,8 @@ internal fun MobileItemMenu(
                             isLiked = likedSongs.any { it.id == song.id },
                             isDisliked = SongLikeState.isDisliked(song.id),
                             isPinned = pin.isPinned,
+                            isGuest = isGuest,
+                            onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
                             downloadState =
                                 if (song.id in
                                     downloadedSongIds
@@ -138,7 +146,12 @@ internal fun MobileItemMenu(
                                         }
                                     }
                                 },
-                            onPlay = { playbackController.play(song) },
+                            onPlay =
+                                if (isGuest) {
+                                    null
+                                } else {
+                                    { playbackController.play(song) }
+                                },
                             onLike = { SongLikeState.toggleLike(song) },
                             onDislike = { SongLikeState.toggleDislike(song) },
                             onStartRadio = { playbackController.startRadio(song) },

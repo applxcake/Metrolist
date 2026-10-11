@@ -21,8 +21,14 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
@@ -32,6 +38,7 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Player platform for the shared mobile app, which plays audio only and keeps its menus in common code. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,13 +46,18 @@ internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
     private val onDownloadSongs: (List<SongItem>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
+    private val listenTogether: ListenTogetherManager,
 ) : PlayerPlatform {
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = false
 
     @Composable
-    override fun isListenTogetherGuest() = false
+    override fun isListenTogetherGuest(): Boolean {
+        val inRoom by listenTogether.isInRoom.collectAsState()
+        val role by listenTogether.role.collectAsState()
+        return inRoom && role == ListenTogetherRoomRole.GUEST
+    }
 
     @Composable
     override fun isDeviceConnectActive() = false
@@ -114,6 +126,8 @@ internal class MobilePlayerPlatform(
                 songMediaMenuModel(
                     song = song,
                     isLiked = uiState.isLiked,
+                    isGuest = isListenTogetherGuest(),
+                    onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
                     onStartRadio = { viewModel.startRadio(song) },
@@ -122,6 +136,17 @@ internal class MobilePlayerPlatform(
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
+                    additionalActions =
+                        listOf(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Group,
+                                title = stringResource(Res.string.listen_together),
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToListenTogether()
+                                },
+                            ),
+                        ),
                 ),
             )
         }
@@ -248,6 +273,8 @@ internal class MobilePlayerPlatform(
                 song = song,
                 onDismiss = onDismiss,
                 isLiked = isLiked,
+                isGuest = isListenTogetherGuest(),
+                onSuggestToHost = { listenTogether.suggestTrack(song) },
                 isDisliked = SongLikeState.isDisliked(song.id),
                 onLike = onLike,
                 onDislike = { SongLikeState.toggleDislike(song) },
@@ -270,7 +297,7 @@ internal class MobilePlayerPlatform(
     override fun prepareListenTogetherQueueImport(
         title: String,
         songs: List<SongItem>,
-    ) = Unit
+    ) = listenTogether.prepareQueueImport(title, songs)
 
     @Composable
     private fun MenuSheet(

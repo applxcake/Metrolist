@@ -1472,4 +1472,8 @@
     <string name="max_animated_artwork_cache_size">Ukuran maksimum cache gambar animasi</string>
     <string name="clear_animated_artwork_cache">Hapus cache gambar animasi</string>
     <string name="clear_animated_artwork_cache_dialog">Hapus semua sampul animasi dan video Canvas yang tersimpan di cache? Semuanya perlu dimuat ulang saat Anda terhubung ke internet.</string>
+    <string name="appearance_home_actions">Tindakan beranda</string>
+    <string name="home_action_app_bar">Bilah aplikasi</string>
+    <string name="home_action_account_menu">Menu akun</string>
+    <string name="home_action_nowhere">Tidak di mana pun</string>
 </resources>

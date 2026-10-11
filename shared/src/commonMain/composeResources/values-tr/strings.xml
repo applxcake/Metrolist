@@ -2019,4 +2019,8 @@
     <string name="max_animated_artwork_cache_size">En büyük hareketli görsel önbelleği boyutu</string>
     <string name="clear_animated_artwork_cache">Hareketli görsel önbelleğini temizle</string>
     <string name="clear_animated_artwork_cache_dialog">Önbellekteki tüm hareketli kapaklar ve Canvas videoları silinsin mi? İnternete bağlandığınızda yeniden yüklenmeleri gerekecek.</string>
+    <string name="appearance_home_actions">Ana ekran işlemleri</string>
+    <string name="home_action_app_bar">Uygulama çubuğu</string>
+    <string name="home_action_account_menu">Hesap menüsü</string>
+    <string name="home_action_nowhere">Hiçbir yerde</string>
 </resources>

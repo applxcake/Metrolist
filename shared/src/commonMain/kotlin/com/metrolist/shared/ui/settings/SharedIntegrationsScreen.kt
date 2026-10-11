@@ -90,6 +90,7 @@ data class SharedIntegrationsHost(
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
     val onOpenDeviceConnect: (() -> Unit)? = null,
+    val onOpenListenTogether: (() -> Unit)? = null,
     val onOpenUrl: (String) -> Unit = {},
     val onCopyText: (String, String) -> Unit = { _, _ -> },
     val onMessage: (String) -> Unit = {},
@@ -138,7 +139,11 @@ fun SharedIntegrationsScreen(
             bottomContentPadding = host.bottomContentPadding,
             initialPage = host.initialPage,
             onOpenPage = { page ->
-                if (page == SettingsPageId.DEVICE_CONNECT) host.onOpenDeviceConnect?.invoke()
+                when (page) {
+                    SettingsPageId.DEVICE_CONNECT -> host.onOpenDeviceConnect?.invoke()
+                    SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke()
+                    else -> Unit
+                }
             },
             showIconContainers = false,
         )
@@ -601,6 +606,15 @@ private fun buildIntegrationsRegistry(
             SettingsTone.BLUE,
         )
     }
+    if (host.onOpenListenTogether != null) {
+        builder.customPage(
+            SettingsPageId.LISTEN_TOGETHER,
+            stringResource(Res.string.listen_together),
+            stringResource(Res.string.listen_together_description),
+            MetrolistIcons.Outlined.Headphones,
+            SettingsTone.BLUE,
+        )
+    }
     builder.rootGroup(
         stringResource(Res.string.integrations),
         *listOfNotNull(
@@ -608,6 +622,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.onOpenDeviceConnect != null },
+            SettingsPageId.LISTEN_TOGETHER.takeIf { host.onOpenListenTogether != null },
         ).toTypedArray(),
     )
     return builder.build()

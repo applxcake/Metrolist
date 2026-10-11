@@ -72,9 +72,13 @@ import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.integrations
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.stats_title
 import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.settings.HomeActionPlacement
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
@@ -93,10 +97,12 @@ fun AccountMenu(
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
-    onNavigateToStatistics: () -> Unit,
+    onNavigateToStatistics: (() -> Unit)? = null,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
+    onNavigateToHistory: (() -> Unit)? = null,
+    onNavigateToListenTogether: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -196,10 +202,13 @@ fun AccountMenu(
                         animateDismiss()
                         onSwitchChannel()
                     },
-                    onNavigateToStatistics = {
-                        animateDismiss()
-                        onNavigateToStatistics()
-                    },
+                    onNavigateToStatistics =
+                        onNavigateToStatistics?.let { navigate ->
+                            {
+                                animateDismiss()
+                                navigate()
+                            }
+                        },
                     onNavigateToIntegrations = {
                         animateDismiss()
                         onNavigateToIntegrations()
@@ -208,6 +217,8 @@ fun AccountMenu(
                         animateDismiss()
                         onNavigateToSettings()
                     },
+                    onNavigateToHistory = onNavigateToHistory,
+                    onNavigateToListenTogether = onNavigateToListenTogether,
                     onLogout = { onLogout(animateDismiss) },
                     isLoggingOut = isLoggingOut,
                     showStatistics = showStatistics,
@@ -265,10 +276,12 @@ internal fun AccountMenuContent(
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
-    onNavigateToStatistics: () -> Unit,
+    onNavigateToStatistics: (() -> Unit)? = null,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
+    onNavigateToHistory: (() -> Unit)? = null,
+    onNavigateToListenTogether: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -279,6 +292,11 @@ internal fun AccountMenuContent(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val showHistory = onNavigateToHistory != null && Settings.shared.historyActionPlacement == HomeActionPlacement.ACCOUNT_MENU
+    val showListenTogether =
+        onNavigateToListenTogether != null && Settings.shared.listenTogetherActionPlacement == HomeActionPlacement.ACCOUNT_MENU
+    val statisticsVisible =
+        showStatistics && onNavigateToStatistics != null && Settings.shared.statisticsActionPlacement == HomeActionPlacement.ACCOUNT_MENU
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
@@ -416,14 +434,46 @@ internal fun AccountMenuContent(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (showStatistics) {
+            if (showHistory) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.menu_history),
+                    icon = MetrolistIcons.Filled.MusicHistory,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = true,
+                    last = false,
+                    onClick = {
+                        onDismiss()
+                        onNavigateToHistory()
+                    },
+                    focusModifier = focusModifier,
+                )
+            }
+            if (showListenTogether) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.listen_together),
+                    icon = MetrolistIcons.Outlined.Group,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = !showHistory,
+                    last = false,
+                    onClick = {
+                        onDismiss()
+                        onNavigateToListenTogether()
+                    },
+                    focusModifier = focusModifier,
+                )
+            }
+            if (statisticsVisible) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.stats_title),
                     icon = MetrolistIcons.Filled.SsidChart,
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
                     trailingContent = null,
-                    first = true,
+                    first = !showHistory && !showListenTogether,
                     last = false,
                     onClick = {
                         onDismiss()
@@ -439,7 +489,7 @@ internal fun AccountMenuContent(
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
                     trailingContent = null,
-                    first = !showStatistics,
+                    first = !showHistory && !showListenTogether && !statisticsVisible,
                     last = false,
                     onClick = {
                         onDismiss()
@@ -454,7 +504,7 @@ internal fun AccountMenuContent(
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
                 trailingContent = null,
-                first = !showStatistics && !showIntegrations,
+                first = !showHistory && !showListenTogether && !statisticsVisible && !showIntegrations,
                 last = true,
                 onClick = {
                     onDismiss()
