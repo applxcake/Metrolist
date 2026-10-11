@@ -182,6 +182,8 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal fun Modifier.artworkSwipe(
     enabled: Boolean,
@@ -215,6 +217,7 @@ internal fun Modifier.artworkSeekGestures(
     stepMs: Long,
     onTap: (() -> Unit)?,
     tapLabel: String?,
+    progressive: Boolean = false,
     onSeek: (Long) -> Unit,
 ): Modifier {
     if (onTap != null) {
@@ -227,12 +230,29 @@ internal fun Modifier.artworkSeekGestures(
     }
     if (!seekEnabled) return this
     val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentProgressive by rememberUpdatedState(progressive)
+    var skipMultiplier by remember { mutableStateOf(1) }
+    var lastTapMark by remember { mutableStateOf<TimeMark?>(null) }
     return this.pointerInput(stepMs) {
         detectTapGestures(
-            onDoubleTap = { offset -> currentOnSeek(if (offset.x < size.width / 2f) -stepMs else stepMs) },
+            onDoubleTap = { offset ->
+                val nowMark = TimeSource.Monotonic.markNow()
+                val elapsedMs = lastTapMark?.let { (nowMark - it).inWholeMilliseconds } ?: Long.MAX_VALUE
+                skipMultiplier =
+                    if (currentProgressive) nextSeekMultiplier(skipMultiplier, elapsedMs) else 1
+                lastTapMark = nowMark
+                val amount = stepMs * skipMultiplier
+                currentOnSeek(if (offset.x < size.width / 2f) -amount else amount)
+            },
         )
     }
 }
+
+internal fun nextSeekMultiplier(
+    previousMultiplier: Int,
+    elapsedMs: Long,
+    thresholdMs: Long = 1_000L,
+): Int = if (elapsedMs in 0 until thresholdMs) previousMultiplier + 1 else 1
 
 internal data class SeekFeedback(
     val deltaMs: Long,
@@ -1368,6 +1388,7 @@ fun PlayerScreen(
                                                                     } else {
                                                                         null
                                                                     },
+                                                                progressive = Settings.shared.seekExtraSeconds,
                                                                 onSeek = onArtworkSeek,
                                                             ),
                                                 ) {

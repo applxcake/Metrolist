@@ -7,10 +7,15 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -273,6 +278,19 @@ class MusicService :
 
     private val playbackPersistenceLifecycle = PlaybackPersistenceLifecycle()
 
+    private lateinit var audioManager: AudioManager
+    private var wasPlayingBeforeVolumeMute = false
+    private var isPausedByVolumeMute = false
+    private val volumeMuteObserver =
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(
+                selfChange: Boolean,
+                uri: Uri?,
+            ) {
+                handleDeviceVolumeChanged()
+            }
+        }
+
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
     }
@@ -412,8 +430,39 @@ class MusicService :
         startPlaybackPersistence()
         startWidgetUpdates()
         observeSettingsChanges()
+        registerVolumeMuteObserver()
 
         Timber.tag(TAG).d("MusicService created backend=Media3")
+    }
+
+    private fun registerVolumeMuteObserver() {
+        audioManager = getSystemService(AudioManager::class.java)
+        contentResolver.registerContentObserver(
+            AndroidSettings.System.CONTENT_URI,
+            true,
+            volumeMuteObserver,
+        )
+    }
+
+    private fun handleDeviceVolumeChanged() {
+        if (!Settings.shared.pauseOnMute) return
+        val muted =
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
+                audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
+        if (muted) {
+            if (player.isPlaying.value) {
+                wasPlayingBeforeVolumeMute = true
+                isPausedByVolumeMute = true
+                player.pause()
+            }
+        } else if (player.isPlaying.value) {
+            wasPlayingBeforeVolumeMute = false
+            isPausedByVolumeMute = false
+        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute) {
+            wasPlayingBeforeVolumeMute = false
+            isPausedByVolumeMute = false
+            if (!castManager.state.value.isConnected) player.resume()
+        }
     }
 
     private fun castNetworkAddresses(): List<InetAddress> {
@@ -639,7 +688,11 @@ class MusicService :
         }
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
-                if (isPlaying) Settings.shared.pendingContinuePlayback = false
+                if (isPlaying) {
+                    Settings.shared.pendingContinuePlayback = false
+                    isPausedByVolumeMute = false
+                    wasPlayingBeforeVolumeMute = false
+                }
                 if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
         }
@@ -1671,6 +1724,7 @@ class MusicService :
         AndroidDeviceConnect.manager.remote.detach(syncPlayback.port)
         castManager.closeImmediately()
         serviceScope.cancel()
+        contentResolver.unregisterContentObserver(volumeMuteObserver)
         mediaSession?.release()
         player.release()
         super.onDestroy()

@@ -146,6 +146,14 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 steps = 4,
                 valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
+            if (host.platform != SettingsPlatform.DESKTOP) {
+                switch(
+                    id = "seekExtraSeconds",
+                    title = stringResource(Res.string.seek_seconds_addup),
+                    description = stringResource(Res.string.seek_seconds_addup_desc),
+                    checked = settings.seekExtraSeconds,
+                ) { settings.seekExtraSeconds = it }
+            }
             if (host.platform == SettingsPlatform.DESKTOP) {
                 val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
                 slider(
@@ -301,6 +309,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                         settings.stopMusicOnTaskClear = it
                     }
                 }
+                switch(
+                    id = "pauseOnMute",
+                    title = stringResource(Res.string.pause_music_when_media_is_muted),
+                    description = stringResource(Res.string.pause_music_when_media_is_muted_desc),
+                    checked = settings.pauseOnMute,
+                ) { settings.pauseOnMute = it }
                 val choices =
                     listOf(
                         SettingsChoice(KeepScreenOnMode.NEVER.name, stringResource(Res.string.none)),

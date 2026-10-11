@@ -38,6 +38,7 @@ import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
+import platform.AVFAudio.outputVolume
 import platform.AVFAudio.setActive
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
@@ -140,6 +141,8 @@ class MusicPlayer constructor() {
     private var playbackInstanceId = 0L
     private var wantsPlayback = false
     private var wasPlayingBeforeInterruption = false
+    private var wasPlayingBeforeVolumeMute = false
+    private var isPausedByVolumeMute = false
     private var endObserverToken: NSObjectProtocol? = null
     private var failObserverToken: NSObjectProtocol? = null
     private var interruptionObserverToken: NSObjectProtocol? = null
@@ -260,6 +263,19 @@ class MusicPlayer constructor() {
         scope.launch {
             snapshotFlow { Settings.shared.crossfadeEnabled }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) cancelActiveCrossfade()
+            }
+        }
+        scope.launch {
+            snapshotFlow { Settings.shared.pauseOnMute }.distinctUntilChanged().collect { enabled ->
+                if (!enabled) {
+                    wasPlayingBeforeVolumeMute = false
+                    isPausedByVolumeMute = false
+                    return@collect
+                }
+                while (scope.isActive && Settings.shared.pauseOnMute) {
+                    handleOutputVolumeMute()
+                    delay(500)
+                }
             }
         }
         scope.launch {
@@ -648,6 +664,24 @@ class MusicPlayer constructor() {
         wantsPlayback = true
         _isPlaying.value = true
         updateNowPlayingInfo()
+    }
+
+    private fun handleOutputVolumeMute() {
+        val muted = AVAudioSession.sharedInstance().outputVolume <= 0f
+        if (muted) {
+            if (_isPlaying.value) {
+                wasPlayingBeforeVolumeMute = true
+                isPausedByVolumeMute = true
+                pause()
+            }
+        } else if (_isPlaying.value) {
+            wasPlayingBeforeVolumeMute = false
+            isPausedByVolumeMute = false
+        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute) {
+            wasPlayingBeforeVolumeMute = false
+            isPausedByVolumeMute = false
+            resume()
+        }
     }
 
     fun stop() {

@@ -321,6 +321,7 @@ internal fun TabletPlayerContent(
                                                     stepMs = artworkSeekStepMs,
                                                     onTap = null,
                                                     tapLabel = null,
+                                                    progressive = Settings.shared.seekExtraSeconds,
                                                     onSeek = onArtworkSeek,
                                                 ),
                                     ) {
@@ -911,6 +912,7 @@ internal fun LandscapePlayerContent(
                                                 stepMs = artworkSeekStepMs,
                                                 onTap = null,
                                                 tapLabel = null,
+                                                progressive = Settings.shared.seekExtraSeconds,
                                                 onSeek = onArtworkSeek,
                                             ),
                                 ) {
