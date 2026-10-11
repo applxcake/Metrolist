@@ -236,11 +236,10 @@ internal fun Modifier.artworkSeekGestures(
     return this.pointerInput(stepMs) {
         detectTapGestures(
             onDoubleTap = { offset ->
-                val nowMark = TimeSource.Monotonic.markNow()
-                val elapsedMs = lastTapMark?.let { (nowMark - it).inWholeMilliseconds } ?: Long.MAX_VALUE
+                val elapsedMs = lastTapMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
                 skipMultiplier =
                     if (currentProgressive) nextSeekMultiplier(skipMultiplier, elapsedMs) else 1
-                lastTapMark = nowMark
+                lastTapMark = TimeSource.Monotonic.markNow()
                 val amount = stepMs * skipMultiplier
                 currentOnSeek(if (offset.x < size.width / 2f) -amount else amount)
             },
