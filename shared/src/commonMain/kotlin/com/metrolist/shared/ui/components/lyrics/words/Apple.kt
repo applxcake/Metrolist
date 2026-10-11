@@ -52,6 +52,11 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.exp
 
+private val ZeroGrowState: State<Float> =
+    object : State<Float> {
+        override val value: Float get() = 0f
+    }
+
 @Composable
 internal fun AppleWordAnimation(
     mainText: String,
@@ -60,10 +65,10 @@ internal fun AppleWordAnimation(
     positionProvider: () -> Long,
     adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
-    lineColor: Color,
+    lineColor: () -> Color,
     expressiveAccent: Color,
     isBackground: Boolean,
-    focusedAlpha: Float,
+    focusedAlpha: () -> Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
@@ -228,42 +233,7 @@ internal fun AppleWordAnimation(
                 FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
             }
 
-        val alignedSyllables =
-            remember(words, formattedMainText) {
-                val strippedToOriginal = ArrayList<Int>(formattedMainText.length + 1)
-                val strippedBuilder = StringBuilder(formattedMainText.length)
-                for (i in formattedMainText.indices) {
-                    val c = formattedMainText[i]
-                    if (!c.isBidiOrInvisible()) {
-                        strippedBuilder.append(c)
-                        strippedToOriginal.add(i)
-                    }
-                }
-                strippedToOriginal.add(formattedMainText.length)
-                val strippedMain = strippedBuilder.toString()
-
-                var searchIdx = 0
-                val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
-                words.mapIndexed { _, syl ->
-                    val sylText = syl.text.stripBidiControls()
-                    val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
-                    val si: Int
-                    val ei: Int
-                    if (found != -1) {
-                        si = strippedToOriginal[found]
-                        ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
-                        searchIdx = found + sylText.length
-                    } else {
-                        val fallbackStripped = searchIdx.coerceAtMost(strippedMain.length)
-                        val propLen = kotlin.math.max(1, ((sylText.length.toDouble() / totalSylLen) * strippedMain.length).toInt())
-                        val endStripped = (fallbackStripped + propLen).coerceAtMost(strippedMain.length)
-                        si = strippedToOriginal[fallbackStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                        ei = strippedToOriginal[endStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                        searchIdx = endStripped
-                    }
-                    AlignedSyllable(syl, si, ei)
-                }
-            }
+        val alignedSyllables = remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
 
         val romanClusters =
             rememberRomanClusters(
@@ -810,12 +780,16 @@ internal fun AppleWordAnimation(
             }
             val elevAnim = remember(sIdx) { animState.elevationFor(packElevationKey(false, sIdx.toLong())) }
             LaunchedEffect(targetElev) {
-                elevAnim.animateTo(targetElev, tween(durationMillis = 1000, easing = FastOutSlowInEasing))
+                if (elevAnim.targetValue != targetElev || elevAnim.isRunning) {
+                    elevAnim.animateTo(targetElev, tween(durationMillis = 1000, easing = FastOutSlowInEasing))
+                }
             }
         }
 
         val seekGeneration = remember { mutableStateOf(0) }
-        LaunchedEffect(Unit) {
+        val hasHeavyClusters = remember(clusters) { clusters.any { it.isHeavy } }
+        LaunchedEffect(isActiveLine, hasHeavyClusters) {
+            if (!isActiveLine || !hasHeavyClusters) return@LaunchedEffect
             var last = -1L
             snapshotFlow { currentPositionProvider() }.collect { pos ->
                 if (last >= 0L && kotlin.math.abs(pos - last) > 250L) seekGeneration.value += 1
@@ -825,15 +799,15 @@ internal fun AppleWordAnimation(
 
         val clusterGrowStates: List<State<Float>> =
             clusters.mapIndexed { idx, vc ->
-                val spanMs = if (vc.isHeavy) vc.emphasisSpanMs() else 1f
+                if (!vc.isHeavy) return@mapIndexed ZeroGrowState
+                val spanMs = vc.emphasisSpanMs()
                 val charDelayMs = vc.charDelayMs
                 val wordActive by remember(vc, isActiveLine) {
-                    derivedStateOf { isActiveLine && vc.isHeavy && currentPositionProvider() >= vc.wordStartMs }
+                    derivedStateOf { isActiveLine && currentPositionProvider() >= vc.wordStartMs }
                 }
                 val growAnim = animState.growAnimFor(idx)
 
                 LaunchedEffect(wordActive, isActiveLine, seekGeneration.value, isPlaying, playbackSpeed) {
-                    if (!vc.isHeavy) return@LaunchedEffect
                     val currentPosition = currentPositionProvider()
                     if (!isPlaying) {
                         growAnim.stop()
@@ -903,7 +877,6 @@ internal fun AppleWordAnimation(
         val clusterIsGlowing = remember(clusters) { BooleanArray(clusters.size) }
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
-        val clusterGapShifts = remember(clusters) { FloatArray(clusters.size) }
         val clusterLastDrawY = remember(clusters) { FloatArray(clusters.size) { Float.NaN } }
         val clusterIsYMoving = remember(clusters) { BooleanArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
@@ -923,6 +896,7 @@ internal fun AppleWordAnimation(
                 if (isActiveLine && isLyricsBitmapRenderingRequired) ClusterMaskCache(clusters.size, extraPaddingPx) else null
             }
         val wipeScratch = remember { WipeResult() }
+        val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
         val sample = remember { EmphasisSample() }
 
         Canvas(
@@ -966,17 +940,16 @@ internal fun AppleWordAnimation(
                             }
                     },
         ) {
-            val currentPosition = currentPositionProvider()
+            val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
             val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
+            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
+            val lineColorValue = if (isActiveLine || isFinishing) Color.Unspecified else lineColor()
             val inactiveBrush =
-                if (!isActiveLine &&
-                    !isFinishing
-                ) {
-                    SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
+                if (!isActiveLine && !isFinishing) {
+                    SolidColor(lerp(lineColorValue, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
                 } else {
                     null
                 }
@@ -1030,7 +1003,6 @@ internal fun AppleWordAnimation(
                 clusterIsGlowing[idx] = isGlowing
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
-                clusterGapShifts[idx] = gapShift + shift
                 val lastY = clusterLastDrawY[idx]
                 val isYMoving = (!lastY.isNaN() && kotlin.math.abs(drawY - lastY) > 0.001f) || clusterElevAnims[idx].isRunning
                 clusterIsYMoving[idx] = isYMoving
@@ -1127,7 +1099,6 @@ internal fun AppleWordAnimation(
                                 drawWipeText(
                                     vc = vc,
                                     topLeft = Offset.Zero,
-                                    cdDrawX = cdDrawX,
                                     isRtlLine = isRtlLine,
                                     lineLeft = ll,
                                     lineRight = lr,
@@ -1144,8 +1115,8 @@ internal fun AppleWordAnimation(
                                     unlitBrush = unlitBrush,
                                     litColor = litColor,
                                     unlitColor = unlitColor,
+                                    wipe = wipeScratch,
                                     shadow = LyricsClearShadow,
-                                    gapShift = clusterGapShifts[idx],
                                 )
                             }
                         }
@@ -1161,7 +1132,6 @@ internal fun AppleWordAnimation(
                             drawWipeText(
                                 vc = vc,
                                 topLeft = topLeft,
-                                cdDrawX = cdDrawX,
                                 isRtlLine = isRtlLine,
                                 lineLeft = ll,
                                 lineRight = lr,
@@ -1178,8 +1148,8 @@ internal fun AppleWordAnimation(
                                 unlitBrush = unlitBrush,
                                 litColor = litColor,
                                 unlitColor = unlitColor,
+                                wipe = wipeScratch,
                                 shadow = LyricsClearShadow,
-                                gapShift = clusterGapShifts[idx],
                             )
                         }
                     }
@@ -1224,9 +1194,9 @@ internal fun AppleWordAnimation(
                 }
             }
 
-            if (romanClusters.isNotEmpty()) {
+            if (romanLines.isNotEmpty()) {
                 drawRomanizedWordClusters(
-                    romanClusters = romanClusters,
+                    romanLines = romanLines,
                     charXMap = charXMap,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
@@ -1238,7 +1208,6 @@ internal fun AppleWordAnimation(
                     lineCount = lineCount,
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
-                    currentPosition = currentPosition,
                     isActiveLine = isActiveLine || isFinishing,
                     activeSylIdx = wipeSylIdx,
                     activeLineIdx = wipeLineIdx,
@@ -1250,7 +1219,7 @@ internal fun AppleWordAnimation(
                     unlitBrush = unlitBrush,
                     litColor = litColor,
                     unlitColor = unlitColor,
-                    lineColor = lineColor,
+                    lineColor = lineColorValue,
                     curSimpleState = curSimpleState,
                     expressiveAccent = expressiveAccent,
                     totalWidth = totalWidth,

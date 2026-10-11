@@ -110,6 +110,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
@@ -123,6 +124,13 @@ private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
 private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 300.dp
+
+private fun LyricsListItem.listKey(): String =
+    when (this) {
+        is LyricsListItem.Line -> "line_$index"
+        is LyricsListItem.Indicator -> "ind_${afterLineIndex}_$gapStartMs"
+        is LyricsListItem.Provider -> "prov_${name}_${songwriters.joinToString(",")}"
+    }
 
 private data class LyricsScrollTarget(
     val playbackListIndex: Int,
@@ -300,8 +308,8 @@ fun LyricsView(
             else -> TextAlign.Center
         }
 
-    val activeIndicesList by
-    remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced) {
+    val activeIndicesState =
+        remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced) {
         derivedStateOf(structuralEqualityPolicy()) {
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 emptyList()
@@ -314,6 +322,7 @@ fun LyricsView(
             }
         }
     }
+    val activeIndicesList by activeIndicesState
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
     var lastActiveLineIndex by remember(songId, lyrics, timingOffsetMs) {
@@ -365,8 +374,8 @@ fun LyricsView(
             calculateScrollDelayIncrement(scrollDurationMs)
         }
 
-    val predictiveLineIndex by
-    remember(
+    val predictiveLineIndexState =
+        remember(
         lyricsPositionState,
         retimedLyrics,
         adjustedEndMaxByIndex,
@@ -381,6 +390,7 @@ fun LyricsView(
             calculatePrimaryRetimedLineIndex(retimedLyrics, activeIndices, predictiveTime, lastActiveLineIndex)
         }
     }
+    val predictiveLineIndex by predictiveLineIndexState
 
     LaunchedEffect(predictiveLineIndex) {
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
@@ -562,6 +572,7 @@ fun LyricsView(
             }
 
             launch {
+                var lastReflowSignal = scrollShifter.reflowSignal
                 snapshotFlow {
                     if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                     val info = lazyListState.layoutInfo
@@ -571,20 +582,45 @@ fun LyricsView(
                         info.viewportSize.height,
                         scrollShifter.reflowSignal,
                     )
-                }.collect { snap ->
-                    if (snap == null) return@collect
-                    val targetIndex = snap.target.playbackListIndex
-                    if (targetIndex < 0 || targetIndex != lastTargetIndex || scrollInCode.value || isDragged.value) {
-                        return@collect
+                }.collectLatest { snap ->
+                    if (snap == null) return@collectLatest
+                    val layoutDriven = snap.reflowSignal != lastReflowSignal
+                    lastReflowSignal = snap.reflowSignal
+                    if (scrollInCode.value) snapshotFlow { scrollInCode.value }.first { !it }
+                    val target = scrollTargetState.value
+                    val targetIndex = target.playbackListIndex
+                    if (targetIndex < 0 || targetIndex != lastTargetIndex || isDragged.value || isManualScrolling.value) {
+                        return@collectLatest
                     }
-                    val offset =
-                        blockScrollOffset(lazyListState.layoutInfo.visibleItemsInfo, snap.target, targetIndex)
-                            ?: return@collect
-                    if (abs(offset) <= 0.5f) return@collect
-                    scrollShifter.disarm()
-                    scrollShifter.backdateToLastShift()
+                    val items = lazyListState.layoutInfo.visibleItemsInfo
+                    val offset = blockScrollOffset(items, target, targetIndex) ?: return@collectLatest
+                    if (abs(offset) <= 0.5f) return@collectLatest
                     scrollInCode.value = true
                     try {
+                        if (layoutDriven) {
+                            scrollShifter.disarm()
+                            scrollShifter.backdateToLastShift()
+                        } else {
+                            val visibleTop = lazyListState.layoutInfo.viewportStartOffset + keepAliveZonePx
+                            val visibleBottom = visibleTop + viewportHeightPx
+                            val scrollingDown = offset >= 0
+                            val durationMs = calculateScrollDuration(scrollLookAheadMsState.value)
+                            val referenceIndex =
+                                if (scrollingDown) {
+                                    items.firstOrNull { it.offset + it.size > visibleTop }?.index ?: targetIndex
+                                } else {
+                                    items.lastOrNull { it.offset < visibleBottom }?.index ?: targetIndex
+                                }
+                            scrollShifter.arm(
+                                LyricsScrollStagger(
+                                    scrollingDown = scrollingDown,
+                                    referenceIndex = referenceIndex,
+                                    durationMs = durationMs,
+                                    delayIncrementMs = calculateScrollDelayIncrement(durationMs),
+                                    linesBefore = latestLinesBefore,
+                                ),
+                            )
+                        }
                         lazyListState.scrollBy(offset.toFloat())
                     } finally {
                         scrollInCode.value = false
@@ -849,28 +885,9 @@ fun LyricsView(
                         ) {
                             itemsIndexed(
                                 items = processedItems,
-                                key = { _, item ->
-                                    when (item) {
-                                        is LyricsListItem.Line -> "line_${item.index}"
-                                        is LyricsListItem.Indicator -> "ind_${item.afterLineIndex}_${item.gapStartMs}"
-                                        is LyricsListItem.Provider -> "prov_${item.name}_${
-                                            item.songwriters.joinToString(
-                                                ","
-                                            )
-                                        }"
-                                    }
-                                },
+                                key = { _, item -> item.listKey() },
                             ) { index, listItem ->
-                                val itemKey =
-                                    when (listItem) {
-                                        is LyricsListItem.Line -> "line_${listItem.index}"
-                                        is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}_${listItem.gapStartMs}"
-                                        is LyricsListItem.Provider -> "prov_${listItem.name}_${
-                                            listItem.songwriters.joinToString(
-                                                ","
-                                            )
-                                        }"
-                                    }
+                                val itemKey = listItem.listKey()
                                 val itemAlpha =
                                     remember(itemKey) {
                                         Animatable(
@@ -918,15 +935,21 @@ fun LyricsView(
                                 ) {
                                     when (listItem) {
                                         is LyricsListItem.Indicator -> {
-                                            val lyricsPosition = lyricsPositionState.value
-                                            val visible =
-                                                isAutoScrollEnabled && !isSelectionMode && lyricsPosition >= listItem.gapStartMs &&
-                                                        lyricsPosition < listItem.gapEndMs
+                                            val inGap by remember(listItem) {
+                                                derivedStateOf {
+                                                    lyricsPositionState.value in listItem.gapStartMs until listItem.gapEndMs
+                                                }
+                                            }
+                                            val gapPosition by remember(listItem) {
+                                                derivedStateOf {
+                                                    lyricsPositionState.value.coerceIn(listItem.gapStartMs, listItem.gapEndMs)
+                                                }
+                                            }
                                             IntervalIndicator(
                                                 gapStartMs = listItem.gapStartMs,
                                                 gapEndMs = listItem.gapEndMs,
-                                                currentPositionMs = if (isAutoScrollEnabled) lyricsPosition else listItem.gapStartMs,
-                                                visible = visible,
+                                                currentPositionMs = if (isAutoScrollEnabled) gapPosition else listItem.gapStartMs,
+                                                visible = isAutoScrollEnabled && !isSelectionMode && inGap,
                                                 animateClose = isAutoScrollEnabled && !isSelectionMode,
                                                 color = textColor,
                                                 modifier =

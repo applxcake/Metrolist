@@ -47,10 +47,10 @@ internal fun SimpleWordAnimation(
     positionProvider: () -> Long,
     adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
-    lineColor: Color,
+    lineColor: () -> Color,
     expressiveAccent: Color,
     isBackground: Boolean,
-    focusedAlpha: Float,
+    focusedAlpha: () -> Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
@@ -130,42 +130,7 @@ internal fun SimpleWordAnimation(
                 FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
             }
 
-        val alignedSyllables =
-            remember(words, formattedMainText) {
-                val strippedToOriginal = ArrayList<Int>(formattedMainText.length + 1)
-                val strippedBuilder = StringBuilder(formattedMainText.length)
-                for (i in formattedMainText.indices) {
-                    val c = formattedMainText[i]
-                    if (!c.isBidiOrInvisible()) {
-                        strippedBuilder.append(c)
-                        strippedToOriginal.add(i)
-                    }
-                }
-                strippedToOriginal.add(formattedMainText.length)
-                val strippedMain = strippedBuilder.toString()
-
-                var searchIdx = 0
-                val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
-                words.mapIndexed { _, syl ->
-                    val sylText = syl.text.stripBidiControls()
-                    val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
-                    val si: Int
-                    val ei: Int
-                    if (found != -1) {
-                        si = strippedToOriginal[found]
-                        ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
-                        searchIdx = found + sylText.length
-                    } else {
-                        val fallbackStripped = searchIdx.coerceAtMost(strippedMain.length)
-                        val propLen = kotlin.math.max(1, ((sylText.length.toDouble() / totalSylLen) * strippedMain.length).toInt())
-                        val endStripped = (fallbackStripped + propLen).coerceAtMost(strippedMain.length)
-                        si = strippedToOriginal[fallbackStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                        ei = strippedToOriginal[endStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                        searchIdx = endStripped
-                    }
-                    AlignedSyllable(syl, si, ei)
-                }
-            }
+        val alignedSyllables = remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
 
         val romanClusters =
             rememberRomanClusters(
@@ -491,6 +456,8 @@ internal fun SimpleWordAnimation(
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
         val curGX by animState.globalX.asState()
+        val wipeScratch = remember { WipeResult() }
+        val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
         val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
         val showWipe = isActiveLine || isFinishing
         val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
@@ -530,12 +497,12 @@ internal fun SimpleWordAnimation(
                         compositingStrategy = if (showWipe) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
-            val currentPosition = currentPositionProvider()
             val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
-            val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
+            val clearShadow = LyricsClearShadow
+            val lineBrush = if (showWipe) null else SolidColor(lineColor())
 
             val pastBrush = SolidColor(litColor)
             val unlitBrush = SolidColor(unlitColor)
@@ -550,54 +517,44 @@ internal fun SimpleWordAnimation(
                     )
                 val cdDrawX = vc.x + gapShift
                 val cdDrawY = vc.y + vc.lineIdx * lineExtraHeight
-                val isRtlLine = lineIsRtl[vc.lineIdx]
-                val ll = lineLefts[vc.lineIdx]
-                val lr = lineRights[vc.lineIdx]
-                val lgs = lineStarts[vc.lineIdx]
-                val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
-                    if (!showWipe) {
-                        drawText(
-                            textLayoutResult = vc.subLayout,
-                            topLeft = targetTopLeft,
-                            brush = SolidColor(lineColor),
-                            shadow = clearShadow,
-                        )
-                    } else {
-                        drawWipeText(
-                            vc = vc,
-                            topLeft = targetTopLeft,
-                            cdDrawX = cdDrawX,
-                            isRtlLine = isRtlLine,
-                            lineLeft = ll,
-                            lineRight = lr,
-                            lineStart = lgs,
-                            lineWidth = lw,
-                            activeSylIdx = wipeSylIdx,
-                            activeLineIdx = wipeLineIdx,
-                            curGX = curGX,
-                            charXMap = charXMap,
-                            isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
-                            activeSylProgress = if (isFinishing) 1f else activeSylProgress,
-                            gradientWidth = gradientWidth,
-                            pastBrush = pastBrush,
-                            unlitBrush = unlitBrush,
-                            litColor = litColor,
-                            unlitColor = unlitColor,
-                            shadow = clearShadow,
-                            gapShift = gapShift,
-                        )
-                    }
+                if (lineBrush != null) {
+                    drawText(
+                        textLayoutResult = vc.subLayout,
+                        topLeft = topLeft,
+                        brush = lineBrush,
+                        shadow = clearShadow,
+                    )
+                } else {
+                    drawWipeText(
+                        vc = vc,
+                        topLeft = topLeft,
+                        isRtlLine = lineIsRtl[vc.lineIdx],
+                        lineLeft = lineLefts[vc.lineIdx],
+                        lineRight = lineRights[vc.lineIdx],
+                        lineStart = lineStarts[vc.lineIdx],
+                        lineWidth = lineWidths[vc.lineIdx],
+                        activeSylIdx = wipeSylIdx,
+                        activeLineIdx = wipeLineIdx,
+                        curGX = curGX,
+                        charXMap = charXMap,
+                        isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                        activeSylProgress = if (isFinishing) 1f else activeSylProgress,
+                        gradientWidth = gradientWidth,
+                        pastBrush = pastBrush,
+                        unlitBrush = unlitBrush,
+                        litColor = litColor,
+                        unlitColor = unlitColor,
+                        wipe = wipeScratch,
+                        shadow = clearShadow,
+                    )
                 }
-
-                drawClusterContent(topLeft)
             }
 
-            if (romanClusters.isNotEmpty()) {
+            if (romanLines.isNotEmpty()) {
                 drawRomanizedWordClusters(
-                    romanClusters = romanClusters,
+                    romanLines = romanLines,
                     charXMap = charXMap,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
@@ -609,7 +566,6 @@ internal fun SimpleWordAnimation(
                     lineCount = lineCount,
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
-                    currentPosition = currentPosition,
                     isActiveLine = showWipe,
                     activeSylIdx = wipeSylIdx,
                     activeLineIdx = wipeLineIdx,
@@ -621,7 +577,7 @@ internal fun SimpleWordAnimation(
                     unlitBrush = unlitBrush,
                     litColor = litColor,
                     unlitColor = unlitColor,
-                    lineColor = lineColor,
+                    lineColor = if (showWipe) Color.Unspecified else lineColor(),
                     curSimpleState = 0f,
                     expressiveAccent = expressiveAccent,
                     totalWidth = totalWidth,

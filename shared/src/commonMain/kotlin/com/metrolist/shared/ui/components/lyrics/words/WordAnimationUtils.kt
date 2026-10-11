@@ -217,7 +217,7 @@ fun buildFormattedMainText(
     return sb.toString()
 }
 
-private fun alignSyllablesForFormatting(
+internal fun alignSyllablesForFormatting(
     words: List<WordTimestamp>,
     mainText: String,
 ): List<AlignedSyllable> {
@@ -572,8 +572,17 @@ internal fun romanizedSyllableText(
     word.text.stripBidiControls() +
         if (word.hasTrailingSpace || hasMainTrailingSpace) " " else ""
 
-internal fun DrawScope.drawRomanizedWordClusters(
+internal fun groupRomanClustersByLine(
     romanClusters: List<RomanizedWordCluster>,
+    lineCount: Int,
+): Array<List<RomanizedWordCluster>> {
+    if (romanClusters.isEmpty()) return emptyArray()
+    val sorted = romanClusters.sortedBy { it.wordIndex }
+    return Array(lineCount) { li -> sorted.filter { it.lineIdx == li } }
+}
+
+internal fun DrawScope.drawRomanizedWordClusters(
+    romanLines: Array<List<RomanizedWordCluster>>,
     charXMap: FloatArray,
     romanStartShift: FloatArray,
     lineBaselines: FloatArray,
@@ -585,7 +594,6 @@ internal fun DrawScope.drawRomanizedWordClusters(
     lineCount: Int,
     fontSizePx: Float,
     lineExtraHeight: Float,
-    currentPosition: Long,
     isActiveLine: Boolean,
     activeSylIdx: Int,
     activeLineIdx: Int,
@@ -603,7 +611,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
     totalWidth: Float,
     extraPaddingPx: Float = 0f,
 ) {
-    if (romanClusters.isEmpty()) return
+    if (romanLines.isEmpty()) return
 
     fun getX(offset: Int): Float {
         if (offset < 0) return 0f
@@ -614,10 +622,10 @@ internal fun DrawScope.drawRomanizedWordClusters(
     fun getShift(wordIndex: Int): Float = romanStartShift.getOrElse(wordIndex) { 0f }
 
     val halfGradientWidth = gradientWidth / 2f
-    val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+    val clearShadow = LyricsClearShadow
 
-    for (li in 0 until lineCount) {
-        val lineClusters = romanClusters.filter { it.lineIdx == li }.sortedBy { it.wordIndex }
+    for (li in 0 until minOf(lineCount, romanLines.size)) {
+        val lineClusters = romanLines[li]
         if (lineClusters.isEmpty()) continue
 
         val lineLeft = lineLefts.getOrElse(li) { 0f }
@@ -780,7 +788,6 @@ internal val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offs
 internal fun DrawScope.drawWipeText(
     vc: VisualCluster,
     topLeft: Offset,
-    cdDrawX: Float,
     isRtlLine: Boolean,
     lineLeft: Float,
     lineRight: Float,
@@ -797,10 +804,9 @@ internal fun DrawScope.drawWipeText(
     unlitBrush: Brush,
     litColor: Color,
     unlitColor: Color,
+    wipe: WipeResult,
     shadow: Shadow = LyricsClearShadow,
-    gapShift: Float = 0f,
 ) {
-    val wipe = WipeResult()
     computeWipe(
         vc = vc,
         isRtlLine = isRtlLine,
@@ -991,8 +997,9 @@ internal fun shapingWordRanges(words: List<WordTimestamp>): List<IntRange> =
 internal fun mergeShapingWords(
     words: List<WordTimestamp>,
     ranges: List<IntRange>,
-): List<WordTimestamp> =
-    ranges.map { range ->
+): List<WordTimestamp> {
+    if (ranges.size == words.size && ranges.all { it.first == it.last }) return words
+    return ranges.map { range ->
         val group = words.slice(range)
         group.first().copy(
             text = group.joinToString("") { it.text },
@@ -1000,6 +1007,7 @@ internal fun mergeShapingWords(
             hasTrailingSpace = group.last().hasTrailingSpace,
         )
     }
+}
 
 internal fun containsJoiningScript(text: String): Boolean = isJoiningScript(text)
 

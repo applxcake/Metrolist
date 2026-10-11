@@ -28,8 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,7 +107,9 @@ private fun LyricsBgReveal(
             )
         }
     }
-    if (!visible && alpha.value <= 0f && progress.value <= 0f) return
+    val currentVisible by rememberUpdatedState(visible)
+    val hidden by remember { derivedStateOf { !currentVisible && alpha.value <= 0f && progress.value <= 0f } }
+    if (hidden) return
     Box(
         modifier =
             Modifier
@@ -235,10 +239,10 @@ fun ActiveLyricsLineContent(
                 positionProvider = { currentPosition },
                 adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                 lyricStyle = mainStyle,
-                lineColor = color,
+                lineColor = { color },
                 expressiveAccent = textColor,
                 isBackground = false,
-                focusedAlpha = 0.35f,
+                focusedAlpha = { 0.35f },
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
@@ -269,10 +273,10 @@ fun ActiveLyricsLineContent(
                         positionProvider = { currentPosition },
                         adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                         lyricStyle = displayedSecondaryStyle,
-                        lineColor = secondaryColor,
+                        lineColor = { secondaryColor },
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = 0.35f,
+                        focusedAlpha = { 0.35f },
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -338,6 +342,7 @@ internal fun InlineLyricsLine(
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE && hasRealWords
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
+    val hasTimedRoman = remember(entry) { entry.hasTimedRomanization() }
     val romanizeAsMain =
         isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
@@ -356,7 +361,6 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val activeAlpha = 1f
     val targetFocusedAlpha =
         if (isSelectionMode) {
             0.35f
@@ -382,7 +386,7 @@ internal fun InlineLyricsLine(
         }
     val targetAlpha =
         if (isActive) {
-            activeAlpha
+            1f
         } else {
             targetInactiveAlpha
         }
@@ -448,8 +452,10 @@ internal fun InlineLyricsLine(
             tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
             label = "lyricsLineScale",
         )
-    // Text reads these while drawing; only the nearby karaoke content needs color values in composition.
     val lineColor = ColorProducer { textColor.copy(alpha = animatedAlpha) }
+    val lineColorProvider: () -> Color = { textColor.copy(alpha = animatedAlpha) }
+    val textColorProvider: () -> Color = { textColor }
+    val focusedAlphaProvider: () -> Float = { animatedFocusedAlpha }
     val translationColor = ColorProducer { textColor.copy(alpha = animatedTranslationAlpha) }
 
     val displayedMainText = mainText.orEmpty()
@@ -496,6 +502,8 @@ internal fun InlineLyricsLine(
         remember(bgWords) {
             bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
         }
+
+    val bgDisplayStyle = remember(bgStyle, bgText) { bgStyle.forDisplayedText(bgText) }
 
     val hAlign =
         when (alignment) {
@@ -592,12 +600,11 @@ internal fun InlineLyricsLine(
 
             val isSyllableRomanizationActive =
                 isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
-                        entry.hasTimedRomanization() &&
+                        hasTimedRoman &&
                         Settings.shared.lyricsSyllableRomanizationEnabled &&
                         !isRtlContent
 
             val mainContent: @Composable () -> Unit = {
-                // Main vocal
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
                     WordLevelLyrics(
                         mainText = mainText,
@@ -606,10 +613,10 @@ internal fun InlineLyricsLine(
                         positionProvider = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
                         lyricStyle = mainStyle,
-                        lineColor = lineColor(),
+                        lineColor = lineColorProvider,
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = animatedFocusedAlpha,
+                        focusedAlpha = focusedAlphaProvider,
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -629,10 +636,7 @@ internal fun InlineLyricsLine(
             }
 
             val bgContent: @Composable () -> Unit = {
-                //  Background/harmony vocal
                 if (hasBg && bgText.isNotBlank()) {
-                    val animDuration = 360
-                    val fadeDuration = animDuration / 2
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
@@ -657,11 +661,11 @@ internal fun InlineLyricsLine(
                                     isActiveLine = isActive,
                                     positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = bgStyle.forDisplayedText(bgText),
-                                    lineColor = textColor,
+                                    lyricStyle = bgDisplayStyle,
+                                    lineColor = textColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     isPlaying = isPlaying,
@@ -670,7 +674,7 @@ internal fun InlineLyricsLine(
                             } else if (bgText.isNotBlank()) {
                                 Text(
                                     text = bgText,
-                                    style = bgStyle.forDisplayedText(bgText).copy(color = textColor),
+                                    style = bgDisplayStyle.copy(color = textColor),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -698,10 +702,10 @@ internal fun InlineLyricsLine(
                                     positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = bgStyle.forDisplayedText(entry.text),
-                                    lineColor = lineColor(),
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = false,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
@@ -731,10 +735,10 @@ internal fun InlineLyricsLine(
                                     positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = bgStyle.forDisplayedText(romanMainText),
-                                    lineColor = lineColor(),
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = false,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
@@ -755,8 +759,6 @@ internal fun InlineLyricsLine(
 
             val romanBgContent: @Composable () -> Unit = {
                 if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
-                    val animDuration = 360
-                    val fadeDuration = animDuration / 2
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
@@ -781,10 +783,10 @@ internal fun InlineLyricsLine(
                                     positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
                                     lyricStyle = romanBgStyle.forDisplayedText(romanBgText),
-                                    lineColor = lineColor(),
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
