@@ -682,6 +682,11 @@ private fun runDesktopApp() {
         System.setProperty("compose.scrolling.smooth.enabled", "false")
         WindowsAppIdentity.initialize(runBlocking { getString(Res.string.app_name) })
     }
+    if (OsUtil.isMac) {
+        if (System.getProperty("skiko.renderApi") == null && System.getenv("SKIKO_RENDER_API") == null) {
+            System.setProperty("skiko.renderApi", "METAL")
+        }
+    }
     configureLinuxWindowIdentity()
     if (isLinux) {
         configureLinuxWebKitRenderer()

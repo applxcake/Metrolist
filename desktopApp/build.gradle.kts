@@ -576,6 +576,12 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
 
+        // Use Metal rendering by default on macOS, but allow user override (e.g. OPENGL, SOFTWARE)
+        environment(
+            "SKIKO_RENDER_API",
+            providers.environmentVariable("SKIKO_RENDER_API").orNull ?: "METAL",
+        )
+
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
         environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) brewPath else "$existing:$brewPath")
