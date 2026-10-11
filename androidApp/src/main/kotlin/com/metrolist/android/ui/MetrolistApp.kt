@@ -122,6 +122,7 @@ import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -199,11 +200,13 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.continue_playback_message
@@ -272,6 +275,7 @@ import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -306,6 +310,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -584,12 +589,24 @@ fun MetrolistApp(
             }
         val playerViewModel: PlayerViewModel = koinInject()
         val downloadManager: SongDownloadManager = koinInject()
+        val database: MusicDatabase = koinInject()
+        val snackbarHostState = remember { SnackbarHostState() }
+        val addToPlaylist =
+            rememberSongsPlaylistAdder(database) { completion ->
+                snackbarHostState.showSnackbar(
+                    getPluralString(
+                        Res.plurals.added_songs_to_playlist,
+                        completion.count,
+                        completion.count,
+                        completion.playlistName,
+                    ),
+                )
+            }
         val downloadRequests by downloadManager.requests.collectAsState()
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
         val hasMedia = currentSong != null
-        val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(Unit) {
             PlaybackSnackbarEvents.messages.collect { message ->
                 snackbarHostState.showSnackbar(message)
@@ -744,6 +761,7 @@ fun MetrolistApp(
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
+            LocalPlaylistAdder provides addToPlaylist,
         ) {
             Column(
                 Modifier.fillMaxSize().drawBehind {

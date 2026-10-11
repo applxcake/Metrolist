@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -146,7 +147,6 @@ import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.playlistContentText
@@ -259,7 +259,7 @@ fun AutoPlaylistScreen(
     var likedSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var likedSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var likedReorderMode by remember { mutableStateOf(false) }
-    val addToPlaylist = rememberSongsPlaylistAdder(database)
+    val addToPlaylist = LocalPlaylistAdder.current
     var selectionMode by remember(currentType) { mutableStateOf(false) }
     var selectedSongIds by remember { mutableStateOf(emptySet<String>()) }
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }

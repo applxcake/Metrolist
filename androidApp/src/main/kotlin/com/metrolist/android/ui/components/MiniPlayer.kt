@@ -100,6 +100,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
@@ -137,7 +138,6 @@ import com.metrolist.shared.ui.haptics.HapticFeedbackManager
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -566,7 +566,7 @@ internal fun MiniPlayerCard(
             val subscribeHaptics = rememberHapticManager()
             val subscribedMessage = stringResource(Res.string.subscribed_to_artist, subscribeArtist?.displayName.orEmpty())
             val subscriptionError = stringResource(Res.string.error_occurred)
-            val addToPlaylist = rememberSongsPlaylistAdder(subscribeDatabase)
+            val addToPlaylist = LocalPlaylistAdder.current
 
             MiniPlayerContent(
                 currentSong = currentSong,

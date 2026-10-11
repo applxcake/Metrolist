@@ -85,29 +85,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.recognition.MusicRecognitionService
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.menu.PlaylistChooser
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
-import com.metrolist.android.viewmodels.AddSongToPlaylistResult
-import com.metrolist.android.viewmodels.addSongToPlaylist
-import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
-import com.metrolist.shared.generated.resources.added_to_named_playlist
-import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.could_not_add_to_playlist
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.device_has_no_microphone
-import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.liked
 import com.metrolist.shared.generated.resources.listening
 import com.metrolist.shared.generated.resources.microphone_unavailable
@@ -128,16 +120,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.recognition.RecognitionResult
 import com.metrolist.shared.recognition.RecognitionStatus
 import com.metrolist.shared.recognition.toSongItem
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -158,8 +147,7 @@ fun RecognitionScreen(
         }
     val status by MusicRecognitionService.status.collectAsState()
     var hasPermission by remember { mutableStateOf(MusicRecognitionService.hasRecordPermission(context)) }
-    var playlistSong by remember { mutableStateOf<SongItem?>(null) }
-    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
+    val addToPlaylist = LocalPlaylistAdder.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasPermission = granted
@@ -292,66 +280,11 @@ fun RecognitionScreen(
                                     }
                                 }
                             },
-                            onAddToPlaylist = { playlistSong = song },
+                            onAddToPlaylist = { song?.let { addToPlaylist(listOf(it)) } },
                         )
                     }
                 }
             }
-        }
-    }
-
-    playlistSong?.let { song ->
-        AdaptiveModalBottomSheet(onDismissRequest = { playlistSong = null }) {
-            PlaylistChooser(
-                playlists = editablePlaylists,
-                onBack = { playlistSong = null },
-                onCreatePlaylist =
-                    if (GlobalYouTubeRepository.instance
-                            .canManagePlaylists()
-                    ) {
-                        { name -> createEditablePlaylist(database, name) }
-                    } else {
-                        null
-                    },
-                onChoosePlaylist = choosePlaylist@{ playlist ->
-
-                    val message =
-                        try {
-                            when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                AddSongToPlaylistResult.InProgress -> {
-                                    return@choosePlaylist
-                                }
-
-                                AddSongToPlaylistResult.Added -> {
-                                    getString(Res.string.added_to_named_playlist, playlist.title)
-                                }
-
-                                AddSongToPlaylistResult.AlreadyPresent -> {
-                                    getString(
-                                        Res.string.already_in_playlist_name,
-                                        playlist.title,
-                                    )
-                                }
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            getString(
-                                Res.string.could_not_add_to_playlist,
-                                playlist.title,
-                                e.message ?: getString(Res.string.error_unknown),
-                            )
-                        }
-                    Toast
-                        .makeText(
-                            context,
-                            message,
-                            Toast.LENGTH_SHORT,
-                        ).show()
-
-                    playlistSong = null
-                },
-            )
         }
     }
 }

@@ -94,6 +94,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.app_font_import_custom
 import com.metrolist.shared.generated.resources.app_font_picker_desc
 import com.metrolist.shared.generated.resources.app_font_reset
@@ -234,6 +235,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
@@ -356,6 +358,20 @@ fun MobileApp(
 
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
     val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
+    val playlistCompletion = playlistWorkflow.completion
+    LaunchedEffect(playlistCompletion) {
+        playlistCompletion?.let { completion ->
+            onSwipeFeedback(
+                getPluralString(
+                    Res.plurals.added_songs_to_playlist,
+                    completion.count,
+                    completion.count,
+                    completion.playlistName,
+                ),
+            )
+            playlistWorkflow.consumeCompletion()
+        }
+    }
     var appRevision by remember { mutableIntStateOf(0) }
     val systemDark = isSystemInDarkTheme()
 

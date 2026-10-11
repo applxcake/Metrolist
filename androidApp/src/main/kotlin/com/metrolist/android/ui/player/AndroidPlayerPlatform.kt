@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -61,7 +62,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
-import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -431,7 +431,7 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = rememberSongsPlaylistAdder(koinInject())
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = LocalPlaylistAdder.current
 
     @Composable
     override fun QueueMenu(

@@ -1,11 +1,8 @@
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,35 +12,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.viewmodels.AddSongToPlaylistResult
-import com.metrolist.android.viewmodels.addSongToPlaylist
-import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.add_anyway
-import com.metrolist.shared.generated.resources.added_to_named_playlist
 import com.metrolist.shared.generated.resources.blocked_artists_count
-import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.could_not_add_to_playlist
 import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.disliked_song
-import com.metrolist.shared.generated.resources.duplicates
-import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
 import com.metrolist.shared.generated.resources.removed_dislike
-import com.metrolist.shared.generated.resources.skip
-import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.generated.resources.song_updated
 import com.metrolist.shared.generated.resources.suggested_to_host
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -52,7 +36,6 @@ import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,15 +76,13 @@ fun SongMenu(
     val database: MusicDatabase = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
-    val editablePlaylists = rememberEditablePlaylists(database)
+    val addToPlaylist = LocalPlaylistAdder.current
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
     val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
-    var showPlaylistChooser by remember { mutableStateOf(false) }
-    var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
     val editAction =
         onEdit ?: { title, artist ->
@@ -127,96 +108,6 @@ fun SongMenu(
             },
             onDismiss = { showEditDialog = false },
         )
-        return
-    }
-
-    if (showPlaylistChooser) {
-        AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-            PlaylistChooser(
-                playlists = editablePlaylists,
-                onBack = { showPlaylistChooser = false },
-                onCreatePlaylist =
-                    if (GlobalYouTubeRepository.instance
-                            .canManagePlaylists()
-                    ) {
-                        { name -> createEditablePlaylist(database, name) }
-                    } else {
-                        null
-                    },
-                onChoosePlaylist = choosePlaylist@{ playlist ->
-
-                    val result =
-                        try {
-                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            Toast
-                                .makeText(
-                                    context,
-                                    getString(
-                                        Res.string.could_not_add_to_playlist,
-                                        playlist.title,
-                                        error.message ?: getString(Res.string.error_unknown),
-                                    ),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            return@choosePlaylist
-                        }
-                    when (result) {
-                        AddSongToPlaylistResult.InProgress -> {
-                            return@choosePlaylist
-                        }
-
-                        AddSongToPlaylistResult.Added -> {
-                            Toast
-                                .makeText(
-                                    context,
-                                    getString(Res.string.added_to_named_playlist, playlist.title),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            onDismiss()
-                        }
-
-                        AddSongToPlaylistResult.AlreadyPresent -> {
-                            duplicatePlaylist = playlist
-                        }
-                    }
-                },
-            )
-        }
-        duplicatePlaylist?.let { playlist ->
-            AlertDialog(
-                onDismissRequest = { duplicatePlaylist = null },
-                title = { Text(stringResource(Res.string.duplicates)) },
-                text = { Text(stringResource(Res.string.song_already_in_named_playlist, song.title, playlist.title)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        duplicatePlaylist = null
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
-                            if (result == AddSongToPlaylistResult.InProgress) return@launch
-                            Toast
-                                .makeText(
-                                    context,
-                                    getString(Res.string.added_to_named_playlist, playlist.title),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            onDismiss()
-                        }
-                    }) { Text(stringResource(Res.string.add_anyway)) }
-                },
-                dismissButton = {
-                    androidx.compose.foundation.layout.Row {
-                        TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(onClick = {
-                            duplicatePlaylist = null
-                            onDismiss()
-                        }) { Text(stringResource(Res.string.skip)) }
-                    }
-                },
-            )
-        }
         return
     }
 
@@ -247,7 +138,14 @@ fun SongMenu(
                     ).show()
             },
             onStartRadio = onStartRadio,
-            onAddToPlaylist = { if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true },
+            onAddToPlaylist = {
+                if (onAddToPlaylist != null) {
+                    onAddToPlaylist()
+                } else {
+                    addToPlaylist(listOf(song))
+                    onDismiss()
+                }
+            },
             onShare = onShare,
             onSuggestToHost = {
                 AndroidListenTogetherManager.suggestTrack(song)

@@ -1,0 +1,177 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.create_playlist
+import com.metrolist.shared.generated.resources.playlist_update_failed
+import com.metrolist.shared.generated.resources.song_count
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ComponentShapes
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun PlaylistChooser(
+    playlists: List<Playlist>,
+    onDismiss: () -> Unit,
+    onChoosePlaylist: (Playlist) -> Unit,
+    modifier: Modifier = Modifier,
+    onCreatePlaylist: (() -> Unit)? = null,
+    busy: Boolean = false,
+    failed: Boolean = false,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.add_to_playlist),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .semantics { heading() },
+            )
+            FilledTonalIconButton(
+                onClick = onDismiss,
+                enabled = !busy,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Close,
+                    contentDescription = stringResource(Res.string.close),
+                )
+            }
+        }
+
+        if (busy) {
+            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        }
+
+        if (failed) {
+            Text(
+                text = stringResource(Res.string.playlist_update_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(ComponentShapes.CardShape)
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onCreatePlaylist != null) {
+                item {
+                    Material3MenuGroup(
+                        items =
+                            listOf(
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(Res.string.create_playlist)) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = if (busy) null else onCreatePlaylist,
+                                    cardColors =
+                                        CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ),
+                                ),
+                            ),
+                    )
+                }
+            }
+
+            item {
+                Material3MenuGroup(
+                    items =
+                        playlists.map { playlist ->
+                            Material3MenuItemData(
+                                icon = {
+                                    if (!playlist.thumbnailUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            url = playlist.thumbnailUrl,
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(ComponentShapes.SmallThumbnailShape),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                },
+                                title = { Text(playlist.title) },
+                                description = {
+                                    Text(
+                                        pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
+                                    )
+                                },
+                                onClick =
+                                    if (busy) {
+                                        null
+                                    } else {
+                                        { onChoosePlaylist(playlist) }
+                                    },
+                            )
+                        },
+                )
+            }
+        }
+    }
+}
