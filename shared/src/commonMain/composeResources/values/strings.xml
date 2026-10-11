@@ -1460,6 +1460,8 @@
     <!-- Translators: Imperative action label for join room; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Supporting label for entry subtitle in the Listen Together. -->
     <string name="listen_together_entry_subtitle">Listen to music with friends in real-time.</string>
+    <string name="listen_together_description">Listen to music with your friends in real time. Create a room to host, or join an existing room with a code</string>
+    <string name="together">Together</string>
     <!-- Translators: Heading for create room in the Listen Together. -->
     <string name="listen_together_create_room_title">Create a room</string>
     <!-- Translators: Heading for join room in the Listen Together. -->
