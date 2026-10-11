@@ -1461,6 +1461,24 @@
     <!-- Translators: Supporting label for entry subtitle in the Listen Together. -->
     <string name="listen_together_entry_subtitle">Listen to music with friends in real-time.</string>
     <string name="listen_together_description">Listen to music with your friends in real time. Create a room to host, or join an existing room with a code</string>
+    <!-- Translators: Heading of the host card on the Listen Together entry screen. -->
+    <string name="listen_together_host_card_title">Host a room</string>
+    <!-- Translators: Supporting text inside the host card on the Listen Together entry screen. -->
+    <string name="listen_together_host_card_desc">Start a session and share the code. Friends hear what you play, live.</string>
+    <!-- Translators: Heading of the join card on the Listen Together entry screen. -->
+    <string name="listen_together_join_with_code">Join with a code</string>
+    <!-- Translators: Label of the Join segment next to Host in the Listen Together join screen. -->
+    <string name="listen_together_join_tab">Join</string>
+    <!-- Translators: Heading of the Listen Together join screen. -->
+    <string name="listen_together_enter_code_title">Enter the room code</string>
+    <!-- Translators: Hint under the heading of the Listen Together join screen. -->
+    <string name="listen_together_enter_code_hint">Ask your friend for the 8-character code.</string>
+    <!-- Translators: Title of the Listen Together room screen. -->
+    <string name="listen_together_room">Room</string>
+    <!-- Translators: Status next to a connected user in a Listen Together room. -->
+    <string name="listen_together_listening">Listening</string>
+    <!-- Translators: Label above the current track in a Listen Together room. -->
+    <string name="listen_together_now_playing">Now playing for everyone</string>
     <string name="together">Together</string>
     <!-- Translators: Heading for create room in the Listen Together. -->
     <string name="listen_together_create_room_title">Create a room</string>
