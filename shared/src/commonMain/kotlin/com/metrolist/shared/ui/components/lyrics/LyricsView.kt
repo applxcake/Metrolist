@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,6 +107,7 @@ import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
@@ -116,7 +118,7 @@ import kotlin.time.TimeSource
 
 private const val LYRICS_ANCHOR_RATIO = 0.5f
 private const val LYRICS_MAX_BLOCK_RATIO = 0.6f // taller active runs anchor on the target line only
-private const val STAGGER_LEAD_MAX_MS = 250L
+private const val STAGGER_LEAD_MAX_STEPS = 12
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
@@ -134,6 +136,13 @@ private data class TargetScrollSnapshot(
     val viewportHeight: Int,
     val viewportWidth: Int,
     val visibleItemsCount: Int,
+)
+
+private data class ReflowSnapshot(
+    val target: LyricsScrollTarget,
+    val contentSize: Int,
+    val viewportHeight: Int,
+    val reflowSignal: Long,
 )
 
 internal suspend fun animateLyricsItemAppearance(
@@ -517,11 +526,73 @@ fun LyricsView(
             var isFirstPass = true
             var lastTargetIndex = -1
             var lastSettledTarget: LyricsScrollTarget? = null
-            var lastActiveIndices: List<Int> = emptyList()
             var lastViewportH = -1
             var lastViewportW = -1
             var lastPositionMs = lyricsPositionState.value
             var lastMark = TimeSource.Monotonic.markNow()
+            fun blockScrollOffset(
+                items: List<LazyListItemInfo>,
+                target: LyricsScrollTarget,
+                targetIndex: Int,
+            ): Int? {
+                val highlightListIndices =
+                    target.activeIndices
+                        .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
+                val blockListIndices =
+                    if (targetIndex in highlightListIndices) highlightListIndices else listOf(targetIndex)
+                val activeSet = HashSet<Int>(blockListIndices).apply { add(targetIndex) }
+                var runStart = targetIndex
+                while ((runStart - 1) in activeSet) runStart--
+                var runEnd = targetIndex
+                while ((runEnd + 1) in activeSet) runEnd++
+                val runItems = items.filter { it.index in runStart..runEnd }
+                val targetItem = items.firstOrNull { it.index == targetIndex }
+                val targetItemCenter = targetItem?.let { it.offset + (it.size - gapPx) / 2 }
+                val runCenter =
+                    if (runItems.size == runEnd - runStart + 1 && runItems.isNotEmpty()) {
+                        val top = runItems.minOf { it.offset }
+                        val bottom = runItems.maxOf { it.offset + it.size } - gapPx
+                        if (bottom - top <= viewportHeightPx * LYRICS_MAX_BLOCK_RATIO) (top + bottom) / 2 else null
+                    } else {
+                        null
+                    }
+                return (runCenter ?: targetItemCenter)?.minus(
+                    lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
+                )
+            }
+
+            launch {
+                snapshotFlow {
+                    if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
+                    val info = lazyListState.layoutInfo
+                    ReflowSnapshot(
+                        scrollTargetState.value,
+                        info.visibleItemsInfo.sumOf { it.size },
+                        info.viewportSize.height,
+                        scrollShifter.reflowSignal,
+                    )
+                }.collect { snap ->
+                    if (snap == null) return@collect
+                    val targetIndex = snap.target.playbackListIndex
+                    if (targetIndex < 0 || targetIndex != lastTargetIndex || scrollInCode.value || isDragged.value) {
+                        return@collect
+                    }
+                    val offset =
+                        blockScrollOffset(lazyListState.layoutInfo.visibleItemsInfo, snap.target, targetIndex)
+                            ?: return@collect
+                    if (abs(offset) <= 0.5f) return@collect
+                    scrollShifter.disarm()
+                    scrollShifter.backdateToLastShift()
+                    scrollInCode.value = true
+                    try {
+                        lazyListState.scrollBy(offset.toFloat())
+                    } finally {
+                        scrollInCode.value = false
+                        scrollShifter.clearBackdate()
+                    }
+                }
+            }
+
             snapshotFlow {
                 if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                 val target = scrollTargetState.value
@@ -538,9 +609,7 @@ fun LyricsView(
                 if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
                 val viewportChanged =
                     snapshot.viewportHeight != lastViewportH || snapshot.viewportWidth != lastViewportW
-                val activeChanged = target.activeIndices != lastActiveIndices
-                if (targetIndex == lastTargetIndex && !viewportChanged && !activeChanged) return@collect
-                lastActiveIndices = target.activeIndices
+                if (targetIndex == lastTargetIndex && !viewportChanged) return@collect
                 lastViewportH = snapshot.viewportHeight
                 lastViewportW = snapshot.viewportWidth
                 if (target != lastSettledTarget) {
@@ -552,12 +621,6 @@ fun LyricsView(
                     var lockMs = 0L
                     try {
                         scrollInCode.value = true
-
-                        val highlightListIndices =
-                            target.activeIndices
-                                .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                        val blockListIndices =
-                            if (targetIndex in highlightListIndices) highlightListIndices else listOf(targetIndex)
 
                         var items = lazyListState.layoutInfo.visibleItemsInfo
 
@@ -583,35 +646,15 @@ fun LyricsView(
                                             processedItems.getOrNull(it.index) is LyricsListItem.Line
                                 }
                             staggerLeadMs =
-                                (stepsAboveAnchor * calculateScrollDelayIncrement(
-                                    calculateScrollDuration(
-                                        scrollLookAheadMsState.value
-                                    )
-                                ))
-                                    .toLong()
-                                    .coerceAtMost(STAGGER_LEAD_MAX_MS)
+                                (
+                                        stepsAboveAnchor.coerceAtMost(STAGGER_LEAD_MAX_STEPS) *
+                                                calculateScrollDelayIncrement(
+                                                    calculateScrollDuration(scrollLookAheadMsState.value),
+                                                )
+                                        ).toLong()
                         }
 
-                        val activeSet = HashSet<Int>(blockListIndices).apply { add(targetIndex) }
-                        var runStart = targetIndex
-                        while ((runStart - 1) in activeSet) runStart--
-                        var runEnd = targetIndex
-                        while ((runEnd + 1) in activeSet) runEnd++
-                        val runItems = items.filter { it.index in runStart..runEnd }
-                        val targetItem = items.firstOrNull { it.index == targetIndex }
-                        val targetItemCenter = targetItem?.let { it.offset + (it.size - gapPx) / 2 }
-                        val runCenter =
-                            if (runItems.size == runEnd - runStart + 1 && runItems.isNotEmpty()) {
-                                val top = runItems.minOf { it.offset }
-                                val bottom = runItems.maxOf { it.offset + it.size } - gapPx
-                                if (bottom - top <= viewportHeightPx * LYRICS_MAX_BLOCK_RATIO) (top + bottom) / 2 else null
-                            } else {
-                                null
-                            }
-                        val scrollOffset =
-                            (runCenter ?: targetItemCenter)?.minus(
-                                lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
-                            )
+                        val scrollOffset = blockScrollOffset(items, target, targetIndex)
 
                         val positionMs = lyricsPositionState.value
                         val positionDelta = positionMs - lastPositionMs

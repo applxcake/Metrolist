@@ -34,6 +34,15 @@ private const val SUPPRESS_TAIL_MS = 250L
 private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
+private const val MAX_FLIP_LAYERS = 4
+private const val MAX_BACKDATE_MS = 100f
+
+private val springCache = HashMap<Int, LyPlusSpring>()
+
+internal fun lyPlusSpringFor(durationMs: Long): LyPlusSpring {
+    val key = ((durationMs.coerceAtLeast(1L) + 5L) / 10L * 10L).toInt().coerceAtLeast(10)
+    return springCache.getOrPut(key) { LyPlusSpring(key.toFloat()) }
+}
 
 internal class LyPlusSpring(
     private val peakMs: Float,
@@ -103,22 +112,24 @@ internal class LyricsScrollStagger(
 internal class LyricsItemFlip {
     var lastTop = Float.NaN
     var seenShiftSeq = 0L
-    private var startOffset = 0f
-    private var startMs = 0f
-    private var delayMs = 0f
-    private var endMs = 0f
-    private var spring: LyPlusSpring? = null
+    private val offsets = FloatArray(MAX_FLIP_LAYERS)
+    private val beginMs = FloatArray(MAX_FLIP_LAYERS)
+    private val endMs = FloatArray(MAX_FLIP_LAYERS)
+    private val springs = arrayOfNulls<LyPlusSpring>(MAX_FLIP_LAYERS)
 
     fun translation(nowMs: Float): Float {
-        val sp = spring ?: return 0f
-        if (nowMs >= endMs) return 0f
-        return startOffset * (1f - sp.value(nowMs - startMs - delayMs))
+        var sum = 0f
+        for (i in 0 until MAX_FLIP_LAYERS) {
+            val sp = springs[i] ?: continue
+            if (nowMs >= endMs[i]) continue
+            sum += offsets[i] * (1f - sp.value(nowMs - beginMs[i]))
+        }
+        return sum
     }
 
     fun reset(top: Float) {
         lastTop = top
-        spring = null
-        startOffset = 0f
+        for (i in 0 until MAX_FLIP_LAYERS) springs[i] = null
     }
 
     fun begin(
@@ -127,12 +138,25 @@ internal class LyricsItemFlip {
         delayMs: Float,
         spring: LyPlusSpring,
     ): Float {
-        startOffset = offset
-        startMs = nowMs
-        this.delayMs = delayMs
-        this.spring = spring
-        endMs = nowMs + delayMs + spring.totalMs
-        return endMs
+        var slot = -1
+        var oldest = 0
+        for (i in 0 until MAX_FLIP_LAYERS) {
+            if (springs[i] == null || nowMs >= endMs[i]) {
+                slot = i
+                break
+            }
+            if (endMs[i] < endMs[oldest]) oldest = i
+        }
+        var carried = 0f
+        if (slot == -1) {
+            slot = oldest
+            carried = offsets[slot] * (1f - springs[slot]!!.value(nowMs - beginMs[slot]))
+        }
+        offsets[slot] = offset + carried
+        beginMs[slot] = nowMs + delayMs
+        springs[slot] = spring
+        endMs[slot] = nowMs + delayMs + spring.totalMs
+        return endMs[slot]
     }
 }
 
@@ -156,6 +180,11 @@ internal class LyricsScrollShifter {
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
 
     val scrollDurationMs: Long get() = lastDurationMs
+
+    private var lastShiftMs = Float.NEGATIVE_INFINITY
+    private var backdateMs = 0f
+    var reflowSignal by mutableLongStateOf(0L)
+        private set
 
     private val shiftIndex = IntArray(SHIFT_RING)
     private val shiftDelta = FloatArray(SHIFT_RING)
@@ -185,6 +214,16 @@ internal class LyricsScrollShifter {
         shiftIndex[slot] = index
         shiftDelta[slot] = delta
         shiftSeqs[slot] = seq
+        lastShiftMs = nowMs()
+        reflowSignal = seq
+    }
+
+    fun backdateToLastShift() {
+        backdateMs = (nowMs() - lastShiftMs).coerceIn(0f, MAX_BACKDATE_MS)
+    }
+
+    fun clearBackdate() {
+        backdateMs = 0f
     }
 
     private fun consumeLayoutShift(
@@ -209,11 +248,14 @@ internal class LyricsScrollShifter {
         flip.lastTop = top
         val shift = consumeLayoutShift(flip, index)
         if (last.isNaN() || abs(shift) < MIN_FLIP_DISTANCE_PX) return
-        val from = top - shift + flip.translation(now)
-        val end = flip.begin(from - top, now, 0f, LyPlusSpring(lastDurationMs.coerceAtLeast(1L).toFloat()))
+        val end = flip.begin(-shift, now, 0f, lyPlusSpringFor(lastDurationMs))
         if (end > activeUntilMs) activeUntilMs = end
         active = true
         tick++
+    }
+
+    fun disarm() {
+        stagger = null
     }
 
     fun suppress(forMs: Long) {
@@ -236,11 +278,10 @@ internal class LyricsScrollShifter {
         flip.lastTop = top
         if (last.isNaN() || abs(last - top) < MIN_FLIP_DISTANCE_PX) return
 
-        val from = last + flip.translation(now)
         val armed = stagger?.takeIf { now < staggerUntilMs }
         val durationMs = armed?.durationMs ?: lastDurationMs
         val delayMs = if (armed != null) armed.steps(index) * armed.delayIncrementMs else 0f
-        val end = flip.begin(from - top, now, delayMs, LyPlusSpring(durationMs.coerceAtLeast(1L).toFloat()))
+        val end = flip.begin(last - top, now - backdateMs, delayMs, lyPlusSpringFor(durationMs))
         if (end > activeUntilMs) activeUntilMs = end
         active = true
         tick++
