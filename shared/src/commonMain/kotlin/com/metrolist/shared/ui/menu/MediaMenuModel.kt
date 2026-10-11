@@ -73,6 +73,8 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
@@ -93,6 +95,7 @@ data class MediaMenuModel(
     val title: String,
     val subtitle: String?,
     val thumbnail: String?,
+    val thumbnailAspectRatio: Float = 1f,
     val fallbackIcon: ImageVector? = null,
     val isExplicit: Boolean = false,
     val subtitleLinks: AnnotatedString? = null,
@@ -334,7 +337,8 @@ fun songMediaMenuModel(
                     }
                 },
             ),
-        thumbnail = song.thumbnail,
+        thumbnail = song.previewThumbnailUrl,
+        thumbnailAspectRatio = song.previewAspectRatio,
         isExplicit = song.isExplicit,
         headerActions = headerActions,
         primaryActions = primaryActions,

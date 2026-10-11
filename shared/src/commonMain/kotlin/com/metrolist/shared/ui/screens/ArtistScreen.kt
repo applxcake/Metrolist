@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,6 +133,7 @@ import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -1047,7 +1047,7 @@ private fun ArtistSongListItem(
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.height(40.dp).aspectRatio(song.previewAspectRatio).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.squareArtworkSlot(40.dp, song.previewAspectRatio).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
             AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             SongThumbnailPlayingIndicator(
                 isActive = isCurrent,

@@ -287,7 +287,7 @@ fun SongContextMenu(
                 },
             additionalActions = additionalActions,
         )
-    MediaContextMenu(model, expanded, offset, onDismiss, Modifier.songThumbSize(song, 52.dp))
+    MediaContextMenu(model, expanded, offset, onDismiss)
 }
 
 @Composable

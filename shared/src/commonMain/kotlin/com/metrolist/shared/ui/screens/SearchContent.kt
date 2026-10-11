@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,6 +112,7 @@ import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -586,8 +586,7 @@ private fun RecentSearchItemCard(
         Box(
             modifier =
                 Modifier
-                    .width(cardSize)
-                    .aspectRatio(item.thumbnailAspectRatio)
+                    .squareArtworkSlot(cardSize, item.thumbnailAspectRatio)
                     .clip(ComponentShapes.ThumbnailShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
@@ -823,8 +822,7 @@ private fun SearchRecommendationRow(
             Box(
                 modifier =
                     Modifier
-                        .height(52.dp)
-                        .aspectRatio(item.thumbnailAspectRatio)
+                        .squareArtworkSlot(52.dp, item.thumbnailAspectRatio)
                         .clipToBounds()
                         .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
@@ -1620,8 +1618,7 @@ private fun TopResultItem(
         Box(
             modifier =
                 Modifier
-                    .height(56.dp)
-                    .aspectRatio(item.thumbnailAspectRatio)
+                    .squareArtworkSlot(56.dp, item.thumbnailAspectRatio)
                     .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,

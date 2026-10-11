@@ -62,6 +62,8 @@ import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -255,7 +257,8 @@ fun LyricsMenu(
             ExpressiveMediaMenuHeader(
                 title = song.title,
                 subtitle = song.artists.joinToString { it.displayName },
-                thumbnail = song.thumbnail,
+                thumbnail = song.previewThumbnailUrl,
+                thumbnailAspectRatio = song.previewAspectRatio,
             )
 
             // Primary actions: Edit, Refetch, Sources

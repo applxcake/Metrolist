@@ -37,6 +37,7 @@ import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
@@ -48,6 +49,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
         subtitle = model.subtitle,
         subtitleLinks = model.subtitleLinks,
         thumbnail = model.thumbnail,
+        thumbnailAspectRatio = model.thumbnailAspectRatio,
         fallbackIcon = model.fallbackIcon,
         isExplicit = model.isExplicit,
         artistId = model.artistId,
@@ -90,6 +92,7 @@ fun ExpressiveMediaMenuHeader(
     subtitle: String?,
     thumbnail: String?,
     modifier: Modifier = Modifier,
+    thumbnailAspectRatio: Float = 1f,
     fallbackIcon: ImageVector? = null,
     isExplicit: Boolean = false,
     artistId: String? = null,
@@ -110,7 +113,7 @@ fun ExpressiveMediaMenuHeader(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(if (artistId != null) 80.dp else 64.dp)
+                        .squareArtworkSlot(if (artistId != null) 80.dp else 64.dp, thumbnailAspectRatio)
                         .clip(if (artistId != null) artistArtworkShape(artistId) else RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )

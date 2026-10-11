@@ -602,7 +602,6 @@ private fun GridShelfItem(
             isPlaying = isPlaying,
             enabled = enabled,
             clickableMetadata = isWide,
-            squareSlot = true,
         )
     }
 }
@@ -790,6 +789,5 @@ private fun HomeListItem(
         isPlaying = isPlaying,
         enabled = enabled,
         clickableMetadata = isWide,
-        squareSlot = true,
     )
 }

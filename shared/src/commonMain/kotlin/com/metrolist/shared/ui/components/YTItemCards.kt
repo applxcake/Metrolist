@@ -283,8 +283,7 @@ fun SongListItem(
             Box(
                 modifier =
                     Modifier
-                        .height(48.dp)
-                        .aspectRatio(song.previewAspectRatio)
+                        .squareArtworkSlot(48.dp, song.previewAspectRatio)
                         .clip(RoundedCornerShape(4.dp))
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
@@ -366,6 +365,16 @@ fun SongListItem(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * Square artwork slot of [size] x [size]. Square covers fill it; a wider thumbnail (a 16:9 video) keeps its
+ * [aspectRatio], takes the slot's full width and is centered vertically, so every row in a list has the same
+ * footprint and the same text start as the song covers. Apply clip/background after this modifier.
+ */
+fun Modifier.squareArtworkSlot(
+    size: Dp,
+    aspectRatio: Float,
+): Modifier = this.size(size).padding(vertical = maxOf(0.dp, size * (1f - 1f / aspectRatio) / 2))
+
 @Composable
 fun YTGridItem(
     item: YTItem,
@@ -630,7 +639,6 @@ fun YTListItem(
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
-    squareSlot: Boolean = false,
 ) {
     Row(
         modifier =
@@ -649,43 +657,34 @@ fun YTListItem(
     ) {
         val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)
 
-        // squareSlot: the artwork always sits in a 48dp square slot (same footprint as a song cover); a 16:9
-        // video thumbnail keeps its ratio, takes the slot's full width and is centered vertically inside it.
         Box(
             modifier =
                 Modifier
-                    .height(48.dp)
-                    .aspectRatio(if (squareSlot) 1f else item.thumbnailAspectRatio),
+                    .squareArtworkSlot(48.dp, item.thumbnailAspectRatio)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier =
-                    (if (squareSlot) Modifier.fillMaxWidth().aspectRatio(item.thumbnailAspectRatio) else Modifier.fillMaxSize())
-                        .clip(shape)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.thumbnail != null) {
-                    AsyncImage(
-                        url = item.displayThumbnailUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-                if (item is SongItem || item is EpisodeItem) {
-                    SongThumbnailPlayingIndicator(
-                        isActive = isCurrent,
-                        isPlaying = isPlaying,
-                        shape = shape,
-                    )
-                }
-                if (item is AlbumItem && onAlbumPlay != null) {
-                    AlbumPlayButton(
-                        visible = !isCurrent,
-                        onClick = onAlbumPlay,
-                    )
-                }
+            if (item.thumbnail != null) {
+                AsyncImage(
+                    url = item.displayThumbnailUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            if (item is SongItem || item is EpisodeItem) {
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = shape,
+                )
+            }
+            if (item is AlbumItem && onAlbumPlay != null) {
+                AlbumPlayButton(
+                    visible = !isCurrent,
+                    onClick = onAlbumPlay,
+                )
             }
         }
 
@@ -952,7 +951,7 @@ fun ListCard(
         Artwork(
             thumbnail,
             icon,
-            modifier = Modifier.height(48.dp).aspectRatio(artworkAspectRatio).then(artworkModifier),
+            modifier = Modifier.squareArtworkSlot(48.dp, artworkAspectRatio).then(artworkModifier),
             iconSize = 24.dp,
             cover = cover,
             localArtwork = localArtwork,

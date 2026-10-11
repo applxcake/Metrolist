@@ -117,6 +117,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -348,6 +349,7 @@ fun PlayerMenu(
                         title = songTitle,
                         subtitle = artistName,
                         thumbnail = thumbnail,
+                        thumbnailAspectRatio = currentSong?.toSongItem()?.previewAspectRatio ?: 1f,
                         subtitleLinks =
                             artistLinksText(currentSong?.artists.orEmpty()) {
                                 onNavigateToArtist(it)
