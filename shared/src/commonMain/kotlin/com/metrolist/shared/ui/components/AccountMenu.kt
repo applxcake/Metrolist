@@ -71,6 +71,7 @@ import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.stats_title
@@ -94,11 +95,13 @@ fun AccountMenu(
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
     onNavigateToStatistics: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
+    showHistory: Boolean = true,
     showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
     modal: Boolean = false,
@@ -200,6 +203,10 @@ fun AccountMenu(
                         animateDismiss()
                         onNavigateToStatistics()
                     },
+                    onNavigateToHistory = {
+                        animateDismiss()
+                        onNavigateToHistory()
+                    },
                     onNavigateToIntegrations = {
                         animateDismiss()
                         onNavigateToIntegrations()
@@ -211,6 +218,7 @@ fun AccountMenu(
                     onLogout = { onLogout(animateDismiss) },
                     isLoggingOut = isLoggingOut,
                     showStatistics = showStatistics,
+                    showHistory = showHistory,
                     showIntegrations = showIntegrations,
                     modifier = Modifier.padding(14.dp),
                     initialFocusRequester = initialFocusRequester,
@@ -266,11 +274,13 @@ internal fun AccountMenuContent(
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
     onNavigateToStatistics: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
+    showHistory: Boolean = true,
     showIntegrations: Boolean = true,
     modifier: Modifier = Modifier,
     initialFocusRequester: FocusRequester? = null,
@@ -432,6 +442,22 @@ internal fun AccountMenuContent(
                     focusModifier = focusModifier,
                 )
             }
+            if (showHistory) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.history),
+                    icon = MetrolistIcons.Outlined.MusicHistory,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = !showStatistics,
+                    last = false,
+                    onClick = {
+                        onDismiss()
+                        onNavigateToHistory()
+                    },
+                    focusModifier = focusModifier,
+                )
+            }
             if (showIntegrations) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.integrations),
@@ -439,7 +465,7 @@ internal fun AccountMenuContent(
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
                     trailingContent = null,
-                    first = !showStatistics,
+                    first = !showStatistics && !showHistory,
                     last = false,
                     onClick = {
                         onDismiss()
@@ -454,7 +480,7 @@ internal fun AccountMenuContent(
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
                 trailingContent = null,
-                first = !showStatistics && !showIntegrations,
+                first = !showStatistics && !showHistory && !showIntegrations,
                 last = true,
                 onClick = {
                     onDismiss()

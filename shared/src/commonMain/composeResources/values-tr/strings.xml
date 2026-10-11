@@ -258,7 +258,7 @@
     <string name="credits_macos_developer">macOS Geliştiricisi</string>
     <string name="credits_windows_developer">Windows Geliştiricisi</string>
     <string name="credits_lyrics_ui_services">Şarkı Sözü Arayüzü ve Hizmetleri</string>
-    <string name="credits_android_designer">Android Tasarımcısı</string>
+    <string name="credits_android_designer">Arayüz Tasarımcısı</string>
     <string name="credits_wearos_designer">WearOS Tasarımcısı</string>
     <string name="open_website">Web sitesini aç</string>
     <string name="open_github_profile">GitHub profilini aç</string>

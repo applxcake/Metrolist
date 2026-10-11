@@ -127,7 +127,12 @@ fun AboutScreen(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier =
+            if (onNavigateBack != null) {
+                modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                modifier
+            },
         containerColor = if (onNavigateBack == null) Color.Transparent else colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {

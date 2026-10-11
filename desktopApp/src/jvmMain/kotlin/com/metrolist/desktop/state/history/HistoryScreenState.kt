@@ -9,6 +9,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,15 +29,23 @@ class HistoryScreenState {
     fun loadHistory(scope: CoroutineScope) {
         scope.launch {
             isLoading = true
-            val fresh =
-                withContext(Dispatchers.IO) {
-                    HistoryRepository.syncFromYouTubeHistory()
-                    HistoryRepository.getRecentHistory(Int.MAX_VALUE)
-                }
-            val survivingIds = selectedIds.intersect(fresh.mapTo(mutableSetOf()) { it.id })
-            entries = fresh
-            selectedIds = survivingIds
+            val local = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(Int.MAX_VALUE) }
+            entries = local
+            selectedIds = selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id })
             isLoading = false
+            val synced =
+                try {
+                    withContext(Dispatchers.IO) {
+                        HistoryRepository.syncFromYouTubeHistory()
+                        HistoryRepository.getRecentHistory(Int.MAX_VALUE)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return@launch
+                }
+            entries = synced
+            selectedIds = selectedIds.intersect(synced.mapTo(mutableSetOf()) { it.id })
         }
     }
 

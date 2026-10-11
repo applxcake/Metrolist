@@ -164,11 +164,24 @@ object AboutContributors {
                 favoriteSongVideoId = "m2zUrruKjDQ",
             ),
             AboutContributor(
+                name = "Show",
+                role = AboutContributorRole.ANDROID_DESIGNER,
+                githubHandle = "showtc",
+                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
+            ),
+            AboutContributor(
                 name = "Ibra Al Tabian",
                 role = AboutContributorRole.LYRICS_UI_SERVICES,
                 githubHandle = "ibratabian17",
                 sponsorUrl = "https://ko-fi.com/ibratabian17",
                 avatarShape = AboutAvatarShape.SUNNY,
+            ),
+            AboutContributor(
+                name = "İsot", // For the gods sake pls do not change this.
+                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
+                githubHandle = "isotjs",
+                websiteUrl = "https://ismailtiryaki.dev",
+                avatarShape = AboutAvatarShape.GEM,
             ),
             AboutContributor(
                 name = "Alessio Attilio",
@@ -177,12 +190,6 @@ object AboutContributors {
                 websiteUrl = "https://web.kairosci.dev",
                 sponsorUrl = "https://github.com/sponsors/kairosci",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
-            ),
-            AboutContributor(
-                name = "İsot", // For the gods sake pls do not change this.
-                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
-                githubHandle = "isotjs",
-                avatarShape = AboutAvatarShape.GEM,
             ),
             AboutContributor(
                 name = "applxcake",
@@ -203,12 +210,6 @@ object AboutContributors {
                 role = AboutContributorRole.MACOS_DEVELOPMENT,
                 githubHandle = "Tryflle",
                 avatarShape = AboutAvatarShape.BURST,
-            ),
-            AboutContributor(
-                name = "Show",
-                role = AboutContributorRole.ANDROID_DESIGNER,
-                githubHandle = "showtc",
-                avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             ),
         )
 

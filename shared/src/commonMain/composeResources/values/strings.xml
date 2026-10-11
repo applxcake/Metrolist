@@ -72,7 +72,7 @@
     <string name="this_week">This week</string>
     <!-- Translators: Label for last week in the listening history. -->
     <string name="last_week">Last week</string>
-    
+
     <!-- Translators: Label for most viewed videos in the Home and browse screens. -->
     <string name="most_viewed_videos">Most viewed music videos</string>
 
@@ -169,6 +169,10 @@
     <string name="download_resume_all">Resume all</string>
     <!-- Translators: Imperative action label for cancel all in the downloads. -->
     <string name="download_cancel_all">Cancel all</string>
+    <!-- Translators: Empty-state message shown on the downloads screen when nothing is downloading. -->
+    <string name="downloads_empty">No downloads in progress</string>
+    <!-- Translators: Empty-state guidance shown on the downloads screen when nothing is downloading. -->
+    <string name="downloads_empty_hint">Songs you save for offline listening will appear here while they download.</string>
     <!-- Translators: Imperative action label for remove download in the multiple app screens. -->
     <string name="remove_download">Remove download</string>
     <!-- Translators: Imperative action label for add to playlist in the multiple app screens. -->
@@ -686,8 +690,8 @@
     <string name="credits_windows_developer">Windows developer</string>
     <!-- Translators: Label for credits lyrics ui services in the About screen. -->
     <string name="credits_lyrics_ui_services">Lyrics UI and services</string>
-    <!-- Translators: Label for credits android designer in the About screen. -->
-    <string name="credits_android_designer">Android designer</string>
+    <!-- Translators: Label for credits UI designer in the About screen. -->
+    <string name="credits_android_designer">UI designer</string>
     <!-- Translators: Label for credits wearos designer in the About screen. -->
     <string name="credits_wearos_designer">WearOS designer</string>
     <!-- Translators: Label for sponsor android development; retained for translation compatibility but not currently referenced by app code. -->
