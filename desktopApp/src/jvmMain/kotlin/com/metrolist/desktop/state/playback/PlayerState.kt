@@ -2169,7 +2169,11 @@ object PlayerState {
                 // Set up queue if list is provided (like Android app)
                 if (!list.isNullOrEmpty()) {
                     val startIndex = list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
-                    replaceQueue(list, startIndex, songsOnly = songsOnly)
+                    if (list === queue.items.value) {
+                        queue.skipTo(startIndex)
+                    } else {
+                        replaceQueue(list, startIndex, songsOnly = songsOnly)
+                    }
                     playableTrack = queue
                         .currentItem()
                         ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
