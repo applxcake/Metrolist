@@ -262,13 +262,13 @@
     <string name="preview">Podgląd</string>
     <string name="about">O aplikacji</string>
     <string name="app_version">Wersja aplikacji</string>
-    <string name="credits_android_lead">Główny programista wersji na Androida</string>
-    <string name="credits_desktop_lead">Główny programista wersji na komputery</string>
+    <string name="credits_android_lead">Główny programista wersji dla systemu Android</string>
+    <string name="credits_desktop_lead">Główny programista wersji komputerowej</string>
     <string name="credits_creator">Twórca Metrolist</string>
     <string name="credits_android_developer">Programista wersji dla systemu Android</string>
     <string name="credits_desktop_developer">Programista wersji komputerowej</string>
-    <string name="credits_macos_developer">Programista wersji dla macOS</string>
-    <string name="credits_windows_developer">Programista wersji na Windowsa</string>
+    <string name="credits_macos_developer">Programista wersji dla systemu macOS</string>
+    <string name="credits_windows_developer">Programista wersji dla systemu Windows</string>
     <string name="credits_lyrics_ui_services">Interfejs i usługa tekstów utworów</string>
     <string name="credits_android_designer">Projektant wersji na Androida</string>
     <string name="credits_wearos_designer">Projektant wersji dla WearOS</string>
