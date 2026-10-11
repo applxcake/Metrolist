@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -322,21 +322,21 @@ internal fun SimpleWordAnimation(
         val activeSylIdxState =
             remember(alignedSyllables) {
                 derivedStateOf {
-                val pos = currentPositionProvider()
-                var lo = 0
-                var hi = alignedSyllables.size - 1
-                var ans = -1
-                while (lo <= hi) {
-                    val mid = (lo + hi) / 2
-                    val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
-                    if (ss <= pos) {
-                        ans = mid
-                        lo = mid + 1
-                    } else {
-                        hi = mid - 1
+                    val pos = currentPositionProvider()
+                    var lo = 0
+                    var hi = alignedSyllables.size - 1
+                    var ans = -1
+                    while (lo <= hi) {
+                        val mid = (lo + hi) / 2
+                        val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
+                        if (ss <= pos) {
+                            ans = mid
+                            lo = mid + 1
+                        } else {
+                            hi = mid - 1
+                        }
                     }
-                }
-                ans
+                    ans
                 }
             }
         val activeSylIdx by activeSylIdxState
@@ -381,15 +381,15 @@ internal fun SimpleWordAnimation(
         val activeSylProgressState =
             remember(activeS) {
                 derivedStateOf {
-                val currentPosition = currentPositionProvider()
-                if (activeS != null) {
-                    val ssMs = (activeS.syllable.startTime * 1000).toLong()
-                    val seMs = (activeS.syllable.endTime * 1000).toLong()
-                    val dur = maxOf(1L, seMs - ssMs)
-                    ((currentPosition - ssMs).coerceIn(0L, dur)).toFloat() / dur.toFloat()
-                } else {
-                    0f
-                }
+                    val currentPosition = currentPositionProvider()
+                    if (activeS != null) {
+                        val ssMs = (activeS.syllable.startTime * 1000).toLong()
+                        val seMs = (activeS.syllable.endTime * 1000).toLong()
+                        val dur = maxOf(1L, seMs - ssMs)
+                        ((currentPosition - ssMs).coerceIn(0L, dur)).toFloat() / dur.toFloat()
+                    } else {
+                        0f
+                    }
                 }
             }
 

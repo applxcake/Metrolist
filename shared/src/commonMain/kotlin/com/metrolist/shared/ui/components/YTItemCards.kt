@@ -91,8 +91,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -364,12 +364,12 @@ fun SongListItem(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 /**
  * Square artwork slot of [size] x [size]. Square covers fill it; a wider thumbnail (a 16:9 video) keeps its
  * [aspectRatio], takes the slot's full width and is centered vertically, so every row in a list has the same
  * footprint and the same text start as the song covers. Apply clip/background after this modifier.
  */
+@OptIn(ExperimentalFoundationApi::class)
 fun Modifier.squareArtworkSlot(
     size: Dp,
     aspectRatio: Float,

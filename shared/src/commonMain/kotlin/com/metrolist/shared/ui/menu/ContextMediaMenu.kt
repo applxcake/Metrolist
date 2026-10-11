@@ -268,7 +268,16 @@ fun MediaContextMenu(
             modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit, subtitleLinks, thumbnailAspectRatio)
+            MediaContextMenuHeader(
+                title,
+                subtitle,
+                thumbnail,
+                fallbackIcon,
+                thumbnailModifier,
+                isExplicit,
+                subtitleLinks,
+                thumbnailAspectRatio,
+            )
             ExpressiveMenuPrimaryActions(primaryActions)
 
             val groups = actionGroups.filter { it.isNotEmpty() }

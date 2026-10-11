@@ -538,7 +538,14 @@ private fun HomeGridShelf(
             } else {
                 (maxWidth - 66.dp).coerceIn(240.dp, 346.dp)
             }
-        HomeGallery(shelf, rows, itemWidth, rowHeight, if (useCards) (if (isWide) 10.dp else GridTileSpacing) else 18.dp, isWide = isWide) { _, item ->
+        HomeGallery(
+            shelf,
+            rows,
+            itemWidth,
+            rowHeight,
+            if (useCards) (if (isWide) 10.dp else GridTileSpacing) else 18.dp,
+            isWide = isWide,
+        ) { _, item ->
             if (useCards) {
                 CarouselItem(
                     item,

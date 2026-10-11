@@ -823,8 +823,14 @@ internal fun DrawScope.drawWipeText(
         out = wipe,
     )
     when (wipe.mode) {
-        WIPE_PAST -> drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
-        WIPE_UNLIT -> drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+        WIPE_PAST -> {
+            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
+        }
+
+        WIPE_UNLIT -> {
+            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+        }
+
         else -> {
             val brush =
                 Brush.linearGradient(

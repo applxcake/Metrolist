@@ -181,18 +181,18 @@ fun ActiveLyricsLineContent(
     val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
     val showSyllableRomanization =
         isWordAnimationEnabled &&
-                romanized != null &&
-                entry.hasTimedRomanization() &&
-                Settings.shared.lyricsSyllableRomanizationEnabled &&
-                !isRtlText(displayText)
+            romanized != null &&
+            entry.hasTimedRomanization() &&
+            Settings.shared.lyricsSyllableRomanizationEnabled &&
+            !isRtlText(displayText)
     val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
     val density = LocalDensity.current
     val secondaryLineCount = listOfNotNull(displayedSecondary, translation).size
     val reservedHeight =
         with(density) {
             mainStyle.fontSize.toDp() * 1.2f +
-                    secondaryStyle.fontSize.toDp() * 1.2f * secondaryLineCount +
-                    4.dp * secondaryLineCount
+                secondaryStyle.fontSize.toDp() * 1.2f * secondaryLineCount +
+                4.dp * secondaryLineCount
         }
     val contentWidth =
         if (fillWidth) {
@@ -600,9 +600,9 @@ internal fun InlineLyricsLine(
 
             val isSyllableRomanizationActive =
                 isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
-                        hasTimedRoman &&
-                        Settings.shared.lyricsSyllableRomanizationEnabled &&
-                        !isRtlContent
+                    hasTimedRoman &&
+                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                    !isRtlContent
 
             val mainContent: @Composable () -> Unit = {
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
@@ -685,9 +685,10 @@ internal fun InlineLyricsLine(
             val romanMainContent: @Composable () -> Unit = {
                 if (!isSyllableRomanizationActive) {
                     if (romanizeAsMainSetting && roman != null) {
-                        val origWords = remember(entry.words) {
-                            entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
-                        }
+                        val origWords =
+                            remember(entry.words) {
+                                entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+                            }
                         Box(
                             modifier =
                                 Modifier

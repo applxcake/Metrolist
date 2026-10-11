@@ -861,9 +861,9 @@ internal fun LandscapePlayerContent(
                 val artworkSize =
                     minOf(
                         LandscapePlayerArtworkSize,
-                        (this@BoxWithConstraints.maxHeight - verticalPadding * 2) * LandscapeArtworkHeightFraction,
+                        (this@BoxWithConstraints.maxHeight - verticalPadding * 2) * LANDSCAPE_ARTWORK_HEIGHT_FRACTION,
                         availablePaneWidth * (1.15f / 2.15f),
-                        availablePaneWidth / 2.15f * LandscapeArtworkControlsWidthFraction,
+                        availablePaneWidth / 2.15f * LANDSCAPE_ARTWORK_CONTROLS_WIDTH_FRACTION,
                     )
                 Column(modifier = Modifier.fillMaxSize()) {
                     AnimatedContent(

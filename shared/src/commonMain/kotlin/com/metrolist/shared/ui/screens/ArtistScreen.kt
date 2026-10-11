@@ -1047,7 +1047,10 @@ private fun ArtistSongListItem(
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.squareArtworkSlot(40.dp, song.previewAspectRatio).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.squareArtworkSlot(40.dp, song.previewAspectRatio).clip(RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
             AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             SongThumbnailPlayingIndicator(
                 isActive = isCurrent,

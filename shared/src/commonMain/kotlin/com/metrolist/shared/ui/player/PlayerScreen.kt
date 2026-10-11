@@ -1357,7 +1357,12 @@ fun PlayerScreen(
                                             Column(
                                                 modifier = Modifier.weight(1f),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = if (usesFullscreenThumbnail) Arrangement.Bottom else Arrangement.Center,
+                                                verticalArrangement =
+                                                    if (usesFullscreenThumbnail) {
+                                                        Arrangement.Bottom
+                                                    } else {
+                                                        Arrangement.Center
+                                                    },
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
