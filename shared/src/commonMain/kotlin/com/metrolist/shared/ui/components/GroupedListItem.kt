@@ -17,8 +17,18 @@ fun GroupedListItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val topRadius = if (index == 0) 16.dp else 4.dp
-    val bottomRadius = if (index == count - 1) 16.dp else 4.dp
+    val topRadius =
+        if (index == 0) {
+            16.dp
+        } else {
+            4.dp
+        }
+    val bottomRadius =
+        if (index == count - 1) {
+            16.dp
+        } else {
+            4.dp
+        }
 
     Box(modifier.padding(bottom = if (index < count - 1) 3.dp else 0.dp)) {
         Surface(

@@ -205,7 +205,12 @@ internal fun calculateAdaptiveLayout(
     val hasRoomForMultiplePanes =
         (heightBreakpoint != AdaptiveHeightBreakpoint.COMPACT) &&
             (widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED)
-    val recommendedPaneCount = if (hasRoomForMultiplePanes) 2 else 1
+    val recommendedPaneCount =
+        if (hasRoomForMultiplePanes) {
+            2
+        } else {
+            1
+        }
     val maximumPaneCount =
         when {
             heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT -> 1
@@ -280,7 +285,12 @@ fun <T> AdaptiveNavigationScaffold(
     onToggleVisibility: ((T) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val visibleItems = if (isEditing) items else items.filter { it.visible }
+    val visibleItems =
+        if (isEditing) {
+            items
+        } else {
+            items.filter { it.visible }
+        }
     // Custom navigation layouts must provide the same content color as a Material surface.
     val themedContent: @Composable () -> Unit = {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
@@ -633,7 +643,12 @@ private fun <T> EditingSidebarNavItem(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val contentColor = if (item.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f)
+    val contentColor =
+        if (item.visible) {
+            colorScheme.onSurface
+        } else {
+            colorScheme.onSurface.copy(alpha = 0.3f)
+        }
     Row(
         modifier =
             Modifier

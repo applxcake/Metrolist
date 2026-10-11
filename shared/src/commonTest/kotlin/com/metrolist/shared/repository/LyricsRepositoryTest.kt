@@ -1131,7 +1131,12 @@ class LyricsRepositoryTest {
                     ): LyricsWithProvider? {
                         if (provider != LyricsProvider.UNISON) return null
                         calls++
-                        val text = if (calls == 1) "alpha" else "beta"
+                        val text =
+                            if (calls == 1) {
+                                "alpha"
+                            } else {
+                                "beta"
+                            }
                         return LyricsWithProvider(document("Unison", text, 10_000), "Unison")
                     }
                 }

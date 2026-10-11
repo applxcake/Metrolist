@@ -294,7 +294,12 @@ internal fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                                 val y = size.height * (1f - tick.toFloat() / ticks.last())
                                 drawLine(if (tick == 0L) axisColor else gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                             }
-                            val axisX = if (isRtl) size.width else 0f
+                            val axisX =
+                                if (isRtl) {
+                                    size.width
+                                } else {
+                                    0f
+                                }
                             drawLine(axisColor, Offset(axisX, 0f), Offset(axisX, size.height), 1.dp.toPx())
                         }
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {

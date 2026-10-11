@@ -280,7 +280,12 @@ fun PlaylistScreen(
         if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
     }
 
-    val artworkLookahead = if (reduceVisualEffects) 2 else PLAYLIST_ARTWORK_PREFETCH_COUNT
+    val artworkLookahead =
+        if (reduceVisualEffects) {
+            2
+        } else {
+            PLAYLIST_ARTWORK_PREFETCH_COUNT
+        }
     LaunchedEffect(presentation, imageLoader, context, artworkLookahead) {
         if (reduceVisualEffects) withFrameNanos { }
         snapshotFlow {
@@ -339,7 +344,12 @@ fun PlaylistScreen(
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val scrollBehavior = if (isLandscape) appBarScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior =
+        if (isLandscape) {
+            appBarScrollBehavior()
+        } else {
+            TopAppBarDefaults.pinnedScrollBehavior()
+        }
     val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 

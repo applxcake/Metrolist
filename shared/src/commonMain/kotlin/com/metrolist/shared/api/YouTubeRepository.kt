@@ -595,7 +595,12 @@ class YouTubeRepository(
         requireCurrentSession(page.session)
         val sections = page.sections.toMutableMap()
         parsed.sections.forEach { (title, items) ->
-            val inheritedTitle = if (title == "Continuation") branch.sectionTitle ?: title else title
+            val inheritedTitle =
+                if (title == "Continuation") {
+                    branch.sectionTitle ?: title
+                } else {
+                    title
+                }
             sections[inheritedTitle] = sections[inheritedTitle].orEmpty() + items
         }
         val seen = page.seen + branch.token

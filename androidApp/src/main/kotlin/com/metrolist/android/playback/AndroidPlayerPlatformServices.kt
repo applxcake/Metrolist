@@ -140,7 +140,12 @@ class AndroidPlayerPlatformServices(
             return canvas.copy(cacheKey = streamingKey)
         }
         val resource = canvas.resource
-        val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
+        val videoUri =
+            if (resource.hasSabrVideo) {
+                "metrolist://sabr-video/${resource.videoId}"
+            } else {
+                checkNotNull(resource.videoUrl)
+            }
         return coroutineScope {
             val sources = mutableListOf<SeekableMediaSource>()
             val factory =

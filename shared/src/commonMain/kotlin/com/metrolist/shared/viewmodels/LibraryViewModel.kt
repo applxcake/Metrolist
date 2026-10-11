@@ -616,7 +616,12 @@ class LibraryViewModel(
             val remoteSongIds = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
             remoteSongIds += episodes.map { it.id }
             dao.songsByCreateDateAsc().first().forEach { song ->
-                val key = if (song.song.isEpisode) "episode:${song.song.id}" else "song:${song.song.id}"
+                val key =
+                    if (song.song.isEpisode) {
+                        "episode:${song.song.id}"
+                    } else {
+                        "song:${song.song.id}"
+                    }
                 if (!song.song.isLocal && !song.song.isUploaded && key in confirmedRemovals && song.song.id !in remoteSongIds) {
                     dao.inLibrary(song.song.id, null)
                 }

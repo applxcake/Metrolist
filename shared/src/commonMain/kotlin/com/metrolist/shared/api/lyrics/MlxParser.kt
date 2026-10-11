@@ -116,7 +116,12 @@ object MlxParser {
         val parsedSongParts = mutableListOf<MlxSongPart>()
         val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents, parsedSongParts)
         val externalSongParts = parseSongParts(sections["songparts"] ?: sections["song_parts"] ?: emptyList())
-        val combinedSongParts = if (parsedSongParts.isNotEmpty()) parsedSongParts else externalSongParts
+        val combinedSongParts =
+            if (parsedSongParts.isNotEmpty()) {
+                parsedSongParts
+            } else {
+                externalSongParts
+            }
 
         val linesWithSongParts =
             if (combinedSongParts.isNotEmpty() && mainLines.any { it.songPart == null }) {
@@ -356,8 +361,18 @@ object MlxParser {
                 val name = partMatch.groupValues[3].trim()
                 if (name.isNotEmpty()) {
                     currentSongPart = name
-                    val startMs = if (startStr.isNotBlank()) tsToMs(startStr) else 0L
-                    val endMs = if (endStr.isNotBlank()) tsToMs(endStr) else null
+                    val startMs =
+                        if (startStr.isNotBlank()) {
+                            tsToMs(startStr)
+                        } else {
+                            0L
+                        }
+                    val endMs =
+                        if (endStr.isNotBlank()) {
+                            tsToMs(endStr)
+                        } else {
+                            null
+                        }
                     outSongParts?.add(MlxSongPart(name = name, startMs = startMs, endMs = endMs))
                 }
                 continue
@@ -396,7 +411,12 @@ object MlxParser {
             if (!isBackground && agentId != null) lastAgent = agentId
 
             val bgMatch = INLINE_BG.find(afterHeader)
-            val mainContent = if (bgMatch != null) afterHeader.substring(0, bgMatch.range.first) else afterHeader
+            val mainContent =
+                if (bgMatch != null) {
+                    afterHeader.substring(0, bgMatch.range.first)
+                } else {
+                    afterHeader
+                }
             val bgContent = bgMatch?.groupValues?.get(1)
             val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
 
@@ -497,7 +517,12 @@ object MlxParser {
             pendingText = null
             if (raw.isEmpty()) return
             val hasTrailingSpace = raw.endsWith(' ')
-            val syllableText = if (hasTrailingSpace) raw.dropLast(1) else raw
+            val syllableText =
+                if (hasTrailingSpace) {
+                    raw.dropLast(1)
+                } else {
+                    raw
+                }
             words.add(
                 WordTimestamp(
                     text = syllableText,
@@ -513,7 +538,12 @@ object MlxParser {
             val markerMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
 
             val segStart = marker.range.last + 1
-            val segEnd = if (i + 1 < markers.size) markers[i + 1].range.first else content.length
+            val segEnd =
+                if (i + 1 < markers.size) {
+                    markers[i + 1].range.first
+                } else {
+                    content.length
+                }
             val rawSeg = content.substring(segStart, segEnd)
             textBuf.append(rawSeg)
 
@@ -548,8 +578,18 @@ object MlxParser {
         val msSepColon = rest.lastIndexOf(':')
         val msSep = maxOf(msSepDot, msSepColon)
 
-        val sec = if (msSep > 0) rest.substring(0, msSep).toLongOrNull() ?: 0L else rest.toLongOrNull() ?: 0L
-        val msStr = if (msSep >= 0 && msSep + 1 < rest.length) rest.substring(msSep + 1) else "0"
+        val sec =
+            if (msSep > 0) {
+                rest.substring(0, msSep).toLongOrNull() ?: 0L
+            } else {
+                rest.toLongOrNull() ?: 0L
+            }
+        val msStr =
+            if (msSep >= 0 && msSep + 1 < rest.length) {
+                rest.substring(msSep + 1)
+            } else {
+                "0"
+            }
         val ms = msStr.toLongOrNull() ?: 0L
         val msNorm =
             when (msStr.length) {
@@ -569,7 +609,12 @@ object MlxParser {
         val m = min.toLongOrNull() ?: 0L
         val s = sec.toLongOrNull() ?: 0L
         val raw = ms.toLongOrNull() ?: 0L
-        val msNorm = if (ms.length == 2) raw * 10L else raw
+        val msNorm =
+            if (ms.length == 2) {
+                raw * 10L
+            } else {
+                raw
+            }
         return m * 60_000L + s * 1_000L + msNorm
     }
 

@@ -37,7 +37,12 @@ actual fun AsyncImage(
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
     val canonicalUrl = remember(url) { url?.let(::canonicalArtworkUrl) }
-    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
+    val decodeScale =
+        if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) {
+            Scale.FIT
+        } else {
+            Scale.FILL
+        }
     val request =
         remember(canonicalUrl, context, sizeResolver, decodeScale) {
             ImageRequest

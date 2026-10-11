@@ -427,7 +427,12 @@ object LyricsRomanizer {
         cyrillicByLine: Boolean,
     ): String? =
         withContext(Dispatchers.Default) {
-            val detectionText = if (cyrillicByLine) line else fullText
+            val detectionText =
+                if (cyrillicByLine) {
+                    line
+                } else {
+                    fullText
+                }
             val hasCjk = containsJapaneseKanji(line)
             val isJapanese = usesJapaneseReading(line, enabledLanguages, prefersJapaneseHanReading(fullText, enabledLanguages))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
@@ -484,7 +489,12 @@ object LyricsRomanizer {
         withContext(Dispatchers.Default) {
             if (words.isEmpty()) return@withContext null
             val lineToProcess = words.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim().ifBlank { line }
-            val detectionText = if (cyrillicByLine) lineToProcess else fullText
+            val detectionText =
+                if (cyrillicByLine) {
+                    lineToProcess
+                } else {
+                    fullText
+                }
             val lineRoman = romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
             val hasCjk = containsJapaneseKanji(lineToProcess)
@@ -518,7 +528,12 @@ object LyricsRomanizer {
                 }
 
             val wordJoinedText = romanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
-            val finalRomanText = if (wordJoinedText.isNotBlank()) wordJoinedText else lineRoman
+            val finalRomanText =
+                if (wordJoinedText.isNotBlank()) {
+                    wordJoinedText
+                } else {
+                    lineRoman
+                }
 
             Pair(finalRomanText, romanWords)
         }
@@ -580,8 +595,18 @@ object LyricsRomanizer {
             val isLatin = isPurelyLatinScript(origWordText)
             val guideLen = guideRom.length
 
-            val minLen = if (isLatin) (guideLen - 1).coerceAtLeast(1) else 1
-            val maxLen = if (isLatin) guideLen + 3 else (guideLen * 3 + 3).coerceAtLeast(15)
+            val minLen =
+                if (isLatin) {
+                    (guideLen - 1).coerceAtLeast(1)
+                } else {
+                    1
+                }
+            val maxLen =
+                if (isLatin) {
+                    guideLen + 3
+                } else {
+                    (guideLen * 3 + 3).coerceAtLeast(15)
+                }
 
             for (j in 1..n) {
                 var bestLocalCost = Double.MAX_VALUE
@@ -663,7 +688,12 @@ object LyricsRomanizer {
         val gLatin = gLower.filter { char -> char.isWhitespace() || char in 'a'..'z' || char in '0'..'9' }
         val cjkCount = gLower.count { char -> char.code >= 0x3000 }
         val hasTrailingSpace = candidate.endsWith(" ")
-        val bonus = if (hasTrailingSpace) -0.5 else 0.0
+        val bonus =
+            if (hasTrailingSpace) {
+                -0.5
+            } else {
+                0.0
+            }
 
         if (cjkCount > 0) {
             val expectedLen = (gLatin.length + cjkCount * 2).coerceAtLeast(1)
@@ -696,7 +726,12 @@ object LyricsRomanizer {
 
         for (i in 1..m) {
             for (j in 1..n) {
-                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                val cost =
+                    if (s1[i - 1] == s2[j - 1]) {
+                        0
+                    } else {
+                        1
+                    }
                 dp[i][j] =
                     minOf(
                         dp[i - 1][j] + 1,

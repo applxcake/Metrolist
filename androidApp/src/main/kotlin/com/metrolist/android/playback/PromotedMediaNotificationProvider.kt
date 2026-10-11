@@ -41,7 +41,12 @@ internal class PromotedMediaNotificationProvider(
         val player = mediaSession.player
         val chronometer =
             player.isPlaying && !player.isPlayingAd && !player.isCurrentMediaItemDynamic && player.playbackParameters.speed == 1f
-        val startTimeMs = if (chronometer) System.currentTimeMillis() - player.contentPosition else null
+        val startTimeMs =
+            if (chronometer) {
+                System.currentTimeMillis() - player.contentPosition
+            } else {
+                null
+            }
         val key =
             listOf(
                 mediaSession,

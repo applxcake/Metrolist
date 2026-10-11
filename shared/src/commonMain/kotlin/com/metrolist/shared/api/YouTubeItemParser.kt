@@ -578,7 +578,12 @@ internal object YouTubeItemParser {
             val url = value.string("url") ?: return@forEach
             val width = value.string("width")?.toLongOrNull() ?: 0L
             val height = value.string("height")?.toLongOrNull() ?: 0L
-            val size = if (width > 0L && height > 0L) width * height else maxOf(width, height)
+            val size =
+                if (width > 0L && height > 0L) {
+                    width * height
+                } else {
+                    maxOf(width, height)
+                }
             if (size >= largestSize) {
                 largestUrl = url
                 largestSize = size

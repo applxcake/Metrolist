@@ -146,12 +146,27 @@ object MusicVideoLyricsRetimer {
                                 val cleanWord = currentWord.toString().trim()
                                 if (cleanWord.isNotEmpty()) {
                                     val subWords = cleanWord.split(WHITESPACE_REGEX)
-                                    val subWordStep = if (subWords.size > 1) (wordEndMs - wordStartMs) / subWords.size else 0L
+                                    val subWordStep =
+                                        if (subWords.size > 1) {
+                                            (wordEndMs - wordStartMs) / subWords.size
+                                        } else {
+                                            0L
+                                        }
                                     subWords.forEachIndexed { subIdx, subWord ->
                                         val norm = normalizeWord(subWord)
                                         if (norm.isNotBlank()) {
-                                            val sStart = if (subWords.size > 1) wordStartMs + subIdx * subWordStep else wordStartMs
-                                            val sEnd = if (subWords.size > 1) sStart + subWordStep else wordEndMs
+                                            val sStart =
+                                                if (subWords.size > 1) {
+                                                    wordStartMs + subIdx * subWordStep
+                                                } else {
+                                                    wordStartMs
+                                                }
+                                            val sEnd =
+                                                if (subWords.size > 1) {
+                                                    sStart + subWordStep
+                                                } else {
+                                                    wordEndMs
+                                                }
                                             val isFirst = tokens.size == lineStartTokenCount
                                             tokens.add(
                                                 LyricToken(
@@ -229,7 +244,12 @@ object MusicVideoLyricsRetimer {
                     val cleanText = NOISE_TAG_REGEX.replace(w.text, "")
                     val norm = normalizeWord(cleanText)
                     if (norm.isNotBlank() && !isNoiseWord(norm)) {
-                        val dur = if (w.durationMs > 0L) w.durationMs else 300L
+                        val dur =
+                            if (w.durationMs > 0L) {
+                                w.durationMs
+                            } else {
+                                300L
+                            }
                         tokens.add(
                             SubtitleToken(
                                 normalized = norm,
@@ -311,7 +331,12 @@ object MusicVideoLyricsRetimer {
 
                 val matchScore = dp[i - 1][j - 1] + if (wordsMatch(lTok.normalized, sTok.normalized)) match else mismatch
                 val gapInSub = dp[i - 1][j] + gapLyric
-                val gapSubCost = if (j == 1 || j == m) 0 else gapSubInterior
+                val gapSubCost =
+                    if (j == 1 || j == m) {
+                        0
+                    } else {
+                        gapSubInterior
+                    }
                 val gapInLyric = dp[i][j - 1] + gapSubCost
 
                 val best = maxOf(matchScore, gapInSub, gapInLyric)
@@ -624,7 +649,12 @@ object MusicVideoLyricsRetimer {
             dp[0] = i
             for (j in 1..s2.length) {
                 val temp = dp[j]
-                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                val cost =
+                    if (s1[i - 1] == s2[j - 1]) {
+                        0
+                    } else {
+                        1
+                    }
                 dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + cost)
                 prev = temp
             }

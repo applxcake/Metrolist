@@ -37,7 +37,12 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
         val xmlReference = Regex("""@(string|plurals)/(\w+)""")
         val required = sortedSetOf<String>()
         sources.files.sortedBy { it.path }.forEach { source ->
-            val pattern = if (source.extension == "xml") xmlReference else kotlinReference
+            val pattern =
+                if (source.extension == "xml") {
+                    xmlReference
+                } else {
+                    kotlinReference
+                }
             pattern.findAll(source.readText()).forEach { match ->
                 required += "${match.groupValues[1]}/${match.groupValues[2]}"
             }

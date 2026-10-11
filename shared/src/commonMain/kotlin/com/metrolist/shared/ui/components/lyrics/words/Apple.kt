@@ -352,7 +352,12 @@ internal fun AppleWordAnimation(
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
+                    val hEnd =
+                        if (li == eli) {
+                            textLayoutResult.getHorizontalPosition(end, true)
+                        } else {
+                            textLayoutResult.getLineRight(li)
+                        }
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -843,7 +848,12 @@ internal fun AppleWordAnimation(
                 growAnim.asState()
             }
 
-        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lineEndX =
+            if (alignedSyllables.isEmpty()) {
+                0f
+            } else {
+                globalX(alignedSyllables.last().endOffset)
+            }
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
@@ -867,8 +877,18 @@ internal fun AppleWordAnimation(
 
         val curGX by animState.globalX.asState()
         val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
-        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
-        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
+        val wipeSylIdx =
+            if (isFinishing) {
+                lastSylIdx
+            } else {
+                activeSylIdx
+            }
+        val wipeLineIdx =
+            if (isFinishing) {
+                lineCount - 1
+            } else {
+                activeLineIdx
+            }
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
 
@@ -907,7 +927,12 @@ internal fun AppleWordAnimation(
                     .layout { measurable, constraints ->
                         val extraPx = extraPaddingPx.toInt()
                         val totalExtraPx = (lineCount * lineExtraHeight).toInt()
-                        val bottomMargin = if (hasSyllableRomanization) (fontSizePx * 0.25f).toInt() else 0
+                        val bottomMargin =
+                            if (hasSyllableRomanization) {
+                                (fontSizePx * 0.25f).toInt()
+                            } else {
+                                0
+                            }
                         val originalHeight = textLayoutResult.size.height + totalExtraPx + bottomMargin
                         val newConstraints =
                             if (constraints.hasBoundedWidth) {
@@ -924,7 +949,12 @@ internal fun AppleWordAnimation(
                                 )
                             }
                         val placeable = measurable.measure(newConstraints)
-                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                        val originalWidth =
+                            if (constraints.hasBoundedWidth) {
+                                constraints.maxWidth
+                            } else {
+                                placeable.width - extraPx * 2
+                            }
                         layout(originalWidth, originalHeight) {
                             placeable.placeRelative(-extraPx, -extraPx)
                         }
@@ -940,13 +970,28 @@ internal fun AppleWordAnimation(
                             }
                     },
         ) {
-            val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
+            val currentPosition =
+                if (isActiveLine) {
+                    currentPositionProvider()
+                } else {
+                    0L
+                }
             val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
-            val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val lineColorValue = if (isActiveLine || isFinishing) Color.Unspecified else lineColor()
+            val pastColor =
+                if (curColorState <= 0f) {
+                    litColor
+                } else {
+                    lerp(litColor, unlitColor, curColorState)
+                }
+            val lineColorValue =
+                if (isActiveLine || isFinishing) {
+                    Color.Unspecified
+                } else {
+                    lineColor()
+                }
             val inactiveBrush =
                 if (!isActiveLine && !isFinishing) {
                     SolidColor(lerp(lineColorValue, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
@@ -969,7 +1014,12 @@ internal fun AppleWordAnimation(
 
                 val disableGlowAndGrow = isArabicOrRtl || vc.isRtl || vc.isJoiningScript
                 val notStartedYet = isActiveLine && currentPosition < vc.wordStartMs
-                val growFraction = if (notStartedYet) 0f else clusterGrowStates[idx].value
+                val growFraction =
+                    if (notStartedYet) {
+                        0f
+                    } else {
+                        clusterGrowStates[idx].value
+                    }
                 var isEmphasised = false
 
                 if (vc.isHeavy) {
@@ -1058,10 +1108,24 @@ internal fun AppleWordAnimation(
 
             val pastBrush = SolidColor(pastColor)
             val unlitBrush = SolidColor(unlitColor)
-            val pastFilter = if (maskCache != null) ColorFilter.tint(pastColor) else null
-            val unlitFilter = if (maskCache != null) ColorFilter.tint(unlitColor) else null
+            val pastFilter =
+                if (maskCache != null) {
+                    ColorFilter.tint(pastColor)
+                } else {
+                    null
+                }
+            val unlitFilter =
+                if (maskCache != null) {
+                    ColorFilter.tint(unlitColor)
+                } else {
+                    null
+                }
             val inactiveFilter =
-                if (maskCache != null && inactiveBrush != null) ColorFilter.tint(inactiveBrush.value) else null
+                if (maskCache != null && inactiveBrush != null) {
+                    ColorFilter.tint(inactiveBrush.value)
+                } else {
+                    null
+                }
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]

@@ -170,7 +170,12 @@ class MusicQueue {
     ) {
         if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
         val currentId = currentItem()?.id
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
+        val newSongs =
+            if (preventDuplicates) {
+                songs.distinctBy { it.id }.filterNot { it.id == currentId }
+            } else {
+                songs
+            }
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
         val insertAt = (insertIndex ?: displayedEntries.size).coerceIn(0, displayedEntries.size)
@@ -191,11 +196,21 @@ class MusicQueue {
     ) {
         if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
         val current = displayedEntries.getOrNull(_currentIndex.value)
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == current?.song?.id } else songs
+        val newSongs =
+            if (preventDuplicates) {
+                songs.distinctBy { it.id }.filterNot { it.id == current?.song?.id }
+            } else {
+                songs
+            }
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
         val insertAt = (_currentIndex.value + 1).coerceIn(0, displayedEntries.size)
-        val originalInsertAt = if (isShuffled) originalEntries.indexOf(current) + 1 else insertAt
+        val originalInsertAt =
+            if (isShuffled) {
+                originalEntries.indexOf(current) + 1
+            } else {
+                insertAt
+            }
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
         originalEntries = originalEntries.toMutableList().apply { addAll(originalInsertAt, entries) }
         publishItems()
@@ -286,7 +301,12 @@ class MusicQueue {
         val restored = displayedEntries.toMutableList()
         val currentIndexBeforeRestore = _currentIndex.value
         var shiftedCurrentIndex = currentIndexBeforeRestore
-        val restoredItems = if (isShuffled) removal.items else removal.originalItems
+        val restoredItems =
+            if (isShuffled) {
+                removal.items
+            } else {
+                removal.originalItems
+            }
         restoredItems.withIndex().sortedBy { it.value.index }.forEach { (index, entry) ->
             val insertionIndex = entry.index.coerceIn(0, restored.size)
             restored.add(insertionIndex, entries[index])

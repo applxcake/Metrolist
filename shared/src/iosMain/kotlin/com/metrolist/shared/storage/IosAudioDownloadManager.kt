@@ -418,7 +418,12 @@ class IosAudioDownloadManager(
                 ensureDirectories()
                 listOf(downloadsDirectory, cacheDirectory).forEach(::removePartialFiles)
                 listOf(KIND_DOWNLOAD, KIND_CACHE).forEach { kind ->
-                    val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
+                    val directory =
+                        if (kind == KIND_DOWNLOAD) {
+                            downloadsDirectory
+                        } else {
+                            cacheDirectory
+                        }
                     val entries = database.dao().cachedAudioByLastAccessed(kind)
                     entries.forEach { entry ->
                         if (!shouldRetainAudioFile(entry, isValidAudio(entry.filePath, kind))) {
@@ -604,7 +609,12 @@ class IosAudioDownloadManager(
             require(resource.isDirectFile && !resource.isSabr) { "Resolved audio is not a downloadable file" }
             require(resource.url.startsWith("https://", ignoreCase = true)) { "Audio resource must use HTTPS" }
             ensureDirectories()
-            val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
+            val directory =
+                if (kind == KIND_DOWNLOAD) {
+                    downloadsDirectory
+                } else {
+                    cacheDirectory
+                }
             val previous = database.dao().cachedAudio(song.id)
             if (previous?.kind == kind && isValidAudio(previous.filePath, kind) &&
                 (kind != KIND_DOWNLOAD || canUseDownloadedAudio(previous, fileIsValid = true))

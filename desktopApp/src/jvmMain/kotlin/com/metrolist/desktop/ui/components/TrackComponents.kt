@@ -240,7 +240,12 @@ fun YTListItem(
     onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(ThumbnailCornerRadius)
+    val shape =
+        if (item is ArtistItem) {
+            artistArtworkShape(item.id)
+        } else {
+            RoundedCornerShape(ThumbnailCornerRadius)
+        }
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()

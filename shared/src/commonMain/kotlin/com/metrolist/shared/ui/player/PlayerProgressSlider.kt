@@ -63,7 +63,12 @@ internal fun PlayerProgressSlider(
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
-    val sliderDisplayValue = if (isDraggingSlider) sliderValue else progress
+    val sliderDisplayValue =
+        if (isDraggingSlider) {
+            sliderValue
+        } else {
+            progress
+        }
 
     PlaybackProgressSlider(
         value = sliderDisplayValue,

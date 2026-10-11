@@ -38,7 +38,12 @@ private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
-    val memoryCacheRatio = if (isLowEndDevice(appContext)) 0.12 else 0.25
+    val memoryCacheRatio =
+        if (isLowEndDevice(appContext)) {
+            0.12
+        } else {
+            0.25
+        }
     val okHttpClient =
         sharedOkHttpClient
             .newBuilder()
@@ -88,7 +93,12 @@ internal class ArtworkSizingInterceptor(
         val width = (chain.size.width as? Dimension.Pixels)?.px
         val height = (chain.size.height as? Dimension.Pixels)?.px
         val resolvedSize = maxOf(width ?: 0, height ?: 0)
-        val sizedUrl = if (resolvedSize > 0) bucketedArtworkUrl(url, resolvedSize) else canonicalArtworkUrl(url)
+        val sizedUrl =
+            if (resolvedSize > 0) {
+                bucketedArtworkUrl(url, resolvedSize)
+            } else {
+                canonicalArtworkUrl(url)
+            }
         if (resolvedSize > 0 && request.memoryCacheKey == null && request.diskCacheKey == null) {
             val loader = imageLoader()
             for (candidate in artworkCacheCandidates(url, resolvedSize)) {

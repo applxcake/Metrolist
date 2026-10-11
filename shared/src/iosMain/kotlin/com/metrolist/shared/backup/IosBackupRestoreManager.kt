@@ -163,7 +163,12 @@ class IosBackupRestoreManager(
                         verifyDatabaseOpens(databasePath)
                     }
                     val migrateLikes = restored.hasDatabase && restored.migrateDatabaseLikes
-                    val likes = if (migrateLikes) readLikedSongs(databasePath) else emptyList()
+                    val likes =
+                        if (migrateLikes) {
+                            readLikedSongs(databasePath)
+                        } else {
+                            emptyList()
+                        }
                     withContext(Dispatchers.Main) {
                         restored.settings?.let(settings::importBackupSettings)
                         if (migrateLikes) {
@@ -488,7 +493,12 @@ class IosBackupRestoreManager(
     }
 
     private fun resolveFilePath(path: String): String {
-        val absolute = if (path.startsWith('/')) path else "${realPath(".") ?: error("Current path is unavailable")}/$path"
+        val absolute =
+            if (path.startsWith('/')) {
+                path
+            } else {
+                "${realPath(".") ?: error("Current path is unavailable")}/$path"
+            }
         val normalized = normalizeAbsoluteBackupPath(absolute)
         realPath(normalized)?.let { return it }
         val filename = normalized.substringAfterLast('/')

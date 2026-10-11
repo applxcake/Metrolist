@@ -191,7 +191,12 @@ object DiscordRpcManager {
                 val username = json["username"]?.jsonPrimitive?.content ?: ""
                 val name = json["global_name"]?.jsonPrimitive?.content ?: username
                 val avatarHash = json["avatar"]?.jsonPrimitive?.contentOrNull
-                val avatar = if (!avatarHash.isNullOrEmpty()) "https://cdn.discordapp.com/avatars/$id/$avatarHash.png" else null
+                val avatar =
+                    if (!avatarHash.isNullOrEmpty()) {
+                        "https://cdn.discordapp.com/avatars/$id/$avatarHash.png"
+                    } else {
+                        null
+                    }
                 DiscordUser(id, username, name, avatar)
             } else {
                 null

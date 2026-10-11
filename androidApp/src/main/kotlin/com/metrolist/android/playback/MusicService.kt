@@ -2092,10 +2092,25 @@ class MusicService :
 
         val now = System.currentTimeMillis()
         val currentPosition = player.currentPosition.value
-        val startTime = if (isPlaying) now - currentPosition else 0L
+        val startTime =
+            if (isPlaying) {
+                now - currentPosition
+            } else {
+                0L
+            }
         val durationMs = player.duration.value
-        val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
-        val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
+        val remainingMs =
+            if (durationMs > 0) {
+                (durationMs - currentPosition).coerceAtLeast(0L)
+            } else {
+                null
+            }
+        val endTime =
+            if (isPlaying && remainingMs != null) {
+                now + remainingMs
+            } else {
+                null
+            }
 
         val artistName = song.artists.joinToString { it.displayName }.ifEmpty { getString(R.string.unknown_artist) }
         val songTitle = song.title

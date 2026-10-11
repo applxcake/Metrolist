@@ -299,7 +299,12 @@ class MusicPlayer constructor() {
                 val activePlayer = player
                 val isRendering = activePlayer.timeControlStatus == AVPlayerTimeControlStatusPlaying
                 val rawCurrentSec = CMTimeGetSeconds(activePlayer.currentTime())
-                val currentSec = if (!rawCurrentSec.isNaN() && rawCurrentSec >= 0.0) rawCurrentSec else null
+                val currentSec =
+                    if (!rawCurrentSec.isNaN() && rawCurrentSec >= 0.0) {
+                        rawCurrentSec
+                    } else {
+                        null
+                    }
                 val currentItem = activePlayer.currentItem
                 if (currentItem != null) {
                     if (currentItem.status == AVPlayerItemStatusFailed) {
@@ -307,7 +312,12 @@ class MusicPlayer constructor() {
                     } else {
                         if (currentItem.status == AVPlayerItemStatusReadyToPlay && isRendering) resourceReloadFallback = null
                         val durSec = CMTimeGetSeconds(currentItem.duration)
-                        val actualDurMs = if (!durSec.isNaN() && durSec > 0) (durSec * 1000).toLong() else 0L
+                        val actualDurMs =
+                            if (!durSec.isNaN() && durSec > 0) {
+                                (durSec * 1000).toLong()
+                            } else {
+                                0L
+                            }
                         val durationMs = updatePlaybackDuration(actualDurMs)
                         val currentMs = currentSec?.let { (it * 1000).toLong() } ?: 0L
                         if (currentSec != null && !isResourceReloadSeekPending) {
@@ -330,7 +340,11 @@ class MusicPlayer constructor() {
                 }
 
                 val currentlyRendering =
-                    if (player === activePlayer) isRendering else player.timeControlStatus == AVPlayerTimeControlStatusPlaying
+                    if (player === activePlayer) {
+                        isRendering
+                    } else {
+                        player.timeControlStatus == AVPlayerTimeControlStatusPlaying
+                    }
                 if (lastPublishedRendering != currentlyRendering) {
                     lastPublishedRendering = currentlyRendering
                     if (wantsPlayback || !currentlyRendering) updateNowPlayingInfo()
@@ -828,7 +842,12 @@ class MusicPlayer constructor() {
         val incoming = crossfadeIncomingInstance ?: return
         val outgoing = crossfadeOutgoingInstance ?: return
         val seconds = CMTimeGetSeconds(prepared.player.currentTime())
-        val positionMs = if (seconds.isFinite() && seconds >= 0.0) (seconds * 1000).toLong() else 0L
+        val positionMs =
+            if (seconds.isFinite() && seconds >= 0.0) {
+                (seconds * 1000).toLong()
+            } else {
+                0L
+            }
         crossfadePlaybackReporter?.onPlaybackStopped(incoming.first, positionMs)
         // Reusing buffered audio must not reuse an already-finalized reporting session.
         prepared.resource = prepared.resource.withFreshClientPlaybackNonce()
@@ -1395,7 +1414,12 @@ class MusicPlayer constructor() {
 
     internal fun handleRemoteSkip(next: Boolean): Long {
         val center = MPRemoteCommandCenter.sharedCommandCenter()
-        val command = if (next) center.nextTrackCommand else center.previousTrackCommand
+        val command =
+            if (next) {
+                center.nextTrackCommand
+            } else {
+                center.previousTrackCommand
+            }
         if (!command.enabled) return MPRemoteCommandHandlerStatusCommandFailed
         if (next) skipToNext() else skipToPrevious()
         return MPRemoteCommandHandlerStatusSuccess

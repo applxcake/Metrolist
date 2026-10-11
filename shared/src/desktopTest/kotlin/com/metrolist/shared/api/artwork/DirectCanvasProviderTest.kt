@@ -255,7 +255,12 @@ class DirectCanvasProviderTest {
                         val url = request.url.toString()
                         assertFalse(url.contains("lyprio"))
                         if (request.url.host == "open.spotify.com") return@MockEngine respond("", HttpStatusCode.Unauthorized)
-                        val status = if (url.contains("/search") && searches++ == 0) HttpStatusCode.Unauthorized else HttpStatusCode.OK
+                        val status =
+                            if (url.contains("/search") && searches++ == 0) {
+                                HttpStatusCode.Unauthorized
+                            } else {
+                                HttpStatusCode.OK
+                            }
                         val body =
                             when {
                                 url == "https://music.apple.com/jp/browse" -> {

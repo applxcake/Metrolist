@@ -104,7 +104,12 @@ object AmazonMusicPlaylistImporter {
         if (trimmed.matches(Regex("""B0[A-Z0-9]{8}"""))) {
             return ParsedUrl(Type.ALBUM, "https://music.amazon.com/albums/$trimmed")
         }
-        val absolute = if (trimmed.startsWith("music.amazon.", ignoreCase = true)) "https://$trimmed" else trimmed
+        val absolute =
+            if (trimmed.startsWith("music.amazon.", ignoreCase = true)) {
+                "https://$trimmed"
+            } else {
+                trimmed
+            }
         val url = runCatching { Url(absolute) }.getOrNull() ?: return null
 
         val host = url.host.lowercase()
@@ -116,7 +121,12 @@ object AmazonMusicPlaylistImporter {
                 .matchEntire(url.encodedPath) ?: return null
         val routeName = route.groups[1]?.value ?: return null
         val id = route.groups[2]?.value ?: return null
-        val type = if (routeName.equals("albums", ignoreCase = true)) Type.ALBUM else Type.PLAYLIST
+        val type =
+            if (routeName.equals("albums", ignoreCase = true)) {
+                Type.ALBUM
+            } else {
+                Type.PLAYLIST
+            }
         if (type == Type.ALBUM && !id.matches(Regex("""[A-Z0-9]{10,}""", RegexOption.IGNORE_CASE))) return null
 
         return ParsedUrl(type, "https://$host${url.encodedPath}")

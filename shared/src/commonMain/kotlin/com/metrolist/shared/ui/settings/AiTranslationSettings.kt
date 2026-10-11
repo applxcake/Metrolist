@@ -356,7 +356,12 @@ private fun AiModelDetails(
 
 /** USD price: two decimals from a dollar, three below it, without locale APIs (commonMain). */
 internal fun formatUsd(value: Double): String {
-    val digits = if (value >= 1.0) 2 else 3
+    val digits =
+        if (value >= 1.0) {
+            2
+        } else {
+            3
+        }
     val scale = 10.0.pow(digits).roundToLong()
     val scaled = (value * scale).roundToLong()
     return "\$${scaled / scale}.${(scaled % scale).toString().padStart(digits, '0')}"

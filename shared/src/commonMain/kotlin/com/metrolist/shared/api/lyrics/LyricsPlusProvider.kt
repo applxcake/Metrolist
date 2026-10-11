@@ -187,7 +187,12 @@ class LyricsPlusProvider(
             if (partIdx != null && partIdx != lastMainPartIndex) {
                 val part = songParts.getOrNull(partIdx)
                 if (part != null) {
-                    val endMs = if (part.duration > 0) part.time + part.duration else null
+                    val endMs =
+                        if (part.duration > 0) {
+                            part.time + part.duration
+                        } else {
+                            null
+                        }
                     builder.songPart(part.name, part.time, endMs)
                 }
                 lastMainPartIndex = partIdx
@@ -196,7 +201,12 @@ class LyricsPlusProvider(
             val startMs = line.time
             val endMs = line.time + line.duration
             val agentKey = line.element?.singer?.lowercase()
-            val agentId = if (isMultiAgent) agentEntries[agentKey]?.mlxId else null
+            val agentId =
+                if (isMultiAgent) {
+                    agentEntries[agentKey]?.mlxId
+                } else {
+                    null
+                }
 
             val mainSyls = line.syllabus?.filter { !it.isBackground } ?: emptyList()
             val bgSyls = line.syllabus?.filter { it.isBackground } ?: emptyList()
@@ -236,7 +246,12 @@ class LyricsPlusProvider(
                         line.text.trim()
                     }
                 if (mainText.isNotBlank()) {
-                    val bgText = if (bgSyls.isNotEmpty()) bgSyls.joinToString("") { it.text }.trim() else null
+                    val bgText =
+                        if (bgSyls.isNotEmpty()) {
+                            bgSyls.joinToString("") { it.text }.trim()
+                        } else {
+                            null
+                        }
                     builder.line(startMs, endMs, mainText, agentId, bgText)
                 }
             }
@@ -246,7 +261,12 @@ class LyricsPlusProvider(
                 if (partIdx != null && partIdx != lastRomanPartIndex) {
                     val part = songParts.getOrNull(partIdx)
                     if (part != null) {
-                        val endMs = if (part.duration > 0) part.time + part.duration else null
+                        val endMs =
+                            if (part.duration > 0) {
+                                part.time + part.duration
+                            } else {
+                                null
+                            }
                         builder.romanSongPart(part.name, part.time, endMs)
                     }
                     lastRomanPartIndex = partIdx
@@ -289,7 +309,12 @@ class LyricsPlusProvider(
                             trans.text?.trim() ?: ""
                         }
                     if (transText.isNotBlank()) {
-                        val bgTransText = if (transBgSyls.isNotEmpty()) transBgSyls.joinToString("") { it.text }.trim() else null
+                        val bgTransText =
+                            if (transBgSyls.isNotEmpty()) {
+                                transBgSyls.joinToString("") { it.text }.trim()
+                            } else {
+                                null
+                            }
                         builder.romanLine(startMs, endMs, transText, agentId, bgTransText)
                     }
                 }

@@ -212,7 +212,11 @@ fun LazyListScope.renderHomeShelves(
     // On low-end GPUs, cache each feed item as a texture so vertical scrolling composites a few layers
     // instead of replaying every image, clip and text draw per frame.
     val staticItemLayer =
-        if (useLazyListShelves) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier
+        if (useLazyListShelves) {
+            Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        } else {
+            Modifier
+        }
     shelves.forEach { shelf ->
         if (useLazyListShelves && shelf.style == HomeShelfStyle.SONG_LIST) {
             item(key = "${shelf.key}_header", contentType = "shelf_header") {
@@ -446,7 +450,12 @@ private fun HomeCarouselShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
+    val imageSize =
+        if (isWide) {
+            180.dp
+        } else {
+            currentGridThumbnailHeight()
+        }
     val itemWidth = imageSize
     val itemHeight =
         imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
@@ -519,7 +528,12 @@ private fun HomeGridShelf(
 ) {
     val rows = shelf.rows ?: 2
     val useCards = rows == 2
-    val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
+    val imageSize =
+        if (isWide) {
+            180.dp
+        } else {
+            currentGridThumbnailHeight()
+        }
     val rowHeight =
         if (useCards) {
             imageSize + 4.dp +
@@ -628,7 +642,12 @@ private fun HomeSpeedDialShelf(
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
-    val horizontalPadding = if (isWide) 24.dp else 16.dp
+    val horizontalPadding =
+        if (isWide) {
+            24.dp
+        } else {
+            16.dp
+        }
     val gridState = rememberLazyGridState()
     SpeedDialGrid(
         items = shelf.items,
@@ -658,7 +677,12 @@ private fun HomeMoodsShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val cardWidth = if (isWide) 240.dp else 185.dp
+    val cardWidth =
+        if (isWide) {
+            240.dp
+        } else {
+            185.dp
+        }
     HomeGallery(shelf, 4, cardWidth, 52.dp, 5.dp, rowSpacing = 5.dp, isWide = isWide) { index, item ->
         MoodsItem(item, index, shelf.items.size, cardWidth, isItemEnabled, onItemClick)
     }

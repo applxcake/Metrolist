@@ -125,7 +125,21 @@ fun ConnectedDevicesContent(
             if (activeCast == null && activePeer == null) {
                 EmptyDeviceSection(stringResource(Res.string.no_device_connected))
             } else {
-                val count = (if (activeCast != null) 1 else 0) + (if (activePeer != null) 1 else 0)
+                val count =
+                    (
+                        if (activeCast != null) {
+                            1
+                        } else {
+                            0
+                        }
+                    ) +
+                        (
+                            if (activePeer != null) {
+                                1
+                            } else {
+                                0
+                            }
+                        )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     activeCast?.let { device ->
                         ConnectedDeviceRow(

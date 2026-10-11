@@ -577,7 +577,12 @@ internal class DesktopVideoLifecycle(
             scope.launch {
                 while (videoStallWatchdogJob?.isActive == true) {
                     delay(1000.milliseconds)
-                    val timeout = if (hasRenderedFirstFrame) VIDEO_STALL_TIMEOUT_MS else VIDEO_STALL_TIMEOUT_MS * 2
+                    val timeout =
+                        if (hasRenderedFirstFrame) {
+                            VIDEO_STALL_TIMEOUT_MS
+                        } else {
+                            VIDEO_STALL_TIMEOUT_MS * 2
+                        }
                     if (
                         shouldRecoverStalledVideo(
                             isVideoActive = isVideoActive,
@@ -613,11 +618,21 @@ internal class DesktopVideoLifecycle(
             } else {
                 "Local Video Stream"
             }
-        val activeAudioClock = if (videoPlayer.hasOwnAudio) stats.audioClockMs else pos
+        val activeAudioClock =
+            if (videoPlayer.hasOwnAudio) {
+                stats.audioClockMs
+            } else {
+                pos
+            }
         val syncOffset = activeAudioClock - stats.videoPtsMs
         val counterpart = res?.counterpartSource ?: ""
         val mvVid = res?.musicVideoId
-        val displayVid = if (!mvVid.isNullOrBlank() && mvVid != vid) "$vid (MV: $mvVid)" else vid
+        val displayVid =
+            if (!mvVid.isNullOrBlank() && mvVid != vid) {
+                "$vid (MV: $mvVid)"
+            } else {
+                vid
+            }
         return stats.copy(
             videoId = displayVid,
             volume = status().volume,
@@ -633,8 +648,18 @@ internal class DesktopVideoLifecycle(
         val stats = getVideoStats()
         val track = status().song
         val artistNames = track?.artists?.joinToString { it.name } ?: "Unknown"
-        val videoBitrateStr = if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""
-        val audioBitrateStr = if (stats.audioBitrateKbps > 0) " (${stats.audioBitrateKbps} kbps)" else ""
+        val videoBitrateStr =
+            if (stats.videoBitrateKbps > 0) {
+                " (${stats.videoBitrateKbps} kbps)"
+            } else {
+                ""
+            }
+        val audioBitrateStr =
+            if (stats.audioBitrateKbps > 0) {
+                " (${stats.audioBitrateKbps} kbps)"
+            } else {
+                ""
+            }
         val optimalResStr =
             if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) {
                 " (Optimal: ${stats.optimalResolution})"

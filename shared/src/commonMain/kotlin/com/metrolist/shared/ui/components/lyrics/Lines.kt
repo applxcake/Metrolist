@@ -115,7 +115,12 @@ private fun LyricsBgReveal(
             Modifier
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
-                    val reportedH = if (visible) placeable.height else 0
+                    val reportedH =
+                        if (visible) {
+                            placeable.height
+                        } else {
+                            0
+                        }
                     contentH[0] = placeable.height.toFloat()
                     if (lastLayoutH[0] >= 0 && lastLayoutH[0] != reportedH) {
                         onLayoutShift((reportedH - lastLayoutH[0]).toFloat())
@@ -133,8 +138,18 @@ private fun LyricsBgReveal(
                     val p = progress.value
                     val pad = 16.dp.toPx()
                     val h = contentH[0]
-                    val top = if (bgBeforeMain) h * (1f - p) - pad * p else -pad
-                    val bottom = if (bgBeforeMain) h + pad else h * p + pad * p
+                    val top =
+                        if (bgBeforeMain) {
+                            h * (1f - p) - pad * p
+                        } else {
+                            -pad
+                        }
+                    val bottom =
+                        if (bgBeforeMain) {
+                            h + pad
+                        } else {
+                            h * p + pad * p
+                        }
                     clipRect(left = -pad, top = top, right = size.width + pad, bottom = bottom) {
                         this@drawWithContent.drawContent()
                     }
@@ -164,15 +179,40 @@ fun ActiveLyricsLineContent(
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
     val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && romanized != null
-    val mainText = if (romanizeAsMain) romanized else entry.text
+    val mainText =
+        if (romanizeAsMain) {
+            romanized
+        } else {
+            entry.text
+        }
     val originalWords = entry.words?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
     val timedRomanizedWords = entry.romanizedWords?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
-    val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
-    val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
+    val mainWords =
+        if (romanizeAsMain) {
+            timedRomanizedWords
+        } else {
+            originalWords
+        }
+    val secondaryWords =
+        if (romanizeAsMain) {
+            originalWords
+        } else {
+            timedRomanizedWords
+        }
     val animationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
     val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
-    val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
-    val secondaryText = if (romanizeAsMain) entry.text else romanized
+    val color =
+        if (isActive) {
+            textColor
+        } else {
+            textColor.copy(alpha = 0.35f)
+        }
+    val secondaryText =
+        if (romanizeAsMain) {
+            entry.text
+        } else {
+            romanized
+        }
     val showTranslations = Settings.shared.lyricsShowTranslations
     val translation =
         entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != romanized }
@@ -345,8 +385,18 @@ internal fun InlineLyricsLine(
     val hasTimedRoman = remember(entry) { entry.hasTimedRomanization() }
     val romanizeAsMain =
         isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
-    val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
-    val allWords = if (romanizeAsMain) entry.romanizedWords else entry.words
+    val mainText =
+        if (romanizeAsMain) {
+            entry.romanizedText
+        } else {
+            entry.text
+        }
+    val allWords =
+        if (romanizeAsMain) {
+            entry.romanizedWords
+        } else {
+            entry.words
+        }
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val bgWords =
         remember(allWords) {

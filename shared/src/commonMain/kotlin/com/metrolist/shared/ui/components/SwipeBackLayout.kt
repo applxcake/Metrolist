@@ -103,7 +103,12 @@ fun SwipeBackLayout(
 
                         val drag =
                             awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                                val validDirection = if (!isRtl) overSlop > 0f else overSlop < 0f
+                                val validDirection =
+                                    if (!isRtl) {
+                                        overSlop > 0f
+                                    } else {
+                                        overSlop < 0f
+                                    }
                                 if (validDirection) {
                                     change.consume()
                                     velocityTracker.addPointerInputChange(change)
@@ -148,7 +153,12 @@ fun SwipeBackLayout(
 
                             scope.launch {
                                 if (shouldDismiss && completed) {
-                                    val target = if (!isRtl) width else -width
+                                    val target =
+                                        if (!isRtl) {
+                                            width
+                                        } else {
+                                            -width
+                                        }
                                     animatable.snapTo(dragOffset)
                                     animatable.animateTo(
                                         targetValue = target,
@@ -185,7 +195,12 @@ fun SwipeBackLayout(
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         val isSwiping = isDragging || dragOffset != 0f
-        val progress = if (widthPx > 0f) (abs(dragOffset) / widthPx).coerceIn(0f, 1f) else 0f
+        val progress =
+            if (widthPx > 0f) {
+                (abs(dragOffset) / widthPx).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
 
         // Underlay: Render previous screen with parallax + scrim
         if (isSwiping && previousContent != null) {

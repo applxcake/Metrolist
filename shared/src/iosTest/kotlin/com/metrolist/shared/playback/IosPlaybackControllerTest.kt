@@ -600,7 +600,12 @@ class IosPlaybackControllerTest {
         val tail = song("tail")
         val additions = listOf(tail, songs.last(), tail, songs[1])
         val batch = listOf(song("x"), song("y"), song("x"))
-        val expectedBatch = if (preventDuplicates) batch.distinctBy(SongItem::id) else batch
+        val expectedBatch =
+            if (preventDuplicates) {
+                batch.distinctBy(SongItem::id)
+            } else {
+                batch
+            }
         val resource =
             PlaybackResource(
                 videoId = songs[1].id,

@@ -274,7 +274,12 @@ class PaxsenixLyricsProvider(
         a: String,
         b: String,
     ): Int {
-        val (longer, shorter) = if (a.length >= b.length) a to b else b to a
+        val (longer, shorter) =
+            if (a.length >= b.length) {
+                a to b
+            } else {
+                b to a
+            }
         var previous = IntArray(shorter.length + 1) { it }
         var current = IntArray(shorter.length + 1)
         for (i in longer.indices) {
@@ -558,11 +563,21 @@ private fun contentToMlx(
                         )
                 )
 
-        val bgWords = if (nextIsInlineBackground) nextWords else line.backgroundText.toMlxWords()
+        val bgWords =
+            if (nextIsInlineBackground) {
+                nextWords
+            } else {
+                line.backgroundText.toMlxWords()
+            }
         val text = words.toPlainText()
         val start = line.timestamp
         val end = maxOf(lineEnd, bgWords.maxOfOrNull { it.endMs } ?: lineEnd)
-        val agent = if (line.oppositeTurn) "v2" else "v1"
+        val agent =
+            if (line.oppositeTurn) {
+                "v2"
+            } else {
+                "v1"
+            }
         when {
             words.isNotEmpty() && end > start -> builder.line(start, end, agent, words, bgWords.takeIf { it.isNotEmpty() })
             text.isNotBlank() && end > start -> builder.line(start, end, text, agent)
@@ -650,7 +665,12 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
             val segmentEnd = timestampMatches.getOrNull(index + 1)?.range?.first ?: content.length
             val raw = content.substring(segmentStart, segmentEnd)
             val hasSpace = raw.endsWith(' ')
-            val text = if (hasSpace) raw.dropLast(1) else raw
+            val text =
+                if (hasSpace) {
+                    raw.dropLast(1)
+                } else {
+                    raw
+                }
             if (text.isEmpty() && !hasSpace) return@mapIndexedNotNull null
             val end =
                 timestampMatches

@@ -823,7 +823,12 @@ fun CaptionButton(
                 ),
     ) {
         val fontFamily by rememberFontIconFamily()
-        val base = if (darkTheme) Color.White else Color.Black
+        val base =
+            if (darkTheme) {
+                Color.White
+            } else {
+                Color.Black
+            }
         val contentColor =
             when {
                 !isActive -> base.copy(0.5f)

@@ -103,7 +103,12 @@ fun MiniplayerWindow() {
     if (!PlayerState.showMiniplayer || UiState.showSettings) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
-    val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(420.dp, 160.dp)
+    val windowSize =
+        if (isFocusMode) {
+            DpSize(300.dp, 300.dp)
+        } else {
+            DpSize(420.dp, 160.dp)
+        }
     val windowState =
         remember {
             WindowState(

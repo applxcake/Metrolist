@@ -19,7 +19,12 @@ internal class AndroidFileSettings(
     FlushableSettings {
     private val files =
         largeSettingKeys.associateWith { key ->
-            val root = if (key == AiSlopBlocklistCacheKey) context.cacheDir else context.noBackupFilesDir
+            val root =
+                if (key == AiSlopBlocklistCacheKey) {
+                    context.cacheDir
+                } else {
+                    context.noBackupFilesDir
+                }
             AtomicFile(File(root, "settings-blobs/$key"))
         }
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "settings-blobs").apply { isDaemon = true } }

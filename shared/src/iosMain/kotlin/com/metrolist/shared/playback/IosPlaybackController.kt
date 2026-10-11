@@ -387,7 +387,12 @@ internal class IosPlaybackController(
                     val nextIndex = state.value.currentQueueIndex + 1
                     val nextSong =
                         queue.getOrNull(nextIndex) ?: if (repeatMode.value == RepeatMode.ALL) queue.firstOrNull() else null
-                    val nextQueueIndex = if (nextIndex <= queue.lastIndex) nextIndex else 0
+                    val nextQueueIndex =
+                        if (nextIndex <= queue.lastIndex) {
+                            nextIndex
+                        } else {
+                            0
+                        }
                     val playbackInstanceId = player.playbackInstance.value?.first ?: return@collect
                     val nextSongKey = nextSong?.let { "$playbackInstanceId:$nextQueueIndex:${it.id}" }
                     if (nextSong != null && nextQueueIndex != state.value.currentQueueIndex && nextSongKey != preResolveKey) {
@@ -397,7 +402,12 @@ internal class IosPlaybackController(
                             scope.launch {
                                 val expectedCurrentSongId = player.currentSong.value?.id ?: return@launch
                                 val expectedIndex = player.currentMediaItemIndex.value
-                                val preparedQueueIndex = if (nextIndex <= state.value.queue.lastIndex) nextIndex else 0
+                                val preparedQueueIndex =
+                                    if (nextIndex <= state.value.queue.lastIndex) {
+                                        nextIndex
+                                    } else {
+                                        0
+                                    }
                                 try {
                                     val resource = resolveAudioResource(nextSong)
                                     currentCoroutineContext().ensureActive()
@@ -455,7 +465,12 @@ internal class IosPlaybackController(
         }
         scope.launch {
             player.seekRequests.collect { (position, relative) ->
-                val base = if (relative) pendingPlayback.value?.startPositionMs ?: player.currentPosition.value else 0L
+                val base =
+                    if (relative) {
+                        pendingPlayback.value?.startPositionMs ?: player.currentPosition.value
+                    } else {
+                        0L
+                    }
                 seekTo(base + position.coerceIn(-base, Long.MAX_VALUE - base))
             }
         }
@@ -556,7 +571,12 @@ internal class IosPlaybackController(
 
     override fun seekTo(positionMs: Long) {
         val pending = pendingPlayback.value
-        val duration = if (pending != null) pending.song.duration?.times(1000L) else player.duration.value
+        val duration =
+            if (pending != null) {
+                pending.song.duration?.times(1000L)
+            } else {
+                player.duration.value
+            }
         val target = positionMs.coerceIn(0L, duration?.takeIf { it > 0L } ?: Long.MAX_VALUE)
         if (pending != null) {
             pendingPlayback.value = pending.copy(startPositionMs = target)
@@ -572,7 +592,12 @@ internal class IosPlaybackController(
         val nextSong =
             queue.getOrNull(index)
                 ?: if (repeatMode.value == RepeatMode.ALL) queue.firstOrNull() else null
-        val nextIndex = if (index <= queue.lastIndex) index else 0
+        val nextIndex =
+            if (index <= queue.lastIndex) {
+                index
+            } else {
+                0
+            }
         if (nextSong != null) {
             requestPlayback(nextSong, queue, nextIndex)
         } else if (!isFiniteQueue || canAutoLoadMore) {
@@ -590,7 +615,12 @@ internal class IosPlaybackController(
         val prevSong =
             queue.getOrNull(index)
                 ?: if (repeatMode.value == RepeatMode.ALL) queue.lastOrNull() else null
-        val prevIndex = if (index >= 0) index else queue.lastIndex
+        val prevIndex =
+            if (index >= 0) {
+                index
+            } else {
+                queue.lastIndex
+            }
         prevSong?.let { requestPlayback(it, queue, prevIndex) }
     }
 
@@ -796,7 +826,12 @@ internal class IosPlaybackController(
                 if (isBootstrap) deferredRadioBootstrap = true
                 return null
             }
-            val retainedSuggestions = if (isBootstrap) emptyList() else suggestedTracks.value
+            val retainedSuggestions =
+                if (isBootstrap) {
+                    emptyList()
+                } else {
+                    suggestedTracks.value
+                }
             val excludedIds =
                 (player.songQueue.value + activeQueue + retainedSuggestions).mapTo(mutableSetOf()) { it.id } +
                     setOfNotNull(seedSongId, player.currentSong.value?.id, pendingPlayback.value?.song?.id)
@@ -821,7 +856,12 @@ internal class IosPlaybackController(
         playing: Boolean,
     ) {
         val current = listeningSession
-        val record = if (instance?.first != current?.instanceId) takeListeningRecord(current) else null
+        val record =
+            if (instance?.first != current?.instanceId) {
+                takeListeningRecord(current)
+            } else {
+                null
+            }
         if (instance?.first != current?.instanceId) {
             listeningSession = instance?.let { ListeningSession(it.first, it.second) }
         } else if (instance != null) {

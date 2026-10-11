@@ -59,7 +59,12 @@ fun youtubeCanvasClips(
     val clipLength = YOUTUBE_CANVAS_CLIP_LENGTH_MS.coerceAtMost(duration)
     val latestStart = (duration - clipLength).coerceAtLeast(0L)
     return List(4) {
-        val start = if (latestStart > 0L) randomStart(latestStart + 1L).coerceIn(0L, latestStart) else 0L
+        val start =
+            if (latestStart > 0L) {
+                randomStart(latestStart + 1L).coerceIn(0L, latestStart)
+            } else {
+                0L
+            }
         YouTubeCanvasClip(start, start + clipLength)
     }
 }

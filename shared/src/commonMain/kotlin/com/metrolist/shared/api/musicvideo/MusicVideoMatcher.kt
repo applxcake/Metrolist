@@ -172,7 +172,12 @@ object MusicVideoMatcher {
         if (normVideo.isBlank() || normTrack.length < MIN_TITLE_COMPARE_LENGTH) return false
         if (normVideo == normTrack) return true
 
-        val strippedVideo = if (artistNames.isNotEmpty()) stripArtistPrefix(videoTitle, artistNames) else videoTitle
+        val strippedVideo =
+            if (artistNames.isNotEmpty()) {
+                stripArtistPrefix(videoTitle, artistNames)
+            } else {
+                videoTitle
+            }
         val coreTrack = cleanCoreTitle(trackTitle)
         val coreVideo = cleanCoreTitle(strippedVideo)
 
@@ -306,7 +311,12 @@ object MusicVideoMatcher {
             dp[0] = i
             for (j in 1..s2.length) {
                 val temp = dp[j]
-                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                val cost =
+                    if (s1[i - 1] == s2[j - 1]) {
+                        0
+                    } else {
+                        1
+                    }
                 dp[j] =
                     minOf(
                         dp[j] + 1,

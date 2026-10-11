@@ -926,7 +926,11 @@ class PlaylistMutationsTest {
                 database.dao().insert(playlist)
                 val storedPlaylist = database.dao().findPlaylistEntity(playlist.id)
                 val repository =
-                    if (editable) YouTubeRepository(InnerTube(HttpClient(engine))) else authenticatedRepository(engine)
+                    if (editable) {
+                        YouTubeRepository(InnerTube(HttpClient(engine)))
+                    } else {
+                        authenticatedRepository(engine)
+                    }
 
                 assertTrue(addSongToStoredPlaylist(database, repository, playlist.id, song).isFailure)
                 assertEquals(storedPlaylist, database.dao().findPlaylistEntity(playlist.id))

@@ -251,7 +251,12 @@ internal fun SimpleWordAnimation(
                     val li = textLayoutResult.getLineForOffset(safeStart)
                     val eli = textLayoutResult.getLineForOffset(safeEnd)
                     val hStart = textLayoutResult.getHorizontalPosition(safeStart, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
+                    val hEnd =
+                        if (li == eli) {
+                            textLayoutResult.getHorizontalPosition(end, true)
+                        } else {
+                            textLayoutResult.getLineRight(li)
+                        }
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -431,7 +436,12 @@ internal fun SimpleWordAnimation(
             }
         }
 
-        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lineEndX =
+            if (alignedSyllables.isEmpty()) {
+                0f
+            } else {
+                globalX(alignedSyllables.last().endOffset)
+            }
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
@@ -460,8 +470,18 @@ internal fun SimpleWordAnimation(
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
         val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
         val showWipe = isActiveLine || isFinishing
-        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
-        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
+        val wipeSylIdx =
+            if (isFinishing) {
+                lastSylIdx
+            } else {
+                activeSylIdx
+            }
+        val wipeLineIdx =
+            if (isFinishing) {
+                lineCount - 1
+            } else {
+                activeLineIdx
+            }
 
         Canvas(
             modifier =
@@ -471,7 +491,12 @@ internal fun SimpleWordAnimation(
                     .layout { measurable, constraints ->
                         val extraPx = extraPaddingPx.toInt()
                         val totalExtraPx = (lineCount * lineExtraHeight).toInt()
-                        val bottomMargin = if (hasSyllableRomanization) (fontSizePx * 0.25f).toInt() else 0
+                        val bottomMargin =
+                            if (hasSyllableRomanization) {
+                                (fontSizePx * 0.25f).toInt()
+                            } else {
+                                0
+                            }
                         val originalHeight = textLayoutResult.size.height + totalExtraPx + bottomMargin
                         val newConstraints =
                             if (constraints.hasBoundedWidth) {
@@ -488,7 +513,12 @@ internal fun SimpleWordAnimation(
                                 )
                             }
                         val placeable = measurable.measure(newConstraints)
-                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                        val originalWidth =
+                            if (constraints.hasBoundedWidth) {
+                                constraints.maxWidth
+                            } else {
+                                placeable.width - extraPx * 2
+                            }
                         layout(originalWidth, originalHeight) {
                             placeable.placeRelative(-extraPx, -extraPx)
                         }
@@ -502,7 +532,12 @@ internal fun SimpleWordAnimation(
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
             val clearShadow = LyricsClearShadow
-            val lineBrush = if (showWipe) null else SolidColor(lineColor())
+            val lineBrush =
+                if (showWipe) {
+                    null
+                } else {
+                    SolidColor(lineColor())
+                }
 
             val pastBrush = SolidColor(litColor)
             val unlitBrush = SolidColor(unlitColor)

@@ -234,7 +234,12 @@ object ArtistState {
             AppState.scope.launch(Dispatchers.IO) {
                 try {
                     val info = LastFM.getArtistInfo(GlobalInnerTube.client, name)
-                    val scraped = if (info == null) LastFM.scrapeArtistPage(GlobalInnerTube.client, name) else null
+                    val scraped =
+                        if (info == null) {
+                            LastFM.scrapeArtistPage(GlobalInnerTube.client, name)
+                        } else {
+                            null
+                        }
                     val audience = LastFM.parseArtistAudience(info, scraped)
                     val imageUrl = lastFmImageFromInfo(info) ?: scraped?.avatarUrl
 
@@ -329,7 +334,12 @@ object ArtistState {
         val page = ArtistPageResult(artistData.toMap(), artistSectionBrowseIds.toMap())
         AppState.scope.launch {
             val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id, page)
-            val queue = if (shuffle) songs.shuffled() else songs
+            val queue =
+                if (shuffle) {
+                    songs.shuffled()
+                } else {
+                    songs
+                }
             queue.firstOrNull()?.let {
                 if (!shuffle && PlayerState.shuffleEnabled) PlayerState.toggleShuffle()
                 PlayerState.playTrack(it, queue, songsOnly = true)

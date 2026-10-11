@@ -210,7 +210,12 @@ private fun PlaybackEventRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val detailsLimit = if (event.level >= PlaybackEventLevel.WARN) 16 else 8
+        val detailsLimit =
+            if (event.level >= PlaybackEventLevel.WARN) {
+                16
+            } else {
+                8
+            }
         event.detailPreviewLines(detailsLimit).forEach { line ->
             Text(
                 text = line.trimStart(),

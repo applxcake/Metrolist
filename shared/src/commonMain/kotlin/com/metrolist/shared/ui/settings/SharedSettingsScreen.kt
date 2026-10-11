@@ -229,7 +229,12 @@ internal fun SharedSettingsRegistryScreen(
                 }
             }
         SideEffect { latestBackProgress = gestureBackProgress }
-        val backProgress = if (isBackSettling) backSettleAnimation.value else gestureBackProgress
+        val backProgress =
+            if (isBackSettling) {
+                backSettleAnimation.value
+            } else {
+                gestureBackProgress
+            }
         LaunchedEffect(selectedPageId) {
             if (suppressNextTransition) suppressNextTransition = false
         }
@@ -816,8 +821,18 @@ internal fun SettingsNavigationRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tone = colors()
-        val iconContainerColor = if (showIconContainer) tone.first else Color.Transparent
-        val resolvedIconTint = iconTint ?: if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
+        val iconContainerColor =
+            if (showIconContainer) {
+                tone.first
+            } else {
+                Color.Transparent
+            }
+        val resolvedIconTint =
+            iconTint ?: if (showIconContainer) {
+                tone.second
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
         Box(
             modifier = Modifier.size(iconSize + 8.dp).clip(CircleShape).background(iconContainerColor),
             contentAlignment = Alignment.Center,

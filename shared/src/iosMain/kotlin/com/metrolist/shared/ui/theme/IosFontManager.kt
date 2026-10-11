@@ -44,7 +44,12 @@ internal object IosFontManager {
                         ),
                     )
                 }
-            val targetName = if (extension == "otf") IMPORTED_FONT_OTF_FILE else IMPORTED_FONT_FILE
+            val targetName =
+                if (extension == "otf") {
+                    IMPORTED_FONT_OTF_FILE
+                } else {
+                    IMPORTED_FONT_FILE
+                }
             val temporaryPath = "$directory/.font-importing.$extension"
             val targetPath = "$directory/$targetName"
             check(bytes.usePinned { NSData.create(it.addressOf(0), bytes.size.toULong()).writeToFile(temporaryPath, atomically = true) })

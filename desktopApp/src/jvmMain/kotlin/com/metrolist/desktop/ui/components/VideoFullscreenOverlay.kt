@@ -167,7 +167,12 @@ fun VideoFullscreenOverlay(
             val isOverlayMode =
                 availableWidth < 760.dp || (availableWidth - totalActiveDrawerWidth) < 480.dp
 
-            val targetVideoEndPadding = if (isOverlayMode) 0.dp else totalActiveDrawerWidth
+            val targetVideoEndPadding =
+                if (isOverlayMode) {
+                    0.dp
+                } else {
+                    totalActiveDrawerWidth
+                }
             val animatedVideoEndPadding by animateDpAsState(
                 targetValue = targetVideoEndPadding,
                 animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
@@ -333,7 +338,12 @@ private fun VideoPlayerArea(
             }
         }
 
-    val currentPointerIcon = if (!areControlsVisible) blankCursor else PointerIcon.Default
+    val currentPointerIcon =
+        if (!areControlsVisible) {
+            blankCursor
+        } else {
+            PointerIcon.Default
+        }
 
     Box(
         modifier =
@@ -551,7 +561,12 @@ private fun FullscreenVideoControls(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 val duration by PlayerState.player.duration.collectAsState(0L)
-                val currentProgress = if (isDragging) dragProgress else PlayerState.progress
+                val currentProgress =
+                    if (isDragging) {
+                        dragProgress
+                    } else {
+                        PlayerState.progress
+                    }
                 val currentPos = (currentProgress * duration).toLong()
 
                 Text(

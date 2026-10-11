@@ -104,7 +104,12 @@ object PictureInPictureHelper {
                 playPauseIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+        val playPauseIcon =
+            if (isPlaying) {
+                R.drawable.ic_widget_pause
+            } else {
+                R.drawable.ic_widget_play
+            }
         val playPauseText = context.getString(if (isPlaying) R.string.pause else R.string.play)
         actions.add(
             RemoteAction(

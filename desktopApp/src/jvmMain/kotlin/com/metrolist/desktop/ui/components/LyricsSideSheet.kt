@@ -92,8 +92,18 @@ fun LyricsDrawer(
         } else {
             colorScheme.surfaceContainerHigh
         }
-    val headerTextColor = if (isImmersiveBg) Color.White else colorScheme.onSurface
-    val headerIconTint = if (isImmersiveBg) Color.White.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant
+    val headerTextColor =
+        if (isImmersiveBg) {
+            Color.White
+        } else {
+            colorScheme.onSurface
+        }
+    val headerIconTint =
+        if (isImmersiveBg) {
+            Color.White.copy(alpha = 0.85f)
+        } else {
+            colorScheme.onSurfaceVariant
+        }
 
     AnimatedVisibility(
         visible = drawerOpen,

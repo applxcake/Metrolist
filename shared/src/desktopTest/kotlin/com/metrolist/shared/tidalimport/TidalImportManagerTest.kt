@@ -19,7 +19,12 @@ class TidalImportManagerTest {
         runBlocking {
             for (type in TidalImportManager.PlaylistType.entries) {
                 val favorites = type == TidalImportManager.PlaylistType.FAVORITES
-                val path = if (favorites) "users/user/favorites/tracks" else "playlists/playlist/tracks"
+                val path =
+                    if (favorites) {
+                        "users/user/favorites/tracks"
+                    } else {
+                        "playlists/playlist/tracks"
+                    }
                 val offsets = mutableListOf<Int>()
                 val progress = mutableListOf<Pair<Int, Int?>>()
                 HttpClient(

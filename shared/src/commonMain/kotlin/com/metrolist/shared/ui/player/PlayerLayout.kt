@@ -198,11 +198,31 @@ internal fun TabletPlayerContent(
                 .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 720.dp
-        val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
-        val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
-        val sectionGap = if (compactHeight) 12.dp else 28.dp
+        val horizontalPadding =
+            if (compactHeight) {
+                16.dp
+            } else {
+                LandscapePlayerHorizontalPadding
+            }
+        val verticalPadding =
+            if (compactHeight) {
+                8.dp
+            } else {
+                LandscapePlayerVerticalPadding
+            }
+        val sectionGap =
+            if (compactHeight) {
+                12.dp
+            } else {
+                28.dp
+            }
         val artworkSize = minOf(LandscapePlayerArtworkSize, maxHeight - verticalPadding * 2)
-        val topButtonSize = if (compactHeight) 36.dp else 40.dp
+        val topButtonSize =
+            if (compactHeight) {
+                36.dp
+            } else {
+                40.dp
+            }
         val lyricsFraction by animateFloatAsState(
             targetValue = if (uiState.isLyricsVisible) 1f else 0f,
             animationSpec =
@@ -769,11 +789,36 @@ internal fun LandscapePlayerContent(
                 .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 520.dp
-        val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
-        val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
-        val paneGap = if (compactHeight) 24.dp else LandscapePlayerPaneGap
-        val sectionGap = if (compactHeight) 12.dp else 28.dp
-        val topButtonSize = if (compactHeight) 36.dp else 40.dp
+        val horizontalPadding =
+            if (compactHeight) {
+                16.dp
+            } else {
+                LandscapePlayerHorizontalPadding
+            }
+        val verticalPadding =
+            if (compactHeight) {
+                8.dp
+            } else {
+                LandscapePlayerVerticalPadding
+            }
+        val paneGap =
+            if (compactHeight) {
+                24.dp
+            } else {
+                LandscapePlayerPaneGap
+            }
+        val sectionGap =
+            if (compactHeight) {
+                12.dp
+            } else {
+                28.dp
+            }
+        val topButtonSize =
+            if (compactHeight) {
+                36.dp
+            } else {
+                40.dp
+            }
         val rightPaneWidth = (maxWidth - horizontalPadding * 2 - paneGap) / 2.15f
 
         Box(
@@ -1375,7 +1420,12 @@ internal fun LyricsViewWithPosition(
     val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val uiState by viewModel.uiState.collectWhilePlayerActive()
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
-    val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
+    val displayedProvider =
+        if (isLocalLyricsProvider(provider)) {
+            stringResource(Res.string.local)
+        } else {
+            provider
+        }
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
 
     LyricsView(
@@ -1426,7 +1476,12 @@ internal fun ActiveLyricsLine(
         )
 
     // Resolve from the offset-adjusted smooth position so line-synced lyrics do not lag the player state collector.
-    val currentLineIndex = if (showLyrics) LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition) else -1
+    val currentLineIndex =
+        if (showLyrics) {
+            LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
+        } else {
+            -1
+        }
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 

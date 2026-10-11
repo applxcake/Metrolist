@@ -104,7 +104,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
     val displayedSongs =
         remember(songs, sortMode, sortDirection, reorderMode, searchQuery) {
-            val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
+            val ordered =
+                if (reorderMode) {
+                    songs
+                } else {
+                    songs.sortedForPlaylist(sortMode, sortDirection)
+                }
             ordered.filterForPlaylistSearch(searchQuery)
         }
 

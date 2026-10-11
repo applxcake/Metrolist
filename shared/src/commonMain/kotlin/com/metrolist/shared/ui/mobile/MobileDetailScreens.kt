@@ -243,7 +243,12 @@ internal fun MobileArtistScreen(
             fun playArtistSongs(shuffle: Boolean) {
                 scope.launch {
                     val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page)
-                    val queue = if (shuffle) songs.shuffled() else songs
+                    val queue =
+                        if (shuffle) {
+                            songs.shuffled()
+                        } else {
+                            songs
+                        }
                     queue.firstOrNull()?.let {
                         if (!shuffle && playbackController.state.value.isShuffled) playbackController.toggleShuffle()
                         playbackController.play(it, queue, songsOnly = true)

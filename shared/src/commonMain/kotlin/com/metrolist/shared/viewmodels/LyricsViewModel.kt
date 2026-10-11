@@ -315,7 +315,12 @@ class LyricsViewModel(
         lyricsText: String,
     ) {
         val updatesCurrentSong = _uiState.value.songId == songId
-        val requestId = if (updatesCurrentSong) ++lyricsRequestId else lyricsRequestId
+        val requestId =
+            if (updatesCurrentSong) {
+                ++lyricsRequestId
+            } else {
+                lyricsRequestId
+            }
         val offsetRequestId = lyricsOffsetRequestId
         if (updatesCurrentSong) lyricsFetchJob?.cancel()
         _uiState.update { if (it.songId == songId) it.copy(isLoading = true, translationFailed = false) else it }

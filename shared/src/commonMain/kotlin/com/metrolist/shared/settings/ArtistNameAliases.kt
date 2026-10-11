@@ -104,4 +104,9 @@ object ArtistNameAliases {
 
 val ArtistTiny.displayName: String get() = ArtistNameAliases.resolve(id, name)
 val ArtistEntity.displayName: String get() = ArtistNameAliases.resolve(id, name)
-val YTItem.displayTitle: String get() = if (this is ArtistItem) ArtistNameAliases.resolve(id, title) else title
+val YTItem.displayTitle: String get() =
+    if (this is ArtistItem) {
+        ArtistNameAliases.resolve(id, title)
+    } else {
+        title
+    }

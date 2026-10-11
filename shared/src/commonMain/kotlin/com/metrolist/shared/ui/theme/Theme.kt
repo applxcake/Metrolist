@@ -40,7 +40,12 @@ fun MetrolistTheme(
     useDarkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (useDarkTheme) DarkColors else LightColors
+    val colors =
+        if (useDarkTheme) {
+            DarkColors
+        } else {
+            LightColors
+        }
 
     MaterialTheme(
         colorScheme = colors,

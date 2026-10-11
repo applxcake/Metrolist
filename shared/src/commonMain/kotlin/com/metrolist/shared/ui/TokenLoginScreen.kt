@@ -361,7 +361,12 @@ fun TokenLoginScreen(
     var hasSavedToken by remember { mutableStateOf(authManager.innerTubeCookie.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
-    val primaryAction = if (hasSavedToken) text.saveChanges else text.signIn
+    val primaryAction =
+        if (hasSavedToken) {
+            text.saveChanges
+        } else {
+            text.signIn
+        }
 
     if (showToken) {
         BlockScreenshots()

@@ -289,7 +289,12 @@ class SongDownloadManager(
                 }
                 val queue = readQueue()
                 val starts = queue.filterNot { it.state == DownloadQueueState.CANCELLED }.map { it.state }.isTerminalBatch()
-                val retained = if (starts) queue.filter { it.state == DownloadQueueState.CANCELLED } else queue
+                val retained =
+                    if (starts) {
+                        queue.filter { it.state == DownloadQueueState.CANCELLED }
+                    } else {
+                        queue
+                    }
                 val merged =
                     if (trackedPlaylistId == null) {
                         mergeDownloadQueue(retained, songs, System.currentTimeMillis())
@@ -385,9 +390,24 @@ class SongDownloadManager(
         val maxProgress = (requests.size * 100).coerceAtLeast(100)
         val indeterminate = running != null && activeTask?.totalBytes == null
         val downloadingTitle = running?.song?.title?.takeIf { it.isNotBlank() }
-        val action = if (paused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL
-        val actionText = if (paused) R.string.download_resume_all else R.string.download_pause_all
-        val actionIcon = if (paused) R.drawable.ic_notification_play else R.drawable.ic_notification_pause
+        val action =
+            if (paused) {
+                ACTION_RESUME_ALL
+            } else {
+                ACTION_PAUSE_ALL
+            }
+        val actionText =
+            if (paused) {
+                R.string.download_resume_all
+            } else {
+                R.string.download_pause_all
+            }
+        val actionIcon =
+            if (paused) {
+                R.drawable.ic_notification_play
+            } else {
+                R.drawable.ic_notification_pause
+            }
 
         return NotificationCompat
             .Builder(context, CHANNEL_ID)
@@ -582,7 +602,12 @@ internal fun changeDownloadQueueState(
     target: DownloadQueueState,
 ): List<DownloadRequest> =
     queue.map { request ->
-        val eligible = if (target == DownloadQueueState.PAUSED) request.state.isRunnable else request.state == DownloadQueueState.PAUSED
+        val eligible =
+            if (target == DownloadQueueState.PAUSED) {
+                request.state.isRunnable
+            } else {
+                request.state == DownloadQueueState.PAUSED
+            }
         if ((songId == null || request.song.id == songId) && eligible) {
             request.copy(
                 state = target,

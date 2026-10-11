@@ -148,7 +148,12 @@ object ComposeTrayManager {
         val currentTrack = PlayerState.currentTrack
         val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
-        val isMacDarkMenu = if (OsUtil.isMac) rememberMacOsMenuBarIsDark() else true
+        val isMacDarkMenu =
+            if (OsUtil.isMac) {
+                rememberMacOsMenuBarIsDark()
+            } else {
+                true
+            }
 
         @Suppress("DEPRECATION")
         val icon = painterResource(if (isMacDarkMenu) "logo.png" else "logo_dark.png")

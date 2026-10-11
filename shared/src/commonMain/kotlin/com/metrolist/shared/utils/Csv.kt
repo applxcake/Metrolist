@@ -5,6 +5,11 @@ fun csvCell(value: String): String {
     val dangerous =
         value.firstOrNull()?.let { it in "\t\r\n" } == true ||
             (firstContent >= 0 && value[firstContent] in "=+-@")
-    val safeValue = if (dangerous) "'$value" else value
+    val safeValue =
+        if (dangerous) {
+            "'$value"
+        } else {
+            value
+        }
     return "\"${safeValue.replace("\"", "\"\"")}\""
 }

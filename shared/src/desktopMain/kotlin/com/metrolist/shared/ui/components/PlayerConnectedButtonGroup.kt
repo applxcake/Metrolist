@@ -108,8 +108,18 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
     sectioned: Boolean,
 ) {
-    val height = if (compact) 36.dp else touchTarget
-    val iconSize = if (compact) 20.dp else 24.dp
+    val height =
+        if (compact) {
+            36.dp
+        } else {
+            touchTarget
+        }
+    val iconSize =
+        if (compact) {
+            20.dp
+        } else {
+            24.dp
+        }
     val leftActions =
         listOfNotNull(
             PlayerControlAction(

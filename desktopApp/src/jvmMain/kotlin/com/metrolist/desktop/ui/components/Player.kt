@@ -205,7 +205,12 @@ fun PersistentPlayerDrawer(
         UiState.showPersistentPlayerDrawer &&
             PlayerState.currentTrack != null &&
             availableWidth >= 280.dp
-    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
+    val targetDrawerWidth =
+        if (drawerOpen) {
+            minOf(preferredWidth, availableWidth)
+        } else {
+            0.dp
+        }
     val animatedDrawerWidth by animateDpAsState(
         targetValue = targetDrawerWidth,
         animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
@@ -252,7 +257,12 @@ fun LyricsDrawer(
         UiState.showLyricsDrawer &&
             PlayerState.currentTrack != null &&
             availableWidth >= 280.dp
-    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
+    val targetDrawerWidth =
+        if (drawerOpen) {
+            minOf(preferredWidth, availableWidth)
+        } else {
+            0.dp
+        }
     val animatedDrawerWidth by animateDpAsState(
         targetValue = targetDrawerWidth,
         animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
@@ -472,8 +482,18 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
             frameInterval = PlaybackAnimationFrameInterval,
             isCasting = castState.isConnected,
         )
-    val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
-    val bufferedProgress = if (playerDuration > 0L) (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f) else 0f
+    val progress =
+        if (playerDuration > 0L) {
+            playerPosition.toFloat() / playerDuration.toFloat()
+        } else {
+            0f
+        }
+    val bufferedProgress =
+        if (playerDuration > 0L) {
+            (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -847,8 +867,18 @@ fun StandardBottomPlayer(
                 }
             } else {
                 val swapControls = PlayerState.swapPlayerControls
-                val horizontalPadding = if (isWide) 24.dp else 16.dp
-                val sectionGap = if (isWide) 16.dp else 8.dp
+                val horizontalPadding =
+                    if (isWide) {
+                        24.dp
+                    } else {
+                        16.dp
+                    }
+                val sectionGap =
+                    if (isWide) {
+                        16.dp
+                    } else {
+                        8.dp
+                    }
 
                 // STANDARD THREE COLUMN LAYOUT
                 Row(
@@ -1105,7 +1135,12 @@ fun StandardBottomPlayer(
                             isMedium -> 1.1f
                             else -> 1f
                         }
-                    val actionsWeight = if (isMedium) 1.8f else 1f
+                    val actionsWeight =
+                        if (isMedium) {
+                            1.8f
+                        } else {
+                            1f
+                        }
 
                     if (swapControls) {
                         controlsSection(Modifier.weight(controlsWeight))

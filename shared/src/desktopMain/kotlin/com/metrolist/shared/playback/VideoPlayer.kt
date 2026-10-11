@@ -698,7 +698,12 @@ actual class VideoPlayer actual constructor(
             play(startPaused = false)
         } else {
             synchronized(clockLock) {
-                val currentPosition = if (looping) pausedPositionMs else positionProvider()
+                val currentPosition =
+                    if (looping) {
+                        pausedPositionMs
+                    } else {
+                        positionProvider()
+                    }
                 if (looping) resetLoopClock(currentPosition)
                 pausedPositionMs = currentPosition
                 isPaused = false
@@ -797,7 +802,12 @@ actual class VideoPlayer actual constructor(
         isInitialFrame: Boolean = false,
     ): Boolean {
         val rawFrameMs = frame.timestamp / 1000
-        val frameMs = if (looping) loopingTimeline.normalize(rawFrameMs) else rawFrameMs
+        val frameMs =
+            if (looping) {
+                loopingTimeline.normalize(rawFrameMs)
+            } else {
+                rawFrameMs
+            }
         val clock = audioClock()
         if (!forceRender) {
             val diff = clock - frameMs
@@ -865,7 +875,12 @@ actual class VideoPlayer actual constructor(
                     AVCOL_SPC_BT2020_NCL, AVCOL_SPC_BT2020_CL -> VideoColorSpace.BT2020
                     else -> if (planarInfo.height >= 720) VideoColorSpace.BT709 else VideoColorSpace.BT601
                 }
-            val colorRange = if (planarInfo.colorRange == AVCOL_RANGE_JPEG) VideoColorRange.FULL else VideoColorRange.LIMITED
+            val colorRange =
+                if (planarInfo.colorRange == AVCOL_RANGE_JPEG) {
+                    VideoColorRange.FULL
+                } else {
+                    VideoColorRange.LIMITED
+                }
 
             when (planarInfo.pixelFormat) {
                 AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {

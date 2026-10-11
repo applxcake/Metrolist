@@ -915,7 +915,12 @@ class LiveSignedOutPlaybackMatrixTest {
 
     private fun String.withPoToken(poToken: String?): String {
         if (poToken.isNullOrBlank() || contains("&pot=") || contains("?pot=")) return this
-        val separator = if ('?' in this) "&" else "?"
+        val separator =
+            if ('?' in this) {
+                "&"
+            } else {
+                "?"
+            }
         return "$this${separator}pot=${poToken.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")}"
     }
 

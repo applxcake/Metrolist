@@ -371,7 +371,12 @@ class PlayerViewModel(
             if (entries != state.entries) return@combine
             val (keys, items, recommended) = presentation
             val index = state.currentIndex
-            val previous = if (items === previousQueueItems) _uiState.value.queueItems else items
+            val previous =
+                if (items === previousQueueItems) {
+                    _uiState.value.queueItems
+                } else {
+                    items
+                }
             val flagged = withContext(Dispatchers.Default) { updateQueueFlags(previous, recommended, index, ids) }
             previousQueueItems = items
             _uiState.value = _uiState.value.copy(queueEntryKeys = keys, queueItems = flagged, currentQueueIndex = index)
@@ -675,7 +680,12 @@ class PlayerViewModel(
         val songId = song.id
         val mode = Settings.shared.youtubeCanvasMode
         val quality = Settings.shared.youtubeCanvasQuality
-        val cached = if (refresh) null else withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, mode, quality) }
+        val cached =
+            if (refresh) {
+                null
+            } else {
+                withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, mode, quality) }
+            }
         if (cached != null) return cached
         val resolved =
             withContext(Dispatchers.IO) {
@@ -1184,7 +1194,12 @@ class PlayerViewModel(
     fun toggleDislikeCurrentSong() {
         val song = playerConnection.currentSong.value ?: return
         val disliked = SongLikeState.toggleDislike(song)
-        val isLiked = if (disliked) false else _uiState.value.isLiked
+        val isLiked =
+            if (disliked) {
+                false
+            } else {
+                _uiState.value.isLiked
+            }
         if (disliked) {
             playerConnection.onSongDisliked(song.id)
         }

@@ -806,8 +806,18 @@ class DeviceConnectRemote(
 
     private fun targetPosition(snapshot: DcPlaybackSnapshot): Long {
         val playback = snapshot.playback
-        val anchor = if (isFollowing) controllerAnchorMs else snapshot.anchorTimeMs
-        val elapsed = if (playback.playing) (monotonicClockMs() - anchor).coerceAtLeast(0L) else 0L
+        val anchor =
+            if (isFollowing) {
+                controllerAnchorMs
+            } else {
+                snapshot.anchorTimeMs
+            }
+        val elapsed =
+            if (playback.playing) {
+                (monotonicClockMs() - anchor).coerceAtLeast(0L)
+            } else {
+                0L
+            }
         return (playback.positionMs + (elapsed * playback.speed).toLong()).coerceIn(
             0L,
             playback.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE,

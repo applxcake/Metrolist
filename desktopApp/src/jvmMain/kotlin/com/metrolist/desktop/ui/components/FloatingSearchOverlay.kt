@@ -420,7 +420,12 @@ fun FloatingSearchOverlay(
                             querySuggestions.forEachIndexed { index, suggestion ->
                                 val (entry, isHistory) = suggestion
                                 val isSelected = index == selectedIndex
-                                val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
+                                val bg =
+                                    if (isSelected) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                    } else {
+                                        Color.Transparent
+                                    }
 
                                 Row(
                                     modifier =
@@ -479,7 +484,12 @@ fun FloatingSearchOverlay(
                                 recommendedItems.forEachIndexed { itemIndex, item ->
                                     val recIndex = querySuggestions.size + itemIndex
                                     val isSelected = recIndex == selectedIndex
-                                    val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
+                                    val bg =
+                                        if (isSelected) {
+                                            colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                        } else {
+                                            Color.Transparent
+                                        }
 
                                     Box(
                                         modifier =

@@ -37,4 +37,9 @@ data class Event(
     @ColumnInfo(defaultValue = false.toString()) val remoteSynced: Boolean = false,
 )
 
-val Event.knownPlayTimeMs: Long get() = if (playTimeKnown) playTime else 0L
+val Event.knownPlayTimeMs: Long get() =
+    if (playTimeKnown) {
+        playTime
+    } else {
+        0L
+    }

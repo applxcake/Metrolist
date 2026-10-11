@@ -67,7 +67,12 @@ object UniversalPlaylistParser {
         val structured =
             trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith("#EXTM3U", true) ||
                 trimmed.contains("#EXTINF:", true)
-        val csv = if (explicitCsv || (!structured && text.any { it in ",;\t" })) CsvPlaylist.parse(text) else null
+        val csv =
+            if (explicitCsv || (!structured && text.any { it in ",;\t" })) {
+                CsvPlaylist.parse(text)
+            } else {
+                null
+            }
         val needsMapping = explicitCsv || (csv?.columnCount ?: 0) > 1
         if (needsMapping && csv?.rows.orEmpty().none { row -> row.any(String::isNotBlank) }) {
             throw ImportException(ImportErrorKey.NoTracksRecognized)
@@ -175,7 +180,12 @@ object UniversalPlaylistParser {
             if (trimmed.startsWith("#")) continue
 
             val videoId = extractVideoId(trimmed)
-            val directReference = if (videoId == null) resolveDirectReference(trimmed, resolveLocalReference) else null
+            val directReference =
+                if (videoId == null) {
+                    resolveDirectReference(trimmed, resolveLocalReference)
+                } else {
+                    null
+                }
             val fallbackTitle = referenceTitle(trimmed)
             val (artist, title) = pendingInfo?.let(::splitArtistAndTitle) ?: ("" to fallbackTitle)
             pendingInfo = null
@@ -217,7 +227,11 @@ object UniversalPlaylistParser {
                         resolveDirectReference(it, resolveLocalReference)
                     }
                 val (artist, title) =
-                    if (directReference == null) splitArtistAndTitle(cleaned) else "" to referenceTitle(cleaned)
+                    if (directReference == null) {
+                        splitArtistAndTitle(cleaned)
+                    } else {
+                        "" to referenceTitle(cleaned)
+                    }
                 if (title.isBlank() && videoId == null && directReference == null) return@mapNotNull null
                 PlaylistImportManager.CsvTrack(
                     title.ifBlank { cleaned },

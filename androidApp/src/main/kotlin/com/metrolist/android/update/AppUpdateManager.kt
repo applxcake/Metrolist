@@ -252,7 +252,12 @@ object AppUpdateManager {
                                 check(updateDir.usableSpace > count + MIN_FREE_SPACE_BYTES) { "Insufficient space for update" }
                                 target.write(buffer, 0, count)
                                 downloaded += count
-                                val progress = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+                                val progress =
+                                    if (total > 0) {
+                                        ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                    } else {
+                                        0
+                                    }
                                 mutableState.value = AppUpdateState.Downloading(release, progress)
                             }
                         }

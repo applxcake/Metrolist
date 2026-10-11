@@ -555,7 +555,12 @@ object SearchHistoryCodec {
                 emptyList()
             }
         }
-        val delimiter = if ('|' in value) '|' else ','
+        val delimiter =
+            if ('|' in value) {
+                '|'
+            } else {
+                ','
+            }
         return value.split(delimiter).map(String::trim).filter(String::isNotBlank)
     }
 

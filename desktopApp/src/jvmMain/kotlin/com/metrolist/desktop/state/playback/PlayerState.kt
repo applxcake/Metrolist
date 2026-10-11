@@ -1548,7 +1548,12 @@ object PlayerState {
                 .collectLatest { (pos, dur) ->
                     if (dur <= 0L || transitions.isCrossfading || deviceConnect.isActive) return@collectLatest
                     val remaining = dur - pos
-                    val threshold = if (crossfadeEnabled) (crossfadeDuration * 1000f).toLong() else GAPLESS_PRELOAD_WINDOW_MS
+                    val threshold =
+                        if (crossfadeEnabled) {
+                            (crossfadeDuration * 1000f).toLong()
+                        } else {
+                            GAPLESS_PRELOAD_WINDOW_MS
+                        }
                     if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
                         val next = queue.peekNext() ?: return@collectLatest
                         val gapless =
@@ -1975,7 +1980,12 @@ object PlayerState {
     ) {
         val songs = list?.takeIf { it.isNotEmpty() } ?: listOf(track)
         val index = songs.indexOfQueueOccurrence(track).coerceAtLeast(0)
-        val action = if (list === queue.items.value) DcPlaybackAction.SELECT else DcPlaybackAction.REPLACE_QUEUE
+        val action =
+            if (list === queue.items.value) {
+                DcPlaybackAction.SELECT
+            } else {
+                DcPlaybackAction.REPLACE_QUEUE
+            }
         if (deviceConnect.intercept(
                 DcPlaybackCommand(action, songs = songs, index = index, finite = list != null),
                 expectedQueue = queue.snapshot(),
@@ -2191,7 +2201,12 @@ object PlayerState {
                 }
 
                 val forcedClientId = forcedPlaybackClientId()
-                val localResource = if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+                val localResource =
+                    if (forcedClientId == null) {
+                        DownloadManager.getLocalPlaybackResource(playableTrack.id)
+                    } else {
+                        null
+                    }
                 val cachedResource =
                     if (forcedClientId == null) {
                         runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull()
@@ -2301,7 +2316,12 @@ object PlayerState {
                 } ?: return@withTrackedPlaybackTransition false
 
             val forcedClientId = forcedPlaybackClientId()
-            val localResource = if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+            val localResource =
+                if (forcedClientId == null) {
+                    DownloadManager.getLocalPlaybackResource(playableTrack.id)
+                } else {
+                    null
+                }
             val cachedResource =
                 if (forcedClientId == null) {
                     runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull()
@@ -2956,7 +2976,12 @@ object PlayerState {
         if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = positionMs))) return
         if (isListenTogetherGuest()) return
         val dur = playbackDuration.value
-        val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
+        val targetMs =
+            if (dur > 0) {
+                positionMs.coerceIn(0, dur)
+            } else {
+                positionMs.coerceAtLeast(0)
+            }
         ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
         seekToPositionInternal(targetMs)
     }
@@ -2969,7 +2994,12 @@ object PlayerState {
         cancelCrossfadeForManualAction()
         invalidatePersistedRestore()
         val dur = player.duration.value
-        val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
+        val targetMs =
+            if (dur > 0) {
+                positionMs.coerceIn(0, dur)
+            } else {
+                positionMs.coerceAtLeast(0)
+            }
         player.seekTo(targetMs)
         video.seekTo(targetMs)
         persistPlaybackState()

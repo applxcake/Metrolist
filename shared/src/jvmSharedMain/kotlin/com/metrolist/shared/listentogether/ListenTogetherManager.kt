@@ -1521,7 +1521,12 @@ class ListenTogetherManager(
         pendingCanonicalQueue = null
         loadingTrackId = track.id
         val currentStateQueue = _roomState.value?.takeIf { it.currentTrack?.id == track.id }?.queue
-        val effectiveQueue = if (queue == null) null else currentStateQueue ?: queue
+        val effectiveQueue =
+            if (queue == null) {
+                null
+            } else {
+                currentStateQueue ?: queue
+            }
         loadingQueueIds = effectiveQueue?.map { it.id }
         remotePlaybackJob =
             scope.launch {
@@ -1716,7 +1721,12 @@ class ListenTogetherManager(
         val currentIndex =
             playback.currentQueueIndex()?.takeIf { it in currentQueue.indices && currentQueue[it].id == currentId }
                 ?: currentQueue.indexOfFirst { it.id == currentId }
-        val localUpcoming = if (currentIndex < 0) emptyList() else currentQueue.drop(currentIndex + 1)
+        val localUpcoming =
+            if (currentIndex < 0) {
+                emptyList()
+            } else {
+                currentQueue.drop(currentIndex + 1)
+            }
         val localById = localUpcoming.associateBy { it.id }
         val merged = canonical.map { track -> localById[track.id] ?: track.toSongItem() }
         playback.replaceUpcomingQueueFromRemote(merged)

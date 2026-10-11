@@ -220,8 +220,18 @@ class LyricsTranslationClient(
                         "Translate the `lines` JSON array to $targetLanguage for synced song lyrics. Keep line order, repeated hooks, names, punctuation, and empty lines. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
                 }
-            val schema = if (hasWords) lyricsRomanizedLinesWithWordsSchema() else lyricsLinesSchema()
-            val schemaName = if (hasWords) "lyrics_romanization_words" else "lyrics_translation"
+            val schema =
+                if (hasWords) {
+                    lyricsRomanizedLinesWithWordsSchema()
+                } else {
+                    lyricsLinesSchema()
+                }
+            val schemaName =
+                if (hasWords) {
+                    "lyrics_romanization_words"
+                } else {
+                    "lyrics_translation"
+                }
             val content =
                 requestStructuredAi(
                     provider = provider,
@@ -795,7 +805,12 @@ class LyricsTranslationClient(
                     put("preserve_formatting", JsonPrimitive(true))
                     if (formality != "default") put("formality", JsonPrimitive(formality))
                 }
-            val endpoint = if (apiKey.endsWith(":fx")) "https://api-free.deepl.com/v2/translate" else "https://api.deepl.com/v2/translate"
+            val endpoint =
+                if (apiKey.endsWith(":fx")) {
+                    "https://api-free.deepl.com/v2/translate"
+                } else {
+                    "https://api.deepl.com/v2/translate"
+                }
             val response =
                 httpClient.post(endpoint) {
                     contentType(ContentType.Application.Json)

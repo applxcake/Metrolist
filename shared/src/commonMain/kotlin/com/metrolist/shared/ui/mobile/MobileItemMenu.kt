@@ -194,7 +194,11 @@ internal fun MobileItemMenu(
             val playlistIsDownloaded =
                 availableSongs.isNotEmpty() && availableSongs.all { it.id in downloadedSongIds }
             val playlistDownloadState =
-                if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
+                if (playlistIsDownloaded) {
+                    MediaDownloadState.DOWNLOADED
+                } else {
+                    MediaDownloadState.NOT_DOWNLOADED
+                }
             val downloadPlaylistAction: (() -> Unit)? =
                 playlistSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
                     {

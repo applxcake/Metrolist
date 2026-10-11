@@ -130,7 +130,12 @@ fun EqualizerDialog(
             AnimatedContent(
                 targetState = searchingAutoEq,
                 transitionSpec = {
-                    val direction = if (targetState) 1 else -1
+                    val direction =
+                        if (targetState) {
+                            1
+                        } else {
+                            -1
+                        }
                     (slideInHorizontally { direction * it / 6 } + fadeIn()) togetherWith
                         (slideOutHorizontally { -direction * it / 6 } + fadeOut())
                 },

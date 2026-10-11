@@ -266,9 +266,17 @@ internal fun SeekFeedbackOverlay(
 ) {
     val reduceVisualEffects = rememberReduceVisualEffects()
     val spatialSpec =
-        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        if (reduceVisualEffects) {
+            snap<Float>()
+        } else {
+            MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        }
     val effectsSpec =
-        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        if (reduceVisualEffects) {
+            snap<Float>()
+        } else {
+            MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        }
     val deltaMs = feedback?.deltaMs ?: 0L
     val forward = deltaMs >= 0L
     val label = stringResource(Res.string.seek_feedback_seconds, (abs(deltaMs) / 1000L).toInt())
@@ -400,7 +408,12 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
-    val artworkCrossfade = if (isPlayerSettled) platform.artworkCrossfade() else PlayerArtworkCrossfade()
+    val artworkCrossfade =
+        if (isPlayerSettled) {
+            platform.artworkCrossfade()
+        } else {
+            PlayerArtworkCrossfade()
+        }
     val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
     val artworkCrossfadeProgress = artworkCrossfade.progress
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -546,7 +559,12 @@ fun PlayerScreen(
         }
     }
 
-    val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
+    val gradientColors =
+        if (currentSong?.displayThumbnail != null) {
+            uiState.gradientColors
+        } else {
+            emptyList()
+        }
 
     // Present the video as soon as the sheet is visible rather than waiting for it to settle: waiting made the
     // artwork show first on reopen, and hid the video again as soon as the sheet was dragged closed.
@@ -694,7 +712,12 @@ fun PlayerScreen(
                     if (displayCutoutTopPadding > 0.dp) displayCutoutTopPadding + 4.dp else 0.dp,
                     if (isImmersive) 16.dp else 0.dp,
                 )
-            val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
+            val queuePeekHeight =
+                if (useLandscapeLayout) {
+                    0.dp
+                } else {
+                    QueuePeekHeight + 16.dp + navigationBarBottomPadding
+                }
             val queueSheetState =
                 rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -718,8 +741,18 @@ fun PlayerScreen(
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
             val contentActive = playerContentState.isActive
-            val canvasMotionDuration = if (reduceVisualEffects) 0 else 320
-            val canvasFadeDuration = if (reduceVisualEffects) 0 else 180
+            val canvasMotionDuration =
+                if (reduceVisualEffects) {
+                    0
+                } else {
+                    320
+                }
+            val canvasFadeDuration =
+                if (reduceVisualEffects) {
+                    0
+                } else {
+                    180
+                }
             val canvasControlsEnter =
                 expandVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeIn(animationSpec = tween(canvasFadeDuration))

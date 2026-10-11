@@ -91,7 +91,12 @@ internal class CastProxyServer(
 
     fun mediaUrl(): String {
         val rawHost = requireNotNull(localAddress.hostAddress).substringBefore('%')
-        val host = if (rawHost.contains(':')) "[$rawHost]" else rawHost
+        val host =
+            if (rawHost.contains(':')) {
+                "[$rawHost]"
+            } else {
+                rawHost
+            }
         return "http://$host:$port/media/$token"
     }
 
@@ -132,7 +137,12 @@ internal class CastProxyServer(
             }
 
             val requestedRange = headers["range"]
-            val range = if (requestedRange == null) ByteRange(0L, contentLength - 1L) else parseByteRange(requestedRange, contentLength)
+            val range =
+                if (requestedRange == null) {
+                    ByteRange(0L, contentLength - 1L)
+                } else {
+                    parseByteRange(requestedRange, contentLength)
+                }
             if (range == null) {
                 writeRangeNotSatisfiable(it)
                 return
@@ -195,7 +205,12 @@ internal class CastProxyServer(
         range: ByteRange,
         partial: Boolean,
     ) {
-        val reason = if (status == 206) "Partial Content" else "OK"
+        val reason =
+            if (status == 206) {
+                "Partial Content"
+            } else {
+                "OK"
+            }
         val contentType = requireNotNull(media.resource.mimeType).substringBefore(';').trim()
         val headers =
             buildString {

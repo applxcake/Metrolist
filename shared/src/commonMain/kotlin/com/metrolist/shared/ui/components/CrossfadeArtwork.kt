@@ -39,7 +39,12 @@ fun CrossfadeArtwork(
     modifier: Modifier,
     animate: Boolean = true,
 ) {
-    val crossfadeProgress = if (nextUrl == null) 0f else progress.coerceIn(0f, 1f)
+    val crossfadeProgress =
+        if (nextUrl == null) {
+            0f
+        } else {
+            progress.coerceIn(0f, 1f)
+        }
     Box(modifier, contentAlignment = Alignment.Center) {
         LoadingArtwork(
             url = currentUrl,
@@ -70,7 +75,12 @@ private fun LoadingArtwork(
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
-    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
+    val decodeScale =
+        if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) {
+            Scale.FIT
+        } else {
+            Scale.FILL
+        }
     val request =
         remember(url, context, sizeResolver, decodeScale) {
             ImageRequest

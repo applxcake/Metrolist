@@ -74,7 +74,12 @@ class CanvasCache(
     ): DataSource.Factory {
         if (!enabled && upstream != null) return upstream
         val hls = isHlsArtworkUrl(identity)
-        val contentKey = if (upstream != null) "$key/${hash(identity)}" else key
+        val contentKey =
+            if (upstream != null) {
+                "$key/${hash(identity)}"
+            } else {
+                key
+            }
         if (upstream != null && !hls) {
             cache.applyContentMetadataMutations(
                 contentKey,
@@ -289,7 +294,12 @@ class CanvasCache(
             quality: String = "",
         ): String {
             // Old Apple entries can contain a playlist cached as a standalone video.
-            val revision = if (source == CanvasContentSource.APPLE_MUSIC.name) "hls-safe" else ""
+            val revision =
+                if (source == CanvasContentSource.APPLE_MUSIC.name) {
+                    "hls-safe"
+                } else {
+                    ""
+                }
             return "canvas-cache:///" + hash("$songId\n$source\n$quality$revision")
         }
 

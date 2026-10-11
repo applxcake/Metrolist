@@ -107,7 +107,12 @@ fun PlayerPrimaryControls(
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
-    val compactFactor = if (buttonHeight < 48.dp) 0.55f else 1f
+    val compactFactor =
+        if (buttonHeight < 48.dp) {
+            0.55f
+        } else {
+            1f
+        }
     val playPauseWeight by animateFloatAsState(
         targetValue =
             (
@@ -172,7 +177,12 @@ fun PlayerPrimaryControls(
         } else {
             if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
         }
-    val iconSize = if (isCompact) 20.dp else 24.dp
+    val iconSize =
+        if (isCompact) {
+            20.dp
+        } else {
+            24.dp
+        }
     val loadingText = stringResource(Res.string.loading)
 
     Row(

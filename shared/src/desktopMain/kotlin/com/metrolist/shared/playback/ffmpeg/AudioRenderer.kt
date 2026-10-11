@@ -94,7 +94,12 @@ class AudioRenderer private constructor(
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!line.isOpen) return
-                val equalized = if (equalizer.update(activeEqualizer())) equalize(data) else data
+                val equalized =
+                    if (equalizer.update(activeEqualizer())) {
+                        equalize(data)
+                    } else {
+                        data
+                    }
                 val (enabled, instant) = silenceSettings()
                 val input = silenceSkipper.process(equalized, enabled, instant, positionClock::skipSilence)
                 val chunks =
@@ -122,7 +127,12 @@ class AudioRenderer private constructor(
         generation: Long,
         outputSpeed: Float,
     ): Boolean {
-        val currentVol = if (masterGainControl == null) volume else 1f
+        val currentVol =
+            if (masterGainControl == null) {
+                volume
+            } else {
+                1f
+            }
         val boost = normalizationGain
         val processedData =
             if (currentVol != 1f || boost > 1f) {
@@ -448,7 +458,12 @@ internal class AudioPositionClock(
         val position = positionIn(segments[segmentIndex], lineFrame)
         if (segmentIndex > 0) segments.subList(0, segmentIndex).clear()
         val silenceIndex = silenceOffsets.indexOfLast { position >= it.first }
-        val removedMs = if (silenceIndex >= 0) silenceOffsets[silenceIndex].second * 1_000.0 / sampleRate else 0.0
+        val removedMs =
+            if (silenceIndex >= 0) {
+                silenceOffsets[silenceIndex].second * 1_000.0 / sampleRate
+            } else {
+                0.0
+            }
         if (silenceIndex > 0) silenceOffsets.subList(0, silenceIndex).clear()
         lastPositionMs = (position + removedMs).toLong().coerceAtLeast(lastPositionMs)
         return lastPositionMs

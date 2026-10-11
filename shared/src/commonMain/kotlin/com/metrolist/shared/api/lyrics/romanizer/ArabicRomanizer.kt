@@ -554,7 +554,12 @@ private fun romanizeArabicWord(
     commonWords[unvoweled]?.let { if (cleanWord == unvoweled) return it }
 
     checkArticleAndPrepositions(cleanWord)?.let { (prefixRom, remainder) ->
-        val remainderRom = if (remainder.isNotEmpty()) romanizeArabicWord(remainder, hasNextWord, depth + 1) else ""
+        val remainderRom =
+            if (remainder.isNotEmpty()) {
+                romanizeArabicWord(remainder, hasNextWord, depth + 1)
+            } else {
+                ""
+            }
         return prefixRom + remainderRom
     }
 

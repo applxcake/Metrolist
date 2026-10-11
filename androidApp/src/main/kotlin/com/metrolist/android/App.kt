@@ -248,7 +248,11 @@ class App :
 
     private fun setPlaybackServicesEnabled(enabled: Boolean) {
         val state =
-            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
         listOf(MusicService::class.java, DownloadService::class.java).forEach { service ->
             packageManager.setComponentEnabledSetting(
                 ComponentName(this, service),

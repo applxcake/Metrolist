@@ -221,7 +221,12 @@ class AnimatedArtworkService(
                 .sortedByDescending { it.value.cachedAt }
                 .take(MAX_ARTIST_CACHE_ENTRIES)
                 .forEach { (key, entry) ->
-                    val maxAge = if (entry.shortLived) ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS else CACHE_MAX_AGE_SECONDS
+                    val maxAge =
+                        if (entry.shortLived) {
+                            ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS
+                        } else {
+                            CACHE_MAX_AGE_SECONDS
+                        }
                     if (
                         now - entry.cachedAt <= maxAge &&
                         entry.imageUrl?.let(::isTrustedArtworkUrl) != false &&
@@ -290,7 +295,12 @@ class AnimatedArtworkService(
         val generation =
             cacheMutex.withLock {
                 artistCache[cacheKey]?.let { entry ->
-                    val maxAge = if (entry.shortLived) ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS else CACHE_MAX_AGE_SECONDS
+                    val maxAge =
+                        if (entry.shortLived) {
+                            ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS
+                        } else {
+                            CACHE_MAX_AGE_SECONDS
+                        }
                     if (currentTimeSeconds() - entry.cachedAt <= maxAge) return entry.toFetchResult()
                     artistCache.remove(cacheKey)
                 }
@@ -758,12 +768,21 @@ class AnimatedArtworkService(
                 return null
             }
             val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(body)
-            val targetName = if (preserveFullName) normalizeArtistProfileName(artistName) else artistName
+            val targetName =
+                if (preserveFullName) {
+                    normalizeArtistProfileName(artistName)
+                } else {
+                    artistName
+                }
             val matches =
                 parsed.results
                     .filter { result ->
                         val resultName =
-                            if (preserveFullName) normalizeArtistProfileName(result.artistName) else normalizeArtist(result.artistName)
+                            if (preserveFullName) {
+                                normalizeArtistProfileName(result.artistName)
+                            } else {
+                                normalizeArtist(result.artistName)
+                            }
                         resultName == targetName && result.artistId > 0L
                     }.distinctBy { it.artistId }
             if (matches.size > 1) {
@@ -1024,8 +1043,18 @@ class AnimatedArtworkService(
                 ?: return null
 
         val artwork = attributes["artwork"] as? JsonObject
-        val imageUrl = if (includeImage) artwork?.let(::resolveArtistImageUrl) else null
-        val editorialVideo = if (includeVideo) attributes["editorialVideo"] as? JsonObject else null
+        val imageUrl =
+            if (includeImage) {
+                artwork?.let(::resolveArtistImageUrl)
+            } else {
+                null
+            }
+        val editorialVideo =
+            if (includeVideo) {
+                attributes["editorialVideo"] as? JsonObject
+            } else {
+                null
+            }
         val videoAsset =
             listOf("motionArtistWide16x9", "motionArtistFullscreen16x9", "motionArtistSquare1x1")
                 .firstNotNullOfOrNull { key ->

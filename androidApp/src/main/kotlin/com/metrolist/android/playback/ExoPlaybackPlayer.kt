@@ -1875,7 +1875,11 @@ class ExoPlaybackPlayer(
                 }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
-                    if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
+                    if (prepareInBackground) {
+                        candidate.currentPosition.coerceAtLeast(0L)
+                    } else {
+                        targetPosition
+                    }
 
                 if (prepareInBackground) {
                     candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
@@ -2501,7 +2505,12 @@ internal fun buildVideoMediaSource(
             sabrSeekPrerollMs,
             deferStart = cacheDataSource != null,
         ) ?: return null
-    val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
+    val videoUri =
+        if (resource.hasSabrVideo) {
+            "metrolist://sabr-video/${resource.videoId}"
+        } else {
+            resource.videoUrl ?: return null
+        }
     val mimeType = resource.videoMimeType ?: resource.mimeType.takeIf { resource.videoUrl == resource.url }
     return buildStreamingMediaSource(cacheDataSource?.invoke(factory) ?: factory, videoUri, mimeType)
 }
@@ -2588,8 +2597,18 @@ private fun buildDirectDataSourceFactory(
     onResponseStatus: (Int) -> Unit,
     onSourceOpened: (SeekableMediaSource) -> Unit,
 ): DataSource.Factory {
-    val size = if (video) resource.videoContentLengthBytes else resource.contentLengthBytes
-    val url = if (video) checkNotNull(resource.videoUrl) else resource.url
+    val size =
+        if (video) {
+            resource.videoContentLengthBytes
+        } else {
+            resource.contentLengthBytes
+        }
+    val url =
+        if (video) {
+            checkNotNull(resource.videoUrl)
+        } else {
+            resource.url
+        }
     val boundedHttp = url.startsWith("https://")
     if ((boundedHttp || resource.requireBoundedRange || resource.useRangeChunks) && size != null && size > 0L) {
         val source =
@@ -2749,7 +2768,11 @@ private class SeekableMediaDataSource(
         if (length == 0) return 0
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
         val requested =
-            if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
+            if (bytesRemaining == C.LENGTH_UNSET.toLong()) {
+                length
+            } else {
+                minOf(length.toLong(), bytesRemaining).toInt()
+            }
         val count = source.readAtMediaPosition(readPosition, buffer, offset, requested)
         if (count <= 0) return C.RESULT_END_OF_INPUT
         readPosition += count

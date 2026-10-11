@@ -209,7 +209,12 @@ fun StatsScreen() {
                             .substringBefore(" ·")
                             .substringBefore(" •")
                             .trim()
-                    val query = if (artistName.isNotBlank()) "$albumName $artistName" else albumName
+                    val query =
+                        if (artistName.isNotBlank()) {
+                            "$albumName $artistName"
+                        } else {
+                            albumName
+                        }
                     AppState.scope.launch {
                         val foundId =
                             withContext(Dispatchers.IO) {

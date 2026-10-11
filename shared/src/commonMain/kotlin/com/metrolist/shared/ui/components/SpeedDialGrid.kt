@@ -131,7 +131,12 @@ fun SpeedDialGrid(
         surpriseIndex: Int,
     ): String {
         if (showSurprise && index == surpriseIndex) return "speed_dial_surprise"
-        val itemIndex = if (!showSurprise || index < surpriseIndex) index else index - 1
+        val itemIndex =
+            if (!showSurprise || index < surpriseIndex) {
+                index
+            } else {
+                index - 1
+            }
         return canonicalHomeItemId(items[itemIndex])
     }
 
@@ -151,7 +156,12 @@ fun SpeedDialGrid(
                 onItemClick = onItemClick,
             )
         } else {
-            val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
+            val itemIndex =
+                if (!showSurprise || contentIndex < surpriseIndex) {
+                    contentIndex
+                } else {
+                    contentIndex - 1
+                }
             val item = items[itemIndex]
             val enabled = isItemEnabled(item)
             SpeedDialGridItem(
@@ -171,7 +181,12 @@ fun SpeedDialGrid(
 
     if (isLandscape) {
         val rows = 3
-        val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(8) else 0
+        val surpriseIndex =
+            if (surpriseAtEndOfFirstPage) {
+                items.size.coerceAtMost(8)
+            } else {
+                0
+            }
         val landscapeItemSize = landscapeMaxItemSize * (gridItemSize.thumbnailHeight / GridThumbnailHeight)
         val flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start)
         val gridHeight = landscapeItemSize * rows + itemGap * (rows - 1)
@@ -203,7 +218,12 @@ fun SpeedDialGrid(
         BoxWithConstraints(modifier) {
             val layout = speedDialLayout(maxWidth, gridItemSize)
             val itemsPerPage = layout.itemsPerPage
-            val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(itemsPerPage - 1) else 0
+            val surpriseIndex =
+                if (surpriseAtEndOfFirstPage) {
+                    items.size.coerceAtMost(itemsPerPage - 1)
+                } else {
+                    0
+                }
             val tileSize = (maxWidth - itemGap * (layout.columns - 1)) / layout.columns
             val pageHeight = tileSize * layout.rows + itemGap * (layout.rows - 1)
             val pagerState = rememberPagerState(pageCount = { (contentCount + itemsPerPage - 1) / itemsPerPage })

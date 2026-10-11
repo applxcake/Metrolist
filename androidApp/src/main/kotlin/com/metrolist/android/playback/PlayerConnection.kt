@@ -537,7 +537,12 @@ class PlayerConnection(
         val index = queueEntryIndex(state, entryKey) ?: return
         val currentIndex = state.currentIndex.takeIf { it >= 0 } ?: return
         if (index == currentIndex) return
-        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(state.entries.lastIndex)
+        val targetIndex =
+            if (index < currentIndex) {
+                currentIndex
+            } else {
+                (currentIndex + 1).coerceAtMost(state.entries.lastIndex)
+            }
         val song = state.entries[index].song
         val updatedSong =
             song
@@ -958,7 +963,12 @@ class PlayerConnection(
                     song
                 }
             }
-        val action = if (playNext) DcPlaybackAction.PLAY_NEXT else DcPlaybackAction.ADD
+        val action =
+            if (playNext) {
+                DcPlaybackAction.PLAY_NEXT
+            } else {
+                DcPlaybackAction.ADD
+            }
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action, songs = preparedSongs))) return
         val service = musicService
         if (service == null) {

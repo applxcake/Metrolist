@@ -123,7 +123,12 @@ class YouTubeSubtitleLyricsProvider(
                             ) > 0L
                         }
 
-                val words = if (hasWordOffsets) mutableListOf<YouTubeTranscriptWord>() else null
+                val words =
+                    if (hasWordOffsets) {
+                        mutableListOf<YouTubeTranscriptWord>()
+                    } else {
+                        null
+                    }
                 val textBuilder = StringBuilder()
 
                 for (segElement in segs) {

@@ -228,7 +228,11 @@ class LiveInnerTubePlaybackMatrixTest {
         var tokenAvailable = false
         var unavailablePoTokenProviders = emptyList<String>()
         var actualTransport =
-            if (manifest.client.useSabr) PlaybackTransport.SABR.name else PlaybackTransport.DIRECT.name
+            if (manifest.client.useSabr) {
+                PlaybackTransport.SABR.name
+            } else {
+                PlaybackTransport.DIRECT.name
+            }
         return try {
             withTimeout(CASE_TIMEOUT) {
                 stage = "player_config"

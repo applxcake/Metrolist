@@ -151,7 +151,12 @@ interface SongDao {
                 }
             }
         return songsFlow.map { songs ->
-            val limitedSongs = if (limit > 0) songs.take(limit) else songs
+            val limitedSongs =
+                if (limit > 0) {
+                    songs.take(limit)
+                } else {
+                    songs
+                }
             limitedSongs.reversed(descending)
         }
     }

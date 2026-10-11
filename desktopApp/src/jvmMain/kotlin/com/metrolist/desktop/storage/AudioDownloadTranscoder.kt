@@ -189,7 +189,12 @@ internal object AudioDownloadTranscoder {
             val count = planes[0].remaining()
             for (channel in 0 until channels) {
                 val buffer = pending[channel]
-                val grown = if (buffer.size < pendingCount + count) buffer.copyOf(pendingCount + count) else buffer
+                val grown =
+                    if (buffer.size < pendingCount + count) {
+                        buffer.copyOf(pendingCount + count)
+                    } else {
+                        buffer
+                    }
                 planes[channel].duplicate().get(grown, pendingCount, count)
                 pending[channel] = grown
             }

@@ -212,7 +212,12 @@ class FriendsViewModel(
                 }.onFailure { error ->
                     if (requestGeneration != this@FriendsViewModel.generation) return@onFailure
                     val self = selfEntry.await()
-                    val entries = if (self != null) listOf(self) else emptyList()
+                    val entries =
+                        if (self != null) {
+                            listOf(self)
+                        } else {
+                            emptyList()
+                        }
                     _uiState.update {
                         it.copy(
                             friends = entries.toDisplayEntries(nowSeconds),

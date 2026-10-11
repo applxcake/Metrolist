@@ -417,7 +417,12 @@ object MacMenuBarTemplateHelper {
                 val item = invokeMsgSendPointer(items, objectAtIndexSel, i) ?: continue
 
                 val titleNsStr = invokeMsgSendPointer(item, titleSel)
-                val utf8Ptr = if (titleNsStr != null) invokeMsgSendPointer(titleNsStr, utf8StringSel) else null
+                val utf8Ptr =
+                    if (titleNsStr != null) {
+                        invokeMsgSendPointer(titleNsStr, utf8StringSel)
+                    } else {
+                        null
+                    }
                 val rawTitle = utf8Ptr?.getString(0, "UTF-8")
 
                 var appliedSfSymbol = false

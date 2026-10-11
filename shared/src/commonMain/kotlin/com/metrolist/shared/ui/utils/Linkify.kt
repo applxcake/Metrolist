@@ -17,7 +17,12 @@ fun String.toLinkSegments(): List<LinkSegment> {
         val matchStart = match.range.first
         val matchEnd = match.range.last + 1
         val rawUrl = substring(matchStart, matchEnd)
-        val closingQuote = if (matchStart > 0 && this[matchStart - 1] == '\'' && rawUrl.endsWith("'")) "'" else ""
+        val closingQuote =
+            if (matchStart > 0 && this[matchStart - 1] == '\'' && rawUrl.endsWith("'")) {
+                "'"
+            } else {
+                ""
+            }
         val (url, trailingUrlPunctuation) = extractCleanUrlAndTrailing(rawUrl.removeSuffix(closingQuote))
         val trailingPunctuation = trailingUrlPunctuation + closingQuote
         val label = linkLabel(url)
@@ -125,8 +130,18 @@ private fun findLastWord(
 ): Int {
     var idx = text.lastIndexOf(word, ignoreCase = true)
     while (idx >= 0) {
-        val before = if (idx == 0) ' ' else text[idx - 1]
-        val after = if (idx + word.length >= text.length) ' ' else text[idx + word.length]
+        val before =
+            if (idx == 0) {
+                ' '
+            } else {
+                text[idx - 1]
+            }
+        val after =
+            if (idx + word.length >= text.length) {
+                ' '
+            } else {
+                text[idx + word.length]
+            }
         if (!before.isLetterOrDigit() && !after.isLetterOrDigit()) return idx
         idx = text.lastIndexOf(word, idx - 1, ignoreCase = true)
     }
