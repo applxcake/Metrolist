@@ -498,7 +498,7 @@
         <item quantity="one">%1$d Song importiert</item>
         <item quantity="other">%1$d Songs importiert</item>
     </plurals>
-    <string name="backup_restore_export_desc">Exporteinstellungen, Bibliotheksdatenbank, Playlists, Likes und Hörverlauf in eine ZIP-Datei exportieren.</string>
+    <string name="backup_restore_export_desc">Exporteinstellungen, Bibliotheksdatenbank, Playlists, Likes und Hörverlauf in eine ZIP-Datei exportieren</string>
     <string name="backup_restore_import_desc">Stelle ein Metrolist-Backup wieder her. Die App startet nach erfolgreicher Wiederherstellung neu.</string>
     <string name="backup_restore_busy">Wird ausgeführt…</string>
     <string name="backup_sensitive_title">Sensibles Backup</string>
@@ -554,7 +554,7 @@
     <string name="hide_podcasts">Podcasts ausblenden</string>
     <string name="hide_podcasts_desc">Podcasts und Episoden beim Durchsuchen, Suchen und bei der Wiedergabe ausblenden</string>
     <string name="hide_short_songs">Kurze Songs ausblenden</string>
-    <string name="hide_short_songs_desc">Vorschauen, Shorts-Audio und andere Songs unterhalb einer Mindestdauer ausblenden.</string>
+    <string name="hide_short_songs_desc">Vorschauen, Shorts-Audio und andere Songs unterhalb einer Mindestdauer ausblenden</string>
     <string name="minimum_song_duration">Mindestlänge des Songs</string>
     <string name="minimum_song_duration_desc">Songs ausblenden, die kürzer als %1$d Sekunden sind</string>
     <string name="block_ai_slop_artists">Bekannte KI-Künstler blockieren</string>
@@ -2012,7 +2012,7 @@
     <string name="settings_history_playlists_desc">Erstelle wöchentliche und monatliche Playlists aus deinem Hörverlauf. Sie aktualisieren sich automatisch und erscheinen in deiner Bibliothek.</string>
     <string name="history_playlist_weekly">Wöchentliche Top-Songs</string>
     <string name="history_playlist_monthly">Monatliche Top-Songs</string>
-    <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar.</string>
+    <string name="player_canvas_desc">Animierte Canvas-Inhalte im erweiterten Player anzeigen, falls verfügbar</string>
     <string name="language_hinglish">Hinglish (lateinische Schrift)</string>
     <string name="connected_devices">Verbundene Geräte</string>
     <string name="available_devices">Verfügbare Geräte</string>
@@ -2110,4 +2110,15 @@
     <string name="download_paused">Pausiert</string>
     <string name="ui_enhancements">UI-Verbesserungen</string>
     <string name="ui_enhancements_description">Rundere Cover, ausdrucksstarke Künstlerformen und Wiedergabeindikatoren statt Wiedergabeschaltflächen</string>
+    <string name="updates_installing_title">Installiert das Update</string>
+    <string name="updates_installing_description">Lädt das Update herunter und installiert es</string>
+    <string name="ai_provider_group_gateways">Gateways</string>
+    <string name="ai_provider_group_direct">Direkte Anbieter</string>
+    <string name="ai_provider_group_custom">Benutzerdefinierte Endpunkte</string>
+    <string name="ai_provider_group_services">Übersetzungsdienste</string>
+    <string name="ai_connection">Verbindung</string>
+    <string name="ai_models">Modelle</string>
+    <string name="ai_openrouter_oauth_active">Mit OpenRouter angemeldet. Der API-Schlüssel unten wird ignoriert, solange du angemeldet bist.</string>
+    <string name="ai_model_same_as_translation">Wie das Übersetzungsmodell</string>
+    <string name="ai_model_search">Modelle suchen</string>
 </resources>
