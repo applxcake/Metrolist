@@ -1838,7 +1838,7 @@
     <string name="more_options_for">Plus d\u0027options pour %1$s</string>
     <string name="keyboard_shortcuts_sheet">Liste des raccourcis clavier</string>
     <string name="keyboard_shortcuts">Raccourcis clavier</string>
-    <string name="press_x_or_esc_to_dismiss">Appuyez sur %1$s ` ou Échap pour annuler</string>
+    <string name="press_x_or_esc_to_dismiss">Appuyez sur %1$s + ` ou Échap pour quitter</string>
     <string name="search_shortcuts">Rechercher un raccourci…</string>
     <string name="no_shortcuts_matching">Aucun raccourci correspondant à %1$s</string>
     <string name="or">ou</string>
@@ -1864,8 +1864,8 @@
     <string name="shortcut_toggle_queue">Afficher la file d\'attente</string>
     <string name="shortcut_toggle_device_connect">Afficher les appareils connectés</string>
     <string name="shortcut_open_settings">Ouvrir les paramètres</string>
-    <string name="shortcut_toggle_shortcuts">Afficher la liste des raccourcis</string>
-    <string name="shortcut_reload_app">Recharger l\u0027application</string>
+    <string name="shortcut_toggle_shortcuts">Ouvrir la liste des raccourcis</string>
+    <string name="shortcut_reload_app">Recharger l\'application</string>
     <string name="ai_translation">Traduction par IA</string>
     <string name="display_gaps_between_sections">Affiche des espaces entre les sections de paroles</string>
     <string name="download_album">Télécharger l\u0027album</string>
@@ -2005,5 +2005,10 @@
     <string name="import_action_choose_file">Sélectionnez un fichier</string>
     <string name="onboarding_account_picture">Photo de profil de %1$s</string>
     <string name="shortcut_jump_percent" formatted="false">Accéder au pourcentage d\'avancement de 0 à 90%</string>
-    <string name="shortcut_developer_log">Ouvrir la visionneuse de journaux</string>
+    <string name="shortcut_developer_log">Ouvrir la visionneuse de journaux développeurs</string>
+    <string name="update_downloading_manager">Téléchargement du gestionnaire de mises à jour</string>
+    <string name="update_failed">Échec de la mise à jour</string>
+    <string name="update_available">Mise à jour disponible</string>
+    <string name="update_version_available">La version %1$s est disponible</string>
+    <string name="monthly_audience_short">auditeurs mensuels</string>
 </resources>
