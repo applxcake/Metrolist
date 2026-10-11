@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +44,16 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -66,8 +70,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -98,7 +103,6 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.fadingEdge
-import com.metrolist.shared.ui.utils.modifier.springPlacement
 import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -108,8 +112,11 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private const val LYRICS_ANCHOR_RATIO = 0.5f
+private const val LYRICS_MAX_BLOCK_RATIO = 0.6f // taller active runs anchor on the target line only
+private const val STAGGER_LEAD_MAX_MS = 250L
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
@@ -135,7 +142,7 @@ internal suspend fun animateLyricsItemAppearance(
 ) {
     manualScrolling.collectLatest { manual ->
         if (manual) {
-            alpha.snapTo(1f)
+            alpha.animateTo(1f, tween(250))
         } else if (alpha.value < 1f) {
             delay(100L.milliseconds)
             alpha.animateTo(1f, tween(200))
@@ -285,19 +292,19 @@ fun LyricsView(
         }
 
     val activeIndicesList by
-        remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced) {
-            derivedStateOf(structuralEqualityPolicy()) {
-                if (!isLrcSynced || retimedLyrics.isEmpty()) {
-                    emptyList()
-                } else {
-                    findActiveRetimedLineIndices(
-                        retimedLyrics,
-                        adjustedEndMaxByIndex,
-                        lyricsPositionState.value + HIGHLIGHT_LOOK_AHEAD_MS,
-                    )
-                }
+    remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
+                emptyList()
+            } else {
+                findActiveRetimedLineIndices(
+                    retimedLyrics,
+                    adjustedEndMaxByIndex,
+                    lyricsPositionState.value + HIGHLIGHT_LOOK_AHEAD_MS,
+                )
             }
         }
+    }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
     var lastActiveLineIndex by remember(songId, lyrics, timingOffsetMs) {
@@ -306,22 +313,28 @@ fun LyricsView(
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 0
             } else {
-                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentActiveIndices =
+                    findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
                 calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
             }
         mutableIntStateOf(initialIdx.coerceAtLeast(0))
     }
 
-    val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
-    val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
+    var staggerLeadMs by remember(currentSongKey) { mutableLongStateOf(0L) }
 
     val scrollLookAheadMsState =
         remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, lastActiveLineIndex) {
             derivedStateOf {
                 val lyricsPosition = lyricsPositionState.value
                 if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf SCROLL_LOOK_AHEAD_MIN_MS
-                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, lyricsPosition)
-                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, lyricsPosition, lastActiveLineIndex)
+                val currentActiveIndices =
+                    findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, lyricsPosition)
+                val currentIdx = calculatePrimaryRetimedLineIndex(
+                    retimedLyrics,
+                    currentActiveIndices,
+                    lyricsPosition,
+                    lastActiveLineIndex
+                )
                 if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
                     val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
                     val gap = retimedLyrics[currentIdx + 1].entry.time - rawEnd
@@ -344,27 +357,47 @@ fun LyricsView(
         }
 
     val predictiveLineIndex by
-        remember(lyricsPositionState, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, scrollLookAheadMsState, lastActiveLineIndex) {
-            derivedStateOf {
-                if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf -1
-                val predictiveTime = lyricsPositionState.value + scrollLookAheadMsState.value
-                val activeIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
-                calculatePrimaryRetimedLineIndex(retimedLyrics, activeIndices, predictiveTime, lastActiveLineIndex)
-            }
+    remember(
+        lyricsPositionState,
+        retimedLyrics,
+        adjustedEndMaxByIndex,
+        isLrcSynced,
+        scrollLookAheadMsState,
+        lastActiveLineIndex
+    ) {
+        derivedStateOf {
+            if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf -1
+            val predictiveTime = lyricsPositionState.value + scrollLookAheadMsState.value + staggerLeadMs
+            val activeIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
+            calculatePrimaryRetimedLineIndex(retimedLyrics, activeIndices, predictiveTime, lastActiveLineIndex)
         }
+    }
 
     LaunchedEffect(predictiveLineIndex) {
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
     }
 
     val scrollTargetState =
-        remember(lyricsItemIndex, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, shouldFollowPlayback, lyricsPositionState) {
+        remember(
+            lyricsItemIndex,
+            retimedLyrics,
+            adjustedEndMaxByIndex,
+            isLrcSynced,
+            shouldFollowPlayback,
+            lyricsPositionState
+        ) {
             derivedStateOf {
                 val currentLyricsPos = lyricsPositionState.value
                 if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf LyricsScrollTarget(-1, emptyList())
-                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentActiveIndices =
+                    findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
                 val currentIdx =
-                    calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, lastActiveLineIndex)
+                    calculatePrimaryRetimedLineIndex(
+                        retimedLyrics,
+                        currentActiveIndices,
+                        currentLyricsPos,
+                        lastActiveLineIndex
+                    )
                 val scrollLookAhead: Long =
                     if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
                         val rawEnd = retimedLyrics[currentIdx].actualEndTimeMs
@@ -373,10 +406,17 @@ fun LyricsView(
                     } else {
                         SCROLL_LOOK_AHEAD_MIN_MS
                     }
-                val predictiveTime = currentLyricsPos + scrollLookAhead
-                val predictiveActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
-                val predIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, predictiveActiveIndices, predictiveTime, lastActiveLineIndex)
-                val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, predIdx, currentLyricsPos, shouldFollowPlayback)
+                val predictiveTime = currentLyricsPos + scrollLookAhead + staggerLeadMs
+                val predictiveActiveIndices =
+                    findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
+                val predIdx = calculatePrimaryRetimedLineIndex(
+                    retimedLyrics,
+                    predictiveActiveIndices,
+                    predictiveTime,
+                    lastActiveLineIndex
+                )
+                val playbackIdx =
+                    calculateLyricsPlaybackListIndex(lyricsItemIndex, predIdx, currentLyricsPos, shouldFollowPlayback)
 
                 val highlightActiveIndices =
                     findActiveRetimedLineIndices(
@@ -394,13 +434,21 @@ fun LyricsView(
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 0
             } else {
-                val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
-                val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
-                val playbackIdx = calculateLyricsPlaybackListIndex(lyricsItemIndex, currentIdx, currentLyricsPos, shouldFollowPlayback)
+                val currentActiveIndices =
+                    findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
+                val currentIdx =
+                    calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentLyricsPos, 0)
+                val playbackIdx = calculateLyricsPlaybackListIndex(
+                    lyricsItemIndex,
+                    currentIdx,
+                    currentLyricsPos,
+                    shouldFollowPlayback
+                )
                 playbackIdx.coerceAtLeast(0)
             }
         }
-    val lazyListState = key(currentSongKey) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
+    val lazyListState =
+        key(currentSongKey) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
 
     val scrollInCode = remember(currentSongKey) { mutableStateOf(false) }
     val isDragged = key(currentSongKey) { lazyListState.interactionSource.collectIsDraggedAsState() }
@@ -422,6 +470,11 @@ fun LyricsView(
             }
         }
 
+    val scrollShifter = remember(currentSongKey) { LyricsScrollShifter() }
+    LaunchedEffect(scrollShifter) { scrollShifter.runClock() }
+    val linesBefore = remember(processedItems) { buildLinesBefore(processedItems) }
+    val latestLinesBefore by rememberUpdatedState(linesBefore)
+
     BoxWithConstraints(
         modifier =
             modifier
@@ -441,9 +494,9 @@ fun LyricsView(
         val density = LocalDensity.current
         val keepAliveZoneDp =
             (
-                LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
-                    ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
-            ).coerceAtMost(with(density) { constraints.maxHeight.toDp() })
+                    LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
+                            ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
+                    ).coerceAtMost(with(density) { constraints.maxHeight.toDp() })
         val keepAliveZonePx = with(density) { keepAliveZoneDp.roundToPx() }
 
         val topPaddingDp = with(density) { anchorY.toDp() } + keepAliveZoneDp
@@ -461,6 +514,14 @@ fun LyricsView(
             isAutoScrollEnabled,
             isSelectionMode,
         ) {
+            var isFirstPass = true
+            var lastTargetIndex = -1
+            var lastSettledTarget: LyricsScrollTarget? = null
+            var lastActiveIndices: List<Int> = emptyList()
+            var lastViewportH = -1
+            var lastViewportW = -1
+            var lastPositionMs = lyricsPositionState.value
+            var lastMark = TimeSource.Monotonic.markNow()
             snapshotFlow {
                 if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                 val target = scrollTargetState.value
@@ -475,48 +536,140 @@ fun LyricsView(
                 val target = snapshot.target
                 val targetIndex = target.playbackListIndex
                 if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
+                val viewportChanged =
+                    snapshot.viewportHeight != lastViewportH || snapshot.viewportWidth != lastViewportW
+                val activeChanged = target.activeIndices != lastActiveIndices
+                if (targetIndex == lastTargetIndex && !viewportChanged && !activeChanged) return@collect
+                lastActiveIndices = target.activeIndices
+                lastViewportH = snapshot.viewportHeight
+                lastViewportW = snapshot.viewportWidth
+                if (target != lastSettledTarget) {
+                    lastSettledTarget = target
+                    repeat(2) { withFrameNanos { } }
+                    if (isManualScrolling.value) return@collect
+                }
                 if (!scrollInCode.value) {
+                    var lockMs = 0L
                     try {
                         scrollInCode.value = true
 
-                        val blockListIndices =
+                        val highlightListIndices =
                             target.activeIndices
                                 .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                                .ifEmpty { listOf(targetIndex) }
+                        val blockListIndices =
+                            if (targetIndex in highlightListIndices) highlightListIndices else listOf(targetIndex)
 
                         var items = lazyListState.layoutInfo.visibleItemsInfo
-                        var blockItems = items.filter { it.index in blockListIndices }
 
                         // If item is offscreen or unmeasured, scroll to it first so Compose measures it
-                        if (blockItems.isEmpty()) {
-                            lazyListState.scrollToItem(targetIndex, 0)
+                        val wasUnmeasured = items.none { it.index == targetIndex }
+                        if (wasUnmeasured) {
+                            if (items.isEmpty()) {
+                                scrollShifter.suppress(0L)
+                                lazyListState.scrollToItem(targetIndex, 0)
+                            } else {
+                                scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
+                                lazyListState.animateScrollToItem(targetIndex, 0)
+                            }
                             items = lazyListState.layoutInfo.visibleItemsInfo
-                            blockItems = items.filter { it.index in blockListIndices }
                         }
 
-                        val targetCenter =
-                            if (blockItems.isNotEmpty()) {
-                                val top = blockItems.minOf { it.offset }
-                                val contentBottom = blockItems.maxOf { it.offset + it.size } - gapPx
-                                (top + contentBottom) / 2
+                        val visibleTop = lazyListState.layoutInfo.viewportStartOffset + keepAliveZonePx
+                        if (items.isNotEmpty()) {
+                            val stepsAboveAnchor =
+                                items.count {
+                                    it.offset + it.size > visibleTop &&
+                                            it.offset + it.size / 2 < visibleTop + anchorPx &&
+                                            processedItems.getOrNull(it.index) is LyricsListItem.Line
+                                }
+                            staggerLeadMs =
+                                (stepsAboveAnchor * calculateScrollDelayIncrement(
+                                    calculateScrollDuration(
+                                        scrollLookAheadMsState.value
+                                    )
+                                ))
+                                    .toLong()
+                                    .coerceAtMost(STAGGER_LEAD_MAX_MS)
+                        }
+
+                        val activeSet = HashSet<Int>(blockListIndices).apply { add(targetIndex) }
+                        var runStart = targetIndex
+                        while ((runStart - 1) in activeSet) runStart--
+                        var runEnd = targetIndex
+                        while ((runEnd + 1) in activeSet) runEnd++
+                        val runItems = items.filter { it.index in runStart..runEnd }
+                        val targetItem = items.firstOrNull { it.index == targetIndex }
+                        val targetItemCenter = targetItem?.let { it.offset + (it.size - gapPx) / 2 }
+                        val runCenter =
+                            if (runItems.size == runEnd - runStart + 1 && runItems.isNotEmpty()) {
+                                val top = runItems.minOf { it.offset }
+                                val bottom = runItems.maxOf { it.offset + it.size } - gapPx
+                                if (bottom - top <= viewportHeightPx * LYRICS_MAX_BLOCK_RATIO) (top + bottom) / 2 else null
                             } else {
                                 null
                             }
-                        val targetItem = items.firstOrNull { it.index == targetIndex }
                         val scrollOffset =
-                            (targetCenter ?: targetItem?.let { it.offset + (it.size - gapPx) / 2 })?.minus(
+                            (runCenter ?: targetItemCenter)?.minus(
                                 lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
                             )
 
+                        val positionMs = lyricsPositionState.value
+                        val positionDelta = positionMs - lastPositionMs
+                        val elapsedMs = lastMark.elapsedNow().inWholeMilliseconds
+                        val positionJumped = abs(positionDelta) > 1000L && abs(positionDelta - elapsedMs) > 1000L
+                        lastPositionMs = positionMs
+                        lastMark = TimeSource.Monotonic.markNow()
+
                         if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
-                            lazyListState.scrollBy(scrollOffset.toFloat())
+                            val offsetPx = scrollOffset.toFloat()
+                            val visibleBottom = visibleTop + viewportHeightPx
+                            val firstVisibleIndex =
+                                items.firstOrNull { it.offset + it.size > visibleTop }?.index ?: targetIndex
+                            val lastVisibleIndex =
+                                items.lastOrNull { it.offset < visibleBottom }?.index ?: targetIndex
+                            when {
+                                isFirstPass || positionJumped || wasUnmeasured ||
+                                        abs(offsetPx) > viewportHeightPx * LYRICS_FAR_JUMP_VIEWPORTS -> {
+                                    scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
+                                    lazyListState.animateScrollBy(
+                                        offsetPx,
+                                        tween(LYRICS_FORCED_SCROLL_MS, easing = LyPlusScrollEasing),
+                                    )
+                                }
+
+                                else -> {
+                                    val durationMs = calculateScrollDuration(scrollLookAheadMsState.value)
+                                    val previousIndex = if (lastTargetIndex >= 0) lastTargetIndex else targetIndex
+                                    val scrollingDown =
+                                        when {
+                                            targetIndex > previousIndex -> true
+                                            targetIndex < previousIndex -> false
+                                            else -> offsetPx >= 0f
+                                        }
+                                    val delayIncrementMs = calculateScrollDelayIncrement(durationMs)
+                                    val stagger =
+                                        LyricsScrollStagger(
+                                            scrollingDown = scrollingDown,
+                                            referenceIndex = if (scrollingDown) firstVisibleIndex else lastVisibleIndex,
+                                            durationMs = durationMs,
+                                            delayIncrementMs = delayIncrementMs,
+                                            linesBefore = latestLinesBefore,
+                                        )
+                                    scrollShifter.arm(stagger)
+                                    val consumed = lazyListState.scrollBy(offsetPx)
+                                    if (abs(consumed) > 0.5f) lockMs = LYRICS_SCROLL_LOCK_MS
+                                }
+                            }
                         }
+                        isFirstPass = false
+                        lastTargetIndex = targetIndex
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                     } finally {
                         scrollInCode.value = false
                     }
+                    if (lockMs > 0L) delay(lockMs.milliseconds)
                 }
             }
         }
@@ -621,228 +774,242 @@ fun LyricsView(
                             }
                         }
                     } else {
-                        LookaheadScope {
-                            LazyColumn(
-                                state = lazyListState,
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .nestedScroll(manualScrollConnection)
-                                        .layout { measurable, constraints ->
-                                            val requestedHeight =
-                                                (constraints.maxHeight.toLong() + keepAliveZonePx.toLong() * 2)
-                                                    .coerceAtMost(Int.MAX_VALUE.toLong())
-                                                    .toInt()
-                                            val placeable =
-                                                measurable.measure(
-                                                    Constraints.fitPrioritizingWidth(
-                                                        constraints.minWidth,
-                                                        constraints.maxWidth,
-                                                        constraints.minHeight,
-                                                        requestedHeight,
-                                                    ),
-                                                )
-                                            layout(constraints.maxWidth, constraints.maxHeight) {
-                                                placeable.place(0, -minOf(keepAliveZonePx, (placeable.height - constraints.maxHeight) / 2))
-                                            }
-                                        },
-                                contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
-                            ) {
-                                itemsIndexed(
-                                    items = processedItems,
-                                    key = { _, item ->
-                                        when (item) {
-                                            is LyricsListItem.Line -> "line_${item.index}"
-                                            is LyricsListItem.Indicator -> "ind_${item.afterLineIndex}_${item.gapStartMs}"
-                                            is LyricsListItem.Provider -> "prov_${item.name}_${item.songwriters.joinToString(",")}"
-                                        }
-                                    },
-                                ) { index, listItem ->
-                                    val itemKey =
-                                        when (listItem) {
-                                            is LyricsListItem.Line -> "line_${listItem.index}"
-                                            is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}_${listItem.gapStartMs}"
-                                            is LyricsListItem.Provider -> "prov_${listItem.name}_${listItem.songwriters.joinToString(",")}"
-                                        }
-                                    val itemStiffness =
-                                        when (listItem) {
-                                            is LyricsListItem.Line -> {
-                                                val distanceWeight =
-                                                    max(
-                                                        0,
-                                                        max(
-                                                            activeBlockStart - listItem.index,
-                                                            listItem.index - activeBlockEnd,
-                                                        ),
-                                                    )
-                                                (120f - distanceWeight * 40f).coerceAtLeast(40f)
-                                            }
-
-                                            else -> {
-                                                120f
-                                            }
-                                        }
-                                    val itemAlpha =
-                                        remember(itemKey) {
-                                            Animatable(
-                                                Snapshot.withoutReadObservation {
-                                                    if (isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled) 1f else 0f
-                                                },
+                        LazyColumn(
+                            state = lazyListState,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(manualScrollConnection)
+                                    .layout { measurable, constraints ->
+                                        val requestedHeight =
+                                            (constraints.maxHeight.toLong() + keepAliveZonePx.toLong() * 2)
+                                                .coerceAtMost(Int.MAX_VALUE.toLong())
+                                                .toInt()
+                                        val placeable =
+                                            measurable.measure(
+                                                Constraints.fitPrioritizingWidth(
+                                                    constraints.minWidth,
+                                                    constraints.maxWidth,
+                                                    constraints.minHeight,
+                                                    requestedHeight,
+                                                ),
+                                            )
+                                        layout(constraints.maxWidth, constraints.maxHeight) {
+                                            placeable.place(
+                                                0,
+                                                -minOf(keepAliveZonePx, (placeable.height - constraints.maxHeight) / 2)
                                             )
                                         }
-                                    LaunchedEffect(itemKey, isManualScrolling, isSelectionMode) {
-                                        animateLyricsItemAppearance(
-                                            itemAlpha,
-                                            snapshotFlow { isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled },
+                                    },
+                            contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                        ) {
+                            itemsIndexed(
+                                items = processedItems,
+                                key = { _, item ->
+                                    when (item) {
+                                        is LyricsListItem.Line -> "line_${item.index}"
+                                        is LyricsListItem.Indicator -> "ind_${item.afterLineIndex}_${item.gapStartMs}"
+                                        is LyricsListItem.Provider -> "prov_${item.name}_${
+                                            item.songwriters.joinToString(
+                                                ","
+                                            )
+                                        }"
+                                    }
+                                },
+                            ) { index, listItem ->
+                                val itemKey =
+                                    when (listItem) {
+                                        is LyricsListItem.Line -> "line_${listItem.index}"
+                                        is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}_${listItem.gapStartMs}"
+                                        is LyricsListItem.Provider -> "prov_${listItem.name}_${
+                                            listItem.songwriters.joinToString(
+                                                ","
+                                            )
+                                        }"
+                                    }
+                                val itemAlpha =
+                                    remember(itemKey) {
+                                        Animatable(
+                                            Snapshot.withoutReadObservation {
+                                                if (isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled) 1f else 0f
+                                            },
                                         )
                                     }
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .springPlacement(
-                                                    lookaheadScope = this@LookaheadScope,
-                                                    itemKey = itemKey,
-                                                    isManualScrolling = isManualScrolling,
-                                                    stiffness = itemStiffness,
-                                                ).graphicsLayer {
-                                                    alpha =
-                                                        if (isSelectionMode || isManualScrolling.value ||
-                                                            !isAutoScrollEnabled
-                                                        ) {
-                                                            1f
-                                                        } else {
-                                                            itemAlpha.value
-                                                        }
-                                                },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        when (listItem) {
-                                            is LyricsListItem.Indicator -> {
-                                                val lyricsPosition = lyricsPositionState.value
-                                                val visible =
-                                                    isAutoScrollEnabled && !isSelectionMode && lyricsPosition >= listItem.gapStartMs &&
-                                                        lyricsPosition < listItem.gapEndMs
-                                                IntervalIndicator(
-                                                    gapStartMs = listItem.gapStartMs,
-                                                    gapEndMs = listItem.gapEndMs,
-                                                    currentPositionMs = if (isAutoScrollEnabled) lyricsPosition else listItem.gapStartMs,
-                                                    visible = visible,
-                                                    color = textColor,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .wrapContentWidth(Alignment.CenterHorizontally),
-                                                )
-                                            }
-
-                                            is LyricsListItem.Line -> {
-                                                val entry = listItem.entry
-                                                val idx = listItem.index
-                                                val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
-                                                val signedDistance =
-                                                    if (!isLrcSynced) {
-                                                        0
-                                                    } else if (predictiveLineIndex >=
-                                                        0
-                                                    ) {
-                                                        idx - predictiveLineIndex
-                                                    } else {
-                                                        idx - lastActiveLineIndex
-                                                    }
-                                                val lineDistance = abs(signedDistance)
-                                                val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
-                                                val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
-                                                val isInteractive =
-                                                    isSelectionMode || Settings.shared.lyricsClickToSeek || onShareSelection != null
-
-                                                val seekLine =
-                                                    remember(
-                                                        isSelectionMode,
-                                                        idx,
-                                                        entry.time,
-                                                        entry.text,
-                                                        timingOffsetMs,
-                                                        onSeek,
-                                                        onToggleSelection,
-                                                    ) {
-                                                        {
-                                                            if (isSelectionMode) {
-                                                                if (entry.text.isNotBlank()) onToggleSelection(idx)
-                                                            } else if (Settings.shared.lyricsClickToSeek) {
-                                                                onSeek(lyricsSeekPositionForOffset(entry.time, timingOffsetMs))
-                                                                if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
-                                                            }
-                                                        }
-                                                    }
-
-                                                Box(
-                                                    modifier = Modifier.fillMaxWidth().padding(bottom = LYRICS_ITEM_GAP_DP),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    InlineLyricsLine(
-                                                        entry = entry,
-                                                        isActive = isActive,
-                                                        signedDistance = signedDistance,
-                                                        distance = lineDistance,
-                                                        staggerDelayMs = staggerDelayMs,
-                                                        currentPosition = {
-                                                            if (isLrcSynced && lineDistance <= 2) lyricsPositionState.value else 0L
-                                                        },
-                                                        adjustedEndTimeMs = adjustedEndTimeMs,
-                                                        isAutoScrollEnabled = isAutoScrollEnabled,
-                                                        isLrcSynced = isLrcSynced,
-                                                        onSeek = seekLine,
-                                                        onLongClick =
-                                                            if (onShareSelection != null &&
-                                                                entry.text.isNotBlank()
-                                                            ) {
-                                                                ({ selection.select(idx) })
-                                                            } else {
-                                                                null
-                                                            },
-                                                        isInteractive = isInteractive,
-                                                        isSelected = selectedIndices.contains(idx),
-                                                        isSelectionMode = isSelectionMode,
-                                                        alignment = lineAlignments[idx] ?: TextAlign.Start,
-                                                        textSizeMultiplier = textSizeMultiplier,
-                                                        textColor = textColor,
-                                                        textMeasurer = textMeasurer,
-                                                        isPlaying = isPlaying,
+                                LaunchedEffect(itemKey, isManualScrolling, isSelectionMode) {
+                                    animateLyricsItemAppearance(
+                                        itemAlpha,
+                                        snapshotFlow { isSelectionMode || isManualScrolling.value || !isAutoScrollEnabled },
+                                    )
+                                }
+                                val flip = remember(itemKey) { LyricsItemFlip() }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .onPlaced { coordinates ->
+                                                if (!isSelectionMode && (isManualScrolling.value || !isAutoScrollEnabled)) {
+                                                    scrollShifter.onPlacedWhileScrolling(
+                                                        flip = flip,
+                                                        index = index,
+                                                        top = coordinates.positionInParent().y,
+                                                    )
+                                                } else {
+                                                    scrollShifter.onPlaced(
+                                                        flip = flip,
+                                                        index = index,
+                                                        top = coordinates.positionInParent().y,
+                                                        enabled = !isSelectionMode && isAutoScrollEnabled && !isManualScrolling.value,
                                                     )
                                                 }
-                                            }
+                                            }.graphicsLayer {
+                                                alpha = if (isSelectionMode) 1f else itemAlpha.value
+                                                translationY =
+                                                    if (isSelectionMode) {
+                                                        0f
+                                                    } else {
+                                                        scrollShifter.translationFor(flip)
+                                                    }
+                                            },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    when (listItem) {
+                                        is LyricsListItem.Indicator -> {
+                                            val lyricsPosition = lyricsPositionState.value
+                                            val visible =
+                                                isAutoScrollEnabled && !isSelectionMode && lyricsPosition >= listItem.gapStartMs &&
+                                                        lyricsPosition < listItem.gapEndMs
+                                            IntervalIndicator(
+                                                gapStartMs = listItem.gapStartMs,
+                                                gapEndMs = listItem.gapEndMs,
+                                                currentPositionMs = if (isAutoScrollEnabled) lyricsPosition else listItem.gapStartMs,
+                                                visible = visible,
+                                                animateClose = isAutoScrollEnabled && !isSelectionMode,
+                                                color = textColor,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .wrapContentWidth(Alignment.CenterHorizontally),
+                                            )
+                                        }
 
-                                            is LyricsListItem.Provider -> {
-                                                Column(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 12.dp)
-                                                            .padding(top = 8.dp, bottom = 32.dp),
+                                        is LyricsListItem.Line -> {
+                                            val entry = listItem.entry
+                                            val idx = listItem.index
+                                            val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
+                                            val signedDistance =
+                                                if (!isLrcSynced) {
+                                                    0
+                                                } else if (predictiveLineIndex >=
+                                                    0
                                                 ) {
-                                                    if (listItem.songwriters.isNotEmpty()) {
-                                                        Text(
-                                                            text = formatWrittenByText(listItem.songwriters, lyricsWrittenBy),
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            color = secondaryTextColor,
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            textAlign = providerTextAlign,
-                                                        )
+                                                    idx - predictiveLineIndex
+                                                } else {
+                                                    idx - lastActiveLineIndex
+                                                }
+                                            val lineDistance = abs(signedDistance)
+                                            val staggerDelayMs =
+                                                (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
+                                            val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
+                                            val isInteractive =
+                                                isSelectionMode || Settings.shared.lyricsClickToSeek || onShareSelection != null
+
+                                            val seekLine =
+                                                remember(
+                                                    isSelectionMode,
+                                                    idx,
+                                                    entry.time,
+                                                    entry.text,
+                                                    timingOffsetMs,
+                                                    onSeek,
+                                                    onToggleSelection,
+                                                ) {
+                                                    {
+                                                        if (isSelectionMode) {
+                                                            if (entry.text.isNotBlank()) onToggleSelection(idx)
+                                                        } else if (Settings.shared.lyricsClickToSeek) {
+                                                            onSeek(
+                                                                lyricsSeekPositionForOffset(
+                                                                    entry.time,
+                                                                    timingOffsetMs
+                                                                )
+                                                            )
+                                                            if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled =
+                                                                true
+                                                        }
                                                     }
-                                                    if (!listItem.name.isNullOrEmpty()) {
-                                                        Text(
-                                                            text = lyricsProvidedBy(listItem.name),
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = secondaryTextColor,
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(top = if (listItem.songwriters.isNotEmpty()) 4.dp else 0.dp),
-                                                            textAlign = providerTextAlign,
-                                                        )
-                                                    }
+                                                }
+
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = LYRICS_ITEM_GAP_DP),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                InlineLyricsLine(
+                                                    entry = entry,
+                                                    isActive = isActive,
+                                                    signedDistance = signedDistance,
+                                                    distance = lineDistance,
+                                                    staggerDelayMs = staggerDelayMs,
+                                                    currentPosition = {
+                                                        if (isLrcSynced && lineDistance <= 2) lyricsPositionState.value else 0L
+                                                    },
+                                                    adjustedEndTimeMs = adjustedEndTimeMs,
+                                                    isAutoScrollEnabled = isAutoScrollEnabled,
+                                                    isLrcSynced = isLrcSynced,
+                                                    onSeek = seekLine,
+                                                    onLongClick =
+                                                        if (onShareSelection != null &&
+                                                            entry.text.isNotBlank()
+                                                        ) {
+                                                            ({ selection.select(idx) })
+                                                        } else {
+                                                            null
+                                                        },
+                                                    isInteractive = isInteractive,
+                                                    isSelected = selectedIndices.contains(idx),
+                                                    isSelectionMode = isSelectionMode,
+                                                    alignment = lineAlignments[idx] ?: TextAlign.Start,
+                                                    textSizeMultiplier = textSizeMultiplier,
+                                                    textColor = textColor,
+                                                    textMeasurer = textMeasurer,
+                                                    isPlaying = isPlaying,
+                                                    flipShifter = scrollShifter,
+                                                    flipIndex = index,
+                                                )
+                                            }
+                                        }
+
+                                        is LyricsListItem.Provider -> {
+                                            Column(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp)
+                                                        .padding(top = 8.dp, bottom = 32.dp),
+                                            ) {
+                                                if (listItem.songwriters.isNotEmpty()) {
+                                                    Text(
+                                                        text = formatWrittenByText(
+                                                            listItem.songwriters,
+                                                            lyricsWrittenBy
+                                                        ),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = secondaryTextColor,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        textAlign = providerTextAlign,
+                                                    )
+                                                }
+                                                if (!listItem.name.isNullOrEmpty()) {
+                                                    Text(
+                                                        text = lyricsProvidedBy(listItem.name),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = secondaryTextColor,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(top = if (listItem.songwriters.isNotEmpty()) 4.dp else 0.dp),
+                                                        textAlign = providerTextAlign,
+                                                    )
                                                 }
                                             }
                                         }
@@ -872,11 +1039,22 @@ fun LyricsView(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(Res.string.lyrics_share_selected_count, selectedIndices.size, LYRICS_SHARE_LINE_LIMIT),
+                            stringResource(
+                                Res.string.lyrics_share_selected_count,
+                                selectedIndices.size,
+                                LYRICS_SHARE_LINE_LIMIT
+                            ),
                             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                         )
                         TextButton(onClick = selection::clear) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(onClick = { onShareSelection?.invoke(selectedLyricsText(lyrics, selectedIndices)) }) {
+                        TextButton(onClick = {
+                            onShareSelection?.invoke(
+                                selectedLyricsText(
+                                    lyrics,
+                                    selectedIndices
+                                )
+                            )
+                        }) {
                             Text(stringResource(Res.string.share))
                         }
                     }

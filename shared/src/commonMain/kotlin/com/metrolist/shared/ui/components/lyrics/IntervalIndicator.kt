@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun IntervalIndicator(
@@ -25,23 +29,29 @@ internal fun IntervalIndicator(
     gapEndMs: Long,
     currentPositionMs: Long,
     visible: Boolean,
+    animateClose: Boolean = true,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
     val animAlpha = remember { Animatable(0f) }
-    val rowHeightPx = remember { Animatable(0f) }
+    var open by remember { mutableStateOf(visible) }
 
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, animateClose) {
         if (visible) {
-            rowHeightPx.animateTo(1f, tween(200))
+            open = true
             animAlpha.animateTo(1f, tween(200))
+        } else if (animateClose) {
+            animAlpha.animateTo(0f, tween(300))
+            delay(550L.milliseconds)
+            open = false
         } else {
-            animAlpha.animateTo(0f, tween(200))
-            rowHeightPx.animateTo(0f, tween(200))
+            animAlpha.snapTo(0f)
+            open = false
         }
     }
 
     val targetHeightDp = 72.dp
+    val rowFactor = if (open) 1f else 0f
 
     val progress =
         if (gapEndMs > gapStartMs) {
@@ -59,8 +69,8 @@ internal fun IntervalIndicator(
     Box(
         modifier =
             modifier
-                .height(targetHeightDp * rowHeightPx.value)
-                .padding(bottom = 16.dp * rowHeightPx.value)
+                .height(targetHeightDp * rowFactor)
+                .padding(bottom = 16.dp * rowFactor)
                 .graphicsLayer {
                     this.alpha = animAlpha.value
                     this.clip = true
@@ -72,7 +82,12 @@ internal fun IntervalIndicator(
             modifier =
                 Modifier
                     .size(36.dp)
-                    .graphicsLayer { this.alpha = animAlpha.value },
+                    .graphicsLayer {
+                        this.alpha = animAlpha.value
+                        val scale = 0.6f + 0.4f * animAlpha.value
+                        scaleX = scale
+                        scaleY = scale
+                    },
             color = color,
             trackColor = color.copy(alpha = 0.4f),
         )

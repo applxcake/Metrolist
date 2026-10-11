@@ -324,7 +324,16 @@ fun songMediaMenuModel(
     return MediaMenuModel(
         title = song.title,
         subtitle = song.artists.joinToString(", ") { it.displayName },
-        subtitleLinks = artistLinksText(song.artists, onGoToArtist?.let { go -> { id -> go(id); onDismiss() } }),
+        subtitleLinks =
+            artistLinksText(
+                song.artists,
+                onGoToArtist?.let { go ->
+                    { id ->
+                        go(id)
+                        onDismiss()
+                    }
+                },
+            ),
         thumbnail = song.thumbnail,
         isExplicit = song.isExplicit,
         headerActions = headerActions,
@@ -361,7 +370,16 @@ fun albumMediaMenuModel(
     return collectionMediaMenuModel(
         title = album.title,
         subtitle = album.artists.joinToString(", ") { it.displayName },
-        subtitleLinks = artistLinksText(album.artists, onGoToArtist?.let { go -> { id -> go(id); onDismiss() } }),
+        subtitleLinks =
+            artistLinksText(
+                album.artists,
+                onGoToArtist?.let { go ->
+                    { id ->
+                        go(id)
+                        onDismiss()
+                    }
+                },
+            ),
         thumbnail = album.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
