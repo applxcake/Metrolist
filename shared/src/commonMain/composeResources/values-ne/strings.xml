@@ -964,7 +964,6 @@
     <string name="connected_devices">जडान भएका उपकरणहरू</string>
     <string name="available_devices">उपलब्ध उपकरणहरू</string>
     <string name="no_device_connected">कुनै उपकरण जडान भएको छैन</string>
-    <string name="no_device_available">कुनै उपकरण उपलब्ध छैन</string>
     <string name="no_device_found">कुनै उपकरण फेला परेन</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA वा Metrolist सँग मिल्ने कुनै उपकरण फेला परेन।</string>
     <string name="show_player_cast_button">कास्ट बटन देखाउनुहोस्</string>

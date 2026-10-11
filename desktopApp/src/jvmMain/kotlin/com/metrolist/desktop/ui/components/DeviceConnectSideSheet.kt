@@ -209,6 +209,10 @@ private fun DeviceConnectPanelSurface(
             onEnableDeviceConnect = { scope.launch { manager.enable(Unit) } },
             onTransferTo = manager.remote::transferTo,
             onClose = { UiState.showDeviceConnectPanel = false },
+            onOpenIntegrations = {
+                UiState.showDeviceConnectPanel = false
+                UiState.showIntegrationsSettings = true
+            },
             closeButtonModifier = closeButtonModifier,
         )
     }

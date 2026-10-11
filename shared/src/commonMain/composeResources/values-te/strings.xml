@@ -466,7 +466,6 @@
     <string name="connected_devices">కనెక్ట్ చేసిన పరికరాలు</string>
     <string name="available_devices">అందుబాటులో ఉన్న పరికరాలు</string>
     <string name="no_device_connected">ఏ పరికరం కనెక్ట్ కాలేదు</string>
-    <string name="no_device_available">ఏ పరికరం అందుబాటులో లేదు</string>
     <string name="no_device_found">ఏ పరికరం కనుగొనబడలేదు</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA లేదా Metrolistకు అనుకూలమైన పరికరం కనుగొనబడలేదు.</string>
     <string name="show_player_cast_button">కాస్ట్ బటన్ చూపించు</string>

@@ -672,7 +672,6 @@
     <string name="connected_devices">Dispositivos ligados</string>
     <string name="available_devices">Dispositivos disponíveis</string>
     <string name="no_device_connected">Nenhum dispositivo ligado</string>
-    <string name="no_device_available">Nenhum dispositivo disponível</string>
     <string name="no_device_found">Nenhum dispositivo encontrado</string>
     <string name="no_compatible_devices">Não foi encontrado nenhum dispositivo compatível com Google Cast, FCast, DLNA ou Metrolist.</string>
     <string name="library_filter_owned">Próprias</string>

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -94,6 +95,7 @@ data class MediaMenuModel(
     val thumbnail: String?,
     val fallbackIcon: ImageVector? = null,
     val isExplicit: Boolean = false,
+    val subtitleLinks: AnnotatedString? = null,
     val artistId: String? = null,
     val description: String? = null,
     val headerActions: List<PlayerMenuAction> = emptyList(),
@@ -322,6 +324,7 @@ fun songMediaMenuModel(
     return MediaMenuModel(
         title = song.title,
         subtitle = song.artists.joinToString(", ") { it.displayName },
+        subtitleLinks = artistLinksText(song.artists, onGoToArtist?.let { go -> { id -> go(id); onDismiss() } }),
         thumbnail = song.thumbnail,
         isExplicit = song.isExplicit,
         headerActions = headerActions,
@@ -358,6 +361,7 @@ fun albumMediaMenuModel(
     return collectionMediaMenuModel(
         title = album.title,
         subtitle = album.artists.joinToString(", ") { it.displayName },
+        subtitleLinks = artistLinksText(album.artists, onGoToArtist?.let { go -> { id -> go(id); onDismiss() } }),
         thumbnail = album.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
@@ -622,6 +626,7 @@ private fun collectionMediaMenuModel(
     subtitle: String?,
     thumbnail: String?,
     fallbackIcon: ImageVector? = null,
+    subtitleLinks: AnnotatedString? = null,
     onDismiss: () -> Unit,
     isPinned: Boolean,
     downloadState: MediaDownloadState,
@@ -646,6 +651,7 @@ private fun collectionMediaMenuModel(
     return MediaMenuModel(
         title = title,
         subtitle = subtitle,
+        subtitleLinks = subtitleLinks,
         thumbnail = thumbnail,
         fallbackIcon = fallbackIcon,
         headerActions =

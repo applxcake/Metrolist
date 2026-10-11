@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
     ExpressiveMediaMenuHeader(
         title = model.title,
         subtitle = model.subtitle,
+        subtitleLinks = model.subtitleLinks,
         thumbnail = model.thumbnail,
         fallbackIcon = model.fallbackIcon,
         isExplicit = model.isExplicit,
@@ -92,6 +94,7 @@ fun ExpressiveMediaMenuHeader(
     isExplicit: Boolean = false,
     artistId: String? = null,
     actions: List<MediaMenuHeaderAction> = emptyList(),
+    subtitleLinks: AnnotatedString? = null,
 ) {
     Row(
         modifier =
@@ -152,15 +155,22 @@ fun ExpressiveMediaMenuHeader(
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        text = it,
+                        text = subtitleLinks ?: AnnotatedString(it),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Marquee shifts the text layout and breaks link taps.
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                                .then(
+                                    if (subtitleLinks == null) {
+                                        Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                     )
                 }
             }

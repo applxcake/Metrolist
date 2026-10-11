@@ -193,7 +193,10 @@ internal class MobilePlayerPlatform(
     }
 
     @Composable
-    override fun DeviceConnectSheet(onDismiss: () -> Unit) {
+    override fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    ) {
         LaunchedEffect(Unit) { onDismiss() }
     }
 

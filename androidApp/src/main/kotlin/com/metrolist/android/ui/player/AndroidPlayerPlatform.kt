@@ -381,7 +381,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun DeviceConnectSheet(onDismiss: () -> Unit) = PlayerDeviceConnectSheet(onDismissRequest = onDismiss)
+    override fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    ) = PlayerDeviceConnectSheet(onDismissRequest = onDismiss, onNavigateToIntegrations = onNavigateToIntegrations)
 
     @Composable
     override fun ModalSheet(

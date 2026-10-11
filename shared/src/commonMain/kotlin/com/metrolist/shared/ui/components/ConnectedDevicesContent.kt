@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -50,9 +52,9 @@ import com.metrolist.shared.generated.resources.device_connect_pair_hint
 import com.metrolist.shared.generated.resources.disconnect_cast
 import com.metrolist.shared.generated.resources.listen_together_connected
 import com.metrolist.shared.generated.resources.no_compatible_devices
-import com.metrolist.shared.generated.resources.no_device_available
 import com.metrolist.shared.generated.resources.no_device_connected
 import com.metrolist.shared.generated.resources.no_device_found
+import com.metrolist.shared.generated.resources.no_other_devices_nearby
 import com.metrolist.shared.generated.resources.scrobble_connecting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -71,6 +73,7 @@ fun ConnectedDevicesContent(
     onEnableDeviceConnect: (() -> Unit)? = null,
     onTransferTo: (String) -> Unit = {},
     permissionRequired: Boolean = false,
+    onOpenIntegrations: (() -> Unit)? = null,
     closeButtonModifier: Modifier = Modifier,
 ) {
     val activeCast = castState.device.takeIf { Settings.shared.castEnabled && castState.status != CastConnectionStatus.DISCONNECTED }
@@ -158,7 +161,12 @@ fun ConnectedDevicesContent(
             }
             DeviceSectionTitle(stringResource(Res.string.available_devices))
             if (availableCast.isEmpty() && availablePeers.isEmpty()) {
-                EmptyDeviceSection(stringResource(Res.string.no_device_available))
+                Text(
+                    stringResource(Res.string.no_other_devices_nearby),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val count = availableCast.size + availablePeers.size
@@ -205,7 +213,13 @@ fun ConnectedDevicesContent(
             Text(
                 stringResource(Res.string.device_connect_pair_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (onOpenIntegrations != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .then(onOpenIntegrations?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier)
+                        .padding(vertical = 4.dp),
             )
         }
         Spacer(Modifier.height(8.dp))

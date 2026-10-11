@@ -2094,7 +2094,6 @@
     <string name="connected_devices">Připojená zařízení</string>
     <string name="available_devices">Dostupná zařízení</string>
     <string name="no_device_connected">Žádné připojené zařízení</string>
-    <string name="no_device_available">Žádné dostupné zařízení</string>
     <string name="no_device_found">Nebylo nalezeno žádné zařízení</string>
     <string name="no_compatible_devices">Nebylo nalezeno zařízení kompatibilní s Google Cast, FCast, DLNA nebo Metrolist.</string>
     <string name="show_player_cast_button">Zobrazit tlačítko odesílání</string>

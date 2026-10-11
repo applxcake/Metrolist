@@ -2070,7 +2070,6 @@
     <string name="connected_devices">Dispozitive conectate</string>
     <string name="available_devices">Dispozitive disponibile</string>
     <string name="no_device_connected">Niciun dispozitiv conectat</string>
-    <string name="no_device_available">Niciun dispozitiv disponibil</string>
     <string name="no_device_found">Niciun dispozitiv găsit</string>
     <string name="no_compatible_devices">Nu a fost găsit niciun dispozitiv compatibil cu Google Cast, FCast, DLNA sau Metrolist.</string>
     <string name="show_player_cast_button">Afișează butonul de transmitere</string>

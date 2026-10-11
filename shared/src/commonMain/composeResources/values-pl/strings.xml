@@ -2092,7 +2092,6 @@
     <string name="connected_devices">Połączone urządzenia</string>
     <string name="available_devices">Dostępne urządzenia</string>
     <string name="no_device_connected">Brak połączonego urządzenia</string>
-    <string name="no_device_available">Brak dostępnego urządzenia</string>
     <string name="no_device_found">Nie znaleziono urządzenia</string>
     <string name="no_compatible_devices">Nie znaleziono urządzenia zgodnego z Google Cast, FCast, DLNA ani Metrolist.</string>
     <string name="show_player_cast_button">Pokaż przycisk przesyłania</string>

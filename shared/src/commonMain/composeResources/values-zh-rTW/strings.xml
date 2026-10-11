@@ -407,7 +407,6 @@
     <string name="connected_devices">已連線的裝置</string>
     <string name="available_devices">可用裝置</string>
     <string name="no_device_connected">尚未連線任何裝置</string>
-    <string name="no_device_available">沒有可用裝置</string>
     <string name="no_device_found">找不到裝置</string>
     <string name="no_compatible_devices">找不到相容 Google Cast、FCast、DLNA 或 Metrolist 的裝置。</string>
     <string name="show_player_cast_button">顯示投放按鈕</string>

@@ -2053,7 +2053,6 @@
     <string name="connected_devices">Dispositivi connessi</string>
     <string name="available_devices">Dispositivi disponibili</string>
     <string name="no_device_connected">Nessun dispositivo connesso</string>
-    <string name="no_device_available">Nessun dispositivo disponibile</string>
     <string name="no_device_found">Nessun dispositivo trovato</string>
     <string name="no_compatible_devices">Nessun dispositivo compatibile con Google Cast, FCast, DLNA o Metrolist trovato.</string>
     <string name="show_player_cast_button">Mostra pulsante di trasmissione</string>

@@ -231,7 +231,6 @@
     <string name="connected_devices">Povezani uređaji</string>
     <string name="available_devices">Dostupni uređaji</string>
     <string name="no_device_connected">Nijedan uređaj nije povezan</string>
-    <string name="no_device_available">Nema dostupnih uređaja</string>
     <string name="no_device_found">Nije pronađen nijedan uređaj</string>
     <string name="no_compatible_devices">Nije pronađen uređaj kompatibilan s Google Cast, FCast, DLNA ili Metrolist.</string>
     <string name="show_player_cast_button">Prikaži dugme za emitovanje</string>

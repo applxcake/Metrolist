@@ -131,6 +131,7 @@ import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
+import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.theme.ComponentShapes
 import dev.nucleusframework.share.ShareException
 import dev.nucleusframework.share.ShareSheet
@@ -661,6 +662,11 @@ fun PlayerMenuPanel(
         onDismiss = onDismiss,
         title = currentTrack?.title ?: stringResource(Res.string.no_track_playing),
         subtitle = currentTrack?.artists?.joinToString(", ") { it.displayName },
+        subtitleLinks =
+            artistLinksText(currentTrack?.artists.orEmpty()) {
+                ArtistState.fetchArtistData(it)
+                onDismiss()
+            },
         thumbnail = PlayerState.currentArtworkUrl,
         isExplicit = currentTrack?.isExplicit == true,
         primaryActions =

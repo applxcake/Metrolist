@@ -1506,6 +1506,10 @@ fun MetrolistApp(
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.ListenTogether)
                                 },
+                                onNavigateToIntegrations = {
+                                    playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Integrations)
+                                },
                             )
                         }
                     }

@@ -130,6 +130,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
@@ -345,6 +346,11 @@ fun PlayerMenu(
                         title = songTitle,
                         subtitle = artistName,
                         thumbnail = thumbnail,
+                        subtitleLinks =
+                            artistLinksText(currentSong?.artists.orEmpty()) {
+                                onNavigateToArtist(it)
+                                onDismiss()
+                            },
                     )
                 }
 

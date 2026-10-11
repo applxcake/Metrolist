@@ -2017,7 +2017,6 @@
     <string name="connected_devices">Dispositius connectats</string>
     <string name="available_devices">Dispositius disponibles</string>
     <string name="no_device_connected">Cap dispositiu connectat</string>
-    <string name="no_device_available">Cap dispositiu disponible</string>
     <string name="no_device_found">No s’ha trobat cap dispositiu</string>
     <string name="no_compatible_devices">No s’ha trobat cap dispositiu compatible amb Google Cast, FCast, DLNA o Metrolist.</string>
     <string name="show_player_cast_button">Mostra el botó de transmissió</string>

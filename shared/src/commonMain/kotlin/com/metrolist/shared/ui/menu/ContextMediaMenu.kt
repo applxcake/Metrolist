@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -244,13 +245,14 @@ fun MediaContextMenu(
     isExplicit: Boolean = false,
     primaryActions: List<PlayerMenuAction> = emptyList(),
     actionGroups: List<List<PlayerMenuAction>>,
+    subtitleLinks: AnnotatedString? = null,
 ) {
     CursorDropdownMenu(expanded, offset, onDismiss, anchorOffset, animated) {
         Column(
             modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit)
+            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit, subtitleLinks)
             ExpressiveMenuPrimaryActions(primaryActions)
 
             val groups = actionGroups.filter { it.isNotEmpty() }
@@ -282,6 +284,7 @@ fun MediaContextMenu(
         isExplicit = model.isExplicit,
         primaryActions = if (topActions.size <= 3) topActions else model.primaryActions,
         actionGroups = if (topActions.size <= 3) model.actionGroups else listOf(model.headerActions) + model.actionGroups,
+        subtitleLinks = model.subtitleLinks,
     )
 }
 
@@ -293,6 +296,7 @@ private fun MediaContextMenuHeader(
     fallbackIcon: ImageVector?,
     thumbnailModifier: Modifier,
     isExplicit: Boolean,
+    subtitleLinks: AnnotatedString?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -343,12 +347,12 @@ private fun MediaContextMenuHeader(
             }
             subtitle?.takeIf(String::isNotBlank)?.let {
                 Text(
-                    it,
+                    subtitleLinks ?: AnnotatedString(it),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
+                    modifier = if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
                 )
             }
         }

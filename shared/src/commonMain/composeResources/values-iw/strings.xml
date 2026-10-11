@@ -239,7 +239,6 @@
     <string name="connected_devices">מכשירים מחוברים</string>
     <string name="available_devices">מכשירים זמינים</string>
     <string name="no_device_connected">אין מכשיר מחובר</string>
-    <string name="no_device_available">אין מכשיר זמין</string>
     <string name="no_device_found">לא נמצא מכשיר</string>
     <string name="no_compatible_devices">לא נמצא מכשיר תואם ל־Google Cast, ל־FCast, ל־DLNA או ל־Metrolist.</string>
     <string name="show_player_cast_button">הצגת כפתור העברה</string>

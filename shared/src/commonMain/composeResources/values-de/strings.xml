@@ -2017,7 +2017,6 @@
     <string name="connected_devices">Verbundene Geräte</string>
     <string name="available_devices">Verfügbare Geräte</string>
     <string name="no_device_connected">Kein Gerät verbunden</string>
-    <string name="no_device_available">Kein Gerät verfügbar</string>
     <string name="no_device_found">Kein Gerät gefunden</string>
     <string name="no_compatible_devices">Kein mit Google Cast, FCast, DLNA oder Metrolist kompatibles Gerät gefunden.</string>
     <string name="show_player_cast_button">Cast-Schaltfläche anzeigen</string>

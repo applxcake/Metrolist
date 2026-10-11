@@ -99,7 +99,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
+fun PlayerDeviceConnectSheet(
+    onDismissRequest: () -> Unit,
+    onNavigateToIntegrations: () -> Unit,
+) {
     val playerConnection = LocalPlayerConnection.current
     val castState = playerConnection?.castState?.collectAsState()?.value ?: CastState()
     val castDevices =
@@ -157,6 +160,7 @@ fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
             onTransferTo = manager.remote::transferTo,
             onClose = onDismissRequest,
             permissionRequired = !permissionGranted && requiredPermission != null,
+            onOpenIntegrations = onNavigateToIntegrations,
         )
     }
 }

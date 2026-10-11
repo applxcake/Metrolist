@@ -2092,7 +2092,6 @@
     <string name="connected_devices">Подключённые устройства</string>
     <string name="available_devices">Доступные устройства</string>
     <string name="no_device_connected">Нет подключённых устройств</string>
-    <string name="no_device_available">Нет доступных устройств</string>
     <string name="no_device_found">Устройства не найдены</string>
     <string name="no_compatible_devices">Совместимые устройства Google Cast, FCast, DLNA или Metrolist не найдены.</string>
     <string name="show_player_cast_button">Показывать кнопку трансляции</string>

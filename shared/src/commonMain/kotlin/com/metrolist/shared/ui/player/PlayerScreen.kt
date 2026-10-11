@@ -337,6 +337,7 @@ fun PlayerScreen(
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
+    onNavigateToIntegrations: () -> Unit = {},
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
     onPlayPauseFocusRequested: () -> Unit = {},
@@ -1760,7 +1761,13 @@ fun PlayerScreen(
                     }
 
                     if (showDeviceConnectSheet) {
-                        platform.DeviceConnectSheet(onDismiss = { showDeviceConnectSheet = false })
+                        platform.DeviceConnectSheet(
+                            onDismiss = { showDeviceConnectSheet = false },
+                            onNavigateToIntegrations = {
+                                showDeviceConnectSheet = false
+                                onNavigateToIntegrations()
+                            },
+                        )
                     }
 
                     if (useLandscapeLayout && showQueue) {

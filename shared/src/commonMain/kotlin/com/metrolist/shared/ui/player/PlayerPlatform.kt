@@ -117,7 +117,10 @@ interface PlayerPlatform {
     )
 
     @Composable
-    fun DeviceConnectSheet(onDismiss: () -> Unit)
+    fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    )
 
     @Composable
     fun ModalSheet(
