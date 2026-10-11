@@ -29,15 +29,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -178,6 +179,7 @@ internal fun TabletPlayerContent(
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
     onOpenCast: () -> Unit,
+    onClose: () -> Unit,
     castState: CastState,
     showVideoButton: Boolean,
     isVideoModeActive: Boolean,
@@ -193,13 +195,13 @@ internal fun TabletPlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 720.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val sectionGap = if (compactHeight) 12.dp else 28.dp
-        val artworkSize = LandscapePlayerArtworkSize
+        val artworkSize = minOf(LandscapePlayerArtworkSize, maxHeight - verticalPadding * 2)
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
         val lyricsFraction by animateFloatAsState(
             targetValue = if (uiState.isLyricsVisible) 1f else 0f,
@@ -225,6 +227,14 @@ internal fun TabletPlayerContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            LandscapePlayerCollapseButton(
+                textColor = textBackgroundColor,
+                buttonSize = topButtonSize,
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onClose()
+                },
+            )
             if (showVideoButton) {
                 LandscapePlayerModeSwitcher(
                     isVideoActive = isVideoModeActive,
@@ -544,6 +554,15 @@ internal fun TabletPlayerContent(
     }
 }
 
+/**
+ * Keeps landscape player content clear of the status bar, display cutout and the system
+ * navigation bar, which sits on the side in three-button navigation.
+ */
+@Composable
+private fun Modifier.landscapePlayerInsets(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing)
+        .windowInsetsPadding(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom))
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LandscapePlayerModeSwitcher(
@@ -621,6 +640,31 @@ private fun LandscapePlayerModeSwitcher(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LandscapePlayerCollapseButton(
+    textColor: Color,
+    buttonSize: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledIconButton(
+        onClick = onClick,
+        shape = CircleShape,
+        colors =
+            IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                contentColor = textColor.copy(alpha = 0.7f),
+            ),
+        modifier = modifier.size(buttonSize),
+    ) {
+        Icon(
+            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+            contentDescription = stringResource(Res.string.collapse),
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
@@ -703,6 +747,7 @@ internal fun LandscapePlayerContent(
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
     onOpenCast: () -> Unit = {},
+    onClose: () -> Unit = {},
     castState: CastState = CastState(),
     showVideoButton: Boolean = false,
     isVideoModeActive: Boolean = false,
@@ -720,7 +765,7 @@ internal fun LandscapePlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 520.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
@@ -729,6 +774,25 @@ internal fun LandscapePlayerContent(
         val sectionGap = if (compactHeight) 12.dp else 28.dp
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
         val rightPaneWidth = (maxWidth - horizontalPadding * 2 - paneGap) / 2.15f
+
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = verticalPadding, end = horizontalPadding)
+                    .width(rightPaneWidth)
+                    .zIndex(1f),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            LandscapePlayerCollapseButton(
+                textColor = textBackgroundColor,
+                buttonSize = topButtonSize,
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onClose()
+                },
+            )
+        }
 
         if (showVideoButton) {
             Box(
@@ -790,7 +854,16 @@ internal fun LandscapePlayerContent(
                         .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
             ) {
-                val artworkSize = LandscapePlayerArtworkSize
+                // Size the artwork against the controls pane so the two halves feel balanced,
+                // and never let it overflow short phone screens.
+                val availablePaneWidth = this@BoxWithConstraints.maxWidth - horizontalPadding * 2 - paneGap
+                val artworkSize =
+                    minOf(
+                        LandscapePlayerArtworkSize,
+                        (this@BoxWithConstraints.maxHeight - verticalPadding * 2) * LandscapeArtworkHeightFraction,
+                        availablePaneWidth * (1.15f / 2.15f),
+                        availablePaneWidth / 2.15f * LandscapeArtworkControlsWidthFraction,
+                    )
                 Column(modifier = Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = uiState.isLyricsVisible,
@@ -880,6 +953,8 @@ internal fun LandscapePlayerContent(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        // Sit below the mode switcher / cast row so the controls line up with the artwork.
+                        .padding(top = topButtonSize + 24.dp)
                         .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                         .focusGroup(),
                 verticalArrangement = Arrangement.Center,

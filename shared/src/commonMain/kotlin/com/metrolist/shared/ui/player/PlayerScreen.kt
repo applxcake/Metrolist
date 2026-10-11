@@ -904,6 +904,7 @@ fun PlayerScreen(
                                     playPauseFocusRequester = playPauseFocusRequester,
                                     showVideoSurface = showVideoSurface,
                                     onOpenCast = openCastDialog,
+                                    onClose = onClose,
                                     castState = castState,
                                     showVideoButton = showVideoButton,
                                     isVideoModeActive = isVideoModeActive,
@@ -951,6 +952,7 @@ fun PlayerScreen(
                                     playPauseFocusRequester = playPauseFocusRequester,
                                     showVideoSurface = showVideoSurface,
                                     onOpenCast = openCastDialog,
+                                    onClose = onClose,
                                     castState = castState,
                                     showVideoButton = showVideoButton,
                                     isVideoModeActive = isVideoModeActive,
@@ -1193,11 +1195,18 @@ fun PlayerScreen(
                                                     }
 
                                                     // Down chevron on the left to close player
-                                                    IconButton(
+                                                    FilledIconButton(
                                                         onClick = {
                                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                             onClose()
                                                         },
+                                                        shape = CircleShape,
+                                                        colors =
+                                                            IconButtonDefaults.filledIconButtonColors(
+                                                                containerColor =
+                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                                contentColor = textBackgroundColor,
+                                                            ),
                                                         modifier =
                                                             Modifier
                                                                 .align(Alignment.CenterStart)
@@ -1207,7 +1216,6 @@ fun PlayerScreen(
                                                             imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
                                                             contentDescription = stringResource(Res.string.collapse),
                                                             modifier = Modifier.size(24.dp),
-                                                            tint = textBackgroundColor.copy(alpha = 0.7f),
                                                         )
                                                     }
 
