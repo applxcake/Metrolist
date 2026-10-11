@@ -145,6 +145,7 @@ fun PlaylistHeader(
                 onDownload = onDownload,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
+                songCountLabel = songCountLabel,
                 fallbackIcon = fallbackIcon,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
@@ -279,6 +280,7 @@ private fun PlaylistHeaderCompact(
     onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
+    songCountLabel: String,
     fallbackIcon: ImageVector?,
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
@@ -328,6 +330,17 @@ private fun PlaylistHeaderCompact(
         }
 
         PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
+
+        if (songCountLabel.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = songCountLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
