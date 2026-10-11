@@ -327,7 +327,7 @@
     <string name="settings_search_no_results">Aucun paramètre ne correspond à la recherche</string>
     <string name="settings_search_no_results_desc">Aucun résultat pour %1$s</string>
     <string name="search_no_results">Aucun résultat</string>
-    <string name="back">Revenir en arrière</string>
+    <string name="back">Retour</string>
     <string name="appearance_title">Apparence</string>
     <string name="appearance_theme">Thème</string>
     <string name="appearance_style">Style</string>
@@ -509,7 +509,7 @@
     </plurals>
     <string name="my_top_100">Mon top 100</string>
     <string name="spotify_sign_in_again">Se connecter de nouveau</string>
-    <string name="spotify_choose_playlists_supporting">Sélectionnez les playlists que vous voulez importer dans Metrolist.</string>
+    <string name="spotify_choose_playlists_supporting">Sélectionnez les playlists que vous souhaitez importer dans Metrolist.</string>
     <string name="lyrics_provider_unknown_description">Source de paroles additionnelle</string>
     <string name="startup_error_title">Erreur de démarrage de Metrolist</string>
     <string name="lyrics_show_translations">Afficher les traductions</string>
@@ -860,7 +860,7 @@
     <string name="fullscreen">Plein écran</string>
     <string name="genre">Genre</string>
     <string name="genres">Genres</string>
-    <string name="go_back">Revenir en arrière</string>
+    <string name="go_back">Retour</string>
     <string name="gradient">Dégradé</string>
     <string name="guest">Invité</string>
     <string name="grid_view">Grille</string>
@@ -1100,7 +1100,7 @@
     <string name="cached_songs_subtitle">%1$s Mo mis en cache pendant la diffusion</string>
     <string name="playlist_imports_title">Importer des playlists</string>
     <string name="playlist_imports_description">Importez des playlist depuis Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, ou un fichier</string>
-    <string name="spotify_import_picker_title">Sélectionnez une playlist Spotify</string>
+    <string name="spotify_import_picker_title">Sélectionnez des playlists Spotify</string>
     <string name="spotify_import_selected_count">%1$d sélectionnées</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
     <string name="spotify_import_song_count">%1$d titre</string>
@@ -1594,7 +1594,7 @@
     <string name="leave_room">Quitter le salon</string>
     <string name="approve">Approuver</string>
     <string name="reject">Rejeter</string>
-    <string name="clear">Nettoyer</string>
+    <string name="clear">Annuler</string>
     <string name="copy">Copier</string>
     <string name="not_set">Non défini</string>
     <string name="suggest_to_host">Suggérer à l\u0027hôte</string>
@@ -1634,7 +1634,7 @@
     <string name="spotify_session_sign_in">Connectez-vous à Spotify pour continuer</string>
     <string name="spotify_login_sign_in">Connexion à Spotify</string>
     <string name="spotify_login_waiting">En attente de la connexion à Spotify</string>
-    <string name="spotify_import_review">Vérification (%1$d)</string>
+    <string name="spotify_import_review">Vérifier (%1$d)</string>
     <string name="spotify_import_error_no_matched_songs">Aucunes correspondances trouvées pour les titres de cette playlist.</string>
     <string name="settings_layouts">Dispositions</string>
     <string name="settings_app_layout">Disposition de l\u0027application</string>
@@ -1755,7 +1755,7 @@
     <string name="menu_set_volume_minimum">Réduire le volume au minimum</string>
     <string name="menu_shuffle_on">Activé</string>
     <string name="menu_shuffle_off">Désactivé</string>
-    <string name="menu_back">Revenir en arrière</string>
+    <string name="menu_back">Retour</string>
     <string name="menu_forward">Avancer</string>
     <string name="menu_new_playlist">Nouvelle playlist</string>
     <string name="menu_add_to_playlist">Ajouter à une playlist</string>
@@ -1977,4 +1977,9 @@
     <string name="uploaded_songs_title">Titres téléversés</string>
     <string name="uploaded_songs_subtitle">Titres que vous avez téléversés vers YouTube Music</string>
     <string name="uploaded_songs_empty">Aucun titre téléversé</string>
+    <string name="import_spotify_account_playlists">Choisissez depuis votre bibliothèque Spotify</string>
+    <string name="import_action_start">Importer</string>
+    <string name="import_status_fetching_metadata">Récupération des données des playlists…</string>
+    <string name="import_status_fetching_tracks">Chargement des titres  : %1$d / %2$s…</string>
+    <string name="spotify_import_review_title">Vérifier les playlists</string>
 </resources>
