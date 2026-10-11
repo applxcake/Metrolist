@@ -177,7 +177,7 @@
     <string name="audio_normalization">Normalisation audio</string>
     <string name="auto_skip_next_on_error">Passer le titre en cas d\u0027erreur</string>
     <string name="auto_skip_next_on_error_desc">Assure une lecture continue</string>
-    <string name="stop_music_on_task_clear">Arrêter la musique à la fermeture de l\u0027application</string>
+    <string name="stop_music_on_task_clear">Arrêter la lecture à la fermeture de l\'application</string>
     <string name="storage">Stockage</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualité vidéo des clips</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Résolution à utiliser par défaut pour les clips vidéos</string>
@@ -1048,7 +1048,7 @@
     <string name="crossfade_gapless_desc">Désactive le fondu enchainé dans les albums gapless</string>
     <string name="disable_load_more_when_repeat_all">Désactiver l\u0027ajout automatique de titres avec la lecture en boucle</string>
     <string name="disable_load_more_when_repeat_all_desc">Désactive l\u0027ajout automatique de titres similaires lorsque la lecture en boucle est activée</string>
-    <string name="remember_shuffle_and_repeat">Mémoriser l\u0027état des modes aléatoire et en boucle</string>
+    <string name="remember_shuffle_and_repeat">Mémoriser l\'état de la lecture aléatoire et de la répétition</string>
     <string name="remember_shuffle_and_repeat_desc">Mémorise l\u0027état des modes de lecture aléatoire et en boucle au redémarrage de l\u0027application</string>
     <string name="language_arabic">Arabe</string>
     <string name="language_belarusian">Biélorusse</string>
