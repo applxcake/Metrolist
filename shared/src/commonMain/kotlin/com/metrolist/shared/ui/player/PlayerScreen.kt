@@ -1270,7 +1270,7 @@ fun PlayerScreen(
                                             Column(
                                                 modifier = Modifier.weight(1f),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center,
+                                                verticalArrangement = if (usesFullscreenThumbnail) Arrangement.Bottom else Arrangement.Center,
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
@@ -1359,16 +1359,7 @@ fun PlayerScreen(
                                                             textBackgroundColor
                                                         },
                                                     isCasting = castState.isConnected,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .then(
-                                                                if (usesFullscreenThumbnail) {
-                                                                    Modifier.background(Color.Black.copy(alpha = 0.65f))
-                                                                } else {
-                                                                    Modifier
-                                                                },
-                                                            ),
+                                                    modifier = Modifier.fillMaxWidth(),
                                                 )
                                             }
                                         }
