@@ -409,7 +409,7 @@
     <string name="lyrics_provider_unison_description">Crowdsourcing-basierte Quelle, die anhand der YouTube-ID oder Metadaten wortsynchrone, zeilensynchrone oder einfache Lyrics liefern kann</string>
     <string name="lyrics_provider_lrclib_description">Community-Datenbank mit zeilensynchronen oder einfachen Lyrics</string>
     <string name="lyrics_provider_kugou_description">Zeilensynchrones LRC mit Dauerabgleich, besonders nützlich für chinesische und andere asiatische Musik</string>
-    <string name="lyrics_provider_paxsenix_description">Durchsucht Apple Music und bezieht wortsynchrone Lyrics, Backing Vocals und Transliterationen.</string>
+    <string name="lyrics_provider_paxsenix_description">Durchsucht Apple Music und bezieht wortsynchrone Lyrics, Backing Vocals und Transliterationen</string>
     <string name="lyrics_provider_lyrics_plus_description">Multi-Backend-Quelle für wort- oder zeilensynchrone Lyrics, Sängerrollen, Hintergrundgesang und Transliterationen</string>
     <string name="lyrics_provider_zemer_description">Lyrics für jüdische Musik, abgeglichen mit den exakten Video-IDs</string>
     <string name="lyrics_provider_unknown_description">Zusätzliche Lyrics-Quelle</string>
@@ -670,8 +670,8 @@
     <string name="ai_same_provider_default">Standard desselben Anbieters</string>
     <string name="ai_api_key_label">API-Schlüssel</string>
     <string name="ai_system_prompt_label">System-Prompt</string>
-    <string name="ai_translation_enable">Liedtexte übersetzen</string>
-    <string name="ai_translation_enable_description">Zeigt Liedtexte in deiner Sprache unter den ursprünglichen Zeilen an.</string>
+    <string name="ai_translation_enable">Lyrics übersetzen</string>
+    <string name="ai_translation_enable_description">Zeigt Lyrics in deiner Sprache unter den ursprünglichen Zeilen an</string>
     <string name="ai_translation_for_track">KI-Übersetzung für diesen Song</string>
     <string name="ai_translation_new_title">Neue KI-Lyrics-Übersetzung</string>
     <string name="ai_translation_new_desc">Erstelle eine neue Übersetzung</string>
@@ -826,8 +826,8 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen</string>
     <string name="lyrics_romanization_display">Anzeige</string>
-    <string name="lyrics_romanization_enable">Liedtexte in lateinischen Buchstaben</string>
-    <string name="lyrics_romanization_enable_description">Zeigt in lateinischen Buchstaben, wie Liedtexte etwa auf Japanisch, Koreanisch oder Russisch ausgesprochen werden.</string>
+    <string name="lyrics_romanization_enable">Lyrics in lateinischen Buchstaben anzeigen</string>
+    <string name="lyrics_romanization_enable_description">Zeigt, wie Liedtexte in lateinischen Buchstaben ausgesprochen werden, für Sprachen wie Japanisch, Koreanisch oder Russisch</string>
     <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin</string>
     <string name="manual">Manuell</string>
     <string name="metadata_refreshed">Metadaten aktualisiert</string>
@@ -944,7 +944,7 @@
     <string name="statistics_activity">Aktivität</string>
     <string name="statistics_detailed">Detailliert</string>
     <string name="statistics_duration_hours_minutes">%1$d Std. %2$d Min.</string>
-    <string name="statistics_duration_minutes">%1$dMin.</string>
+    <string name="statistics_duration_minutes">%1$d Min.</string>
     <string name="statistics_lifetime">Lebenszeit</string>
     <string name="statistics_listening_habits">Hörgewohnheiten</string>
     <string name="statistics_overview">Übersicht</string>
@@ -1026,7 +1026,7 @@
         <item quantity="other">vor %1$dh</item>
     </plurals>
     <plurals name="history_minutes_ago">
-        <item quantity="one">vor %1$dMin.</item>
+        <item quantity="one">vor %1$d Min.</item>
         <item quantity="other">vor %1$dMin.</item>
     </plurals>
     <plurals name="hours">
@@ -2024,9 +2024,9 @@
     <string name="show_player_video_button">Audio-/Videoauswahl anzeigen</string>
     <string name="onboarding_language_lyrics_description">Wähle die Sprache der App und wie Liedtexte angezeigt werden.</string>
     <string name="onboarding_playback_description">Wähle, ob du Videos sehen und Musik auf anderen Geräten abspielen möchtest.</string>
-    <string name="app_language_description">Die Sprache, in der die App angezeigt wird.</string>
-    <string name="play_music_videos_description">Zeigt bei Liedern mit Musikvideo das Video an (verbraucht mehr Daten).</string>
-    <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab.</string>
+    <string name="app_language_description">Die Sprache, in der die App angezeigt wird</string>
+    <string name="play_music_videos_description">Zeigt das Video bei Songs, die eins haben (verbraucht mehr Daten)</string>
+    <string name="cast_description">Spiele Musik auf deinem Fernseher, Chromecast oder Sonos-Lautsprechern im selben WLAN ab</string>
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Wiedergaben</string>
     <string name="statistics_chart_less">Weniger</string>
@@ -2100,8 +2100,8 @@
     <string name="max_canvas_cache_size">Maximale Canvas-Cache-Größe</string>
     <string name="clear_canvas_cache">Canvas-Cache leeren</string>
     <string name="clear_canvas_cache_dialog">Gecachte Canvas-Videos löschen? Sie müssen erneut geladen werden, wenn du online bist.</string>
-    <string name="skip_silence_instant">Sofortiges Stilleüberspringen</string>
-    <string name="skip_silence_instant_desc">Nach 2 Sekunden Stille bis zu 15 Sekunden vorspringen. Leise Audio kann übersprungen werden.</string>
+    <string name="skip_silence_instant">Sofortiges Überspringen von Stille</string>
+    <string name="skip_silence_instant_desc">Nach 2 Sekunden Stille bis zu 15 Sekunden vorspringen. Leises Audio könnte übersprungen werden.</string>
     <string name="share_lyrics">Lyrics teilen</string>
     <plurals name="download_queue_pending">
         <item quantity="one">%1$d Song in Download-Warteschlange</item>
@@ -2146,16 +2146,16 @@
     <string name="device_connect_play_on">Wiedergabe auf</string>
     <string name="device_connect_pair_hint">Um ein neues Gerät zu koppeln, öffne die Integrationen in den Einstellungen.</string>
     <string name="playlist_order_original">Playlist-Reihenfolge</string>
-    <string name="tap_to_recognize">Tippen zum Erkennen</string>
-    <string name="processing">Verarbeiten…</string>
-    <string name="no_match_found">Kein Treffer gefunden</string>
+    <string name="tap_to_recognize">Zum Erkennen tippen</string>
+    <string name="processing">Verarbeite…</string>
+    <string name="no_match_found">Keine Übereinstimmung gefunden</string>
     <string name="recognition_error">Erkennungsfehler</string>
     <string name="try_again">Erneut versuchen</string>
-    <string name="play_on_app">Auf Metrolist Wiedergeben</string>
+    <string name="play_on_app">Auf Metrolist wiedergeben</string>
     <string name="re_listen">Erneut anhören</string>
     <string name="buy_mo_a_coffee">Kaufe mir einen Kaffe!</string>
     <string name="wanna_play_favorite_song">Möchtest du den Lieblingssong wiedergeben?</string>
     <string name="stands_with_palestine">Dieses Projekt steht an der Seite Palästinas 🇵🇸</string>
-    <string name="mini_player_subscribe_artist">Künstler Abonnieren</string>
-    <string name="mini_player_unsubscribe_artist">Künstler-Abo beenden</string>
+    <string name="mini_player_subscribe_artist">Künstler abonnieren</string>
+    <string name="mini_player_unsubscribe_artist">Künstler deabonnieren</string>
 </resources>
