@@ -162,7 +162,6 @@
     <string name="action_logout">Se déconnecter</string>
     <string name="action_login">Se connecter</string>
     <string name="action_not_now">Plus tard</string>
-    <string name="login"></string>
     <string name="youtube_session_expired_title">Vous semblez avoir été déconnecté·e</string>
     <string name="youtube_session_expired_message">Veuillez vous reconnecter pour rétablir les fonctionnalités liées à votre compte YouTube. Vous pouvez continuer d\u0027écouter hors connexion les titres téléchargés et mis en cache.</string>
     <string name="audio_quality">Qualité audio</string>
