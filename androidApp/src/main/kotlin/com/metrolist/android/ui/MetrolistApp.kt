@@ -2122,6 +2122,7 @@ fun getEntryProvider(
             PodcastScreen(
                 podcastId = podcast.id,
                 onNavigateBack = { navigator.goBack() },
+                onChannelClick = { navigator.navigate(Screen.Artist(it)) },
             )
         }
 

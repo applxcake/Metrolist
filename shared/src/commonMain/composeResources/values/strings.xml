@@ -4441,6 +4441,18 @@
     <!-- Desktop: podcast screen -->
     <!-- Translators: Label for actions in the podcasts. -->
     <string name="podcast_actions">Podcast actions</string>
+    <!-- Translators: Message shown in the episode details when an episode has no description. -->
+    <string name="no_episode_description">No description available for this episode.</string>
+    <!-- Translators: Episode duration hours component, e.g. "2 hr". %1$d is the number of hours. -->
+    <plurals name="episode_duration_hours">
+        <item quantity="one">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
+    </plurals>
+    <!-- Translators: Episode duration minutes component, e.g. "45 min". %1$d is the number of minutes. -->
+    <plurals name="episode_duration_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
     <!-- Translators: Accessibility label for the episode actions control; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for save episode; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Confirmation message about remove saved episode; retained for translation compatibility but not currently referenced by app code. -->

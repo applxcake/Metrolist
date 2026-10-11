@@ -474,6 +474,7 @@ internal fun MobilePodcastScreen(
     onShare: (String) -> Unit = {},
     onSongMenu: (YTItem) -> Unit,
     modifier: Modifier = Modifier,
+    onChannelClick: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val errorText = stringResource(Res.string.unable_to_load_podcast)
@@ -516,6 +517,7 @@ internal fun MobilePodcastScreen(
         isSaving = isSaving,
         error = errorText.takeIf { loadFailed },
         onBackClick = onBack,
+        onChannelClick = onChannelClick,
         onRetry = { reloadKey++ },
         currentEpisodeId = playbackState.currentSong?.id,
         isPlaying = playbackState.isPlaying,

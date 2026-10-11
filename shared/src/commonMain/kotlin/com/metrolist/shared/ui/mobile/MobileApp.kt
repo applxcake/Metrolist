@@ -1399,6 +1399,7 @@ fun MobileApp(
                                         onBack = ::back,
                                         onShare = { scope.launch { clipboard.setText(it) } },
                                         onSongMenu = { menuItem = it to null },
+                                        onChannelClick = { open(MobileRoute.Artist(it, "")) },
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
                                 } else if (route.id.isLikedMusicPlaylistId()) {
@@ -1443,6 +1444,7 @@ fun MobileApp(
                                     onBack = ::back,
                                     onShare = { scope.launch { clipboard.setText(it) } },
                                     onSongMenu = { menuItem = it to null },
+                                    onChannelClick = { open(MobileRoute.Artist(it, "")) },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }

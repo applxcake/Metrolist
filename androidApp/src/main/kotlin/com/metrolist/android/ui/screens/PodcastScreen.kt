@@ -42,6 +42,7 @@ import org.koin.compose.koinInject
 fun PodcastScreen(
     podcastId: String,
     onNavigateBack: () -> Unit,
+    onChannelClick: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -80,6 +81,7 @@ fun PodcastScreen(
             isSaving = isSaving,
             error = error,
             onBackClick = onNavigateBack,
+            onChannelClick = onChannelClick,
             onRetry = { reloadKey++ },
             currentEpisodeId = currentSong?.id,
             isPlaying = isPlaying,

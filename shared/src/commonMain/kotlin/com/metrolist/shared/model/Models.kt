@@ -144,6 +144,7 @@ data class EpisodeItem(
     override val thumbnail: String?,
     val author: ArtistTiny? = null,
     val publishDateText: String? = null,
+    val viewCountText: String? = null,
     val duration: Long? = null,
     val description: String? = null,
     val podcastId: String? = null,
