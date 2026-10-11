@@ -96,6 +96,7 @@ import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
 import com.metrolist.shared.generated.resources.offset
 import com.metrolist.shared.generated.resources.offset_ms
+import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.positive_values_delay_lyrics
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.remove_dislike
@@ -615,10 +616,11 @@ fun PlayerMenuPanel(
     var showTempoPitch by remember { mutableStateOf(false) }
     val speed by PlayerState.player.playbackSpeed.collectAsState()
     val pitch by PlayerState.player.playbackPitch.collectAsState()
+    val varispeed = Settings.shared.varispeed
     if (showTempoPitch) {
         AlertDialog(
             onDismissRequest = { showTempoPitch = false },
-            title = { Text(stringResource(Res.string.tempo_and_pitch)) },
+            title = { Text(stringResource(if (varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch)) },
             text = {
                 TempoPitchControls(
                     speed,
@@ -626,6 +628,7 @@ fun PlayerMenuPanel(
                     PlayerState::setPlaybackSpeed,
                     PlayerState::setPlaybackPitch,
                     speedEnabled = !isInListenTogetherRoom,
+                    varispeed = varispeed,
                     onDone = { showTempoPitch = false },
                 )
             },

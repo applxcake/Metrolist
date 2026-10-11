@@ -342,6 +342,7 @@ class PlayerConnection(
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
         player.setPlaybackPitch(Settings.shared.playbackPitch)
+        player.setPlaybackSpeed(Settings.shared.playbackSpeed)
         scope.launch {
             player.currentSong.collect { song ->
                 _currentSong.value = song
@@ -834,8 +835,11 @@ class PlayerConnection(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = speed))) return
-        musicService?.player?.setPlaybackSpeed(speed)
+        if (!speed.isFinite()) return
+        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
+        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = normalizedSpeed))) return
+        Settings.shared.playbackSpeed = normalizedSpeed
+        musicService?.player?.setPlaybackSpeed(normalizedSpeed)
     }
 
     fun setRepeatMode(mode: Int) {

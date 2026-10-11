@@ -4904,6 +4904,14 @@
     <string name="canvas_source_apple_music" translatable="false">Apple Music</string>
     <string name="tempo_and_pitch">Tempo and pitch</string>
     <string name="playback_pitch">Pitch (semitones)</string>
+    <!-- Translators: Option label for linking pitch to playback speed in the settings. -->
+    <string name="varispeed">Enable varispeed</string>
+    <!-- Translators: Supporting text beneath the varispeed option in the settings. -->
+    <string name="varispeed_description">Link pitch to playback speed, resulting in tape-style speedup and slowdown effects</string>
+    <!-- Translators: Option label for using Android AudioTrack hardware processing in the settings. -->
+    <string name="audio_track_playback_params">Use hardware audio processing</string>
+    <!-- Translators: Supporting text beneath the hardware audio processing option in the settings. -->
+    <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_as_image">Share as image</string>
     <string name="share_as_text">Share as text</string>

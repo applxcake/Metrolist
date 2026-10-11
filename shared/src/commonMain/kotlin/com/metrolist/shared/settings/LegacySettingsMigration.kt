@@ -188,6 +188,8 @@ private val booleanKeys =
         "autoSkipNextOnError",
         "seekExtraSeconds",
         "pauseOnMute",
+        "varispeed",
+        "audioTrackPlaybackParams",
         "stopMusicOnTaskClear",
         "githubNTransformEnabled",
         "lyricsClickToSeek",

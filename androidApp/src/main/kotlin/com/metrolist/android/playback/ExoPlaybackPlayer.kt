@@ -305,6 +305,7 @@ class ExoPlaybackPlayer(
     ): ExoPlayer {
         val normalization = NormalizationAudioProcessor { it.normalizationGain() }
         val silence = SilenceSkippingSupport(context, normalization)
+        silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
             // Keep position reads fresh for lyrics until Media3 includes androidx/media#3286's fix.

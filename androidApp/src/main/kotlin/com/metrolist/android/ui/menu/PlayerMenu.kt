@@ -97,6 +97,7 @@ import com.metrolist.shared.generated.resources.music_video_resolution
 import com.metrolist.shared.generated.resources.music_video_resolution_current
 import com.metrolist.shared.generated.resources.music_video_resolution_desc
 import com.metrolist.shared.generated.resources.percent_symbol
+import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.queued_song
 import com.metrolist.shared.generated.resources.remove_dislike
@@ -326,6 +327,7 @@ fun PlayerMenu(
                 pitch = playbackPitch,
                 onPitchChange = onPlaybackPitchChange,
                 speedEnabled = !isInListenTogetherRoom,
+                varispeed = Settings.shared.varispeed,
                 onBack = { showPlaybackSpeed = false },
             )
         } else {
@@ -656,6 +658,7 @@ private fun PlaybackSpeedPage(
     pitch: Float,
     onPitchChange: (Float) -> Unit,
     speedEnabled: Boolean,
+    varispeed: Boolean,
     onBack: () -> Unit,
 ) {
     Column(
@@ -666,12 +669,12 @@ private fun PlaybackSpeedPage(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = stringResource(Res.string.tempo_and_pitch),
+            text = stringResource(if (varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
 
-        TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled, onDone = onBack)
+        TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled, varispeed, onDone = onBack)
     }
 }
 

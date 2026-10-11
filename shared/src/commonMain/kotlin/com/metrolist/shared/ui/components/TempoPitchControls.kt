@@ -13,6 +13,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -38,40 +41,53 @@ fun TempoPitchControls(
     onSpeedChange: (Float) -> Unit,
     onPitchChange: (Float) -> Unit,
     speedEnabled: Boolean = true,
+    varispeed: Boolean = false,
     onDone: () -> Unit,
 ) {
     val speedLabel = stringResource(Res.string.playback_speed)
     val pitchLabel = stringResource(Res.string.playback_pitch)
     val semitones = playbackPitchToSemitones(pitch)
+    val linkPitchToSpeed = varispeed && speedEnabled
+    val applySpeed: (Float) -> Unit = { value ->
+        val rounded = (value * 20).roundToInt() / 20f
+        onSpeedChange(rounded)
+        if (linkPitchToSpeed) onPitchChange(rounded)
+    }
+    val currentSpeed by rememberUpdatedState(speed)
+    LaunchedEffect(linkPitchToSpeed) {
+        if (linkPitchToSpeed) onPitchChange(currentSpeed)
+    }
     Column {
         Text(speedLabel)
         Text(stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(speed)))
         Slider(
             value = speed.coerceIn(0.5f, 2f),
-            onValueChange = { onSpeedChange((it * 20).roundToInt() / 20f) },
+            onValueChange = applySpeed,
             enabled = speedEnabled,
             valueRange = 0.5f..2f,
             steps = 29,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = speedLabel },
         )
-        Spacer(Modifier.height(16.dp))
-        Text(pitchLabel)
-        Text(formatPlaybackPitch(semitones))
-        Slider(
-            value = semitones.toFloat(),
-            onValueChange = { onPitchChange(semitonesToPlaybackPitch(it.roundToInt())) },
-            valueRange = -12f..12f,
-            steps = 23,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },
-        )
+        if (!varispeed) {
+            Spacer(Modifier.height(16.dp))
+            Text(pitchLabel)
+            Text(formatPlaybackPitch(semitones))
+            Slider(
+                value = semitones.toFloat(),
+                onValueChange = { onPitchChange(semitonesToPlaybackPitch(it.roundToInt())) },
+                valueRange = -12f..12f,
+                steps = 23,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = {
-                if (speedEnabled) onSpeedChange(1f)
-                onPitchChange(1f)
+                if (speedEnabled) applySpeed(1f)
+                if (!varispeed) onPitchChange(1f)
             }) { Text(stringResource(Res.string.reset)) }
             Spacer(Modifier.width(8.dp))
             Button(onClick = onDone) { Text(stringResource(Res.string.done)) }
