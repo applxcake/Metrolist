@@ -12,6 +12,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -122,12 +123,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.menu_seek_backward
 import com.metrolist.shared.generated.resources.menu_seek_forward
 import com.metrolist.shared.generated.resources.pause
@@ -491,8 +494,10 @@ fun PlayerScreen(
     ) { canvasLayers.failed = emptySet() }
     LaunchedEffect(currentSong?.musicVideoCanvas) { canvasLayers.failed = emptySet() }
     val currentCanvasLayer = canvasLayers.select(currentSong, platform)
+    // Spotify and YouTube canvases are full-screen backdrops; only Apple Music covers play inside the artwork square.
+    val usesCanvasThumbnail = Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer?.source != CanvasContentSource.APPLE_MUSIC
     val artworkOverlay: @Composable (Modifier) -> Unit = { artworkModifier ->
-        if (isPlayerSettled && !uiState.isLyricsVisible) {
+        if (isPlayerSettled && !uiState.isLyricsVisible && currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC) {
             canvasLayers.Render(
                 current = currentCanvasLayer,
                 onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
@@ -501,6 +506,7 @@ fun PlayerScreen(
         }
     }
     val animatedCoverReady = isPlayerSettled && (currentCanvasLayer?.key in canvasLayers.ready || canvasLayers.isVisible)
+    val showCanvas = usesCanvasThumbnail && animatedCoverReady
     LaunchedEffect(currentSong?.id, uiState.nextCanvasSongId, uiState.previousCanvasSongId) {
         canvasLayers.failed =
             canvasLayers.failed
@@ -534,25 +540,40 @@ fun PlayerScreen(
         )
     val showVideoSurface = shouldPresentMusicVideo && !uiState.isLyricsVisible
 
+    val isCanvasBackdropVisible =
+        showCanvas &&
+            !bottomSheetState.isCollapsed &&
+            !showVideoSurface &&
+            !uiState.isLyricsVisible
     val textBackgroundColor by animateColorAsState(
         targetValue =
-            when (playerBackground) {
-                PlayerBackgroundStyle.BLURRED_ARTWORK,
-                PlayerBackgroundStyle.LIQUID,
-                -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
+            if (isCanvasBackdropVisible) {
+                Color.White
+            } else {
+                when (playerBackground) {
+                    PlayerBackgroundStyle.BLURRED_ARTWORK,
+                    PlayerBackgroundStyle.LIQUID,
+                    -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
 
-                PlayerBackgroundStyle.GRADIENT,
-                PlayerBackgroundStyle.ANIMATED_GRADIENT,
-                -> Color.White
+                    PlayerBackgroundStyle.GRADIENT,
+                    PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                    -> Color.White
 
-                PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
+                    PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
+                }
             },
         animationSpec = if (reduceVisualEffects || !playerContentState.isActive) snap() else spring(),
         label = "TextBackgroundColor",
     )
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
-    val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer)
+    var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
+    var minimalUiSongId by remember { mutableStateOf(currentSong?.id) }
+    if (minimalUiSongId != currentSong?.id) {
+        minimalUiSongId = currentSong?.id
+        if (!showCanvas) canvasMinimalUi = false
+    }
+    val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
         if (shouldLoadLyrics && currentSong != null && lastFetchedSongId != currentSong.id) {
@@ -586,8 +607,12 @@ fun PlayerScreen(
             -> MaterialTheme.colorScheme.surfaceContainer
         }
 
-    val sideButtonContainerColor = MaterialTheme.colorScheme.secondaryContainer
-    val sideButtonContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val (sideButtonContainerColor, sideButtonContentColor) =
+        if (isCanvasBackdropVisible) {
+            Pair(Color.Black.copy(alpha = 0.2f), Color.White)
+        } else {
+            Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        }
 
     val palette = MaterialTheme.colorScheme
 
@@ -609,7 +634,7 @@ fun PlayerScreen(
 
     // The Mo style keeps artwork corners fixed so dragging the player only scales the artwork.
     val albumArtCornerRadius by animateDpAsState(
-        targetValue = uiEnhanced(8.dp, if (uiState.isLyricsVisible) 8.dp else 28.dp),
+        targetValue = uiEnhanced(8.dp, if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp),
         animationSpec =
             spring(
                 stiffness = Spring.StiffnessMediumLow,
@@ -674,6 +699,21 @@ fun PlayerScreen(
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
             val contentActive = playerContentState.isActive
+            val canvasMotionDuration = if (reduceVisualEffects) 0 else 320
+            val canvasFadeDuration = if (reduceVisualEffects) 0 else 180
+            val canvasControlsEnter =
+                expandVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
+                    fadeIn(animationSpec = tween(canvasFadeDuration))
+            val canvasControlsExit =
+                shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
+                    fadeOut(animationSpec = tween(canvasFadeDuration))
+
+            LaunchedEffect(usesCanvasThumbnail, uiState.isLyricsVisible, showVideoSurface) {
+                if (!usesCanvasThumbnail || uiState.isLyricsVisible || showVideoSurface) {
+                    canvasMinimalUi = false
+                }
+            }
+
             LaunchedEffect(showQueue, useLandscapeLayout) {
                 if (showQueue && !useLandscapeLayout) {
                     showQueue = false
@@ -836,6 +876,34 @@ fun PlayerScreen(
                                             .drawBehind { drawRect(Brush.verticalGradient(colorStops = stops())) }
                                             .background(Color.Black.copy(alpha = 0.2f)),
                                     )
+                                }
+
+                                if (usesCanvasThumbnail && (!showFullscreenThumbnailBackground || currentSong?.displayThumbnail == null) &&
+                                    isPlayerSettled && !showVideoSurface
+                                ) {
+                                    Box(Modifier.fillMaxSize()) {
+                                        canvasLayers.Render(
+                                            current = currentCanvasLayer,
+                                            onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        if (showCanvas) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            0f to Color.Black.copy(alpha = 0.65f),
+                                                            0.12f to Color.Black.copy(alpha = 0.45f),
+                                                            0.3f to Color.Black.copy(alpha = 0.2f),
+                                                            0.48f to Color.Black.copy(alpha = 0.2f),
+                                                            0.64f to Color.Black.copy(alpha = 0.65f),
+                                                            1f to Color.Black.copy(alpha = 0.8f),
+                                                        ),
+                                                    ),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1000,9 +1068,9 @@ fun PlayerScreen(
                                         ) {
                                             // Modern Top Header: Center Video/Song toggle pill, Right Cast & More actions
                                             AnimatedVisibility(
-                                                visible = !compactPortraitHeight,
-                                                enter = expandVertically() + fadeIn(),
-                                                exit = shrinkVertically() + fadeOut(),
+                                                visible = !canvasMinimalUi && !compactPortraitHeight,
+                                                enter = canvasControlsEnter,
+                                                exit = canvasControlsExit,
                                             ) {
                                                 Box(
                                                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).height(48.dp),
@@ -1277,6 +1345,7 @@ fun PlayerScreen(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
+                                                            .then(if (usesCanvasThumbnail) Modifier.weight(1f) else Modifier)
                                                             .artworkSwipe(
                                                                 enabled = artworkSwipeEnabled,
                                                                 sensitivity = Settings.shared.swipeSensitivity,
@@ -1285,8 +1354,20 @@ fun PlayerScreen(
                                                             ).artworkSeekGestures(
                                                                 seekEnabled = !isListenTogetherGuest,
                                                                 stepMs = artworkSeekStepMs,
-                                                                onTap = null,
-                                                                tapLabel = null,
+                                                                onTap =
+                                                                    if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                        { canvasMinimalUi = !canvasMinimalUi }
+                                                                    } else {
+                                                                        null
+                                                                    },
+                                                                tapLabel =
+                                                                    if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                        stringResource(
+                                                                            if (canvasMinimalUi) Res.string.expand else Res.string.collapse,
+                                                                        )
+                                                                    } else {
+                                                                        null
+                                                                    },
                                                                 onSeek = onArtworkSeek,
                                                             ),
                                                 ) {
@@ -1307,6 +1388,7 @@ fun PlayerScreen(
                                                         )
                                                     } else if (
                                                         !usesFullscreenThumbnail &&
+                                                        (!usesCanvasThumbnail || !showCanvas) &&
                                                         currentSong?.displayThumbnail != null &&
                                                         !(
                                                             isVideoModeActive &&
@@ -1351,7 +1433,7 @@ fun PlayerScreen(
                                                     songId = currentSong?.id,
                                                     timingOffsetMs = uiState.lyricsOffsetMs,
                                                     isPlaying = isPlaying,
-                                                    showLyrics = Settings.shared.showLyricsOnPlayer,
+                                                    showLyrics = Settings.shared.showLyricsOnPlayer || canvasMinimalUi,
                                                     textColor =
                                                         if (usesFullscreenThumbnail) {
                                                             Color.White
@@ -1392,7 +1474,8 @@ fun PlayerScreen(
                                     ) {
                                         AnimatedVisibility(
                                             visible =
-                                                !isImmersive && uiState.isLyricsVisible && currentSong?.displayThumbnail != null,
+                                                (if (usesCanvasThumbnail) showCanvas else !isImmersive && uiState.isLyricsVisible) &&
+                                                    currentSong?.displayThumbnail != null,
                                             enter = expandHorizontally(),
                                             exit = shrinkHorizontally(),
                                         ) {
@@ -1446,17 +1529,28 @@ fun PlayerScreen(
                                             ) { title ->
                                                 Text(
                                                     text = title,
-                                                    style = MaterialTheme.typography.titleLarge,
+                                                    style =
+                                                        if (usesCanvasThumbnail) {
+                                                            MaterialTheme.typography.titleMedium
+                                                        } else {
+                                                            MaterialTheme.typography.titleLarge
+                                                        },
                                                     fontWeight = FontWeight.Bold,
                                                     color = textBackgroundColor,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier =
                                                         Modifier
-                                                            .basicMarquee(
-                                                                iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                                                initialDelayMillis = 3000,
-                                                                velocity = 30.dp,
+                                                            .then(
+                                                                if (usesCanvasThumbnail) {
+                                                                    Modifier
+                                                                } else {
+                                                                    Modifier.basicMarquee(
+                                                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                                                        initialDelayMillis = 3000,
+                                                                        velocity = 30.dp,
+                                                                    )
+                                                                },
                                                             ).clickable(enabled = currentSong?.albumId != null) {
                                                                 currentSong?.albumId?.let(onNavigateToAlbum)
                                                             }.then(
@@ -1474,7 +1568,12 @@ fun PlayerScreen(
                                                 text =
                                                     currentSong?.artists?.joinToString(", ") { it.displayName }
                                                         ?: stringResource(Res.string.unknown_artist),
-                                                style = MaterialTheme.typography.titleMedium,
+                                                style =
+                                                    if (usesCanvasThumbnail) {
+                                                        MaterialTheme.typography.bodyMedium
+                                                    } else {
+                                                        MaterialTheme.typography.titleMedium
+                                                    },
                                                 color = textBackgroundColor.copy(alpha = 0.7f),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1506,36 +1605,48 @@ fun PlayerScreen(
 
                                     Spacer(modifier = Modifier.width(12.dp))
 
-                                    PlayerActionRow(
-                                        isLyricsVisible = uiState.isLyricsVisible,
-                                        isLyricsExpanded = uiState.isLyricsExpanded,
-                                        onToggleLyricsExpanded = {
-                                            Logger.d(
-                                                "Haptics",
-                                                "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
-                                            )
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
-                                        },
-                                        onShowLyricsMenu = { showLyricsMenu = true },
-                                        isLiked = isLiked,
-                                        onLikeClick = {
-                                            Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            viewModel.toggleLike()
-                                        },
-                                        onShareClick = {
-                                            Logger.d("Haptics", "Trigger PlayerScreen share click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            viewModel.shareSong()
-                                        },
-                                    )
+                                    AnimatedVisibility(
+                                        visible = !canvasMinimalUi,
+                                        enter =
+                                            expandHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
+                                                fadeIn(animationSpec = tween(canvasFadeDuration)),
+                                        exit =
+                                            shrinkHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
+                                                fadeOut(animationSpec = tween(canvasFadeDuration)),
+                                    ) {
+                                        PlayerActionRow(
+                                            isLyricsVisible = uiState.isLyricsVisible,
+                                            isLyricsExpanded = uiState.isLyricsExpanded,
+                                            onToggleLyricsExpanded = {
+                                                Logger.d(
+                                                    "Haptics",
+                                                    "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
+                                                )
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
+                                            },
+                                            onShowLyricsMenu = { showLyricsMenu = true },
+                                            isLiked = isLiked,
+                                            onLikeClick = {
+                                                Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.toggleLike()
+                                            },
+                                            onShareClick = {
+                                                Logger.d("Haptics", "Trigger PlayerScreen share click")
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                viewModel.shareSong()
+                                            },
+                                        )
+                                    }
                                 }
 
                                 Spacer(
                                     modifier =
                                         Modifier.height(
-                                            if (playerType == PlayerType.VINTAGE || compactPortraitHeight) {
+                                            if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE ||
+                                                compactPortraitHeight
+                                            ) {
                                                 12.dp
                                             } else {
                                                 24.dp
@@ -1555,16 +1666,18 @@ fun PlayerScreen(
                                 )
 
                                 AnimatedVisibility(
-                                    visible = controlsVisible,
-                                    enter = expandVertically() + fadeIn(),
-                                    exit = shrinkVertically() + fadeOut(),
+                                    visible = controlsVisible && !canvasMinimalUi,
+                                    enter = if (usesCanvasThumbnail) canvasControlsEnter else expandVertically() + fadeIn(),
+                                    exit = if (usesCanvasThumbnail) canvasControlsExit else shrinkVertically() + fadeOut(),
                                 ) {
                                     Column {
                                         if (!isListenTogetherGuest) {
                                             Spacer(
                                                 modifier =
                                                     Modifier.height(
-                                                        if (playerType == PlayerType.VINTAGE || compactPortraitHeight) {
+                                                        if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE ||
+                                                            compactPortraitHeight
+                                                        ) {
                                                             8.dp
                                                         } else {
                                                             24.dp
@@ -1638,9 +1751,21 @@ fun PlayerScreen(
                     }
 
                     AnimatedVisibility(
-                        visible = !uiState.isLyricsExpanded && !useLandscapeLayout,
-                        enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                        visible = !uiState.isLyricsExpanded && !useLandscapeLayout && !canvasMinimalUi,
+                        enter =
+                            if (usesCanvasThumbnail) {
+                                fadeIn(tween(canvasFadeDuration)) +
+                                    slideInVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it }
+                            } else {
+                                fadeIn() + slideInVertically(initialOffsetY = { it })
+                            },
+                        exit =
+                            if (usesCanvasThumbnail) {
+                                fadeOut(tween(canvasFadeDuration)) +
+                                    slideOutVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it }
+                            } else {
+                                fadeOut() + slideOutVertically(targetOffsetY = { it })
+                            },
                     ) {
                         BottomSheet(
                             state = queueSheetState,
@@ -1738,9 +1863,10 @@ fun PlayerScreen(
                         isVideoModeResolving &&
                             showVideoButton &&
                             !uiState.isFullscreen &&
-                            (useLandscapeLayout || !uiState.isLyricsVisible)
+                            (useLandscapeLayout || !uiState.isLyricsVisible) &&
+                            !canvasMinimalUi
                     // The play button already shows its own loading indicator while the controls are on screen.
-                    val hasVisibleControlsLoadingIndicator = controlsVisible && !isListenTogetherGuest
+                    val hasVisibleControlsLoadingIndicator = controlsVisible && !canvasMinimalUi && !isListenTogetherGuest
                     if (
                         contentActive &&
                         shouldShowPlayerLoadingScreen(
