@@ -604,7 +604,7 @@
     <string name="lyrics_timing_line_synced">Zeilensynchrone Lyrics</string>
     <string name="lyrics_timing_word_synced">Wortsynchrone Lyrics</string>
     <string name="lyrics_providers_loading">Suche nach Lyrics-Anbietern…</string>
-    <string name="use_rounded_rect_play_button">Rechteckige Play-Schaltfläche mit abgerundeten Ecken verwenden</string>
+    <string name="use_rounded_rect_play_button">Rechteckige Wiedergabschaltfläche mit abgerundeten Ecken verwenden</string>
     <string name="artwork">Grafiken</string>
     <string name="updates_title">App-Update</string>
     <string name="updates_check">Nach Updates suchen</string>
@@ -2155,4 +2155,7 @@
     <string name="re_listen">Erneut anhören</string>
     <string name="buy_mo_a_coffee">Kaufe mir einen Kaffe!</string>
     <string name="wanna_play_favorite_song">Möchtest du den Lieblingssong wiedergeben?</string>
+    <string name="stands_with_palestine">Dieses Projekt steht an der Seite Palästinas 🇵🇸</string>
+    <string name="mini_player_subscribe_artist">Künstler Abonnieren</string>
+    <string name="mini_player_unsubscribe_artist">Künstler-Abo beenden</string>
 </resources>
