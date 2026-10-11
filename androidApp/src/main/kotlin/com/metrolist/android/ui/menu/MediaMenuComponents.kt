@@ -25,7 +25,7 @@ internal fun MediaMenuBottomSheet(
     scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
     val bottomPadding = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
     AdaptiveModalBottomSheet(

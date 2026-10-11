@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -256,7 +255,7 @@ fun BottomSheetMenu(
     state: MenuState,
     background: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
     val isTv = LocalIsTv.current
 
     if (isTv) {
@@ -304,7 +303,7 @@ fun BottomSheetMenu(
         sheetState = sheetState,
         containerColor = background,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.fillMaxHeight(),
+        modifier = modifier,
     ) {
         Column(
             modifier =

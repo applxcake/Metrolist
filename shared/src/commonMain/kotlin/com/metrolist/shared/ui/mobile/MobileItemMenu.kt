@@ -96,7 +96,7 @@ internal fun MobileItemMenu(
             val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
             val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
             val pin = rememberSpeedDialToggle(song, database)
-            val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
                 onDismissRequest = { onDismiss() },
@@ -210,7 +210,7 @@ internal fun MobileItemMenu(
                         }
                     }
                 }
-            val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
                 onDismissRequest = { onDismiss() },
@@ -291,7 +291,7 @@ internal fun MobileItemMenu(
                         if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
                     }
                 }
-            val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
                 onDismissRequest = { onDismiss() },
@@ -357,7 +357,7 @@ internal fun MobileItemMenu(
 
         is ArtistItem -> {
             val pin = rememberSpeedDialToggle(item, database)
-            val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
                 onDismissRequest = { onDismiss() },
@@ -416,7 +416,7 @@ internal fun MobileItemMenu(
 
         is PodcastItem -> {
             val pin = rememberSpeedDialToggle(item, database)
-            val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
                 onDismissRequest = { onDismiss() },
