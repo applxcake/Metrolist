@@ -630,6 +630,7 @@ fun YTListItem(
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
+    squareSlot: Boolean = false,
 ) {
     Row(
         modifier =
@@ -648,35 +649,43 @@ fun YTListItem(
     ) {
         val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(4.dp)
 
+        // squareSlot: the artwork always sits in a 48dp square slot (same footprint as a song cover); a 16:9
+        // video thumbnail keeps its ratio, takes the slot's full width and is centered vertically inside it.
         Box(
             modifier =
                 Modifier
                     .height(48.dp)
-                    .aspectRatio(item.thumbnailAspectRatio)
-                    .clip(shape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .aspectRatio(if (squareSlot) 1f else item.thumbnailAspectRatio),
             contentAlignment = Alignment.Center,
         ) {
-            if (item.thumbnail != null) {
-                AsyncImage(
-                    url = item.displayThumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            if (item is SongItem || item is EpisodeItem) {
-                SongThumbnailPlayingIndicator(
-                    isActive = isCurrent,
-                    isPlaying = isPlaying,
-                    shape = shape,
-                )
-            }
-            if (item is AlbumItem && onAlbumPlay != null) {
-                AlbumPlayButton(
-                    visible = !isCurrent,
-                    onClick = onAlbumPlay,
-                )
+            Box(
+                modifier =
+                    (if (squareSlot) Modifier.fillMaxWidth().aspectRatio(item.thumbnailAspectRatio) else Modifier.fillMaxSize())
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.thumbnail != null) {
+                    AsyncImage(
+                        url = item.displayThumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (item is SongItem || item is EpisodeItem) {
+                    SongThumbnailPlayingIndicator(
+                        isActive = isCurrent,
+                        isPlaying = isPlaying,
+                        shape = shape,
+                    )
+                }
+                if (item is AlbumItem && onAlbumPlay != null) {
+                    AlbumPlayButton(
+                        visible = !isCurrent,
+                        onClick = onAlbumPlay,
+                    )
+                }
             }
         }
 
