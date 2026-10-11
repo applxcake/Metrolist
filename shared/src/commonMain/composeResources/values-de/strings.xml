@@ -668,7 +668,7 @@
     <string name="ai_provider_keyless">%1$s (ohne Schlüssel)</string>
     <string name="ai_runtime">Laufzeit</string>
     <string name="ai_same_provider_default">Standard desselben Anbieters</string>
-    <string name="ai_api_key_label">KI-API-Schlüssel</string>
+    <string name="ai_api_key_label">API-Schlüssel</string>
     <string name="ai_system_prompt_label">System-Prompt</string>
     <string name="ai_translation_enable">Liedtexte übersetzen</string>
     <string name="ai_translation_enable_description">Zeigt Liedtexte in deiner Sprache unter den ursprünglichen Zeilen an.</string>
@@ -824,11 +824,11 @@
     <string name="login_failed_with_error">Login fehlgeschlagen: %1$s</string>
     <string name="lyrics_romanization_as_main_description">Zeigt die Originalzeile darunter. Wort-für-Wort-Hervorhebung bleibt weiterhin nur auf dem Originaltext.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
-    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen.</string>
+    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Nützlich für Songs, die mehrere kyrillische Sprachen vermischen</string>
     <string name="lyrics_romanization_display">Anzeige</string>
     <string name="lyrics_romanization_enable">Liedtexte in lateinischen Buchstaben</string>
     <string name="lyrics_romanization_enable_description">Zeigt in lateinischen Buchstaben, wie Liedtexte etwa auf Japanisch, Koreanisch oder Russisch ausgesprochen werden.</string>
-    <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin.</string>
+    <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin</string>
     <string name="manual">Manuell</string>
     <string name="metadata_refreshed">Metadaten aktualisiert</string>
     <string name="microphone_unavailable">Mikrofon nicht verfügbar</string>
@@ -1245,7 +1245,7 @@
     <string name="ai_provider">Anbieter</string>
     <string name="ai_base_url">Basis-URL</string>
     <string name="ai_translation_model">Übersetzungsmodell</string>
-    <string name="ai_judge_detector_model">Prüfungs-/Erkennungsmodell</string>
+    <string name="ai_judge_detector_model">Erkennungsmodell</string>
     <string name="ai_target_language">Zielsprache</string>
     <string name="ai_deepl_formality">Förmlichkeit</string>
     <string name="ai_deepl_formality_default">Standard</string>
@@ -1698,7 +1698,7 @@
     <string name="lastfm_invalid_credentials">Ungültiger Benutzername oder Passwort. Bitte überprüfe deine Last.fm-Anmeldedaten.</string>
     <string name="lastfm_login_session_invalid">Ungültige Sitzungsantwort</string>
     <string name="lastfm_account_section">Account</string>
-    <string name="listenbrainz_description">ListenBrainz verbinden und Scrobble-Verhalten anpassen.</string>
+    <string name="listenbrainz_description">ListenBrainz verbinden und Scrobble-Verhalten anpassen</string>
     <string name="listenbrainz_connected_as">Verbunden als %1$s</string>
     <string name="listenbrainz_not_connected">Nicht verbunden</string>
     <string name="updates">Updates</string>
@@ -1951,7 +1951,7 @@
     <string name="device_connect_pair_code_accessibility">Kopplungscode: %1$s</string>
     <string name="device_connect_picker_title">Mit einem Gerät verbinden</string>
     <string name="device_connect_forget_message">Dieses Gerät muss erneut gekoppelt werden, bevor es sich wieder verbinden kann.</string>
-    <string name="device_connect_sync_conflict">Bitte verlasse die aktuelle Sitzung vor der Synchronisation.</string>
+    <string name="device_connect_sync_conflict">Stoppe die Fernwiedergabe vor dem Übertragen.</string>
     <string name="device_connect_pair_code_message">Bestätige, dass dieser Code auf %1$s übereinstimmt, und genehmige die Anfrage dann auf beiden Geräten.</string>
     <string name="device_connect_waiting_peer">Warte auf das andere Gerät…</string>
     <string name="device_connect_forget">Vergessen</string>
@@ -1987,7 +1987,7 @@
     <string name="youtube_canvas_mode_short_clips">Kurze Clips</string>
     <string name="youtube_canvas_mode_full_video">Vollständiges Musikvideo</string>
     <string name="canvas_content_order">Reihenfolge der Canvas-Inhalte</string>
-    <string name="canvas_content_order_desc">Wähle, welche Quelle animierter Grafiken zuerst verwendet wird.</string>
+    <string name="canvas_content_order_desc">Wähle, welche Quelle animierter Grafiken zuerst verwendet wird</string>
     <string name="canvas_source_youtube_music_video">YouTube Music-Video</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Bildschirm eingeschaltet lassen</string>
@@ -2139,4 +2139,20 @@
     <string name="ai_test_missing_credentials">Fügen vor dem Testen Zugangsdaten hinzu.</string>
     <string name="ai_test_detection_result">Erkennung: Übersetzung erforderlich = %1$s</string>
     <string name="ai_test_translation_result">Beispielübersetzung: %1$s</string>
+    <string name="openrouter_signed_in_description">Angemeldet. Dein API-Schlüssel wird ignoriert, solange du angemeldet bleibst.</string>
+    <string name="lyrics_translation_unavailable">Lyrics-Übersetzung ist nicht verfügbar</string>
+    <string name="export_as_format">Als „%1$s“ expotieren</string>
+    <string name="exporting_collection">Exportiert %1$s</string>
+    <string name="device_connect_play_on">Wiedergabe auf</string>
+    <string name="device_connect_pair_hint">Um ein neues Gerät zu koppeln, öffne die Integrationen in den Einstellungen.</string>
+    <string name="playlist_order_original">Playlist-Reihenfolge</string>
+    <string name="tap_to_recognize">Tippen zum Erkennen</string>
+    <string name="processing">Verarbeiten…</string>
+    <string name="no_match_found">Kein Treffer gefunden</string>
+    <string name="recognition_error">Erkennungsfehler</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="play_on_app">Auf Metrolist Wiedergeben</string>
+    <string name="re_listen">Erneut anhören</string>
+    <string name="buy_mo_a_coffee">Kaufe mir einen Kaffe!</string>
+    <string name="wanna_play_favorite_song">Möchtest du den Lieblingssong wiedergeben?</string>
 </resources>
