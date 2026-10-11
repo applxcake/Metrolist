@@ -731,7 +731,7 @@
     <string name="ai_translation_mode_transcribed">Transcription</string>
     <string name="device_language">Langue de l\u0027appareil</string>
     <string name="ai_translation_trigger">Déclenchement</string>
-    <string name="ai_translation_trigger_automatic_description">Détecte la langue et traduit si nécessaire</string>
+    <string name="ai_translation_trigger_automatic_description">Traduit automatiquement les paroles qui ne sont pas dans la langue souhaitée</string>
     <string name="ai_translation_trigger_manual_description">Activez manuellement la traduction via le menu des paroles pour chaque titre</string>
     <string name="album">Album</string>
     <string name="album_link">Lien de l\u0027album</string>
@@ -1074,7 +1074,7 @@
     <string name="subtitle_text_size">Taille du texte des sous-titres vidéos</string>
     <string name="settings_ai_lyrics_translation">Traduction des paroles par IA</string>
     <string name="manual">Manuel</string>
-    <string name="ai_target_language">Langue cible</string>
+    <string name="ai_target_language">Traduire dans cette langue</string>
     <string name="ai_provider">Fournisseur</string>
     <string name="required">Requis</string>
     <string name="ai_base_url">URL de base</string>
@@ -1090,7 +1090,7 @@
     <string name="lyrics_romanization_languages_description">Les paroles en caractères chinois requièrent la romanisation par IA pour une transcription précise</string>
     <string name="lyrics_romanization_syllable_title">Romanisation par syllabes sous les mots</string>
     <string name="lyrics_romanization_syllable_description">Affiche la romanisation sous chaque mot pour les paroles synchronisées mot par mot (style Apple Music)</string>
-    <string name="add_romanization_below_lyrics">Afficher la romanisation sous les paroles</string>
+    <string name="add_romanization_below_lyrics">Affiche la romanisation sous les paroles</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Utile pour les titres mélangeant différentes langues qui utilisent l\'alphabet cyrillique</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Détecter le cyrillique ligne par ligne</string>
     <string name="lyrics_romanization_as_main_description">Affiche les paroles originales au-dessous. La mise en avant des paroles mot par mot ne s\u0027applique qu\u0027au texte original.</string>
@@ -1778,7 +1778,7 @@
     <string name="copy_debug_info">Copier les informations de débogage</string>
     <string name="copy_url_at_current_time">Copier l\u0027URL à la durée actuelle</string>
     <string name="positive_values_delay_lyrics">Une valeur positive retarde les paroles</string>
-    <string name="loading_provider_results">Chargement des résultats du fournisseur…</string>
+    <string name="loading_provider_results">Chargement des fournisseur…</string>
     <string name="start_login_process">Démarrer le processus de connexion</string>
     <string name="youtube_login_webview_unwritable">La connexion à YouTube est indisponible parce que le profil d\u0027authentification WebView ne peut être édité.</string>
     <string name="discord_login_webview_unwritable">La connexion à Discord est indisponible parce que le profil d\u0027authentification WebView ne peut être édité.</string>
@@ -1867,7 +1867,7 @@
     <string name="shortcut_toggle_shortcuts">Ouvrir la liste des raccourcis</string>
     <string name="shortcut_reload_app">Recharger l\'application</string>
     <string name="ai_translation">Traduction par IA</string>
-    <string name="display_gaps_between_sections">Affiche des espaces entre les sections de paroles</string>
+    <string name="display_gaps_between_sections">Affiche un indicateur pendant les passages sans paroles</string>
     <string name="download_album">Télécharger l\u0027album</string>
     <string name="download_all">Tout télécharger</string>
     <string name="download_episodes">Télécharger les épisodes</string>
@@ -2137,4 +2137,25 @@
     <string name="csv_column_label">Colonne %1$d</string>
     <string name="csv_named_column">Colonne %1$d : %2$s</string>
     <string name="csv_url_column">URL ou ID YouTube</string>
+    <string name="csv_mapping_hint">Choisissez une colonne pour le titre ou l\'URL YouTube. L\'artiste et l\'album sont facultatifs. Utilisez une colonne différente pour chaque champ.</string>
+    <string name="lyrics_share_scroll_options">Faites défiler pour personnaliser votre image.</string>
+    <string name="playlist_order_original">Manuel</string>
+    <string name="tap_to_recognize">Appuyez pour écouter</string>
+    <string name="processing">Traitement…</string>
+    <string name="no_match_found">Aucune correspondance</string>
+    <string name="recognition_error">Erreur de reconnaissance</string>
+    <string name="try_again">Réessayer</string>
+    <string name="play_on_app">Lire avec Metrolist</string>
+    <string name="re_listen">Recommencer</string>
+    <string name="buy_mo_a_coffee">Paye moi un café !</string>
+    <string name="wanna_play_favorite_song">Écouter son titre préféré ?</string>
+    <string name="stands_with_palestine">Ce projet soutient la Palestine 🇵🇸</string>
+    <string name="cd_account_menu">Menu de l\'application</string>
+    <string name="automatic_mode">Automatique</string>
+    <string name="manual_translate_this_track">Manuel : traduire ce titre</string>
+    <string name="no_provider_results_found">Aucun fournisseur trouvé</string>
+    <string name="select_to_cancel">Sélectionner pour annuler</string>
+    <string name="show_interval_indicator">Afficher l\'indicateur d\'interruptions</string>
+    <string name="mini_player_subscribe_artist">S\'abonner à l\'artiste</string>
+    <string name="mini_player_unsubscribe_artist">Se désabonner de l\'artiste</string>
 </resources>
