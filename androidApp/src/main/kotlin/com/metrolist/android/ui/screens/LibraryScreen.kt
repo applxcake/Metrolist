@@ -14,9 +14,14 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -54,6 +59,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -707,7 +716,28 @@ fun LibraryScreen(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    var showFloatingActions by remember { mutableStateOf(true) }
+    val fabNestedScrollConnection =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source == NestedScrollSource.UserInput) {
+                        when {
+                            available.y < -1f -> showFloatingActions = false
+                            available.y > 1f -> showFloatingActions = true
+                        }
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+
+    Box(
+        modifier = Modifier.fillMaxSize().nestedScroll(fabNestedScrollConnection),
+    ) {
         if (isLandscape) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
@@ -727,36 +757,40 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        Box(
+        AnimatedVisibility(
+            visible = showFloatingActions,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
             modifier =
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
         ) {
-            ExtendedFloatingActionButton(
-                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                onClick = { showNewPlaylistMenu = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.new_playlist)) },
-            )
-            DropdownMenu(
-                expanded = rootActive && showNewPlaylistMenu,
-                onDismissRequest = { showNewPlaylistMenu = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.create_playlist)) },
-                    onClick = {
-                        showNewPlaylistMenu = false
-                        showCreateDialog = true
-                    },
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { showNewPlaylistMenu = true },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.new_playlist)) },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.import_playlist)) },
-                    onClick = {
-                        showNewPlaylistMenu = false
-                        onNavigateToPlaylistImport()
-                    },
-                )
+                DropdownMenu(
+                    expanded = rootActive && showNewPlaylistMenu,
+                    onDismissRequest = { showNewPlaylistMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            onNavigateToPlaylistImport()
+                        },
+                    )
+                }
             }
         }
     }
