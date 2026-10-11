@@ -5051,6 +5051,10 @@
     <!-- Translators: Content description for the artist subscription button in the mini player. -->
     <string name="mini_player_unsubscribe_artist">Unsubscribe from artist</string>
     <string name="subscribed_to_artist">Subscribed to %1$s</string>
+    <string name="listen_together_debug_uploading" translatable="false">Uploading Listen Together logs…</string>
+    <string name="listen_together_debug_link_copied" translatable="false">Log link copied to clipboard</string>
+    <string name="listen_together_debug_upload_failed" translatable="false">Couldn\u0027t upload Listen Together logs</string>
+    <string name="listen_together_debug_clip_label" translatable="false">Listen Together logs</string>
     <string name="animated_artwork_cache">Animated artwork cache</string>
     <string name="max_animated_artwork_cache_size">Maximum animated artwork cache size</string>
     <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>

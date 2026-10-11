@@ -1,26 +1,45 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
+
 package com.metrolist.shared.ui.listentogether
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +48,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,25 +56,31 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,8 +91,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -93,6 +124,7 @@ import com.metrolist.shared.generated.resources.block
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.general
 import com.metrolist.shared.generated.resources.invalid_room_code
 import com.metrolist.shared.generated.resources.join_room
@@ -130,7 +162,6 @@ import com.metrolist.shared.generated.resources.listen_together_join_room_title
 import com.metrolist.shared.generated.resources.listen_together_join_tab
 import com.metrolist.shared.generated.resources.listen_together_join_with_code
 import com.metrolist.shared.generated.resources.listen_together_leave
-import com.metrolist.shared.generated.resources.listen_together_listening
 import com.metrolist.shared.generated.resources.listen_together_lobby_code
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
 import com.metrolist.shared.generated.resources.listen_together_log_join_rejected
@@ -203,6 +234,14 @@ import org.jetbrains.compose.resources.stringResource
 private val ButtonRadius = RoundedCornerShape(100.dp)
 private val GroupShape = RoundedCornerShape(20.dp)
 private val ListenTogetherScreenPadding = 16.dp
+private const val ROOM_CODE_LENGTH = 8
+private val CompactWidth = 360.dp
+
+/** Side-by-side panes on tablets and on phones in landscape; a single list otherwise. */
+private fun isTwoPane(
+    width: Dp,
+    height: Dp,
+): Boolean = width >= 840.dp || (width >= 480.dp && width > height)
 
 @Composable
 fun ListenTogetherScreen(
@@ -212,6 +251,7 @@ fun ListenTogetherScreen(
     onCopyText: (label: String, text: String) -> Unit,
     onEventMessage: (message: String, isFailure: Boolean) -> Unit = { _, _ -> },
     bottomInset: Dp = 0.dp,
+    onDebugUpload: (() -> Unit)? = null,
 ) {
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
@@ -263,7 +303,7 @@ fun ListenTogetherScreen(
             },
             onRoomCodeChange = {
                 roomCodeError = null
-                roomCode = it.filter { char -> char.isLetterOrDigit() }.take(8).uppercase()
+                roomCode = it.filter { char -> char.isLetterOrDigit() }.take(ROOM_CODE_LENGTH).uppercase()
             },
             onCreateRoom = {
                 if (username.isBlank()) {
@@ -275,7 +315,7 @@ fun ListenTogetherScreen(
             onJoinRoom = {
                 if (username.isBlank()) {
                     usernameError = usernameRequired
-                } else if (roomCode.length == 8) {
+                } else if (roomCode.length == ROOM_CODE_LENGTH) {
                     manager.joinRoom(roomCode)
                 } else {
                     roomCodeError = invalidRoomCode
@@ -284,6 +324,7 @@ fun ListenTogetherScreen(
             onNavigateBack = onNavigateBack,
             onNavigateToSettings = onNavigateToSettings,
             bottomInset = bottomInset,
+            onDebugUpload = onDebugUpload,
         )
     }
 
@@ -670,6 +711,7 @@ private fun ListenTogetherCreateJoinScreen(
     onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     bottomInset: Dp,
+    onDebugUpload: (() -> Unit)?,
 ) {
     val isConnecting =
         connectionState == ListenTogetherConnectionState.CONNECTING ||
@@ -693,104 +735,198 @@ private fun ListenTogetherCreateJoinScreen(
     }
 
     ListenTogetherScaffold(
-        onNavigateBack = if (joinMode) ({ joinMode = false }) else onNavigateBack,
-        title = if (joinMode) stringResource(Res.string.together) else "",
+        onNavigateBack = onNavigateBack,
+        title = "",
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding =
+        BoxWithConstraints(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            val twoPane = isTwoPane(maxWidth, maxHeight)
+            val paneWidth = if (twoPane) maxWidth / 2 else maxWidth
+            val compact = paneWidth < CompactWidth
+            val listPadding =
                 PaddingValues(
                     start = ListenTogetherScreenPadding,
                     end = ListenTogetherScreenPadding,
                     top = 8.dp,
                     bottom = 24.dp + bottomInset,
-                ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (joinMode) {
+                )
+
+            val headerItems: LazyListScope.() -> Unit = {
                 item {
-                    HostJoinTabs(onSelectHost = { joinMode = false })
+                    HeroHeader(compact = compact, onIconDoubleTap = onDebugUpload)
                 }
                 item {
-                    Column(
-                        modifier = Modifier.padding(top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.listen_together_enter_code_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            text = stringResource(Res.string.listen_together_enter_code_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                item {
-                    RoomCodeInput(
-                        value = roomCode,
-                        onValueChange = onRoomCodeChange,
-                        error = roomCodeError,
-                        large = true,
+                    HostJoinTabs(
+                        joinSelected = joinMode,
+                        onSelectHost = { joinMode = false },
+                        onSelectJoin = { joinMode = true },
                     )
                 }
-                item {
-                    Button(
-                        onClick = onJoinRoom,
-                        enabled = enabled,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) {
-                        Text(stringResource(Res.string.join_room))
+            }
+            val formItems: LazyListScope.() -> Unit = {
+                if (joinMode) {
+                    item {
+                        TabHeading(
+                            title = stringResource(Res.string.listen_together_enter_code_title),
+                            hint = stringResource(Res.string.listen_together_enter_code_hint),
+                        )
                     }
-                }
-                usernameError?.let { message ->
-                    item { ErrorText(message) }
+                    item {
+                        RoomCodeInput(
+                            value = roomCode,
+                            onValueChange = onRoomCodeChange,
+                            error = roomCodeError,
+                            large = true,
+                        )
+                    }
+                    item {
+                        ExpressiveButton(
+                            onClick = onJoinRoom,
+                            enabled = enabled && roomCode.length == ROOM_CODE_LENGTH,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(Res.string.join_room))
+                        }
+                    }
+                    usernameError?.let { message ->
+                        item { ErrorText(message) }
+                    }
+                } else {
+                    item {
+                        TabHeading(
+                            title = stringResource(Res.string.listen_together_host_card_title),
+                            hint = stringResource(Res.string.listen_together_host_card_desc),
+                        )
+                    }
+                    item {
+                        UsernameRow(
+                            username = username,
+                            error = usernameError,
+                            onEdit = { showUsernameDialog = true },
+                        )
+                    }
+                    item {
+                        ExpressiveButton(
+                            onClick = onCreateRoom,
+                            enabled = enabled,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(Res.string.listen_together_create_room_title))
+                        }
+                    }
                 }
                 item {
                     JoinStatusText(connectionState, joinRequestPending)
                 }
-            } else {
                 item {
-                    HeroHeader()
-                }
-                item {
-                    UsernameRow(
-                        username = username,
-                        error = usernameError,
-                        onEdit = { showUsernameDialog = true },
-                    )
-                }
-                item {
-                    HostCard(enabled = enabled, onCreateRoom = onCreateRoom)
-                }
-                item {
-                    JoinCard(
-                        roomCode = roomCode,
-                        roomCodeError = roomCodeError,
-                        connectionState = connectionState,
-                        joinRequestPending = joinRequestPending,
-                        enabled = enabled,
-                        onRoomCodeChange = onRoomCodeChange,
-                        onJoinRoom = onJoinRoom,
-                        onOpenJoin = { joinMode = true },
-                    )
+                    SettingsNavigationCard(onClick = onNavigateToSettings)
                 }
             }
-            item {
-                SettingsNavigationCard(onClick = onNavigateToSettings)
+
+            if (twoPane) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = listPadding,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) { headerItems() }
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight().imePadding(),
+                        contentPadding = listPadding,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) { formItems() }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().imePadding(),
+                    contentPadding = listPadding,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    headerItems()
+                    formItems()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HeroHeader() {
+private fun TabHeading(
+    title: String,
+    hint: String,
+) {
+    Column(
+        modifier = Modifier.padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Material 3 Expressive filled button: morphing shape on press, medium container height. */
+@Composable
+private fun ExpressiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    content: @Composable () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+        colors = colors,
+        contentPadding = ButtonDefaults.MediumContentPadding,
+    ) {
+        ProvideTextStyle(MaterialTheme.typography.titleMedium) { content() }
+    }
+}
+
+/** Material 3 Expressive outlined button. */
+@Composable
+private fun ExpressiveOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+    ) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+    }
+}
+
+@Composable
+private fun HeroHeader(
+    compact: Boolean,
+    onIconDoubleTap: (() -> Unit)?,
+) {
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+    val currentDoubleTap by rememberUpdatedState(onIconDoubleTap)
     Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
     ) {
         Column(
             modifier = Modifier.weight(1f),
@@ -798,9 +934,9 @@ private fun HeroHeader() {
         ) {
             Text(
                 text = stringResource(Res.string.listen_together).replaceFirst(' ', '\n'),
-                style = MaterialTheme.typography.headlineLarge,
+                style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold,
-                lineHeight = 36.sp,
+                lineHeight = if (compact) 30.sp else 36.sp,
             )
             Text(
                 text = stringResource(Res.string.listen_together_entry_subtitle),
@@ -811,16 +947,19 @@ private fun HeroHeader() {
         Box(
             modifier =
                 Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                    .size(if (compact) 64.dp else 80.dp)
+                    .clip(cookie)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { currentDoubleTap?.invoke() })
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = MetrolistIcons.Outlined.Group,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(if (compact) 32.dp else 40.dp),
             )
         }
     }
@@ -843,133 +982,69 @@ private fun UsernameRow(
     onEdit: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text =
-                        username
-                            .firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            .orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = username.ifBlank { stringResource(Res.string.not_set) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(Res.string.username),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            OutlinedIconButton(onClick = onEdit) {
-                Icon(MetrolistIcons.Outlined.Edit, contentDescription = stringResource(Res.string.username))
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text =
+                            username
+                                .firstOrNull()
+                                ?.uppercaseChar()
+                                ?.toString()
+                                .orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = username.ifBlank { stringResource(Res.string.not_set) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(Res.string.username),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier.heightIn(min = ButtonDefaults.MinHeight),
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(
+                        text = stringResource(Res.string.edit),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
         error?.let { ErrorText(it) }
-    }
-}
-
-@Composable
-private fun HostCard(
-    enabled: Boolean,
-    onCreateRoom: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.listen_together_host_card_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stringResource(Res.string.listen_together_host_card_desc),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Button(
-                onClick = onCreateRoom,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onPrimary,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-            ) {
-                Text(stringResource(Res.string.listen_together_create_room_title))
-            }
-        }
-    }
-}
-
-@Composable
-private fun JoinCard(
-    roomCode: String,
-    roomCodeError: String?,
-    connectionState: ListenTogetherConnectionState,
-    joinRequestPending: Boolean,
-    enabled: Boolean,
-    onRoomCodeChange: (String) -> Unit,
-    onJoinRoom: () -> Unit,
-    onOpenJoin: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.listen_together_join_with_code),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onOpenJoin),
-            )
-            RoomCodeInput(
-                value = roomCode,
-                onValueChange = onRoomCodeChange,
-                error = roomCodeError,
-            )
-            OutlinedButton(
-                onClick = onJoinRoom,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
-                Text(stringResource(Res.string.listen_together_join_room_title))
-            }
-            JoinStatusText(connectionState, joinRequestPending)
-        }
     }
 }
 
@@ -1006,48 +1081,68 @@ private fun JoinStatusText(
     }
 }
 
-/** Segmented Host | Join switch shown on the join screen. Join is the selected segment. */
+/** Host | Join switch built from Material 3 Expressive toggle buttons. */
 @Composable
-private fun HostJoinTabs(onSelectHost: () -> Unit) {
+private fun HostJoinTabs(
+    joinSelected: Boolean,
+    onSelectHost: () -> Unit,
+    onSelectJoin: () -> Unit,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(onClick = onSelectHost)
-                    .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.listen_together_host),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.listen_together_join_tab),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
+        ExpressiveTab(
+            text = stringResource(Res.string.listen_together_host),
+            selected = !joinSelected,
+            onClick = onSelectHost,
+            modifier = Modifier.weight(1f),
+        )
+        ExpressiveTab(
+            text = stringResource(Res.string.listen_together_join_tab),
+            selected = joinSelected,
+            onClick = onSelectJoin,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveTab(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        shapes =
+            ToggleButtonDefaults.shapes(
+                shape = ToggleButtonDefaults.roundShape,
+                pressedShape = ToggleButtonDefaults.extraSmallPressedShape,
+                checkedShape = ToggleButtonDefaults.roundShape,
+            ),
+        colors =
+            ToggleButtonDefaults.toggleButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1058,68 +1153,101 @@ private fun RoomCodeInput(
     onValueChange: (String) -> Unit,
     error: String?,
     large: Boolean = false,
-    length: Int = 8,
+    length: Int = ROOM_CODE_LENGTH,
 ) {
     var focused by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.listen_together_lobby_code)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    keyboardType = KeyboardType.Ascii,
-                    imeAction = ImeAction.Done,
-                ),
-            cursorBrush = SolidColor(Color.Transparent),
-            textStyle = TextStyle(color = Color.Transparent),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused }
-                    .semantics { contentDescription = label },
-            decorationBox = { innerTextField ->
-                Box {
-                    Box(modifier = Modifier.size(1.dp).alpha(0f)) { innerTextField() }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (large) 8.dp else 6.dp),
-                    ) {
-                        repeat(length) { index ->
-                            val isActive = focused && index == value.length.coerceAtMost(length - 1)
-                            val borderColor =
-                                when {
-                                    error != null -> MaterialTheme.colorScheme.error
-                                    isActive || index < value.length -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.outlineVariant
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    // The code cells are drawn by a hidden 1dp text field, so the platform's own
+    // "scroll focused field into view" targets the wrong rect. Scroll the visible
+    // cells instead whenever the field is focused and the keyboard size changes.
+    LaunchedEffect(focused, imeBottom) {
+        if (focused) bringIntoViewRequester.bringIntoView()
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 320.dp
+        val cellSpacing =
+            if (compact) {
+                4.dp
+            } else if (large) {
+                8.dp
+            } else {
+                6.dp
+            }
+        val cellHeight =
+            if (compact) {
+                48.dp
+            } else if (large) {
+                60.dp
+            } else {
+                52.dp
+            }
+        val cellStyle =
+            if (large && !compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium
+        Column(
+            modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Done,
+                    ),
+                cursorBrush = SolidColor(Color.Transparent),
+                textStyle = TextStyle(color = Color.Transparent, fontFamily = FontFamily.Monospace),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = label },
+                decorationBox = { innerTextField ->
+                    Box {
+                        Box(modifier = Modifier.size(1.dp).alpha(0f)) { innerTextField() }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(cellSpacing),
+                        ) {
+                            repeat(length) { index ->
+                                val isActive = focused && index == value.length.coerceAtMost(length - 1)
+                                val borderColor =
+                                    when {
+                                        error != null -> MaterialTheme.colorScheme.error
+                                        isActive || index < value.length -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .height(cellHeight)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                                            ).border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = value.getOrNull(index)?.toString().orEmpty(),
+                                        style = cellStyle,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .height(if (large) 60.dp else 52.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-                                        ).border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = value.getOrNull(index)?.toString().orEmpty(),
-                                    style =
-                                        if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
                             }
                         }
                     }
-                }
-            },
-        )
-        error?.let { ErrorText(it) }
+                },
+            )
+            error?.let { ErrorText(it) }
+        }
     }
 }
 
@@ -1127,7 +1255,8 @@ private fun RoomCodeInput(
 private fun SectionTitle(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp),
     )
@@ -1169,89 +1298,141 @@ private fun ListenTogetherRoomScreen(
             }
         },
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding =
+        BoxWithConstraints(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            val twoPane = isTwoPane(maxWidth, maxHeight)
+            val listPadding =
                 PaddingValues(
                     start = ListenTogetherScreenPadding,
                     end = ListenTogetherScreenPadding,
                     top = 8.dp,
                     bottom = 24.dp + bottomInset,
-                ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                RoomCodeCard(
-                    roomCode = roomState.roomCode,
-                    onCopyCode = { onCopyText(copyCodeLabel, roomState.roomCode) },
                 )
+
+            val codeItems: LazyListScope.() -> Unit = {
+                item {
+                    RoomCodeCard(
+                        roomCode = roomState.roomCode,
+                        onCopyCode = { onCopyText(copyCodeLabel, roomState.roomCode) },
+                    )
+                }
             }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            val peopleItems: LazyListScope.() -> Unit = {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionTitle(stringResource(Res.string.listen_together_connected_users))
+                            Text(
+                                status,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        ConnectedUsersCard(
+                            users = users,
+                            hostId = roomState.hostId,
+                            isHost = isHost,
+                            currentUserId = manager.userId.collectAsState().value,
+                            onKick = manager::kickUser,
+                            onBlock = manager::blockUser,
+                        )
+                    }
+                }
+                if (isHost && pendingJoinRequests.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionTitle(stringResource(Res.string.listen_together_pending_users))
+                            Spacer(modifier = Modifier.height(2.dp))
+                            pendingJoinRequests.forEach { request ->
+                                key(request.userId) {
+                                    PendingJoinRequestRow(
+                                        request = request,
+                                        onApprove = { manager.approveJoin(request.userId) },
+                                        onReject = { manager.rejectJoin(request.userId) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (isHost && pendingSuggestions.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionTitle(stringResource(Res.string.listen_together_pending_suggestions))
+                            Spacer(modifier = Modifier.height(2.dp))
+                            pendingSuggestions.forEach { suggestion ->
+                                key(suggestion.id) {
+                                    PendingSuggestionRow(
+                                        suggestion = suggestion,
+                                        onApprove = { manager.approveSuggestion(suggestion.id) },
+                                        onReject = { manager.rejectSuggestion(suggestion.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val playerItems: LazyListScope.() -> Unit = {
+                roomState.currentTrack?.let { track ->
+                    item {
+                        NowPlayingCard(track = track, positionMs = roomState.position)
+                    }
+                }
+                item {
+                    LeaveRoomButton(
+                        isHost = isHost,
+                        onClick = manager::leaveRoom,
+                    )
+                }
+            }
+            val settingsItems: LazyListScope.() -> Unit = {
+                item {
+                    SettingsNavigationCard(onClick = onNavigateToSettings)
+                }
+            }
+
+            if (twoPane) {
+                // Landscape / tablet: room code + player on the left, people + settings on the right.
+                Row(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = listPadding,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        codeItems()
+                        playerItems()
+                    }
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = listPadding,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        peopleItems()
+                        settingsItems()
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = listPadding,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.listen_together_connected_users) + " \u00b7 " + users.size,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                    codeItems()
+                    peopleItems()
+                    playerItems()
+                    settingsItems()
                 }
-            }
-            item {
-                ConnectedUsersCard(
-                    users = users,
-                    hostId = roomState.hostId,
-                    isHost = isHost,
-                    currentUserId = manager.userId.collectAsState().value,
-                    onKick = manager::kickUser,
-                    onBlock = manager::blockUser,
-                )
-            }
-            if (isHost && pendingJoinRequests.isNotEmpty()) {
-                item {
-                    SectionTitle(stringResource(Res.string.listen_together_pending_users))
-                }
-                items(pendingJoinRequests, key = { it.userId }) { request ->
-                    PendingJoinRequestRow(
-                        request = request,
-                        onApprove = { manager.approveJoin(request.userId) },
-                        onReject = { manager.rejectJoin(request.userId) },
-                    )
-                }
-            }
-            if (isHost && pendingSuggestions.isNotEmpty()) {
-                item {
-                    SectionTitle(stringResource(Res.string.listen_together_pending_suggestions))
-                }
-                items(pendingSuggestions, key = { it.id }) { suggestion ->
-                    PendingSuggestionRow(
-                        suggestion = suggestion,
-                        onApprove = { manager.approveSuggestion(suggestion.id) },
-                        onReject = { manager.rejectSuggestion(suggestion.id) },
-                    )
-                }
-            }
-            roomState.currentTrack?.let { track ->
-                item {
-                    NowPlayingCard(track = track, positionMs = roomState.position)
-                }
-            }
-            item {
-                LeaveRoomButton(
-                    isHost = isHost,
-                    onClick = manager::leaveRoom,
-                )
-            }
-            item {
-                SettingsNavigationCard(onClick = onNavigateToSettings)
             }
         }
     }
@@ -1319,20 +1500,31 @@ private fun LeaveRoomButton(
     isHost: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 8.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
-                contentColor = MaterialTheme.colorScheme.error,
-            ),
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(if (isHost) Res.string.listen_together_end_session else Res.string.listen_together_leave),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        ExpressiveButton(
+            onClick = onClick,
+            modifier = Modifier.widthIn(min = 200.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+        ) {
+            Icon(
+                imageVector = MetrolistIcons.AutoMirrored.Outlined.Logout,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+            Text(
+                text = stringResource(if (isHost) Res.string.listen_together_end_session else Res.string.listen_together_leave),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -1374,28 +1566,32 @@ private fun ListenTogetherScaffold(
 
 @Composable
 private fun SettingsNavigationCard(onClick: () -> Unit) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = MetrolistIcons.Outlined.Settings,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
-        )
-        Text(
-            text = stringResource(Res.string.listen_together_settings_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    SettingsSubScreenGroup(
+        items =
+            listOf(
+                SettingsSubScreenItem(
+                    title = stringResource(Res.string.settings),
+                    description = stringResource(Res.string.listen_together_settings_description),
+                    leadingContent = {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = onClick,
+                ),
+            ),
+        horizontalPadding = 0.dp,
+    )
 }
 
 @Composable
@@ -1422,11 +1618,14 @@ private fun RoomCodeCard(
             Text(
                 text = roomCode.chunked(4).joinToString(" "),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
                 letterSpacing = 3.sp,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
             )
-            OutlinedButton(onClick = onCopyCode, modifier = Modifier.heightIn(min = 40.dp)) {
+            ExpressiveOutlinedButton(onClick = onCopyCode) {
                 Text(stringResource(Res.string.listen_together_copy_code))
             }
         }
@@ -1442,15 +1641,31 @@ private fun ConnectedUsersCard(
     onKick: (String) -> Unit,
     onBlock: (UserInfo) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        users.forEach { user ->
-            ConnectedUserAvatar(
-                user = user,
-                isHost = user.userId == hostId,
-                showKick = isHost && user.userId != currentUserId,
-                onKick = { onKick(user.userId) },
-                onBlock = { onBlock(user) },
-            )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            users.forEach { user ->
+                key(user.userId) {
+                    val isSelf = user.userId == currentUserId
+                    ConnectedUserAvatar(
+                        user = user,
+                        isHost = user.userId == hostId,
+                        showKick = isHost && !isSelf,
+                        showBlock = !isSelf,
+                        onKick = { onKick(user.userId) },
+                        onBlock = { onBlock(user) },
+                    )
+                }
+            }
         }
     }
 }
@@ -1460,56 +1675,96 @@ private fun ConnectedUserAvatar(
     user: UserInfo,
     isHost: Boolean,
     showKick: Boolean,
+    showBlock: Boolean,
     onKick: () -> Unit,
     onBlock: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable { menuExpanded = true }
-                .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box {
-            Box(
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    user.username
-                        .firstOrNull()
-                        ?.uppercaseChar()
-                        ?.toString()
-                        .orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color =
-                        if (user.isConnected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                )
-            }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                if (showKick) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.kick_user)) },
-                        leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onKick()
-                        },
+    val hasMenu = showKick || showBlock
+    val containerColor =
+        if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val contentColor =
+        if (user.isConnected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Box {
+        Column(
+            modifier =
+                Modifier
+                    .widthIn(min = 64.dp, max = 80.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(enabled = hasMenu) { menuExpanded = true },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(modifier = Modifier.size(64.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxSize().clip(CircleShape).background(containerColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text =
+                            user.username
+                                .firstOrNull()
+                                ?.uppercaseChar()
+                                ?.toString()
+                                .orEmpty(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = contentColor,
                     )
                 }
+                if (isHost) {
+                    HostCrownBadge(modifier = Modifier.align(Alignment.BottomEnd))
+                }
+            }
+            Text(
+                text = user.username,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            when {
+                isHost -> {
+                    Text(
+                        text = stringResource(Res.string.listen_together_host),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                !user.isConnected -> {
+                    Text(
+                        text = stringResource(Res.string.listen_together_disconnected),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                text = user.username,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            if (showKick) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.kick_user)) },
+                    leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                    onClick = {
+                        menuExpanded = false
+                        onKick()
+                    },
+                )
+            }
+            if (showBlock) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.block)) },
                     leadingIcon = { Icon(MetrolistIcons.Outlined.Block, contentDescription = null) },
@@ -1520,36 +1775,41 @@ private fun ConnectedUserAvatar(
                 )
             }
         }
-        Text(user.username, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        when {
-            isHost -> {
-                Text(
-                    stringResource(Res.string.listen_together_host),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
+    }
+}
 
-            user.isConnected -> {
-                Text(
-                    stringResource(Res.string.listen_together_listening),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            else -> {
-                Text(
-                    stringResource(Res.string.listen_together_disconnected),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+/** Small crown chip drawn on the host's avatar. */
+@Composable
+private fun HostCrownBadge(modifier: Modifier = Modifier) {
+    val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val chipColor = MaterialTheme.colorScheme.primaryContainer
+    val crownColor = MaterialTheme.colorScheme.onPrimaryContainer
+    Box(
+        modifier =
+            modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(ringColor)
+                .padding(2.dp)
+                .clip(CircleShape)
+                .background(chipColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(11.dp)) {
+            val w = size.width
+            val h = size.height
+            val crown =
+                Path().apply {
+                    moveTo(0f, h * 0.9f)
+                    lineTo(0f, h * 0.2f)
+                    lineTo(w * 0.28f, h * 0.5f)
+                    lineTo(w * 0.5f, 0f)
+                    lineTo(w * 0.72f, h * 0.5f)
+                    lineTo(w, h * 0.2f)
+                    lineTo(w, h * 0.9f)
+                    close()
+                }
+            drawPath(crown, crownColor)
         }
     }
 }
@@ -1584,6 +1844,10 @@ private fun PendingSuggestionRow(
     )
 }
 
+private val PendingOuterRadius = 24.dp
+private val PendingInnerRadius = 4.dp
+
+/** Info card joined to an approve and a reject button, like a connected button group. */
 @Composable
 private fun PendingActionRow(
     leading: @Composable () -> Unit,
@@ -1592,35 +1856,84 @@ private fun PendingActionRow(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = GroupShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape =
+                RoundedCornerShape(
+                    topStart = PendingOuterRadius,
+                    bottomStart = PendingOuterRadius,
+                    topEnd = PendingInnerRadius,
+                    bottomEnd = PendingInnerRadius,
+                ),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
-            leading()
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                subtitle?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                leading()
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    subtitle?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onApprove) {
-                Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.approve))
-            }
-            IconButton(onClick = onReject) {
-                Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.reject))
-            }
+        }
+        PendingActionButton(
+            onClick = onApprove,
+            icon = MetrolistIcons.Filled.Check,
+            contentDescription = stringResource(Res.string.approve),
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = RoundedCornerShape(PendingInnerRadius),
+        )
+        PendingActionButton(
+            onClick = onReject,
+            icon = MetrolistIcons.Filled.Close,
+            contentDescription = stringResource(Res.string.reject),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            shape =
+                RoundedCornerShape(
+                    topStart = PendingInnerRadius,
+                    bottomStart = PendingInnerRadius,
+                    topEnd = PendingOuterRadius,
+                    bottomEnd = PendingOuterRadius,
+                ),
+        )
+    }
+}
+
+@Composable
+private fun PendingActionButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    containerColor: Color,
+    contentColor: Color,
+    shape: Shape,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(56.dp).fillMaxHeight(),
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(24.dp))
         }
     }
 }

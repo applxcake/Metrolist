@@ -125,6 +125,7 @@ internal fun SettingsSubScreenGroup(
 internal fun SettingsSubScreenGroup(
     title: String? = null,
     items: List<SettingsSubScreenItem>,
+    horizontalPadding: Dp = 16.dp,
 ) {
     SettingsSubScreenGroup(title) {
         Column(
@@ -136,6 +137,7 @@ internal fun SettingsSubScreenGroup(
                     item = item,
                     isFirst = index == 0,
                     isLast = index == items.lastIndex,
+                    horizontalPadding = horizontalPadding,
                 )
             }
         }
@@ -148,6 +150,7 @@ private fun SettingsSubScreenItemRow(
     item: SettingsSubScreenItem,
     isFirst: Boolean,
     isLast: Boolean,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val shape =
         RoundedCornerShape(
@@ -188,13 +191,17 @@ private fun SettingsSubScreenItemRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = horizontalPadding)
                 .clip(shape)
                 .background(backgroundColor)
                 .then(actionModifier)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        item.leadingContent?.let {
+            it()
+            Spacer(Modifier.width(16.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
@@ -218,6 +225,7 @@ private fun SettingsSubScreenItemRow(
 internal data class SettingsSubScreenItem(
     val title: String,
     val description: String? = null,
+    val leadingContent: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val checked: Boolean? = null,
     val onClick: (() -> Unit)? = null,
