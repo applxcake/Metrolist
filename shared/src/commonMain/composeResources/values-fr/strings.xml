@@ -2017,7 +2017,7 @@
     <string name="library_filter_podcasts">Podcasts</string>
     <string name="library_sort_recently_added">Date d\'ajout</string>
     <string name="library_sort_name">Nom</string>
-    <string name="uploaded_songs_empty_hint">Les titres que vous téléversez vers YouTube Music apparaîtront ici</string>
+    <string name="uploaded_songs_empty_hint">Les titres que vous téléversez vers YouTube Music apparaîtront ici.</string>
     <string name="upload_action">Téléverser</string>
     <string name="uploading_action">Téléversement</string>
     <string name="menu">Menu</string>
@@ -2026,7 +2026,7 @@
     <string name="tray_unknown">Inconnu</string>
     <string name="tray_unknown_title">Titre inconnu</string>
     <string name="tray_by">de %1$s</string>
-    <string name="tray_tooltip_playing">Lecture : %1$s •</string>
+    <string name="tray_tooltip_playing">Lecture : %1$s • %2$s</string>
     <string name="tray_tooltip_paused">En pause : %1$s • %2$s</string>
     <string name="tray_pause">Pause</string>
     <string name="tray_next_track">Titre suivant</string>
@@ -2067,7 +2067,7 @@
     <string name="playback_error_unknown">Erreur de lecture inconnue.</string>
     <string name="playback_error_unable_to_play_link">Échec de la lecture du lien demandé.</string>
     <string name="could_not_download_update_manager">Échec du téléchargement du gestionnaire de mises à jour</string>
-    <string name="update_not_published_stable">La mise à jour sélectionnée n\'est pas une version stable publiée.</string>
+    <string name="update_not_published_stable">La mise à jour sélectionnée n\'est pas une version stable publiée</string>
     <string name="error_with_message">Erreur : %1$s</string>
     <string name="failed_to_load_logs">Échec du chargement des journaux : %1$s</string>
     <string name="logs_exported_to">Journaux exportés vers : %1$s</string>
@@ -2158,4 +2158,7 @@
     <string name="show_interval_indicator">Afficher l\'indicateur d\'interruptions</string>
     <string name="mini_player_subscribe_artist">S\'abonner à l\'artiste</string>
     <string name="mini_player_unsubscribe_artist">Se désabonner de l\'artiste</string>
+    <string name="detail_add_token">Ajouter un jeton</string>
+    <string name="basic_information">Informations de base</string>
+    <string name="sleep_label">Veille</string>
 </resources>
