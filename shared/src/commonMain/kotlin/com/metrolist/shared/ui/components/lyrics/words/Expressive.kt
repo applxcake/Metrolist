@@ -379,17 +379,6 @@ internal fun ExpressiveWordAnimation(
                     endIdx: Int,
                 ): List<ClusterMeta> = metaList.subList(metaLowerBound(startIdx), metaLowerBound(endIdx))
 
-                fun assignSharedElev(syls: List<AlignedSyllable>) {
-                    for (s in syls) {
-                        val sx = globalX(s.startOffset)
-                        val ex = globalX(s.endOffset)
-                        val center = sx + (ex - sx) / 2f
-                        for (m in metasInRange(s.startOffset, s.endOffset)) {
-                            m.sharedElevationCenter = center
-                        }
-                    }
-                }
-
                 for (word in reconstructedWords) {
                     for (syl in word.syllables) {
                         val sylText = syl.syllable.text
@@ -410,51 +399,47 @@ internal fun ExpressiveWordAnimation(
                             msRange = 400f
                         }
 
-                        if (!isBackground) {
-                            val msPerLetter = (sylEndMs - sylStartMs).toFloat()
-                            val ssx = globalX(syl.startOffset)
-                            val sex = globalX(syl.endOffset)
-                            val sw = sex - ssx
-                            val raw = (msPerLetter - minMs) / msRange
-                            val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
+                        val msPerLetter = (sylEndMs - sylStartMs).toFloat()
+                        val ssx = globalX(syl.startOffset)
+                        val sex = globalX(syl.endOffset)
+                        val sw = sex - ssx
+                        val raw = (msPerLetter - minMs) / msRange
+                        val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
 
-                            val isLongSyl = sylLen > 5
-                            val isShortDuration = msPerLetter < 1500f
-                            var maxDecayRate = 0f
-                            if (isLongSyl || isShortDuration) {
-                                var decayStrength = 0f
-                                if (isLongSyl) decayStrength += ((sylLen - 5).toFloat() / 3f).coerceIn(0f, 1f) * 0.4f
-                                if (isShortDuration) decayStrength += (1f - ((msPerLetter - 1000f) / 500f)).coerceAtLeast(0f) * 0.4f
-                                maxDecayRate = decayStrength.coerceIn(0f, 0.85f)
-                            }
+                        val isLongSyl = sylLen > 5
+                        val isShortDuration = msPerLetter < 1500f
+                        var maxDecayRate = 0f
+                        if (isLongSyl || isShortDuration) {
+                            var decayStrength = 0f
+                            if (isLongSyl) decayStrength += ((sylLen - 5).toFloat() / 3f).coerceIn(0f, 1f) * 0.4f
+                            if (isShortDuration) decayStrength += (1f - ((msPerLetter - 1000f) / 500f)).coerceAtLeast(0f) * 0.4f
+                            maxDecayRate = decayStrength.coerceIn(0f, 0.85f)
+                        }
 
-                            val sylMetas = metasInRange(syl.startOffset, syl.endOffset)
-                            val numChars = sylMetas.size
-                            val baseDelayPerChar = (sylEndMs - sylStartMs) * 0.09f
+                        val sylMetas = metasInRange(syl.startOffset, syl.endOffset)
+                        val numChars = sylMetas.size
+                        val baseDelayPerChar = (sylEndMs - sylStartMs) * 0.09f
 
-                            sylMetas.forEachIndexed { charIdx, m ->
-                                m.isHeavy = true
-                                m.isJoiningScript = isJoining
-                                m.wordStartMs = sylStartMs
-                                m.wordEndMs = sylEndMs
-                                m.intensity = intensity
-                                val cc = globalX(m.start) + (globalX(m.end) - globalX(m.start)) / 2f
-                                m.normX = if (sw > 0f) ((cc - ssx) / sw) * 2f - 1f else 0f
-                                m.charDelayMs = (baseDelayPerChar * charIdx).toLong()
+                        sylMetas.forEachIndexed { charIdx, m ->
+                            m.isHeavy = true
+                            m.isJoiningScript = isJoining
+                            m.wordStartMs = sylStartMs
+                            m.wordEndMs = sylEndMs
+                            m.intensity = intensity
+                            val cc = globalX(m.start) + (globalX(m.end) - globalX(m.start)) / 2f
+                            m.normX = if (sw > 0f) ((cc - ssx) / sw) * 2f - 1f else 0f
+                            m.charDelayMs = (baseDelayPerChar * charIdx).toLong()
 
-                                val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
-                                val decayFactor = 1.0f - positionInWord * maxDecayRate
-                                val charProgress = intensity * decayFactor
+                            val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
+                            val decayFactor = 1.0f - positionInWord * maxDecayRate
+                            val charProgress = intensity * decayFactor
 
-                                val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
-                                m.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
-                                m.charShadowIntensity = 0.15f + charProgress * 0.2f
+                            val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
+                            m.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
+                            m.charShadowIntensity = 0.15f + charProgress * 0.2f
 
-                                val normalizedGrowth = (m.charMaxScale - 1.0f) / 0.08f
-                                m.charTranslateYPeak = -normalizedGrowth * 6f
-                            }
-                        } else {
-                            assignSharedElev(listOf(syl))
+                            val normalizedGrowth = (m.charMaxScale - 1.0f) / 0.08f
+                            m.charTranslateYPeak = -normalizedGrowth * 6f
                         }
                     }
                 }
