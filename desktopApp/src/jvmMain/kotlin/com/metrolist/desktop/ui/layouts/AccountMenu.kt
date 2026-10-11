@@ -49,7 +49,6 @@ import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 fun AccountMenu(
     onDismiss: () -> Unit,
     onNavigateToStatistics: () -> Unit = {},
-    onNavigateToHistory: () -> Unit = {},
 ) {
     var logoutError by remember { mutableStateOf<String?>(null) }
     var isLoggingOut by remember { mutableStateOf(false) }
@@ -92,7 +91,6 @@ fun AccountMenu(
         onTokenLogin = { UiState.showTokenLogin = true },
         onSwitchChannel = { UiState.showSwitchChannel = true },
         onNavigateToStatistics = onNavigateToStatistics,
-        onNavigateToHistory = onNavigateToHistory,
         onNavigateToIntegrations = {
             UiState.showIntegrationsSettings = true
             UiState.showSettings = false

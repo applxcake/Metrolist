@@ -724,7 +724,6 @@ fun MobileApp(
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
                                                 onNavigateToStatistics = { open(MobileRoute.Statistics) },
-                                                onNavigateToHistory = { open(MobileRoute.History) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->

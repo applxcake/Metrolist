@@ -217,6 +217,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.no
@@ -1198,6 +1199,21 @@ fun MetrolistApp(
                                                         }
                                                     }
                                                     IconButton(
+                                                        onClick = { navigator.navigate(Screen.History) },
+                                                        modifier =
+                                                            Modifier.tvFocusHighlight(
+                                                                CircleShape,
+                                                                scale = 1.08f,
+                                                                bringIntoView = false,
+                                                            ),
+                                                    ) {
+                                                        Icon(
+                                                            MetrolistIcons.Outlined.MusicHistory,
+                                                            contentDescription = stringResource(Res.string.menu_history),
+                                                            modifier = Modifier.size(24.dp),
+                                                        )
+                                                    }
+                                                    IconButton(
                                                         onClick = { navigator.navigate(Screen.ListenTogether) },
                                                         modifier =
                                                             Modifier.tvFocusHighlight(
@@ -1244,7 +1260,6 @@ fun MetrolistApp(
                                                                     navigator.navigate(Screen.SwitchChannel)
                                                                 },
                                                                 onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                                                                onNavigateToHistory = { navigator.navigate(Screen.History) },
                                                                 onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                                                                 onNavigateToSettings = { navigator.navigate(Screen.Settings) },
                                                                 onLogout = {
