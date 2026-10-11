@@ -133,6 +133,8 @@ import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.BottomSheetMenu
@@ -581,6 +583,8 @@ fun MetrolistApp(
                 AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
             }
         val playerViewModel: PlayerViewModel = koinInject()
+        val downloadManager: SongDownloadManager = koinInject()
+        val downloadRequests by downloadManager.requests.collectAsState()
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -1120,7 +1124,9 @@ fun MetrolistApp(
                                                     )
                                                 },
                                                 actions = {
-                                                    if (navigationState.topLevelRoute == Screen.Library) {
+                                                    if (navigationState.topLevelRoute == Screen.Library &&
+                                                        downloadRequests.any { it.state.isRunnable }
+                                                    ) {
                                                         IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Download,
