@@ -1846,25 +1846,25 @@
     <string name="shortcuts_playback">Lecture</string>
     <string name="shortcuts_volume">Volume</string>
     <string name="music_video_type">Clip vidéo</string>
-    <string name="shortcuts_music_video">Clip vidéo</string>
+    <string name="shortcuts_music_video">Vidéo</string>
     <string name="shortcuts_navigation_interface">Interface et navigation</string>
-    <string name="shortcut_play_pause">Lecture / Pause</string>
+    <string name="shortcut_play_pause">Lecture / pause</string>
     <string name="shortcut_seek_backward_forward">Avancer / reculer de 5 secondes</string>
     <string name="shortcut_next_track">Titre suivant</string>
     <string name="shortcut_previous_track">Titre précédent</string>
-    <string name="shortcut_toggle_shuffle">Activer/désactiver la lecture aléatoire</string>
+    <string name="shortcut_toggle_shuffle">Activer la lecture aléatoire</string>
     <string name="shortcut_volume_up_down">Augmenter / diminuer le volume de 10%</string>
-    <string name="shortcut_volume_step">Augmenter / diminuer le volume par palier</string>
+    <string name="shortcut_volume_step">Augmenter / diminuer le volume par paliers</string>
     <string name="shortcut_mute_unmute">Couper / rétablir le son</string>
-    <string name="shortcut_toggle_video">Activer / désactiver la vidéo</string>
-    <string name="shortcut_toggle_fullscreen_video">Activer/désactiver la vidéo plein écran</string>
-    <string name="shortcut_toggle_captions">Activer/désactiver les paroles ou sous-titres</string>
+    <string name="shortcut_toggle_video">Afficher la vidéo</string>
+    <string name="shortcut_toggle_fullscreen_video">Afficher en plein écran</string>
+    <string name="shortcut_toggle_captions">Afficher les paroles / sous-titres</string>
     <string name="shortcut_open_search">Ouvrir la recherche</string>
-    <string name="shortcut_toggle_lyrics">Afficher/masquer les paroles</string>
-    <string name="shortcut_toggle_queue">Afficher/masquer la file d\u0027attente</string>
-    <string name="shortcut_toggle_device_connect">Afficher/masquer les appareils connectés</string>
+    <string name="shortcut_toggle_lyrics">Afficher les paroles</string>
+    <string name="shortcut_toggle_queue">Afficher la file d\'attente</string>
+    <string name="shortcut_toggle_device_connect">Afficher les appareils connectés</string>
     <string name="shortcut_open_settings">Ouvrir les paramètres</string>
-    <string name="shortcut_toggle_shortcuts">Afficher/masquer la liste des raccourcis</string>
+    <string name="shortcut_toggle_shortcuts">Afficher la liste des raccourcis</string>
     <string name="shortcut_reload_app">Recharger l\u0027application</string>
     <string name="ai_translation">Traduction par IA</string>
     <string name="display_gaps_between_sections">Affiche des espaces entre les sections de paroles</string>
@@ -2003,4 +2003,7 @@
     <string name="spotify_login_button">Se connecter</string>
     <string name="spotify_login_open">Page de connexion ouverte</string>
     <string name="import_action_choose_file">Sélectionnez un fichier</string>
+    <string name="onboarding_account_picture">Photo de profil de %1$s</string>
+    <string name="shortcut_jump_percent" formatted="false">Accéder au pourcentage d\'avancement de 0 à 90%</string>
+    <string name="shortcut_developer_log">Ouvrir la visionneuse de journaux</string>
 </resources>
