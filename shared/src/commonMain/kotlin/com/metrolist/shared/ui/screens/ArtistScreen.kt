@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.artist_latest_release
 import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.monthly_audience_short
@@ -120,12 +121,14 @@ import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -1041,6 +1044,14 @@ private fun ArtistSongListItem(
                 overflow = TextOverflow.Ellipsis,
             )
             if (song.isExplicit) ExplicitBadge(Modifier.padding(top = 2.dp))
+        }
+        if (song.id in LocalDownloadedSongIds.current) {
+            Icon(
+                imageVector = SongStatusIcons.Downloaded,
+                contentDescription = stringResource(Res.string.downloaded),
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp).padding(horizontal = 8.dp),
+            )
         }
         Text(
             text =

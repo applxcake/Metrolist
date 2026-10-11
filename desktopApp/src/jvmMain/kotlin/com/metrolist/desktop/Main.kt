@@ -93,10 +93,12 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryContentState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.playback.DesktopPlaybackController
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.DesktopMenuBar
@@ -159,6 +161,7 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -214,9 +217,12 @@ fun WindowScope.App(
     isLinux: Boolean = false,
 ) {
     val playbackController = remember { DesktopPlaybackController(AppState.scope) }
+    val downloadStates = LibraryState.downloadStates
+    val downloadedSongIds = remember(downloadStates) { downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys }
     CompositionLocalProvider(
         LocalNavigator provides navigator,
         LocalPlaybackController provides playbackController,
+        LocalDownloadedSongIds provides downloadedSongIds,
     ) {
         AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
     }

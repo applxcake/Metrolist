@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,8 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 
+val LocalDownloadedSongIds = compositionLocalOf<Set<String>> { emptySet() }
+
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(
@@ -49,9 +52,11 @@ fun ItemStatusBadges(
     item: YTItem,
     isDownloaded: Boolean = false,
 ) {
+    val songId = (item as? SongItem)?.id
+    val downloaded = isDownloaded || (songId != null && songId in LocalDownloadedSongIds.current)
     when (item) {
         is SongItem -> {
-            SongStatusBadges(item, isDownloaded)
+            SongStatusBadges(item, downloaded)
         }
 
         is AlbumItem -> {
