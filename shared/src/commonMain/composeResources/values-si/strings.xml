@@ -91,4 +91,8 @@
     <string name="error_occurred">දෝෂයක් ඇති විය</string>
     <string name="mini_player_subscribe_artist">කලාකරුවා වෙත දායක වන්න</string>
     <string name="mini_player_unsubscribe_artist">කලාකරුවාගේ දායකත්වය අවලංගු කරන්න</string>
+    <string name="animated_artwork_cache">සජීවිකරණ රූප හැඹිලිය</string>
+    <string name="max_animated_artwork_cache_size">සජීවිකරණ රූප හැඹිලියේ උපරිම ප්‍රමාණය</string>
+    <string name="clear_animated_artwork_cache">සජීවිකරණ රූප හැඹිලිය හිස් කරන්න</string>
+    <string name="clear_animated_artwork_cache_dialog">හැඹිලියේ ඇති සියලු සජීවිකරණ කවර සහ Canvas වීඩියෝ මකන්නද? අන්තර්ජාලයට සම්බන්ධ වූ විට ඒවා නැවත පූරණය කළ යුතුය.</string>
 </resources>

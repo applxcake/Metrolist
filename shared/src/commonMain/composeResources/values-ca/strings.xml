@@ -2114,4 +2114,8 @@
     <string name="grid_cell_size">Mida de les caselles</string>
     <string name="small">Petita</string>
     <string name="big">Gran</string>
+    <string name="animated_artwork_cache">Memòria cau d’imatges animades</string>
+    <string name="max_animated_artwork_cache_size">Mida màxima de la memòria cau d’imatges animades</string>
+    <string name="clear_animated_artwork_cache">Buida la memòria cau d’imatges animades</string>
+    <string name="clear_animated_artwork_cache_dialog">Voleu esborrar totes les portades animades i els vídeos Canvas de la memòria cau? S’hauran de tornar a carregar quan tingueu connexió.</string>
 </resources>

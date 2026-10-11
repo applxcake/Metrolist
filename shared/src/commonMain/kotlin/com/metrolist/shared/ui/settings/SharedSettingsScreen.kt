@@ -657,7 +657,7 @@ private fun SettingsPageList(
                     } else {
                         contentPadding
                     },
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 groups.forEach { group ->
                     item(group.id) {
@@ -860,7 +860,7 @@ internal fun SettingsItemGroup(
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
         if (showHeading) {
             Column(
-                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, top = 8.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(

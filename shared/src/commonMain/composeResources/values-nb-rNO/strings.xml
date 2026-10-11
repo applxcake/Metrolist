@@ -260,4 +260,8 @@
     <string name="grid_cell_size">Rutenettscellestørrelse</string>
     <string name="small">Liten</string>
     <string name="big">Stor</string>
+    <string name="animated_artwork_cache">Hurtigbuffer for animerte bilder</string>
+    <string name="max_animated_artwork_cache_size">Maksimal hurtigbufferstørrelse for animerte bilder</string>
+    <string name="clear_animated_artwork_cache">Tøm hurtigbuffer for animerte bilder</string>
+    <string name="clear_animated_artwork_cache_dialog">Slette alle mellomlagrede animerte omslag og Canvas-videoer? De må lastes inn igjen når du er på nett.</string>
 </resources>

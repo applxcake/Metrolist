@@ -2109,4 +2109,8 @@
     <string name="grid_cell_size">Größe der Rasterzellen</string>
     <string name="small">Klein</string>
     <string name="big">Groß</string>
+    <string name="animated_artwork_cache">Cache für animierte Grafiken</string>
+    <string name="max_animated_artwork_cache_size">Maximale Cache-Größe für animierte Grafiken</string>
+    <string name="clear_animated_artwork_cache">Cache für animierte Grafiken leeren</string>
+    <string name="clear_animated_artwork_cache_dialog">Alle zwischengespeicherten animierten Cover und Canvas-Videos löschen? Sie müssen bei bestehender Internetverbindung erneut geladen werden.</string>
 </resources>

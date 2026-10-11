@@ -2104,4 +2104,8 @@
     <string name="grid_cell_size">Ruudukon solun koko</string>
     <string name="small">Pieni</string>
     <string name="big">Suuri</string>
+    <string name="animated_artwork_cache">Animoitujen kuvien välimuisti</string>
+    <string name="max_animated_artwork_cache_size">Animoitujen kuvien välimuistin enimmäiskoko</string>
+    <string name="clear_animated_artwork_cache">Tyhjennä animoitujen kuvien välimuisti</string>
+    <string name="clear_animated_artwork_cache_dialog">Poistetaanko kaikki välimuistiin tallennetut animoidut kansikuvat ja Canvas-videot? Ne on ladattava uudelleen, kun olet verkossa.</string>
 </resources>

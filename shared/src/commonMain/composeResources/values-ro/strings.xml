@@ -2164,4 +2164,8 @@
     <string name="grid_cell_size">Mărimea celulelor grilei</string>
     <string name="small">Mică</string>
     <string name="big">Mare</string>
+    <string name="animated_artwork_cache">Memorie cache pentru imagini animate</string>
+    <string name="max_animated_artwork_cache_size">Dimensiunea maximă a memoriei cache pentru imagini animate</string>
+    <string name="clear_animated_artwork_cache">Golește memoria cache pentru imagini animate</string>
+    <string name="clear_animated_artwork_cache_dialog">Ștergi toate coperțile animate și videoclipurile Canvas din memoria cache? Vor trebui încărcate din nou când te conectezi la internet.</string>
 </resources>

@@ -1914,4 +1914,8 @@
     <string name="grid_cell_size">Taille des cellules de la grille</string>
     <string name="small">Petites</string>
     <string name="big">Grandes</string>
+    <string name="animated_artwork_cache">Cache des illustrations animées</string>
+    <string name="max_animated_artwork_cache_size">Taille maximale du cache des illustrations animées</string>
+    <string name="clear_animated_artwork_cache">Vider le cache des illustrations animées</string>
+    <string name="clear_animated_artwork_cache_dialog">Supprimer toutes les pochettes animées et vidéos Canvas en cache ? Elles devront être rechargées lorsque vous serez en ligne.</string>
 </resources>

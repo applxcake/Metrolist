@@ -47,6 +47,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
@@ -280,7 +281,6 @@ fun SettingsScreen(
             try {
                 val exoplayerDir = context.filesDir.resolve("exoplayer")
                 val coilDir = context.cacheDir.resolve("coil")
-                val animatedCoverDir = context.filesDir.resolve("animated_cover_video_cache")
                 val songCacheSize =
                     withContext(Dispatchers.IO) {
                         audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
@@ -290,7 +290,7 @@ fun SettingsScreen(
                     withContext(Dispatchers.IO) {
                         context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
                     }
-                val animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
+                val animatedCoverCacheSize = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
                 totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
             } finally {
                 isCalculatingCacheSize = false

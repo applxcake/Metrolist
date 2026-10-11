@@ -2275,7 +2275,8 @@ fun getEntryProvider(
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToDownloads = { navigator.navigate(Screen.Downloads) },
+                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
+                onNavigateToCache = { navigator.navigate(Screen.AutoPlaylist("cached")) },
             )
         }
     }

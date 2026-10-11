@@ -502,4 +502,8 @@
     <string name="grid_cell_size">గ్రిడ్ సెల్ సైజు</string>
     <string name="small">చిన్నది</string>
     <string name="big">పెద్దది</string>
+    <string name="animated_artwork_cache">యానిమేటెడ్ చిత్రాల కాష్</string>
+    <string name="max_animated_artwork_cache_size">యానిమేటెడ్ చిత్రాల కాష్ గరిష్ఠ పరిమాణం</string>
+    <string name="clear_animated_artwork_cache">యానిమేటెడ్ చిత్రాల కాష్‌ను క్లియర్ చేయి</string>
+    <string name="clear_animated_artwork_cache_dialog">కాష్‌లో ఉన్న అన్ని యానిమేటెడ్ కవర్లు, Canvas వీడియోలను తొలగించాలా? ఇంటర్నెట్‌కు కనెక్ట్ అయినప్పుడు వాటిని మళ్లీ లోడ్ చేయాలి.</string>
 </resources>

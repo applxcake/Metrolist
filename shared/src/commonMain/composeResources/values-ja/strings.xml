@@ -263,4 +263,8 @@
     <string name="grid_cell_size">グリッドのマス目のサイズ</string>
     <string name="small">小</string>
     <string name="big">大</string>
+    <string name="animated_artwork_cache">動くアートワークのキャッシュ</string>
+    <string name="max_animated_artwork_cache_size">動くアートワークのキャッシュ上限</string>
+    <string name="clear_animated_artwork_cache">動くアートワークのキャッシュを削除</string>
+    <string name="clear_animated_artwork_cache_dialog">キャッシュされた動くジャケット画像と Canvas 動画をすべて削除しますか？インターネット接続時に再読み込みが必要になります。</string>
 </resources>

@@ -2024,4 +2024,8 @@
     <string name="grid_cell_size">Sukat ng grid cell</string>
     <string name="small">Maliit</string>
     <string name="big">Malaki</string>
+    <string name="animated_artwork_cache">Cache ng gumagalaw na larawan</string>
+    <string name="max_animated_artwork_cache_size">Pinakamalaking sukat ng cache ng gumagalaw na larawan</string>
+    <string name="clear_animated_artwork_cache">Burahin ang cache ng gumagalaw na larawan</string>
+    <string name="clear_animated_artwork_cache_dialog">Burahin ang lahat ng naka-cache na gumagalaw na pabalat at Canvas video? Kakailanganing i-load muli ang mga ito kapag nakakonekta ka sa internet.</string>
 </resources>

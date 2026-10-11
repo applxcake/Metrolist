@@ -263,4 +263,8 @@
     <string name="grid_cell_size">ขนาดช่องตาราง</string>
     <string name="small">เล็ก</string>
     <string name="big">ใหญ่</string>
+    <string name="animated_artwork_cache">แคชภาพเคลื่อนไหว</string>
+    <string name="max_animated_artwork_cache_size">ขนาดสูงสุดของแคชภาพเคลื่อนไหว</string>
+    <string name="clear_animated_artwork_cache">ล้างแคชภาพเคลื่อนไหว</string>
+    <string name="clear_animated_artwork_cache_dialog">ลบภาพปกเคลื่อนไหวและวิดีโอ Canvas ทั้งหมดที่แคชไว้หรือไม่? จะต้องโหลดใหม่เมื่อเชื่อมต่ออินเทอร์เน็ต</string>
 </resources>

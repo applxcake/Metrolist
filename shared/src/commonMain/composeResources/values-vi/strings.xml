@@ -263,4 +263,8 @@
     <string name="grid_cell_size">Kích thước ô lưới</string>
     <string name="small">Nhỏ</string>
     <string name="big">Lớn</string>
+    <string name="animated_artwork_cache">Bộ nhớ đệm ảnh động</string>
+    <string name="max_animated_artwork_cache_size">Dung lượng tối đa của bộ nhớ đệm ảnh động</string>
+    <string name="clear_animated_artwork_cache">Xóa bộ nhớ đệm ảnh động</string>
+    <string name="clear_animated_artwork_cache_dialog">Xóa tất cả ảnh bìa động và video Canvas đã lưu trong bộ nhớ đệm? Chúng sẽ cần được tải lại khi bạn có kết nối mạng.</string>
 </resources>

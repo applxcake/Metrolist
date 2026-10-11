@@ -1,212 +1,317 @@
 package com.metrolist.shared.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.auto_download_on_like
-import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.cache_size_warning_message
+import com.metrolist.shared.generated.resources.cache_size_warning_title
+import com.metrolist.shared.generated.resources.calculating
+import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_all_downloads
 import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
+import com.metrolist.shared.generated.resources.clear_image_cache
+import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_song_cache
 import com.metrolist.shared.generated.resources.clear_song_cache_dialog
-import com.metrolist.shared.generated.resources.current_usage_with_values
+import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.default_app_storage
 import com.metrolist.shared.generated.resources.disable
-import com.metrolist.shared.generated.resources.downloads_storage
+import com.metrolist.shared.generated.resources.download_location
+import com.metrolist.shared.generated.resources.downloaded_songs
+import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.enable_song_cache
 import com.metrolist.shared.generated.resources.enable_song_cache_desc
-import com.metrolist.shared.generated.resources.limit_with_value
-import com.metrolist.shared.generated.resources.settings_storage_used
+import com.metrolist.shared.generated.resources.error_title
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.image_cache
+import com.metrolist.shared.generated.resources.max_image_cache_size
+import com.metrolist.shared.generated.resources.max_song_cache_size
+import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.song_cache
-import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
+import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.storage.storageUsageFraction
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatFileSize
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSystemSize
+import platform.Foundation.NSNumber
 import kotlin.math.roundToInt
 
-@Suppress("FunctionName")
+private data class StorageConfirmation(
+    val title: String,
+    val message: String,
+    val confirmLabel: String? = null,
+    val action: suspend () -> Unit,
+)
+
+@OptIn(ExperimentalForeignApi::class)
 @Composable
 fun IosStorageSettingsPage(
     manager: IosAudioDownloadManager,
+    onNavigateToDownloads: () -> Unit,
+    onNavigateToCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var usage by remember { mutableStateOf(IosStorageUsage(0L, 0L)) }
+    val context = LocalPlatformContext.current
+    val imageLoader = remember { SingletonImageLoader.get(context) }
+    val imageCache = remember { imageLoader.diskCache as ResizableImageDiskCache }
+    var usage by remember { mutableStateOf<IosStorageUsage?>(null) }
+    var imageBytes by remember { mutableLongStateOf(0L) }
+    var capacity by remember { mutableLongStateOf(0L) }
     var maxCacheMb by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
+    var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var cacheEnabled by remember { mutableStateOf(Settings.shared.songCacheEnabled) }
     var autoDownloadOnLike by remember { mutableStateOf(Settings.shared.autoDownloadOnLike) }
-    var showClearCacheDialog by remember { mutableStateOf(false) }
-    var showClearDownloadsDialog by remember { mutableStateOf(false) }
+    var confirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var sliderRevision by remember { mutableIntStateOf(0) }
     val cacheLimits = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
+    val imageLimits = remember { cacheLimits.dropLast(1) }
 
     suspend fun refreshUsage() {
-        usage = manager.storageUsage()
+        val audio = manager.storageUsage()
+        val (images, diskCapacity) =
+            withContext(Dispatchers.IO) {
+                imageCache.size to
+                    (
+                        NSFileManager.defaultManager
+                            .attributesOfFileSystemForPath(imageCache.directory.toString(), error = null)
+                            ?.get(NSFileSystemSize) as? NSNumber
+                    )?.longLongValue
+            }
+        usage = audio
+        imageBytes = images
+        capacity = diskCapacity ?: 0L
+    }
+
+    fun perform(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                action()
+                refreshUsage()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            } finally {
+                busy = false
+            }
+        }
     }
 
     LaunchedEffect(manager) {
         while (true) {
-            refreshUsage()
+            try {
+                refreshUsage()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+                break
+            }
             delay(2_000)
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+    val unlimited = stringResource(Res.string.unlimited)
+    val disabled = stringResource(Res.string.disable)
+    val calculating = stringResource(Res.string.calculating)
+    val downloadsTitle = stringResource(Res.string.downloads)
+    val songTitle = stringResource(Res.string.song_cache)
+    val imageTitle = stringResource(Res.string.image_cache)
+
+    fun limitLabel(value: Int) =
+        when (value) {
+            -1 -> unlimited
+            0 -> disabled
+            else -> formatFileSize(value * 1024L * 1024L)
+        }
+
+    fun sizeLabel(bytes: Long) = if (usage == null) calculating else formatFileSize(bytes)
+
+    fun requestLimit(
+        value: Int,
+        image: Boolean,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.downloads_storage), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(Res.string.default_app_storage),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                stringResource(Res.string.settings_storage_used, formatFileSize(usage.downloadBytes)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Button(onClick = { showClearDownloadsDialog = true }) {
-                Text(stringResource(Res.string.clear_all_downloads))
+        perform {
+            val actual = if (image) withContext(Dispatchers.IO) { imageCache.size } else manager.storageUsage().cacheBytes
+            val apply: suspend () -> Unit = {
+                if (image) {
+                    withContext(Dispatchers.IO) { imageCache.resize(value * 1024L * 1024L) }
+                    Settings.shared.maxImageCacheSize = value
+                    maxImageMb = value
+                } else {
+                    Settings.shared.maxSongCacheSize = value
+                    maxCacheMb = value
+                    manager.enforceCacheLimit()
+                }
             }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.song_cache), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(Res.string.settings_storage_used, formatFileSize(usage.cacheBytes)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.enable_song_cache))
-                    Text(
-                        stringResource(Res.string.enable_song_cache_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (value >= 0 && actual > value * 1024L * 1024L) {
+                sliderRevision++
+                confirmation =
+                    StorageConfirmation(
+                        getString(Res.string.cache_size_warning_title),
+                        getString(Res.string.cache_size_warning_message, formatFileSize(actual), if (image) imageTitle else songTitle),
+                        getString(Res.string.continue_action),
+                        apply,
                     )
-                }
-                Switch(
-                    checked = cacheEnabled,
-                    onCheckedChange = {
-                        cacheEnabled = it
-                        Settings.shared.songCacheEnabled = it
-                    },
-                )
-            }
-            val cacheLimit =
-                when (maxCacheMb) {
-                    -1 -> stringResource(Res.string.unlimited)
-                    0 -> stringResource(Res.string.disable)
-                    else -> formatFileSize(maxCacheMb.toLong() * 1_048_576L)
-                }
-            Text(stringResource(Res.string.limit_with_value, cacheLimit), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(Res.string.current_usage_with_values, formatFileSize(usage.cacheBytes), cacheLimit),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val selectedLimit = cacheLimits.indexOf(maxCacheMb).coerceAtLeast(0)
-            Slider(
-                value = selectedLimit.toFloat(),
-                onValueChange = { value ->
-                    val next = cacheLimits[value.roundToInt().coerceIn(cacheLimits.indices)]
-                    maxCacheMb = next
-                    Settings.shared.maxSongCacheSize = next
-                },
-                onValueChangeFinished = { scope.launch { manager.enforceCacheLimit() } },
-                valueRange = 0f..(cacheLimits.lastIndex).toFloat(),
-                steps = cacheLimits.size - 2,
-            )
-            Button(onClick = { showClearCacheDialog = true }) {
-                Text(stringResource(Res.string.clear_song_cache))
+            } else {
+                apply()
             }
         }
+    }
 
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(Res.string.auto_download_on_like), modifier = Modifier.weight(1f))
-            Switch(
+    StorageContent(modifier) {
+        StorageSummary((usage?.totalBytes ?: 0L) + imageBytes, capacity, loading = usage == null)
+        StorageSection {
+            StorageUsageRow(
+                MetrolistIcons.Outlined.Download,
+                downloadsTitle,
+                sizeLabel(usage?.downloadBytes ?: 0L),
+                storageUsageFraction(usage?.downloadBytes ?: 0L, capacity),
+                isFirst = true,
+                onClick = onNavigateToDownloads,
+            )
+            StorageUsageRow(
+                MetrolistIcons.Outlined.MusicNote,
+                songTitle,
+                sizeLabel(usage?.cacheBytes ?: 0L),
+                storageUsageFraction(usage?.cacheBytes ?: 0L, if (maxCacheMb < 0) capacity else maxCacheMb * 1024L * 1024L),
+                onClick = onNavigateToCache,
+            )
+            StorageUsageRow(
+                MetrolistIcons.Outlined.Image,
+                imageTitle,
+                sizeLabel(imageBytes),
+                storageUsageFraction(imageBytes, maxImageMb * 1024L * 1024L),
+                isLast = true,
+            )
+        }
+        StorageSection(downloadsTitle) {
+            StorageSettingRow(
+                stringResource(Res.string.downloaded_songs),
+                "${sizeLabel(usage?.downloadBytes ?: 0L)}/$unlimited",
+                isFirst = true,
+                onClick = onNavigateToDownloads,
+            )
+            StorageSettingRow(stringResource(Res.string.download_location), stringResource(Res.string.default_app_storage))
+            StorageSettingRow(
+                stringResource(Res.string.auto_download_on_like),
                 checked = autoDownloadOnLike,
-                onCheckedChange = {
-                    autoDownloadOnLike = it
-                    Settings.shared.autoDownloadOnLike = it
+                onClick = {
+                    autoDownloadOnLike = !autoDownloadOnLike
+                    Settings.shared.autoDownloadOnLike = autoDownloadOnLike
                 },
+                trailingContent = { Switch(autoDownloadOnLike, onCheckedChange = null) },
             )
+            val clear = stringResource(Res.string.clear_all_downloads)
+            val message = stringResource(Res.string.clear_all_downloads_dialog)
+            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
+                confirmation = StorageConfirmation(clear, message) { manager.clearDownloads() }
+            })
         }
-
-        Text(
-            stringResource(Res.string.storage_in_total, formatFileSize(usage.totalBytes)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        StorageSection(songTitle) {
+            StorageSettingRow(
+                stringResource(Res.string.enable_song_cache),
+                stringResource(Res.string.enable_song_cache_desc),
+                isFirst = true,
+                checked = cacheEnabled,
+                onClick = {
+                    cacheEnabled = !cacheEnabled
+                    Settings.shared.songCacheEnabled = cacheEnabled
+                },
+                trailingContent = { Switch(cacheEnabled, onCheckedChange = null) },
+            )
+            StorageSliderRow(
+                stringResource(Res.string.max_song_cache_size),
+                "${sizeLabel(usage?.cacheBytes ?: 0L)}/${limitLabel(maxCacheMb)}",
+                cacheLimits.indexOf(maxCacheMb).coerceAtLeast(0).toFloat(),
+                { requestLimit(cacheLimits[it.roundToInt()], image = false) },
+                cacheLimits.lastIndex,
+                revision = sliderRevision,
+                enabled = !busy && usage != null,
+                isFirst = false,
+            )
+            val clear = stringResource(Res.string.clear_song_cache)
+            val message = stringResource(Res.string.clear_song_cache_dialog)
+            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
+                confirmation = StorageConfirmation(clear, message) { manager.clearCache() }
+            })
+        }
+        StorageSection(imageTitle) {
+            StorageSliderRow(
+                stringResource(Res.string.max_image_cache_size),
+                "${sizeLabel(imageBytes)}/${limitLabel(maxImageMb)}",
+                imageLimits.indexOf(maxImageMb).coerceAtLeast(0).toFloat(),
+                { requestLimit(imageLimits[it.roundToInt()], image = true) },
+                imageLimits.lastIndex,
+                revision = sliderRevision,
+                enabled = !busy && usage != null,
+            )
+            val clear = stringResource(Res.string.clear_image_cache)
+            val message = stringResource(Res.string.clear_image_cache_dialog)
+            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
+                confirmation =
+                    StorageConfirmation(clear, message) {
+                        withContext(Dispatchers.IO) {
+                            imageCache.clear()
+                            imageLoader.memoryCache?.clear()
+                        }
+                    }
+            })
+        }
+    }
+    confirmation?.let { prompt ->
+        StorageConfirmationDialog(
+            prompt.title,
+            prompt.message,
+            onDismiss = {
+                confirmation = null
+                sliderRevision++
+            },
+            onConfirm = {
+                confirmation = null
+                perform(prompt.action)
+            },
+            confirmLabel = prompt.confirmLabel ?: stringResource(Res.string.clear),
         )
     }
-
-    if (showClearCacheDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearCacheDialog = false },
-            title = { Text(stringResource(Res.string.clear_song_cache)) },
-            text = { Text(stringResource(Res.string.clear_song_cache_dialog)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearCacheDialog = false
-                        scope.launch {
-                            manager.clearCache()
-                            refreshUsage()
-                        }
-                    },
-                ) { Text(stringResource(Res.string.clear_song_cache)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearCacheDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
-    }
-
-    if (showClearDownloadsDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDownloadsDialog = false },
-            title = { Text(stringResource(Res.string.clear_all_downloads)) },
-            text = { Text(stringResource(Res.string.clear_all_downloads_dialog)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDownloadsDialog = false
-                        scope.launch {
-                            manager.clearDownloads()
-                            refreshUsage()
-                        }
-                    },
-                ) { Text(stringResource(Res.string.clear_all_downloads)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDownloadsDialog = false }) { Text(stringResource(Res.string.cancel)) }
-            },
+    if (failed) {
+        StorageConfirmationDialog(
+            stringResource(Res.string.error_title),
+            stringResource(Res.string.error_unknown),
+            onDismiss = { failed = false },
+            onConfirm = { failed = false },
+            confirmLabel = stringResource(Res.string.ok),
         )
     }
 }

@@ -18,6 +18,7 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
@@ -137,6 +138,7 @@ class Settings(
 
     init {
         migrateLegacySettings(settings)
+        migrateAnimatedArtworkCacheSettings(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
             if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
         }
@@ -527,8 +529,7 @@ class Settings(
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
     var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
-    var canvasCacheSize by preference(CanvasCacheSizeKey, 1024)
-    var animatedCoverCacheSize by preference(AnimatedCoverCacheSizeKey, 1024)
+    var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
@@ -783,6 +784,19 @@ class Settings(
                 SettingType.FLOAT -> settings.putFloat(entry.key, entry.value.toFloat())
             }
         }
+        val legacyCanvasLimit =
+            backup.entries
+                .firstOrNull { it.key == CanvasCacheSizeKey }
+                ?.value
+                ?.toInt()
+        val legacyCoverLimit =
+            backup.entries
+                .firstOrNull { it.key == AnimatedCoverCacheSizeKey }
+                ?.value
+                ?.toInt()
+        if (backup.entries.none { it.key == AnimatedArtworkCacheSizeKey } && (legacyCanvasLimit != null || legacyCoverLimit != null)) {
+            settings.putInt(AnimatedArtworkCacheSizeKey, combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit))
+        }
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
             settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
         }
@@ -818,6 +832,11 @@ class Settings(
                 values
                     .toMutableMap()
                     .also { legacy ->
+                        val canvasLimit = legacy.remove(CanvasCacheSizeKey)?.toString()?.toIntOrNull()
+                        val coverLimit = legacy.remove(AnimatedCoverCacheSizeKey)?.toString()?.toIntOrNull()
+                        if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
+                            legacy[AnimatedArtworkCacheSizeKey] = combinedAnimatedArtworkCacheLimit(canvasLimit, coverLimit)
+                        }
                         legacy.remove("playerCanvasEnabled")?.let { canvas ->
                             legacy["enableAnimatedCovers"] =
                                 (legacyBoolean(canvas) == true) && (legacy["enableAnimatedCovers"]?.let(::legacyBoolean) == true)
@@ -1013,6 +1032,8 @@ enum class SettingType { STRING, BOOLEAN, INT, LONG, FLOAT }
 /** Types retained only so backups from before a setting was removed remain importable. */
 internal val retiredPortableSettingTypes =
     mapOf(
+        CanvasCacheSizeKey to SettingType.INT,
+        AnimatedCoverCacheSizeKey to SettingType.INT,
         "enableMusicVideos" to SettingType.BOOLEAN,
         "autoPlayMusicVideos" to SettingType.BOOLEAN,
         "resumeOnBluetoothConnect" to SettingType.BOOLEAN,

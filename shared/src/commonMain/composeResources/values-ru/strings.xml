@@ -2116,4 +2116,8 @@
     <string name="grid_cell_size">Размер ячейки сетки</string>
     <string name="small">Маленький</string>
     <string name="big">Большой</string>
+    <string name="animated_artwork_cache">Кэш анимированных изображений</string>
+    <string name="max_animated_artwork_cache_size">Максимальный размер кэша анимированных изображений</string>
+    <string name="clear_animated_artwork_cache">Очистить кэш анимированных изображений</string>
+    <string name="clear_animated_artwork_cache_dialog">Удалить все анимированные обложки и видео Canvas из кэша? Их потребуется загрузить заново при подключении к интернету.</string>
 </resources>

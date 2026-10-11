@@ -1020,4 +1020,8 @@
     <string name="grid_cell_size">Saiz sel grid</string>
     <string name="small">Kecil</string>
     <string name="big">Besar</string>
+    <string name="animated_artwork_cache">Cache imej animasi</string>
+    <string name="max_animated_artwork_cache_size">Saiz maksimum cache imej animasi</string>
+    <string name="clear_animated_artwork_cache">Kosongkan cache imej animasi</string>
+    <string name="clear_animated_artwork_cache_dialog">Padam semua kulit album animasi dan video Canvas dalam cache? Semuanya perlu dimuatkan semula apabila anda bersambung ke internet.</string>
 </resources>

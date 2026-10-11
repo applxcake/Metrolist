@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
@@ -41,6 +43,7 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
+import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
 import com.metrolist.shared.ui.onboarding.IosOnboarding
@@ -73,6 +76,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okio.FileSystem
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import platform.Foundation.NSFileManager
@@ -326,11 +330,11 @@ fun MetrolistIOSApp() {
                             for (id in ids) downloadManager.removeDownload(id)
                         }
                     },
-                    iosSettingsPageContent = { page ->
+                    iosSettingsPageContent = { page, onDownloads, onCache ->
                         when (page) {
                             SettingsPageId.STORAGE -> {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                    IosStorageSettingsPage(downloadManager)
+                                    IosStorageSettingsPage(downloadManager, onDownloads, onCache)
                                 }
                             }
 
@@ -399,4 +403,16 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
     return languages to countries
 }
 
-fun MainViewController(): UIViewController = ComposeUIViewController { MetrolistIOSApp() }
+fun MainViewController(): UIViewController {
+    SingletonImageLoader.setSafe { context ->
+        ImageLoader
+            .Builder(context)
+            .diskCache {
+                ResizableImageDiskCache(
+                    FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+                    Settings.shared.maxImageCacheSize * 1024L * 1024L,
+                )
+            }.build()
+    }
+    return ComposeUIViewController { MetrolistIOSApp() }
+}

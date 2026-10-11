@@ -261,4 +261,8 @@
     <string name="grid_cell_size">Rutenetscellestorleik</string>
     <string name="small">Liten</string>
     <string name="big">Stor</string>
+    <string name="animated_artwork_cache">Mellomlager for animerte bilete</string>
+    <string name="max_animated_artwork_cache_size">Maksimal storleik på mellomlager for animerte bilete</string>
+    <string name="clear_animated_artwork_cache">Tøm mellomlager for animerte bilete</string>
+    <string name="clear_animated_artwork_cache_dialog">Slette alle mellomlagra animerte omslag og Canvas-videoar? Dei må lastast inn att når du er på nett.</string>
 </resources>

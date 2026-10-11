@@ -387,4 +387,8 @@
     <string name="error_occurred">Prišlo je do napake</string>
     <string name="mini_player_subscribe_artist">Naroči se na izvajalca</string>
     <string name="mini_player_unsubscribe_artist">Prekliči naročnino na izvajalca</string>
+    <string name="animated_artwork_cache">Predpomnilnik animiranih slik</string>
+    <string name="max_animated_artwork_cache_size">Največja velikost predpomnilnika animiranih slik</string>
+    <string name="clear_animated_artwork_cache">Počisti predpomnilnik animiranih slik</string>
+    <string name="clear_animated_artwork_cache_dialog">Izbrisati vse animirane naslovnice in videoposnetke Canvas iz predpomnilnika? Ob povezavi z internetom jih bo treba znova naložiti.</string>
 </resources>

@@ -1028,4 +1028,8 @@
     <string name="mini_player_unsubscribe_artist">कलाकार की सदस्यता रद्द करें</string>
     <string name="small">छोटा</string>
     <string name="big">बड़ा</string>
+    <string name="animated_artwork_cache">एनिमेटेड चित्रों का कैश</string>
+    <string name="max_animated_artwork_cache_size">एनिमेटेड चित्रों के कैश का अधिकतम आकार</string>
+    <string name="clear_animated_artwork_cache">एनिमेटेड चित्रों का कैश साफ़ करें</string>
+    <string name="clear_animated_artwork_cache_dialog">कैश में सहेजे गए सभी एनिमेटेड कवर और Canvas वीडियो मिटाएँ? इंटरनेट से जुड़ने पर इन्हें फिर से लोड करना होगा।</string>
 </resources>

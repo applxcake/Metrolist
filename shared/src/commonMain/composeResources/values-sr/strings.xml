@@ -987,4 +987,8 @@
     <string name="error_occurred">Дошло је до грешке</string>
     <string name="mini_player_subscribe_artist">Претплати се на извођача</string>
     <string name="mini_player_unsubscribe_artist">Откажи претплату на извођача</string>
+    <string name="animated_artwork_cache">Кеш анимираних слика</string>
+    <string name="max_animated_artwork_cache_size">Максимална величина кеша анимираних слика</string>
+    <string name="clear_animated_artwork_cache">Обриши кеш анимираних слика</string>
+    <string name="clear_animated_artwork_cache_dialog">Обрисати све анимиране омоте и Canvas видео-снимке из кеша? Мораће поново да се учитају када се повежете на интернет.</string>
 </resources>

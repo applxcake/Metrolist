@@ -317,4 +317,8 @@
     <string name="grid_cell_size">গ্রিড সেল সাইজ</string>
     <string name="small">ছোট</string>
     <string name="big">বড়</string>
+    <string name="animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ</string>
+    <string name="max_animated_artwork_cache_size">অ্যানিমেটেড ছবির ক্যাশের সর্বোচ্চ আকার</string>
+    <string name="clear_animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ মুছুন</string>
+    <string name="clear_animated_artwork_cache_dialog">ক্যাশে রাখা সব অ্যানিমেটেড প্রচ্ছদ ও Canvas ভিডিও মুছে ফেলবেন? ইন্টারনেটে সংযুক্ত হলে এগুলো আবার লোড করতে হবে।</string>
 </resources>

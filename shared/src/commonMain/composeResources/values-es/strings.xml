@@ -2151,4 +2151,8 @@
     <string name="grid_cell_size">Tamaño de la celda de la cuadrícula</string>
     <string name="small">Pequeño</string>
     <string name="big">Grande</string>
+    <string name="animated_artwork_cache">Caché de imágenes animadas</string>
+    <string name="max_animated_artwork_cache_size">Tamaño máximo de la caché de imágenes animadas</string>
+    <string name="clear_animated_artwork_cache">Borrar caché de imágenes animadas</string>
+    <string name="clear_animated_artwork_cache_dialog">¿Borrar todas las portadas animadas y los vídeos Canvas de la caché? Tendrán que volver a cargarse cuando tengas conexión.</string>
 </resources>

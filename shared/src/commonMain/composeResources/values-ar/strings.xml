@@ -391,4 +391,8 @@
     <string name="grid_cell_size">حجم خلايا الشبكة</string>
     <string name="small">صغير</string>
     <string name="big">كبير</string>
+    <string name="animated_artwork_cache">ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="max_animated_artwork_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="clear_animated_artwork_cache">مسح ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="clear_animated_artwork_cache_dialog">هل تريد حذف جميع الأغلفة المتحركة وفيديوهات Canvas المخزنة مؤقتًا؟ ستحتاج إلى تحميلها مجددًا عند الاتصال بالإنترنت.</string>
 </resources>

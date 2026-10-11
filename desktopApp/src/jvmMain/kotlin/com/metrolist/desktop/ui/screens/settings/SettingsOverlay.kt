@@ -459,7 +459,17 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         pageContent = { page ->
                             when (page) {
                                 SettingsPageId.STORAGE -> {
-                                    StorageSettingsScreen(colorScheme)
+                                    StorageSettingsScreen(
+                                        colorScheme,
+                                        onNavigateToDownloads = {
+                                            UiState.showSettings = false
+                                            LibraryState.navigateToAutoPlaylist("downloaded")
+                                        },
+                                        onNavigateToCache = {
+                                            UiState.showSettings = false
+                                            LibraryState.navigateToAutoPlaylist("cached")
+                                        },
+                                    )
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

@@ -428,4 +428,8 @@
     <string name="grid_cell_size">Veličina ćelija mreže</string>
     <string name="small">Malo</string>
     <string name="big">Veliko</string>
+    <string name="animated_artwork_cache">Predmemorija animiranih slika</string>
+    <string name="max_animated_artwork_cache_size">Najveća veličina predmemorije animiranih slika</string>
+    <string name="clear_animated_artwork_cache">Očisti predmemoriju animiranih slika</string>
+    <string name="clear_animated_artwork_cache_dialog">Izbrisati sve animirane naslovnice i videozapise Canvas iz predmemorije? Morat će se ponovno učitati kada se povežete s internetom.</string>
 </resources>

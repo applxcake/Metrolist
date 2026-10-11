@@ -2015,4 +2015,8 @@
     <string name="grid_cell_size">Izgara boyutu</string>
     <string name="small">Küçük</string>
     <string name="big">Büyük</string>
+    <string name="animated_artwork_cache">Hareketli görsel önbelleği</string>
+    <string name="max_animated_artwork_cache_size">En büyük hareketli görsel önbelleği boyutu</string>
+    <string name="clear_animated_artwork_cache">Hareketli görsel önbelleğini temizle</string>
+    <string name="clear_animated_artwork_cache_dialog">Önbellekteki tüm hareketli kapaklar ve Canvas videoları silinsin mi? İnternete bağlandığınızda yeniden yüklenmeleri gerekecek.</string>
 </resources>

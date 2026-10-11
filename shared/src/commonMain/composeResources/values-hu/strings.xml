@@ -269,4 +269,8 @@
     <string name="grid_cell_size">Cella méret</string>
     <string name="small">Kicsi</string>
     <string name="big">Nagy</string>
+    <string name="animated_artwork_cache">Animált képek gyorsítótára</string>
+    <string name="max_animated_artwork_cache_size">Animált képek gyorsítótárának maximális mérete</string>
+    <string name="clear_animated_artwork_cache">Animált képek gyorsítótárának törlése</string>
+    <string name="clear_animated_artwork_cache_dialog">Törlöd az összes gyorsítótárazott animált borítót és Canvas-videót? Internetkapcsolat esetén újra be kell tölteni őket.</string>
 </resources>

@@ -261,4 +261,8 @@
     <string name="grid_cell_size">கட்டம் செல் அளவு</string>
     <string name="small">சிறிய</string>
     <string name="big">பெரியது</string>
+    <string name="animated_artwork_cache">அசைவூட்டப்பட்ட படங்களின் தற்காலிகச் சேமிப்பு</string>
+    <string name="max_animated_artwork_cache_size">அசைவூட்டப்பட்ட படங்களின் அதிகபட்ச தற்காலிகச் சேமிப்பு அளவு</string>
+    <string name="clear_animated_artwork_cache">அசைவூட்டப்பட்ட படங்களின் தற்காலிகச் சேமிப்பை அழி</string>
+    <string name="clear_animated_artwork_cache_dialog">தற்காலிகமாகச் சேமித்த அனைத்து அசைவூட்டப்பட்ட அட்டைப்படங்களையும் Canvas காணொளிகளையும் அழிக்கவா? இணையத்தில் இணைந்ததும் அவற்றை மீண்டும் ஏற்ற வேண்டும்.</string>
 </resources>

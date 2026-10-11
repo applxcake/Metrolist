@@ -102,12 +102,14 @@ import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.continue_playback_message
 import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.devtools_title
+import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.export_logs
@@ -260,7 +262,7 @@ fun MobileApp(
     onDownloadSongs: (List<SongItem>) -> Unit,
     onDownloadPlaylist: (String) -> Unit,
     onRemovePlaylistDownloads: (String, List<String>) -> Unit,
-    iosSettingsPageContent: @Composable (SettingsPageId) -> Unit,
+    iosSettingsPageContent: @Composable (SettingsPageId, () -> Unit, () -> Unit) -> Unit,
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
     initialSettingsPage: SettingsPageId? = null,
@@ -1217,7 +1219,13 @@ fun MobileApp(
                                                 }
 
                                                 SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE -> {
-                                                    iosSettingsPageContent(page)
+                                                    val downloadsTitle = stringResource(Res.string.downloaded)
+                                                    val cacheTitle = stringResource(Res.string.cached_playlist)
+                                                    iosSettingsPageContent(
+                                                        page,
+                                                        { open(MobileRoute.SongCollection("downloaded", downloadsTitle)) },
+                                                        { open(MobileRoute.SongCollection("cached", cacheTitle)) },
+                                                    )
                                                 }
 
                                                 else -> {

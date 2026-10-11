@@ -41,7 +41,6 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.metrolist.android.playback.buildVideoMediaSource
-import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
@@ -257,7 +256,13 @@ private class ArtworkVideoSession {
                             }
 
                             else -> {
-                                AnimatedCoverCache.createDataSourceFactory(context, headers)
+                                CanvasCache.get(context).streamingFactory(
+                                    DefaultHttpDataSource
+                                        .Factory()
+                                        .setConnectTimeoutMs(30_000)
+                                        .setReadTimeoutMs(60_000)
+                                        .setDefaultRequestProperties(headers),
+                                )
                             }
                         },
                     )

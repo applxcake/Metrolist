@@ -95,4 +95,8 @@
     <string name="error_occurred">Der opstod en fejl</string>
     <string name="mini_player_subscribe_artist">Abonner på kunstneren</string>
     <string name="mini_player_unsubscribe_artist">Afmeld abonnement på kunstneren</string>
+    <string name="animated_artwork_cache">Cache til animerede billeder</string>
+    <string name="max_animated_artwork_cache_size">Maksimal cachestørrelse til animerede billeder</string>
+    <string name="clear_animated_artwork_cache">Ryd cache til animerede billeder</string>
+    <string name="clear_animated_artwork_cache_dialog">Slet alle cachelagrede animerede omslag og Canvas-videoer? De skal indlæses igen, når du er online.</string>
 </resources>

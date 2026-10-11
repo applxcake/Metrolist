@@ -1603,4 +1603,8 @@
     <string name="subscribed_to_artist">Prenumererar på %1$s</string>
     <string name="mini_player_subscribe_artist">Prenumerera på artisten</string>
     <string name="mini_player_unsubscribe_artist">Avsluta prenumeration på artisten</string>
+    <string name="animated_artwork_cache">Cache för animerade bilder</string>
+    <string name="max_animated_artwork_cache_size">Maximal cachestorlek för animerade bilder</string>
+    <string name="clear_animated_artwork_cache">Rensa cache för animerade bilder</string>
+    <string name="clear_animated_artwork_cache_dialog">Ta bort alla cachelagrade animerade omslag och Canvas-videor? De måste läsas in igen när du är online.</string>
 </resources>

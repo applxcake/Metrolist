@@ -1,9 +1,12 @@
 package com.metrolist.shared.settings
 
 import com.metrolist.shared.api.lyrics.AiProviderPresets
+import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
+import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
@@ -261,6 +264,7 @@ private val booleanKeys =
 
 private val intKeys =
     setOf(
+        AnimatedArtworkCacheSizeKey,
         "minimumSongDurationSeconds",
         "seekDurationSeconds",
         "maxSongCacheSize",
@@ -404,6 +408,30 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     settings.remove("similarContent")
     removedLegacyKeys.forEach(settings::remove)
     settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
+}
+
+internal fun combinedAnimatedArtworkCacheLimit(
+    canvasMb: Int?,
+    coverMb: Int?,
+): Int =
+    ((canvasMb ?: 1024).coerceAtLeast(0).toLong() + (coverMb ?: 1024).coerceAtLeast(0))
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+
+internal fun migrateAnimatedArtworkCacheSettings(settings: KmpSettings) {
+    if (!settings.hasKey(AnimatedArtworkCacheSizeKey) &&
+        (settings.hasKey(CanvasCacheSizeKey) || settings.hasKey(AnimatedCoverCacheSizeKey))
+    ) {
+        settings.putInt(
+            AnimatedArtworkCacheSizeKey,
+            combinedAnimatedArtworkCacheLimit(
+                settings.readIntOrNull(CanvasCacheSizeKey),
+                settings.readIntOrNull(AnimatedCoverCacheSizeKey),
+            ),
+        )
+    }
+    settings.remove(CanvasCacheSizeKey)
+    settings.remove(AnimatedCoverCacheSizeKey)
 }
 
 private fun rawLegacyValue(

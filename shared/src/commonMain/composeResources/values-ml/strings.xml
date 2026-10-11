@@ -261,4 +261,8 @@
     <string name="grid_cell_size">ഗ്രിഡ് സെൽ വലുപ്പം</string>
     <string name="small">ചെറുത്</string>
     <string name="big">വലുത്</string>
+    <string name="animated_artwork_cache">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെ</string>
+    <string name="max_animated_artwork_cache_size">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെയുടെ പരമാവധി വലുപ്പം</string>
+    <string name="clear_animated_artwork_cache">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെ മായ്ക്കുക</string>
+    <string name="clear_animated_artwork_cache_dialog">കാഷെയിലെ എല്ലാ ആനിമേറ്റഡ് കവറുകളും Canvas വീഡിയോകളും നീക്കം ചെയ്യണോ? ഇന്റർനെറ്റിൽ ബന്ധിപ്പിക്കുമ്പോൾ അവ വീണ്ടും ലോഡ് ചെയ്യേണ്ടിവരും.</string>
 </resources>

@@ -2193,4 +2193,8 @@
     <string name="grid_cell_size">Rozmiar komórki siatki</string>
     <string name="small">Mały</string>
     <string name="big">Duży</string>
+    <string name="animated_artwork_cache">Pamięć podręczna animowanych grafik</string>
+    <string name="max_animated_artwork_cache_size">Maksymalny rozmiar pamięci podręcznej animowanych grafik</string>
+    <string name="clear_animated_artwork_cache">Wyczyść pamięć podręczną animowanych grafik</string>
+    <string name="clear_animated_artwork_cache_dialog">Usunąć wszystkie zapisane w pamięci podręcznej animowane okładki i filmy Canvas? Po połączeniu z internetem trzeba będzie wczytać je ponownie.</string>
 </resources>

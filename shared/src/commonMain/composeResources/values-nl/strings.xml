@@ -1200,4 +1200,8 @@
     <string name="grid_cell_size">Rastercelgrootte</string>
     <string name="small">Klein</string>
     <string name="big">Groot</string>
+    <string name="animated_artwork_cache">Cache voor geanimeerde afbeeldingen</string>
+    <string name="max_animated_artwork_cache_size">Maximale cachegrootte voor geanimeerde afbeeldingen</string>
+    <string name="clear_animated_artwork_cache">Cache voor geanimeerde afbeeldingen wissen</string>
+    <string name="clear_animated_artwork_cache_dialog">Alle geanimeerde hoezen en Canvas-video’s uit de cache verwijderen? Ze moeten opnieuw worden geladen wanneer je online bent.</string>
 </resources>

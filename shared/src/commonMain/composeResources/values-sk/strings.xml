@@ -781,4 +781,8 @@
     <string name="grid_cell_size">Veľkosť bunky mriežky</string>
     <string name="small">Malé</string>
     <string name="big">Veľké</string>
+    <string name="animated_artwork_cache">Vyrovnávacia pamäť animovaných obrázkov</string>
+    <string name="max_animated_artwork_cache_size">Maximálna veľkosť vyrovnávacej pamäte animovaných obrázkov</string>
+    <string name="clear_animated_artwork_cache">Vymazať vyrovnávaciu pamäť animovaných obrázkov</string>
+    <string name="clear_animated_artwork_cache_dialog">Odstrániť všetky animované obaly a videá Canvas z vyrovnávacej pamäte? Po pripojení k internetu sa budú musieť znova načítať.</string>
 </resources>

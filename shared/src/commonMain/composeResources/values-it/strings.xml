@@ -2142,4 +2142,8 @@
     <string name="grid_cell_size">Dimensione delle celle della griglia</string>
     <string name="small">Piccolo</string>
     <string name="big">Grande</string>
+    <string name="animated_artwork_cache">Cache delle immagini animate</string>
+    <string name="max_animated_artwork_cache_size">Dimensione massima della cache delle immagini animate</string>
+    <string name="clear_animated_artwork_cache">Svuota la cache delle immagini animate</string>
+    <string name="clear_animated_artwork_cache_dialog">Eliminare tutte le copertine animate e i video Canvas nella cache? Dovranno essere ricaricati quando sarai online.</string>
 </resources>

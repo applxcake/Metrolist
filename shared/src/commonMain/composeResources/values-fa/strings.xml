@@ -371,4 +371,8 @@
     <string name="grid_cell_size">اندازه‌ی سلول های شبکه</string>
     <string name="small">کوچیک</string>
     <string name="big">بزرگ</string>
+    <string name="animated_artwork_cache">حافظهٔ پنهان تصاویر متحرک</string>
+    <string name="max_animated_artwork_cache_size">حداکثر اندازهٔ حافظهٔ پنهان تصاویر متحرک</string>
+    <string name="clear_animated_artwork_cache">پاک کردن حافظهٔ پنهان تصاویر متحرک</string>
+    <string name="clear_animated_artwork_cache_dialog">همهٔ جلدهای متحرک و ویدیوهای Canvas ذخیره‌شده در حافظهٔ پنهان پاک شوند؟ هنگام اتصال به اینترنت باید دوباره بارگیری شوند.</string>
 </resources>

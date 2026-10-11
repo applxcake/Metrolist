@@ -2,7 +2,6 @@ package com.metrolist.desktop.utils
 
 import coil3.ImageLoader
 import coil3.PlatformContext
-import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -10,6 +9,8 @@ import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.utils.evictArtworkCache
@@ -61,11 +62,7 @@ object DesktopImageLoader {
                     .maxSizeBytes(MEMORY_CACHE_BYTES)
                     .build()
             }.diskCache {
-                DiskCache
-                    .Builder()
-                    .directory(cacheDir.absolutePath.toPath())
-                    .maxSizeBytes(512L * 1024 * 1024)
-                    .build()
+                ResizableImageDiskCache(cacheDir.absolutePath.toPath(), Settings.shared.maxImageCacheSize * 1024L * 1024L)
             }.memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .build()
@@ -78,6 +75,7 @@ object DesktopImageLoader {
     @Synchronized
     fun release() {
         imageLoader?.shutdown()
+        imageLoader?.diskCache?.shutdown()
         imageLoader = null
     }
 }

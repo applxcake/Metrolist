@@ -553,4 +553,8 @@
     <string name="grid_cell_size">网格大小</string>
     <string name="small">小</string>
     <string name="big">大</string>
+    <string name="animated_artwork_cache">动态图片缓存</string>
+    <string name="max_animated_artwork_cache_size">动态图片缓存上限</string>
+    <string name="clear_animated_artwork_cache">清除动态图片缓存</string>
+    <string name="clear_animated_artwork_cache_dialog">清除所有缓存的动态封面和 Canvas 视频？联网后需要重新加载。</string>
 </resources>

@@ -267,4 +267,8 @@
     <string name="grid_cell_size">Μέγεθος κελιού πλέγματος</string>
     <string name="small">Μικρό</string>
     <string name="big">Μεγάλο</string>
+    <string name="animated_artwork_cache">Κρυφή μνήμη κινούμενων εικόνων</string>
+    <string name="max_animated_artwork_cache_size">Μέγιστο μέγεθος κρυφής μνήμης κινούμενων εικόνων</string>
+    <string name="clear_animated_artwork_cache">Εκκαθάριση κρυφής μνήμης κινούμενων εικόνων</string>
+    <string name="clear_animated_artwork_cache_dialog">Να διαγραφούν όλα τα αποθηκευμένα κινούμενα εξώφυλλα και βίντεο Canvas; Θα πρέπει να φορτωθούν ξανά όταν συνδεθείτε στο διαδίκτυο.</string>
 </resources>

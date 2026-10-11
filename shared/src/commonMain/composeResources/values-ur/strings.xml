@@ -90,4 +90,8 @@
     <string name="error_occurred">ایک خرابی پیش آئی</string>
     <string name="mini_player_subscribe_artist">فنکار کو سبسکرائب کریں</string>
     <string name="mini_player_unsubscribe_artist">فنکار کی سبسکرپشن منسوخ کریں</string>
+    <string name="animated_artwork_cache">متحرک تصاویر کا کیش</string>
+    <string name="max_animated_artwork_cache_size">متحرک تصاویر کے کیش کا زیادہ سے زیادہ حجم</string>
+    <string name="clear_animated_artwork_cache">متحرک تصاویر کا کیش صاف کریں</string>
+    <string name="clear_animated_artwork_cache_dialog">کیش میں محفوظ تمام متحرک سرورق اور Canvas ویڈیوز حذف کریں؟ انٹرنیٹ سے جڑنے پر انہیں دوبارہ لوڈ کرنا ہوگا۔</string>
 </resources>

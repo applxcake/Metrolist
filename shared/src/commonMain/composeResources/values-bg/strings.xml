@@ -270,4 +270,8 @@
     <string name="grid_cell_size">Размер на мрежовата клетка</string>
     <string name="small">Малък</string>
     <string name="big">Голям</string>
+    <string name="animated_artwork_cache">Кеш за анимирани изображения</string>
+    <string name="max_animated_artwork_cache_size">Максимален размер на кеша за анимирани изображения</string>
+    <string name="clear_animated_artwork_cache">Изчистване на кеша за анимирани изображения</string>
+    <string name="clear_animated_artwork_cache_dialog">Да се изтрият ли всички кеширани анимирани обложки и видеоклипове Canvas? Ще трябва да се заредят отново, когато сте онлайн.</string>
 </resources>

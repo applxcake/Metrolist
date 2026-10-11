@@ -92,4 +92,8 @@
     <string name="error_occurred">Įvyko klaida</string>
     <string name="mini_player_subscribe_artist">Prenumeruoti atlikėją</string>
     <string name="mini_player_unsubscribe_artist">Atsisakyti atlikėjo prenumeratos</string>
+    <string name="animated_artwork_cache">Animuotų vaizdų podėlis</string>
+    <string name="max_animated_artwork_cache_size">Didžiausias animuotų vaizdų podėlio dydis</string>
+    <string name="clear_animated_artwork_cache">Išvalyti animuotų vaizdų podėlį</string>
+    <string name="clear_animated_artwork_cache_dialog">Pašalinti visus podėlyje esančius animuotus viršelius ir „Canvas“ vaizdo įrašus? Prisijungus prie interneto juos reikės įkelti iš naujo.</string>
 </resources>

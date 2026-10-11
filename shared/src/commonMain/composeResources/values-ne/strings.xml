@@ -1046,4 +1046,8 @@
     <string name="remove_from_favorites">मनपर्नेबाट हटाउनुहोस्</string>
     <string name="mini_player_subscribe_artist">कलाकारको सदस्यता लिनुहोस्</string>
     <string name="mini_player_unsubscribe_artist">कलाकारको सदस्यता रद्द गर्नुहोस्</string>
+    <string name="animated_artwork_cache">एनिमेटेड चित्रहरूको क्यास</string>
+    <string name="max_animated_artwork_cache_size">एनिमेटेड चित्रहरूको क्यासको अधिकतम आकार</string>
+    <string name="clear_animated_artwork_cache">एनिमेटेड चित्रहरूको क्यास खाली गर्नुहोस्</string>
+    <string name="clear_animated_artwork_cache_dialog">क्यासमा राखिएका सबै एनिमेटेड आवरण र Canvas भिडियोहरू मेटाउने हो? इन्टरनेटमा जोडिएपछि तिनीहरू फेरि लोड गर्नुपर्नेछ।</string>
 </resources>

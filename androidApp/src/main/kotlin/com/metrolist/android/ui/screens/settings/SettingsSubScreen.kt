@@ -171,7 +171,6 @@ fun SettingsSubScreenGroup(
                 modifier =
                     Modifier.padding(
                         bottom = if (description == null) 12.dp else 4.dp,
-                        top = 24.dp,
                         start = 16.dp,
                         end = 32.dp,
                     ),

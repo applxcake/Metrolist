@@ -5051,4 +5051,8 @@
     <!-- Translators: Content description for the artist subscription button in the mini player. -->
     <string name="mini_player_unsubscribe_artist">Unsubscribe from artist</string>
     <string name="subscribed_to_artist">Subscribed to %1$s</string>
+    <string name="animated_artwork_cache">Animated artwork cache</string>
+    <string name="max_animated_artwork_cache_size">Maximum animated artwork cache size</string>
+    <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>
+    <string name="clear_animated_artwork_cache_dialog">Clear all cached animated covers and Canvas videos? They will need to load again when you are online.</string>
 </resources>
