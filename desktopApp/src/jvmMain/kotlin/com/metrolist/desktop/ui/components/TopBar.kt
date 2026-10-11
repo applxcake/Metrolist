@@ -140,7 +140,6 @@ import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.go_forward
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -240,10 +239,6 @@ fun WindowScope.CustomTitleBar(
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
                     onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
-                )
-                TopBarHistoryButton(
-                    onClick = { navigateToNavItem(NavigationId.HISTORY) },
-                    colorScheme = colorScheme,
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -417,10 +412,6 @@ fun WindowScope.TopBarWithPlayer(
                     onDismissAccountMenu = { showAccountPanel = false },
                     colorScheme = colorScheme,
                     onNavigateToStatistics = { navigateToNavItem(NavigationId.STATISTICS) },
-                )
-                TopBarHistoryButton(
-                    onClick = { navigateToNavItem(NavigationId.HISTORY) },
-                    colorScheme = colorScheme,
                 )
                 navItems()
                 DevtoolsButton(colorScheme)
@@ -854,24 +845,6 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
             MetrolistIcons.Outlined.Adb,
             contentDescription = stringResource(Res.string.cd_devtools),
             modifier = Modifier.size(20.dp),
-            tint = colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun TopBarHistoryButton(
-    onClick: () -> Unit,
-    colorScheme: ColorScheme,
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(40.dp),
-    ) {
-        Icon(
-            MetrolistIcons.Outlined.MusicHistory,
-            contentDescription = stringResource(Res.string.menu_history),
-            modifier = Modifier.size(24.dp),
             tint = colorScheme.onSurfaceVariant,
         )
     }
