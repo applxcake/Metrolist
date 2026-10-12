@@ -1,6 +1,7 @@
 package com.metrolist.shared.model
 
 import com.metrolist.shared.api.PlaylistPage
+import com.metrolist.shared.settings.Settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -369,19 +370,22 @@ val SongItem.canSwitchToAudioTrack: Boolean
             !id.startsWith("local_") &&
             !isPodcast
 
-/** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
+/**
+ * Video preview thumbnail for video songs, else the standard square artwork. hqdefault is letterboxed 4:3 and only
+ * looks right cropped to 16:9; the square style (UI enhancements) crops the bar-free mqdefault frame instead.
+ */
 val SongItem.previewThumbnailUrl: String?
     get() =
         if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+            "https://i.ytimg.com/vi/$id/${if (Settings.shared.uiEnhancements) "mqdefault" else "hqdefault"}.jpg"
         } else {
             thumbnail
         }
 
-/** Aspect ratio for preview cards/lists: 16:9 for video songs, 1:1 otherwise. */
+/** Aspect ratio for preview cards/lists: 16:9 for video songs unless UI enhancements is on (square like songs), 1:1 otherwise. */
 val SongItem.previewAspectRatio: Float
     get() =
-        if (isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
+        if (!Settings.shared.uiEnhancements && isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
             16f / 9f
         } else {
             1f

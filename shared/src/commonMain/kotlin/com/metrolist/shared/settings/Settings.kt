@@ -63,6 +63,7 @@ import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.LibraryGridColumnsKey
+import com.metrolist.shared.constants.LibraryPinchColumnsKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
@@ -584,6 +585,14 @@ class Settings(
         get() = storedLibraryGridColumns.coerceIn(LibraryGridColumnsRange)
         set(value) {
             storedLibraryGridColumns = value.coerceIn(LibraryGridColumnsRange)
+        }
+    private var storedLibraryPinchColumns by preference(LibraryPinchColumnsKey, 0)
+
+    /** Column count chosen by pinching the library grid; 0 means the grid follows [gridItemSize]. */
+    var libraryPinchColumns: Int
+        get() = storedLibraryPinchColumns.takeIf { it in LibraryGridColumnsRange } ?: 0
+        set(value) {
+            storedLibraryPinchColumns = value.takeIf { it in LibraryGridColumnsRange } ?: 0
         }
     var librarySortDirection by preference(
         LibrarySortDirectionKey,

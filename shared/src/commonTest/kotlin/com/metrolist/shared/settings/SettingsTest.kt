@@ -62,6 +62,19 @@ class SettingsTest {
     }
 
     @Test
+    fun libraryPinchColumnsDefaultsToAutoAndRejectsOutOfRangeValues() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(0, settings.libraryPinchColumns)
+        for (columns in LibraryGridColumnsRange) {
+            settings.libraryPinchColumns = columns
+            assertEquals(columns, Settings(backing).libraryPinchColumns)
+        }
+        settings.libraryPinchColumns = 99
+        assertEquals(0, Settings(backing).libraryPinchColumns)
+    }
+
+    @Test
     fun gridItemSizeUsesTheOriginalAppDimensions() {
         assertEquals(128f, GridItemSize.BIG.thumbnailHeight.value)
         assertEquals(104f, GridItemSize.SMALL.thumbnailHeight.value)

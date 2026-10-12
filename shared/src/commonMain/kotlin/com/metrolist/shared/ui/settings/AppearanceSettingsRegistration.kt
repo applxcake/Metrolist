@@ -96,7 +96,11 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 valueLabel = gridSizeChoices.first { it.id == settings.gridItemSize.name }.label,
                 choices = gridSizeChoices,
                 selectedChoiceId = settings.gridItemSize.name,
-            ) { settings.gridItemSize = GridItemSize.valueOf(it) }
+            ) {
+                settings.gridItemSize = GridItemSize.valueOf(it)
+                // Picking Small/Big resets the library grid to that size after a pinch.
+                settings.libraryPinchColumns = 0
+            }
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
             val homeActionChoices =

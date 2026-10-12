@@ -72,8 +72,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridCells
+import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
@@ -91,7 +93,6 @@ import com.metrolist.shared.model.filterForLibrarySearch
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
@@ -200,8 +201,9 @@ fun LibraryContent(
     val reduceVisualEffects = rememberReduceVisualEffects()
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
-    val sizedGrid = isGridView && useGridItemSize
-    val gridGap = if (isGridView) (14 - gridColumns * 2).dp else 8.dp
+    val pinchColumns = if (useGridItemSize) Settings.shared.libraryPinchColumns else 0
+    val sizedGrid = isGridView && useGridItemSize && pinchColumns == 0
+    val gridGap = if (isGridView) (14 - (if (pinchColumns > 0) pinchColumns else gridColumns) * 2).dp else 8.dp
     // Sized grids use the same cell size and spacing as the home carousels and the speed dial.
     val horizontalGap = if (sizedGrid) GridTileSpacing else gridGap
     val verticalGap = if (sizedGrid) GridRowSpacing else gridGap
@@ -275,7 +277,8 @@ fun LibraryContent(
                     if (!isGridView) {
                         GridCells.Fixed(1)
                     } else if (useGridItemSize) {
-                        currentGridCells()
+                        // A pinch picks 2-5 columns; otherwise the Small/Big setting decides.
+                        pinchColumns.takeIf { it > 0 }?.let { GridCells.Fixed(it) } ?: currentGridCells()
                     } else if (compactGrid) {
                         GridCells.Fixed(gridColumns)
                     } else {
@@ -436,24 +439,25 @@ private fun Modifier.libraryGridPinch(
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var pinch: LibraryGridPinch? = null
-            var sizeZoom = 1f
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.changes.count { it.pressed } >= 2) {
-                    pinch = pinch ?: LibraryGridPinch(Settings.shared.libraryGridColumns)
+                    pinch =
+                        pinch ?: LibraryGridPinch(
+                            if (useGridItemSize) {
+                                // Start from what is on screen: the earlier pinch result, else the Small/Big column count.
+                                Settings.shared.libraryPinchColumns.takeIf { it > 0 }
+                                    ?: gridTileColumns(size.width.toDp() - GridScreenPadding * 2, Settings.shared.gridItemSize)
+                            } else {
+                                Settings.shared.libraryGridColumns
+                            },
+                        )
+                    val columns = pinch.zoomBy(event.calculateZoom())
+                    // Pinching out enlarges the cells (fewer columns), pinching in shrinks them.
                     if (useGridItemSize) {
-                        val factor = event.calculateZoom()
-                        if (factor.isFinite() && factor > 0f) sizeZoom *= factor
-                        // Pinching out enlarges the cells, pinching in shrinks them.
-                        if (sizeZoom >= 1.25f) {
-                            Settings.shared.gridItemSize = GridItemSize.BIG
-                            sizeZoom = 1f
-                        } else if (sizeZoom <= 0.8f) {
-                            Settings.shared.gridItemSize = GridItemSize.SMALL
-                            sizeZoom = 1f
-                        }
+                        Settings.shared.libraryPinchColumns = columns
                     } else {
-                        Settings.shared.libraryGridColumns = pinch.zoomBy(event.calculateZoom())
+                        Settings.shared.libraryGridColumns = columns
                     }
                 }
                 // Keep ownership until both fingers lift, including the final up, to cancel tile clicks.

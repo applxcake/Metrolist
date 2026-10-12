@@ -150,5 +150,6 @@ enum class PlaylistSortType {
 }
 
 val LibraryGridColumnsKey = "library_grid_columns"
+val LibraryPinchColumnsKey = "library_pinch_columns"
 val LibrarySortDirectionKey = "library_sort_direction"
 val GridItemSizeKey = "grid_item_size"
