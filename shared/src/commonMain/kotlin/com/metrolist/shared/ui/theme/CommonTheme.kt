@@ -25,6 +25,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.rememberDynamicColorScheme
@@ -114,6 +115,8 @@ fun rememberDynamicColorScheme(
         seedColor = seedColor,
         isDark = isDark,
         style = paletteStyle,
+        // Match the Android seed scheme so shared surfaces and containers use the same tones.
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
     )
 }
 

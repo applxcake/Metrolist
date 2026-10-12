@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.metrolist.shared.ui.utils.markPixelsImmutable
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -138,6 +139,7 @@ internal class ClusterMaskCache(
                 )
             }
         }
+        bmp.markPixelsImmutable()
         glowBitmaps[idx] = bmp
         glowScales[idx] = s
         return bmp
@@ -176,6 +178,7 @@ internal class ClusterMaskCache(
                 )
             }
         }
+        bmp.markPixelsImmutable()
         bitmaps[idx] = bmp
         scales[idx] = s
         return bmp

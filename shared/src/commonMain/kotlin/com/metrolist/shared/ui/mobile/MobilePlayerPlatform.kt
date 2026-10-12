@@ -30,6 +30,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
+import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -45,6 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
     private val onDownloadSongs: (List<SongItem>) -> Unit,
+    private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
     private val listenTogether: ListenTogetherManager,
 ) : PlayerPlatform {
@@ -121,6 +123,7 @@ internal class MobilePlayerPlatform(
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
+        val isDownloaded = song.id in downloadedSongIds()
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
@@ -132,7 +135,8 @@ internal class MobilePlayerPlatform(
                     onLike = viewModel::toggleLike,
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
-                    onDownload = { onDownloadSongs(listOf(song)) },
+                    downloadState = downloadState(isDownloaded),
+                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownloadSongs(listOf(song)) },
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
@@ -267,32 +271,39 @@ internal class MobilePlayerPlatform(
         onShare: () -> Unit,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
-    ) = MenuSheet(onDismiss) {
-        MediaMenuSheetContent(
-            songMediaMenuModel(
-                song = song,
-                onDismiss = onDismiss,
-                isLiked = isLiked,
-                isGuest = isListenTogetherGuest(),
-                onSuggestToHost = { listenTogether.suggestTrack(song) },
-                isDisliked = SongLikeState.isDisliked(song.id),
-                onLike = onLike,
-                onDislike = { SongLikeState.toggleDislike(song) },
-                onStartRadio = onStartRadio,
-                onShare = onShare,
-                onPlayNext = onPlayNext,
-                onAddToQueue = onAddToQueue,
-                onDownload = onDownload,
-                onRemove = onRemoveFromQueue,
-                onGoToArtist = onGoToArtist,
-                onGoToAlbum = onGoToAlbum,
-                onAddToPlaylist = {
-                    onDismiss()
-                    onAddToPlaylist(listOf(song))
-                },
-            ),
-        )
+    ) {
+        val isDownloaded = song.id in downloadedSongIds()
+        MenuSheet(onDismiss) {
+            MediaMenuSheetContent(
+                songMediaMenuModel(
+                    song = song,
+                    onDismiss = onDismiss,
+                    isLiked = isLiked,
+                    isGuest = isListenTogetherGuest(),
+                    onSuggestToHost = { listenTogether.suggestTrack(song) },
+                    isDisliked = SongLikeState.isDisliked(song.id),
+                    onLike = onLike,
+                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onStartRadio = onStartRadio,
+                    onShare = onShare,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                    downloadState = downloadState(isDownloaded),
+                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownload() },
+                    onRemove = onRemoveFromQueue,
+                    onGoToArtist = onGoToArtist,
+                    onGoToAlbum = onGoToAlbum,
+                    onAddToPlaylist = {
+                        onDismiss()
+                        onAddToPlaylist(listOf(song))
+                    },
+                ),
+            )
+        }
     }
+
+    private fun downloadState(isDownloaded: Boolean) =
+        if (isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
 
     override fun prepareListenTogetherQueueImport(
         title: String,

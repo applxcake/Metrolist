@@ -24,8 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NowPlayingBars(
@@ -49,11 +51,14 @@ fun NowPlayingBars(
     val bar1 = remember { Animatable(0.45f) }
     val bar2 = remember { Animatable(1f) }
     val bar3 = remember { Animatable(0.7f) }
+    // A zero system duration scale (iOS Reduce Motion) would end the infinite loop at its target and freeze the bars.
     LaunchedEffect(motionEnabled) {
         if (!motionEnabled) return@LaunchedEffect
-        launch { bar1.animateTo(1f, infiniteRepeatable(tween(400), RepeatMode.Reverse)) }
-        launch { bar2.animateTo(0.3f, infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse)) }
-        launch { bar3.animateTo(1f, infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse)) }
+        withContext(FixedMotionDurationScale) {
+            launch { bar1.animateTo(1f, infiniteRepeatable(tween(400), RepeatMode.Reverse)) }
+            launch { bar2.animateTo(0.3f, infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse)) }
+            launch { bar3.animateTo(1f, infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse)) }
+        }
     }
 
     Canvas(

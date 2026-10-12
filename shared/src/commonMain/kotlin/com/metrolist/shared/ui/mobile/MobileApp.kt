@@ -129,6 +129,8 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
 import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.queued_downloads
+import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
@@ -243,6 +245,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -264,11 +267,10 @@ fun MobileApp(
     contentCountryChoices: List<SettingsChoice>,
     appLanguageChoices: List<SettingsChoice>,
     storageTotalBytes: Long,
-    onDownloadSong: (SongItem) -> Unit,
-    onRemoveDownloads: (List<String>) -> Unit,
-    onDownloadSongs: (List<SongItem>) -> Unit,
-    onDownloadPlaylist: (String) -> Unit,
-    onRemovePlaylistDownloads: (String, List<String>) -> Unit,
+    onRemoveDownloads: suspend (List<String>) -> Int,
+    onDownloadSongs: suspend (List<SongItem>) -> Int,
+    onDownloadPlaylist: suspend (String) -> Int,
+    onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
     iosSettingsPageContent: @Composable (SettingsPageId, () -> Unit, () -> Unit) -> Unit,
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -286,6 +288,14 @@ fun MobileApp(
         snackbarHostState.currentSnackbarData?.dismiss()
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
     }
+    val reportDownloads: (PluralStringResource, suspend () -> Int) -> Unit = { message, action ->
+        scope.launch {
+            val count = action()
+            onSwipeFeedback(getPluralString(message, count, count))
+        }
+    }
+    val downloadSongs: (List<SongItem>) -> Unit = { songs -> reportDownloads(Res.plurals.queued_downloads) { onDownloadSongs(songs) } }
+    val removeDownloads: (List<String>) -> Unit = { ids -> reportDownloads(Res.plurals.removed_downloads) { onRemoveDownloads(ids) } }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
@@ -1421,7 +1431,8 @@ fun MobileApp(
 
                             is MobileRoute.SongCollection -> {
                                 MobileSongCollectionScreen(
-                                    onDownload = onDownloadSongs,
+                                    onDownload = downloadSongs,
+                                    onRemoveDownloads = removeDownloads,
                                     onAddToPlaylist = playlistWorkflow::select,
                                     onSwipeFeedback = onSwipeFeedback,
                                     type = route.type,
@@ -1479,7 +1490,8 @@ fun MobileApp(
                                     )
                                 } else if (route.id.isLikedMusicPlaylistId()) {
                                     MobileSongCollectionScreen(
-                                        onDownload = onDownloadSongs,
+                                        onDownload = downloadSongs,
+                                        onRemoveDownloads = removeDownloads,
                                         onAddToPlaylist = playlistWorkflow::select,
                                         onSwipeFeedback = onSwipeFeedback,
                                         type = "liked",
@@ -1494,7 +1506,7 @@ fun MobileApp(
                                     )
                                 } else {
                                     MobilePlaylistScreen(
-                                        onDownload = onDownloadSongs,
+                                        onDownload = downloadSongs,
                                         onAddToPlaylist = playlistWorkflow::select,
                                         database = database,
                                         onSwipeFeedback = onSwipeFeedback,
@@ -1557,11 +1569,13 @@ fun MobileApp(
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,
                     downloadedSongIds = downloadedSongIds,
-                    onDownloadSong = onDownloadSong,
-                    onRemoveDownloads = onRemoveDownloads,
-                    onDownloadSongs = onDownloadSongs,
-                    onDownloadPlaylist = onDownloadPlaylist,
-                    onRemovePlaylistDownloads = onRemovePlaylistDownloads,
+                    onDownloadSong = { song -> downloadSongs(listOf(song)) },
+                    onRemoveDownloads = removeDownloads,
+                    onDownloadSongs = downloadSongs,
+                    onDownloadPlaylist = { id -> reportDownloads(Res.plurals.queued_downloads) { onDownloadPlaylist(id) } },
+                    onRemovePlaylistDownloads = { id, ids ->
+                        reportDownloads(Res.plurals.removed_downloads) { onRemovePlaylistDownloads(id, ids) }
+                    },
                     onDismiss = { menuItem = null },
                     onAddToPlaylist = playlistWorkflow::select,
                     onOpenItem = ::openItem,
@@ -1660,8 +1674,8 @@ fun MobileApp(
                 exit = slideOutVertically(tween(220)) { it },
             ) {
                 val playerPlatform =
-                    remember(database, onDownloadSongs, listenTogetherManager) {
-                        MobilePlayerPlatform(database, onDownloadSongs, playlistWorkflow::select, listenTogetherManager)
+                    remember(database, downloadSongs, removeDownloads, listenTogetherManager) {
+                        MobilePlayerPlatform(database, downloadSongs, removeDownloads, playlistWorkflow::select, listenTogetherManager)
                     }
                 val playerUiState by playerViewModel.uiState.collectAsState()
                 IosPlayerVisibilityEffect(

@@ -250,7 +250,8 @@ fun MiniPlayer(
                                         size = arcSize,
                                         style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                                     )
-                                }.clickable(enabled = playbackEnabled && !isLoading, onClick = onTogglePlay),
+                                }.clip(CircleShape)
+                                .clickable(enabled = playbackEnabled && !isLoading, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
@@ -271,7 +272,7 @@ fun MiniPlayer(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = MetrolistIcons.Rounded.PlayArrow,
+                                    imageVector = MetrolistIcons.Outlined.PlayArrow,
                                     contentDescription = stringResource(Res.string.play),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),

@@ -80,6 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -379,19 +380,16 @@ fun MetrolistIOSApp() {
                     contentCountryChoices = localeChoices.second,
                     appLanguageChoices = localeChoices.first,
                     storageTotalBytes = storageUsage.totalBytes,
-                    onDownloadSong = { song -> appScope.launch { downloadManager.download(song) } },
-                    onRemoveDownloads = { ids ->
-                        appScope.launch {
-                            for (id in ids) downloadManager.removeDownload(id)
-                        }
-                    },
-                    onDownloadSongs = { songs -> appScope.launch { downloadManager.downloadAll(songs) } },
-                    onDownloadPlaylist = { playlistId -> appScope.launch { downloadManager.downloadPlaylist(playlistId) } },
+                    // App scope keeps queue and file changes running if the UI scope that asked for them goes away.
+                    onRemoveDownloads = { ids -> appScope.async { ids.count { downloadManager.removeDownload(it) } }.await() },
+                    onDownloadSongs = { songs -> appScope.async { downloadManager.downloadAll(songs) }.await() },
+                    onDownloadPlaylist = { playlistId -> appScope.async { downloadManager.downloadPlaylist(playlistId) }.await() },
                     onRemovePlaylistDownloads = { playlistId, ids ->
-                        appScope.launch {
-                            downloadManager.stopTrackingPlaylist(playlistId)
-                            for (id in ids) downloadManager.removeDownload(id)
-                        }
+                        appScope
+                            .async {
+                                downloadManager.stopTrackingPlaylist(playlistId)
+                                ids.count { downloadManager.removeDownload(it) }
+                            }.await()
                     },
                     iosSettingsPageContent = { page, onDownloads, onCache ->
                         when (page) {

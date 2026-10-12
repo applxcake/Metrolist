@@ -14,7 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -78,9 +78,10 @@ internal fun MobilePlaylistActions(
     workflow.song?.let { _ ->
         ModalBottomSheet(
             onDismissRequest = { workflow.dismissSong() },
+            // Expanded only: the remote playlist refresh resizes the list, which would otherwise jump the sheet between anchors.
             sheetState =
-                rememberBottomSheetState(
-                    initialValue = SheetValue.Hidden,
+                rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true,
                     confirmValueChange = { !workflow.busy || it != SheetValue.Hidden },
                 ),
             shape = ComponentShapes.BottomSheetShape,

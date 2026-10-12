@@ -183,6 +183,8 @@ fun AutoPlaylistScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState()
+        ?: remember { mutableStateOf(false) }
 
     var currentType by remember(type) { mutableStateOf(type) }
 
@@ -629,7 +631,7 @@ fun AutoPlaylistScreen(
                         bottom = paddingValues.calculateBottomPadding() + miniPlayerInset,
                     ),
                 currentSongId = currentSong?.id,
-                isPlaying = playerConnection?.isPlaying?.value ?: false,
+                isPlaying = isPlaying,
                 onArtistClick = onArtistClick,
                 reorderMode = likedReorderMode,
                 onReorder = { fromIndex, toIndex ->
