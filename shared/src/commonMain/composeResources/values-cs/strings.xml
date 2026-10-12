@@ -2218,4 +2218,27 @@
     <string name="stands_with_palestine">Tento projekt podporuje Palestinu 🇵🇸</string>
     <string name="mini_player_subscribe_artist">Odebírat umělce</string>
     <string name="mini_player_unsubscribe_artist">Zrušit odběr umělcovi</string>
+    <string name="ai_provider_group_services">Překladatelské služby</string>
+    <string name="ai_connection">Připojení</string>
+    <string name="ai_models">Modely</string>
+    <string name="ai_openrouter_oauth_active">Přihlášeni přes OpenRouter. Níže uvedený API klíč je ignorován když jste přihlášení.</string>
+    <string name="ai_model_same_as_translation">Samý jako překladový model</string>
+    <string name="ai_model_search">Vyhledávání modelů</string>
+    <string name="ai_model_custom_id">Použit vlastní model ID</string>
+    <string name="ai_model_price">%1$s dovnitř / %2$s ven na 1M tokenů</string>
+    <string name="ai_model_load_failed">Nepodařilo se načíst modely</string>
+    <string name="ai_model_api_key_needed">Přidejte API klíč aby se načetl list modelu</string>
+    <string name="ai_model_none_found">Žádný modely neodpovídají vašemu vyhledávaní</string>
+    <string name="openrouter_account">OpenRouter účet</string>
+    <string name="openrouter_sign_in_title">Přihlášení přes prohližeč</string>
+    <string name="openrouter_sign_in_description">Přihlaste se pomocí vašeho prohlížeče nebo zadejte níže váš API klíč</string>
+    <string name="ai_test_connection">Testovat připojení</string>
+    <string name="ai_test_connection_running">Testují…</string>
+    <string name="ai_test_connection_description">Poslat ukázku textu písně s použitím vašich aktuálních nastavení</string>
+    <string name="ai_test_connection_success">Připojení proběhlo úspěšně.</string>
+    <string name="ai_test_connection_failed">Připojení se nezdařilo. Zkontrolujte své přihlašovací údaje a modely.</string>
+    <string name="ai_test_missing_credentials">Přidat přihlašovací údaje před testovaním.</string>
+    <string name="ai_test_detection_result">Detekce: potřebuje překlad = %1$s</string>
+    <string name="ai_test_translation_result">Ukázkový překlad: %1$s</string>
+    <string name="openrouter_signed_in_description">Přihlášen. Váš API klíč je ignorován dokud budete přihlášení.</string>
 </resources>
