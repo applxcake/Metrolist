@@ -90,6 +90,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -1016,6 +1017,7 @@ private fun SettingsItemRow(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 },
+                            textAlign = TextAlign.End,
                             modifier = Modifier.widthIn(max = 128.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1040,7 +1042,15 @@ private fun SettingsItemRow(
 
                 SettingsControl.NAVIGATION -> {
                     item.valueLabel?.let {
-                        Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.widthIn(max = 128.dp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Spacer(Modifier.width(8.dp))
                     }
                     Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1052,6 +1062,8 @@ private fun SettingsItemRow(
                             it,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.widthIn(max = 128.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
