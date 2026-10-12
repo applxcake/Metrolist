@@ -515,6 +515,19 @@ class Settings(
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
+
+    /**
+     * Turns Devtools on or off. Turning them off also clears the playback client and benchmark selections, because
+     * the playback pipeline reads them regardless of whether Devtools are visible.
+     */
+    fun setDevtoolsEnabled(enabled: Boolean) {
+        devtoolsUnlocked = enabled
+        if (!enabled) {
+            devtoolsPlaybackClient = "AUTO"
+            devtoolsBenchmarkClients = ""
+        }
+    }
+
     var playbackClientHealthJson by blobPreference(PlaybackClientHealthJsonKey)
 
     // --- Animated Covers ---

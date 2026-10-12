@@ -837,6 +837,7 @@
     <string name="devtools_description" translatable="false">InnerTubeX playback diagnostics</string>
     <!-- Translators: Label for devtools enabled in the About screen. -->
     <string name="devtools_enabled" translatable="false">Devtools enabled</string>
+    <string name="devtools_switch_description" translatable="false">Turn off to hide Devtools and reset the playback client override</string>
     <!-- Translators: Label for client in the playback developer tools. -->
     <string name="devtools_playback_client" translatable="false">Playback client</string>
     <!-- Translators: Supporting text beneath the client option; retained for translation compatibility but not currently referenced by app code. -->
@@ -862,12 +863,18 @@
     <string name="devtools_playback_client_legend" translatable="false">Client capability key</string>
     <!-- Translators: Label for client legend content in the playback developer tools. -->
     <string name="devtools_playback_client_legend_content" translatable="false">Normal · Explicit · Kids</string>
-    <!-- Translators: Supporting text beneath the client legend content option in the playback developer tools. -->
-    <string name="devtools_playback_client_legend_content_description" translatable="false">✅ Passed · ⚠️ Limited · ❔ Untested · ❌ Unavailable</string>
+    <string name="devtools_capability_normal" translatable="false">Normal</string>
+    <string name="devtools_capability_explicit" translatable="false">Explicit</string>
+    <string name="devtools_capability_kids" translatable="false">Kids</string>
+    <string name="devtools_capability_passed" translatable="false">Passed</string>
+    <string name="devtools_capability_limited" translatable="false">Limited</string>
+    <string name="devtools_capability_untested" translatable="false">Untested</string>
+    <string name="devtools_capability_unavailable" translatable="false">Unavailable</string>
+    <string name="devtools_access_any" translatable="false">Any account</string>
+    <string name="devtools_access_anonymous" translatable="false">Anonymous</string>
+    <string name="devtools_access_logged_in" translatable="false">Logged in</string>
     <!-- Translators: Label for client legend access in the playback developer tools. -->
     <string name="devtools_playback_client_legend_access" translatable="false">Account access</string>
-    <!-- Translators: Supporting text beneath the client legend access option in the playback developer tools. -->
-    <string name="devtools_playback_client_legend_access_description" translatable="false">🔑 Logged in or out · 🕶️ Anonymous only · 🪪 Logged in only</string>
     <!-- Translators: Heading for log in the playback developer tools. -->
     <string name="devtools_playback_log_title" translatable="false">Playback event log</string>
     <!-- Translators: Supporting text beneath the log option in the playback developer tools. -->

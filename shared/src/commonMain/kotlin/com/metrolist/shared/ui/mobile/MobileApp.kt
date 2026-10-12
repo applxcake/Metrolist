@@ -205,6 +205,7 @@ import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.searchScreenText
+import com.metrolist.shared.ui.settings.DevtoolsEnabledSwitch
 import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -1242,13 +1243,29 @@ fun MobileApp(
                                         pageContent = { page ->
                                             when (page) {
                                                 SettingsPageId.DEVTOOLS -> {
+                                                    var devtoolsEnabled by remember { mutableStateOf(true) }
                                                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                                        PlaybackEventLogSection(
-                                                            formatTimestamp = { Instant.fromEpochMilliseconds(it).toString() },
-                                                            onCopy = { scope.launch { clipboard.setText(PlaybackEventLog.exportText()) } },
-                                                            onClear = PlaybackEventLog::clear,
-                                                            modifier = Modifier.padding(bottom = 24.dp),
+                                                        DevtoolsEnabledSwitch(
+                                                            enabled = devtoolsEnabled,
+                                                            onEnabledChange = {
+                                                                devtoolsEnabled = it
+                                                                Settings.shared.setDevtoolsEnabled(it)
+                                                            },
                                                         )
+                                                        if (devtoolsEnabled) {
+                                                            PlaybackEventLogSection(
+                                                                formatTimestamp = { Instant.fromEpochMilliseconds(it).toString() },
+                                                                onCopy = {
+                                                                    scope.launch {
+                                                                        clipboard.setText(
+                                                                            PlaybackEventLog.exportText(),
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onClear = PlaybackEventLog::clear,
+                                                                modifier = Modifier.padding(bottom = 24.dp),
+                                                            )
+                                                        }
                                                     }
                                                 }
 
