@@ -43,7 +43,7 @@ class HistorySchemaMigrationTest {
             listOf("sorted_song_artist_map", "sorted_song_album_map", "playlist_song_map_preview").forEach {
                 exec("CREATE VIEW $it AS SELECT 1")
             }
-            MusicDatabase_AutoMigration_52_53_Impl().migrate(db)
+            MIGRATION_52_53.migrate(db)
             db.prepare("SELECT COUNT(*) FROM history_snapshot WHERE remoteFeedbackToken = 'shared-token'").use {
                 assertTrue(it.step())
                 assertEquals(2L, it.getLong(0))

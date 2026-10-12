@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.db
 
-import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -155,6 +154,11 @@ internal val MIGRATION_51_52_SQL =
         "ALTER TABLE history_snapshot ADD COLUMN albumId TEXT",
     )
 
+internal val MIGRATION_52_53_SQL =
+    listOf(
+        "CREATE INDEX IF NOT EXISTS `index_history_snapshot_remoteFeedbackToken` ON `history_snapshot` (`remoteFeedbackToken`)",
+    )
+
 @Database(
     entities = [
         SongEntity::class,
@@ -188,7 +192,6 @@ internal val MIGRATION_51_52_SQL =
     ],
     version = DATABASE_VERSION,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 52, to = 53)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(MusicDatabaseConstructor::class)
