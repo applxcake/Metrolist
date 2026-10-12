@@ -189,6 +189,8 @@ fun songMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
+    leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
+    trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
 ): MediaMenuModel {
     val unlikeLabel = stringResource(Res.string.unlike)
     val likeLabel = stringResource(Res.string.action_like)
@@ -231,21 +233,23 @@ fun songMediaMenuModel(
         )
 
     val primaryActions =
-        listOfNotNull(
-            onStartRadio?.takeUnless { isGuest }?.let {
-                action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
-            },
-            onAddToPlaylist?.let {
-                PlayerMenuAction(
-                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                    addToPlaylistLabel,
-                    onClick = it,
-                )
-            },
-            onShare?.let {
-                action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
-            },
-        )
+        leadingPrimaryActions +
+            listOfNotNull(
+                onStartRadio?.takeUnless { isGuest }?.let {
+                    action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
+                },
+                onAddToPlaylist?.let {
+                    PlayerMenuAction(
+                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                        addToPlaylistLabel,
+                        onClick = it,
+                    )
+                },
+                onShare?.let {
+                    action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
+                },
+            ) +
+            trailingPrimaryActions
 
     val actionGroups =
         listOf(

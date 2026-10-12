@@ -65,6 +65,9 @@ fun SongMenu(
     onEdit: ((String, String) -> Unit)? = null,
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
+    leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
+    trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
+    showEditAction: Boolean = true,
 ) {
     val suggestedToHostText = stringResource(Res.string.suggested_to_host)
 
@@ -169,9 +172,11 @@ fun SongMenu(
                 },
             onRemove = onRemove,
             removeLabel = removeLabel,
-            onEdit = { showEditDialog = true },
+            onEdit = if (showEditAction) ({ showEditDialog = true }) else null,
             onGoToArtist = onGoToArtist,
             onGoToAlbum = onGoToAlbum,
+            leadingPrimaryActions = leadingPrimaryActions,
+            trailingPrimaryActions = trailingPrimaryActions,
             additionalActions =
                 listOfNotNull(
                     onShowInfo?.let {

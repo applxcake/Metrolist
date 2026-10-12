@@ -140,6 +140,7 @@ fun HistoryContent(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     canRefresh: Boolean = true,
     onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
+    showInlineEntryMenu: Boolean = true,
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -320,6 +321,7 @@ fun HistoryContent(
                                         onToggleSelection = { onToggleSelection(entry.id) },
                                         onEdit = { editingEntry = entry },
                                         onDelete = { deletingEntry = entry },
+                                        showInlineMenu = showInlineEntryMenu,
                                         editText = stringResource(Res.string.edit),
                                         deleteText = stringResource(Res.string.delete),
                                     )
@@ -444,7 +446,7 @@ private fun EmptyHistory(onRefresh: (() -> Unit)?) {
 }
 
 @Composable
-private fun EditHistoryDialog(
+fun EditHistoryDialog(
     entry: HistoryEntryUi,
     onDismiss: () -> Unit,
     onSave: (String, String, String?) -> Unit,
@@ -494,7 +496,7 @@ private fun EditHistoryDialog(
 }
 
 @Composable
-private fun DeleteHistoryDialog(
+fun DeleteHistoryDialog(
     entry: HistoryEntryUi,
     canDeleteRemote: Boolean,
     onDismiss: () -> Unit,
