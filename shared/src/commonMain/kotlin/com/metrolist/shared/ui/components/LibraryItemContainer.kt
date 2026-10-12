@@ -28,7 +28,14 @@ fun LibraryItemContainer(
     content: @Composable () -> Unit,
 ) {
     // Clip before the caller's click handling so the press ripple follows the cell's rounded corners.
-    val shape = if (isGridView) RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)) else RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
+    val shape =
+        if (isGridView) {
+            RoundedCornerShape(
+                uiEnhanced(ThumbnailCornerRadius, 12.dp),
+            )
+        } else {
+            RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
+        }
     Row(Modifier.clip(shape).then(modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { content() }
         if (!isGridView && onMenuClick != null) {

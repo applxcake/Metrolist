@@ -789,7 +789,18 @@ fun PlayerScreen(
                     // Keep static artwork painted during sheet gestures and activity exit animations.
                     if (isPlayerContentVisible && !isInPipMode && !uiState.isFullscreen) {
                         Box(Modifier.fillMaxSize()) {
-                            if (uiState.isLyricsVisible) {
+                            if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
+                                if (reduceVisualEffects) {
+                                    StaticPlayerPaletteBackground(gradientColorStops)
+                                } else {
+                                    LiquidBackground(
+                                        artworkUrl = currentSong.displayThumbnail,
+                                        modifier = Modifier.fillMaxSize(),
+                                        reduceVisualEffects = reduceVisualEffects,
+                                        animate = LocalPlayerBackgroundAnimating.current,
+                                    )
+                                }
+                            } else if (uiState.isLyricsVisible) {
                                 LyricsPlayerBackground(
                                     playerBackground = playerBackground,
                                     thumbnailUrl = currentSong?.displayThumbnail,
@@ -861,17 +872,6 @@ fun PlayerScreen(
                                                                 },
                                                         ),
                                                     ),
-                                        )
-                                    }
-                                } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
-                                    if (reduceVisualEffects) {
-                                        StaticPlayerPaletteBackground(gradientColorStops)
-                                    } else {
-                                        LiquidBackground(
-                                            artworkUrl = currentSong.displayThumbnail,
-                                            modifier = Modifier.fillMaxSize(),
-                                            reduceVisualEffects = reduceVisualEffects,
-                                            animate = LocalPlayerBackgroundAnimating.current,
                                         )
                                     }
                                 }
