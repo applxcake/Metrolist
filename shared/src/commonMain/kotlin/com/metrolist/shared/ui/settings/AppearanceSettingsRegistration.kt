@@ -34,6 +34,7 @@ import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable

@@ -69,7 +69,7 @@ object LyricsUtils {
             !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
             nextLine != null -> nextLine.time
             else -> Long.MAX_VALUE
-        }
+        }.coerceAtMost(Long.MAX_VALUE - 2_000L) // Leave room for compact lyrics' trailing grace period.
     }
 
     // Alignment

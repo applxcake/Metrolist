@@ -18,7 +18,6 @@ import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
-import com.metrolist.shared.ui.utils.isLowEndDevice
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
@@ -38,7 +37,7 @@ private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
-    val memoryCacheRatio = if (isLowEndDevice(appContext)) 0.12 else 0.25
+    val memoryCacheRatio = 0.25
     val okHttpClient =
         sharedOkHttpClient
             .newBuilder()

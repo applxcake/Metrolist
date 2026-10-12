@@ -29,10 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,7 +50,6 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -114,12 +111,6 @@ fun PlaylistContent(
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
-    val secondaryContentReady =
-        produceState(!reduceVisualEffects, reduceVisualEffects) {
-            if (reduceVisualEffects) withFrameNanos { }
-            value = true
-        }
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     val isSearchOpen = searchOpen ?: internalSearchOpen
@@ -339,7 +330,7 @@ fun PlaylistContent(
                                     if (paginationContent != null) {
                                         item(key = "pagination") { paginationContent() }
                                     }
-                                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
+                                    if (effectiveSuggestions.isNotEmpty()) {
                                         item(key = "suggestions_title") {
                                             Text(
                                                 text = text.suggestions,
@@ -529,7 +520,7 @@ fun PlaylistContent(
                     if (paginationContent != null) {
                         item(key = "pagination") { paginationContent() }
                     }
-                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
+                    if (effectiveSuggestions.isNotEmpty()) {
                         item(key = "suggestions_title") {
                             Box(itemModifier) {
                                 Text(

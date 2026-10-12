@@ -5,9 +5,11 @@ import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.history
-import com.metrolist.shared.db.historyAlbumPlays
-import com.metrolist.shared.db.historyArtistPlays
-import com.metrolist.shared.db.historyTotals
+import com.metrolist.shared.db.historyAlbumStatistics
+import com.metrolist.shared.db.historyArtistStatistics
+import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsTotals
+import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.importHistorySources
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.syncYouTubeHistory
@@ -22,8 +24,6 @@ import org.koin.core.context.GlobalContext
 import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
-import java.time.Instant
-import java.time.ZoneId
 import java.util.logging.Logger
 
 // The original and its WAL remain recovery copies; only the ownerless queue is purged.
@@ -218,86 +218,65 @@ object HistoryRepository {
     @Synchronized fun getHistoryTotals(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
-    ) = rows().historyTotals(sinceMs, untilMs)
+    ) = runBlocking {
+        initialize()
+        database.historyStatisticsTotals(sinceMs, untilMs)
+    }
 
     @Synchronized fun getMostPlayed(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryStat> =
-        rows()
-            .filter { it.playedAt in sinceMs..untilMs }
-            .groupBy { it.songId }
-            .values
-            .map { plays ->
-                plays.maxBy { it.playedAt }.let {
-                    HistoryStat(
-                        it.songId,
-                        it.title,
-                        it.artists,
-                        it.album,
-                        it.thumbnailUrl,
-                        plays.size,
-                        it.playedAt,
-                    )
-                }
-            }.sortedWith(compareByDescending<HistoryStat> { it.playCount }.thenByDescending { it.lastPlayedAt })
-            .take(limit)
+        runBlocking {
+            initialize()
+            database.historySongStatistics(sinceMs, untilMs).take(limit).map {
+                HistoryStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.lastPlayedAt)
+            }
+        }
 
     @Synchronized fun getArtistStats(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<ArtistStat> =
-        rows()
-            .filter { it.playedAt in sinceMs..untilMs }
-            .take(2000)
-            .historyArtistPlays()
-            .entries
-            .sortedByDescending { it.value.size }
-            .take(limit)
-            .map { ArtistStat(it.key, it.value.size) }
+        runBlocking {
+            initialize()
+            database.historyArtistStatistics(sinceMs, untilMs).take(limit).map { ArtistStat(it.name, it.playCount) }
+        }
 
     @Synchronized fun getAlbumStats(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<AlbumStat> =
-        rows()
-            .filter { it.playedAt in sinceMs..untilMs }
-            .historyAlbumPlays()
-            .sortedByDescending { it.size }
-            .take(limit)
-            .map { plays ->
-                plays.first().let { AlbumStat(requireNotNull(it.album), it.artists, it.thumbnailUrl, plays.size) }
-            }
+        runBlocking {
+            initialize()
+            database
+                .historyAlbumStatistics(
+                    sinceMs,
+                    untilMs,
+                ).take(limit)
+                .map { AlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount) }
+        }
 
     @Synchronized fun getScrobblesPerDay(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<String, Int> =
-        rows()
-            .filter {
-                it.playedAt in sinceMs..untilMs
-            }.groupingBy {
-                Instant
-                    .ofEpochMilli(it.playedAt)
-                    .atZone(ZoneId.systemDefault())
-                    .toLocalDate()
-                    .toString()
-            }.eachCount()
-            .toSortedMap()
+        runBlocking {
+            initialize()
+            database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = true).associate { it.bucket to it.playCount }
+        }
 
     @Synchronized fun getScrobblesPerHour(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<Int, Int> =
-        rows()
-            .filter {
-                it.playedAt in sinceMs..untilMs
-            }.groupingBy { Instant.ofEpochMilli(it.playedAt).atZone(ZoneId.systemDefault()).hour }
-            .eachCount()
-            .toSortedMap()
+        runBlocking {
+            initialize()
+            database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = true).associate { it.bucket.toInt() to it.playCount }
+        }
 
     @Synchronized fun updateHistoryEntry(
         id: Long,

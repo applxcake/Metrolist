@@ -137,26 +137,7 @@ class DeviceConnectManager
             val pairingRequests: List<PairingRequest> = emptyList(),
             val pairedDevices: List<PairedDevice> = emptyList(),
             val log: List<LogEntry> = emptyList(),
-        ) {
-            fun availableDevices(members: Set<String>): Pair<List<PeerDevice>, List<PairedDevice>> {
-                val usageOrder = pairedDevices.mapIndexed { index, device -> device.deviceId to index }.toMap()
-                val online =
-                    peers
-                        .filter { it.state != PeerState.DISCONNECTED && it.id !in members }
-                        .sortedBy { usageOrder[it.id] ?: Int.MAX_VALUE }
-                val onlineIds = online.mapTo(mutableSetOf()) { it.id }
-                val offline =
-                    (
-                        pairedDevices +
-                            peers.filter { it.state == PeerState.DISCONNECTED }.map {
-                                PairedDevice(it.id, it.name, it.model, it.deviceType)
-                            }
-                    ).distinctBy { it.deviceId }
-                        .filterNot { it.deviceId in onlineIds || it.deviceId in members }
-                        .sortedBy { usageOrder[it.deviceId] ?: Int.MAX_VALUE }
-                return online to offline
-            }
-        }
+        )
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val _state = MutableStateFlow(State())

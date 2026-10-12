@@ -16,7 +16,6 @@
     </plurals>
     <string name="history">سجل الاستماع</string>
     <string name="mood_and_genres">الأوضاع والتصنيف</string>
-    <string name="home_footer_greeting">فريق ميتروليست يرحب بكم :٤</string>
     <string name="account">حساب</string>
     <string name="quick_picks">إختيارات سريعة</string>
     <string name="forgotten_favorites">مفضلات مهملة</string>
@@ -236,9 +235,6 @@
     <string name="youtube_playlists">قوائم تشغيل يوتيوب</string>
     <string name="podcasts">بودكاست</string>
     <string name="download_location">مسار التنزيل</string>
-    <string name="animated_cover_cache">ذاكرة التخزين المؤقتة الأغلفة المتحركة</string>
-    <string name="max_animated_cover_cache_size">الحد الاقصى للذاكرة المؤقتة للاغلفة المتحركة</string>
-    <string name="clear_animated_cover_cache">حذف الذاكرة المؤقتة الاغلفة المتحركة</string>
     <string name="animated_cover_resolution">جودة الاغلفة المتحركة</string>
     <string name="animated_cover_resolution_low">منخفضة (360p)</string>
     <string name="animated_cover_resolution_medium">متوسطة (720p)</string>

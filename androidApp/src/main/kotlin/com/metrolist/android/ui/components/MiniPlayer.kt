@@ -141,7 +141,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
-import com.metrolist.shared.ui.utils.shouldReduceVisualEffects
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -150,7 +149,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -196,7 +194,7 @@ fun MiniPlayer(
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
-    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
+
     val layoutDirection = LocalLayoutDirection.current
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
 
@@ -269,7 +267,6 @@ fun MiniPlayer(
             bufferedProgress = { bufferedProgress.value },
             arcAlpha = arcAlpha,
             dragOffset = dragOffset,
-            reduceVisualEffects = reduceVisualEffects,
             onExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
@@ -402,7 +399,6 @@ internal fun MiniPlayerCard(
     bufferedProgress: () -> Float = { 0f },
     arcAlpha: State<Float>,
     dragOffset: State<Offset>,
-    reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -417,11 +413,11 @@ internal fun MiniPlayerCard(
 ) {
     val artworkUrl = currentSong.thumbnail
     val useBlurMiniPlayer =
-        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
+        Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val useGradientMiniPlayer =
-        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
+        Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
     val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
-    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+    val nativeBlur = supportsNativeBlur()
     val context = LocalContext.current
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }

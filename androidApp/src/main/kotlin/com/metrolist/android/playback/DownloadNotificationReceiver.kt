@@ -8,6 +8,9 @@ package com.metrolist.android.playback
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 class DownloadNotificationReceiver : BroadcastReceiver() {
@@ -16,18 +19,21 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         val manager = GlobalContext.get().get<SongDownloadManager>()
-        when (intent.action) {
-            SongDownloadManager.ACTION_PAUSE_ALL -> {
-                manager.pauseAll()
+        val action =
+            when (intent.action) {
+                SongDownloadManager.ACTION_PAUSE_ALL -> manager.pauseAll()
+                SongDownloadManager.ACTION_RESUME_ALL -> manager.resumeAll()
+                SongDownloadManager.ACTION_CANCEL_ALL -> manager.cancelAll()
+                else -> return
             }
-
-            SongDownloadManager.ACTION_RESUME_ALL -> {
-                manager.resumeAll()
-            }
-
-            SongDownloadManager.ACTION_CANCEL_ALL -> {
-                manager.cancelAll()
-                DownloadService.stop(context)
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                action.join()
+                manager.flushQueue()
+                if (intent.action == SongDownloadManager.ACTION_CANCEL_ALL) DownloadService.stop(context)
+            } finally {
+                pendingResult.finish()
             }
         }
     }

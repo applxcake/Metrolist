@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">విన్న చరి‍‌త్ర</string>
     <string name="mood_and_genres">మూడ్ మరియు కళా ప్రక్రియలు</string>
-    <string name="home_footer_greeting">మెట్రోలిస్ట బృందం నించి నమస్కారం :3</string>
     <string name="account">ఖాతా</string>
     <string name="quick_picks">త్వరిత ఎంపికలు</string>
     <string name="forgotten_favorites">మరచిపోయిన మదురాలు</string>
@@ -204,9 +203,6 @@
     <string name="youtube_playlists">Youtube ప్లేలిస్ట్‌లు</string>
     <string name="podcasts">పాడ్‌కాస్ట్‌లు</string>
     <string name="download_location">డౌన్‌లోడ్ స్థానం</string>
-    <string name="animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్</string>
-    <string name="max_animated_cover_cache_size">గరిష్ట కవర్ క్యాష్ పరిమాణం</string>
-    <string name="clear_animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్ తొలగించండి</string>
     <string name="animated_cover_resolution">యానిమేటెడ్ కవర్ నాణ్యత</string>
     <string name="animated_cover_resolution_low">తక్కువ (360p)</string>
     <string name="animated_cover_resolution_medium">మధ్య (720p)</string>
@@ -258,15 +254,11 @@
     <string name="open_website">వెబ్‌సైట్ ని తీయండి</string>
     <string name="open_github_profile">GitHub ప్రొఫైల్‌ను తీయండి</string>
     <string name="sponsor_developer">డెవలపర్‌కి మద్దతు ఇవ్వండి</string>
-    <string name="credits_view_repo">రిపోజిటరీ చూడండి</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
     <string name="yeah">అవును!</string>
     <string name="credits_collaborators_section">సహకారులు</string>
-    <string name="community_and_info">సమాజం మరియు సమాచారం</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
-    <string name="about_tab_team">బృందం</string>
-    <string name="about_tab_info">సమాచారం</string>
     <string name="discord_enable_rich_presence">Discord మీద ఏమి వింటున్నారో చూపించండి</string>
     <string name="discord_listen_to_metrolist">Metrolist ని వినండీ</string>
     <string name="discord_login_description">మీ Discord Account ను చేర్చండి</string>

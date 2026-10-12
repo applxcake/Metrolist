@@ -384,14 +384,13 @@ private class AndroidLiquidRenderer {
         previousBitmap: Bitmap?,
         crossfadeAlpha: Float,
         rotationTimeMs: Long,
-        reduceVisualEffects: Boolean,
     ) {
         val width = scope.size.width
         val height = scope.size.height
         if (width <= 0f || height <= 0f) return
 
         // Cap blur resolution so high-DPI phone screens don't exhaust GPU/CPU.
-        val maxTargetDim = if (reduceVisualEffects) 96f else 128f
+        val maxTargetDim = 128f
         val aspect = width / height
         val scaledW: Int
         val scaledH: Int
@@ -403,8 +402,8 @@ private class AndroidLiquidRenderer {
             scaledH = maxTargetDim.roundToInt()
         }
 
-        val blurRadius = if (reduceVisualEffects) 14 else 20
-        val saturation = if (reduceVisualEffects) 3.5f else 2.5f
+        val blurRadius = 20
+        val saturation = 2.5f
 
         var current = cache
         if (current == null || current.width != scaledW || current.height != scaledH || current.blurRadius != blurRadius) {
@@ -475,7 +474,6 @@ internal actual fun PlatformLiquidBackgroundCanvas(
     previousArt: LayerArt?,
     crossfadeAlpha: () -> Float,
     rotationTimeMs: () -> Long,
-    reduceVisualEffects: Boolean,
 ) {
     val renderer = remember { AndroidLiquidRenderer() }
     val activeBitmap = remember(activeArt) { layerArtToBitmap(activeArt) }
@@ -488,7 +486,6 @@ internal actual fun PlatformLiquidBackgroundCanvas(
             previousBitmap = previousBitmap,
             crossfadeAlpha = crossfadeAlpha(),
             rotationTimeMs = rotationTimeMs(),
-            reduceVisualEffects = reduceVisualEffects,
         )
     }
 }

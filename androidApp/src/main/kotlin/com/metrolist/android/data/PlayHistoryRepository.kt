@@ -5,19 +5,17 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.Event
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.estimateHistoryPlayedAtMs
-import com.metrolist.shared.db.history
-import com.metrolist.shared.db.historyAlbumPlays
-import com.metrolist.shared.db.historyArtistArtwork
-import com.metrolist.shared.db.historyArtistPlays
+import com.metrolist.shared.db.historyAlbumStatistics
+import com.metrolist.shared.db.historyArtistStatistics
+import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsTotals
+import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
-import com.metrolist.shared.db.visibleHistory
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -129,40 +127,6 @@ class PlayHistoryRepository(
 
     private fun placeholders(count: Int): String = List(count) { "?" }.joinToString(",")
 
-    // ponytail: full scan for snapshot-aware stats; use indexed aggregation if history grows beyond device memory.
-    private suspend fun visibleRows(
-        sinceMs: Long,
-        untilMs: Long,
-    ): List<StoredHistoryRow> {
-        val rows = database.history().visibleHistory().filter { it.playedAt in sinceMs..untilMs }
-        val blocked = BlockedContent.artistIds()
-        if (blocked.isEmpty()) return rows
-        val blockedSongs =
-            rows
-                .filter { it.artistNames == null }
-                .map { it.songId }
-                .distinct()
-                .filter { id -> dao.songArtistMap(id).any { it.artistId in blocked } }
-                .toSet()
-        return rows.filterNot { it.artistNames == null && it.songId in blockedSongs }
-    }
-
-    private suspend fun visibleStatRows(
-        sinceMs: Long,
-        untilMs: Long,
-    ): List<StoredHistoryRow> {
-        val rows = visibleRows(sinceMs, untilMs)
-        val catalogArtists =
-            rows.filter { it.artistNames == null }.map { it.songId }.distinct().associateWith { songId ->
-                dao
-                    .getSongById(songId)
-                    ?.orderedArtists
-                    ?.map { it.name }
-                    .orEmpty()
-            }
-        return rows.map { row -> if (row.artistNames == null) row.copy(artistNames = catalogArtists[row.songId].orEmpty()) else row }
-    }
-
     suspend fun getRecentHistory(limit: Int = 500): List<HistoryEntry> =
         withContext(Dispatchers.IO) {
             val filter = visibleHistoryFilter()
@@ -172,7 +136,8 @@ class PlayHistoryRepository(
                COALESCE(s.duration, -1) as duration,
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken, e.playTimeKnown,
-               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken
+               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
+               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
                FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
                WHERE 1 = 1 ${filter.sql}
                ORDER BY e.timestamp DESC LIMIT ?""",
@@ -180,32 +145,20 @@ class PlayHistoryRepository(
             ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
         }
 
+    suspend fun getHistoryTotals(
+        sinceMs: Long,
+        untilMs: Long,
+    ) = database.historyStatisticsTotals(sinceMs, untilMs, catalogArtistIds = true)
+
     suspend fun getMostPlayed(
         limit: Int = 20,
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistorySongStat> =
         withContext(Dispatchers.IO) {
-            visibleRows(sinceMs, untilMs)
-                .groupBy { it.songId }
-                .values
-                .map { plays ->
-                    val latest = plays.maxBy { it.playedAt }
-                    HistorySongStat(
-                        latest.songId,
-                        latest.title,
-                        latest.artists,
-                        latest.album,
-                        latest.thumbnailUrl,
-                        plays.size,
-                        plays.sumOf {
-                            it.playTimeMs
-                                ?: 0L
-                        },
-                        latest.playedAt,
-                    )
-                }.sortedWith(compareByDescending<HistorySongStat> { it.playCount }.thenByDescending { it.lastPlayedAt })
-                .take(limit)
+            database.historySongStatistics(sinceMs, untilMs, catalogArtistIds = true).take(limit).map {
+                HistorySongStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.playTimeMs, it.lastPlayedAt)
+            }
         }
 
     suspend fun getArtistStats(
@@ -214,14 +167,9 @@ class PlayHistoryRepository(
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryArtistStat> =
         withContext(Dispatchers.IO) {
-            visibleStatRows(sinceMs, untilMs)
-                .historyArtistPlays()
-                .entries
-                .sortedByDescending { it.value.size }
-                .take(limit)
-                .map { (name, plays) ->
-                    HistoryArtistStat(name, plays.size, plays.sumOf { it.playTimeMs ?: 0L }, dao.historyArtistArtwork(name, plays))
-                }
+            database.historyArtistStatistics(sinceMs, untilMs, catalogArtistIds = true).take(limit).map {
+                HistoryArtistStat(it.name, it.playCount, it.playTimeMs, it.thumbnailUrl)
+            }
         }
 
     suspend fun getAlbumStats(
@@ -230,19 +178,9 @@ class PlayHistoryRepository(
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryAlbumStat> =
         withContext(Dispatchers.IO) {
-            visibleStatRows(sinceMs, untilMs)
-                .historyAlbumPlays()
-                .map { plays ->
-                    val latest = plays.first()
-                    HistoryAlbumStat(
-                        requireNotNull(latest.album),
-                        latest.artistNames.orEmpty().joinToString(", "),
-                        latest.thumbnailUrl,
-                        plays.size,
-                        plays.sumOf { it.playTimeMs ?: 0L },
-                    )
-                }.sortedByDescending { it.playCount }
-                .take(limit)
+            database.historyAlbumStatistics(sinceMs, untilMs, catalogArtistIds = true).take(limit).map {
+                HistoryAlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount, it.playTimeMs)
+            }
         }
 
     suspend fun getAccountOverview(): AccountOverview =
@@ -260,14 +198,6 @@ class PlayHistoryRepository(
             )
         }
 
-    suspend fun getArtistNamesForSong(songId: String): String =
-        withContext(Dispatchers.IO) {
-            query(
-                "SELECT a.name FROM song_artist_map sam JOIN artist a ON sam.artistId = a.id WHERE sam.songId = ? ORDER BY sam.position",
-                arrayOf<Any?>(songId),
-            ) { names -> buildList { while (names.moveToNext()) add(names.getString(0)) }.joinToString(", ") }
-        }
-
     suspend fun getRecentHistorySince(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
@@ -281,7 +211,8 @@ class PlayHistoryRepository(
                COALESCE(s.duration, -1) as duration,
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken, e.playTimeKnown,
-               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken
+               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
+               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
                FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
                WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                ORDER BY e.timestamp DESC LIMIT ?""",
@@ -293,42 +224,18 @@ class PlayHistoryRepository(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<String, Int> =
-        withContext(Dispatchers.IO) {
-            val filter = visibleHistoryFilter()
-            query(
-                """SELECT (e.timestamp / 86400000) AS day, COUNT(*) AS count
-               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
-               GROUP BY day ORDER BY day ASC""",
-                (listOf<Any?>(sinceMs, untilMs) + filter.args).toTypedArray(),
-            ) { c ->
-                buildMap {
-                    while (c.moveToNext()) {
-                        val dayNum = c.getLong(0)
-                        val dateStr =
-                            Instant
-                                .fromEpochMilliseconds(dayNum * 86400000)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                                .toString()
-                        put(dateStr, c.getInt(1))
-                    }
-                }
-            }
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = false, catalogArtistIds = true).associate {
+            it.bucket to
+                it.playCount
         }
 
     suspend fun getScrobblesPerHour(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<Int, Int> =
-        withContext(Dispatchers.IO) {
-            val filter = visibleHistoryFilter()
-            query(
-                """SELECT CAST((e.timestamp % 86400000) / 3600000 AS INTEGER) AS hour,
-               COUNT(*) AS count
-               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
-               GROUP BY hour ORDER BY hour ASC""",
-                (listOf<Any?>(sinceMs, untilMs) + filter.args).toTypedArray(),
-            ) { c -> buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) } }
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = false, catalogArtistIds = true).associate {
+            it.bucket.toInt() to
+                it.playCount
         }
 
     suspend fun recordLocalPlay(
@@ -412,22 +319,12 @@ class PlayHistoryRepository(
 
     private fun cursorToEntry(c: Cursor): HistoryEntry {
         val songId = c.getString(1)
-        val artistNames =
-            try {
-                query(
-                    "SELECT a.name FROM song_artist_map sam JOIN artist a ON sam.artistId = a.id WHERE sam.songId = ? ORDER BY sam.position",
-                    arrayOf<Any?>(songId),
-                ) { names -> buildList { while (names.moveToNext()) add(names.getString(0)) }.joinToString(", ") }
-            } catch (_: Exception) {
-                ""
-            }
-
         val hasSnapshot = !c.isNull(11)
         return HistoryEntry(
             id = c.getLong(0),
             songId = songId,
             title = if (hasSnapshot) c.getString(12) else c.getString(2) ?: "",
-            artists = if (hasSnapshot) c.getString(13) else artistNames,
+            artists = if (hasSnapshot) c.getString(13) else c.getString(18).orEmpty(),
             album = c.getString(if (hasSnapshot) 14 else 3),
             duration = if (hasSnapshot) c.getLong(15).takeUnless { c.isNull(15) } else c.getLong(5).takeIf { it >= 0 },
             thumbnailUrl = c.getString(if (hasSnapshot) 16 else 4),

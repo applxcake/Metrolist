@@ -32,7 +32,6 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 
 val LocalDownloadedSongIds = compositionLocalOf<Set<String>> { emptySet() }
@@ -153,7 +152,7 @@ fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         contentColor = MaterialTheme.colorScheme.primary,
-        shadowElevation = if (rememberReduceVisualEffects()) 0.dp else 2.dp,
+        shadowElevation = 2.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

@@ -27,7 +27,7 @@ val coreModule =
 object GlobalYouTube {
     val client = createHttpClient()
     val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
-    val repository: YouTubeRepository = YouTubeRepository(innerTube, ::currentStreamResolver)
+    val repository: YouTubeRepository = YouTubeRepository(innerTube)
     private val playbackSessionGenerationCounter = atomic(0L)
     val playbackSessionGeneration: Long get() = playbackSessionGenerationCounter.value
 

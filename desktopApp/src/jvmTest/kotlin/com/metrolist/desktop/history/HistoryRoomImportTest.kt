@@ -5,7 +5,6 @@ import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.history
-import com.metrolist.shared.db.importHistory
 import com.metrolist.shared.db.importHistorySources
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.updateHistoryEntry
@@ -360,12 +359,12 @@ class HistoryRoomImportTest {
                     }
                 assertEquals(2, plays.size)
                 assertFailsWith<IllegalStateException> {
-                    db.importHistory("old", plays) { if (it == 0) error("injected failure") }
+                    db.importHistorySources(listOf("old" to plays)) { if (it == 0) error("injected failure") }
                 }
                 assertEquals(0, db.history().size)
                 assertNull(db.dao().historyProvenance("old", 1))
                 assertTrue(old.isFile)
-                db.importHistory("old", plays)
+                db.importHistorySources(listOf("old" to plays))
                 assertEquals(2, db.history().size) // Same song and timestamp, two real plays.
                 assertEquals(
                     "Earth, Wind & Fire",
@@ -377,7 +376,7 @@ class HistoryRoomImportTest {
                         ?.name,
                 )
                 assertEquals("Earth, Wind & Fire", db.history().first().artists)
-                db.importHistory("old", plays)
+                db.importHistorySources(listOf("old" to plays))
                 assertEquals(2, db.history().size)
             } finally {
                 db.close()

@@ -28,7 +28,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,40 +44,15 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface GatewayEvent {
-    data class Hello(
-        val heartbeatIntervalMs: Long,
-    ) : GatewayEvent
+    data object Ready : GatewayEvent
 
-    data class Ready(
-        val sessionId: String,
-        val resumeGatewayUrl: String?,
-    ) : GatewayEvent
-
-    data class Resumed(
-        val sessionId: String,
-    ) : GatewayEvent
-
-    data class HeartbeatAck(
-        val lastSeq: Int?,
-    ) : GatewayEvent
-
-    data class InvalidSession(
-        val resumable: Boolean,
-    ) : GatewayEvent
+    data object Resumed : GatewayEvent
 
     data class Disconnected(
         val code: Int,
-        val reason: String,
-        val remote: Boolean,
     ) : GatewayEvent
 
     data object RefreshToken : GatewayEvent
-
-    data class DiscordTextDispatch(
-        val op: Int,
-        val t: String?,
-        val d: JsonElement,
-    ) : GatewayEvent
 }
 
 class DiscordGateway(
@@ -152,7 +126,7 @@ class DiscordGateway(
                         Logger.e(TAG, "WebSocket incoming loop error", e)
                     } finally {
                         val reason = closeReason.await()
-                        handleClose(reason?.code?.toInt() ?: 1000, reason?.message ?: "unknown", remote = true, generation)
+                        handleClose(reason?.code?.toInt() ?: 1000, remote = true, generation)
                     }
                 }
             } catch (e: CancellationException) {
@@ -162,7 +136,7 @@ class DiscordGateway(
                 if (!connectedDeferred.isCompleted) {
                     connectedDeferred.completeExceptionally(e)
                 }
-                handleClose(4000, e.message ?: "connection failed", remote = false, generation, force = true)
+                handleClose(4000, remote = false, generation, force = true)
             }
         }
 
@@ -225,7 +199,7 @@ class DiscordGateway(
                 throw cancelled
             } catch (error: Throwable) {
                 Logger.e(TAG, "Failed to close WebSocket", error)
-                handleClose(code, reason ?: "", remote = false, generation)
+                handleClose(code, remote = false, generation)
             }
         }
     }
@@ -317,12 +291,10 @@ class DiscordGateway(
                 val interval = ((d as? JsonObject)?.get("heartbeat_interval") as? JsonPrimitive)?.longOrNull ?: DEFAULT_HEARTBEAT_MS
                 Logger.d(TAG, "HELLO received, heartbeatInterval=${interval}ms")
                 startHeartbeat(interval)
-                _events.emit(GatewayEvent.Hello(interval))
             }
 
             OP_HEARTBEAT_ACK -> {
                 lastAckAtMs = MetrolistClock.nowMs()
-                _events.emit(GatewayEvent.HeartbeatAck(_currentSeq))
             }
 
             OP_DISPATCH -> {
@@ -332,15 +304,11 @@ class DiscordGateway(
                         _sessionId = (data["session_id"] as? JsonPrimitive)?.content
                         val resumeUrl = (data["resume_gateway_url"] as? JsonPrimitive)?.contentOrNull
                         if (resumeUrl != null) gatewayUrl = resumeUrl
-                        _events.emit(GatewayEvent.Ready(_sessionId ?: "", resumeUrl))
+                        _events.emit(GatewayEvent.Ready)
                     }
 
                     "RESUMED" -> {
-                        _events.emit(GatewayEvent.Resumed(_sessionId.orEmpty()))
-                    }
-
-                    else -> {
-                        _events.emit(GatewayEvent.DiscordTextDispatch(op, t, d ?: JsonNull))
+                        _events.emit(GatewayEvent.Resumed)
                     }
                 }
             }
@@ -349,7 +317,6 @@ class DiscordGateway(
                 val resumable = d?.jsonPrimitive?.booleanOrNull ?: false
                 Logger.w(TAG, "INVALID_SESSION resumable=$resumable")
                 if (!resumable) resetForFreshIdentify()
-                _events.emit(GatewayEvent.InvalidSession(resumable))
                 close(4000, "invalid session")
             }
 
@@ -361,16 +328,11 @@ class DiscordGateway(
                 Logger.w(TAG, "RECONNECT requested")
                 close(4000, "reconnect requested")
             }
-
-            else -> {
-                _events.emit(GatewayEvent.DiscordTextDispatch(op, t, d ?: JsonNull))
-            }
         }
     }
 
     private suspend fun handleClose(
         code: Int,
-        reason: String,
         remote: Boolean,
         generation: Long,
         force: Boolean = false,
@@ -382,7 +344,7 @@ class DiscordGateway(
         heartbeatJob = null
         session = null
 
-        _events.emit(GatewayEvent.Disconnected(code, reason, remote))
+        _events.emit(GatewayEvent.Disconnected(code))
 
         if (code == 1000 && remote) {
             resetForFreshIdentify()

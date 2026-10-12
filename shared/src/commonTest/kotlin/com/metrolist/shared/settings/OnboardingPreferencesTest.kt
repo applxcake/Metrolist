@@ -48,7 +48,7 @@ class OnboardingPreferencesTest {
         assertFalse(settings.isPlayerCastButtonVisible)
         settings.showPlayerVideoButton = false
         val restored = Settings(MapSettings())
-        restored.importPortableSettings(settings.exportPortableSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
         assertTrue(restored.castEnabled)
         assertFalse(restored.showPlayerCastButton)
         assertFalse(restored.showPlayerVideoButton)

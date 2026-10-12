@@ -121,7 +121,6 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
@@ -1805,7 +1804,7 @@ private fun SearchResultGroup(
 @Composable
 private fun SearchResultsShimmer() {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val animate = !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
+    val animate = lifecycleState == Lifecycle.State.RESUMED
 
     Column(
         modifier = Modifier.fillMaxWidth().then(if (animate) Modifier.shimmer() else Modifier),

@@ -159,7 +159,7 @@ fun StorageSettingsScreen(
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
     var onCacheWarningConfirm by remember { mutableStateOf<suspend () -> Unit>({}) }
-    var cacheLimitFailed by remember { mutableStateOf(false) }
+    var storageOperationFailed by remember { mutableStateOf(false) }
     var cacheSliderRevision by remember { mutableIntStateOf(0) }
 
     // Cache directories - legacy compatible paths
@@ -335,7 +335,7 @@ fun StorageSettingsScreen(
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "Failed to change cache limit")
-                cacheLimitFailed = true
+                storageOperationFailed = true
                 cacheSliderRevision++
             } finally {
                 if (requestId == cacheLimitRequestId) isCalculatingSizes = false
@@ -366,11 +366,12 @@ fun StorageSettingsScreen(
             onConfirm = {
                 clearSongCacheDialog = false
                 coroutineScope.launch {
-                    withContext(Dispatchers.IO) {
-                        exoplayerDir.deleteRecursively()
-                        exoplayerDir.mkdirs()
-                        audioCacheManager.clearCache()
-                    }
+                    storageOperationFailed =
+                        !withContext(Dispatchers.IO) {
+                            exoplayerDir.deleteRecursively()
+                            exoplayerDir.mkdirs()
+                            audioCacheManager.clearCache()
+                        }
                     refreshStorageSizes()
                 }
             },
@@ -401,10 +402,11 @@ fun StorageSettingsScreen(
             onConfirm = {
                 clearDownloadsDialog = false
                 coroutineScope.launch {
-                    withContext(Dispatchers.IO) {
-                        songDownloadManager.cancelAll()
-                        audioCacheManager.clearDownloads()
-                    }
+                    storageOperationFailed =
+                        !withContext(Dispatchers.IO) {
+                            songDownloadManager.cancelAll().join()
+                            audioCacheManager.clearDownloads()
+                        }
                     refreshStorageSizes()
                 }
             },
@@ -429,7 +431,7 @@ fun StorageSettingsScreen(
                         throw e
                     } catch (e: Exception) {
                         Timber.w(e, "Failed to clear animated artwork cache")
-                        cacheLimitFailed = true
+                        storageOperationFailed = true
                     }
                 }
             },
@@ -496,7 +498,7 @@ fun StorageSettingsScreen(
                                 throw e
                             } catch (e: Exception) {
                                 Timber.w(e, "Failed to change cache limit")
-                                cacheLimitFailed = true
+                                storageOperationFailed = true
                                 cacheSliderRevision++
                             } finally {
                                 isCalculatingSizes = false
@@ -524,12 +526,12 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (cacheLimitFailed) {
+    if (storageOperationFailed) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.error_title),
             message = stringResource(Res.string.error_unknown),
-            onDismiss = { cacheLimitFailed = false },
-            onConfirm = { cacheLimitFailed = false },
+            onDismiss = { storageOperationFailed = false },
+            onConfirm = { storageOperationFailed = false },
             confirmLabel = stringResource(Res.string.ok),
         )
     }

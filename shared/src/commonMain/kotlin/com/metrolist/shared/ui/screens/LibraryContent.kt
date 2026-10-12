@@ -55,7 +55,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,7 +112,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import org.jetbrains.compose.resources.stringResource
@@ -198,7 +196,7 @@ fun LibraryContent(
     presentation: LibraryPresentation = remember { LibraryPresentation() },
 ) {
     val rootActive = LocalRootContentActive.current
-    val reduceVisualEffects = rememberReduceVisualEffects()
+
     val sortDirection = Settings.shared.librarySortDirection
     val gridColumns = Settings.shared.libraryGridColumns
     val pinchColumns = if (useGridItemSize) Settings.shared.libraryPinchColumns else 0
@@ -228,7 +226,7 @@ fun LibraryContent(
         )
     val preparedItems by produceState(presentation.cached(presentationInput), presentation, presentationInput, rootActive, isLoading) {
         if (!rootActive || (isLoading && items.isEmpty())) return@produceState
-        if (presentation.cached(presentationInput) == null && reduceVisualEffects) withFrameNanos { }
+
         value = presentation.prepare(presentationInput)
     }
     val visibleAutoPlaylists =
@@ -262,16 +260,12 @@ fun LibraryContent(
         LookaheadScope {
             // Lazy grids animate placement themselves; bounds animate size without chasing scroll.
             val boundsAnimation =
-                if (reduceVisualEffects) {
-                    Modifier
-                } else {
-                    Modifier.animateBounds(
-                        lookaheadScope = this,
-                        boundsTransform = { _, _ ->
-                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                        },
-                    )
-                }
+                Modifier.animateBounds(
+                    lookaheadScope = this,
+                    boundsTransform = { _, _ ->
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                    },
+                )
             LazyVerticalGrid(
                 columns =
                     if (!isGridView) {
@@ -330,7 +324,7 @@ fun LibraryContent(
                     val playlist = searchedAutoPlaylists[index]
                     Box(
                         Modifier
-                            .then(if (reduceVisualEffects) Modifier else Modifier.animateItem())
+                            .animateItem()
                             .then(boundsAnimation),
                     ) {
                         itemContainer(
@@ -373,7 +367,7 @@ fun LibraryContent(
                         val item = searchedItems[index]
                         Box(
                             Modifier
-                                .then(if (reduceVisualEffects) Modifier else Modifier.animateItem())
+                                .animateItem()
                                 .then(boundsAnimation),
                         ) {
                             itemContainer(
@@ -675,24 +669,20 @@ private fun LibraryCardLayout(
     isGridView: Boolean,
     content: @Composable AnimatedContentScope?.(Boolean) -> Unit,
 ) {
-    if (rememberReduceVisualEffects()) {
-        content(null, isGridView)
-    } else {
-        AnimatedContent(
-            targetState = isGridView,
-            transitionSpec = {
-                (fadeIn() togetherWith fadeOut()).using(
-                    SizeTransform(clip = true, sizeAnimationSpec = {
-                        _,
-                        _,
-                        ->
-                        snap()
-                    }),
-                )
-            },
-            label = "Library layout",
-        ) { content(this, it) }
-    }
+    AnimatedContent(
+        targetState = isGridView,
+        transitionSpec = {
+            (fadeIn() togetherWith fadeOut()).using(
+                SizeTransform(clip = true, sizeAnimationSpec = {
+                    _,
+                    _,
+                    ->
+                    snap()
+                }),
+            )
+        },
+        label = "Library layout",
+    ) { content(this, it) }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

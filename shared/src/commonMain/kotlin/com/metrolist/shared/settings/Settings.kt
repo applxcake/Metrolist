@@ -17,7 +17,6 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
-import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
@@ -216,7 +215,6 @@ class Settings(
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey, "ORIGINAL")
     var enableHapticFeedback by preference(true)
-    var sideMenuWelcomeSeen by preference(false)
     var pinnedAppItemIds by preference(PinnedAppItemIdsKey, "")
     var historyActionPlacement by preference(HistoryActionPlacementKey, HomeActionPlacement.ACCOUNT_MENU)
     var listenTogetherActionPlacement by preference(ListenTogetherActionPlacementKey, HomeActionPlacement.APP_BAR)
@@ -225,7 +223,6 @@ class Settings(
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
-    var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey, true)
     var videoViewerVisible by preference(VideoViewerVisibleKey, false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey, false)
     var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
@@ -300,7 +297,6 @@ class Settings(
         GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
     )
-    var handleAudioFocus by preference(true)
 
     // --- Lyrics ---
     var lyricsAnimationStyle by preference("Apple")
@@ -403,7 +399,6 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
-    var topListLength by preference(50f)
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
@@ -443,12 +438,7 @@ class Settings(
     var blockScreenshots by preference(false)
     var keepScreenOnMode by preference(KeepScreenOnMode.NEVER)
     var enableDiscordIntegration by preference(false)
-    var discordRpcShowIdle by preference(true)
-    var discordRpcUseDetails by preference(true)
-    var discordRpcShowButtons by preference(true)
     var discordRpcShowArtistIcon by preference(true)
-    var discordRpcButton1Visible by preference(true)
-    var discordRpcButton2Visible by preference(true)
     var discordAdvancedMode by preference(false)
     var discordActivityType by preference("2")
     var discordActivityName by preference("")
@@ -493,7 +483,6 @@ class Settings(
     var pendingScrobblesJson by preference("[]")
     var corruptPendingScrobblesJson by preference("")
     var systemInDarkTheme by preference(false)
-    var enableGoogleCast by preference(false)
     var listenTogetherDesktopSession by preference("")
     var listenTogetherUsername by preference("")
     var listenTogetherServerUrl by preference(DEFAULT_LISTEN_TOGETHER_SERVER_URL)
@@ -516,7 +505,6 @@ class Settings(
     var swipeToRemoveSong by preference(SwipeToRemoveSongKey, false)
     var autoLoadMore by preference(true)
     var disableLoadMoreWhenRepeatAll by preference(false)
-    var shufflePlaylistFirst by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
     var isQueueLocked by preference(true)
@@ -548,13 +536,11 @@ class Settings(
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
-    var librarySortMode by preference(LibrarySortMode.RECENTS)
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
     var libraryManualOrder by preference(LibraryManualOrderKey, "")
     var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
-    var editPlaylistViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
@@ -741,8 +727,6 @@ class Settings(
         }
     }
 
-    fun exportPortableSettings(): PortableSettings = exportSettings(nonPortableKeys)
-
     fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
 
     private fun exportSettings(excludedKeys: Set<String>): PortableSettings =
@@ -765,11 +749,6 @@ class Settings(
                     }.sortedBy(PortableSetting::key)
                     .toList(),
         )
-
-    fun importPortableSettings(backup: PortableSettings) {
-        validatePortableSettings(backup)
-        importSettings(backup, nonPortableKeys)
-    }
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
@@ -1066,6 +1045,19 @@ internal val retiredPortableSettingTypes =
         "highQualityJapaneseRomanization" to SettingType.BOOLEAN,
         "japaneseDictionaryStatus" to SettingType.STRING,
         "lastLibraryItemsJson" to SettingType.STRING,
+        "handleAudioFocus" to SettingType.BOOLEAN,
+        "discordRpcShowIdle" to SettingType.BOOLEAN,
+        "discordRpcUseDetails" to SettingType.BOOLEAN,
+        "discordRpcShowButtons" to SettingType.BOOLEAN,
+        "discordRpcButton1Visible" to SettingType.BOOLEAN,
+        "discordRpcButton2Visible" to SettingType.BOOLEAN,
+        "topListLength" to SettingType.FLOAT,
+        "shufflePlaylistFirst" to SettingType.BOOLEAN,
+        "librarySortMode" to SettingType.INT,
+        "editPlaylistViewType" to SettingType.INT,
+        "sideMenuWelcomeSeen" to SettingType.BOOLEAN,
+        "androidMiniPlayerVisible" to SettingType.BOOLEAN,
+        "enableGoogleCast" to SettingType.BOOLEAN,
     )
 
 private fun PortableSetting.isValidValue(): Boolean =

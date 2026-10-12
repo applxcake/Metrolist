@@ -11,7 +11,6 @@
     </plurals>
     <string name="history">歷史記錄</string>
     <string name="mood_and_genres">情境與類型</string>
-    <string name="home_footer_greeting">Metrolist 團體歡迎您 :3</string>
     <string name="account">帳號</string>
     <string name="quick_picks">歌曲快選</string>
     <string name="forgotten_favorites">重溫舊愛</string>
@@ -195,9 +194,6 @@
     <string name="youtube_playlists">YouTube播放清單</string>
     <string name="podcasts">播客</string>
     <string name="download_location">下載位置</string>
-    <string name="animated_cover_cache">動畫封面快取</string>
-    <string name="max_animated_cover_cache_size">最大動畫封面快取大小</string>
-    <string name="clear_animated_cover_cache">清除動畫封面快取</string>
     <string name="animated_cover_resolution">動畫封面品質</string>
     <string name="animated_cover_resolution_low">低等（360p）</string>
     <string name="animated_cover_resolution_medium">中等（720p）</string>
@@ -246,15 +242,11 @@
     <string name="open_website">開啟網站</string>
     <string name="open_github_profile">開啟GitHub個人資料</string>
     <string name="sponsor_developer">贊助開發者</string>
-    <string name="credits_view_repo">查看儲存庫</string>
     <string name="credits_license_name">授權</string>
     <string name="credits_license_desc">Metrolist 依據 GPL-3.0 授權。</string>
     <string name="yeah">好！</string>
     <string name="credits_collaborators_section">貢獻者</string>
-    <string name="community_and_info">社群與資訊</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
-    <string name="about_tab_team">團隊</string>
-    <string name="about_tab_info">資訊</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">啟用 Metrolist</string>
     <string name="discord_login_description">連結您的 Discord 帳戶</string>

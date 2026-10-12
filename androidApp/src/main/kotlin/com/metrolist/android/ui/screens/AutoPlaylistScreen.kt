@@ -94,6 +94,7 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.episodes_for_later
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.more
@@ -750,7 +751,11 @@ fun AutoPlaylistScreen(
             onRemove =
                 if (currentType == "cached") {
                     {
-                        scope.launch { audioCacheManager.removeCache(song.id) }
+                        scope.launch {
+                            if (!audioCacheManager.removeCache(song.id)) {
+                                Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
                 } else {
                     null
@@ -807,12 +812,14 @@ fun AutoPlaylistScreen(
                     onClick = {
                         showClearConfirmation = false
                         scope.launch {
-                            if (currentType == "downloaded") {
-                                songDownloadManager.cancelAll()
-                                audioCacheManager.clearDownloads()
-                            } else {
-                                audioCacheManager.clearCache()
-                            }
+                            val removed =
+                                if (currentType == "downloaded") {
+                                    songDownloadManager.cancelAll().join()
+                                    audioCacheManager.clearDownloads()
+                                } else {
+                                    audioCacheManager.clearCache()
+                                }
+                            if (!removed) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
                             selectedSongIds = emptySet()
                         }
                     },
@@ -834,15 +841,17 @@ fun AutoPlaylistScreen(
                     val ids = selectedSongIds
                     showSelectedRemovalConfirmation = false
                     scope.launch {
-                        ids.forEach { id ->
-                            if (currentType == "downloaded") {
-                                songs.firstOrNull { it.id == id }?.let(songDownloadManager::cancel)
-                                audioCacheManager.removeDownload(id)
-                            } else {
-                                audioCacheManager.removeCache(id)
+                        val failed =
+                            ids.filterNot { id ->
+                                if (currentType == "downloaded") {
+                                    songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
+                                    audioCacheManager.removeDownload(id)
+                                } else {
+                                    audioCacheManager.removeCache(id)
+                                }
                             }
-                        }
-                        selectedSongIds = emptySet()
+                        if (failed.isNotEmpty()) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
+                        selectedSongIds = failed.toSet()
                     }
                 }) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
             },

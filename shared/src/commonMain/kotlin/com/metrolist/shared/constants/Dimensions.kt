@@ -5,8 +5,6 @@
 
 package com.metrolist.shared.constants
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
@@ -42,12 +40,6 @@ val ThumbnailCornerRadius = 3.dp
 
 val WideNavigationRailExpandedWidth = 220.dp
 val WideNavigationRailCollapsedWidth = 96.dp
-
-val NavigationBarAnimationSpec =
-    spring<Dp>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessLow,
-    )
 
 val GridItemSize.thumbnailHeight: Dp
     get() = if (this == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight

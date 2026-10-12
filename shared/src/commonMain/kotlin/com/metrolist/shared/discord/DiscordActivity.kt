@@ -20,9 +20,6 @@ data class DiscordActivity(
     val button2Url: String?,
 ) {
     companion object {
-        const val TYPE_PLAYING = 0
         const val TYPE_LISTENING = 2
-        const val TYPE_WATCHING = 3
-        const val TYPE_COMPETING = 5
     }
 }

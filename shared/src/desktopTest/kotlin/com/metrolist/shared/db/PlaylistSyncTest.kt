@@ -14,6 +14,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -42,7 +45,16 @@ class PlaylistSyncTest {
                         songCount = "12",
                         isEditable = true,
                     )
-                database.syncRemotePlaylists(listOf(remote))
+                (1..12)
+                    .map { index ->
+                        async(Dispatchers.Default) {
+                            if (index % 2 == 0) {
+                                database.syncRemotePlaylists(listOf(remote))
+                            } else {
+                                database.cacheRemotePlaylist(remote.id, remote, emptyList())
+                            }
+                        }
+                    }.awaitAll()
                 database.syncRemotePlaylists(listOf(remote.copy(title = "Renamed")))
 
                 val playlists = database.dao().allPlaylists().first()

@@ -1,44 +1,17 @@
 package com.metrolist.shared.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Typeface
-import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.ThemePaletteStyle
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
 import platform.Foundation.languageCode
-
-@Composable
-actual fun rememberDynamicColorScheme(
-    seedColor: Color,
-    isDark: Boolean,
-): ColorScheme {
-    val paletteStyle =
-        when (Settings.shared.themePaletteStyle) {
-            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
-            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
-            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
-            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
-            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
-            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
-            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
-        }
-
-    return rememberDynamicColorScheme(
-        seedColor = seedColor,
-        isDark = isDark,
-        style = paletteStyle,
-    )
-}
 
 @Composable
 actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {

@@ -9,22 +9,17 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,9 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -55,7 +48,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -499,7 +491,6 @@ private fun ExpandablePlaylistTitle(
     playlistId: String? = null,
     collapsedMaxLines: Int = 2,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
     var isExpanded by remember(playlistId, title) { mutableStateOf(false) }
     var canExpand by remember(playlistId, title) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -516,7 +507,7 @@ private fun ExpandablePlaylistTitle(
         },
         modifier =
             modifier
-                .then(if (reduceVisualEffects) Modifier else Modifier.animateContentSize())
+                .animateContentSize()
                 .border(
                     width = if (isFocused) 3.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,

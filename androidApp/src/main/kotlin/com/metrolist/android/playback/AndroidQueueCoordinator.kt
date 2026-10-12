@@ -533,7 +533,7 @@ internal class AndroidQueueCoordinator(
 
         transitions.cancelNextTrackPreload()
         generatedIndices.asReversed().forEach(player::removeQueueItem)
-        additions.forEach { song -> player.addToQueue(song) }
+        player.addToQueue(additions)
         queuedSongIds.clear()
         queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
         isFiniteQueue = false
@@ -765,8 +765,7 @@ internal class AndroidQueueCoordinator(
             }
 
         transitions.cancelNextTrackPreload()
-        toQueue.forEach { player.addToQueue(it) }
-        toSuggest.forEach { player.addToQueue(it) }
+        player.addToQueue(toQueue + toSuggest)
         queuedSongIds.clear()
         queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
         isFiniteQueue = false

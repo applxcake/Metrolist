@@ -7,11 +7,13 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recognition_failed
+import com.metrolist.shared.generated.resources.recognition_failed_with_code
 import com.metrolist.shared.generated.resources.recognition_microphone_permission_not_granted
 import com.metrolist.shared.generated.resources.recognition_no_match_try_clearer_section
 import com.metrolist.shared.model.SearchFilter
@@ -131,12 +133,13 @@ object MusicRecognitionService : KoinComponent {
                 )
             val output = ByteArrayOutputStream(INPUT_SAMPLE_RATE * 2 * 12)
             val buffer = ByteArray(bufferSize)
-            val started = System.currentTimeMillis()
+            val started = SystemClock.elapsedRealtime()
             try {
                 recorder.startRecording()
-                while (System.currentTimeMillis() - started < RECORDING_DURATION_MS && coroutineContext.isActive) {
+                while (SystemClock.elapsedRealtime() - started < RECORDING_DURATION_MS && coroutineContext.isActive) {
                     val read = recorder.read(buffer, 0, buffer.size)
-                    if (read > 0) output.write(buffer, 0, read)
+                    check(read > 0) { getString(Res.string.recognition_failed_with_code, read) }
+                    output.write(buffer, 0, read)
                 }
             } finally {
                 runCatching { recorder.stop() }

@@ -61,7 +61,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -154,7 +153,6 @@ internal fun TabletPlayerContent(
     textBackgroundColor: Color,
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
-    reduceVisualEffects: Boolean,
     sleepTimerState: SleepTimerState,
     isShuffleOn: Boolean,
     repeatMode: Int,
@@ -414,7 +412,6 @@ internal fun TabletPlayerContent(
                                     duration = duration,
                                     isPlaying = isPlaying,
                                     textBackgroundColor = textBackgroundColor,
-                                    reduceVisualEffects = reduceVisualEffects,
                                     canSeek = !isListenTogetherGuest,
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
@@ -723,7 +720,6 @@ internal fun LandscapePlayerContent(
     textBackgroundColor: Color,
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
-    reduceVisualEffects: Boolean,
     sleepTimerState: SleepTimerState,
     isShuffleOn: Boolean,
     repeatMode: Int,
@@ -1025,7 +1021,6 @@ internal fun LandscapePlayerContent(
                     duration = duration,
                     isPlaying = isPlaying,
                     textBackgroundColor = textBackgroundColor,
-                    reduceVisualEffects = reduceVisualEffects,
                     canSeek = !isListenTogetherGuest,
                     isCasting = castState.isConnected,
                     songId = currentSong?.id,

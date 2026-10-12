@@ -25,12 +25,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -43,7 +41,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
@@ -658,47 +655,40 @@ internal fun AppleWordAnimation(
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         LaunchedEffect(alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             var firstEmission = animState.isFirstRun
-            snapshotFlow { activeSylIdxState.value }.collectLatest { activeSylIdx ->
-                val isFirstRun = firstEmission
-                firstEmission = false
-                val currentPosition = currentPositionProvider()
-                if (!isPlaying) {
-                    animState.globalX.stop()
-                    return@collectLatest
-                }
-                if (activeSylIdx == -1) {
-                    if (isFirstRun) {
-                        animState.globalX.snapTo(0f)
+            snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
+                .collectLatest { (activeSylIdx, currentPosition) ->
+                    val isFirstRun = firstEmission
+                    firstEmission = false
+                    if (activeSylIdx == -1) {
+                        if (isFirstRun || !isPlaying) {
+                            animState.globalX.snapTo(0f)
+                        } else {
+                            animState.globalX.animateTo(
+                                0f,
+                                spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
+                            )
+                        }
                     } else {
-                        animState.globalX.animateTo(
-                            0f,
-                            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
-                        )
-                    }
-                } else {
-                    val s = alignedSyllables[activeSylIdx]
-                    val ssMs = (s.syllable.startTime * 1000).toLong()
-                    val seMs = (s.syllable.endTime * 1000).toLong()
-                    val sgStart = globalX(s.startOffset)
-                    val sgEnd = globalX(s.endOffset)
-                    val dur = maxOf(1L, seMs - ssMs)
-                    val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                    val progress = elapsed.toFloat() / dur.toFloat()
-                    val startValue = sgStart + (sgEnd - sgStart) * progress
+                        val s = alignedSyllables[activeSylIdx]
+                        val ssMs = (s.syllable.startTime * 1000).toLong()
+                        val seMs = (s.syllable.endTime * 1000).toLong()
+                        val sgStart = globalX(s.startOffset)
+                        val sgEnd = globalX(s.endOffset)
+                        val dur = maxOf(1L, seMs - ssMs)
+                        val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                        val progress = elapsed.toFloat() / dur.toFloat()
+                        val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                    val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                    if (isFirstRun || jumpedFar) {
                         animState.globalX.snapTo(startValue)
-                    }
 
-                    val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
-                    if (remainingMs > 0) {
-                        withContext(FixedMotionDurationScale) {
-                            animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                        val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
+                        if (isPlaying && remainingMs > 0) {
+                            withContext(FixedMotionDurationScale) {
+                                animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                            }
                         }
                     }
                 }
-            }
         }
 
         val targetCS by remember(effectiveEndTimeMs) {
@@ -845,7 +835,7 @@ internal fun AppleWordAnimation(
                                 val progress = (elapsedSinceOwnStart / spanMs).coerceIn(0f, 1f)
                                 growAnim.snapTo(progress)
                                 val remainingMs = (((1f - progress) * spanMs) / playbackSpeed).toInt()
-                                if (remainingMs > 0) {
+                                if (isPlaying && remainingMs > 0) {
                                     growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
                                 }
                             }
@@ -903,7 +893,7 @@ internal fun AppleWordAnimation(
 
         val maskCacheStore =
             remember(clusters, extraPaddingPx) {
-                if (isLyricsBitmapRenderingRequired) ClusterMaskCache(clusters.size, extraPaddingPx) else null
+                ClusterMaskCache(clusters.size, extraPaddingPx)
             }
         LaunchedEffect(maskCacheStore) {
             val cache = maskCacheStore ?: return@LaunchedEffect

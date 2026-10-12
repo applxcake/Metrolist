@@ -13,7 +13,6 @@
     </plurals>
     <string name="history">Istorija slušanja</string>
     <string name="mood_and_genres">Raspoloženje i žanrovi</string>
-    <string name="home_footer_greeting">ćao od metrolist tima :3</string>
     <string name="account">Nalog</string>
     <string name="quick_picks">Brzi izbori</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
@@ -212,9 +211,6 @@
     <string name="youtube_playlists">YouTube plejliste</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Lokacija preuzimanja</string>
-    <string name="animated_cover_cache">Keš animiranih omota</string>
-    <string name="max_animated_cover_cache_size">Maksimalna veličina animiranih omota</string>
-    <string name="clear_animated_cover_cache">Obriši keš animiranih omota</string>
     <string name="animated_cover_resolution">Kvalitet animiranog omota</string>
     <string name="animated_cover_resolution_low">Nizak (360p)</string>
     <string name="animated_cover_resolution_medium">Srednji (720p)</string>
@@ -253,12 +249,9 @@
     <string name="credits_wearos_designer">WearOS dizajner</string>
     <string name="open_website">Otvori vebsajt</string>
     <string name="sponsor_developer">Sponzor programer</string>
-    <string name="credits_view_repo">Pogledaj repozitorij</string>
     <string name="credits_license_name">Licenca</string>
     <string name="yeah">Da!</string>
     <string name="credits_collaborators_section">Saradnici</string>
-    <string name="about_tab_team">Tim</string>
-    <string name="about_tab_info">Informacije</string>
     <string name="discord_rich_presence">Bogata prisutnost</string>
     <string name="discord_state">Status</string>
     <string name="discord_button2_text_default">Poseti Metrolist</string>
@@ -607,12 +600,6 @@
     <string name="playlist_direction_descending">Smer: opadajući</string>
     <string name="playlist_reorder">Primeni redosled</string>
     <string name="statistics_no_data">Nema podataka</string>
-    <string name="statistics_weekday_monday_short">Pon</string>
-    <string name="statistics_weekday_wednesday_short">Sre</string>
-    <string name="statistics_weekday_friday_short">Pet</string>
-    <string name="statistics_hour_midnight">12 AM</string>
-    <string name="statistics_hour_noon">12 PM</string>
-    <string name="statistics_hour_eleven_pm">11 PM</string>
     <string name="repeat">Ponovi</string>
     <string name="fonts">Fontovi</string>
     <string name="liked">Sviđa mi se</string>
@@ -639,7 +626,6 @@
     <string name="likes">Sviđanja</string>
     <string name="subscribe">Pretplati se</string>
     <string name="subscribed">Pretplaćeno</string>
-    <string name="sleep_timer_custom">Prilagođeno</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Prelaz</string>
     <string name="crossfade_duration">Trajanje prelaza</string>
@@ -841,7 +827,6 @@
     <string name="detail_explicit">Eksplicitno</string>
     <string name="detail_title">Naslov</string>
     <string name="selected">Izabrano</string>
-    <string name="discord_authorizing">Autorizuje se…</string>
     <string name="discord_disconnected">Nije povezano</string>
     <string name="discord_account_section">Nalog</string>
     <string name="lastfm_account_section">Nalog</string>

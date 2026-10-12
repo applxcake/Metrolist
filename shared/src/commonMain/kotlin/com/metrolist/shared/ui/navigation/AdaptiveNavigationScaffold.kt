@@ -2,8 +2,6 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -72,7 +70,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.drag_to_reorder_x
 import com.metrolist.shared.generated.resources.expand_sidebar
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -542,28 +539,19 @@ private fun <T> SlimNavigationBar(
         ) {
             content()
         }
-        // Resizing the bar relayouts the whole page every frame; low-end devices snap instead.
-        val reduceVisualEffects = rememberReduceVisualEffects()
+
         AnimatedVisibility(
             visible = navigationVisible,
             enter =
-                if (reduceVisualEffects) {
-                    EnterTransition.None
-                } else {
-                    expandVertically(
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
-                        expandFrom = Alignment.Bottom,
-                    )
-                },
+                expandVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    expandFrom = Alignment.Bottom,
+                ),
             exit =
-                if (reduceVisualEffects) {
-                    ExitTransition.None
-                } else {
-                    shrinkVertically(
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
-                        shrinkTowards = Alignment.Bottom,
-                    )
-                },
+                shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    shrinkTowards = Alignment.Bottom,
+                ),
         ) {
             SlimNavigationBarContent(
                 items = items,

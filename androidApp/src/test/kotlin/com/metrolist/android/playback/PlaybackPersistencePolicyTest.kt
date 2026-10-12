@@ -24,7 +24,7 @@ class PlaybackPersistencePolicyTest {
             val writer = PlaybackPersistenceWriter { stored = it }
 
             fun checkpoint() {
-                if (lifecycle.canSave(persistentQueue = true)) writer.writeCurrent(null)
+                if (lifecycle.canSave(persistentQueue = true)) writer.write(writer.request(null))
             }
             val started = CompletableDeferred<Unit>()
             val resume = CompletableDeferred<Unit>()
@@ -44,7 +44,7 @@ class PlaybackPersistencePolicyTest {
             restoration.join()
             assertTrue(lifecycle.canSave(persistentQueue = true))
             val restored = state.copy(currentPosition = 15_000)
-            writer.writeCurrent(restored)
+            writer.write(writer.request(restored))
             assertEquals(restored, playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
         }
 
@@ -58,7 +58,7 @@ class PlaybackPersistencePolicyTest {
             val writer = PlaybackPersistenceWriter { stored = it }
 
             fun checkpoint() {
-                if (lifecycle.canSave(persistentQueue = true)) writer.writeCurrent(null)
+                if (lifecycle.canSave(persistentQueue = true)) writer.write(writer.request(null))
             }
             val started = CompletableDeferred<Unit>()
             val restoration =
@@ -73,7 +73,7 @@ class PlaybackPersistencePolicyTest {
             checkpoint()
             assertEquals(saved, stored)
             assertFalse(lifecycle.canSave(persistentQueue = true))
-            if (lifecycle.canSave(persistentQueue = false)) writer.writeCurrent(null)
+            if (lifecycle.canSave(persistentQueue = false)) writer.write(writer.request(null))
             assertEquals("", stored)
         }
 

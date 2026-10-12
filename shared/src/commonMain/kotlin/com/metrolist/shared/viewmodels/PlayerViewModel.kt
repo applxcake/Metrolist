@@ -65,7 +65,6 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1259,16 +1258,19 @@ class PlayerViewModel(
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+                var loaded = false
                 try {
                     val result =
-                        lyricsRepository.getLyrics(
-                            videoId = songId,
-                            title = title,
-                            artist = artist,
-                            duration = duration,
-                            album = album,
-                            skipCache = skipCache,
-                        )
+                        withContext(Dispatchers.Default) {
+                            lyricsRepository.getLyrics(
+                                videoId = songId,
+                                title = title,
+                                artist = artist,
+                                duration = duration,
+                                album = album,
+                                skipCache = skipCache,
+                            )
+                        }
                     val isVideo = _uiState.value.isVideoModeActive
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
                     val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
@@ -1279,11 +1281,8 @@ class PlayerViewModel(
                         withContext(Dispatchers.Default) {
                             rawLyrics?.let(LyricsUtils::parseMlxDocument)
                         }
-                    val parsedLyrics =
-                        lyricsDoc?.lines
-                            ?: withContext(Dispatchers.Default) {
-                                rawLyrics?.let(LyricsUtils::parseLyrics).orEmpty()
-                            }
+                    val parsedLyrics = lyricsDoc?.lines.orEmpty()
+                    loaded = parsedLyrics.isNotEmpty()
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
@@ -1319,6 +1318,7 @@ class PlayerViewModel(
                     retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) {
+                        if (!loaded) lyricsRequestKey = null
                         _uiState.value = _uiState.value.copy(isLyricsLoading = false)
                     }
                 }
@@ -1769,11 +1769,6 @@ class PlayerViewModel(
                 explicitness = explicitness,
             )
     }
-
-    data class LyricLineUiModel(
-        val timeMs: Long,
-        val text: String,
-    )
 
     data class QueueItemUiModel(
         val id: String,

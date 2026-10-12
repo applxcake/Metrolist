@@ -11,7 +11,6 @@
     <string name="app_name" translatable="false">Metrolist</string>
     <string name="account_menu_license" translatable="false">© Metrolist · GPL-3.0 Licensed</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
-    <string name="platform_ios" translatable="false">iOS</string>
     <!-- Translators: Navigation label for home in the multiple app screens. -->
     <string name="home">Home</string>
     <!-- Translators: Label for offline mode in the app-wide dialogs. -->
@@ -40,7 +39,6 @@
     <!-- Translators: Label for mood and genres in the Home and browse screens. -->
     <string name="mood_and_genres">Moods and genres</string>
     <!-- Translators: Label for footer greeting in the Home. -->
-    <string name="home_footer_greeting">hi from the metrolist team :3</string>
     <!-- Translators: Option or section label for account in the Listen Together and integration settings. -->
     <string name="account">Account</string>
     <!-- Translators: Label for quick picks in the Home and browse screens. -->
@@ -548,11 +546,8 @@
     <!-- Translators: Imperative action label for location in the downloads. -->
     <string name="download_location">Download location</string>
     <!-- Translators: Option or section label for animated cover cache in the settings. -->
-    <string name="animated_cover_cache">Animated Cover Cache</string>
     <!-- Translators: Option or section label for max animated cover cache size in the settings. -->
-    <string name="max_animated_cover_cache_size">Max animated cover cache size</string>
     <!-- Translators: Imperative action label for clear animated cover cache in the settings. -->
-    <string name="clear_animated_cover_cache">Clear animated cover cache</string>
     <!-- Translators: Option or section label for animated cover resolution in the settings. -->
     <string name="animated_cover_resolution">Animated cover quality</string>
     <!-- Translators: Supporting text for animated cover quality. Single-resolution clips are not resized by this setting. -->
@@ -709,7 +704,6 @@
     <!-- Translators: Brand name for the source repository host in the About screen. -->
     <string name="brand_github" translatable="false">GitHub</string>
     <!-- Translators: Imperative action label for credits view repo in the About screen. -->
-    <string name="credits_view_repo">View Repository</string>
     <!-- Translators: Label for credits license name in the About screen. -->
     <string name="credits_license_name">License</string>
     <!-- Translators: Supporting text beneath the credits license option in the About screen. -->
@@ -720,16 +714,13 @@
     <!-- Translators: Label for credits collaborators section in the About screen. -->
     <string name="credits_collaborators_section">Metrolist Heroes Team</string>
     <!-- Translators: Label for community and info in the About screen. -->
-    <string name="community_and_info">Community &amp; Info</string>
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
 
     <!-- Translators: Label for devmode already active in the About screen. -->
     <string name="devmode_already_active" translatable="true">Devmode already active</string>
     <!-- Translators: Pluralized contribution count in the About screen. %1$d is the contribution count. -->
     <!-- Translators: Label for about tab team in the About screen. -->
-    <string name="about_tab_team">Team</string>
     <!-- Translators: Label for about tab info in the About screen. -->
-    <string name="about_tab_info">Info</string>
 
     <!-- Discord Settings -->
     <!-- Translators: Imperative action label for enable rich presence in the Discord integration. -->
@@ -1476,7 +1467,6 @@
     <!-- Translators: Title of the Listen Together room screen. -->
     <string name="listen_together_room">Room</string>
     <!-- Translators: Status next to a connected user in a Listen Together room. -->
-    <string name="listen_together_listening">Listening</string>
     <!-- Translators: Label above the current track in a Listen Together room. -->
     <string name="listen_together_now_playing">Now playing for everyone</string>
     <string name="together">Together</string>
@@ -1525,7 +1515,6 @@
     <!-- Translators: Option or section label for player type vintage in the settings. -->
     <string name="player_type_vintage">Vintage</string>
     <!-- Translators: Supporting text for the player Canvas switch in the settings. -->
-    <string name="player_canvas_desc">Show animated Canvas content in the expanded player when available</string>
     <!-- Translators: Option or section label for player thumbnail style in the settings. -->
     <string name="player_thumbnail_style">Thumbnail</string>
     <!-- Translators: Option or section label for player background style in the settings. -->
@@ -1768,7 +1757,6 @@
     <!-- Translators: Confirmation message about added song in the Android app. %1$s is the song title. -->
     <string name="added_song">Added %1$s</string>
     <!-- Translators: Confirmation message about added to named playlist in the multiple app screens. %1$s is the playlist name. -->
-    <string name="added_to_named_playlist">Added to %1$s</string>
     <!-- Translators: Imperative action label for add to favorites in the multiple app screens. -->
     <string name="add_to_favorites">Add to favorites</string>
     <!-- Translators: Label for API key; retained for translation compatibility but not currently referenced by app code. -->
@@ -1776,7 +1764,6 @@
     <!-- Translators: Option or section label for default json array prompt in the AI lyrics translation settings. -->
     <string name="ai_default_json_array_prompt">Default precise JSON-array prompt</string>
     <!-- Translators: Option or section label for detector model automatic only in the AI lyrics translation settings. -->
-    <string name="ai_detector_model_automatic_only">Used only in automatic mode</string>
     <!-- Translators: Option or section label for prompt in the AI lyrics translation settings. -->
     <string name="ai_prompt">Prompt</string>
     <!-- Translators: Supporting text beneath the prompt line count option in the AI lyrics translation settings. -->
@@ -1813,7 +1800,6 @@
     <string name="brand_openrouter" translatable="false">OpenRouter</string>
     <string name="openrouter_auth_instruction">Paste the authorization code shown by OpenRouter in your browser.</string>
     <string name="openrouter_auth_code">Authorization code</string>
-    <string name="openrouter_account">OpenRouter account</string>
     <string name="openrouter_sign_in_title">Browser sign-in</string>
     <string name="openrouter_sign_in_description">Sign in in your browser, or enter an API key below</string>
     <string name="ai_test_connection">Test connection</string>
@@ -1860,7 +1846,6 @@
     <!-- Translators: Option or section label for runtime in the AI lyrics translation settings. -->
     <string name="ai_runtime">Runtime</string>
     <!-- Translators: Option or section label for same provider default in the AI lyrics translation settings. -->
-    <string name="ai_same_provider_default">Same provider default</string>
     <!-- Translators: Field or option label for API key in the AI lyrics translation settings. -->
     <string name="ai_api_key_label">API key</string>
     <!-- Translators: Field or option label for system prompt in the AI lyrics translation settings. -->
@@ -2630,17 +2615,11 @@
     <!-- Translators: Label for no data in the listening statistics. -->
     <string name="statistics_no_data">No data</string>
     <!-- Translators: Label for weekday monday short in the listening statistics. -->
-    <string name="statistics_weekday_monday_short">Mon</string>
     <!-- Translators: Label for weekday wednesday short in the listening statistics. -->
-    <string name="statistics_weekday_wednesday_short">Wed</string>
     <!-- Translators: Label for weekday friday short in the listening statistics. -->
-    <string name="statistics_weekday_friday_short">Fri</string>
     <!-- Translators: Label for hour midnight in the listening statistics. -->
-    <string name="statistics_hour_midnight">12 AM</string>
     <!-- Translators: Label for hour noon in the listening statistics. -->
-    <string name="statistics_hour_noon">12 PM</string>
     <!-- Translators: Label for hour eleven pm in the listening statistics. -->
-    <string name="statistics_hour_eleven_pm">11 PM</string>
     <!-- Translators: Label for repeat in the playback queue and full player. -->
     <string name="repeat">Repeat</string>
 
@@ -2869,7 +2848,6 @@
     <!-- Translators: Confirmation prompt for clear image cache dialog in the settings. -->
     <string name="clear_image_cache_dialog">  Are you sure you want to clear all cached image?</string>
     <!-- Translators: Confirmation prompt for clear animated cover cache dialog in the settings. -->
-    <string name="clear_animated_cover_cache_dialog">Are you sure you want to clear all cached animated covers?</string>
     <!-- Translators: Confirmation prompt for clear music video cache dialog in the settings. -->
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Are you sure you want to clear all cached music video resolutions?</string>
     <!-- Translators: Generic imperative action that turns a feature off. -->
@@ -2899,14 +2877,11 @@
 
     <!-- Sleep timer -->
     <!-- Translators: Sleep-timer option for entering a custom duration. -->
-    <string name="sleep_timer_custom">Custom</string>
 
     <!-- Player Settings -->
     <!-- Translators: Label for player settings category; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for disable load more when repeat all in the settings. -->
-    <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
     <!-- Translators: Supporting text beneath the disable load more when repeat all option in the settings. -->
-    <string name="disable_load_more_when_repeat_all_desc">Don\u0027t automatically load more songs or similar content when repeat all is enabled</string>
     <!-- Translators: Imperative action label for pause music when media is muted. -->
     <string name="pause_music_when_media_is_muted">Pause when media is muted</string>
     <!-- Translators: Supporting text beneath the pause when media is muted option in the settings. -->
@@ -2954,13 +2929,9 @@
     <!-- Translators: Label for cast in the connected-player controls and full player. -->
     <string name="cast">Play on TVs and speakers</string>
     <!-- Translators: Label for to device in the casting. -->
-    <string name="cast_to_device">Cast to a device</string>
     <!-- Translators: Progress or status message for searching for cast devices in the Cast device dialog. -->
-    <string name="searching_for_cast_devices">Searching for devices…</string>
     <!-- Translators: Empty-state message for no cast devices found in the Cast device dialog. -->
-    <string name="no_cast_devices_found">No FCast, Google Cast, or DLNA devices found</string>
     <!-- Translators: Label for connected to cast device in the Cast device dialog. %1$s is the device name. -->
-    <string name="connected_to_cast_device">Connected to %1$s</string>
     <!-- Translators: Label for disconnect cast in the Cast device dialog. -->
     <string name="disconnect_cast">Disconnect</string>
     <!-- Translators: Message explaining permission required in the casting. -->
@@ -3373,7 +3344,6 @@
     <!-- Translators: Heading for menu in the account menu. %1$s is the app version. -->
     <string name="account_menu_title" translatable="false">Metrolist-KMP (%1$s)</string>
     <!-- Translators: Label for not signed in in the account menu. -->
-    <string name="account_not_signed_in">Not signed in</string>
     <!-- Translators: Progress or status message for logging out; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Confirmation prompt for logout in the account menu. -->
     <string name="account_logout_confirm">Are you sure you want to log out?</string>
@@ -3538,7 +3508,6 @@
     <!-- Translators: Supporting text beneath the swap player controls option in the settings. -->
     <string name="settings_swap_player_controls_description">Place player controls in the middle and song information on the left</string>
     <!-- Translators: Option or section label for player interface in the settings. -->
-    <string name="settings_player_interface">Player interface</string>
     <!-- Translators: Supporting text beneath the rounded play button option in the settings. -->
     <string name="settings_rounded_play_button_description">Use a rounded rectangle for the main play and pause button</string>
     <!-- Translators: Option or section label for artist sources in the settings. -->
@@ -4270,7 +4239,6 @@
     <!-- Translators: Heading for rich presence; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for connected; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Progress or status message for authorizing; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="discord_authorizing">Authorizing…</string>
     <!-- Translators: Label for disconnected in the Discord integration. -->
     <string name="discord_disconnected">Disconnected</string>
     <!-- Translators: Label for not logged in; retained for translation compatibility but not currently referenced by app code. -->
@@ -4561,11 +4529,8 @@
 
     <!-- Desktop: Storage settings -->
     <!-- Translators: Option or section label for downloads storage in the settings. -->
-    <string name="downloads_storage">Downloads Storage</string>
     <!-- Translators: Option or section label for total storage used in the settings. -->
-    <string name="total_storage_used">Total Storage Used</string>
     <!-- Translators: Option or section label for custom directory audio only in the settings. -->
-    <string name="custom_directory_audio_only">Custom directory (Audio only)</string>
     <!-- Translators: Option or section label for default app storage in the settings. -->
     <string name="default_app_storage">Default app storage</string>
     <!-- Translators: Imperative action label for select download directory in the settings. -->
@@ -4573,13 +4538,9 @@
     <!-- Translators: Imperative action label for change folder in the settings. -->
     <string name="change_folder">Change Folder</string>
     <!-- Translators: Option or section label for limit with value in the settings. %1$s is the formatted storage limit. -->
-    <string name="limit_with_value">Limit: %1$s</string>
     <!-- Translators: Option or section label for current usage with values in the settings. %1$s is the current storage use; %2$s is the storage limit. -->
-    <string name="current_usage_with_values">Current usage: %1$s / %2$s</string>
     <!-- Translators: Option or section label for cached images count in the settings. %1$d is the image count. -->
-    <string name="cached_images_count">Cached images: %1$d</string>
     <!-- Translators: Field or option label for total size in the settings. %1$s is the formatted total size. -->
-    <string name="total_size_label">Total size: %1$s</string>
     <!-- Translators: Option or section label for cached resolutions in the settings. %1$d is the resolution count. -->
     <string name="cached_resolutions">Cached resolutions: %1$d</string>
 
@@ -4920,7 +4881,6 @@
     <string name="device_connect_sync_stale_queue">The queue changed. Try again.</string>
     <string name="device_connect_sync_too_large">This queue is too large to sync.</string>
     <string name="device_connect_this_device_label">This device</string>
-    <string name="device_connect_play_on">Play on</string>
     <string name="device_connect_pair_hint">To pair a new device, open Integrations in Settings.</string>
     <string name="device_connect_unshareable_queue">This queue contains local files and cannot be shared.</string>
     <string name="canvas">Canvas</string>
@@ -4945,7 +4905,6 @@
     <!-- Translators: Supporting text beneath the hardware audio processing option in the settings. -->
     <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values</string>
     <string name="share_lyrics">Share lyrics</string>
-    <string name="share_as_image">Share as image</string>
     <string name="share_as_text">Share as text</string>
     <string name="customize_colors">Customize colors</string>
     <string name="background_color">Background color</string>
@@ -4955,7 +4914,6 @@
     <string name="lyrics_share_failed">Could not create or export the image. Please try again.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Save PNG</string>
-    <string name="lyrics_share_replace">Replace the existing file?</string>
     <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="lyrics_share_filename" translatable="false">lyrics.png</string>
     <string name="edit_artist">Edit artist</string>
@@ -4990,9 +4948,6 @@
     <string name="lyrics_share_auto_fit">Reset to auto-fit</string>
     <string name="lyrics_share_scroll_options">Scroll below the preview to customize your image.</string>
     <string name="canvas_cache">Canvas cache</string>
-    <string name="max_canvas_cache_size">Maximum Canvas cache size</string>
-    <string name="clear_canvas_cache">Clear Canvas cache</string>
-    <string name="clear_canvas_cache_dialog">Delete cached Canvas videos? They will need to load again when you are online.</string>
     <string name="language_hinglish">Hinglish (Latin script)</string>
     <string name="connected_devices">Connected devices</string>
     <string name="available_devices">Available devices</string>
@@ -5041,9 +4996,7 @@
 
     <!-- About screen -->
     <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
-    <string name="buy_mo_a_coffee">Buy me a coffee!</string>
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
-    <string name="wanna_play_favorite_song">Want to play their favorite song?</string>
     <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
     <string name="stands_with_palestine">This project stands with Palestine 🇵🇸</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->

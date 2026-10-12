@@ -20,14 +20,6 @@ internal object VoiceSearchMatcher {
             .map { ScoredSong(it, score(query, it.title, it.artists.map { artist -> artist.name })) }
             .sortedByDescending { it.score }
 
-    fun findBest(
-        query: String,
-        candidates: List<SongItem>,
-    ): SongItem? {
-        val ranks = rankAll(query, candidates)
-        return ranks.firstOrNull { it.score >= STRONG_MATCH_THRESHOLD }?.song
-    }
-
     fun score(
         query: String,
         title: String,

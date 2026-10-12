@@ -133,7 +133,6 @@ import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -893,9 +892,5 @@ private fun PlaylistNameDialog(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LibraryTransitions(content: @Composable SharedTransitionScope?.() -> Unit) {
-    if (rememberReduceVisualEffects()) {
-        content(null)
-    } else {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) { content(this) }
-    }
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) { content(this) }
 }

@@ -98,7 +98,6 @@ class ListenTogetherManager(
         base + Random.nextLong((base / 5).coerceAtLeast(1L))
     },
     private val roomRequestTimeoutMs: Long = ROOM_REQUEST_TIMEOUT_MS,
-    private val handoffResponseTimeoutMs: Long = HANDOFF_RESPONSE_TIMEOUT_MS,
 ) {
     private companion object {
         const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
@@ -110,7 +109,6 @@ class ListenTogetherManager(
         const val INITIAL_CLOCK_SAMPLE_COUNT = 5
         const val CAPABILITY_TIMEOUT_MS = 5_000L
         const val SEND_TIMEOUT_MS = 5_000L
-        const val HANDOFF_RESPONSE_TIMEOUT_MS = 15_000L
         const val ROOM_REQUEST_TIMEOUT_MS = 5 * 60_000L
         const val PLAYER_OBSERVER_INTERVAL_MS = 800L
         const val READY_TIMEOUT_MS = 5_000L
@@ -223,15 +221,10 @@ class ListenTogetherManager(
     private var readinessRecoveryJob: Job? = null
     private var driftJob: Job? = null
     private var roomRequestTimeoutJob: Job? = null
-    private var handoffResponseTimeoutJob: Job? = null
     private var roomRequestGeneration = 0L
-    private var handoffResponseGeneration = -1L
 
     @Volatile
     private var closed = false
-
-    @Volatile
-    private var handoffDetached = false
 
     private var applyingRemoteState = false
 
@@ -246,9 +239,6 @@ class ListenTogetherManager(
     private var sessionToken: String? = null
     private var sessionStartedAt = 0L
 
-    @Volatile
-    private var handoffResumeResult: CompletableDeferred<Boolean>? = null
-
     private var reconnectAttempts = 0
     private var sessionReconnectRejected = false
     private var pingSequence = 0L
@@ -262,6 +252,11 @@ class ListenTogetherManager(
     private var pendingCanonicalQueue: List<TrackInfo>? = null
     private var pendingBarrier: PendingBarrier? = null
     private var lastQueueSignature: String? = null
+    private var upcomingQueueInput: List<SongItem>? = null
+    private var upcomingCurrentId: String? = null
+    private var upcomingCurrentIndex: Int? = null
+    private var upcomingTrackInfo = emptyList<TrackInfo>()
+    private var upcomingSignature = ""
     private var lastVolume: Float? = null
     private var lastTrackId: String? = null
     private var lastTrackInstanceId: Long? = null
@@ -291,7 +286,7 @@ class ListenTogetherManager(
     }
 
     fun connect() {
-        if (!playbackParticipationAllowed || closed || handoffDetached || connectJob?.isActive == true || socket != null) return
+        if (!playbackParticipationAllowed || closed || connectJob?.isActive == true || socket != null) return
         val generation = ++connectionGeneration
         _connectionState.value =
             if (reconnectAttempts > 0) {
@@ -301,7 +296,6 @@ class ListenTogetherManager(
             }
         connectJob =
             scope.launch {
-                if (handoffResumeResult != null) startHandoffResponseTimeout(generation)
                 var protocolRejected = false
                 try {
                     val session = httpClient.webSocketSession { url(_serverUrl.value) }
@@ -331,7 +325,6 @@ class ListenTogetherManager(
                         log(ListenTogetherLogLevel.ERROR, "Server protocol is incompatible")
                         _connectionState.value = ListenTogetherConnectionState.ERROR
                         emitFailure(ListenTogetherText.CONNECTION_FAILED)
-                        failHandoffResume()
                         session.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Capability negotiation failed"))
                         return@launch
                     }
@@ -373,7 +366,6 @@ class ListenTogetherManager(
             synchronized(participationLock) {
                 if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                 if (overrideUsername != null) setUsername(username)
-                handoffDetached = false
                 pendingAction = PendingAction.Create
                 awaitingRoomResponse = false
                 requestedRoomCode = null
@@ -395,7 +387,6 @@ class ListenTogetherManager(
                 val code = sanitizeRoomCode(roomCode)
                 if (code.isBlank()) return false
                 if (overrideUsername != null) setUsername(username)
-                handoffDetached = false
                 pendingAction = PendingAction.Join(code)
                 _joinRequestPending.value = true
                 awaitingRoomResponse = false
@@ -415,7 +406,6 @@ class ListenTogetherManager(
         val session = socket
         val connection = connectJob
         ++connectionGeneration
-        failHandoffResume()
         clearRoomRequest()
         val leaveSent = runCatching { send(MessageTypes.LEAVE_ROOM) }.getOrDefault(false)
         if (socket === session) socket = null
@@ -588,108 +578,6 @@ class ListenTogetherManager(
         _logs.value = emptyList()
     }
 
-    fun getPersistedRoomCode(): String? = restoredRoomCode
-
-    fun getSessionAge(): Long = if (sessionStartedAt > 0L) wallClockMs() - sessionStartedAt else 0L
-
-    fun exportResumeBundle(): ListenTogetherResumeBundle? {
-        if (closed) return null
-        val token = sessionToken?.takeIf { it.isNotBlank() } ?: return null
-        val roomCode = restoredRoomCode?.takeIf { it.isNotBlank() } ?: return null
-        val username = _username.value.takeIf { it.isNotBlank() } ?: return null
-        val serverUrl = _serverUrl.value.takeIf(::isAllowedListenTogetherServerUrl) ?: return null
-        return ListenTogetherResumeBundle(
-            sessionToken = token,
-            roomCode = roomCode,
-            username = username,
-            serverUrl = serverUrl,
-            sessionAgeMs = getSessionAge(),
-            roleHint = _role.value,
-        )
-    }
-
-    suspend fun detachForHandoff(): Boolean =
-        sessionHandoffMutex.withLock {
-            if (closed || exportResumeBundle() == null) return@withLock false
-            synchronized(participationLock) {
-                if (closed) return@withLock false
-                handoffDetached = true
-                ++connectionGeneration
-            }
-            completeHandoffResume(false)
-            clearRoomRequest()
-            val session = socket
-            val connection = connectJob
-            val reconnect = reconnectJob
-            val ping = pingJob
-            socket = null
-            authenticatedConnectionGeneration = -1L
-            reconnectJob = null
-            pingJob = null
-            withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) { reconnect?.cancelAndJoin() }
-            withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) { ping?.cancelAndJoin() }
-            closeTransport(session, connection, "Session handoff")
-            connectJob = null
-            cleanupRoom(clearSession = true)
-            _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
-            true
-        }
-
-    suspend fun resumeFromHandoff(bundle: ListenTogetherResumeBundle): Boolean {
-        val normalizedUsername = bundle.username.trim()
-        val normalizedServerUrl = bundle.serverUrl.trim()
-        val result =
-            sessionHandoffMutex.withLock {
-                if (
-                    closed || !playbackParticipationAllowed || bundle.sessionToken.isBlank() || bundle.roomCode.isBlank() ||
-                    normalizedUsername.isBlank() || bundle.sessionAgeMs < 0L ||
-                    !isAllowedListenTogetherServerUrl(normalizedServerUrl)
-                ) {
-                    return@withLock null
-                }
-                val sameSession =
-                    sessionToken == bundle.sessionToken && restoredRoomCode == bundle.roomCode &&
-                        _serverUrl.value == normalizedServerUrl
-                val sameAuthenticatedSession =
-                    sameSession && socket != null && _isInRoom.value &&
-                        authenticatedConnectionGeneration == connectionGeneration
-                if (sameSession) {
-                    synchronized(participationLock) { handoffResumeResult }?.let { return@withLock it }
-                }
-                if (sameAuthenticatedSession) {
-                    return@withLock CompletableDeferred(true)
-                }
-                if (!sameSession && hasActiveOrPendingRoom) return@withLock null
-                handoffDetached = false
-                reconnectAttempts = 0
-                sessionReconnectRejected = false
-                clearRoomRequest()
-                sessionToken = bundle.sessionToken
-                restoredRoomCode = bundle.roomCode
-                sessionStartedAt = (wallClockMs() - bundle.sessionAgeMs).coerceAtLeast(0L)
-                _username.value = normalizedUsername
-                _serverUrl.value = normalizedServerUrl
-                _roomState.value = null
-                _role.value = ListenTogetherRoomRole.NONE
-                _userId.value = null
-                _isInRoom.value = false
-                val pending =
-                    synchronized(participationLock) {
-                        if (closed) null else CompletableDeferred<Boolean>().also { handoffResumeResult = it }
-                    } ?: return@withLock null
-                startHandoffResponseTimeout(connectionGeneration)
-                if (socket != null) {
-                    if (!sameSession) scope.launch { sendPendingAction() }
-                } else {
-                    reconnectJob?.cancel()
-                    reconnectJob = null
-                    connect()
-                }
-                pending
-            } ?: return false
-        return result.await()
-    }
-
     fun close() {
         val shouldClose =
             synchronized(participationLock) {
@@ -698,7 +586,6 @@ class ListenTogetherManager(
                 true
             }
         if (!shouldClose) return
-        completeHandoffResume(false)
         val restorePlaybackSpeed = _isInRoom.value
         val session = socket
         socket = null
@@ -717,7 +604,6 @@ class ListenTogetherManager(
 
     private var restoredRoomCode: String? = null
     private val hostPublicationMutex = Mutex()
-    private val sessionHandoffMutex = Mutex()
     private val participationLock = SynchronizedObject()
 
     @Volatile private var playbackParticipationAllowed = true
@@ -835,7 +721,7 @@ class ListenTogetherManager(
                         ),
                     )
                 ) {
-                    lastQueueSignature = upcoming.joinToString("|") { it.id }
+                    lastQueueSignature = upcomingSignature
                     lastTrackId = trackId
                     lastTrackInstanceId = instanceId
                     lastPlaying = null
@@ -871,14 +757,23 @@ class ListenTogetherManager(
     private fun currentUpcomingTrackInfo(): List<TrackInfo> {
         val queue = playback.queue.value
         val currentId = playback.currentSong.value?.id
+        val currentIndex = playback.currentQueueIndex()
+        if (queue == upcomingQueueInput && currentId == upcomingCurrentId && currentIndex == upcomingCurrentIndex) {
+            return upcomingTrackInfo
+        }
         val index =
-            playback.currentQueueIndex()?.takeIf { it in queue.indices && (currentId == null || queue[it].id == currentId) }
+            currentIndex?.takeIf { it in queue.indices && (currentId == null || queue[it].id == currentId) }
                 ?: queue.indexOfFirst { it.id == currentId }
-        return queue.drop(if (index >= 0) index + 1 else 0).map { it.toTrackInfo() }
+        upcomingQueueInput = queue
+        upcomingCurrentId = currentId
+        upcomingCurrentIndex = currentIndex
+        upcomingTrackInfo = queue.drop(if (index >= 0) index + 1 else 0).map { it.toTrackInfo() }
+        upcomingSignature = upcomingTrackInfo.joinToString("|") { it.id }
+        return upcomingTrackInfo
     }
 
     private suspend fun sendQueueSnapshot(queue: List<TrackInfo> = currentUpcomingTrackInfo()) {
-        val signature = queue.joinToString("|") { it.id }
+        val signature = if (queue === upcomingTrackInfo) upcomingSignature else queue.joinToString("|") { it.id }
         if (signature == lastQueueSignature) return
         if (
             sendPlaybackAction(
@@ -961,38 +856,9 @@ class ListenTogetherManager(
             }
     }
 
-    private fun startHandoffResponseTimeout(connectionGeneration: Long) {
-        val pending = synchronized(participationLock) { handoffResumeResult } ?: return
-        synchronized(participationLock) {
-            handoffResponseTimeoutJob?.cancel()
-            handoffResponseGeneration = connectionGeneration
-        }
-        handoffResponseTimeoutJob =
-            scope.launch {
-                delay(handoffResponseTimeoutMs.coerceAtLeast(1L).milliseconds)
-                val timedOut =
-                    synchronized(participationLock) {
-                        if (handoffResumeResult !== pending || handoffResponseGeneration != connectionGeneration) {
-                            false
-                        } else {
-                            handoffResponseTimeoutJob = null
-                            handoffResponseGeneration = -1L
-                            true
-                        }
-                    }
-                if (!timedOut) return@launch
-                val session = socket
-                socket = null
-                pingJob?.cancel()
-                pingJob = null
-                session?.cancel()
-                connectJob?.cancel()
-            }
-    }
-
     private fun handleDisconnect(generation: Long) {
         synchronized(participationLock) {
-            if (generation != connectionGeneration || closed || handoffDetached) return
+            if (generation != connectionGeneration || closed) return
             socket = null
             authenticatedConnectionGeneration = -1L
             pingJob?.cancel()
@@ -1004,12 +870,11 @@ class ListenTogetherManager(
             if (!shouldReconnect) {
                 clearRoomRequest()
                 _connectionState.value = ListenTogetherConnectionState.ERROR
-                failHandoffResume()
                 emitFailure(ListenTogetherText.CONNECTION_FAILED)
                 return
             }
             if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-                if (sessionReconnectRejected || handoffResumeResult != null) cleanupRoom(clearSession = true)
+                if (sessionReconnectRejected) cleanupRoom(clearSession = true)
                 _connectionState.value = ListenTogetherConnectionState.ERROR
                 emitFailure(ListenTogetherText.CONNECTION_FAILED)
                 return
@@ -1154,7 +1019,6 @@ class ListenTogetherManager(
                         cleanupRoom(clearSession = true)
                     } else {
                         clearRoomRequest()
-                        failHandoffResume()
                     }
                     emitFailure(ListenTogetherText.SERVER_ERROR, error.message)
                 }
@@ -1392,31 +1256,20 @@ class ListenTogetherManager(
 
     internal suspend fun handleReconnected(payload: ReconnectedPayload) {
         cancelRemotePlayback()
-        val resumed =
-            synchronized(participationLock) {
-                if (closed) return
-                val pending = handoffResumeResult
-                if (pending != null) {
-                    if (handoffResponseTimeoutJob == null || handoffResponseGeneration != connectionGeneration) return
-                    handoffResponseTimeoutJob?.cancel()
-                    handoffResponseTimeoutJob = null
-                    handoffResponseGeneration = -1L
-                    handoffResumeResult = null
-                }
-                restoredRoomCode = payload.roomCode
-                _userId.value = payload.userId
-                _role.value = if (payload.isHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
-                authenticatedConnectionGeneration = connectionGeneration
-                if (payload.isHost) resetHostObservation()
-                revisionFilter.reset(payload.state.revision)
-                _roomState.value = payload.state
-                persistSession(payload.isHost)
-                markRoomActive()
-                reconnectAttempts = 0
-                sessionReconnectRejected = false
-                pending
-            }
-        resumed?.complete(true)
+        synchronized(participationLock) {
+            if (closed) return
+            restoredRoomCode = payload.roomCode
+            _userId.value = payload.userId
+            _role.value = if (payload.isHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
+            authenticatedConnectionGeneration = connectionGeneration
+            if (payload.isHost) resetHostObservation()
+            revisionFilter.reset(payload.state.revision)
+            _roomState.value = payload.state
+            persistSession(payload.isHost)
+            markRoomActive()
+            reconnectAttempts = 0
+            sessionReconnectRejected = false
+        }
         emitNotice(ListenTogetherText.RECONNECTED)
         if (payload.isHost) {
             syncHostReconnectedPlayback(payload.state)
@@ -1438,7 +1291,7 @@ class ListenTogetherManager(
             lastTrackId = trackId
             lastPlaying = playing
             lastPositionBucket = positionBucket
-            lastQueueSignature = upcoming.joinToString("|") { it.id }
+            lastQueueSignature = upcomingSignature
             lastVolume = volume
             _roomState.value =
                 _roomState.value?.copy(
@@ -1743,8 +1596,9 @@ class ListenTogetherManager(
 
     private fun localUpcomingIds(currentId: String): List<String> {
         val queue = playback.queue.value
+        val currentIndex = playback.currentQueueIndex()
         val index =
-            playback.currentQueueIndex()?.takeIf { it in queue.indices && queue[it].id == currentId }
+            currentIndex?.takeIf { it in queue.indices && queue[it].id == currentId }
                 ?: queue.indexOfFirst { it.id == currentId }
         return if (index < 0) emptyList() else queue.drop(index + 1).map { it.id }
     }
@@ -1896,24 +1750,8 @@ class ListenTogetherManager(
         scope.launch { playback.setPlaybackSpeedFromRemote(1f) }
     }
 
-    private fun completeHandoffResume(success: Boolean) {
-        val pending =
-            synchronized(participationLock) {
-                handoffResponseTimeoutJob?.cancel()
-                handoffResponseTimeoutJob = null
-                handoffResponseGeneration = -1L
-                handoffResumeResult.also { handoffResumeResult = null }
-            } ?: return
-        pending.complete(success)
-    }
-
-    private fun failHandoffResume() {
-        if (synchronized(participationLock) { handoffResumeResult != null }) cleanupRoom(clearSession = true)
-    }
-
     private fun cleanupRoom(clearSession: Boolean) {
         val wasInRoom = _isInRoom.value
-        if (clearSession) completeHandoffResume(false)
         clearRoomRequest()
         reconnectJob?.cancel()
         reconnectJob = null

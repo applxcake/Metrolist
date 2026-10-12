@@ -10,7 +10,6 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.metrolist.shared.constants.AlbumSortType
-import com.metrolist.shared.constants.ArtistSongSortType
 import com.metrolist.shared.constants.ArtistSortType
 import com.metrolist.shared.constants.SongSortType
 import com.metrolist.shared.db.entities.Album
@@ -108,74 +107,9 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY inLibrary",
-    )
-    fun artistSongsByCreateDateAsc(artistId: String): Flow<List<Song>>
-
-    @Transaction
-    @Query(
         "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY title",
     )
     fun artistSongsByNameAsc(artistId: String): Flow<List<Song>>
-
-    @Transaction
-    @Query(
-        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY totalPlayTime",
-    )
-    fun artistSongsByPlayTimeAsc(artistId: String): Flow<List<Song>>
-
-    fun artistSongs(
-        artistId: String,
-        sortType: ArtistSongSortType,
-        descending: Boolean,
-        fromTimeStamp: Long? = null,
-        toTimeStamp: Long? = null,
-        limit: Int = -1,
-    ): Flow<List<Song>> {
-        val songsFlow =
-            when (sortType) {
-                ArtistSongSortType.CREATE_DATE -> {
-                    artistSongsByCreateDateAsc(artistId)
-                }
-
-                ArtistSongSortType.NAME -> {
-                    artistSongsByNameAsc(artistId)
-                }
-
-                ArtistSongSortType.PLAY_TIME -> {
-                    if (fromTimeStamp != null && toTimeStamp != null) {
-                        mostPlayedSongsByArtist(artistId, fromTimeStamp, toTimeStamp)
-                    } else {
-                        artistSongsByPlayTimeAsc(artistId)
-                    }
-                }
-            }
-        return songsFlow.map { songs ->
-            val limitedSongs = if (limit > 0) songs.take(limit) else songs
-            limitedSongs.reversed(descending)
-        }
-    }
-
-    @Transaction
-    @Query(
-        """
-        SELECT s.*
-        FROM song s
-        JOIN (
-            SELECT e.songId, SUM(CASE WHEN e.playTimeKnown = 1 THEN e.playTime ELSE 0 END) as totalPlayTime
-            FROM event e
-            JOIN song_artist_map sam ON e.songId = sam.songId
-            WHERE sam.artistId = :artistId AND e.timestamp >= :fromTimeStamp AND e.timestamp <= :toTimeStamp
-            GROUP BY e.songId
-        ) AS play_times ON s.id = play_times.songId
-        ORDER BY play_times.totalPlayTime DESC
-        """,
-    )
-    fun mostPlayedSongsByArtist(
-        artistId: String,
-        fromTimeStamp: Long,
-        toTimeStamp: Long,
-    ): Flow<List<Song>>
 
     @Transaction
     @Query(
@@ -374,14 +308,6 @@ interface SongDao {
 
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
-
-    @Query(
-        "SELECT a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = :songId AND a.name = :name AND a.thumbnailUrl IS NOT NULL LIMIT 1",
-    )
-    suspend fun historyArtistThumbnail(
-        name: String,
-        songId: String,
-    ): String?
 
     // ==================== ALBUM QUERIES ====================
 

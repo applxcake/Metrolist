@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,6 +28,33 @@ class PlaybackControllerTest {
             artists = emptyList(),
             album = null,
         )
+
+    @Test
+    fun positionTicksPreserveQueueEntriesAndExposeActualBuffering() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            controller.state.value = PlaybackUiState(currentSong = song, queue = listOf(song), currentQueueIndex = 0, durationMs = 10_000)
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val entries = session.queueState.value.entries
+            controller.state.value = controller.state.value.copy(positionMs = 1_000, bufferedPositionMs = 8_000)
+            runCurrent()
+            assertSame(entries, session.queueState.value.entries)
+            assertEquals(1_000L, session.currentPosition.value)
+            assertEquals(8_000L, session.bufferedPosition.value)
+            assertEquals(0.8f, session.bufferedProgress.value)
+            val next = song.copy(id = "next")
+            controller.state.value = controller.state.value.copy(queue = listOf(song, next))
+            runCurrent()
+            assertEquals(
+                listOf(song, next),
+                session.queueSongs(
+                    session.queueState.value.entries
+                        .map { it.key }
+                        .toSet(),
+                ),
+            )
+        }
 
     @Test
     fun controllerCarriesSharedPlaybackActions() {
@@ -251,13 +279,6 @@ class PlaybackControllerTest {
     fun metadataDurationOverridesAnIncorrectNativeTimeline() {
         assertEquals(300_000L, preferredPlaybackDurationMs(metadataSeconds = 300L, nativeDurationMs = 600_000L))
         assertEquals(600_000L, preferredPlaybackDurationMs(metadataSeconds = null, nativeDurationMs = 600_000L))
-    }
-
-    @Test
-    fun seekTargetHoldsUntilPlayerPositionCatchesUp() {
-        assertFalse(playbackPositionReachedSeekTarget(positionMs = 45_000L, targetMs = 120_000L))
-        assertTrue(playbackPositionReachedSeekTarget(positionMs = 119_500L, targetMs = 120_000L))
-        assertTrue(playbackPositionReachedSeekTarget(positionMs = 45_000L, targetMs = null))
     }
 
     @Test

@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -21,9 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -36,7 +33,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.flow.collectLatest
@@ -393,47 +389,40 @@ internal fun SimpleWordAnimation(
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         LaunchedEffect(alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             var firstEmission = animState.isFirstRun
-            snapshotFlow { activeSylIdxState.value }.collectLatest { activeSylIdx ->
-                val isFirstRun = firstEmission
-                firstEmission = false
-                val currentPosition = currentPositionProvider()
-                if (!isPlaying) {
-                    animState.globalX.stop()
-                    return@collectLatest
-                }
-                if (activeSylIdx == -1) {
-                    if (isFirstRun) {
-                        animState.globalX.snapTo(0f)
+            snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
+                .collectLatest { (activeSylIdx, currentPosition) ->
+                    val isFirstRun = firstEmission
+                    firstEmission = false
+                    if (activeSylIdx == -1) {
+                        if (isFirstRun || !isPlaying) {
+                            animState.globalX.snapTo(0f)
+                        } else {
+                            animState.globalX.animateTo(
+                                0f,
+                                spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
+                            )
+                        }
                     } else {
-                        animState.globalX.animateTo(
-                            0f,
-                            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
-                        )
-                    }
-                } else {
-                    val s = alignedSyllables[activeSylIdx]
-                    val ssMs = (s.syllable.startTime * 1000).toLong()
-                    val seMs = (s.syllable.endTime * 1000).toLong()
-                    val sgStart = globalX(s.startOffset)
-                    val sgEnd = globalX(s.endOffset)
-                    val dur = maxOf(1L, seMs - ssMs)
-                    val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                    val progress = elapsed.toFloat() / dur.toFloat()
-                    val startValue = sgStart + (sgEnd - sgStart) * progress
+                        val s = alignedSyllables[activeSylIdx]
+                        val ssMs = (s.syllable.startTime * 1000).toLong()
+                        val seMs = (s.syllable.endTime * 1000).toLong()
+                        val sgStart = globalX(s.startOffset)
+                        val sgEnd = globalX(s.endOffset)
+                        val dur = maxOf(1L, seMs - ssMs)
+                        val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                        val progress = elapsed.toFloat() / dur.toFloat()
+                        val startValue = sgStart + (sgEnd - sgStart) * progress
 
-                    val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                    if (isFirstRun || jumpedFar) {
                         animState.globalX.snapTo(startValue)
-                    }
 
-                    val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
-                    if (remainingMs > 0) {
-                        withContext(FixedMotionDurationScale) {
-                            animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                        val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
+                        if (isPlaying && remainingMs > 0) {
+                            withContext(FixedMotionDurationScale) {
+                                animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                            }
                         }
                     }
                 }
-            }
         }
 
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)

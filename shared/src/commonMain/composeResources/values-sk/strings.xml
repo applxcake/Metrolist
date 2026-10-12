@@ -14,7 +14,6 @@
     </plurals>
     <string name="history">História</string>
     <string name="mood_and_genres">Nálady a žánre</string>
-    <string name="home_footer_greeting">Ahoj! od tímu metrolist :3</string>
     <string name="account">Účet</string>
     <string name="quick_picks">Rýchle výbery</string>
     <string name="forgotten_favorites">Zabudnuté obľúbené</string>
@@ -208,9 +207,6 @@
     <string name="youtube_playlists">YouTube playlisty</string>
     <string name="podcasts">Podcasty</string>
     <string name="download_location">Umiestnenie sťahovania</string>
-    <string name="animated_cover_cache">Medzipamäť animovaných obalov</string>
-    <string name="max_animated_cover_cache_size">Maximalna velkosť Medzipamäťe pre animované obaly</string>
-    <string name="clear_animated_cover_cache">Vyčisťi medzipamäť animovaních obalov</string>
     <string name="animated_cover_resolution">Kvalita animovaních obalov</string>
     <string name="animated_cover_resolution_low">Nízka (360p)</string>
     <string name="animated_cover_resolution_medium">Stredná (720p)</string>
@@ -261,15 +257,11 @@
     <string name="open_website">Otvoriť webovú stránku</string>
     <string name="open_github_profile">Otvoriť profil na GitHube</string>
     <string name="sponsor_developer">Sponzorujúci developer</string>
-    <string name="credits_view_repo">Zobraziť repozitár</string>
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist je licencovaný pod licenciou GPL-3.0.</string>
     <string name="yeah">Hej!</string>
     <string name="credits_collaborators_section">Prispievatelia</string>
-    <string name="community_and_info">Komunita a informácie</string>
     <string name="devmode_already_active" translatable="true">Režim vývojára je už aktívny</string>
-    <string name="about_tab_team">Tím</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Zapnuť Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Vypočujte si Metrolist</string>
     <string name="discord_login_description">Prepojte svoj Discord účet</string>
@@ -397,7 +389,6 @@
     <string name="add">Pridaj</string>
     <string name="add_a_song">Pridaj skladbu</string>
     <string name="added_song">Pridana %1$s</string>
-    <string name="added_to_named_playlist">Pridané do %1$s</string>
     <string name="add_to_favorites">Pridaj do obľúbených</string>
     <string name="api_key">API kľuč</string>
     <string name="ai_translation_enable">Prekladať texty piesní</string>
@@ -550,7 +541,6 @@
     <string name="suggest">Navrhnúť</string>
     <string name="suggested_to_host">Navrhnuté na hostenie</string>
     <string name="suggestions">Návrhy</string>
-    <string name="sleep_timer_custom">Vlastné</string>
     <string name="library_empty">Vaša knižnica je prázdna</string>
     <string name="playlist_reorder">Zmeniť poradie</string>
     <string name="genres">Žánre</string>

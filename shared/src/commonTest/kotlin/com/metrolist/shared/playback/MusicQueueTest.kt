@@ -58,31 +58,6 @@ class MusicQueueTest {
     }
 
     @Test
-    fun accumulatedMovesMatchEveryHopAndPreserveTheCurrentTrack() {
-        val original = listOf(song("a"), song("b"), song("c"), song("d"))
-        val drags =
-            listOf(
-                listOf(0 to 1, 1 to 2, 2 to 3),
-                listOf(3 to 2, 2 to 1, 1 to 0),
-                listOf(0 to 1, 1 to 2, 2 to 1),
-                listOf(0 to 1, 1 to 2, 2 to 1, 1 to 0),
-            )
-        for (moves in drags) {
-            val queue = MusicQueue().apply { setQueue(original, startIndex = 1) }
-            val expected = MusicQueue().apply { setQueue(original, startIndex = 1) }
-            var pending: Pair<Int, Int>? = null
-            moves.forEach { (from, to) ->
-                expected.move(from, to)
-                pending = accumulateQueueMove(pending, from, to)
-            }
-            val (from, to) = pending!!
-            queue.move(from, to)
-            assertEquals(expected.snapshot(), queue.snapshot())
-            assertEquals("b", queue.currentSong()?.id)
-        }
-    }
-
-    @Test
     fun moveReordersWithoutChangingTheCurrentOccurrence() {
         val current = song("same").copy(title = "current")
         val duplicate = song("same").copy(title = "duplicate")
@@ -415,50 +390,6 @@ class MusicQueueTest {
         )
         assertEquals("other", queue.currentItem()?.id)
         assertEquals(2, queue.currentIndex.value)
-    }
-
-    @Test
-    fun upcomingOccurrenceMoveResolvesCurrentKeysAndPreservesHistory() {
-        val queue = MusicQueue()
-        queue.setQueue(
-            listOf(song("history"), song("current"), song("duplicate"), song("duplicate"), song("tail")),
-            startIndex = 1,
-        )
-        val keys =
-            queue.state.value.entries
-                .map { it.key }
-
-        assertTrue(queue.moveUpcoming(keys[4], keys[2]))
-
-        assertEquals(listOf("history", "current", "tail", "duplicate", "duplicate"), queue.items.value.map { it.id })
-        assertEquals(1, queue.state.value.currentIndex)
-        assertEquals("current", queue.currentItem()?.id)
-        assertFalse(queue.moveUpcoming(keys[0], keys[3]))
-        assertFalse(queue.moveUpcoming(Long.MAX_VALUE, keys[3]))
-        assertEquals(listOf("history", "current", "tail", "duplicate", "duplicate"), queue.items.value.map { it.id })
-    }
-
-    @Test
-    fun upcomingOccurrenceRemovalUsesStableKeyAndPreservesCurrentRow() {
-        val queue = MusicQueue()
-        queue.setQueue(listOf(song("history"), song("current"), song("same"), song("same")), startIndex = 1)
-        val state = queue.state.value
-        val removedKey = state.entries[3].key
-
-        assertEquals(
-            "same",
-            queue
-                .removeUpcoming(removedKey)
-                ?.items
-                ?.single()
-                ?.song
-                ?.id,
-        )
-        assertEquals(listOf("history", "current", "same"), queue.items.value.map { it.id })
-        assertEquals("current", queue.currentItem()?.id)
-        assertEquals(1, queue.currentIndex.value)
-        assertEquals(null, queue.removeUpcoming(removedKey))
-        assertEquals(null, queue.removeUpcoming(state.entries[0].key))
     }
 
     @Test

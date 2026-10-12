@@ -23,6 +23,9 @@ import java.nio.file.attribute.PosixFilePermission
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -68,6 +71,18 @@ private val secretKeys =
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",
     )
+
+private val settingsWriter =
+    Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "DesktopSettingsWriter").apply { isDaemon = true }
+    }
+
+@Volatile
+private var desktopSettings: DesktopFileSettings? = null
+
+fun flushDesktopSettings() {
+    desktopSettings?.flush()
+}
 
 internal actual fun defaultKmpSettings(): KmpSettings {
     val configDir =
@@ -116,7 +131,10 @@ internal actual fun defaultKmpSettings(): KmpSettings {
         settingsFile = settingsFile,
         publicProperties = publicProperties,
         secretStore = secretStore,
-    )
+    ).also { settings ->
+        desktopSettings = settings
+        Runtime.getRuntime().addShutdownHook(Thread({ settings.flush() }, "DesktopSettingsFlush"))
+    }
 }
 
 internal fun migratePublicSecrets(
@@ -156,6 +174,8 @@ internal class DesktopFileSettings(
     private val publicProperties: Properties,
     private val secretStore: SecretStore,
 ) : KmpSettings {
+    private var pendingWrite: ScheduledFuture<*>? = null
+
     @get:Synchronized
     override val keys: Set<String>
         get() = (publicProperties.stringPropertyNames() + secretStore.keys()).toSet()
@@ -273,7 +293,37 @@ internal class DesktopFileSettings(
     }
 
     private fun flushPublic() {
-        atomicStore(settingsFile, publicProperties, "Metrolist desktop settings", deferAccessDenied = true)
+        if (pendingWrite != null) return
+        pendingWrite =
+            settingsWriter.schedule({
+                val snapshot =
+                    synchronized(this) {
+                        pendingWrite = null
+                        publicProperties.clone() as Properties
+                    }
+                try {
+                    storePublic(snapshot)
+                } catch (e: Exception) {
+                    System.err.println("Failed to persist desktop settings: ${e.message}")
+                }
+            }, 250, TimeUnit.MILLISECONDS)
+    }
+
+    fun flush() {
+        val write =
+            synchronized(this) {
+                // Nothing pending: only wait for an in-flight write, so an exiting JVM never rewrites a stale snapshot.
+                val pending = pendingWrite ?: return@synchronized settingsWriter.submit {}
+                pending.cancel(false)
+                pendingWrite = null
+                val snapshot = publicProperties.clone() as Properties
+                settingsWriter.submit { storePublic(snapshot) }
+            }
+        write.get()
+    }
+
+    private fun storePublic(snapshot: Properties) {
+        atomicStore(settingsFile, snapshot, "Metrolist desktop settings", deferAccessDenied = true)
     }
 
     private fun targetProperties(key: String): MutableMap<String, String> =

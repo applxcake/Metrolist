@@ -35,6 +35,7 @@ data class PlaybackUiState(
     val isVideoResolving: Boolean = false,
     val castState: CastState = CastState(),
     val castDevices: List<CastDevice> = emptyList(),
+    val bufferedPositionMs: Long = 0L,
 ) {
     fun canSkipNext(allowSuggestions: Boolean = true): Boolean =
         currentQueueIndex in queue.indices &&
@@ -138,11 +139,6 @@ internal fun preferredPlaybackDurationMs(
     metadataSeconds: Long?,
     nativeDurationMs: Long,
 ): Long = metadataSeconds?.takeIf { it > 0L }?.times(1_000L) ?: nativeDurationMs.coerceAtLeast(0L)
-
-internal fun playbackPositionReachedSeekTarget(
-    positionMs: Long,
-    targetMs: Long?,
-): Boolean = targetMs == null || positionMs in (targetMs - 1_000L)..(targetMs + 1_000L)
 
 internal fun isQualifiedLocalPlay(
     playTimeMs: Long,

@@ -114,14 +114,20 @@ fun StorageSettingsScreen(
     val songLimits = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L) }
     val imageLimits = remember { songLimits.dropLast(1) }
 
-    suspend fun refreshUsage() {
+    suspend fun refreshUsage(scanDownloads: Boolean = true) {
+        val knownDownloads = usage?.downloads
+        if (!scanDownloads && knownDownloads == null) return
         val snapshot =
             withContext(Dispatchers.IO) {
                 val directory = DownloadManager.getDownloadDir()
                 StorageUsage(
                     downloads =
-                        DownloadManager.downloadedFiles.value.sumOf {
-                            File(it.audioFilePath).length() + (it.thumbnailFilePath?.let { path -> File(path).length() } ?: 0L)
+                        if (scanDownloads) {
+                            DownloadManager.downloadedFiles.value.sumOf {
+                                File(it.audioFilePath).length() + (it.thumbnailFilePath?.let { path -> File(path).length() } ?: 0L)
+                            }
+                        } else {
+                            checkNotNull(knownDownloads)
                         },
                     songs = SongCacheManager.getCacheSizeBytes(),
                     images = imageCache.size,
@@ -130,7 +136,7 @@ fun StorageSettingsScreen(
                     videoEntries = resolver.getCacheEntryCount(),
                 ) to SongCacheManager.getMaxCacheSizeMB()
             }
-        usage = snapshot.first
+        usage = if (scanDownloads) snapshot.first else snapshot.first.copy(downloads = checkNotNull(usage).downloads)
         maxSongMb = snapshot.second
     }
 
@@ -152,16 +158,27 @@ fun StorageSettingsScreen(
     }
 
     LaunchedEffect(Unit) {
-        while (true) {
+        DownloadManager.downloadedFiles.collect {
             try {
                 refreshUsage()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 failed = true
-                break
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
             delay(2_000)
+            try {
+                refreshUsage(scanDownloads = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            }
         }
     }
 

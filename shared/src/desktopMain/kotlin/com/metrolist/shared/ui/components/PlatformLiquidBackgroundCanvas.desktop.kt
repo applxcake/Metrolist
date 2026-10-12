@@ -207,7 +207,6 @@ private class DesktopLiquidRenderer : RememberObserver {
         previousArt: LayerArt?,
         crossfadeAlpha: Float,
         rotationTimeMs: Long,
-        reduceVisualEffects: Boolean,
     ) {
         val width = scope.size.width
         val height = scope.size.height
@@ -215,7 +214,7 @@ private class DesktopLiquidRenderer : RememberObserver {
 
         // Cap blur resolution so high-DPI / 4K displays don't exhaust CPU with massive convolution kernels.
         // Bilinear texture sampling during fullscreen upscale preserves identical soft liquid appearance.
-        val maxTargetDim = if (reduceVisualEffects) 96f else 128f
+        val maxTargetDim = 128f
         val aspect = width / height
         val scaledW: Int
         val scaledH: Int
@@ -227,8 +226,8 @@ private class DesktopLiquidRenderer : RememberObserver {
             scaledH = maxTargetDim.roundToInt()
         }
 
-        val blurRadius = if (reduceVisualEffects) 10f else 14f
-        val saturation = if (reduceVisualEffects) 3.5f else 2.5f
+        val blurRadius = 14f
+        val saturation = 2.5f
 
         var current = cache
         if (current == null || current.width != scaledW || current.height != scaledH || current.blurRadius != blurRadius) {
@@ -284,7 +283,6 @@ internal actual fun PlatformLiquidBackgroundCanvas(
     previousArt: LayerArt?,
     crossfadeAlpha: () -> Float,
     rotationTimeMs: () -> Long,
-    reduceVisualEffects: Boolean,
 ) {
     val renderer = remember { DesktopLiquidRenderer() }
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -294,7 +292,6 @@ internal actual fun PlatformLiquidBackgroundCanvas(
             previousArt = previousArt,
             crossfadeAlpha = crossfadeAlpha(),
             rotationTimeMs = rotationTimeMs(),
-            reduceVisualEffects = reduceVisualEffects,
         )
     }
 }

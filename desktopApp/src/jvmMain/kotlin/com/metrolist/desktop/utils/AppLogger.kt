@@ -17,6 +17,7 @@ import java.io.File
 import java.io.OutputStream
 import java.io.PrintStream
 import java.io.PrintWriter
+import java.io.RandomAccessFile
 import java.io.StringWriter
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -374,19 +375,32 @@ object AppLogger {
 
     fun exportLogs(destination: File): Boolean =
         try {
-            val zipFile = ZipOutputStream(destination.outputStream())
-            getLogFiles().forEach { logFile ->
-                val entry = ZipEntry(logFile.name)
-                zipFile.putNextEntry(entry)
-                logFile.inputStream().use { it.copyTo(zipFile) }
-                zipFile.closeEntry()
+            ZipOutputStream(destination.outputStream()).use { zipFile ->
+                getLogFiles().forEach { logFile ->
+                    val entry = ZipEntry(logFile.name)
+                    zipFile.putNextEntry(entry)
+                    logFile.inputStream().use { it.copyTo(zipFile) }
+                    zipFile.closeEntry()
+                }
             }
-            zipFile.close()
             true
         } catch (e: Exception) {
+            runCatching { Files.deleteIfExists(destination.toPath()) }
             error("AppLogger", "Failed to export logs", e)
             false
         }
 
     fun getLogDirectory(): File = logDir
 }
+
+internal fun readLogTail(
+    file: File,
+    maxChars: Int = 10_000,
+): String =
+    RandomAccessFile(file, "r").use { input ->
+        val length = input.length()
+        val bytes = ByteArray(minOf(length, maxChars.toLong() * 4).toInt())
+        input.seek(length - bytes.size)
+        input.readFully(bytes)
+        bytes.decodeToString().takeLast(maxChars)
+    }

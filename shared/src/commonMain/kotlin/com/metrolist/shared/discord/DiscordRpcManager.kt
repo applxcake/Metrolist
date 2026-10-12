@@ -77,9 +77,6 @@ object DiscordRpcManager {
     private val _currentUser = MutableStateFlow<DiscordUser?>(null)
     val currentUser: StateFlow<DiscordUser?> = _currentUser
 
-    private val _settingsChanged = MutableStateFlow(0)
-    val settingsChanged: StateFlow<Int> = _settingsChanged
-
     private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var httpClient: HttpClient? = null
     private var gateway: DiscordGateway? = null
@@ -103,7 +100,6 @@ object DiscordRpcManager {
     )
 
     fun notifySettingsChanged() {
-        _settingsChanged.value++
         currentSongId = null
         currentIsPlaying = false
     }
@@ -479,8 +475,6 @@ object DiscordRpcManager {
                     }
                 }
             }
-
-            else -> {}
         }
     }
 

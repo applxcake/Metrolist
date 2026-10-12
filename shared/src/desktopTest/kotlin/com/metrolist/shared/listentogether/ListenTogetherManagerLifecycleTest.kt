@@ -69,35 +69,6 @@ class ListenTogetherManagerLifecycleTest {
     }
 
     @Test
-    fun `handoff rejects a server URL outside the shared policy`() =
-        runBlocking {
-            val callerScope = CoroutineScope(Job() + Dispatchers.Unconfined)
-            val client = HttpClient(MockEngine { error("An invalid handoff must not connect") })
-            val manager = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
-            val originalUrl = manager.serverUrl.value
-            try {
-                assertFalse(
-                    manager.resumeFromHandoff(
-                        ListenTogetherResumeBundle(
-                            sessionToken = "session",
-                            roomCode = "ROOM1234",
-                            username = "Listener",
-                            serverUrl = "ws://127.0.0.1/ws",
-                            sessionAgeMs = 0L,
-                            roleHint = ListenTogetherRoomRole.HOST,
-                        ),
-                    ),
-                )
-                assertEquals(originalUrl, manager.serverUrl.value)
-                assertFalse(manager.hasActiveOrPendingRoom)
-            } finally {
-                manager.close()
-                client.close()
-                callerScope.cancel()
-            }
-        }
-
-    @Test
     fun `device follower cannot create join or restore an independent room`() {
         val callerScope = CoroutineScope(Job() + Dispatchers.Unconfined)
         val client = HttpClient(MockEngine { error("A follower must not connect independently") })
@@ -550,179 +521,6 @@ class ListenTogetherManagerLifecycleTest {
         }
 
     @Test
-    fun `room handoff waits for old socket and trusts the server guest role`() =
-        runBlocking {
-            val server = HandoffTestServer(reconnectAsHost = false)
-            val client = loopbackClient(server.port())
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
-            val successor = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
-            try {
-                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
-                oldManager.createRoom("Listener")
-                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
-
-                val bundle = requireNotNull(oldManager.exportResumeBundle())
-                assertEquals("handoff-session", bundle.sessionToken)
-                assertEquals("ROOM123", bundle.roomCode)
-                assertEquals("Listener", bundle.username)
-                assertEquals(ListenTogetherRoomRole.HOST, bundle.roleHint)
-                assertTrue(bundle.sessionAgeMs >= 0L)
-
-                val resumed = async { successor.resumeFromHandoff(bundle) }
-                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
-                withTimeout(5_000L.milliseconds) {
-                    successor.connectionState.first { it == ListenTogetherConnectionState.RECONNECTING }
-                }
-                assertFalse(resumed.isCompleted)
-                assertFalse(successor.isInRoom.value)
-
-                assertTrue(withTimeout(5_000L.milliseconds) { oldManager.detachForHandoff() })
-                assertFalse(oldManager.hasActiveOrPendingRoom)
-                assertEquals(null, oldManager.exportResumeBundle())
-                assertEquals(ListenTogetherConnectionState.DISCONNECTED, oldManager.connectionState.value)
-                assertEquals("", Settings.shared.listenTogetherDesktopSession)
-
-                assertTrue(withTimeout(8_000L.milliseconds) { resumed.await() })
-                assertTrue(successor.isInRoom.value)
-                assertEquals(ListenTogetherRoomRole.GUEST, successor.role.value)
-                assertTrue(successor.resumeFromHandoff(bundle))
-                assertEquals(2, server.reconnectRequests.value)
-                assertEquals(0, server.leaveRequests.get())
-            } finally {
-                oldManager.close()
-                successor.close()
-                client.close()
-                callerScope.cancel()
-                server.stop()
-            }
-        }
-
-    @Test
-    fun `unexpected handoff imports the bundle and trusts the server host role`() =
-        runBlocking {
-            val reconnectGate = CompletableDeferred<Unit>()
-            val server = HandoffTestServer(reconnectAsHost = true, reconnectGate = reconnectGate)
-            val client = loopbackClient(server.port())
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
-            val successor = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
-            try {
-                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
-                oldManager.createRoom("Listener")
-                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
-                val bundle = requireNotNull(oldManager.exportResumeBundle()).copy(roleHint = ListenTogetherRoomRole.GUEST)
-
-                oldManager.close()
-                withTimeout(5_000L.milliseconds) { server.sessionDisconnects.first { it >= 1 } }
-                val resumed = async { successor.resumeFromHandoff(bundle) }
-                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
-                val duplicateResume = async { successor.resumeFromHandoff(bundle) }
-
-                assertFalse(resumed.isCompleted)
-                assertFalse(duplicateResume.isCompleted)
-                assertEquals(1, server.reconnectRequests.value)
-                assertEquals("", Settings.shared.listenTogetherDesktopSession)
-                reconnectGate.complete(Unit)
-
-                assertTrue(withTimeout(5_000L.milliseconds) { resumed.await() })
-                assertTrue(withTimeout(5_000L.milliseconds) { duplicateResume.await() })
-                assertEquals(ListenTogetherRoomRole.HOST, successor.role.value)
-                assertTrue(Settings.shared.listenTogetherDesktopSession.isNotBlank())
-                assertEquals(0, server.leaveRequests.get())
-            } finally {
-                reconnectGate.complete(Unit)
-                oldManager.close()
-                successor.close()
-                client.close()
-                callerScope.cancel()
-                server.stop()
-            }
-        }
-
-    @Test
-    fun `restored disconnected session reconnects before handoff succeeds`() =
-        runBlocking {
-            val reconnectGate = CompletableDeferred<Unit>()
-            val server = HandoffTestServer(reconnectAsHost = true, reconnectGate = reconnectGate)
-            val client = loopbackClient(server.port())
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
-            var successor: ListenTogetherManager? = null
-            try {
-                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
-                oldManager.createRoom("Listener")
-                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
-                val bundle = requireNotNull(oldManager.exportResumeBundle())
-
-                oldManager.close()
-                withTimeout(5_000L.milliseconds) { server.sessionDisconnects.first { it >= 1 } }
-                val restoredManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
-                successor = restoredManager
-
-                val resumed = async { restoredManager.resumeFromHandoff(bundle) }
-                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
-                assertFalse(resumed.isCompleted)
-                assertFalse(restoredManager.isInRoom.value)
-
-                reconnectGate.complete(Unit)
-                assertTrue(withTimeout(5_000L.milliseconds) { resumed.await() })
-                assertTrue(restoredManager.isInRoom.value)
-                assertEquals(ListenTogetherRoomRole.HOST, restoredManager.role.value)
-            } finally {
-                reconnectGate.complete(Unit)
-                oldManager.close()
-                successor?.close()
-                client.close()
-                callerScope.cancel()
-                server.stop()
-            }
-        }
-
-    @Test
-    fun `room handoff returns false after fifteen reconnect retries`() =
-        runBlocking {
-            val server = HandoffTestServer(alwaysPending = true)
-            val port = server.port()
-            val client = loopbackClient(port)
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val manager =
-                handoffManager(
-                    callerScope,
-                    client,
-                    sessionPersistenceEnabled = true,
-                    reconnectDelayMillis = 10L,
-                    handoffResponseTimeoutMs = 250L,
-                )
-            val bundle =
-                ListenTogetherResumeBundle(
-                    sessionToken = "handoff-session",
-                    roomCode = "ROOM123",
-                    username = "Listener",
-                    serverUrl = "wss://127.0.0.1:$port/ws",
-                    sessionAgeMs = 1L,
-                    roleHint = ListenTogetherRoomRole.HOST,
-                )
-            try {
-                val finalRetry =
-                    async {
-                        manager.events.first { it is ListenTogetherEvent.Reconnecting && it.attempt == 15 }
-                    }
-                assertFalse(withTimeout(10_000L.milliseconds) { manager.resumeFromHandoff(bundle) })
-                withTimeout(1_000L.milliseconds) { finalRetry.await() }
-                assertTrue(server.reconnectRequests.value in 1..16)
-                assertFalse(manager.hasActiveOrPendingRoom)
-                assertFalse(manager.isInRoom.value)
-                assertEquals("", Settings.shared.listenTogetherDesktopSession)
-            } finally {
-                manager.close()
-                client.close()
-                callerScope.cancel()
-                server.stop()
-            }
-        }
-
-    @Test
     fun `restored session clears persisted state after fifteen server rejections`() =
         runBlocking {
             val server = HandoffTestServer()
@@ -973,7 +771,6 @@ class ListenTogetherManagerLifecycleTest {
         sessionPersistenceEnabled: Boolean,
         reconnectDelayMillis: Long = 1_000L,
         roomRequestTimeoutMs: Long = 5 * 60_000L,
-        handoffResponseTimeoutMs: Long = 15_000L,
     ) = ListenTogetherManager(
         callerScope = callerScope,
         httpClient = client,
@@ -985,7 +782,6 @@ class ListenTogetherManagerLifecycleTest {
         sessionPersistenceEnabled = sessionPersistenceEnabled,
         reconnectDelayMillis = { reconnectDelayMillis },
         roomRequestTimeoutMs = roomRequestTimeoutMs,
-        handoffResponseTimeoutMs = handoffResponseTimeoutMs,
     )
 
     private class HandoffTestServer(

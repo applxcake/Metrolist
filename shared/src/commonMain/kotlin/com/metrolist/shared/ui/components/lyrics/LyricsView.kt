@@ -113,7 +113,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -926,7 +925,7 @@ fun LyricsView(
                                 ) {
                                     when (listItem) {
                                         is LyricsListItem.Indicator -> {
-                                            val inGap by remember(listItem) {
+                                            val inGap by remember(listItem, lyricsPositionState) {
                                                 derivedStateOf {
                                                     lyricsPositionState.value in listItem.gapStartMs until listItem.gapEndMs
                                                 }

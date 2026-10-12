@@ -61,7 +61,6 @@ androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", vers
 
 components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
 composenativetray = { module = "dev.nucleusframework:composenativetray", version.ref = "composenativetray" }
-notifications = { module = "dev.nucleusframework:nucleus.notification-common", version.ref = "nucleusframework" }
 mediacontrols = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleusframework" }
 windowstaskbar = { module = "dev.nucleusframework:nucleus.launcher-windows", version.ref = "nucleusframework" }
 sharesheet = { module = "dev.nucleusframework:nucleus.share", version.ref = "nucleusframework" }

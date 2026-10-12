@@ -24,40 +24,4 @@ class DeviceConnectDeviceOrderTest {
         assertEquals(listOf("c", "b", "a"), restored.pairsFor(identity).map { it.peerDeviceId })
         assertEquals(listOf("a", "b", "c"), restored.pairsFor(other).map { it.peerDeviceId })
     }
-
-    @Test
-    fun availableDevicesKeepOnlineFirstAndUsageOrderWithinEachGroup() {
-        val state =
-            DeviceConnectManager.State(
-                pairedDevices =
-                    listOf("a", "b", "c", "d", "member").map {
-                        DeviceConnectManager.PairedDevice(it, it)
-                    },
-                peers =
-                    listOf("d", "b", "a", "member").map {
-                        DeviceConnectManager.PeerDevice(
-                            id = it,
-                            name = it,
-                            host = "localhost",
-                            port = 1,
-                            state =
-                                if (it == "a") {
-                                    DeviceConnectManager.PeerState.DISCONNECTED
-                                } else {
-                                    DeviceConnectManager.PeerState.DISCOVERED
-                                },
-                        )
-                    },
-            )
-        val (online, offline) = state.availableDevices(setOf("member"))
-        assertEquals(listOf("b", "d"), online.map { it.id })
-        assertEquals(listOf("a", "c"), offline.map { it.deviceId })
-        val (nowOnline, nowOffline) =
-            state
-                .copy(
-                    peers = state.peers.map { it.copy(state = DeviceConnectManager.PeerState.DISCOVERED) },
-                ).availableDevices(setOf("member"))
-        assertEquals(listOf("a", "b", "d"), nowOnline.map { it.id })
-        assertEquals(listOf("c"), nowOffline.map { it.deviceId })
-    }
 }

@@ -7,6 +7,67 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.menu_about_metrolist
+import com.metrolist.shared.generated.resources.menu_add_to_playlist
+import com.metrolist.shared.generated.resources.menu_add_to_queue
+import com.metrolist.shared.generated.resources.menu_application_logs
+import com.metrolist.shared.generated.resources.menu_back
+import com.metrolist.shared.generated.resources.menu_close_window
+import com.metrolist.shared.generated.resources.menu_copy
+import com.metrolist.shared.generated.resources.menu_copy_link
+import com.metrolist.shared.generated.resources.menu_create_station
+import com.metrolist.shared.generated.resources.menu_cut
+import com.metrolist.shared.generated.resources.menu_decrease_volume
+import com.metrolist.shared.generated.resources.menu_download
+import com.metrolist.shared.generated.resources.menu_enter_full_screen
+import com.metrolist.shared.generated.resources.menu_exit_full_screen
+import com.metrolist.shared.generated.resources.menu_forward
+import com.metrolist.shared.generated.resources.menu_fullscreen_player
+import com.metrolist.shared.generated.resources.menu_go_to_current_song
+import com.metrolist.shared.generated.resources.menu_hide_lyrics
+import com.metrolist.shared.generated.resources.menu_hide_playing_next
+import com.metrolist.shared.generated.resources.menu_history
+import com.metrolist.shared.generated.resources.menu_increase_volume
+import com.metrolist.shared.generated.resources.menu_keyboard_shortcuts
+import com.metrolist.shared.generated.resources.menu_library
+import com.metrolist.shared.generated.resources.menu_love_song
+import com.metrolist.shared.generated.resources.menu_minimize
+import com.metrolist.shared.generated.resources.menu_miniplayer
+import com.metrolist.shared.generated.resources.menu_mute
+import com.metrolist.shared.generated.resources.menu_new_playlist
+import com.metrolist.shared.generated.resources.menu_next
+import com.metrolist.shared.generated.resources.menu_paste
+import com.metrolist.shared.generated.resources.menu_pause
+import com.metrolist.shared.generated.resources.menu_play
+import com.metrolist.shared.generated.resources.menu_play_next
+import com.metrolist.shared.generated.resources.menu_previous
+import com.metrolist.shared.generated.resources.menu_redo
+import com.metrolist.shared.generated.resources.menu_reload
+import com.metrolist.shared.generated.resources.menu_remove_download
+import com.metrolist.shared.generated.resources.menu_repeat
+import com.metrolist.shared.generated.resources.menu_report_issue
+import com.metrolist.shared.generated.resources.menu_select_all
+import com.metrolist.shared.generated.resources.menu_set_volume_maximum
+import com.metrolist.shared.generated.resources.menu_set_volume_minimum
+import com.metrolist.shared.generated.resources.menu_share
+import com.metrolist.shared.generated.resources.menu_show_album_in_library
+import com.metrolist.shared.generated.resources.menu_show_artist_in_library
+import com.metrolist.shared.generated.resources.menu_show_in_youtube_music
+import com.metrolist.shared.generated.resources.menu_show_lyrics
+import com.metrolist.shared.generated.resources.menu_show_playing_next
+import com.metrolist.shared.generated.resources.menu_shuffle
+import com.metrolist.shared.generated.resources.menu_sign_in
+import com.metrolist.shared.generated.resources.menu_sign_out
+import com.metrolist.shared.generated.resources.menu_stats
+import com.metrolist.shared.generated.resources.menu_stop
+import com.metrolist.shared.generated.resources.menu_switch_account
+import com.metrolist.shared.generated.resources.menu_undo
+import com.metrolist.shared.generated.resources.menu_unlove_song
+import com.metrolist.shared.generated.resources.menu_unmute
+import com.metrolist.shared.generated.resources.menu_zoom
+import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
@@ -21,7 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
@@ -150,79 +210,72 @@ object MacMenuBarTemplateHelper {
     private var menuDelegateInstance: Pointer? = null
     private var menuWillOpenCallbackHolder: MenuWillOpenCallback? = null
 
-    // Comprehensive mapping of menu item titles to native macOS SF Symbols (Apple Music style)
-    private val sfSymbolMap =
+    @Volatile
+    private var sfSymbolMap: Map<String, String> = emptyMap()
+
+    private val symbolResources =
         mapOf(
-            // Controls
-            "Play" to "play.fill",
-            "Pause" to "pause.fill",
-            "Stop" to "stop.fill",
-            "Next" to "forward.end.fill",
-            "Previous" to "backward.end.fill",
-            "Go to Current Song" to "music.note",
-            "Set Volume to Maximum" to "speaker.wave.3.fill",
-            "Set Volume to Minimum" to "speaker.wave.1.fill",
-            "Increase Volume" to "speaker.wave.3",
-            "Decrease Volume" to "speaker.wave.1",
-            "Mute" to "speaker.slash.fill",
-            "Unmute" to "speaker.wave.2.fill",
-            "Shuffle" to "shuffle",
-            "Repeat" to "repeat",
-            "Back" to "chevron.left",
-            "Forward" to "chevron.right",
-            // Song
-            "New Playlist" to "music.badge.plus",
-            "Create playlist" to "music.badge.plus",
-            "Add to Playlist" to "plus.circle",
-            "Share" to "square.and.arrow.up",
-            "Copy Link" to "link",
-            "Play Next" to "text.line.first.and.arrowtriangle.forward",
-            "Add to Queue" to "text.badge.plus",
-            "Create Station" to "dot.radiowaves.left.and.right",
-            "Show Artist in Library" to "person",
-            "Show Album in Library" to "opticaldisc",
-            "Show in YouTube Music" to "music.note",
-            "Add to Liked Songs" to "heart",
-            "Remove from Liked Songs" to "heart.fill",
-            "Download" to "arrow.down.circle",
-            "Remove Download" to "checkmark.circle.fill",
-            // View
-            "Show Lyrics" to "quote.bubble",
-            "Hide Lyrics" to "quote.bubble.fill",
-            "Show Playing Next" to "list.bullet",
-            "Hide Playing Next" to "list.bullet",
-            "Fullscreen Player" to "arrow.up.left.and.arrow.down.right",
-            "Home" to "house",
-            "Library" to "books.vertical",
-            "History" to "clock",
-            "Stats" to "chart.bar",
-            "Enter Full Screen" to "arrow.up.left.and.arrow.down.right",
-            "Exit Full Screen" to "arrow.down.right.and.arrow.up.left",
-            // File & Edit & Window & Account & Help
-            "Search" to "magnifyingglass",
-            "Reload" to "arrow.clockwise",
-            "Settings" to "gearshape",
-            "Settings…" to "gearshape",
-            "Close Window" to "xmark",
-            "Undo" to "arrow.uturn.backward",
-            "Redo" to "arrow.uturn.forward",
-            "Cut" to "scissors",
-            "Copy" to "doc.on.doc",
-            "Paste" to "doc.on.clipboard",
-            "Select All" to "selection.pin.in.out",
-            "Minimize" to "minus",
-            "Zoom" to "arrow.up.left.and.arrow.down.right",
-            "MiniPlayer" to "pip",
-            "Switch Account…" to "arrow.triangle.2.circlepath",
-            "Switch Account" to "arrow.triangle.2.circlepath",
-            "Sign Out" to "rectangle.portrait.and.arrow.right",
-            "Sign In…" to "person.crop.circle.badge.plus",
-            "Sign In" to "person.crop.circle.badge.plus",
-            "Keyboard Shortcuts" to "command",
-            "Application Logs" to "doc.text",
-            "Report an Issue…" to "ladybug",
-            "Report an Issue" to "ladybug",
-            "About Metrolist" to "info.circle",
+            Res.string.menu_play to "play.fill",
+            Res.string.menu_pause to "pause.fill",
+            Res.string.menu_stop to "stop.fill",
+            Res.string.menu_next to "forward.end.fill",
+            Res.string.menu_previous to "backward.end.fill",
+            Res.string.menu_go_to_current_song to "music.note",
+            Res.string.menu_set_volume_maximum to "speaker.wave.3.fill",
+            Res.string.menu_set_volume_minimum to "speaker.wave.1.fill",
+            Res.string.menu_increase_volume to "speaker.wave.3",
+            Res.string.menu_decrease_volume to "speaker.wave.1",
+            Res.string.menu_mute to "speaker.slash.fill",
+            Res.string.menu_unmute to "speaker.wave.2.fill",
+            Res.string.menu_shuffle to "shuffle",
+            Res.string.menu_repeat to "repeat",
+            Res.string.menu_back to "chevron.left",
+            Res.string.menu_forward to "chevron.right",
+            Res.string.menu_new_playlist to "music.badge.plus",
+            Res.string.menu_add_to_playlist to "plus.circle",
+            Res.string.menu_share to "square.and.arrow.up",
+            Res.string.menu_copy_link to "link",
+            Res.string.menu_play_next to "text.line.first.and.arrowtriangle.forward",
+            Res.string.menu_add_to_queue to "text.badge.plus",
+            Res.string.menu_create_station to "dot.radiowaves.left.and.right",
+            Res.string.menu_show_artist_in_library to "person",
+            Res.string.menu_show_album_in_library to "opticaldisc",
+            Res.string.menu_show_in_youtube_music to "music.note",
+            Res.string.menu_love_song to "heart",
+            Res.string.menu_unlove_song to "heart.fill",
+            Res.string.menu_download to "arrow.down.circle",
+            Res.string.menu_remove_download to "checkmark.circle.fill",
+            Res.string.menu_show_lyrics to "quote.bubble",
+            Res.string.menu_hide_lyrics to "quote.bubble.fill",
+            Res.string.menu_show_playing_next to "list.bullet",
+            Res.string.menu_hide_playing_next to "list.bullet",
+            Res.string.menu_fullscreen_player to "arrow.up.left.and.arrow.down.right",
+            Res.string.home to "house",
+            Res.string.menu_library to "books.vertical",
+            Res.string.menu_history to "clock",
+            Res.string.menu_stats to "chart.bar",
+            Res.string.menu_enter_full_screen to "arrow.up.left.and.arrow.down.right",
+            Res.string.menu_exit_full_screen to "arrow.down.right.and.arrow.up.left",
+            Res.string.search to "magnifyingglass",
+            Res.string.menu_reload to "arrow.clockwise",
+            Res.string.settings to "gearshape",
+            Res.string.menu_close_window to "xmark",
+            Res.string.menu_undo to "arrow.uturn.backward",
+            Res.string.menu_redo to "arrow.uturn.forward",
+            Res.string.menu_cut to "scissors",
+            Res.string.menu_copy to "doc.on.doc",
+            Res.string.menu_paste to "doc.on.clipboard",
+            Res.string.menu_select_all to "selection.pin.in.out",
+            Res.string.menu_minimize to "minus",
+            Res.string.menu_zoom to "arrow.up.left.and.arrow.down.right",
+            Res.string.menu_miniplayer to "pip",
+            Res.string.menu_switch_account to "arrow.triangle.2.circlepath",
+            Res.string.menu_sign_out to "rectangle.portrait.and.arrow.right",
+            Res.string.menu_sign_in to "person.crop.circle.badge.plus",
+            Res.string.menu_keyboard_shortcuts to "command",
+            Res.string.menu_application_logs to "doc.text",
+            Res.string.menu_report_issue to "ladybug",
+            Res.string.menu_about_metrolist to "info.circle",
         )
 
     fun applyNativeIconsAndTemplates() {
@@ -230,6 +283,8 @@ object MacMenuBarTemplateHelper {
         syncJob?.cancel()
         syncJob =
             scope.launch {
+                sfSymbolMap = symbolResources.entries.associate { (resource, symbol) -> getString(resource) to symbol }
+                cachedUserLabel = getString(Res.string.user)
                 // Fetch avatar image if user is signed in
                 val avatarUrl = AuthState.profilePicUrl ?: Settings.shared.accountThumbnail.takeIf { it.isNotBlank() }
                 if (!avatarUrl.isNullOrBlank()) {
@@ -363,6 +418,7 @@ object MacMenuBarTemplateHelper {
         val objc = libObjC ?: return
         if (menu == null) return
 
+        var userAvatarNsImage: Pointer? = null
         try {
             val itemArraySel = objc.sel_registerName("itemArray") ?: return
             val countSel = objc.sel_registerName("count") ?: return
@@ -386,10 +442,11 @@ object MacMenuBarTemplateHelper {
 
             fun toNSString(str: String): Pointer? {
                 val bytes = str.toByteArray(Charsets.UTF_8)
-                val mem = Memory(bytes.size.toLong() + 1)
-                mem.write(0, bytes, 0, bytes.size)
-                mem.setByte(bytes.size.toLong(), 0.toByte())
-                return invokeMsgSendPointer(nsStringClass, stringWithUTF8Sel, mem)
+                return Memory(bytes.size.toLong() + 1).use { mem ->
+                    mem.write(0, bytes, 0, bytes.size)
+                    mem.setByte(bytes.size.toLong(), 0.toByte())
+                    invokeMsgSendPointer(nsStringClass, stringWithUTF8Sel, mem)
+                }
             }
 
             fun getSystemSymbol(name: String): Pointer? {
@@ -401,14 +458,14 @@ object MacMenuBarTemplateHelper {
             fun createAvatarImage(): Pointer? {
                 if (avatarBytes == null || avatarBytes.isEmpty()) return null
                 if (nsDataClass == null || dataWithBytesSel == null || allocSel == null || initWithDataSel == null) return null
-                val mem = Memory(avatarBytes.size.toLong())
-                mem.write(0, avatarBytes, 0, avatarBytes.size)
-                val nsData = invokeMsgSendPointer(nsDataClass, dataWithBytesSel, mem, avatarBytes.size.toLong()) ?: return null
+                val nsData =
+                    Memory(avatarBytes.size.toLong()).use { mem ->
+                        mem.write(0, avatarBytes, 0, avatarBytes.size)
+                        invokeMsgSendPointer(nsDataClass, dataWithBytesSel, mem, avatarBytes.size.toLong())
+                    } ?: return null
                 val uninitImg = invokeMsgSendPointer(nsImageClass, allocSel) ?: return null
                 return invokeMsgSendPointer(uninitImg, initWithDataSel, nsData)
             }
-
-            val userAvatarNsImage = createAvatarImage()
 
             val items = invokeMsgSendPointer(menu, itemArraySel) ?: return
             val count = invokeMsgSendLong(items, countSel)
@@ -426,8 +483,9 @@ object MacMenuBarTemplateHelper {
                     val currentAccount = Settings.shared.accountName
                     val isUserAccountItem =
                         (currentAccount.isNotBlank() && rawTitle == currentAccount) ||
-                            rawTitle == (cachedUserLabel ?: runBlocking { getString(Res.string.user) }.also { cachedUserLabel = it })
+                            rawTitle == cachedUserLabel
 
+                    if (isUserAccountItem && userAvatarNsImage == null) userAvatarNsImage = createAvatarImage()
                     if (isUserAccountItem && userAvatarNsImage != null) {
                         invokeMsgSendPointer(userAvatarNsImage, setTemplateSel, false)
                         invokeMsgSendPointer(item, setImageSel, userAvatarNsImage)
@@ -465,6 +523,8 @@ object MacMenuBarTemplateHelper {
                 }
             }
         } catch (_: Throwable) {
+        } finally {
+            invokeMsgSendPointer(userAvatarNsImage, objc.sel_registerName("release"))
         }
     }
 }

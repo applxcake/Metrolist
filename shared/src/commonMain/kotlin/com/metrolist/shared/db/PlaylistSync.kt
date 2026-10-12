@@ -28,45 +28,46 @@ suspend fun MusicDatabase.preserveKnownPlaylistEditability(
     }
 }
 
-suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) {
-    val dao = dao()
-    val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-    remotePlaylists.forEach { item ->
-        val existing = dao.findPlaylistEntity(item.id)
-        dao.upsert(
-            existing?.copy(
-                name = item.title,
-                browseId = item.id.removePrefix("VL"),
-                thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
-                remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull() ?: existing.remoteSongCount,
-                playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
-                radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
-                isEditable = item.isEditable,
-                description = item.description ?: existing.description,
-                bookmarkedAt = existing.bookmarkedAt ?: now,
-            ) ?: PlaylistEntity(
-                name = item.title,
-                browseId = item.id.removePrefix("VL"),
-                thumbnailUrl = item.thumbnail,
-                remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull(),
-                playEndpointParams = item.playEndpointParams,
-                radioEndpointParams = item.radioEndpointParams,
-                isEditable = item.isEditable,
-                description = item.description,
-                bookmarkedAt = now,
-            ),
-        )
+suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) =
+    withDatabaseTransaction {
+        val dao = dao()
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        remotePlaylists.forEach { item ->
+            val existing = dao.findPlaylistEntity(item.id)
+            dao.upsert(
+                existing?.copy(
+                    name = item.title,
+                    browseId = item.id.removePrefix("VL"),
+                    thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
+                    remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull() ?: existing.remoteSongCount,
+                    playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
+                    radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
+                    isEditable = item.isEditable,
+                    description = item.description ?: existing.description,
+                    bookmarkedAt = existing.bookmarkedAt ?: now,
+                ) ?: PlaylistEntity(
+                    name = item.title,
+                    browseId = item.id.removePrefix("VL"),
+                    thumbnailUrl = item.thumbnail,
+                    remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull(),
+                    playEndpointParams = item.playEndpointParams,
+                    radioEndpointParams = item.radioEndpointParams,
+                    isEditable = item.isEditable,
+                    description = item.description,
+                    bookmarkedAt = now,
+                ),
+            )
+        }
     }
-}
 
 suspend fun MusicDatabase.cacheRemotePlaylist(
     requestedId: String,
     playlist: PlaylistItem,
     songs: List<SongItem>,
-) {
+) = withDatabaseTransaction {
     val dao = dao()
     val existing = dao.findPlaylistEntity(requestedId)
-    if (existing != null && existing.browseId == null) return
+    if (existing != null && existing.browseId == null) return@withDatabaseTransaction
     val entity =
         (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
             name = playlist.title,
@@ -78,12 +79,10 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
             isAutoSync = true,
         )
-    withDatabaseTransaction {
-        dao.upsert(entity)
-        dao.clearPlaylist(entity.id)
-        songs.forEachIndexed { index, song ->
-            dao.upsertHistorySong(song)
-            dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
-        }
+    dao.upsert(entity)
+    dao.clearPlaylist(entity.id)
+    songs.forEachIndexed { index, song ->
+        dao.upsertHistorySong(song)
+        dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
     }
 }

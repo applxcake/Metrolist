@@ -57,7 +57,8 @@ object PodcastState {
         AppState.scope.launch {
             val saved = !current.saved
             if (GlobalYouTubeRepository.instance.setPodcastSaved(current.podcast.id, saved)) {
-                page = page?.takeIf { it.podcast.id == current.podcast.id }?.copy(saved = saved)
+                val latest = page?.takeIf { it.podcast.id == current.podcast.id } ?: return@launch
+                page = latest.copy(saved = saved)
             }
         }
     }
@@ -67,10 +68,8 @@ object PodcastState {
         AppState.scope.launch {
             val database = GlobalContext.get().get<MusicDatabase>()
             PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
-                page =
-                    page?.takeIf { it.podcast.id == current.podcast.id }?.let { latest ->
-                        latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
-                    }
+                val latest = page?.takeIf { it.podcast.id == current.podcast.id } ?: return@onSuccess
+                page = latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
             }
         }
     }

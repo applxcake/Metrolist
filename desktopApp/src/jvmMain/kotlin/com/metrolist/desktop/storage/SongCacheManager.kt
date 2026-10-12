@@ -214,12 +214,6 @@ object SongCacheManager {
 
     fun isSongCached(songId: String): Boolean = songId in _cachedSongIds.value
 
-    fun getCachedFilePath(songId: String): String? =
-        _cachedSongs.value
-            .find { it.songId == songId }
-            ?.takeIf { isSongCached(songId) }
-            ?.filePath
-
     fun getCachedPlaybackResource(songId: String): PlaybackResource? =
         _cachedSongs.value
             .find { it.songId == songId }

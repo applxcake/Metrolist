@@ -240,6 +240,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.painterResource
@@ -319,7 +320,9 @@ fun MobileApp(
         }
     val homeState by homeViewModel.uiState.collectAsState()
     val searchState by searchViewModel.uiState.collectAsState()
-    val playerState by playbackController.state.collectAsState()
+    val playerState by remember(playbackController) {
+        playbackController.state.map { it.copy(positionMs = 0L, bufferedPositionMs = 0L) }.distinctUntilChanged()
+    }.collectAsState(initial = playbackController.state.value.copy(positionMs = 0L, bufferedPositionMs = 0L))
     val listenTogetherRole by listenTogetherManager.role.collectAsState()
     val inListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
     val isListenTogetherGuest = inListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
@@ -386,7 +389,7 @@ fun MobileApp(
     val systemDark = isSystemInDarkTheme()
 
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
-    val cachedAudio by database.dao().cachedAudio().collectAsState(initial = emptyList())
+    val cachedAudio by remember(database) { database.dao().cachedAudio() }.collectAsState(initial = emptyList())
     val cachedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableCachedAudio).mapTo(mutableSetOf()) { it.songId } }
     val downloadedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableDownload).mapTo(mutableSetOf()) { it.songId } }
     val isOffline = !playbackNetworkState.connected
@@ -618,7 +621,7 @@ fun MobileApp(
             ),
         ).filter { it.key in visibleTabRoutes }
 
-    val playbackState by playbackController.state.collectAsState()
+    val playbackState = playerState
     val artworkSeedColor =
         rememberArtworkSeedColor(
             playbackState.currentSong
@@ -790,6 +793,7 @@ fun MobileApp(
                         }
                     },
                     bottomBar = {
+                        val positionMs by playerSession.currentPosition.collectAsState()
                         playbackState.currentSong?.let { song ->
                             val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
                             val isLiked = likedSongs.any { it.id == song.id }
@@ -823,7 +827,7 @@ fun MobileApp(
                                     song = song,
                                     isPlaying = playbackState.isPlaying,
                                     isLoading = playbackState.isLoading,
-                                    positionMs = playbackState.positionMs,
+                                    positionMs = positionMs,
                                     durationMs = playbackState.durationMs,
                                     isLiked = isLiked,
                                     onLike = { SongLikeState.toggleLike(song) },

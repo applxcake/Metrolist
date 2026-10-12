@@ -52,7 +52,7 @@ class PlaybackStatePersistenceTest {
                         validatedLocalMediaUrl(reference, directory)
                     }
                 val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
-                val songs = manager.resolveCsvTracks(tracks)
+                val songs = manager.resolveImportTracks(tracks, null, null).map { it.second }.distinctBy { it.id }
                 val playlist =
                     manager
                         .import("Local files", songs, PlaylistImportManager.Destination.NewLocal)

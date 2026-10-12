@@ -6,12 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 
-internal fun accumulateQueueMove(
-    pending: Pair<Int, Int>?,
-    from: Int,
-    to: Int,
-): Pair<Int, Int> = (pending?.first ?: from) to to
-
 data class MusicQueueEntry(
     val key: Long,
     val song: SongItem,
@@ -221,19 +215,6 @@ class MusicQueue {
         publishItems(displayedEntries.indexOf(current))
     }
 
-    /** Moves two still-upcoming occurrences after resolving their current positions. */
-    fun moveUpcoming(
-        fromKey: Long,
-        toKey: Long,
-    ): Boolean {
-        val from = displayedEntries.indexOfFirst { it.key == fromKey }
-        val to = displayedEntries.indexOfFirst { it.key == toKey }
-        val firstUpcoming = _currentIndex.value + 1
-        if (from < firstUpcoming || to < firstUpcoming || from == to) return false
-        move(from, to)
-        return true
-    }
-
     fun updateItems(updates: Map<Int, SongItem>) {
         if (updates.isEmpty()) return
         updates.forEach { (index, song) -> displayedEntries.getOrNull(index)?.song = song }
@@ -247,11 +228,6 @@ class MusicQueue {
         displayedEntries = prefix + entries
         originalEntries = originalEntries.filter { it in retained } + entries
         publishItems()
-    }
-
-    fun removeUpcoming(key: Long): QueueRemoval? {
-        val index = displayedEntries.indexOfFirst { it.key == key }
-        return index.takeIf { it > _currentIndex.value }?.let { removeAt(setOf(it)) }
     }
 
     fun removeAt(indices: Set<Int>): QueueRemoval? {

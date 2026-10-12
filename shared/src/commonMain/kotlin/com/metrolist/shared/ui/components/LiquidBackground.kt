@@ -41,7 +41,6 @@ internal expect fun PlatformLiquidBackgroundCanvas(
     previousArt: LayerArt?,
     crossfadeAlpha: () -> Float,
     rotationTimeMs: () -> Long,
-    reduceVisualEffects: Boolean,
 )
 
 private val liquidArtCache = mutableMapOf<String, LayerArt>()
@@ -63,7 +62,6 @@ private fun cacheLiquidArt(
 fun LiquidBackground(
     artworkUrl: String?,
     modifier: Modifier = Modifier,
-    reduceVisualEffects: Boolean = false,
     isLyricsVisible: Boolean = false,
     animate: Boolean = true,
 ) {
@@ -92,7 +90,7 @@ fun LiquidBackground(
             Animatable(if (activeArt != null && previousArt != null) 0f else 1f)
         }
 
-    LaunchedEffect(painterState, reduceVisualEffects) {
+    LaunchedEffect(painterState) {
         val state = painterState
         if (state is AsyncImagePainter.State.Success) {
             val newPainter = state.painter
@@ -106,7 +104,7 @@ fun LiquidBackground(
             lastRenderedArt = newArt
 
             val prev = activeArt ?: previousArt
-            if (!reduceVisualEffects && prev != null && (prev.painter != newPainter || prev.image != state.result.image)) {
+            if (prev != null && (prev.painter != newPainter || prev.image != state.result.image)) {
                 previousArt = prev
                 activeArt = newArt
                 crossfadeAlpha.snapTo(0f)
@@ -122,8 +120,8 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     val rotationTimeMs = remember { mutableLongStateOf(globalLiquidRotationTimeMs) }
-    LaunchedEffect(animate, reduceVisualEffects) {
-        if (!animate || reduceVisualEffects) return@LaunchedEffect
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
         val origin = withFrameMillis { it } - rotationTimeMs.longValue
         while (true) {
             withPlaybackAnimationFrame(50.milliseconds) {
@@ -152,7 +150,6 @@ fun LiquidBackground(
                 previousArt = currentPrev,
                 crossfadeAlpha = { if (hasActive) crossfadeAlpha.value else 1f },
                 rotationTimeMs = readRotation,
-                reduceVisualEffects = reduceVisualEffects,
             )
         } else {
             Box(

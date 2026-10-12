@@ -11,7 +11,6 @@
     </plurals>
     <string name="history">Sejarah</string>
     <string name="mood_and_genres">Mood dan Genres</string>
-    <string name="home_footer_greeting">hai daripada pasukan metrolist :3</string>
     <string name="account">Akaun</string>
     <string name="quick_picks">Pilihan Segera</string>
     <string name="forgotten_favorites">Kegemaran lama</string>
@@ -192,9 +191,6 @@
     <string name="youtube_playlists">Senarai main YouTube</string>
     <string name="podcasts">Podkas</string>
     <string name="download_location">Lokasi muat turun</string>
-    <string name="animated_cover_cache">Cache Kulit Album Beranimasi</string>
-    <string name="max_animated_cover_cache_size">Saiz cache kulit animasi maksimum</string>
-    <string name="clear_animated_cover_cache">Kosongkan cache kulit animasi</string>
     <string name="animated_cover_resolution">Kualiti kulit animasi</string>
     <string name="animated_cover_resolution_low">Rendah (360p)</string>
     <string name="animated_cover_resolution_medium">Sederhana (720p)</string>
@@ -246,15 +242,11 @@
     <string name="open_website">Buka laman web</string>
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Pembangun penaja</string>
-    <string name="credits_view_repo">Lihat Repositori</string>
     <string name="credits_license_name">Lesen</string>
     <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
     <string name="yeah">Ya!</string>
     <string name="credits_collaborators_section">Penyumbang</string>
-    <string name="community_and_info">Komuniti &amp; Maklumat</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
-    <string name="about_tab_team">Pasukan</string>
-    <string name="about_tab_info">Maklumat</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>
     <string name="discord_login_description">Sambungkan akaun Discord anda</string>
@@ -620,18 +612,15 @@
     <string name="add">Tambah</string>
     <string name="add_a_song">Tambah lagu</string>
     <string name="added_song">Ditambah %1$s</string>
-    <string name="added_to_named_playlist">Ditambah pada %1$s</string>
     <string name="add_to_favorites">Tambah ke kegemaran</string>
     <string name="api_key">Kunci API</string>
     <string name="ai_default_json_array_prompt">Gesaan tatasusunan JSON tepat lalai</string>
-    <string name="ai_detector_model_automatic_only">Digunakan hanya dalam mod automatik</string>
     <string name="ai_prompt">Arahan</string>
     <string name="ai_prompt_line_count_description">Pilihan. Gunakan {lineCount} apabila anda memerlukan kiraan baris input yang tepat dalam gesaan anda.</string>
     <string name="ai_provider_default">Lalai pembekal</string>
     <string name="ai_provider_compatible">%1$s serasi</string>
     <string name="ai_provider_keyless">%1$s (tanpa kunci)</string>
     <string name="ai_runtime">Masa jalan</string>
-    <string name="ai_same_provider_default">Lalai pembekal yang sama</string>
     <string name="ai_api_key_label">Kunci API AI</string>
     <string name="ai_system_prompt_label">Gesaan sistem</string>
     <string name="ai_translation_enable">Terjemahkan lirik</string>
@@ -916,12 +905,6 @@
     <string name="playlist_direction_descending">Arah: menurun</string>
     <string name="playlist_reorder">Susun semula</string>
     <string name="statistics_no_data">Tiada data</string>
-    <string name="statistics_weekday_monday_short">Isn</string>
-    <string name="statistics_weekday_wednesday_short">Rabu</string>
-    <string name="statistics_weekday_friday_short">Jum</string>
-    <string name="statistics_hour_midnight">12 AM</string>
-    <string name="statistics_hour_noon">12 PM</string>
-    <string name="statistics_hour_eleven_pm">11 PM</string>
     <string name="repeat">Ulang</string>
     <string name="fonts">Fon</string>
     <string name="liked">Suka</string>

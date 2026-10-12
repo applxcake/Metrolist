@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">History ng pakikinig</string>
     <string name="mood_and_genres">Mga Mood at Genre</string>
-    <string name="home_footer_greeting">Kumusta mula sa team ng Metrolist :3</string>
     <string name="account">Account</string>
     <string name="quick_picks">Mabilisang pili</string>
     <string name="forgotten_favorites">Mga nakalimutang paborito</string>
@@ -205,9 +204,6 @@
     <string name="youtube_playlists">Mga YouTube playlist</string>
     <string name="podcasts">Mga podcast</string>
     <string name="download_location">Lokasyon ng download</string>
-    <string name="animated_cover_cache">Cache ng Animated Cover</string>
-    <string name="max_animated_cover_cache_size">Max na laki ng animated cover cache</string>
-    <string name="clear_animated_cover_cache">Burahin ang animated cover cache</string>
     <string name="animated_cover_resolution">Quality ng animated cover</string>
     <string name="animated_cover_resolution_low">Mababa (360p)</string>
     <string name="animated_cover_resolution_medium">Katamtaman (720p)</string>
@@ -259,15 +255,11 @@
     <string name="open_website">Bukasn ang website</string>
     <string name="open_github_profile">Buksan ang GitHub profile</string>
     <string name="sponsor_developer">Sponsor developer</string>
-    <string name="credits_view_repo">Tignan ang repository</string>
     <string name="credits_license_name">Lisensya</string>
     <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng lisensyang GPL-3.0.</string>
     <string name="yeah">Oo!</string>
     <string name="credits_collaborators_section">Mga nag-ambag</string>
-    <string name="community_and_info">Komunidad at Impormasyon</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
-    <string name="about_tab_team">Team</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Makinig sa Metrolist</string>
     <string name="discord_login_description">Ikonekta ang iyong Discord account</string>
@@ -649,18 +641,15 @@
     <string name="add">Idagdag</string>
     <string name="add_a_song">Idagdag ang kanta</string>
     <string name="added_song">Na-add %1$s</string>
-    <string name="added_to_named_playlist">Idinagdag sa %1$s</string>
     <string name="add_to_favorites">Idagdag sa mga paborito</string>
     <string name="api_key">API key</string>
     <string name="ai_default_json_array_prompt">Default precise JSON-array prompt</string>
-    <string name="ai_detector_model_automatic_only">Ginagamit lamang sa automatic mode</string>
     <string name="ai_prompt">Prompt</string>
     <string name="ai_prompt_line_count_description">Opsyonal. Gamitin ang {lineCount} kapag kailangan mo ng eksaktong bilang ng linya ng input sa iyong prompt.</string>
     <string name="ai_provider_default">Default ng Provider</string>
     <string name="ai_provider_compatible">%1$s compatible</string>
     <string name="ai_provider_keyless">%1$s (keyless)</string>
     <string name="ai_runtime">Runtime</string>
-    <string name="ai_same_provider_default">Parehong Default ng Provider</string>
     <string name="ai_api_key_label">AI API key</string>
     <string name="ai_system_prompt_label">System prompt</string>
     <string name="ai_translation_enable">Isalin ang liriko</string>
@@ -990,12 +979,6 @@
     <string name="playlist_direction_descending">Direksyon: pababa</string>
     <string name="playlist_reorder">I-reorder</string>
     <string name="statistics_no_data">Walang data</string>
-    <string name="statistics_weekday_monday_short">Lun</string>
-    <string name="statistics_weekday_wednesday_short">Miy</string>
-    <string name="statistics_weekday_friday_short">Biy</string>
-    <string name="statistics_hour_midnight">12 AM</string>
-    <string name="statistics_hour_noon">12 PM</string>
-    <string name="statistics_hour_eleven_pm">11 PM</string>
     <string name="repeat">Ulitin</string>
     <plurals name="added_songs_to_playlist">
         <item quantity="one">Naidagdag ang %1$d kanta sa %2$s</item>
@@ -1181,7 +1164,6 @@
     <string name="auto_download_on_like">Auto-download kapag na-like</string>
     <string name="clear_song_cache_dialog">Sigurado ka bang gusto mong i-clear ang lahat ng naka-cache na kanta?</string>
     <string name="clear_image_cache_dialog">Sigurado ka bang gusto mong i-clear ang lahat ng naka-cache na imahe?</string>
-    <string name="clear_animated_cover_cache_dialog">Sigurado ka bang gusto mong i-clear ang lahat ng naka-cache na animated covers?</string>
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Sigurado ka bang gusto mong i-clear ang lahat ng naka-cache na music video resolutions?</string>
     <string name="disable">Disable</string>
     <string name="current_version">Kasalukuyang bersyon</string>
@@ -1196,9 +1178,6 @@
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
     </plurals>
-    <string name="sleep_timer_custom">Custom</string>
-    <string name="disable_load_more_when_repeat_all">I-disable ang auto-load sa repeat all mode</string>
-    <string name="disable_load_more_when_repeat_all_desc">Hindi awtomatikong maglo-load ng karagdagang kanta o katulad na content kapag naka-enable ang repeat all</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_duration">Tagal ng Crossfade</string>
@@ -1209,10 +1188,6 @@
     <string name="settings_ai_lyrics_translation">AI Translation ng Lyrics</string>
     <string name="update_available_title">May bagong update</string>
     <string name="cast">Magpatugtog sa TV at mga speaker</string>
-    <string name="cast_to_device">Cast sa device</string>
-    <string name="searching_for_cast_devices">Naghahanap ng mga device…</string>
-    <string name="no_cast_devices_found">Walang natagpuang mga FCast, Google Cast, o DLNA device</string>
-    <string name="connected_to_cast_device">Nakakonekta sa %1$s</string>
     <string name="disconnect_cast">Disconnect</string>
     <string name="cast_permission_required">Kailangan ng local network access para makahanap ng mga casting device.</string>
     <string name="cast_no_media">Pumili ng kanta bago mag-cast.</string>
@@ -1378,7 +1353,6 @@
     <string name="stats_title">Stats</string>
     <string name="action_import">Import</string>
     <string name="account_user_icon">User</string>
-    <string name="account_not_signed_in">Hindi naka-sign in</string>
     <string name="account_logout_confirm">Sigurado ka bang gusto mong mag-logout?</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_logout_webview_failed">Naka-sign out na, pero hindi maalis ang WebView login profile.</string>
@@ -1455,7 +1429,6 @@
     <string name="settings_solid">Solid</string>
     <string name="settings_swap_player_controls">Pagpalitin ang mga button ng player at impormasyon ng kanta</string>
     <string name="settings_swap_player_controls_description">Ilagay ang mga control ng player sa gitna at impormasyon ng kanta sa kaliwa</string>
-    <string name="settings_player_interface">Interface ng player</string>
     <string name="settings_rounded_play_button_description">Gumamit ng rounded rectangle para sa pangunahing play at pause button</string>
     <string name="settings_artist_sources">Mga source ng likhang sining ng artist</string>
     <string name="settings_artist_icon_source">Source ng icon ng artist</string>
@@ -1749,7 +1722,6 @@
     <string name="listen_together_how_it_works_bullets">• Gumawa ng room para maging host\n• Ibahagi ang room code sa mga kaibigan\n• Maaaring sumali ang mga guest gamit ang room code\n• Host lang ang maaaring kumontrol sa playback</string>
     <string name="remove_server">Tanggalin ang server</string>
     <string name="selected">Nakapili</string>
-    <string name="discord_authorizing">Nag-a-authorize…</string>
     <string name="discord_disconnected">Nadiskonekta</string>
     <string name="discord_logged_in">Naka-log in</string>
     <string name="discord_account_section">Account</string>
@@ -1854,16 +1826,9 @@
     <string name="login_window_closed_unfinished">Isinara ang login window bago matapos.</string>
     <string name="login_window_closed_or_failed">Nagsara o nag-fail ang login window.</string>
     <string name="login_helper_failed">Nag-fail ang helper: %1$s</string>
-    <string name="downloads_storage">Imbakan ng mga download</string>
-    <string name="total_storage_used">Kabuuang nagamit na imbakan</string>
-    <string name="custom_directory_audio_only">Custom na directory (Audio lang)</string>
     <string name="default_app_storage">Default na imbakan ng app</string>
     <string name="select_download_directory">Piliin ang download directory</string>
     <string name="change_folder">Palitan ang folder</string>
-    <string name="limit_with_value">Limitasyon: %1$s</string>
-    <string name="current_usage_with_values">Nagamit na: %1$s / %2$s</string>
-    <string name="cached_images_count">Mga naka-cache na larawan: %1$d</string>
-    <string name="total_size_label">Kabuuang laki: %1$s</string>
     <string name="cached_resolutions">Naka-cache na resolution: %1$d</string>
     <string name="pinned">Pinned</string>
     <string name="link_copied_to_clipboard">Nakopya ang link sa clipboard</string>
@@ -1995,7 +1960,6 @@
     <string name="settings_history_playlists_desc">Gumawa ng lingguhan at buwanang playlist mula sa kasaysayan ng pakikinig mo. Awtomatiko itong nagre-refresh at lalabas sa iyong library.</string>
     <string name="history_playlist_weekly">Top kanta ng linggo</string>
     <string name="history_playlist_monthly">Top kanta ng buwan</string>
-    <string name="player_canvas_desc">Ipakita ang animated Canvas content sa expanded player kapag available.</string>
     <string name="language_hinglish">Hinglish (sulat Latin)</string>
     <string name="connected_devices">Mga nakakonektang device</string>
     <string name="available_devices">Mga available na device</string>

@@ -23,7 +23,6 @@ val DensityScaleKey = "density_scale_factor"
 val EnableLandscapeScalingKey = "enableLandscapeScaling"
 val ForceBottomNavBarKey = "forceBottomNavBar"
 val SlimNavBarKey = "slimNavBar"
-val AndroidMiniPlayerVisibleKey = "androidMiniPlayerVisible"
 val VideoViewerVisibleKey = "videoViewerVisible"
 val PlayVideosInMiniPlayerKey = "playVideosInMiniPlayer"
 val ShowMiniPlayerPlaylistButtonKey = "showMiniPlayerPlaylistButton"
@@ -123,12 +122,6 @@ enum class ArtistSortType {
     CREATE_DATE,
     NAME,
     SONG_COUNT,
-    PLAY_TIME,
-}
-
-enum class ArtistSongSortType {
-    CREATE_DATE,
-    NAME,
     PLAY_TIME,
 }
 

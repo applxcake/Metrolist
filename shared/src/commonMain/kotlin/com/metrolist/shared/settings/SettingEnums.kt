@@ -77,13 +77,6 @@ enum class LibraryViewType {
     GRID,
 }
 
-enum class LibrarySortMode {
-    RECENTS,
-    RECENTLY_ADDED,
-    ALPHABETICAL,
-    CREATOR,
-}
-
 enum class LibraryFilterType {
     DEFAULT,
     ALL,

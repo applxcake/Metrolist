@@ -93,7 +93,7 @@ class IosSettingsPolicyTest {
         assertEquals("app_font.otf", restored.iosCustomFontFile)
         assertEquals("Book Serif", restored.iosCustomFontName)
         assertEquals(1L, restored.iosCustomFontRevision)
-        assertFalse(settings.exportPortableSettings().entries.any { it.key.startsWith("iosCustomFont") })
+        assertFalse(settings.exportBackupSettings().entries.any { it.key.startsWith("iosCustomFont") })
         assertFalse(settings.exportBackupSettings().entries.any { it.key.startsWith("iosCustomFont") })
     }
 

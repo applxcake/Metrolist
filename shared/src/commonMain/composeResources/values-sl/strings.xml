@@ -14,7 +14,6 @@
     </plurals>
     <string name="history">Zgodovina poslušanja</string>
     <string name="mood_and_genres">Razpoloženja in žanri</string>
-    <string name="home_footer_greeting">pozdrav od ekipe Metrolist :3</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Hitri izbori</string>
     <string name="forgotten_favorites">Pozabljene priljubljene</string>
@@ -221,9 +220,6 @@
     <string name="youtube_playlists">Youtube seznami predvajanja</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Lokacija prenosov</string>
-    <string name="animated_cover_cache">Predpomnilnik animiranih naslovnic</string>
-    <string name="max_animated_cover_cache_size">Največja velikost predpomnilnika za animirane naslovnice</string>
-    <string name="clear_animated_cover_cache">Počisti predpomnilnik animiranih naslovnic</string>
     <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
     <string name="animated_cover_resolution_low">Nizka (360p)</string>
     <string name="animated_cover_resolution_medium">Srednja (720p)</string>
@@ -274,15 +270,11 @@
     <string name="open_website">Odpri spletno stran</string>
     <string name="open_github_profile">Odpri GitHub profil</string>
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
-    <string name="credits_view_repo">Ogled Repozitorija</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
     <string name="yeah">Veš da!</string>
     <string name="credits_collaborators_section">Prispevali k projektu</string>
-    <string name="community_and_info">Skupnost in informacije</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
-    <string name="about_tab_team">Ekipa (Team)</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte Metrolist</string>
     <string name="discord_login_description">Povežite svoj Discord račun</string>

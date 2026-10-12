@@ -38,6 +38,20 @@ class HistorySchemaMigrationTest {
                 assertTrue(it.isNull(0)) // A v51 display string has no reliable artist boundaries.
                 assertTrue(it.isNull(1))
             }
+            exec("UPDATE history_snapshot SET remoteFeedbackToken = 'shared-token' WHERE eventId = 1")
+            exec("INSERT INTO history_snapshot (eventId,title,artists,remoteFeedbackToken) VALUES (2,'other','artist','shared-token')")
+            listOf("sorted_song_artist_map", "sorted_song_album_map", "playlist_song_map_preview").forEach {
+                exec("CREATE VIEW $it AS SELECT 1")
+            }
+            MusicDatabase_AutoMigration_52_53_Impl().migrate(db)
+            db.prepare("SELECT COUNT(*) FROM history_snapshot WHERE remoteFeedbackToken = 'shared-token'").use {
+                assertTrue(it.step())
+                assertEquals(2L, it.getLong(0))
+            }
+            db.prepare("PRAGMA index_info(index_history_snapshot_remoteFeedbackToken)").use {
+                assertTrue(it.step())
+                assertEquals("remoteFeedbackToken", it.getText(2))
+            }
             exec("INSERT INTO history_provenance (source,legacyId,songId,playedAt,eventId) VALUES ('old',1,'song',1765000000000,1)")
             exec("DELETE FROM event WHERE id = 1")
             db.prepare("SELECT eventId FROM history_provenance WHERE legacyId = 1").use {
@@ -46,7 +60,7 @@ class HistorySchemaMigrationTest {
             }
             db.prepare("SELECT COUNT(*) FROM history_snapshot").use {
                 assertTrue(it.step())
-                assertEquals(0L, it.getLong(0))
+                assertEquals(1L, it.getLong(0))
             }
         } finally {
             db.close()

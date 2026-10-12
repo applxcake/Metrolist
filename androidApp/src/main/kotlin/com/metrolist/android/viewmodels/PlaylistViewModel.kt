@@ -14,13 +14,10 @@ import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.cacheRemotePlaylist
-import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
-import com.metrolist.shared.db.entities.SongArtistMap
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
@@ -34,13 +31,10 @@ import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.generated.resources.removed_songs_from_playlist
 import com.metrolist.shared.generated.resources.skipped_duplicate
 import com.metrolist.shared.generated.resources.you
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistPresentation
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.artworkExplicitness
-import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
@@ -768,31 +762,6 @@ class PlaylistViewModel(
         songs: List<SongItem>,
     ) {
         if (playlistInfo != null) withContext(Dispatchers.IO) { database.cacheRemotePlaylist(requestedId, playlistInfo, songs) }
-    }
-
-    private suspend fun upsertSong(song: SongItem) {
-        database.dao().upsert(
-            SongEntity(
-                id = song.id,
-                title = song.title,
-                duration = song.duration?.toInt() ?: -1,
-                thumbnailUrl = song.thumbnail,
-                albumId = song.album?.id,
-                albumName = song.album?.name,
-                explicit = song.isExplicit,
-                explicitness = song.artworkExplicitness,
-                libraryAddToken = song.libraryAddToken,
-                libraryRemoveToken = song.libraryRemoveToken,
-                isUploaded = song.isUploaded,
-                uploadEntityId = song.uploadEntityId,
-                isVideo = isVideoType(song.musicVideoType),
-            ),
-        )
-        song.artists.forEachIndexed { index, artist: ArtistTiny ->
-            val artistId = artist.id ?: return@forEachIndexed
-            database.dao().upsert(ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail))
-            database.dao().upsert(SongArtistMap(songId = song.id, artistId = artistId, position = index))
-        }
     }
 }
 

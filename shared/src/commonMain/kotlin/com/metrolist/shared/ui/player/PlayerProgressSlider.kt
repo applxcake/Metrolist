@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +32,6 @@ internal fun PlayerProgressSlider(
     duration: Long,
     isPlaying: Boolean,
     textBackgroundColor: Color,
-    reduceVisualEffects: Boolean,
     canSeek: Boolean,
     isCasting: Boolean,
     songId: String? = null,
@@ -43,7 +41,7 @@ internal fun PlayerProgressSlider(
     val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive()
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
-    val isProgressAnimating = active && isPlaying && !isPlaybackLoading && !reduceVisualEffects
+    val isProgressAnimating = active && isPlaying && !isPlaybackLoading
     val progress =
         if (duration > 0L) {
             (
@@ -84,7 +82,7 @@ internal fun PlayerProgressSlider(
         enabled = canSeek,
         isPlaying = isPlaying && !isPlaybackLoading,
         bufferedFraction = bufferedProgress,
-        animate = active && !reduceVisualEffects,
+        animate = active,
     )
 
     if (showTimers) {

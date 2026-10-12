@@ -31,13 +31,9 @@ class HomeActionPlacementTest {
                     settings.listenTogetherActionPlacement = together
                     settings.statisticsActionPlacement = statistics
                     assertPlacements(Settings(backing), history, together, statistics)
-                    for (backup in listOf(settings.exportPortableSettings(), settings.exportBackupSettings())) {
-                        val restored = Settings(MapSettings())
-                        restored.importPortableSettings(backup)
-                        assertPlacements(restored, history, together, statistics)
-                        restored.importBackupSettings(backup)
-                        assertPlacements(restored, history, together, statistics)
-                    }
+                    val restored = Settings(MapSettings())
+                    restored.importBackupSettings(settings.exportBackupSettings())
+                    assertPlacements(restored, history, together, statistics)
                 }
             }
         }
@@ -109,7 +105,7 @@ class HomeActionPlacementTest {
     @Test
     fun importingLegacyPinsMigratesMissingPlacementsButPreservesExplicitChoices() {
         val settings = Settings(MapSettings())
-        settings.importPortableSettings(
+        settings.importBackupSettings(
             PortableSettings(entries = listOf(PortableSetting(PinnedAppItemIdsKey, SettingType.STRING, "history,statistics,settings"))),
         )
         assertPlacements(settings, HomeActionPlacement.APP_BAR, HomeActionPlacement.APP_BAR, HomeActionPlacement.APP_BAR)

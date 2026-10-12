@@ -103,7 +103,7 @@ object PlaylistAlbumState {
                                 ?: database.dao().playlistByBrowseId(id.removePrefix("VL")).first()
                                 ?: database.dao().playlistByBrowseId(id).first()
                         }
-                    if (localPlaylist != null && (localPlaylist.playlist.isLocal || localPlaylist.playlist.browseId == null)) {
+                    if (localPlaylist != null) {
                         val localSongs =
                             withContext(Dispatchers.IO) {
                                 database.dao().playlistSongs(localPlaylist.id).first()
@@ -117,7 +117,7 @@ object PlaylistAlbumState {
                                 songCount = localSongs.size.toString(),
                                 isEditable = localPlaylist.playlist.isEditable,
                                 description = localPlaylist.playlist.description,
-                                isLocal = true,
+                                isLocal = localPlaylist.playlist.isLocal || localPlaylist.playlist.browseId == null,
                             )
                         val songItems =
                             localSongs.map {
@@ -129,7 +129,7 @@ object PlaylistAlbumState {
                             unfilteredPlaylistData = mapOf("header" to listOf(headerItem), "songs" to songItems)
                             playlistData = unfilteredPlaylistData.withoutBlockedContent()
                         }
-                        return@launch
+                        if (localPlaylist.playlist.isLocal || localPlaylist.playlist.browseId == null) return@launch
                     }
 
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
@@ -141,6 +141,7 @@ object PlaylistAlbumState {
                                 }
                             }
                         }
+                    if (unfilteredResult.isEmpty()) return@launch
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val isBookmarked =
                         if (playlist == null) {
@@ -360,30 +361,10 @@ object PlaylistAlbumState {
                     )
                 }
             if (result.isSuccess && selectedPlaylistId == playlistId) {
-                val remainingToRemove = songs.toMutableList()
-                playlistTrackCount = (playlistTrackCount - songs.size).coerceAtLeast(0)
-                unfilteredPlaylistData =
-                    unfilteredPlaylistData.mapValues { (_, items) ->
-                        val resultList = mutableListOf<YTItem>()
-                        for (item in items) {
-                            if (item is SongItem) {
-                                val matchIndex =
-                                    remainingToRemove.indexOfFirst { toRemove ->
-                                        if (item.playlistSetVideoId != null && toRemove.playlistSetVideoId != null) {
-                                            item.playlistSetVideoId == toRemove.playlistSetVideoId
-                                        } else {
-                                            item.id == toRemove.id
-                                        }
-                                    }
-                                if (matchIndex >= 0) {
-                                    remainingToRemove.removeAt(matchIndex)
-                                    continue
-                                }
-                            }
-                            resultList.add(item)
-                        }
-                        resultList
-                    }
+                val previousCount = unfilteredPlaylistData.playlistSongs().size
+                unfilteredPlaylistData = unfilteredPlaylistData.removePlaylistSongs(songs)
+                val removedCount = previousCount - unfilteredPlaylistData.playlistSongs().size
+                playlistTrackCount = (playlistTrackCount - removedCount).coerceAtLeast(0)
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }
         }

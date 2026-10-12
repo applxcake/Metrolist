@@ -211,6 +211,7 @@ fun FrameWindowScope.DesktopMenuBar(
 
     // Sync native macOS SF Symbols whenever any player, navigation, or account state updates
     LaunchedEffect(
+        Settings.shared.appLanguage,
         currentTrack?.id,
         isLiked,
         isDownloaded,

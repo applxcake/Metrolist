@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">सुनने का इतिहास</string>
     <string name="mood_and_genres">मूड और शैलियां</string>
-    <string name="home_footer_greeting">मेट्रोलिस्ट टीम की ओर से नमस्ते :3</string>
     <string name="account">अकाउंट</string>
     <string name="quick_picks">झटपट चलाने हेतु चुनिंदा गाने</string>
     <string name="forgotten_favorites">भूले हुए पसंदीदा गाने</string>
@@ -205,9 +204,6 @@
     <string name="youtube_playlists">YouTube प्लेलिस्टस</string>
     <string name="podcasts">पॉडकॉस्टस</string>
     <string name="download_location">डाउनलोड स्थान</string>
-    <string name="animated_cover_cache">एनिमेटेड कवर कैश</string>
-    <string name="max_animated_cover_cache_size">अधिकतम एनिमेटेड कवर कैश आकार</string>
-    <string name="clear_animated_cover_cache">एनिमेटेड कवर कैश साफ़ करें</string>
     <string name="animated_cover_resolution">एनिमेटेड कवर क्वालिटी</string>
     <string name="animated_cover_resolution_low">कम (360p)</string>
     <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
@@ -259,15 +255,11 @@
     <string name="open_website">वेबसाइट खोलें</string>
     <string name="open_github_profile">GitHub प्रोफ़ाइल खोलें</string>
     <string name="sponsor_developer">डेवलपर को प्रायोजित करें</string>
-    <string name="credits_view_repo">रिपॉज़िटरी देखें</string>
     <string name="credits_license_name">लाइसेंस</string>
     <string name="credits_license_desc">Metrolist GPL-3.0 लाइसेंस के तहत लाइसेंसित है।</string>
     <string name="yeah">हाँ!</string>
     <string name="credits_collaborators_section">योगदानकर्ता</string>
-    <string name="community_and_info">समुदाय और जानकारी</string>
     <string name="devmode_already_active" translatable="true">Devmode पहले से ही सक्रिय है</string>
-    <string name="about_tab_team">टीम</string>
-    <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence सक्षम करें</string>
     <string name="discord_listen_to_metrolist">Metrolist सुनें</string>
     <string name="discord_login_description">अपना Discord अकाउंट कनेक्ट करें</string>
@@ -651,18 +643,15 @@
     <string name="add">डाले</string>
     <string name="add_a_song">गाना डाले</string>
     <string name="added_song">डाला गया %1$s</string>
-    <string name="added_to_named_playlist">%1$s में डाला गया</string>
     <string name="add_to_favorites">पसंदीदा में डालो</string>
     <string name="api_key">API key</string>
     <string name="ai_default_json_array_prompt">डिफ़ॉल्ट सटीक JSON सरणी प्रॉम्प्ट</string>
-    <string name="ai_detector_model_automatic_only">केवल स्वचालित मोड में उपयोग किया जाता है</string>
     <string name="ai_prompt">प्रॉम्प्ट</string>
     <string name="ai_prompt_line_count_description">वैकल्पिक। जब आपको अपने प्रॉम्प्ट में सटीक इनपुट पंक्ति संख्या की आवश्यकता हो, तो {lineCount} का उपयोग करें।</string>
     <string name="ai_provider_default">प्रदाता डिफ़ॉल्ट</string>
     <string name="ai_provider_compatible">%1$s संगत</string>
     <string name="ai_provider_keyless">%1$s (बिना key के)</string>
     <string name="ai_runtime">रनटाइम</string>
-    <string name="ai_same_provider_default">उसी प्रदाता का डिफ़ॉल्ट</string>
     <string name="ai_api_key_label">AI API key</string>
     <string name="ai_system_prompt_label">सिस्टम प्रॉम्प्ट</string>
     <string name="ai_translation_enable">गाने के बोल का अनुवाद करें</string>
@@ -827,7 +816,6 @@
     <string name="export_playlist">प्लेलिस्ट निर्यात करें</string>
     <string name="export_failed">प्लेलिस्ट निर्यात विफल रहा</string>
     <string name="disable">अक्षम करें</string>
-    <string name="sleep_timer_custom">कस्टम</string>
     <string name="play_next_desc">अपने क्यू के शीर्ष पर डाले</string>
     <string name="add_to_queue_desc">अपने क्व्यू के अंत में डालें</string>
     <string name="cache_size_warning_message">आपने ऐप द्वारा वर्तमान में उपयोग की जा रही कैश साइज़ की सीमा से कम सीमा चुनी है (%1$s)। यदि आप आगे बढ़ते हैं, तो ऐप कुछ कैश %2$s हट सकता है ताकि यह नई सीमा के अनुरूप हो सके। फिर भी जारी रखें?</string>
@@ -893,7 +881,6 @@
     <string name="listen_together_how_it_works_body">Listen Together से आप दोस्तों के साथ संगीत तालमेल में सुन सकते हैं। मेजबान प्लेबैक को होस्ट करता है और मेहमान अपने आप साथ चलते हैं।</string>
     <string name="listen_together_how_it_works_bullets">• होस्ट बनने के लिए रूम बनाएँ\n• अपना रूम कोड दोस्तों के साथ साझा करें\n• मेहमान रूम कोड का उपयोग करके जुड़ सकते हैं\n• केवल होस्ट ही प्लेबैक कंट्रोल कर सकता है</string>
     <string name="selected">चयनित</string>
-    <string name="discord_authorizing">अधिकृत कर रहा है…</string>
     <string name="discord_disconnected">विच्छेदित</string>
     <string name="discord_account_section">अकाउंट</string>
     <string name="lastfm_account_section">अकाउंट</string>

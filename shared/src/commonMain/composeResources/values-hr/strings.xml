@@ -13,7 +13,6 @@
     </plurals>
     <string name="history">Povijest</string>
     <string name="mood_and_genres">Ugođaj i žanrovi</string>
-    <string name="home_footer_greeting">Pozdrav od Metrolist tima :3</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Brzi odabiri</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
@@ -211,9 +210,6 @@
     <string name="youtube_playlists">Youtube liste za reprodukciju</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Odaberi lokaciju preuzimanja</string>
-    <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
-    <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
-    <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
     <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
     <string name="animated_cover_resolution_low">Nisko (360p)</string>
     <string name="animated_cover_resolution_medium">Srednje (720p)</string>

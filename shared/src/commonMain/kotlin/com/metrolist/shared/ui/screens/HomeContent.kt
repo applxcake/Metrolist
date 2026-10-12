@@ -16,14 +16,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +40,6 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
@@ -53,7 +47,6 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.carouselScroll
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
 enum class HomeShelfStyle {
@@ -139,7 +132,6 @@ fun HomeContent(
     shelfCache: HomeShelfCache? = null,
 ) {
     val localShelfCache = remember { HomeShelfCache() }
-    val useLazyListShelves = rememberReduceVisualEffects()
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > 840.dp
         val effectiveShelves =
@@ -155,7 +147,6 @@ fun HomeContent(
 
             renderHomeShelves(
                 shelves = effectiveShelves,
-                useLazyListShelves = useLazyListShelves,
                 shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
@@ -189,7 +180,6 @@ fun HomeContent(
 
 fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
-    useLazyListShelves: Boolean,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
@@ -209,79 +199,34 @@ fun LazyListScope.renderHomeShelves(
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
-    // On low-end GPUs, cache each feed item as a texture so vertical scrolling composites a few layers
-    // instead of replaying every image, clip and text draw per frame.
-    val staticItemLayer =
-        if (useLazyListShelves) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier
     shelves.forEach { shelf ->
-        if (useLazyListShelves && shelf.style == HomeShelfStyle.SONG_LIST) {
-            item(key = "${shelf.key}_header", contentType = "shelf_header") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Column(if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
-                    }
-                }
-            }
-            itemsIndexed(
-                items = shelf.items,
-                key = { _, item -> "${shelf.key}_${canonicalHomeItemId(item)}" },
-                contentType = { _, item -> item::class },
-            ) { index, item ->
-                Box(
-                    Modifier
-                        .then(staticItemLayer)
-                        .fillMaxWidth()
-                        .padding(bottom = if (index == shelf.items.lastIndex) 16.dp else 0.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(
-                        (if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth())
-                            .padding(horizontal = if (isWide) 24.dp else 16.dp),
-                    ) {
-                        HomeListItem(
-                            item,
-                            onItemClick,
-                            onItemLongClick,
-                            onArtistClick,
-                            onAlbumClick,
-                            onPlayAlbum,
-                            currentSongId,
-                            isPlaying,
-                            isItemEnabled,
-                            isWide,
-                        )
-                    }
-                }
-            }
-        } else {
-            item(key = shelf.key, contentType = shelf.style) {
-                Box(
-                    modifier = Modifier.then(staticItemLayer).fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                        DefaultHomeShelf(
-                            shelf = shelf,
-                            shuffleLabel = shuffleLabel,
-                            onItemClick = onItemClick,
-                            onItemLongClick = onItemLongClick,
-                            onShuffleSongs = onShuffleSongs,
-                            onLibraryClick = onLibraryClick,
-                            onSpeedDialItemLongClick = onSpeedDialItemLongClick,
-                            onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
-                            onArtistClick = onArtistClick,
-                            onAlbumClick = onAlbumClick,
-                            onPlayAlbum = onPlayAlbum,
-                            currentSongId = currentSongId,
-                            isPlaying = isPlaying,
-                            isItemEnabled = isItemEnabled,
-                            onShowSurpriseMenu = onShowSurpriseMenu,
-                            onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
-                            isLandscape = isLandscape,
-                            speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
-                            isWide = isWide,
-                        )
-                    }
+        item(key = shelf.key, contentType = shelf.style) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                    DefaultHomeShelf(
+                        shelf = shelf,
+                        shuffleLabel = shuffleLabel,
+                        onItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                        onShuffleSongs = onShuffleSongs,
+                        onLibraryClick = onLibraryClick,
+                        onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                        onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
+                        onArtistClick = onArtistClick,
+                        onAlbumClick = onAlbumClick,
+                        onPlayAlbum = onPlayAlbum,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        isItemEnabled = isItemEnabled,
+                        onShowSurpriseMenu = onShowSurpriseMenu,
+                        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+                        isLandscape = isLandscape,
+                        speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
+                        isWide = isWide,
+                    )
                 }
             }
         }

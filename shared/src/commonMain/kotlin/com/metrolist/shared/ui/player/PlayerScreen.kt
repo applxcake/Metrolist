@@ -15,7 +15,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -73,7 +72,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -82,10 +80,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -170,7 +166,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -180,7 +175,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -264,11 +258,10 @@ internal fun SeekFeedbackOverlay(
     visible: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
     val spatialSpec =
-        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val effectsSpec =
-        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val deltaMs = feedback?.deltaMs ?: 0L
     val forward = deltaMs >= 0L
     val label = stringResource(Res.string.seek_feedback_seconds, (abs(deltaMs) / 1000L).toInt())
@@ -276,7 +269,7 @@ internal fun SeekFeedbackOverlay(
     val seekDescription = stringResource(Res.string.seek_feedback_description, directionLabel, label)
     val density = LocalDensity.current
     val nudgeDistance = with(density) { 12.dp.toPx() }
-    val supportsBlur = supportsNativeBlur(reduceVisualEffects)
+    val supportsBlur = supportsNativeBlur()
     val labelShadow =
         remember(density) {
             Shadow(
@@ -475,7 +468,7 @@ fun PlayerScreen(
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
     val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
-    val reduceVisualEffects = rememberReduceVisualEffects()
+
     val artworkSwipeEnabled =
         shouldEnableArtworkSwipe(
             enabled = Settings.shared.swipeThumbnail,
@@ -581,11 +574,10 @@ fun PlayerScreen(
                     PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
                 }
             },
-        animationSpec = if (reduceVisualEffects || !playerContentState.isActive) snap() else spring(),
+        animationSpec = if (!playerContentState.isActive) snap() else spring(),
         label = "TextBackgroundColor",
     )
 
-    var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
     var minimalUiSongId by remember { mutableStateOf(currentSong?.id) }
     if (minimalUiSongId != currentSong?.id) {
@@ -595,8 +587,7 @@ fun PlayerScreen(
     val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
-        if (shouldLoadLyrics && currentSong != null && lastFetchedSongId != currentSong.id) {
-            lastFetchedSongId = currentSong.id
+        if (shouldLoadLyrics && currentSong != null) {
             viewModel.loadLyrics(currentSong)
         }
     }
@@ -718,8 +709,8 @@ fun PlayerScreen(
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
             val contentActive = playerContentState.isActive
-            val canvasMotionDuration = if (reduceVisualEffects) 0 else 320
-            val canvasFadeDuration = if (reduceVisualEffects) 0 else 180
+            val canvasMotionDuration = 320
+            val canvasFadeDuration = 180
             val canvasControlsEnter =
                 expandVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeIn(animationSpec = tween(canvasFadeDuration))
@@ -770,7 +761,7 @@ fun PlayerScreen(
 
             CompositionLocalProvider(
                 LocalPlayerContentActive provides contentActive,
-                LocalPlayerBackgroundAnimating provides (contentActive && isPlaying && !reduceVisualEffects),
+                LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
             ) {
                 Box(
                     modifier =
@@ -790,16 +781,11 @@ fun PlayerScreen(
                     if (isPlayerContentVisible && !isInPipMode && !uiState.isFullscreen) {
                         Box(Modifier.fillMaxSize()) {
                             if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
-                                if (reduceVisualEffects) {
-                                    StaticPlayerPaletteBackground(gradientColorStops)
-                                } else {
-                                    LiquidBackground(
-                                        artworkUrl = currentSong.displayThumbnail,
-                                        modifier = Modifier.fillMaxSize(),
-                                        reduceVisualEffects = reduceVisualEffects,
-                                        animate = LocalPlayerBackgroundAnimating.current,
-                                    )
-                                }
+                                LiquidBackground(
+                                    artworkUrl = currentSong.displayThumbnail,
+                                    modifier = Modifier.fillMaxSize(),
+                                    animate = LocalPlayerBackgroundAnimating.current,
+                                )
                             } else if (uiState.isLyricsVisible) {
                                 LyricsPlayerBackground(
                                     playerBackground = playerBackground,
@@ -807,7 +793,6 @@ fun PlayerScreen(
                                     backgroundColor = backgroundColor,
                                     gradientColorStops = gradientColorStops,
                                     alpha = 1f,
-                                    reduceVisualEffects = reduceVisualEffects,
                                 )
                             } else {
                                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
@@ -818,7 +803,6 @@ fun PlayerScreen(
                                         gradientColorStops = gradientColorStops,
                                         alpha = 1f,
                                         transitionBounds = fullscreenTransitionBounds,
-                                        reduceVisualEffects = reduceVisualEffects,
                                         isLandscape = useLandscapeLayout,
                                         canvasReady = animatedCoverReady,
                                         canvasContent =
@@ -842,38 +826,34 @@ fun PlayerScreen(
                                     ) &&
                                     currentSong?.displayThumbnail != null
                                 ) {
-                                    if (reduceVisualEffects) {
-                                        StaticPlayerPaletteBackground(gradientColorStops)
-                                    } else {
-                                        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
-                                        val blurRadiusPx =
-                                            PLAYER_BACKGROUND_BLUR_RADIUS_PX
-                                        AsyncImage(
-                                            url = currentSong.displayThumbnail,
-                                            contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .alpha(if (nativeBlur) 0.6f else 0.22f)
-                                                    .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        Color.Black.copy(
-                                                            alpha =
-                                                                if (nativeBlur) {
-                                                                    BLURRED_ARTWORK_FULL_SCRIM_ALPHA
-                                                                } else {
-                                                                    LEGACY_BLUR_FALLBACK_SCRIM_ALPHA
-                                                                },
-                                                        ),
+                                    val nativeBlur = supportsNativeBlur()
+                                    val blurRadiusPx =
+                                        PLAYER_BACKGROUND_BLUR_RADIUS_PX
+                                    AsyncImage(
+                                        url = currentSong.displayThumbnail,
+                                        contentDescription = null,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .alpha(if (nativeBlur) 0.6f else 0.22f)
+                                                .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Color.Black.copy(
+                                                        alpha =
+                                                            if (nativeBlur) {
+                                                                BLURRED_ARTWORK_FULL_SCRIM_ALPHA
+                                                            } else {
+                                                                LEGACY_BLUR_FALLBACK_SCRIM_ALPHA
+                                                            },
                                                     ),
-                                        )
-                                    }
+                                                ),
+                                    )
                                 }
 
                                 if (
@@ -967,7 +947,6 @@ fun PlayerScreen(
                                     textBackgroundColor = textBackgroundColor,
                                     sideButtonContainerColor = sideButtonContainerColor,
                                     sideButtonContentColor = sideButtonContentColor,
-                                    reduceVisualEffects = reduceVisualEffects,
                                     sleepTimerState = sleepTimerState,
                                     isShuffleOn = isShuffleOn,
                                     repeatMode = repeatMode,
@@ -1015,7 +994,6 @@ fun PlayerScreen(
                                     textBackgroundColor = textBackgroundColor,
                                     sideButtonContainerColor = sideButtonContainerColor,
                                     sideButtonContentColor = sideButtonContentColor,
-                                    reduceVisualEffects = reduceVisualEffects,
                                     sleepTimerState = sleepTimerState,
                                     isShuffleOn = isShuffleOn,
                                     repeatMode = repeatMode,
@@ -1684,7 +1662,6 @@ fun PlayerScreen(
                                     duration = duration,
                                     isPlaying = isPlaying,
                                     textBackgroundColor = textBackgroundColor,
-                                    reduceVisualEffects = reduceVisualEffects,
                                     canSeek = !isListenTogetherGuest,
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,

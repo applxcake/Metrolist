@@ -1,7 +1,6 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.api.YouTubeHistoryEntry
-import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
@@ -55,14 +54,6 @@ data class HistoryTotals(
     val playTimeMs: Long,
 )
 
-fun List<StoredHistoryRow>.historyTotals(
-    sinceMs: Long,
-    untilMs: Long,
-): HistoryTotals =
-    filter { it.playedAt in sinceMs..untilMs }.let { rows ->
-        HistoryTotals(rows.size, rows.sumOf { it.playTimeMs ?: 0L })
-    }
-
 private fun Long.historyTimestamp() = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC)
 
 private val historySyncMutex = Mutex()
@@ -74,6 +65,47 @@ const val HISTORY_SNAPSHOT_ARTIST_MATCH_SQL =
     "((blocked_snapshot.artistNamesJson IS NOT NULL AND instr(lower(blocked_snapshot.artistNamesJson), lower(?)) > 0) " +
         "OR (blocked_snapshot.artistNamesJson IS NULL AND lower(trim(blocked_snapshot.artists)) = lower(trim(?))))"
 
+internal class HistorySyncIndex(
+    rows: List<StoredHistoryRow>,
+) {
+    private val tokens = mutableMapOf<String, StoredHistoryRow>()
+    private val days = mutableMapOf<Pair<String, Long>, Int>()
+
+    init {
+        rows.forEach(::add)
+    }
+
+    fun find(token: String?): StoredHistoryRow? = token?.let(tokens::get)
+
+    fun containsDay(
+        songId: String,
+        playedAt: Long,
+    ): Boolean = (songId to playedAt / HISTORY_DAY_MS) in days
+
+    fun add(row: StoredHistoryRow) {
+        row.remoteFeedbackToken?.let { token ->
+            val previous = tokens[token]
+            if (previous == null || (previous.playTimeMs != null && row.playTimeMs == null) || previous.id == row.id) tokens[token] = row
+        }
+        if (row.source == "YOUTUBE") {
+            val key = row.songId to row.playedAt / HISTORY_DAY_MS
+            days[key] = (days[key] ?: 0) + 1
+        }
+    }
+
+    fun update(
+        row: StoredHistoryRow,
+        playedAt: Long,
+    ) {
+        if (row.source == "YOUTUBE") {
+            val key = row.songId to row.playedAt / HISTORY_DAY_MS
+            val count = days.getValue(key) - 1
+            if (count == 0) days.remove(key) else days[key] = count
+        }
+        add(row.copy(playedAt = playedAt, source = "YOUTUBE"))
+    }
+}
+
 suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long?) {
     historySyncMutex.withLock {
         val repository = GlobalYouTubeRepository.instance
@@ -81,36 +113,28 @@ suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long?) {
         val now = Clock.System.now().toEpochMilliseconds()
         if (now - lastHistorySyncMs < 5 * 60_000L) return
         val result = repository.getHistoryResult()
-        val known = history().toMutableList()
+        val known = HistorySyncIndex(history())
         result.entries.forEachIndexed { index, entry -> applyYouTubeHistoryEntry(entry, estimate(entry.playedText, index), known) }
         if (result.complete) lastHistorySyncMs = Clock.System.now().toEpochMilliseconds()
     }
 }
 
-suspend fun MusicDatabase.applyYouTubeHistoryEntry(
+internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
     entry: YouTubeHistoryEntry,
     playedAt: Long?,
-    known: MutableList<StoredHistoryRow>? = null,
+    known: HistorySyncIndex? = null,
 ) {
     if (entry.song.id.isBlank() || playedAt == null || playedAt <= 0L) return
-    val rows = known ?: history().toMutableList()
-    val existing =
-        entry.feedbackToken?.let { token ->
-            rows.firstOrNull { it.remoteFeedbackToken == token && it.playTimeMs == null }
-                ?: rows.firstOrNull { it.remoteFeedbackToken == token }
-        }
+    val rows = known ?: HistorySyncIndex(history())
+    val existing = rows.find(entry.feedbackToken)
     if (existing != null && entry.playedText.isNotBlank()) {
         dao().updateHistoryTimestamp(existing.id, playedAt.historyTimestamp())
-        rows[rows.indexOfFirst { it.id == existing.id }] = existing.copy(playedAt = playedAt, source = "YOUTUBE")
+        rows.update(existing, playedAt)
         return
     }
-    if (existing != null ||
-        rows.any { it.source == "YOUTUBE" && it.songId == entry.song.id && it.playedAt / HISTORY_DAY_MS == playedAt / HISTORY_DAY_MS }
-    ) {
-        return
-    }
+    if (existing != null || rows.containsDay(entry.song.id, playedAt)) return
     val id = recordHistoryPlay(entry.song, playedAt, "YOUTUBE", entry.feedbackToken, remoteSynced = true) ?: return
-    rows +=
+    rows.add(
         StoredHistoryRow(
             id,
             entry.song.id,
@@ -125,15 +149,9 @@ suspend fun MusicDatabase.applyYouTubeHistoryEntry(
             "YOUTUBE",
             entry.feedbackToken,
             null,
-        )
+        ),
+    )
 }
-
-/** All writes, including provenance, roll back together; the source is never changed here. */
-suspend fun MusicDatabase.importHistory(
-    source: String,
-    plays: List<StoredHistoryPlay>,
-    afterInsert: (suspend (Int) -> Unit)? = null,
-) = importHistorySources(listOf(source to plays), afterInsert)
 
 suspend fun MusicDatabase.importHistorySources(
     sources: List<Pair<String, List<StoredHistoryPlay>>>,
@@ -294,42 +312,6 @@ suspend fun MusicDatabase.history(): List<StoredHistoryRow> =
             albumId = if (hasSnapshot) row.snapshotAlbumId else row.catalogAlbumId,
         )
     }
-
-fun List<StoredHistoryRow>.historyArtistPlays(): Map<String, List<StoredHistoryRow>> =
-    flatMap { row ->
-        (row.artistNames ?: listOf(row.artists))
-            .map(String::trim)
-            .filter(String::isNotBlank)
-            .distinct()
-            .map { it to row }
-    }.groupBy({ it.first }, { it.second })
-
-suspend fun DatabaseDao.historyArtistArtwork(
-    name: String,
-    plays: List<StoredHistoryRow>,
-): String? {
-    for (songId in plays.map { it.songId }.distinct()) {
-        historyArtistThumbnail(name, songId)?.let { return it }
-    }
-    return plays.first().thumbnailUrl
-}
-
-fun List<StoredHistoryRow>.historyAlbumPlays(): Collection<List<StoredHistoryRow>> =
-    filter { !it.album.isNullOrBlank() }
-        .groupBy { row -> row.albumId to row.album.takeIf { row.albumId == null } }
-        .values
-        .flatMap { albumRows ->
-            if (albumRows.first().albumId != null) return@flatMap listOf(albumRows)
-            val leads = albumRows.map { it.artistNames?.firstOrNull() ?: it.artists }.toSet()
-            val aliases =
-                leads.associateWith { lead ->
-                    // ponytail: ambiguous legacy credits can share a prefix; album IDs or primary credits would disambiguate.
-                    var end = lead.indexOf(", ")
-                    while (end >= 0 && lead.substring(0, end) !in leads) end = lead.indexOf(", ", end + 2)
-                    if (end >= 0) lead.substring(0, end) else lead
-                }
-            albumRows.groupBy { row -> aliases.getValue(row.artistNames?.firstOrNull() ?: row.artists) }.values
-        }
 
 fun List<StoredHistoryRow>.visibleHistory(): List<StoredHistoryRow> {
     val blockedSongIds = BlockedContent.songIds()

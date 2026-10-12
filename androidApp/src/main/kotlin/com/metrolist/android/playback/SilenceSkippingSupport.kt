@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.content.Context
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
@@ -19,7 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
@@ -55,23 +58,36 @@ internal class SilenceSkippingSupport(
     fun attach(player: ExoPlayer) {
         player.skipSilenceEnabled = Settings.shared.skipSilence
         detector.enabled = Settings.shared.skipSilence && Settings.shared.skipSilenceInstant
-        scope.launch {
-            snapshotFlow { Settings.shared.skipSilence to Settings.shared.skipSilenceInstant }
-                .collectLatest { (enabled, instant) ->
-                    player.skipSilenceEnabled = enabled
-                    detector.enabled = enabled && instant
-                    detector.resetTracking()
-                    while (enabled && instant && isActive) {
-                        delay(50)
-                        if (!player.isPlaying || !detector.isSilent()) continue
-                        delay(200)
-                        if (!player.isPlaying || !detector.isSilent()) continue
-                        val target = instantSilenceSeekTarget(player.currentPosition, player.duration) ?: continue
-                        detector.resetTracking()
-                        player.seekTo(target)
-                        delay(350)
-                    }
+        val playing = MutableStateFlow(player.isPlaying)
+        val listener =
+            object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playing.value = isPlaying
                 }
+            }
+        player.addListener(listener)
+        scope.launch {
+            try {
+                snapshotFlow { Settings.shared.skipSilence to Settings.shared.skipSilenceInstant }
+                    .combine(playing) { settings, isPlaying -> Triple(settings.first, settings.second, isPlaying) }
+                    .collectLatest { (enabled, instant, isPlaying) ->
+                        player.skipSilenceEnabled = enabled
+                        detector.enabled = enabled && instant
+                        detector.resetTracking()
+                        while (enabled && instant && isPlaying && isActive) {
+                            delay(50)
+                            if (!player.isPlaying || !detector.isSilent()) continue
+                            delay(200)
+                            if (!player.isPlaying || !detector.isSilent()) continue
+                            val target = instantSilenceSeekTarget(player.currentPosition, player.duration) ?: continue
+                            detector.resetTracking()
+                            player.seekTo(target)
+                            delay(350)
+                        }
+                    }
+            } finally {
+                player.removeListener(listener)
+            }
         }
     }
 

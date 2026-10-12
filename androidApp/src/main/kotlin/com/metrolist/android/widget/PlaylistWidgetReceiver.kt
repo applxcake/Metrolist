@@ -23,6 +23,14 @@ class PlaylistWidgetReceiver :
     KoinComponent {
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
 
+    override fun onEnabled(context: Context) {
+        playlistWidgetManager.updateObservation()
+    }
+
+    override fun onDisabled(context: Context) {
+        playlistWidgetManager.stopObservation()
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -49,6 +57,7 @@ class PlaylistWidgetReceiver :
     }
 
     private fun requestWidgetRefresh(context: Context) {
+        playlistWidgetManager.updateObservation()
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {

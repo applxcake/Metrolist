@@ -29,10 +29,7 @@ val MetrolistShapes =
 // Convenience shapes for specific components
 object ComponentShapes {
     val CardShape = RoundedCornerShape(20.dp)
-    val DialogShape = RoundedCornerShape(28.dp)
     val BottomSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-    val PlayerSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-    val ButtonShape = RoundedCornerShape(20.dp)
     val SmallThumbnailShape get() = RoundedCornerShape(uiEnhanced(4.dp, 8.dp))
     val ThumbnailShape get() = RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
     val AlbumArtShape get() = RoundedCornerShape(uiEnhanced(16.dp, 32.dp))

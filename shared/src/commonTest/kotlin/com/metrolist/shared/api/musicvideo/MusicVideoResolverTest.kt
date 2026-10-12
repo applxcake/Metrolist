@@ -11,6 +11,7 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -613,13 +614,16 @@ class MusicVideoResolverTest {
 
         runBlocking {
             val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
-            async { resolver.resolveMusicVideo(track) }
+            val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
             delay(50.milliseconds)
             resolver.clearCache()
             releaseGate.complete(Unit)
             assertEquals(MusicVideoResult.Error, second.await())
+            assertEquals(MusicVideoResult.Error, first.await())
+            assertEquals(0, resolver.getCacheEntryCount())
+            assertEquals("{}", settings.musicVideoCacheJson)
         }
     }
 
@@ -817,28 +821,86 @@ class MusicVideoResolverTest {
     }
 
     @Test
-    fun evictMappingByIdRemovesMatchingVideoId() {
-        val settings = Settings(MapSettings())
-        val omv = song("MVID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
-        val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
-        var searchCalls = 0
-        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
-            searchCalls++
-            SearchResultPage(listOf(omv), null)
-        }
-
+    fun negativeCacheSurvivesRestartUntilItsOriginalExpiry() =
         runBlocking {
-            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
-            resolver.resolveMusicVideo(track)
-            assertEquals(1, resolver.getCacheEntryCount())
+            val settings = Settings(MapSettings())
+            val clock = FakeClock(1_765_000_000_000L)
+            var calls = 0
+            val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
+                calls++
+                SearchResultPage(emptyList(), null)
+            }
 
-            resolver.evictMappingById("MVID")
-            assertEquals(0, resolver.getCacheEntryCount())
-
-            resolver.resolveMusicVideo(track)
-            assertEquals(2, searchCalls)
+            fun resolver() =
+                MusicVideoResolver(search = search, counterpartLookup = {
+                    null
+                }, songLookup = { null }, settings = settings, clock = clock)
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            assertEquals(MusicVideoResult.NotFound, resolver().resolveMusicVideo(track))
+            assertEquals(2, calls)
+            clock.advance(60_000)
+            assertEquals(MusicVideoResult.NotFound, resolver().resolveMusicVideo(track))
+            assertEquals(2, calls)
+            clock.advance(NEGATIVE_TTL_PLUS_ONE_DAY)
+            resolver().resolveMusicVideo(track)
+            assertEquals(4, calls)
         }
-    }
+
+    @Test
+    fun cancellingOwnerDoesNotCancelWaitingLookup() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val resolver =
+                MusicVideoResolver(
+                    search = { _, _ ->
+                        started.complete(Unit)
+                        release.await()
+                        SearchResultPage(emptyList(), null)
+                    },
+                    counterpartLookup = { null },
+                    songLookup = { null },
+                    settings = Settings(MapSettings()),
+                )
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            val owner = async { resolver.resolveMusicVideo(track) }
+            started.await()
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicVideo(track) }
+            owner.cancel()
+            release.complete(Unit)
+            assertEquals(MusicVideoResult.NotFound, waiter.await())
+        }
+
+    @Test
+    fun authoritativeCounterpartsExpireAndStayBounded() =
+        runBlocking {
+            val clock = FakeClock(1_765_000_000_000L)
+            var calls = 0
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = {
+                        calls++
+                        MusicVideoCounterpart(it.id, track.id, "MUSIC_VIDEO_TYPE_ATV", null)
+                    },
+                    songLookup = { track },
+                    settings = Settings(MapSettings()),
+                    clock = clock,
+                )
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            resolver.resolveMusicTrack(video)
+            resolver.resolveMusicTrack(video)
+            assertEquals(1, calls)
+            clock.advance(FOUND_TTL_PLUS_ONE_DAY)
+            resolver.resolveMusicTrack(video)
+            assertEquals(2, calls)
+            repeat(200) {
+                clock.advance(1)
+                resolver.resolveMusicTrack(video.copy(id = "video-$it"))
+            }
+            resolver.resolveMusicTrack(video)
+            assertEquals(203, calls)
+        }
 
     private class FakeClock(
         private var nowMs: Long,

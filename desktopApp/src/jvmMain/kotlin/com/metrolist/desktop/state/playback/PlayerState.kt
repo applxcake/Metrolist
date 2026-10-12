@@ -1490,9 +1490,15 @@ object PlayerState {
             }
         }
         scope.launch {
-            while (isActive) {
-                val inVideoMode = isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen
-                if (inVideoMode) {
+            snapshotFlow {
+                currentTrack != null && (isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen)
+            }.collectLatest { active ->
+                if (!active) {
+                    playbackBufferedPosition.value = 0L
+                    bufferedProgress = 0f
+                    return@collectLatest
+                }
+                while (isActive) {
                     val dur = playbackDuration.value
                     if (dur > 0L) {
                         val videoBuf = video.bufferedPositionMs(dur)
@@ -1508,15 +1514,8 @@ object PlayerState {
                         }
                         bufferedProgress = (combinedBuf.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
                     }
-                } else {
-                    if (playbackBufferedPosition.value != 0L) {
-                        playbackBufferedPosition.value = 0L
-                    }
-                    if (bufferedProgress != 0f) {
-                        bufferedProgress = 0f
-                    }
+                    delay(100.milliseconds)
                 }
-                delay(100.milliseconds)
             }
         }
 

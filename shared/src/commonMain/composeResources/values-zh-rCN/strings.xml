@@ -11,7 +11,6 @@
     </plurals>
     <string name="history">历史</string>
     <string name="mood_and_genres">曲调和流派</string>
-    <string name="home_footer_greeting">来自 Metrolist 团队的问候 :3</string>
     <string name="account">账号</string>
     <string name="quick_picks">猜你喜欢</string>
     <string name="forgotten_favorites">重温最爱</string>
@@ -229,15 +228,11 @@
     <string name="open_website">打开网站</string>
     <string name="open_github_profile">打开 GitHub 个人资料</string>
     <string name="sponsor_developer">赞助开发者</string>
-    <string name="credits_view_repo">查看仓库</string>
     <string name="credits_license_name">许可</string>
     <string name="credits_license_desc">Metrolist 采用 GPL-3.0 许可证授权。</string>
     <string name="yeah">耶！</string>
     <string name="credits_collaborators_section">贡献者</string>
-    <string name="community_and_info">社区 &amp; 信息</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
-    <string name="about_tab_team">团队</string>
-    <string name="about_tab_info">信息</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>
     <string name="discord_login_description">连接您的 Discord 账号</string>
     <string name="discord_button1_text_default">在 YouTube Music 上收听</string>
@@ -437,11 +432,8 @@
     <string name="import_error_local_files_require_local_playlist">本地音频文件只能导入本地播放列表。</string>
     <string name="import_error_file_read_failed">无法读取播放列表文件。请重新选择并授予文件访问权限。</string>
     <string name="lyrics_source_preference">歌词来源偏好</string>
-    <string name="animated_cover_cache">动态封面缓存</string>
     <string name="auto_load_more_desc">当歌曲接近结束时，自动将相似歌曲添加到电台和混合队列中</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">音乐视频质量</string>
-    <string name="max_animated_cover_cache_size">最大动态封面缓存大小</string>
-    <string name="clear_animated_cover_cache">清除动态封面缓存</string>
     <string name="animated_cover_resolution">动态封面质量</string>
     <string name="animated_cover_resolution_low">低 (360p)</string>
     <string name="animated_cover_resolution_medium">中等 (720p)</string>

@@ -30,10 +30,35 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class ListenTogetherManagerSyncTest {
+    @Test
+    fun `upcoming queue projection is reused until queue or current track changes`() {
+        val playback = FakePlayback()
+        val first = song("first")
+        val second = song("second")
+        playback.queue.value = listOf(first, second)
+        playback.currentSong.value = first
+        val testManager = newManager(playback)
+        try {
+            val method = ListenTogetherManager::class.java.getDeclaredMethod("currentUpcomingTrackInfo").apply { isAccessible = true }
+            val initial = method.invoke(testManager.manager)
+            playback.positionMs.value = 1_000L
+            assertSame(initial, method.invoke(testManager.manager))
+            val updated = second.copy(title = "Updated metadata")
+            playback.queue.value = listOf(first, updated)
+            val changed = method.invoke(testManager.manager) as List<*>
+            assertEquals("Updated metadata", (changed.single() as TrackInfo).title)
+            playback.currentSong.value = updated
+            assertEquals(emptyList<TrackInfo>(), method.invoke(testManager.manager))
+        } finally {
+            testManager.close()
+        }
+    }
+
     @Test
     fun `an empty guest room pauses local playback without discarding its queue`() =
         runBlocking {

@@ -58,7 +58,7 @@ class HistoryScreenState {
         scope.launch(Dispatchers.IO) {
             try {
                 HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = alsoRemote)
-                val fresh = HistoryRepository.getRecentHistory(500)
+                val fresh = HistoryRepository.getRecentHistory(Int.MAX_VALUE)
                 withContext(Dispatchers.Main) {
                     entries = fresh
                     PlayerState.refreshHistory()
@@ -78,7 +78,7 @@ class HistoryScreenState {
         scope.launch(Dispatchers.IO) {
             try {
                 HistoryRepository.deleteHistoryEntries(ids, alsoRemote)
-                val fresh = HistoryRepository.getRecentHistory(500)
+                val fresh = HistoryRepository.getRecentHistory(Int.MAX_VALUE)
                 withContext(Dispatchers.Main) {
                     entries = fresh
                     selectedIds = emptySet()
@@ -99,7 +99,7 @@ class HistoryScreenState {
     ) {
         scope.launch(Dispatchers.IO) {
             HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
-            val fresh = HistoryRepository.getRecentHistory(500)
+            val fresh = HistoryRepository.getRecentHistory(Int.MAX_VALUE)
             withContext(Dispatchers.Main) {
                 entries = fresh
                 PlayerState.refreshHistory()

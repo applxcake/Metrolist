@@ -11,7 +11,6 @@
     </plurals>
     <string name="history">Riwayat mendengarkan</string>
     <string name="mood_and_genres">Mood dan Genre</string>
-    <string name="home_footer_greeting">hai dari tim metrolist :3</string>
     <string name="account">Akun</string>
     <string name="quick_picks">Pilihan cepat</string>
     <string name="forgotten_favorites">Favorit yang terlupakan</string>
@@ -240,15 +239,11 @@
     <string name="open_website">Buka Website</string>
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Sponsor pengembang</string>
-    <string name="credits_view_repo">Lihat Repositori</string>
     <string name="credits_license_name">Lisensi</string>
     <string name="credits_license_desc">MetroList dilisensikan di bawah lisensi GPL-3.0.</string>
     <string name="yeah">Ya!</string>
     <string name="credits_collaborators_section">Kontributor</string>
-    <string name="community_and_info">Komunitas &amp; Info</string>
     <string name="devmode_already_active" translatable="true">Mode pengembang sudah aktif</string>
-    <string name="about_tab_team">Tim</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_login_description">Hubungkan akun Discord Anda</string>
     <string name="discord_state">Status</string>
@@ -567,7 +562,6 @@
     <string name="add">Tambah</string>
     <string name="add_a_song">Tambahkan lagu</string>
     <string name="added_song">Menambahkan %1$s</string>
-    <string name="added_to_named_playlist">Menambahkan ke %1$s</string>
     <string name="add_to_favorites">Tambahkan ke favorit</string>
     <string name="api_key">API key</string>
     <string name="ai_prompt_line_count_description">Opsional. Gunakan {lineCount} jika Anda memerlukan jumlah baris input yang tepat dalam prompt.</string>
@@ -834,10 +828,6 @@
     <string name="list_view">Daftar</string>
     <string name="playlist_reorder">Urutkan ulang</string>
     <string name="statistics_no_data">Tidak ada data</string>
-    <string name="statistics_weekday_monday_short">Sen</string>
-    <string name="statistics_weekday_wednesday_short">Rab</string>
-    <string name="statistics_weekday_friday_short">Jum</string>
-    <string name="statistics_hour_eleven_pm">11:00</string>
     <string name="repeat">Ulang</string>
     <plurals name="added_songs_to_playlist">
         <item quantity="other">Menambahkan %1$d lagu ke %2$s</item>
@@ -925,7 +915,6 @@
     <string name="stats_title">Statistik</string>
     <string name="action_import">Impor</string>
     <string name="account_user_icon">Pengguna</string>
-    <string name="account_not_signed_in">Belum masuk</string>
     <string name="account_logout_confirm">Apakah Anda yakin untuk keluar?</string>
     <string name="account_sign_in">Masuk</string>
     <string name="account_login_with_token">Masuk dengan token</string>
@@ -1059,7 +1048,6 @@
     <string name="app_icon_pride_special">Edisi Spesial Pride</string>
     <string name="app_font_downloads">Unduhan font cepat</string>
     <string name="android_auto_pinned_playlist_mode">Pemutar playlist</string>
-    <string name="animated_cover_cache">Cache Animasi Sampul</string>
     <string name="lyrics_show_translations">Tampilkan terjemahan</string>
     <string name="top_tracks">Lagu teratas</string>
     <string name="device_connect_unshareable_queue">Antrean ini mengandung file lokal dan tidak dapat dibagikan.</string>
@@ -1143,7 +1131,6 @@
     <string name="link_copied_to_clipboard">Tautan disalin ke papan klip</string>
     <string name="downloaded">Diunduh</string>
     <string name="use_search_text">Gunakan pencarian teks</string>
-    <string name="sleep_timer_custom">Kustom</string>
     <string name="current_version">Versi saat ini</string>
     <string name="information">Informasi</string>
     <string name="description">Deskripsi</string>

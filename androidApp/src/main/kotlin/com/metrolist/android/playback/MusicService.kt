@@ -1501,7 +1501,7 @@ class MusicService :
                 }
             },
             enqueue = { additions ->
-                (if (playNext) additions.asReversed() else additions).forEach { player.addToQueue(it, playNext) }
+                player.addToQueue(additions, playNext)
             },
         )
     }

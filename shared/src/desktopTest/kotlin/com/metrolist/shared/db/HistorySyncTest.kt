@@ -22,14 +22,13 @@ class HistorySyncTest {
                 val song = SongItem("song", "Title", null, emptyList(), null)
                 val timestamp = 1_765_000_000_000L
                 db.recordHistoryPlay(song, timestamp, source = "LOCAL", token = "known", playTimeMs = 15_000L)
-                val known = db.history().toMutableList()
-                val original = known.toList()
+                val known = HistorySyncIndex(db.history())
+                val original = db.history()
                 for (text in listOf("", "Earlier", "最近")) {
                     val estimate = estimateHistoryPlayedAtMs(text, 0, timestamp + 86_400_000L)
                     db.applyYouTubeHistoryEntry(YouTubeHistoryEntry(song, text, "known"), estimate, known)
                     db.applyYouTubeHistoryEntry(YouTubeHistoryEntry(song.copy(id = "new"), text, "new"), estimate, known)
                 }
-                assertEquals(original, known)
                 assertEquals(original, db.history())
             } finally {
                 db.close()
@@ -51,21 +50,23 @@ class HistorySyncTest {
                 val two = SongItem("two", "Second", "cover", listOf(lead, guest), album)
                 val firstId = requireNotNull(db.recordHistoryPlay(one, 1_765_000_000_000L, playTimeMs = 10_000))
                 db.recordHistoryPlay(two, 1_765_000_000_001L, playTimeMs = 20_000)
-                val original = db.history()
-                assertEquals(setOf("Earth, Wind & Fire", "Guest"), original.historyArtistPlays().keys)
-                assertEquals(2, original.historyAlbumPlays().single().size)
+                assertEquals(setOf("Earth, Wind & Fire", "Guest"), db.historyArtistStatistics(0, Long.MAX_VALUE).map { it.name }.toSet())
+                assertEquals(2, db.historyAlbumStatistics(0, Long.MAX_VALUE).single().playCount)
                 db.updateHistoryEntry(firstId, "Edited", "Tyler, The Creator", "Edited album")
                 val rows = db.history()
-                assertEquals(setOf("Tyler, The Creator", "Earth, Wind & Fire", "Guest"), rows.historyArtistPlays().keys)
+                assertEquals(
+                    setOf("Tyler, The Creator", "Earth, Wind & Fire", "Guest"),
+                    db
+                        .historyArtistStatistics(0, Long.MAX_VALUE)
+                        .map {
+                            it.name
+                        }.toSet(),
+                )
                 assertEquals(
                     10_000L,
-                    rows
-                        .historyArtistPlays()
-                        .getValue("Tyler, The Creator")
-                        .single()
-                        .playTimeMs,
+                    db.historyArtistStatistics(0, Long.MAX_VALUE).single { it.name == "Tyler, The Creator" }.playTimeMs,
                 )
-                assertEquals(setOf("Edited album", "Original album"), rows.historyAlbumPlays().map { it.first().album }.toSet())
+                assertEquals(setOf("Edited album", "Original album"), db.historyAlbumStatistics(0, Long.MAX_VALUE).map { it.name }.toSet())
                 assertEquals(null, rows.single { it.id == firstId }.albumId)
                 assertEquals("album-id", rows.single { it.songId == "two" }.albumId)
             } finally {
@@ -104,10 +105,24 @@ class HistorySyncTest {
                     ),
                     4L,
                 )
-                db.importHistory(
-                    "legacy",
+                db.importHistorySources(
                     listOf(
-                        StoredHistoryPlay(1, "legacy-featured", "Track", "Artist A, Guest", title, null, null, 5L, "LOCAL", null, false),
+                        "legacy" to
+                            listOf(
+                                StoredHistoryPlay(
+                                    1,
+                                    "legacy-featured",
+                                    "Track",
+                                    "Artist A, Guest",
+                                    title,
+                                    null,
+                                    null,
+                                    5L,
+                                    "LOCAL",
+                                    null,
+                                    false,
+                                ),
+                            ),
                     ),
                 )
                 db.recordHistoryPlay(
@@ -122,27 +137,10 @@ class HistorySyncTest {
                     SongItem("id-two", "Track", null, listOf(ArtistTiny("b", "Artist B")), AlbumTiny("same-id", title)),
                     8L,
                 )
-                val groups = db.history().historyAlbumPlays()
-                assertEquals(
-                    setOf(
-                        setOf("first", "third", "featured", "legacy-featured"),
-                        setOf("second"),
-                        setOf("comma-name"),
-                        setOf("id-one", "id-two"),
-                    ),
-                    groups
-                        .map { plays ->
-                            plays.map { it.songId }.toSet()
-                        }.toSet(),
-                )
-                val legacy = db.history().first { it.songId == "first" }.copy(artistNames = null)
-                assertEquals(
-                    setOf(setOf("first", "legacy-featured"), setOf("second")),
-                    listOf(legacy, db.history().first { it.songId == "legacy-featured" }, db.history().first { it.songId == "second" })
-                        .historyAlbumPlays()
-                        .map { plays -> plays.map { it.songId }.toSet() }
-                        .toSet(),
-                )
+                val groups = db.historyAlbumStatistics(0, Long.MAX_VALUE)
+                assertEquals(listOf(1, 1, 2, 4), groups.map { it.playCount }.sorted())
+                assertEquals("Artist A, Guest", groups.single { it.playCount == 4 }.artists)
+                assertEquals("Artist B", groups.single { it.playCount == 2 }.artists)
             } finally {
                 db.close()
                 Files.deleteIfExists(path)
@@ -159,16 +157,11 @@ class HistorySyncTest {
                 db.recordHistoryPlay(SongItem("song", "Track", "cover", listOf(ArtistTiny("artist-id", "Artist")), null), 1L)
                 db.recordHistoryPlay(SongItem("other", "Track", "wrong-cover", listOf(ArtistTiny("other-id", "Artist")), null), 2L)
                 db.dao().upsert(ArtistEntity("other-id", "Artist", thumbnailUrl = "unrelated-portrait"))
-                val rows =
-                    db
-                        .history()
-                        .historyArtistPlays()
-                        .getValue("Artist")
-                        .filter { it.songId == "song" }
-                assertEquals("cover", db.dao().historyArtistArtwork("Artist", rows))
+                assertEquals("cover", db.historyArtistStatistics(1L, 1L, true).single().thumbnailUrl)
                 db.dao().upsert(ArtistEntity("artist-id", "Artist", thumbnailUrl = "portrait"))
-                assertEquals("portrait", db.dao().historyArtistArtwork("Artist", rows))
-                assertEquals("cover", db.dao().historyArtistArtwork("Unknown", rows))
+                assertEquals("portrait", db.historyArtistStatistics(1L, 1L, true).single().thumbnailUrl)
+                db.updateHistoryEntry(db.history().single { it.songId == "song" }.id, "Track", "Unknown", null)
+                assertEquals("cover", db.historyArtistStatistics(1L, 1L, true).single().thumbnailUrl)
             } finally {
                 db.close()
                 Files.deleteIfExists(path)
@@ -186,7 +179,7 @@ class HistorySyncTest {
                 db.recordHistoryPlay(song, 1_765_000_000_000L, playTimeMs = 30_000L)
                 assertEquals(30_000L, db.history().single().playTimeMs)
                 assertEquals(240L, db.history().single().duration)
-                assertEquals(30_000L, db.history().historyTotals(0, Long.MAX_VALUE).playTimeMs)
+                assertEquals(30_000L, db.historyStatisticsTotals(0, Long.MAX_VALUE).playTimeMs)
             } finally {
                 db.close()
                 Files.deleteIfExists(path)
@@ -204,18 +197,18 @@ class HistorySyncTest {
                 val start = 1_765_000_000_000L
                 val first = YouTubeHistoryEntry(song, "some day", "first")
                 db.recordHistoryPlay(song, start, source = "LOCAL", token = "first", playTimeMs = 15_000L)
-                val known = db.history().toMutableList()
-                val firstId = known.single().id
+                val known = HistorySyncIndex(db.history())
+                val firstId = db.history().single().id
                 db.applyYouTubeHistoryEntry(first, start + 86_400_000L, known)
-                assertEquals(firstId, known.single().id)
-                assertEquals(start + 86_400_000L, known.single().playedAt)
-                assertEquals("YOUTUBE", known.single().source)
-                assertEquals(15_000L, known.single().playTimeMs)
+                assertEquals(firstId, db.history().single().id)
+                assertEquals(start + 86_400_000L, db.history().single().playedAt)
+                assertEquals("YOUTUBE", db.history().single().source)
+                assertEquals(15_000L, db.history().single().playTimeMs)
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "same-new-day"), start + 86_410_000L, known)
                 assertEquals(1, db.history().size)
 
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "second"), start + 2 * 86_400_000L, known)
-                val second = known.first { it.remoteFeedbackToken == "second" }
+                val second = db.history().first { it.remoteFeedbackToken == "second" }
                 assertEquals(db.history().first { it.remoteFeedbackToken == "second" }.id, second.id)
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "second"), start + 3 * 86_400_000L, known)
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "same-third-day"), start + 3 * 86_400_000L, known)

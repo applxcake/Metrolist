@@ -1,17 +1,76 @@
 package com.metrolist.desktop.storage
 
+import com.metrolist.shared.api.lyrics.LyricsFetcher
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun downloadLyricsUseTheSameMillisecondsAsPlayback() =
+        runBlocking {
+            val requests = mutableListOf<Long?>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider {
+                        requests.add(duration)
+                        return LyricsWithProvider("[00:01.00]Here comes the morning light", provider.name)
+                    }
+                }
+            HttpClient(CIO).use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val song = SongItem("song", "Song", null, emptyList(), null, duration = 240)
+                val providers = listOf(LyricsProvider.LYPRIO)
+                repository.prefetchDownloadLyrics(song, providers)
+                repository.getLyrics(song.id, song.title, "", (song.duration ?: 0) * 1000L, preferredProviders = providers)
+                assertEquals(listOf<Long?>(240_000L, 240_000L), requests)
+                requests.clear()
+                repository.prefetchDownloadLyrics(song.copy(duration = null), providers)
+                assertEquals(listOf<Long?>(null), requests)
+            }
+        }
+
+    @Test
+    fun deletionPropagatesFailureAndAllowsRetryWithAlreadyMissingFiles() {
+        val directory = Files.createTempDirectory("metrolist-delete-test").toFile()
+        try {
+            val thumbnail = directory.resolve("thumbnail").apply { writeText("image") }
+            val blocked = directory.resolve("audio").apply { mkdir() }
+            val child = blocked.resolve("busy").apply { writeText("data") }
+            assertFailsWith<DirectoryNotEmptyException> { deleteDownloadFiles(listOf(thumbnail, blocked)) }
+            assertFalse(thumbnail.exists())
+            assertTrue(child.exists())
+            child.delete()
+            deleteDownloadFiles(listOf(thumbnail, blocked))
+            assertFalse(blocked.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun savedAudioMetadataRetainsLoudnessAndReadsOlderIndexes() {
         val cached =

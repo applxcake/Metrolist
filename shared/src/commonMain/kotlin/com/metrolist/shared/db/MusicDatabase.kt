@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.db
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -40,7 +41,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 52
+const val DATABASE_VERSION = 53
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -187,6 +188,7 @@ internal val MIGRATION_51_52_SQL =
     ],
     version = DATABASE_VERSION,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 52, to = 53)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(MusicDatabaseConstructor::class)

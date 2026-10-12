@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.delay
 
 @Composable
@@ -22,7 +21,7 @@ fun rememberTrackMarquee(
     initialDelayMillis: Long,
 ): Modifier {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val active = enabled && lifecycleState == Lifecycle.State.RESUMED && !rememberReduceVisualEffects()
+    val active = enabled && lifecycleState == Lifecycle.State.RESUMED
     var attempted by remember(trackId) { mutableStateOf(false) }
     var running by remember(trackId) { mutableStateOf(false) }
     LaunchedEffect(trackId, active) {

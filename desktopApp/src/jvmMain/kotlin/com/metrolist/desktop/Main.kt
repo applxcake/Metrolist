@@ -154,6 +154,7 @@ import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.flushDesktopSettings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -598,6 +599,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             deviceConnectRelease.join()
             runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
             runCatching { stopKoin() }
+            runCatching { flushDesktopSettings() }.onFailure { it.printStackTrace() }
             runCatching { AppLogger.shutdown() }
         } finally {
             DesktopSingleInstance.release()

@@ -264,7 +264,6 @@ kotlin {
                 implementation(libs.sharesheet)
                 implementation(libs.windowstaskbar)
                 implementation(libs.mediacontrols)
-                implementation(libs.notifications)
             }
         }
 

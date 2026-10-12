@@ -7,7 +7,6 @@
 
 package com.metrolist.shared.ui.theme
 
-import androidx.compose.animation.core.spring
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -25,9 +24,13 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.materialkolor.PaletteStyle
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
+import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,12 +94,28 @@ fun MetrolistTheme(
     }
 }
 
-// Platform-specific implementations
 @Composable
-expect fun rememberDynamicColorScheme(
+fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
-): ColorScheme
+): ColorScheme {
+    val paletteStyle =
+        when (Settings.shared.themePaletteStyle) {
+            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+        }
+
+    return rememberDynamicColorScheme(
+        seedColor = seedColor,
+        isDark = isDark,
+        style = paletteStyle,
+    )
+}
 
 fun ColorScheme.pureBlack() =
     copy(

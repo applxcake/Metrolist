@@ -44,7 +44,7 @@ class AnimatedArtworkCacheSettingsTest {
         val restored = Settings(MapSettings())
         restored.importBackupSettings(exported)
         assertEquals(768, restored.animatedArtworkCacheSize)
-        settings.importPortableSettings(
+        settings.importBackupSettings(
             settings.portableSettingsFromLegacy(
                 mapOf(
                     CanvasCacheSizeKey to "128",

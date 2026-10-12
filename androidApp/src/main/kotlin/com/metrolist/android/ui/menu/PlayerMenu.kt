@@ -54,6 +54,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.utils.readBoundedText
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
@@ -666,7 +667,7 @@ private fun rememberEqualizerProfilePicker(onPicked: (fileName: String, content:
                         // Profiles are a few hundred bytes; anything large is not one.
                         val content =
                             size.takeIf { it <= 1_000_000 }?.let {
-                                runCatching { resolver.openInputStream(uri)?.use { String(it.readBytes()) } }.getOrNull()
+                                runCatching { resolver.openInputStream(uri)?.use { it.readBoundedText(1_000_000) } }.getOrNull()
                             }
                         name to content.orEmpty()
                     }

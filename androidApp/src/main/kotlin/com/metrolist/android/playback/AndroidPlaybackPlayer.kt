@@ -120,6 +120,11 @@ interface AndroidPlaybackPlayer {
         playNext: Boolean = false,
     )
 
+    fun addToQueue(
+        songs: List<SongItem>,
+        playNext: Boolean = false,
+    )
+
     fun removeQueueItem(index: Int)
 
     fun removeQueueItems(indices: Set<Int>): QueueRemoval?

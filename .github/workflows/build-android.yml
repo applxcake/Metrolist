@@ -19,6 +19,7 @@ on:
       - 'listenTogetherProto/**'
       - 'shared/**'
       - 'androidApp/**'
+      - 'opusDecoder/**'
   pull_request:
     branches: [ main ]
     paths:
@@ -37,6 +38,7 @@ on:
       - 'listenTogetherProto/**'
       - 'shared/**'
       - 'androidApp/**'
+      - 'opusDecoder/**'
 
 concurrency:
   group: android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

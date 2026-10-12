@@ -66,7 +66,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -155,7 +154,6 @@ import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -209,7 +207,6 @@ fun PlaylistScreen(
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
-    val reduceVisualEffects = rememberReduceVisualEffects()
 
     var showMenu by remember { mutableStateOf(false) }
     val addToPlaylist = LocalPlaylistAdder.current
@@ -279,9 +276,8 @@ fun PlaylistScreen(
         if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
     }
 
-    val artworkLookahead = if (reduceVisualEffects) 2 else PLAYLIST_ARTWORK_PREFETCH_COUNT
+    val artworkLookahead = PLAYLIST_ARTWORK_PREFETCH_COUNT
     LaunchedEffect(presentation, imageLoader, context, artworkLookahead) {
-        if (reduceVisualEffects) withFrameNanos { }
         snapshotFlow {
             val lastVisibleSongIndex =
                 listState.layoutInfo.visibleItemsInfo
@@ -393,7 +389,7 @@ fun PlaylistScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (!reduceVisualEffects && playlistInfo == null && (isLoading || errorMessage == null)) {
+            if (playlistInfo == null && (isLoading || errorMessage == null)) {
                 CollectionLoadingPlaceholder(thumbnailHint, Modifier.padding(top = paddingValues.calculateTopPadding()))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {

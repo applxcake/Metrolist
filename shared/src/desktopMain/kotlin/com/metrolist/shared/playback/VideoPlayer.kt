@@ -247,7 +247,6 @@ actual class VideoPlayer actual constructor(
 
     private val frameRenderTimestamps = ArrayDeque<Long>(120)
     private val renderDurations = ArrayDeque<Long>(60)
-    private var lastResyncMs = 0L
 
     private fun generateCpn(): String {
         val allowedChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -1093,10 +1092,7 @@ actual class VideoPlayer actual constructor(
 
     private companion object {
         val OPTIMAL_VIDEO_THREADS = minOf(8, maxOf(4, Runtime.getRuntime().availableProcessors())).toString()
-        const val MAX_DECODE_HEIGHT = 2160
         const val DROP_THRESHOLD_MS = 200L
-        const val RESYNC_DRIFT_THRESHOLD_MS = 2500L
-        const val RESYNC_COOLDOWN_MS = 3000L
         const val MAX_WAIT_MS = 20_000L
         const val INITIAL_SEEK_MIN_MS = 3500L
         const val INITIAL_SEEK_LEAD_MS = 300L

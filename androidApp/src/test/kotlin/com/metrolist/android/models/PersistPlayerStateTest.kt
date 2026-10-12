@@ -112,7 +112,7 @@ class PersistPlayerStateTest {
         val pendingOldState = writer.request(oldState)
         val pendingClear = writer.request(null)
 
-        writer.writeCurrent(null)
+        writer.write(writer.request(null))
         writer.write(pendingOldState)
         writer.write(pendingClear)
 
@@ -120,13 +120,13 @@ class PersistPlayerStateTest {
     }
 
     @Test
-    fun synchronousNonemptyLifecycleWriteWinsPendingStateAndAllowsLaterWrites() {
+    fun latestLifecycleRequestWinsPendingStateAndAllowsLaterWrites() {
         var stored = ""
         val writer = PlaybackPersistenceWriter { stored = it }
         val pendingOldState = writer.request(persistedState("old"))
         val currentState = persistedState("current")
 
-        writer.writeCurrent(currentState)
+        writer.write(writer.request(currentState))
         writer.write(pendingOldState)
 
         assertEquals(

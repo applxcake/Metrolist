@@ -967,6 +967,16 @@ class PlayerConnection(
         } else if (service.player.currentSong.value == null) {
             service.addToQueue(preparedSongs, playNext)
         } else {
+            val state = service.player.queueState.value
+            val recommendationIds =
+                state.entries
+                    .drop(state.currentIndex + 1)
+                    .filter { it.song.queueSourceTitle.isRecommendedQueueSource() }
+                    .mapTo(mutableSetOf()) { it.song.id }
+            if (preparedSongs.none { it.id in recommendationIds }) {
+                service.addToQueue(preparedSongs, playNext)
+                return
+            }
             (if (playNext) preparedSongs.asReversed() else preparedSongs).forEach { song ->
                 val state = service.player.queueState.value
                 val existingEntry =

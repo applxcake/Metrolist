@@ -10,8 +10,8 @@ import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.history
-import com.metrolist.shared.db.historyArtistPlays
-import com.metrolist.shared.db.importHistory
+import com.metrolist.shared.db.historyArtistStatistics
+import com.metrolist.shared.db.importHistorySources
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
@@ -128,22 +128,24 @@ class DesktopBackupRestoreManagerTest {
             val initial = getDatabaseBuilder(database).build()
             try {
                 initial.dao().upsert(SongEntity(id = "backed-up", title = "Backed-up song"))
-                initial.importHistory(
-                    "old",
+                initial.importHistorySources(
                     listOf(
-                        StoredHistoryPlay(
-                            9,
-                            "backed-up",
-                            "Past title",
-                            "Past artist",
-                            "Past album",
-                            182,
-                            "art",
-                            1_765_000_000_000,
-                            "LOCAL",
-                            null,
-                            false,
-                        ),
+                        "old" to
+                            listOf(
+                                StoredHistoryPlay(
+                                    9,
+                                    "backed-up",
+                                    "Past title",
+                                    "Past artist",
+                                    "Past album",
+                                    182,
+                                    "art",
+                                    1_765_000_000_000,
+                                    "LOCAL",
+                                    null,
+                                    false,
+                                ),
+                            ),
                     ),
                 )
             } finally {
@@ -175,22 +177,24 @@ class DesktopBackupRestoreManagerTest {
                 )
                 assertEquals(false, restored.dao().historyImportEnabled())
                 assertFailsWith<IllegalStateException> {
-                    restored.importHistory(
-                        "other-device",
+                    restored.importHistorySources(
                         listOf(
-                            StoredHistoryPlay(
-                                9,
-                                "backed-up",
-                                "Past title",
-                                "Past artist",
-                                "Past album",
-                                182,
-                                "art",
-                                1_765_000_000_000,
-                                "LOCAL",
-                                null,
-                                false,
-                            ),
+                            "other-device" to
+                                listOf(
+                                    StoredHistoryPlay(
+                                        9,
+                                        "backed-up",
+                                        "Past title",
+                                        "Past artist",
+                                        "Past album",
+                                        182,
+                                        "art",
+                                        1_765_000_000_000,
+                                        "LOCAL",
+                                        null,
+                                        false,
+                                    ),
+                                ),
                         ),
                     )
                 }
@@ -300,22 +304,24 @@ class DesktopBackupRestoreManagerTest {
             val old = File(root, "version51.db")
             val source = getDatabaseBuilder(old).build()
             try {
-                source.importHistory(
-                    "old",
+                source.importHistorySources(
                     listOf(
-                        StoredHistoryPlay(
-                            1,
-                            "song",
-                            "Title",
-                            "Tyler, The Creator",
-                            "Album",
-                            180,
-                            "art",
-                            1_765_000_000_000,
-                            "LOCAL",
-                            null,
-                            false,
-                        ),
+                        "old" to
+                            listOf(
+                                StoredHistoryPlay(
+                                    1,
+                                    "song",
+                                    "Title",
+                                    "Tyler, The Creator",
+                                    "Album",
+                                    180,
+                                    "art",
+                                    1_765_000_000_000,
+                                    "LOCAL",
+                                    null,
+                                    false,
+                                ),
+                            ),
                     ),
                 )
             } finally {
@@ -336,7 +342,7 @@ class DesktopBackupRestoreManagerTest {
             try {
                 assertEquals("Tyler, The Creator", restored.history().single().artists)
                 assertEquals(listOf("Tyler, The Creator"), restored.history().single().artistNames)
-                assertEquals(setOf("Tyler, The Creator"), restored.history().historyArtistPlays().keys)
+                assertEquals(setOf("Tyler, The Creator"), restored.historyArtistStatistics(0, Long.MAX_VALUE).map { it.name }.toSet())
                 assertEquals(false, restored.dao().historyImportEnabled())
             } finally {
                 restored.close()
@@ -421,9 +427,11 @@ class DesktopBackupRestoreManagerTest {
                 assertEquals("old-remote-token", restored.history().first { it.source == "YOUTUBE" }.remoteFeedbackToken)
                 assertEquals(false, restored.dao().historyImportEnabled())
                 assertFailsWith<IllegalStateException> {
-                    restored.importHistory(
-                        "old",
-                        listOf(StoredHistoryPlay(1, "kept", "Deleted", "Artist", null, null, null, 0, "LOCAL", null, false)),
+                    restored.importHistorySources(
+                        listOf(
+                            "old" to
+                                listOf(StoredHistoryPlay(1, "kept", "Deleted", "Artist", null, null, null, 0, "LOCAL", null, false)),
+                        ),
                     )
                 }
             } finally {

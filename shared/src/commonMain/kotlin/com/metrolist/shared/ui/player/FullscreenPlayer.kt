@@ -49,11 +49,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -103,7 +103,6 @@ import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
@@ -140,9 +139,7 @@ fun FullscreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         // Background
-        if (rememberReduceVisualEffects()) {
-            StaticPlayerPaletteBackground(emptyArray())
-        } else if (currentSong?.displayThumbnail != null) {
+        if (currentSong?.displayThumbnail != null) {
             AsyncImage(
                 url = currentSong.displayThumbnail,
                 contentDescription = null,
@@ -343,7 +340,6 @@ private fun FullscreenControlsOverlay(
     val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
 
     val platform = LocalPlayerPlatform.current
-    val reduceVisualEffects = rememberReduceVisualEffects()
 
     Box(
         modifier =
@@ -516,7 +512,6 @@ private fun FullscreenControlsOverlay(
                         duration = duration,
                         isPlaying = isPlaying,
                         textBackgroundColor = Color.White,
-                        reduceVisualEffects = reduceVisualEffects,
                         canSeek = true,
                         isCasting = isCasting,
                         songId = currentSong?.id,
@@ -592,6 +587,8 @@ private fun SubtitleOverlay(
     offset: IntOffset,
     onOffsetChange: (IntOffset) -> Unit,
 ) {
+    val latestOffset by rememberUpdatedState(offset)
+    val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = uiState.lyrics
     val lyricsOffsetMs = uiState.lyricsOffsetMs
     val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)
@@ -642,10 +639,10 @@ private fun SubtitleOverlay(
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
-                            onOffsetChange(
+                            latestOnOffsetChange(
                                 IntOffset(
-                                    (offset.x + dragAmount.x).roundToInt(),
-                                    (offset.y + dragAmount.y).roundToInt(),
+                                    (latestOffset.x + dragAmount.x).roundToInt(),
+                                    (latestOffset.y + dragAmount.y).roundToInt(),
                                 ),
                             )
                         }

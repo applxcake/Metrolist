@@ -1,7 +1,6 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
@@ -149,6 +148,8 @@ internal class IosPlaybackController(
             player.songQueue,
         ) { song, isPlaying, position, duration, queue ->
             PlaybackUiState(song, isPlaying, position, duration, queue)
+        }.combine(player.bufferedPosition) { state, buffered ->
+            state.copy(bufferedPositionMs = buffered)
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
     private val activeQueue: List<SongItem>
@@ -184,6 +185,7 @@ internal class IosPlaybackController(
                 currentSong = pending?.song ?: base.currentSong,
                 isPlaying = base.isPlaying && pending == null,
                 positionMs = pending?.startPositionMs ?: base.positionMs,
+                bufferedPositionMs = if (pending != null) 0L else base.bufferedPositionMs,
                 durationMs = if (pending != null) (pending.song.duration?.times(1000L) ?: 0L) else base.durationMs,
                 queue = pending?.queue ?: base.queue,
                 currentQueueIndex = pending?.index ?: index,

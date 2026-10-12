@@ -5,11 +5,6 @@
 
 package com.metrolist.android.di
 
-import androidx.media3.database.DatabaseProvider
-import androidx.media3.database.StandaloneDatabaseProvider
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.NoOpCacheEvictor
-import androidx.media3.datasource.cache.SimpleCache
 import coil3.ImageLoader
 import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
@@ -30,7 +25,6 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
@@ -52,26 +46,8 @@ val appModule =
             getDatabaseBuilder(androidContext()).build()
         }
 
-        single<SimpleCache> {
-            val evictor =
-                when (val cacheSize = Settings.shared.maxSongCacheSize) {
-                    0 -> NoOpCacheEvictor()
-                    -1 -> NoOpCacheEvictor()
-                    else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
-                }
-            SimpleCache(
-                androidContext().filesDir.resolve("exoplayer"),
-                evictor,
-                get<DatabaseProvider>(),
-            )
-        }
-
         single<DatabaseDao> {
             get<MusicDatabase>().dao()
-        }
-
-        single<DatabaseProvider> {
-            StandaloneDatabaseProvider(androidContext())
         }
 
         single<AudioCacheManager> {

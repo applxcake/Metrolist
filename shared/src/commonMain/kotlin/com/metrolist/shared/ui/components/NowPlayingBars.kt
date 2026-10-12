@@ -25,7 +25,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,7 +45,7 @@ fun NowPlayingBars(
         return
     }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val motionEnabled = animated && !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
+    val motionEnabled = animated && lifecycleState == Lifecycle.State.RESUMED
     val bar1 = remember { Animatable(0.45f) }
     val bar2 = remember { Animatable(1f) }
     val bar3 = remember { Animatable(0.7f) }

@@ -584,8 +584,6 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     override fun getLengthInTime(): Long = (oc?.takeUnless { it.isNull }?.duration() ?: 0L) * 1000000L / AV_TIME_BASE
 
-    fun getLengthInVideoFrames(): Int = (getLengthInTime() * frameRate / 1000000L).roundToLong().toInt()
-
     override fun start() {
         start(true)
     }

@@ -17,8 +17,12 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -91,7 +95,8 @@ class MusicVideoResolver(
     )
 
     private val cache = mutableMapOf<String, CacheEntry>()
-    private val authoritativeCache = mutableMapOf<String, MusicVideoCounterpart>()
+    private val authoritativeCache = mutableMapOf<String, Pair<Long, MusicVideoCounterpart>>()
+    private var cacheGeneration = 0L
     private val inFlight = mutableMapOf<String, CompletableDeferred<MusicVideoResult>>()
     private val cacheMutex = Mutex()
     private val json =
@@ -106,36 +111,51 @@ class MusicVideoResolver(
 
     suspend fun resolveMusicVideo(song: SongItem): MusicVideoResult {
         if (!song.canSwitchToMusicVideo) return MusicVideoResult.NotFound
-        val request = CompletableDeferred<MusicVideoResult>()
-        val inFlightRequest =
-            cacheMutex.withLock {
-                inFlight.getOrPut(song.id) { request }
+        while (true) {
+            val request = CompletableDeferred<MusicVideoResult>()
+            val (inFlightRequest, generation) =
+                cacheMutex.withLock {
+                    inFlight.getOrPut(song.id) { request } to cacheGeneration
+                }
+            if (inFlightRequest !== request) {
+                try {
+                    return inFlightRequest.await()
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    cacheMutex.withLock { if (inFlight[song.id] === inFlightRequest) inFlight.remove(song.id) }
+                    continue
+                }
             }
-        if (inFlightRequest !== request) {
-            YtLogger.d(TAG, "media link lookup joining in-flight request")
-            return inFlightRequest.await()
-        }
-        return try {
-            resolveMusicVideoUncoalesced(song).also(request::complete)
-        } catch (e: CancellationException) {
-            request.completeExceptionally(e)
-            throw e
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "media link lookup failed type=${e::class.simpleName ?: "unknown"}")
-            request.complete(MusicVideoResult.Error)
-            MusicVideoResult.Error
-        } finally {
-            cacheMutex.withLock {
-                if (inFlight[song.id] === request) inFlight.remove(song.id)
+            return try {
+                val result = resolveMusicVideoUncoalesced(song, generation)
+                cacheMutex.withLock {
+                    val current = if (generation == cacheGeneration) result else MusicVideoResult.Error
+                    request.complete(current)
+                    current
+                }
+            } catch (e: CancellationException) {
+                request.completeExceptionally(e)
+                throw e
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "media link lookup failed type=${e::class.simpleName ?: "unknown"}")
+                request.complete(MusicVideoResult.Error)
+                MusicVideoResult.Error
+            } finally {
+                withContext(NonCancellable) {
+                    cacheMutex.withLock { if (inFlight[song.id] === request) inFlight.remove(song.id) }
+                }
             }
         }
     }
 
-    private suspend fun resolveMusicVideoUncoalesced(song: SongItem): MusicVideoResult {
+    private suspend fun resolveMusicVideoUncoalesced(
+        song: SongItem,
+        generation: Long,
+    ): MusicVideoResult {
         YtLogger.d(TAG, "resolveMusicVideo start")
         val cachedResult = cachedMusicVideoResult(song)
         if (cachedResult is MusicVideoResult.Found) return cachedResult
-        lookupAuthoritative(song)?.let { counterpart ->
+        lookupAuthoritative(song, generation)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (counterpart.targetVideoId != song.id && acceptsMusicVideoType(type)) {
                 val result =
@@ -144,7 +164,7 @@ class MusicVideoResolver(
                         positionMap = counterpart.positionMap,
                         source = CounterpartResolutionSource.AUTHORITATIVE,
                     )
-                cacheResult(song, result)
+                cacheResult(song, result, generation)
                 return result
             }
         }
@@ -157,14 +177,14 @@ class MusicVideoResolver(
                         videoId = mvId,
                         source = CounterpartResolutionSource.ALBUM_RELEASE,
                     )
-                cacheResult(song, result)
+                cacheResult(song, result, generation)
                 return result
             }
         }
         cachedResult?.let { return it }
 
         val result = runLookup(song)
-        cacheResult(song, result)
+        cacheResult(song, result, generation)
         return result
     }
 
@@ -221,7 +241,8 @@ class MusicVideoResolver(
 
     suspend fun resolveMusicTrack(video: SongItem): MusicTrackResult {
         if (!video.canSwitchToAudioTrack) return MusicTrackResult.NotFound
-        lookupAuthoritative(video)?.let { counterpart ->
+        val generation = cacheMutex.withLock { cacheGeneration }
+        lookupAuthoritative(video, generation)?.let { counterpart ->
             val type = counterpart.targetMusicVideoType
             if (counterpart.targetVideoId != video.id && acceptsMusicTrackType(type)) {
                 val song =
@@ -257,24 +278,10 @@ class MusicVideoResolver(
 
     suspend fun evictMapping(song: SongItem) {
         cacheMutex.withLock {
+            cacheGeneration++
             cache.remove(buildCacheKey(song))
             authoritativeCache.remove(song.id)
             inFlight.remove(song.id)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
-        }
-        saveCacheToDisk()
-    }
-
-    suspend fun evictMappingById(id: String) {
-        cacheMutex.withLock {
-            authoritativeCache.remove(id)
-            inFlight.remove(id)?.let { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
-            val iterator = cache.entries.iterator()
-            while (iterator.hasNext()) {
-                val entry = iterator.next()
-                if (entry.value.videoId == id) {
-                    iterator.remove()
-                }
-            }
         }
         saveCacheToDisk()
     }
@@ -288,12 +295,13 @@ class MusicVideoResolver(
 
     suspend fun clearCache() {
         cacheMutex.withLock {
+            cacheGeneration++
             cache.clear()
             authoritativeCache.clear()
             inFlight.values.forEach { if (!it.isCompleted) it.complete(MusicVideoResult.Error) }
             inFlight.clear()
+            settings.musicVideoCacheJson = "{}"
         }
-        settings.musicVideoCacheJson = "{}"
         YtLogger.d(TAG, "media link cache cleared")
     }
 
@@ -334,8 +342,15 @@ class MusicVideoResolver(
         return bestMatch?.let { MusicVideoResult.Found(it.id) } ?: MusicVideoResult.NotFound
     }
 
-    private suspend fun lookupAuthoritative(item: SongItem): MusicVideoCounterpart? {
-        cacheMutex.withLock { authoritativeCache[item.id] }?.let { return it }
+    private suspend fun lookupAuthoritative(
+        item: SongItem,
+        generation: Long,
+    ): MusicVideoCounterpart? {
+        cacheMutex
+            .withLock {
+                evictExpiredAndOversizedLocked()
+                authoritativeCache[item.id]?.second
+            }?.let { return it }
         val counterpart =
             try {
                 counterpartLookup(item)
@@ -345,17 +360,26 @@ class MusicVideoResolver(
                 YtLogger.w(TAG, "authoritative counterpart lookup unavailable type=${e::class.simpleName ?: "unknown"}")
                 null
             }
-        if (counterpart != null) cacheMutex.withLock { authoritativeCache[item.id] = counterpart }
+        if (counterpart != null) {
+            cacheMutex.withLock {
+                if (generation == cacheGeneration) {
+                    authoritativeCache[item.id] = clock.nowMs() to counterpart
+                    evictExpiredAndOversizedLocked()
+                }
+            }
+        }
         return counterpart
     }
 
     private suspend fun cacheResult(
         item: SongItem,
         result: MusicVideoResult,
+        generation: Long,
     ) {
         if (result is MusicVideoResult.Error) return
         val found = result as? MusicVideoResult.Found
         cacheMutex.withLock {
+            if (generation != cacheGeneration) return
             cache[buildCacheKey(item)] =
                 CacheEntry(
                     videoId = found?.videoId,
@@ -382,6 +406,10 @@ class MusicVideoResolver(
 
     private fun evictExpiredAndOversizedLocked() {
         val nowMs = clock.nowMs()
+        authoritativeCache.entries.removeAll { nowMs - it.value.first > CACHE_FOUND_TTL_MS }
+        while (authoritativeCache.size > CACHE_MAX_ENTRIES) {
+            authoritativeCache.minByOrNull { it.value.first }?.key?.let(authoritativeCache::remove)
+        }
         val iterator = cache.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next().value
@@ -396,15 +424,16 @@ class MusicVideoResolver(
 
     private suspend fun saveCacheToDisk() {
         try {
-            val snapshot = cacheMutex.withLock { cache.toMap() }
-            val map =
-                buildJsonObject {
-                    put(CACHE_SCHEMA_KEY, CACHE_SCHEMA_VERSION)
-                    for ((key, entry) in snapshot) {
-                        put(key, encodeCacheEntry(entry))
+            cacheMutex.withLock {
+                val map =
+                    buildJsonObject {
+                        put(CACHE_SCHEMA_KEY, CACHE_SCHEMA_VERSION)
+                        for ((key, entry) in cache) {
+                            put(key, encodeCacheEntry(entry))
+                        }
                     }
-                }
-            settings.musicVideoCacheJson = json.encodeToString(JsonObject(map))
+                settings.musicVideoCacheJson = json.encodeToString(JsonObject(map))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -412,14 +441,12 @@ class MusicVideoResolver(
         }
     }
 
-    private fun encodeCacheEntry(entry: CacheEntry): JsonElement {
-        val videoId = entry.videoId ?: return JsonNull
-        return buildJsonObject {
-            put("v", videoId)
+    private fun encodeCacheEntry(entry: CacheEntry): JsonElement =
+        buildJsonObject {
+            put("v", entry.videoId?.let(::JsonPrimitive) ?: JsonNull)
             put("t", entry.cachedAtMs)
             entry.positionMap?.let { put("p", json.encodeToJsonElement(it)) }
         }
-    }
 
     private fun loadCacheFromDisk() {
         try {

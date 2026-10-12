@@ -95,32 +95,4 @@ class HistoryVisibilityTest {
             db.close()
         }
     }
-
-    @Test
-    fun totalsIncludeEveryPlayAndOnlyKnownListeningTime() {
-        val rows =
-            List(10_001) { index ->
-                StoredHistoryRow(
-                    index.toLong(),
-                    "song",
-                    "Song",
-                    "Artist",
-                    null,
-                    240,
-                    null,
-                    index.toLong(),
-                    "LOCAL",
-                    null,
-                    if (index ==
-                        0
-                    ) {
-                        12_345
-                    } else {
-                        null
-                    },
-                )
-            }
-        assertEquals(HistoryTotals(10_001, 12_345L), rows.historyTotals(0, Long.MAX_VALUE))
-        assertEquals(HistoryTotals(1, 0), rows.historyTotals(10_000, Long.MAX_VALUE))
-    }
 }

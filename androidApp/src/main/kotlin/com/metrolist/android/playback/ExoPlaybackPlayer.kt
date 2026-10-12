@@ -50,7 +50,6 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
-import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -58,7 +57,6 @@ import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
-import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
@@ -750,39 +748,13 @@ class ExoPlaybackPlayer(
     override fun addToQueue(
         song: SongItem,
         playNext: Boolean,
+    ) = addToQueue(listOf(song), playNext)
+
+    override fun addToQueue(
+        songs: List<SongItem>,
+        playNext: Boolean,
     ) {
-        if (playNext) {
-            val prepared =
-                if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
-                    song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
-                } else {
-                    song
-                }
-            queue.playNext(prepared, preventDuplicates = Settings.shared.preventDuplicateTracksInQueue)
-        } else {
-            val isRecommended = song.queueSourceTitle.isRecommendationGeneratedQueueSource()
-            val prepared =
-                if (isRecommended) {
-                    song
-                } else {
-                    song.copy(queueSourceTitle = song.queueSourceTitle ?: QUEUE_SOURCE_ADDED_MANUALLY)
-                }
-            val insertIndex =
-                if (isRecommended) {
-                    null
-                } else {
-                    val currentQueue = queue.items.value
-                    val curIdx = queue.currentIndex.value
-                    currentQueue.indices.firstOrNull { index ->
-                        index > curIdx && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
-                    }
-                }
-            queue.addToQueue(
-                listOf(prepared),
-                preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
-                insertIndex = insertIndex,
-            )
-        }
+        enqueueSongs(queue, songs, playNext, Settings.shared.preventDuplicateTracksInQueue)
         cancelNextIfQueueTargetChanged()
         prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
     }

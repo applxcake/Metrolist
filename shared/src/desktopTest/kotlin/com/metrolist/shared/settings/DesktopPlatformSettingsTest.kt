@@ -70,12 +70,42 @@ class DesktopPlatformSettingsTest {
             assertEquals("2", public.getProperty("themeMode"))
 
             val secrets = UnavailableSecretStore(File(tempDir, "secrets.properties"), RuntimeException("Test fallback"))
-            DesktopFileSettings(settingsFile, public, secrets).putString("shuffleEnabled", "true")
+            DesktopFileSettings(settingsFile, public, secrets).apply {
+                putString("shuffleEnabled", "true")
+                flush()
+            }
 
             assertFalse(pendingFile.exists())
             val reloaded = loadPublicProperties(settingsFile)
             assertEquals("2", reloaded.getProperty("themeMode"))
             assertEquals("true", reloaded.getProperty("shuffleEnabled"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun coalescedWritesFlushTheLatestValuesAndRemovals() {
+        val tempDir = createTempDirectory("metrolist-coalesced-settings").toFile()
+        try {
+            val file = File(tempDir, "settings.properties")
+            val secrets = UnavailableSecretStore(File(tempDir, "secrets.properties"), RuntimeException("Test fallback"))
+            val settings = DesktopFileSettings(file, Properties(), secrets)
+            settings.flush()
+            assertFalse(file.exists())
+            repeat(1000) { settings.putInt("position", it) }
+            settings.putString("removed", "value")
+            settings.remove("removed")
+            assertEquals(999, settings.getInt("position", -1))
+            settings.flush()
+            val persisted = loadPublicProperties(file)
+            assertEquals("999", persisted.getProperty("position"))
+            assertFalse(persisted.containsKey("removed"))
+            settings.clear()
+            settings.putString("queue", "latest")
+            settings.flush()
+            assertEquals(setOf("queue"), loadPublicProperties(file).stringPropertyNames())
+            assertEquals("latest", loadPublicProperties(file).getProperty("queue"))
         } finally {
             tempDir.deleteRecursively()
         }

@@ -60,7 +60,7 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
-import com.metrolist.shared.ui.settings.stringResource as sharedStringResource
+import org.jetbrains.compose.resources.stringResource as sharedStringResource
 
 @Composable
 fun rememberAboutScreenText(): AboutScreenText =
@@ -304,9 +304,6 @@ internal fun CommunitySection(
             },
     )
 }
-
-@Composable
-fun aboutRoleLabel(contributor: AboutContributor): String = rememberAboutScreenText().roleLabel(contributor.role)
 
 // region Info Sheet
 

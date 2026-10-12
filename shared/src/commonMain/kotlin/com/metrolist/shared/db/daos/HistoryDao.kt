@@ -5,7 +5,13 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
 import androidx.room.Transaction
+import com.metrolist.shared.db.HistoryArtistCredit
+import com.metrolist.shared.db.HistoryBucket
+import com.metrolist.shared.db.HistoryStatGroup
+import com.metrolist.shared.db.HistoryTotals
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.EventWithSong
 import com.metrolist.shared.db.entities.HistoryProvenance
@@ -17,6 +23,20 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @RawQuery
+    suspend fun historyStatGroups(query: RoomRawQuery): List<HistoryStatGroup>
+
+    @RawQuery
+    suspend fun historyStatsTotals(query: RoomRawQuery): HistoryTotals
+
+    @RawQuery
+    suspend fun historyStatBuckets(query: RoomRawQuery): List<HistoryBucket>
+
+    @Query(
+        "SELECT m.songId, a.name, a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId IN (:songIds) ORDER BY m.songId, m.position",
+    )
+    suspend fun historyArtistCredits(songIds: List<String>): List<HistoryArtistCredit>
+
     // ==================== EVENT & HISTORY QUERIES ====================
 
     @Transaction

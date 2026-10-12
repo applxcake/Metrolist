@@ -67,8 +67,6 @@ class AudioDecoder private constructor(
 
     val duration = frameGrabber.getLengthInTime() / 1000
 
-    private var loggedDecodeState = false
-    private var loggedImageMissing = false
     private var videoFrameCount = 0
 
     fun readFrame(videoEnabled: Boolean): Frame? = frameGrabber.grabFrame(true, videoEnabled, true, false, false)

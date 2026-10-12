@@ -76,11 +76,6 @@ interface SpeedDialDao {
         move(id, 1)
     }
 
-    @Transaction
-    suspend fun clearPinned() {
-        deleteAll()
-    }
-
     private suspend fun move(
         id: String,
         offset: Int,
