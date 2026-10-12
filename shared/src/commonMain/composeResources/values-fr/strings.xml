@@ -184,7 +184,7 @@
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatique</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Qualité vidéo</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Changez la résolution de la vidéo en cours de lecture</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change la résolution de la vidéo en cours de lecture</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache vidéo</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Vider le cache vidéo</string>
@@ -235,7 +235,7 @@
     <string name="block_screenshots">Bloquer les captures d\'écran</string>
     <string name="block_screenshots_desc">Bloque les captures et les enregistrements d\u0027écran. Le contenu de l\u0027application est également masqué dans l\u0027écran des applications récentes et sur les affichages non sécurisés.</string>
     <string name="hidden_playlists">Éléments masqués de la bibliothèque</string>
-    <string name="hidden_playlists_desc">Restaurez les éléments que vous avez masqués de votre bibliothèque</string>
+    <string name="hidden_playlists_desc">Restaure les éléments que vous avez masqués de votre bibliothèque</string>
     <string name="hidden_playlists_empty">Aucun élément masqué</string>
     <string name="hidden_playlists_empty_desc">Les éléments que vous masquez depuis l\'affichage de la bibliothèque apparaissent ici</string>
     <string name="hide_from_library">Masquer de la bibliothèque</string>
