@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun IntervalIndicator(
     gapStartMs: Long,
     gapEndMs: Long,
-    currentPositionMs: Long,
+    currentPositionMs: () -> Long,
     visible: Boolean,
     animateClose: Boolean = true,
     color: Color,
@@ -55,7 +55,7 @@ internal fun IntervalIndicator(
 
     val progress =
         if (gapEndMs > gapStartMs) {
-            ((currentPositionMs - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
+            ((currentPositionMs() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
         } else {
             0f
         }

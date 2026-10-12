@@ -26,6 +26,20 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
+internal class TintFilterCache {
+    private var color = Color.Unspecified
+    private var filter: ColorFilter? = null
+
+    fun get(target: Color): ColorFilter {
+        val cached = filter
+        if (cached != null && target == color) return cached
+        return ColorFilter.tint(target).also {
+            filter = it
+            color = target
+        }
+    }
+}
+
 internal class ClusterMaskCache(
     count: Int,
     val padPx: Float,
@@ -36,6 +50,9 @@ internal class ClusterMaskCache(
     private val white = SolidColor(Color.White)
 
     val layerPaint = Paint()
+    val pastTint = TintFilterCache()
+    val unlitTint = TintFilterCache()
+    val inactiveTint = TintFilterCache()
 
     fun scaleOf(idx: Int): Float = scales[idx]
 

@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
@@ -1067,10 +1066,10 @@ internal fun ExpressiveWordAnimation(
 
             val pastBrush = SolidColor(pastColor)
             val unlitBrush = SolidColor(unlitColor)
-            val pastFilter = if (maskCache != null) ColorFilter.tint(pastColor) else null
-            val unlitFilter = if (maskCache != null) ColorFilter.tint(unlitColor) else null
+            val pastFilter = maskCache?.pastTint?.get(pastColor)
+            val unlitFilter = maskCache?.unlitTint?.get(unlitColor)
             val inactiveFilter =
-                if (maskCache != null && inactiveBrush != null) ColorFilter.tint(inactiveBrush.value) else null
+                if (maskCache != null && inactiveBrush != null) maskCache.inactiveTint.get(inactiveBrush.value) else null
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
