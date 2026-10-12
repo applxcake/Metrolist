@@ -217,6 +217,11 @@ internal fun ExpressiveWordAnimation(
             return charXMap[safeOff]
         }
 
+        val sylBounds =
+            remember(alignedSyllables, charXMap, textLayoutResult, formattedMainText) {
+                buildSyllableBounds(alignedSyllables, charXMap, textLayoutResult, formattedMainText)
+            }
+
         val sylGroupPos = remember(alignedSyllables, reconstructedWords) { IntArray(alignedSyllables.size) }
         val sylGroupSize = remember(alignedSyllables, reconstructedWords) { IntArray(alignedSyllables.size) { 1 } }
         val sylGroupIsLast = remember(alignedSyllables, reconstructedWords) { BooleanArray(alignedSyllables.size) }
@@ -653,7 +658,7 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+        LaunchedEffect(alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
             var firstEmission = animState.isFirstRun
             snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
                 .collectLatest { (activeSylIdx, currentPosition) ->
@@ -672,8 +677,8 @@ internal fun ExpressiveWordAnimation(
                         val s = alignedSyllables[activeSylIdx]
                         val ssMs = (s.syllable.startTime * 1000).toLong()
                         val seMs = (s.syllable.endTime * 1000).toLong()
-                        val sgStart = globalX(s.startOffset)
-                        val sgEnd = globalX(s.endOffset)
+                        val sgStart = sylBounds.startX[activeSylIdx]
+                        val sgEnd = sylBounds.endX[activeSylIdx]
                         val dur = maxOf(1L, seMs - ssMs)
                         val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
                         val progress = elapsed.toFloat() / dur.toFloat()
@@ -773,6 +778,83 @@ internal fun ExpressiveWordAnimation(
             }
         }
 
+        val litColorCache = remember { ColorAlphaCache() }
+        val unlitColorCache = remember { ColorAlphaCache() }
+        val pastBrushCache = remember { SolidColorCache() }
+        val unlitBrushCache = remember { SolidColorCache() }
+        val transparentAccentBrushCache = remember { SolidColorCache() }
+        val transparentAccentColorCache = remember { ColorAlphaCache() }
+        val statics =
+            remember(
+                clusters,
+                romanStartShift,
+                lineExtraHeight,
+                lineIsRtl,
+                lineLefts,
+                lineRights,
+                lineStarts,
+                lineWidths,
+            ) {
+                buildClusterStatics(
+                    clusters = clusters,
+                    romanStartShift = romanStartShift,
+                    lineExtraHeight = lineExtraHeight,
+                    lineIsRtl = lineIsRtl,
+                    lineLefts = lineLefts,
+                    lineRights = lineRights,
+                    lineStarts = lineStarts,
+                    lineWidths = lineWidths,
+                    computePivotY = {
+                        it.subLayout.size.height
+                            .toFloat()
+                    },
+                )
+            }
+        val clusterMotionOff =
+            remember(clusters, isArabicOrRtl) {
+                BooleanArray(clusters.size) { isArabicOrRtl || clusters[it].isRtl || clusters[it].isJoiningScript }
+            }
+        val clusterGroupSizeF = remember(clusters) { FloatArray(clusters.size) { clusterGroupSize[it].coerceAtLeast(1).toFloat() } }
+        val clusterGroupFrac = remember(clusters) { FloatArray(clusters.size) { clusterGroupPos[it].toFloat() / clusterGroupSizeF[it] } }
+        val clusterWordDurMs =
+            remember(clusters) {
+                FloatArray(clusters.size) { (clusters[it].wordEndMs - clusters[it].wordStartMs).coerceAtLeast(100L).toFloat() }
+            }
+        val clusterInWordGroup =
+            remember(clusters, alignedSyllables) {
+                BooleanArray(clusters.size) {
+                    val si = clusters[it].syllableIndex
+                    si != -1 && sylGroupSize[si] > 1
+                }
+            }
+        val clusterIsNextOfDash =
+            remember(clusters, alignedSyllables) {
+                BooleanArray(clusters.size) {
+                    val si = clusters[it].syllableIndex
+                    si != -1 && sylIsNextOfDash[si]
+                }
+            }
+        val clusterSylGroupPos =
+            remember(clusters, alignedSyllables) {
+                IntArray(clusters.size) {
+                    val si = clusters[it].syllableIndex
+                    if (si != -1) sylGroupPos[si] else 0
+                }
+            }
+        val clusterBaseImpact =
+            remember(clusters, alignedSyllables) {
+                FloatArray(clusters.size) { idx ->
+                    val vc = clusters[idx]
+                    val wDurMs = (vc.wordEndMs - vc.wordStartMs).toFloat()
+                    val len = if (vc.syllableIndex != -1) sylTextLen[vc.syllableIndex] else (vc.end - vc.start).coerceAtLeast(1)
+                    val impactRatio = wDurMs / len
+                    (
+                        ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
+                            ((wDurMs - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
+                    ).coerceIn(0f, 1f)
+                }
+            }
+
         val clusterScaleX = remember(clusters) { FloatArray(clusters.size) { 1f } }
         val clusterScaleY = remember(clusters) { FloatArray(clusters.size) { 1f } }
         val clusterGlowAlphas = remember(clusters) { FloatArray(clusters.size) }
@@ -797,6 +879,36 @@ internal fun ExpressiveWordAnimation(
         }
         val wipeScratch = remember { WipeResult() }
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
+        val romanStatics =
+            remember(
+                romanLines,
+                charXMap,
+                romanStartShift,
+                lineBaselines,
+                lineBottoms,
+                lineLefts,
+                lineStarts,
+                lineCount,
+                fontSizePx,
+                lineExtraHeight,
+                totalWidth,
+                extraPaddingPx,
+            ) {
+                buildRomanStatics(
+                    romanLines = romanLines,
+                    charXMap = charXMap,
+                    romanStartShift = romanStartShift,
+                    lineBaselines = lineBaselines,
+                    lineBottoms = lineBottoms,
+                    lineLefts = lineLefts,
+                    lineStarts = lineStarts,
+                    lineCount = lineCount,
+                    fontSizePx = fontSizePx,
+                    lineExtraHeight = lineExtraHeight,
+                    totalWidth = totalWidth,
+                    extraPaddingPx = extraPaddingPx,
+                )
+            }
 
         Canvas(
             modifier =
@@ -852,8 +964,8 @@ internal fun ExpressiveWordAnimation(
                 for (i in sylSungFactorValues.indices) sylSungFactorValues[i] = sylSungFactors[i].value
             }
             val litAlpha = 1f
-            val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
+            val litColor = litColorCache.get(expressiveAccent, litAlpha)
+            val unlitColor = unlitColorCache.get(expressiveAccent, focusedAlpha())
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
             val lineColorValue = if (isActiveLine || isFinishing) Color.Unspecified else lineColor()
             val inactiveBrush =
@@ -871,7 +983,7 @@ internal fun ExpressiveWordAnimation(
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val disableMotion = isArabicOrRtl || vc.isRtl || vc.isJoiningScript
+                val disableMotion = clusterMotionOff[idx]
 
                 var scaleX = 1f
                 var scaleY = 1f
@@ -901,13 +1013,11 @@ internal fun ExpressiveWordAnimation(
                             0f
                         }
 
-                    val posInGroup = clusterGroupPos[idx]
-                    val groupSize = clusterGroupSize[idx].coerceAtLeast(1)
+                    val groupSizeF = clusterGroupSizeF[idx]
                     val charLp =
                         if (isWordActive || isWordSung) {
-                            val wDur = (wEndMs - wStartMs).coerceAtLeast(100).toFloat()
-                            val wProg = (currentPosition - wStartMs).toFloat() / wDur
-                            ((wProg - posInGroup.toFloat() / groupSize) * groupSize).coerceIn(0f, 1f)
+                            val wProg = (currentPosition - wStartMs).toFloat() / clusterWordDurMs[idx]
+                            ((wProg - clusterGroupFrac[idx]) * groupSizeF).coerceIn(0f, 1f)
                         } else {
                             0f
                         }
@@ -920,11 +1030,10 @@ internal fun ExpressiveWordAnimation(
 
                     var crescendoDeltaX = 0f
                     var crescendoDeltaY = 0f
-                    val sylIdx = vc.syllableIndex
-                    val inWordGroup = sylIdx != -1 && sylGroupSize[sylIdx] > 1
-                    val isNextOfDash = sylIdx != -1 && sylIsNextOfDash[sylIdx]
+                    val inWordGroup = clusterInWordGroup[idx]
+                    val isNextOfDash = clusterIsNextOfDash[idx]
                     if (isActiveLine && (inWordGroup || isNextOfDash)) {
-                        val groupPos = if (sylIdx != -1) sylGroupPos[sylIdx] else 0
+                        val groupPos = clusterSylGroupPos[idx]
                         val timeSinceEnd = (currentPosition - wEndMs).toFloat()
                         val exitDuration = 600f
                         val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
@@ -963,16 +1072,8 @@ internal fun ExpressiveWordAnimation(
                     scaleY = 1f + (wobble * 0.015f) + crescendoDeltaY + nudgeScale
 
                     if (!isWordSung && sungFactor > 0.001f) {
-                        val wDurMs = (wEndMs - wStartMs)
-                        val sylIdxForFactor = vc.syllableIndex
-                        val wordLenChars = if (sylIdxForFactor != -1) sylTextLen[sylIdxForFactor] else (vc.end - vc.start).coerceAtLeast(1)
-                        val impactRatio = wDurMs.toFloat() / wordLenChars
                         val fadeFactor = (sungFactor * 5f).coerceIn(0f, 1f) * ((1f - sungFactor) * 8f).coerceIn(0f, 1f)
-                        val impactFactor =
-                            (
-                                ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                                    ((wDurMs.toFloat() - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
-                            ).coerceIn(0f, 1f) * fadeFactor
+                        val impactFactor = clusterBaseImpact[idx] * fadeFactor
                         glowAlpha = (0.35f * impactFactor).coerceIn(0f, 0.4f)
                     }
                 }
@@ -996,13 +1097,8 @@ internal fun ExpressiveWordAnimation(
                         TextAlign.Right, TextAlign.End -> -lineTotalPushScratch[lineIdx]
                         else -> 0f
                     }
-                val gapShift =
-                    calculateGapShift(
-                        syllableIndex = vc.syllableIndex,
-                        romanStartShift = romanStartShift,
-                    )
-                val drawX = vc.x + gapShift + alignShift + lineCurrentPushScratch[lineIdx]
-                val drawY = vc.y + vc.lineIdx * lineExtraHeight
+                val drawX = statics.baseX[idx] + alignShift + lineCurrentPushScratch[lineIdx]
+                val drawY = statics.baseY[idx]
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
                 lineCurrentPushScratch[lineIdx] += vc.width * (clusterScaleX[idx] - 1f)
@@ -1011,7 +1107,8 @@ internal fun ExpressiveWordAnimation(
             val minVisibleGlowAlpha = 0.02f
 
             if (anyGlow) {
-                val transparentAccent = expressiveAccent.copy(alpha = 0f)
+                val transparentAccentColor = transparentAccentColorCache.get(expressiveAccent, 0f)
+                val transparentAccentBrush = transparentAccentBrushCache.get(transparentAccentColor)
                 for (idx in 0 until n) {
                     if (clusterIsGlowing[idx]) {
                         val glowAlpha = clusterGlowAlphas[idx]
@@ -1027,23 +1124,20 @@ internal fun ExpressiveWordAnimation(
                                 offset = Offset.Zero,
                                 blurRadius = maxOf(shadowBlurRadius * 0.35f, shadowBlurRadius * glowAlpha * 2f),
                             )
+                        val tLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx)
                         withTransform({
                             if (sx != 1.0f || sy != 1.0f) {
                                 scale(
                                     sx,
                                     sy,
-                                    pivot =
-                                        Offset(
-                                            drawX + extraPaddingPx + vc.width / 2f,
-                                            drawY + extraPaddingPx + vc.subLayout.size.height,
-                                        ),
+                                    pivot = Offset(tLeft.x + statics.pivotX[idx], tLeft.y + statics.pivotY[idx]),
                                 )
                             }
                         }) {
                             drawText(
                                 textLayoutResult = vc.subLayout,
-                                topLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx),
-                                brush = SolidColor(transparentAccent),
+                                topLeft = tLeft,
+                                brush = transparentAccentBrush,
                                 shadow = shadow,
                                 blendMode = BlendMode.Lighten,
                             )
@@ -1052,8 +1146,8 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-            val pastBrush = SolidColor(pastColor)
-            val unlitBrush = SolidColor(unlitColor)
+            val pastBrush = pastBrushCache.get(pastColor)
+            val unlitBrush = unlitBrushCache.get(unlitColor)
             val pastFilter = maskCache?.pastTint?.get(pastColor)
             val unlitFilter = maskCache?.unlitTint?.get(unlitColor)
             val inactiveFilter =
@@ -1065,11 +1159,11 @@ internal fun ExpressiveWordAnimation(
                 val cdScaleY = clusterScaleY[idx]
                 val cdDrawX = clusterDrawX[idx]
                 val cdDrawY = clusterDrawY[idx]
-                val isRtlLine = lineIsRtl[vc.lineIdx]
-                val ll = lineLefts[vc.lineIdx]
-                val lr = lineRights[vc.lineIdx]
-                val lgs = lineStarts[vc.lineIdx]
-                val lw = lineWidths[vc.lineIdx]
+                val isRtlLine = statics.isRtlLine[idx]
+                val ll = statics.lineLeft[idx]
+                val lr = statics.lineRight[idx]
+                val lgs = statics.lineStart[idx]
+                val lw = statics.lineWidth[idx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
                 val isScaling = cdScaleX != 1.0f || cdScaleY != 1.0f
@@ -1081,12 +1175,7 @@ internal fun ExpressiveWordAnimation(
                             scale(
                                 cdScaleX,
                                 cdScaleY,
-                                pivot =
-                                    Offset(
-                                        vc.width / 2f,
-                                        vc.subLayout.size.height
-                                            .toFloat(),
-                                    ),
+                                pivot = Offset(statics.pivotX[idx], statics.pivotY[idx]),
                             )
                         }) {
                             if (inactiveBrush != null) {
@@ -1101,10 +1190,10 @@ internal fun ExpressiveWordAnimation(
                                     vc = vc,
                                     topLeft = Offset.Zero,
                                     isRtlLine = isRtlLine,
-                                    lineLeft = ll,
-                                    lineRight = lr,
                                     lineStart = lgs,
                                     lineWidth = lw,
+                                    localStart = statics.localStart[idx],
+                                    localEnd = statics.localEnd[idx],
                                     activeSylIdx = wipeSylIdx,
                                     activeLineIdx = wipeLineIdx,
                                     curGX = curGX,
@@ -1134,10 +1223,10 @@ internal fun ExpressiveWordAnimation(
                                 vc = vc,
                                 topLeft = topLeft,
                                 isRtlLine = isRtlLine,
-                                lineLeft = ll,
-                                lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
+                                localStart = statics.localStart[idx],
+                                localEnd = statics.localEnd[idx],
                                 activeSylIdx = wipeSylIdx,
                                 activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
@@ -1163,12 +1252,7 @@ internal fun ExpressiveWordAnimation(
                             scale(
                                 cdScaleX,
                                 cdScaleY,
-                                pivot =
-                                    Offset(
-                                        vc.width / 2f,
-                                        vc.subLayout.size.height
-                                            .toFloat(),
-                                    ),
+                                pivot = Offset(statics.pivotX[idx], statics.pivotY[idx]),
                             )
                         }
                     }) {
@@ -1178,10 +1262,10 @@ internal fun ExpressiveWordAnimation(
                             computeWipe(
                                 vc = vc,
                                 isRtlLine = isRtlLine,
-                                lineLeft = ll,
-                                lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
+                                localStart = statics.localStart[idx],
+                                localEnd = statics.localEnd[idx],
                                 activeSylIdx = wipeSylIdx,
                                 activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
@@ -1218,18 +1302,7 @@ internal fun ExpressiveWordAnimation(
 
             if (romanLines.isNotEmpty()) {
                 drawRomanizedWordClusters(
-                    romanLines = romanLines,
-                    charXMap = charXMap,
-                    romanStartShift = romanStartShift,
-                    lineBaselines = lineBaselines,
-                    lineBottoms = lineBottoms,
-                    lineRights = lineRights,
-                    lineLefts = lineLefts,
-                    lineStarts = lineStarts,
-                    lineWidths = lineWidths,
-                    lineCount = lineCount,
-                    fontSizePx = fontSizePx,
-                    lineExtraHeight = lineExtraHeight,
+                    romanStatics = romanStatics,
                     isActiveLine = isActiveLine || isFinishing,
                     activeSylIdx = wipeSylIdx,
                     activeLineIdx = wipeLineIdx,
@@ -1244,8 +1317,6 @@ internal fun ExpressiveWordAnimation(
                     lineColor = lineColorValue,
                     curSimpleState = curSimpleState,
                     expressiveAccent = expressiveAccent,
-                    totalWidth = totalWidth,
-                    extraPaddingPx = extraPaddingPx,
                 )
             }
         }

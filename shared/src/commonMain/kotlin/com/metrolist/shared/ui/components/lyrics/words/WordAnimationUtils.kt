@@ -581,19 +581,103 @@ internal fun groupRomanClustersByLine(
     return Array(lineCount) { li -> sorted.filter { it.lineIdx == li } }
 }
 
-internal fun DrawScope.drawRomanizedWordClusters(
+/**
+ * Everything about one line of romanized clusters that does not depend on playback position:
+ * draw positions, main-text spans, local wipe ranges and the baseline Y.
+ */
+internal class RomanLineStatics(
+    val clusters: List<RomanizedWordCluster>,
+    val drawX: FloatArray,
+    val mainStart: FloatArray,
+    val mainEnd: FloatArray,
+    val localStart: FloatArray,
+    val localEnd: FloatArray,
+    val romWidth: FloatArray,
+    val firstMainStart: Float,
+    val lastMainEnd: Float,
+    val lastRomEnd: Float,
+    val y: Float,
+    val hasWordIndex: BooleanArray,
+)
+
+internal class RomanStatics(
+    val lines: Array<RomanLineStatics?>,
+    val extraPaddingPx: Float,
+) {
+    val isEmpty: Boolean get() = lines.none { it != null }
+}
+
+internal fun buildRomanStatics(
     romanLines: Array<List<RomanizedWordCluster>>,
     charXMap: FloatArray,
     romanStartShift: FloatArray,
     lineBaselines: FloatArray,
     lineBottoms: FloatArray,
-    lineRights: FloatArray,
     lineLefts: FloatArray,
     lineStarts: FloatArray,
-    lineWidths: FloatArray,
     lineCount: Int,
     fontSizePx: Float,
     lineExtraHeight: Float,
+    totalWidth: Float,
+    extraPaddingPx: Float,
+): RomanStatics {
+    fun getX(offset: Int): Float {
+        if (offset < 0) return 0f
+        if (offset >= charXMap.size) return totalWidth
+        return charXMap[offset]
+    }
+
+    fun mainX(index: Int): Float = charXMap.getOrElse(index.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
+
+    fun getShift(wordIndex: Int): Float = romanStartShift.getOrElse(wordIndex) { 0f }
+
+    val count = minOf(lineCount, romanLines.size)
+    val lines =
+        Array<RomanLineStatics?>(count) { li ->
+            val cs = romanLines[li]
+            if (cs.isEmpty()) return@Array null
+            val lineLeft = lineLefts.getOrElse(li) { 0f }
+            val lineStart = lineStarts.getOrElse(li) { 0f }
+            val n = cs.size
+            val drawX = FloatArray(n)
+            val mainStart = FloatArray(n)
+            val mainEnd = FloatArray(n)
+            val romWidth = FloatArray(n)
+            var maxWordIdx = 0
+            for (i in 0 until n) {
+                val c = cs[i]
+                drawX[i] = getX(c.startIndex) - lineStart + lineLeft + getShift(c.wordIndex)
+                mainStart[i] = mainX(c.startIndex)
+                mainEnd[i] = mainX(c.endIndex)
+                romWidth[i] = c.romanWidth
+                if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
+            }
+            val firstRomX = drawX[0]
+            val localStart = FloatArray(n) { drawX[it] - firstRomX }
+            val localEnd = FloatArray(n) { localStart[it] + romWidth[it] }
+            val hasWordIndex = BooleanArray(maxWordIdx + 1)
+            for (c in cs) if (c.wordIndex >= 0) hasWordIndex[c.wordIndex] = true
+            val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
+            RomanLineStatics(
+                clusters = cs,
+                drawX = drawX,
+                mainStart = mainStart,
+                mainEnd = mainEnd,
+                localStart = localStart,
+                localEnd = localEnd,
+                romWidth = romWidth,
+                firstMainStart = mainStart[0],
+                lastMainEnd = mainEnd[n - 1],
+                lastRomEnd = localEnd[n - 1],
+                y = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f,
+                hasWordIndex = hasWordIndex,
+            )
+        }
+    return RomanStatics(lines, extraPaddingPx)
+}
+
+internal fun DrawScope.drawRomanizedWordClusters(
+    romanStatics: RomanStatics,
     isActiveLine: Boolean,
     activeSylIdx: Int,
     activeLineIdx: Int,
@@ -608,48 +692,33 @@ internal fun DrawScope.drawRomanizedWordClusters(
     lineColor: Color = Color.Unspecified,
     curSimpleState: Float = 0f,
     expressiveAccent: Color = litColor,
-    totalWidth: Float,
-    extraPaddingPx: Float = 0f,
 ) {
-    if (romanLines.isEmpty()) return
+    val lines = romanStatics.lines
+    if (lines.isEmpty()) return
 
-    fun getX(offset: Int): Float {
-        if (offset < 0) return 0f
-        if (offset >= charXMap.size) return totalWidth
-        return charXMap[offset]
-    }
-
-    fun getShift(wordIndex: Int): Float = romanStartShift.getOrElse(wordIndex) { 0f }
-
+    val pad = romanStatics.extraPaddingPx
     val halfGradientWidth = gradientWidth / 2f
     val clearShadow = LyricsClearShadow
+    val inactiveBrush =
+        if (!isActiveLine) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
 
-    for (li in 0 until minOf(lineCount, romanLines.size)) {
-        val lineClusters = romanLines[li]
-        if (lineClusters.isEmpty()) continue
+    for (li in lines.indices) {
+        val line = lines[li] ?: continue
+        val cs = line.clusters
+        val n = cs.size
+        val topY = line.y + pad
 
-        val lineLeft = lineLefts.getOrElse(li) { 0f }
-        val lineStart = lineStarts.getOrElse(li) { 0f }
-
-        if (!isActiveLine) {
-            val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-            val lineBrush = SolidColor(c)
-            for (cluster in lineClusters) {
-                val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
-                val gapShift = getShift(cluster.wordIndex)
-                val drawRomX = baseRomX + gapShift
-                val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
-                val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
-                val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
-                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = lineBrush, shadow = clearShadow)
+        if (inactiveBrush != null) {
+            for (i in 0 until n) {
+                drawText(
+                    textLayoutResult = cs[i].subLayout,
+                    topLeft = Offset(line.drawX[i] + pad, topY),
+                    brush = inactiveBrush,
+                    shadow = clearShadow,
+                )
             }
             continue
         }
-
-        val firstRomX =
-            lineClusters.first().let {
-                getX(it.startIndex) - lineStart + lineLeft + getShift(it.wordIndex)
-            }
 
         val isLineInPast = activeLineIdx != -1 && li < activeLineIdx
         val isLineInFuture = activeLineIdx != -1 && li > activeLineIdx
@@ -664,93 +733,59 @@ internal fun DrawScope.drawRomanizedWordClusters(
                     -gradientWidth * 2f
                 }
 
+                curGX <= line.firstMainStart -> {
+                    curGX - line.firstMainStart
+                }
+
+                curGX >= line.lastMainEnd -> {
+                    line.lastRomEnd + (curGX - line.lastMainEnd)
+                }
+
                 else -> {
-                    val firstCluster = lineClusters.first()
-                    val firstMainStart = charXMap.getOrElse(firstCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
-                    val lastCluster = lineClusters.last()
-                    val lastMainEnd = charXMap.getOrElse(lastCluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
-                    val lastDrawRomX = getX(lastCluster.startIndex) - lineStart + lineLeft + getShift(lastCluster.wordIndex)
-                    val lastRomEnd = (lastDrawRomX - firstRomX) + lastCluster.romanWidth
-
-                    when {
-                        curGX <= firstMainStart -> {
-                            curGX - firstMainStart
+                    var computedX = 0f
+                    var found = false
+                    for (i in 0 until n) {
+                        val sStart = line.mainStart[i]
+                        val sEnd = line.mainEnd[i]
+                        if (curGX in sStart..sEnd) {
+                            val prog = (curGX - sStart) / maxOf(1f, sEnd - sStart)
+                            computedX = line.localStart[i] + prog * line.romWidth[i]
+                            found = true
+                            break
                         }
-
-                        curGX >= lastMainEnd -> {
-                            lastRomEnd + (curGX - lastMainEnd)
-                        }
-
-                        else -> {
-                            var computedX = 0f
-                            var found = false
-                            for (i in 0 until lineClusters.size) {
-                                val cluster = lineClusters[i]
-                                val sStart = charXMap.getOrElse(cluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
-                                val sEnd = charXMap.getOrElse(cluster.endIndex.coerceIn(0, maxOf(0, charXMap.size - 1))) { 0f }
-                                val drawX = getX(cluster.startIndex) - lineStart + lineLeft + getShift(cluster.wordIndex)
-                                val romStart = drawX - firstRomX
-                                val romWidth = cluster.romanWidth
-                                val romEnd = romStart + romWidth
-
-                                if (curGX in sStart..sEnd) {
-                                    val dur = maxOf(1f, sEnd - sStart)
-                                    val prog = (curGX - sStart) / dur
-                                    computedX = romStart + prog * romWidth
-                                    found = true
-                                    break
-                                }
-
-                                if (i < lineClusters.size - 1) {
-                                    val nextCluster = lineClusters[i + 1]
-                                    val nextStart =
-                                        charXMap.getOrElse(
-                                            nextCluster.startIndex.coerceIn(0, maxOf(0, charXMap.size - 1)),
-                                        ) { 0f }
-                                    if (curGX in sEnd..nextStart) {
-                                        val gapDur = maxOf(1f, nextStart - sEnd)
-                                        val gapProg = (curGX - sEnd) / gapDur
-                                        val nextDrawX =
-                                            getX(nextCluster.startIndex) - lineStart + lineLeft + getShift(nextCluster.wordIndex)
-                                        val nextRomStart = nextDrawX - firstRomX
-                                        computedX = romEnd + gapProg * (nextRomStart - romEnd)
-                                        found = true
-                                        break
-                                    }
-                                }
+                        if (i < n - 1) {
+                            val nextStart = line.mainStart[i + 1]
+                            if (curGX in sEnd..nextStart) {
+                                val gapProg = (curGX - sEnd) / maxOf(1f, nextStart - sEnd)
+                                val romEnd = line.localEnd[i]
+                                computedX = romEnd + gapProg * (line.localStart[i + 1] - romEnd)
+                                found = true
+                                break
                             }
-                            if (found) computedX else (curGX - firstMainStart)
                         }
                     }
+                    if (found) computedX else (curGX - line.firstMainStart)
                 }
             }
 
+        val activeWordInLine = activeSylIdx >= 0 && activeSylIdx < line.hasWordIndex.size && line.hasWordIndex[activeSylIdx]
         val brushShift =
-            if ((li == activeLineIdx || lineClusters.any { it.wordIndex == activeSylIdx }) &&
-                isActiveSylLastOfLine
-            ) {
+            if ((li == activeLineIdx || activeWordInLine) && isActiveSylLastOfLine) {
                 activeSylProgress * halfGradientWidth
             } else {
                 0f
             }
         val localX = curRomGX + brushShift
 
-        for (cluster in lineClusters) {
-            val baseRomX = getX(cluster.startIndex) - lineStart + lineLeft
-            val gapShift = getShift(cluster.wordIndex)
-            val drawRomX = baseRomX + gapShift
-            val romWidth = cluster.romanWidth
-            val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
-            val romY = baseLineBottom + li * lineExtraHeight + fontSizePx * 0.08f
-            val topLeft = Offset(drawRomX + extraPaddingPx, romY + extraPaddingPx)
-
-            val localStart = drawRomX - firstRomX
-            val localEnd = localStart + romWidth
+        for (i in 0 until n) {
+            val topLeft = Offset(line.drawX[i] + pad, topY)
+            val localStart = line.localStart[i]
+            val localEnd = line.localEnd[i]
 
             if (localX >= localEnd + halfGradientWidth) {
-                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
+                drawText(textLayoutResult = cs[i].subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
             } else if (localX <= localStart - halfGradientWidth) {
-                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
+                drawText(textLayoutResult = cs[i].subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
             } else {
                 val relWiperX = localX - localStart
                 val bandStartRel: Float
@@ -773,7 +808,7 @@ internal fun DrawScope.drawRomanizedWordClusters(
                         start = Offset(bandStartRel, 0f),
                         end = Offset(bandEndRel, 0f),
                     )
-                drawText(textLayoutResult = cluster.subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
+                drawText(textLayoutResult = cs[i].subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
             }
         }
     }
@@ -789,10 +824,10 @@ internal fun DrawScope.drawWipeText(
     vc: VisualCluster,
     topLeft: Offset,
     isRtlLine: Boolean,
-    lineLeft: Float,
-    lineRight: Float,
     lineStart: Float,
     lineWidth: Float,
+    localStart: Float,
+    localEnd: Float,
     activeSylIdx: Int,
     activeLineIdx: Int,
     curGX: Float,
@@ -810,10 +845,10 @@ internal fun DrawScope.drawWipeText(
     computeWipe(
         vc = vc,
         isRtlLine = isRtlLine,
-        lineLeft = lineLeft,
-        lineRight = lineRight,
         lineStart = lineStart,
         lineWidth = lineWidth,
+        localStart = localStart,
+        localEnd = localEnd,
         activeSylIdx = activeSylIdx,
         activeLineIdx = activeLineIdx,
         curGX = curGX,
@@ -922,6 +957,43 @@ internal data class AlignedSyllable(
     val startOffset: Int,
     val endOffset: Int,
 )
+
+internal class SyllableBounds(
+    val startX: FloatArray,
+    val endX: FloatArray,
+)
+
+internal fun buildSyllableBounds(
+    alignedSyllables: List<AlignedSyllable>,
+    charXMap: FloatArray,
+    textLayoutResult: TextLayoutResult,
+    formattedMainText: String,
+): SyllableBounds {
+    val n = alignedSyllables.size
+    val startX = FloatArray(n)
+    val endX = FloatArray(n)
+    val maxLen = maxOf(0, formattedMainText.length - 1)
+
+    fun gx(offset: Int): Float {
+        if (offset < 0) return 0f
+        return charXMap[offset.coerceIn(0, charXMap.size - 1)]
+    }
+    for (i in 0 until n) {
+        val current = alignedSyllables[i]
+        val currentLine = textLayoutResult.getLineForOffset(current.startOffset.coerceIn(0, maxLen))
+        val startOff =
+            if (i > 0) {
+                val prev = alignedSyllables[i - 1]
+                val prevLine = textLayoutResult.getLineForOffset(prev.endOffset.coerceIn(0, maxLen))
+                if (prevLine == currentLine) prev.endOffset else current.startOffset
+            } else {
+                current.startOffset
+            }
+        startX[i] = gx(startOff)
+        endX[i] = gx(current.endOffset)
+    }
+    return SyllableBounds(startX, endX)
+}
 
 internal class ReconstructedWord(
     val startIndex: Int,
@@ -1051,3 +1123,70 @@ internal fun Char.isDash(): Boolean =
         '-', '—', '–', '−', '―', '‐', '‑', '~', '〜', '〰', '\uFF0D' -> true
         else -> false
     }
+
+/**
+ * Per-cluster values that never change between frames. Built once per cluster list so the draw loops
+ * only index into flat arrays instead of re-deriving shifts and line geometry for every word every frame.
+ */
+internal class ClusterStatics(
+    /** vc.x plus the romanization gap shift. */
+    val baseX: FloatArray,
+    /** vc.y plus the per-line romanization offset. */
+    val baseY: FloatArray,
+    val isRtlLine: BooleanArray,
+    val lineLeft: FloatArray,
+    val lineRight: FloatArray,
+    val lineStart: FloatArray,
+    val lineWidth: FloatArray,
+    val localStart: FloatArray,
+    val localEnd: FloatArray,
+    val pivotX: FloatArray,
+    val pivotY: FloatArray,
+)
+
+internal fun buildClusterStatics(
+    clusters: List<VisualCluster>,
+    romanStartShift: FloatArray,
+    lineExtraHeight: Float,
+    lineIsRtl: BooleanArray,
+    lineLefts: FloatArray,
+    lineRights: FloatArray,
+    lineStarts: FloatArray,
+    lineWidths: FloatArray,
+    computePivotY: ((vc: VisualCluster) -> Float)? = null,
+): ClusterStatics {
+    val n = clusters.size
+    val baseX = FloatArray(n)
+    val baseY = FloatArray(n)
+    val rtl = BooleanArray(n)
+    val ll = FloatArray(n)
+    val lr = FloatArray(n)
+    val ls = FloatArray(n)
+    val lw = FloatArray(n)
+    val localStart = FloatArray(n)
+    val localEnd = FloatArray(n)
+    val pivotX = FloatArray(n)
+    val pivotY = FloatArray(n)
+    for (i in 0 until n) {
+        val vc = clusters[i]
+        baseX[i] = vc.x + calculateGapShift(vc.syllableIndex, romanStartShift)
+        baseY[i] = vc.y + vc.lineIdx * lineExtraHeight
+        val isRtl = lineIsRtl[vc.lineIdx]
+        rtl[i] = isRtl
+        val lineL = lineLefts[vc.lineIdx]
+        val lineR = lineRights[vc.lineIdx]
+        ll[i] = lineL
+        lr[i] = lineR
+        ls[i] = lineStarts[vc.lineIdx]
+        lw[i] = lineWidths[vc.lineIdx]
+        val lStart = if (isRtl) lineR - (vc.x + vc.width) else vc.x - lineL
+        localStart[i] = lStart
+        localEnd[i] = lStart + vc.width
+        pivotX[i] = vc.width / 2f
+        val subHeight =
+            vc.subLayout.size.height
+                .toFloat()
+        pivotY[i] = computePivotY?.invoke(vc) ?: subHeight
+    }
+    return ClusterStatics(baseX, baseY, rtl, ll, lr, ls, lw, localStart, localEnd, pivotX, pivotY)
+}

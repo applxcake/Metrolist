@@ -41,6 +41,57 @@ internal class TintFilterCache {
     }
 }
 
+internal class SolidColorCache {
+    private var color = Color.Unspecified
+    private var brush: SolidColor? = null
+
+    fun get(target: Color): SolidColor {
+        val cached = brush
+        if (cached != null && target == color) return cached
+        return SolidColor(target).also {
+            brush = it
+            color = target
+        }
+    }
+}
+
+internal class ColorAlphaCache {
+    private var baseColor = Color.Unspecified
+    private var alpha = -1f
+    private var cachedColor = Color.Unspecified
+
+    fun get(
+        base: Color,
+        a: Float,
+    ): Color {
+        if (base == baseColor && a == alpha) return cachedColor
+        val c = base.copy(alpha = a)
+        baseColor = base
+        alpha = a
+        cachedColor = c
+        return c
+    }
+}
+
+internal class GlowShadowTable(
+    val blurRadius: Float,
+    private val steps: Int = 100,
+) {
+    private val table =
+        Array(steps + 1) { i ->
+            Shadow(
+                color = Color.White.copy(alpha = i.toFloat() / steps),
+                offset = Offset.Zero,
+                blurRadius = blurRadius,
+            )
+        }
+
+    fun get(alpha: Float): Shadow {
+        val idx = (alpha * steps).toInt().coerceIn(0, steps)
+        return table[idx]
+    }
+}
+
 internal class ClusterMaskCache(
     count: Int,
     val padPx: Float,
@@ -149,10 +200,10 @@ internal class WipeResult {
 internal fun computeWipe(
     vc: VisualCluster,
     isRtlLine: Boolean,
-    lineLeft: Float,
-    lineRight: Float,
     lineStart: Float,
     lineWidth: Float,
+    localStart: Float,
+    localEnd: Float,
     activeSylIdx: Int,
     activeLineIdx: Int,
     curGX: Float,
@@ -162,8 +213,6 @@ internal fun computeWipe(
     out: WipeResult,
 ) {
     val halfGradientWidth = gradientWidth / 2f
-    val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft
-    val localEnd = localStart + vc.width
 
     val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
     val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx

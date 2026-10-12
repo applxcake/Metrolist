@@ -207,6 +207,11 @@ internal fun SimpleWordAnimation(
             return charXMap[offset]
         }
 
+        val sylBounds =
+            remember(alignedSyllables, charXMap, textLayoutResult, formattedMainText) {
+                buildSyllableBounds(alignedSyllables, charXMap, textLayoutResult, formattedMainText)
+            }
+
         fun measureRun(text: String): TextLayoutResult {
             val annotated =
                 androidx.compose.ui.text.buildAnnotatedString {
@@ -387,7 +392,7 @@ internal fun SimpleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-        LaunchedEffect(alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+        LaunchedEffect(alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
             var firstEmission = animState.isFirstRun
             snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
                 .collectLatest { (activeSylIdx, currentPosition) ->
@@ -406,8 +411,8 @@ internal fun SimpleWordAnimation(
                         val s = alignedSyllables[activeSylIdx]
                         val ssMs = (s.syllable.startTime * 1000).toLong()
                         val seMs = (s.syllable.endTime * 1000).toLong()
-                        val sgStart = globalX(s.startOffset)
-                        val sgEnd = globalX(s.endOffset)
+                        val sgStart = sylBounds.startX[activeSylIdx]
+                        val sgEnd = sylBounds.endX[activeSylIdx]
                         val dur = maxOf(1L, seMs - ssMs)
                         val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
                         val progress = elapsed.toFloat() / dur.toFloat()
@@ -450,8 +455,65 @@ internal fun SimpleWordAnimation(
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
         val curGX by animState.globalX.asState()
+        val litColorCache = remember { ColorAlphaCache() }
+        val unlitColorCache = remember { ColorAlphaCache() }
+        val pastBrushCache = remember { SolidColorCache() }
+        val unlitBrushCache = remember { SolidColorCache() }
+        val lineBrushCache = remember { SolidColorCache() }
+        val statics =
+            remember(
+                clusters,
+                romanStartShift,
+                lineExtraHeight,
+                lineIsRtl,
+                lineLefts,
+                lineRights,
+                lineStarts,
+                lineWidths,
+            ) {
+                buildClusterStatics(
+                    clusters = clusters,
+                    romanStartShift = romanStartShift,
+                    lineExtraHeight = lineExtraHeight,
+                    lineIsRtl = lineIsRtl,
+                    lineLefts = lineLefts,
+                    lineRights = lineRights,
+                    lineStarts = lineStarts,
+                    lineWidths = lineWidths,
+                )
+            }
         val wipeScratch = remember { WipeResult() }
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
+        val romanStatics =
+            remember(
+                romanLines,
+                charXMap,
+                romanStartShift,
+                lineBaselines,
+                lineBottoms,
+                lineLefts,
+                lineStarts,
+                lineCount,
+                fontSizePx,
+                lineExtraHeight,
+                totalWidth,
+                extraPaddingPx,
+            ) {
+                buildRomanStatics(
+                    romanLines = romanLines,
+                    charXMap = charXMap,
+                    romanStartShift = romanStartShift,
+                    lineBaselines = lineBaselines,
+                    lineBottoms = lineBottoms,
+                    lineLefts = lineLefts,
+                    lineStarts = lineStarts,
+                    lineCount = lineCount,
+                    fontSizePx = fontSizePx,
+                    lineExtraHeight = lineExtraHeight,
+                    totalWidth = totalWidth,
+                    extraPaddingPx = extraPaddingPx,
+                )
+            }
         val finishing = { !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f) }
 
         Canvas(
@@ -495,25 +557,18 @@ internal fun SimpleWordAnimation(
             val isActiveSylLastOfLine = activeInfo.isLastOfLine
             val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
-            val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha())
+            val litColor = litColorCache.get(expressiveAccent, litAlpha)
+            val unlitColor = unlitColorCache.get(expressiveAccent, focusedAlpha())
             val clearShadow = LyricsClearShadow
-            val lineBrush = if (showWipe) null else SolidColor(lineColor())
+            val lineBrush = if (showWipe) null else lineBrushCache.get(lineColor())
 
-            val pastBrush = SolidColor(litColor)
-            val unlitBrush = SolidColor(unlitColor)
+            val pastBrush = pastBrushCache.get(litColor)
+            val unlitBrush = unlitBrushCache.get(unlitColor)
             val n = clusters.size
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val gapShift =
-                    calculateGapShift(
-                        syllableIndex = vc.syllableIndex,
-                        romanStartShift = romanStartShift,
-                    )
-                val cdDrawX = vc.x + gapShift
-                val cdDrawY = vc.y + vc.lineIdx * lineExtraHeight
-                val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
+                val topLeft = Offset(statics.baseX[idx] + extraPaddingPx, statics.baseY[idx] + extraPaddingPx)
 
                 if (lineBrush != null) {
                     drawText(
@@ -526,11 +581,11 @@ internal fun SimpleWordAnimation(
                     drawWipeText(
                         vc = vc,
                         topLeft = topLeft,
-                        isRtlLine = lineIsRtl[vc.lineIdx],
-                        lineLeft = lineLefts[vc.lineIdx],
-                        lineRight = lineRights[vc.lineIdx],
-                        lineStart = lineStarts[vc.lineIdx],
-                        lineWidth = lineWidths[vc.lineIdx],
+                        isRtlLine = statics.isRtlLine[idx],
+                        lineStart = statics.lineStart[idx],
+                        lineWidth = statics.lineWidth[idx],
+                        localStart = statics.localStart[idx],
+                        localEnd = statics.localEnd[idx],
                         activeSylIdx = wipeSylIdx,
                         activeLineIdx = wipeLineIdx,
                         curGX = curGX,
@@ -550,18 +605,7 @@ internal fun SimpleWordAnimation(
 
             if (romanLines.isNotEmpty()) {
                 drawRomanizedWordClusters(
-                    romanLines = romanLines,
-                    charXMap = charXMap,
-                    romanStartShift = romanStartShift,
-                    lineBaselines = lineBaselines,
-                    lineBottoms = lineBottoms,
-                    lineRights = lineRights,
-                    lineLefts = lineLefts,
-                    lineStarts = lineStarts,
-                    lineWidths = lineWidths,
-                    lineCount = lineCount,
-                    fontSizePx = fontSizePx,
-                    lineExtraHeight = lineExtraHeight,
+                    romanStatics = romanStatics,
                     isActiveLine = showWipe,
                     activeSylIdx = wipeSylIdx,
                     activeLineIdx = wipeLineIdx,
@@ -576,8 +620,6 @@ internal fun SimpleWordAnimation(
                     lineColor = if (showWipe) Color.Unspecified else lineColor(),
                     curSimpleState = 0f,
                     expressiveAccent = expressiveAccent,
-                    totalWidth = totalWidth,
-                    extraPaddingPx = extraPaddingPx,
                 )
             }
         }
