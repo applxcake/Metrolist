@@ -19,7 +19,7 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -485,8 +485,6 @@ internal fun SimpleWordAnimation(
                         }
                     }.graphicsLayer {
                         clip = false
-                        val showWipe = isActiveLine || finishing()
-                        compositingStrategy = if (showWipe) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val isFinishing = finishing()

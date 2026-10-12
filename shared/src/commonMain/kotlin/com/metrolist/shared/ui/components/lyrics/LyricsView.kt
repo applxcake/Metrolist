@@ -117,7 +117,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private const val LYRICS_ANCHOR_RATIO = 0.5f
-private const val LYRICS_MAX_BLOCK_RATIO = 0.6f // taller active runs anchor on the target line only
 private const val STAGGER_LEAD_MAX_STEPS = 12
 private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 64
 private val LYRICS_ITEM_GAP_DP = 16.dp
@@ -497,6 +496,10 @@ fun LyricsView(
         val bottomPaddingDp = with(density) { (viewportHeightPx - anchorY).toDp() } + keepAliveZoneDp
         val anchorPx = anchorY.toInt()
 
+        remember(constraints.maxWidth, constraints.maxHeight, Settings.shared.lyricsTextSize * textSizeMultiplier) {
+            scrollShifter.suppress(0L)
+        }
+
         val gapPx = with(density) { LYRICS_ITEM_GAP_DP.roundToPx() }
 
         LaunchedEffect(
@@ -540,6 +543,7 @@ fun LyricsView(
                 var top = Int.MAX_VALUE
                 var bottom = Int.MIN_VALUE
                 var targetItem: LazyListItemInfo? = null
+                var newestItem: LazyListItemInfo? = null
                 for (i in items.indices) {
                     val item = items[i]
                     if (item.index == targetIndex) targetItem = item
@@ -547,19 +551,18 @@ fun LyricsView(
                         runCount++
                         if (item.offset < top) top = item.offset
                         if (item.offset + item.size > bottom) bottom = item.offset + item.size
+                        if (newestItem == null || item.index > newestItem.index) newestItem = item
                     }
                 }
-                val targetItemCenter = targetItem?.let { it.offset + (it.size - gapPx) / 2 }
-                val runCenter =
-                    if (runCount == runEnd - runStart + 1 && runCount > 0) {
-                        val runBottom = bottom - gapPx
-                        if (runBottom - top <= viewportHeightPx * LYRICS_MAX_BLOCK_RATIO) (top + runBottom) / 2 else null
+                val runBottom = bottom - gapPx
+                val fits = runCount > 0 && runCount == runEnd - runStart + 1 && runBottom - top <= viewportHeightPx
+                val center =
+                    if (fits) {
+                        (top + runBottom) / 2
                     } else {
-                        null
+                        (newestItem ?: targetItem)?.let { it.offset + (it.size - gapPx) / 2 } ?: return null
                     }
-                return (runCenter ?: targetItemCenter)?.minus(
-                    lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx,
-                )
+                return center - (lazyListState.layoutInfo.viewportStartOffset + keepAliveZonePx + anchorPx)
             }
 
             launch {
@@ -588,34 +591,23 @@ fun LyricsView(
                     if (abs(offset) <= 0.5f) return@collectLatest
                     scrollInCode.value = true
                     try {
-                        if (layoutDriven) {
-                            scrollShifter.disarm()
-                            scrollShifter.backdateToLastShift()
-                        } else {
-                            val visibleTop = lazyListState.layoutInfo.viewportStartOffset + keepAliveZonePx
-                            val visibleBottom = visibleTop + viewportHeightPx
+                        if (!layoutDriven) {
                             val scrollingDown = offset >= 0
                             val durationMs = calculateScrollDuration(scrollLookAheadMsState.value)
-                            val referenceIndex =
-                                if (scrollingDown) {
-                                    items.firstOrNull { it.offset + it.size > visibleTop }?.index ?: targetIndex
-                                } else {
-                                    items.lastOrNull { it.offset < visibleBottom }?.index ?: targetIndex
-                                }
                             scrollShifter.arm(
                                 LyricsScrollStagger(
                                     scrollingDown = scrollingDown,
-                                    referenceIndex = referenceIndex,
+                                    referenceIndex = targetIndex,
                                     durationMs = durationMs,
                                     delayIncrementMs = calculateScrollDelayIncrement(durationMs),
                                     linesBefore = latestLinesBefore,
                                 ),
+                                offset.toFloat(),
                             )
                         }
                         lazyListState.scrollBy(offset.toFloat())
                     } finally {
                         scrollInCode.value = false
-                        scrollShifter.clearBackdate()
                     }
                 }
             }
@@ -691,11 +683,6 @@ fun LyricsView(
 
                         if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
                             val offsetPx = scrollOffset.toFloat()
-                            val visibleBottom = visibleTop + viewportHeightPx
-                            val firstVisibleIndex =
-                                items.firstOrNull { it.offset + it.size > visibleTop }?.index ?: targetIndex
-                            val lastVisibleIndex =
-                                items.lastOrNull { it.offset < visibleBottom }?.index ?: targetIndex
                             when {
                                 isFirstPass || positionJumped || wasUnmeasured ||
                                     abs(offsetPx) > viewportHeightPx * LYRICS_FAR_JUMP_VIEWPORTS -> {
@@ -719,12 +706,12 @@ fun LyricsView(
                                     val stagger =
                                         LyricsScrollStagger(
                                             scrollingDown = scrollingDown,
-                                            referenceIndex = if (scrollingDown) firstVisibleIndex else lastVisibleIndex,
+                                            referenceIndex = previousIndex,
                                             durationMs = durationMs,
                                             delayIncrementMs = delayIncrementMs,
                                             linesBefore = latestLinesBefore,
                                         )
-                                    scrollShifter.arm(stagger)
+                                    scrollShifter.arm(stagger, offsetPx)
                                     val consumed = lazyListState.scrollBy(offsetPx)
                                     if (abs(consumed) > 0.5f) lockMs = LYRICS_SCROLL_LOCK_MS
                                 }
@@ -915,7 +902,7 @@ fun LyricsView(
                                             }.graphicsLayer {
                                                 alpha = if (isSelectionMode) 1f else itemAlpha.value
                                                 translationY =
-                                                    if (isSelectionMode) {
+                                                    if (isSelectionMode || isManualScrolling.value) {
                                                         0f
                                                     } else {
                                                         scrollShifter.translationFor(flip)

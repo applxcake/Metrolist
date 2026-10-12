@@ -1,6 +1,10 @@
 package com.metrolist.shared.ui.components.lyrics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -8,17 +12,20 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
@@ -29,13 +36,10 @@ internal const val LYRICS_FORCED_SCROLL_MS = 500
 internal const val LYRICS_FAR_JUMP_VIEWPORTS = 2f
 
 private const val MAX_STAGGER_STEPS = 12
-private const val STAGGER_WINDOW_MS = 150f
 private const val SUPPRESS_TAIL_MS = 250L
 private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
-private const val MAX_FLIP_LAYERS = 4
-private const val MAX_BACKDATE_MS = 100f
 
 private val springCache = HashMap<Int, LyPlusSpring>()
 
@@ -112,51 +116,59 @@ internal class LyricsScrollStagger(
 internal class LyricsItemFlip {
     var lastTop = Float.NaN
     var seenShiftSeq = 0L
-    private val offsets = FloatArray(MAX_FLIP_LAYERS)
-    private val beginMs = FloatArray(MAX_FLIP_LAYERS)
-    private val endMs = FloatArray(MAX_FLIP_LAYERS)
-    private val springs = arrayOfNulls<LyPlusSpring>(MAX_FLIP_LAYERS)
+    private var layers by mutableStateOf<List<FlipLayer>>(emptyList())
 
-    fun translation(nowMs: Float): Float {
+    private class FlipLayer(
+        val offset: Float,
+        val progress: Animatable<Float, AnimationVector1D>,
+    ) {
+        var job: Job? = null
+
+        fun translation(): Float = offset * (1f - progress.value)
+    }
+
+    fun translation(): Float {
+        val current = layers
         var sum = 0f
-        for (i in 0 until MAX_FLIP_LAYERS) {
-            val sp = springs[i] ?: continue
-            if (nowMs >= endMs[i]) continue
-            sum += offsets[i] * (1f - sp.value(nowMs - beginMs[i]))
-        }
+        for (i in current.indices) sum += current[i].translation()
         return sum
     }
 
     fun reset(top: Float) {
         lastTop = top
-        for (i in 0 until MAX_FLIP_LAYERS) springs[i] = null
+        val current = layers
+        if (current.isNotEmpty()) {
+            layers = emptyList()
+            for (i in current.indices) current[i].job?.cancel()
+        }
     }
 
-    fun begin(
+    fun add(
+        scope: CoroutineScope,
         offset: Float,
-        nowMs: Float,
         delayMs: Float,
         spring: LyPlusSpring,
-    ): Float {
-        var slot = -1
-        var oldest = 0
-        for (i in 0 until MAX_FLIP_LAYERS) {
-            if (springs[i] == null || nowMs >= endMs[i]) {
-                slot = i
-                break
+        elapsedMs: Float = 0f,
+    ) {
+        if (abs(offset) < MIN_FLIP_DISTANCE_PX) return
+        val skip = (elapsedMs - delayMs).coerceAtLeast(0f)
+        val wait = (delayMs - elapsedMs).coerceAtLeast(0f)
+        if (skip >= spring.totalMs) return
+        val remaining = spring.totalMs - skip
+        val easing = Easing { f -> spring.value(skip + f * remaining) }
+        val layer = FlipLayer(offset, Animatable(0f))
+        layers = layers + layer
+        layer.job =
+            scope.launch {
+                try {
+                    layer.progress.animateTo(
+                        1f,
+                        tween(remaining.roundToInt().coerceAtLeast(1), wait.roundToInt(), easing),
+                    )
+                } finally {
+                    layers = layers - layer
+                }
             }
-            if (endMs[i] < endMs[oldest]) oldest = i
-        }
-        var carried = 0f
-        if (slot == -1) {
-            slot = oldest
-            carried = offsets[slot] * (1f - springs[slot]!!.value(nowMs - beginMs[slot]))
-        }
-        offsets[slot] = offset + carried
-        beginMs[slot] = nowMs + delayMs
-        springs[slot] = spring
-        endMs[slot] = nowMs + delayMs + spring.totalMs
-        return endMs[slot]
     }
 }
 
@@ -171,18 +183,16 @@ internal fun buildLinesBefore(processedItems: List<LyricsListItem>): IntArray {
 @Stable
 internal class LyricsScrollShifter {
     private val origin = TimeSource.Monotonic.markNow()
-    private var tick by mutableLongStateOf(0L)
-    private var active by mutableStateOf(false)
-    private var activeUntilMs = 0f
+    private var scope: CoroutineScope? = null
     private var suppressedUntilMs = 0f
     private var stagger: LyricsScrollStagger? = null
-    private var staggerUntilMs = 0f
+    private var txStartMs = 0f
+    private var txEndMs = 0f
+    private var txDeltaPx = 0f
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
 
     val scrollDurationMs: Long get() = lastDurationMs
 
-    private var lastShiftMs = Float.NEGATIVE_INFINITY
-    private var backdateMs = 0f
     var reflowSignal by mutableLongStateOf(0L)
         private set
 
@@ -193,15 +203,19 @@ internal class LyricsScrollShifter {
 
     private fun nowMs(): Float = origin.elapsedNow().inWholeNanoseconds / 1_000_000f
 
-    fun translationFor(flip: LyricsItemFlip): Float {
-        if (tick < 0L) return 0f
-        return flip.translation(nowMs())
-    }
+    fun translationFor(flip: LyricsItemFlip): Float = flip.translation()
 
-    fun arm(stagger: LyricsScrollStagger) {
-        this.stagger = stagger
+    fun arm(
+        stagger: LyricsScrollStagger,
+        deltaPx: Float = 0f,
+    ) {
         lastDurationMs = stagger.durationMs
-        staggerUntilMs = nowMs() + STAGGER_WINDOW_MS
+        val now = nowMs()
+        if (now < suppressedUntilMs) return
+        this.stagger = stagger
+        txStartMs = now
+        txDeltaPx = deltaPx
+        txEndMs = now + MAX_STAGGER_STEPS * stagger.delayIncrementMs + lyPlusSpringFor(stagger.durationMs).totalMs
     }
 
     fun recordLayoutShift(
@@ -214,16 +228,7 @@ internal class LyricsScrollShifter {
         shiftIndex[slot] = index
         shiftDelta[slot] = delta
         shiftSeqs[slot] = seq
-        lastShiftMs = nowMs()
         reflowSignal = seq
-    }
-
-    fun backdateToLastShift() {
-        backdateMs = (nowMs() - lastShiftMs).coerceIn(0f, MAX_BACKDATE_MS)
-    }
-
-    fun clearBackdate() {
-        backdateMs = 0f
     }
 
     private fun consumeLayoutShift(
@@ -238,29 +243,41 @@ internal class LyricsScrollShifter {
         return sum
     }
 
+    private fun remainingStaggerMs(
+        index: Int,
+        now: Float,
+    ): Float {
+        val st = stagger ?: return 0f
+        if (now >= txEndMs) return 0f
+        return (st.steps(index) * st.delayIncrementMs - (now - txStartMs)).coerceAtLeast(0f)
+    }
+
     fun onPlacedWhileScrolling(
         flip: LyricsItemFlip,
         index: Int,
         top: Float,
     ) {
-        val now = nowMs()
-        val last = flip.lastTop
+        val wasUnplaced = flip.lastTop.isNaN()
         flip.lastTop = top
+        if (wasUnplaced || flip.seenShiftSeq == 0L) {
+            flip.reset(top)
+            flip.seenShiftSeq = shiftSeq
+            return
+        }
         val shift = consumeLayoutShift(flip, index)
-        if (last.isNaN() || abs(shift) < MIN_FLIP_DISTANCE_PX) return
-        val end = flip.begin(-shift, now, 0f, lyPlusSpringFor(lastDurationMs))
-        if (end > activeUntilMs) activeUntilMs = end
-        active = true
-        tick++
-    }
-
-    fun disarm() {
-        stagger = null
+        if (abs(shift) < MIN_FLIP_DISTANCE_PX) {
+            if (flip.translation() != 0f) {
+                flip.reset(top)
+            }
+            return
+        }
+        scope?.let { flip.add(it, -shift, 0f, lyPlusSpringFor(lastDurationMs)) }
     }
 
     fun suppress(forMs: Long) {
         suppressedUntilMs = nowMs() + forMs + SUPPRESS_TAIL_MS
         stagger = null
+        txDeltaPx = 0f
     }
 
     fun onPlaced(
@@ -272,29 +289,32 @@ internal class LyricsScrollShifter {
         val now = nowMs()
         if (!enabled || now < suppressedUntilMs) {
             flip.reset(top)
+            flip.seenShiftSeq = shiftSeq
             return
         }
         val last = flip.lastTop
         flip.lastTop = top
-        if (last.isNaN() || abs(last - top) < MIN_FLIP_DISTANCE_PX) return
+        val sc = scope ?: return
 
-        val armed = stagger?.takeIf { now < staggerUntilMs }
-        val durationMs = armed?.durationMs ?: lastDurationMs
-        val delayMs = if (armed != null) armed.steps(index) * armed.delayIncrementMs else 0f
-        val end = flip.begin(last - top, now - backdateMs, delayMs, lyPlusSpringFor(durationMs))
-        if (end > activeUntilMs) activeUntilMs = end
-        active = true
-        tick++
+        if (last.isNaN()) {
+            flip.seenShiftSeq = shiftSeq
+            return
+        }
+        val delta = last - top
+        if (abs(delta) < MIN_FLIP_DISTANCE_PX) return
+
+        val running = stagger?.takeIf { now < txEndMs }
+        flip.add(sc, delta, remainingStaggerMs(index, now), lyPlusSpringFor(running?.durationMs ?: lastDurationMs))
     }
 
     suspend fun runClock() {
-        snapshotFlow { active }.collectLatest { on ->
-            if (!on) return@collectLatest
-            while (nowMs() < activeUntilMs) {
-                withFrameNanos { }
-                tick++
+        coroutineScope {
+            scope = this
+            try {
+                awaitCancellation()
+            } finally {
+                scope = null
             }
-            active = false
         }
     }
 }
@@ -306,7 +326,7 @@ internal fun Modifier.lyricsInnerFlip(
     enabled: Boolean,
 ): Modifier {
     if (shifter == null) return this
-    val flip = remember { LyricsItemFlip() }
+    val flip = remember(shifter, index) { LyricsItemFlip() }
     return this
         .onPlaced { shifter.onPlaced(flip, index, it.positionInParent().y, enabled) }
         .graphicsLayer { translationY = if (enabled) shifter.translationFor(flip) else 0f }

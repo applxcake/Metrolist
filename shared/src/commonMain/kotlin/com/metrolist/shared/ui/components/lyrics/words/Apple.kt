@@ -880,6 +880,18 @@ internal fun AppleWordAnimation(
         val clusterLastDrawY = remember(clusters) { FloatArray(clusters.size) { Float.NaN } }
         val clusterIsYMoving = remember(clusters) { BooleanArray(clusters.size) }
         val glowPossible = remember(clusters) { clusters.any { it.isHeavy } }
+        val heavyClusterIdx = remember(clusters) { clusters.indices.filter { clusters[it].isHeavy }.toIntArray() }
+        val anyHeavyGrowing = {
+            var growing = false
+            for (i in heavyClusterIdx) {
+                val g = clusterGrowStates[i].value
+                if (g > 0f && g < 1f) {
+                    growing = true
+                    break
+                }
+            }
+            growing
+        }
         val isArabicOrRtl = remember(mainText) { isRtlText(mainText) || containsJoiningScript(mainText) }
 
         val clusterElevAnims =
@@ -900,6 +912,9 @@ internal fun AppleWordAnimation(
             for (idx in clusters.indices) {
                 val vc = clusters[idx]
                 cache.obtain(idx, vc.subLayout, if (vc.isHeavy) MASK_PREWARM_SCALE else 1f, density)
+                if (vc.isHeavy && !(isArabicOrRtl || vc.isRtl || vc.isJoiningScript)) {
+                    cache.obtainGlow(idx, vc.subLayout, MASK_PREWARM_SCALE, fontSizePx * 0.1f, density)
+                }
                 if (idx % 4 == 3) withFrameNanos { }
             }
         }
@@ -941,7 +956,8 @@ internal fun AppleWordAnimation(
                         val isFinishing = finishing()
                         compositingStrategy =
                             if ((isActiveLine || isFinishing) &&
-                                glowPossible
+                                glowPossible &&
+                                anyHeavyGrowing()
                             ) {
                                 CompositingStrategy.Offscreen
                             } else {
@@ -1037,34 +1053,57 @@ internal fun AppleWordAnimation(
                         val scale = clusterScales[idx]
                         val drawX = clusterDrawX[idx]
                         val drawY = clusterDrawY[idx]
-                        val shadow =
-                            Shadow(
-                                color = Color.White.copy(alpha = glowAlpha),
-                                offset = Offset.Zero,
-                                blurRadius = glowBlurRadius,
-                            )
-                        withTransform({
-                            if (scale !=
-                                1.0f
-                            ) {
-                                scale(
-                                    scale,
-                                    scale,
-                                    pivot =
-                                        Offset(
-                                            drawX + extraPaddingPx + vc.width / 2f,
-                                            drawY + extraPaddingPx + vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f,
-                                        ),
+                        if (maskCache != null) {
+                            val glowMask = maskCache.obtainGlow(idx, vc.subLayout, scale, glowBlurRadius, this)
+                            withTransform({
+                                translate(drawX + extraPaddingPx, drawY + extraPaddingPx)
+                                if (scale != 1.0f) {
+                                    scale(
+                                        scale,
+                                        scale,
+                                        pivot = Offset(vc.width / 2f, vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f),
+                                    )
+                                }
+                            }) {
+                                drawMaskTinted(
+                                    mask = glowMask,
+                                    maskScale = maskCache.glowScaleOf(idx),
+                                    padPx = maskCache.padPx,
+                                    filter = maskCache.glowFilter,
+                                    alpha = glowAlpha,
+                                    blendMode = BlendMode.Lighten,
                                 )
                             }
-                        }) {
-                            drawText(
-                                textLayoutResult = vc.subLayout,
-                                topLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx),
-                                brush = SolidColor(transparentAccent),
-                                shadow = shadow,
-                                blendMode = BlendMode.Lighten,
-                            )
+                        } else {
+                            val shadow =
+                                Shadow(
+                                    color = Color.White.copy(alpha = glowAlpha),
+                                    offset = Offset.Zero,
+                                    blurRadius = glowBlurRadius,
+                                )
+                            withTransform({
+                                if (scale !=
+                                    1.0f
+                                ) {
+                                    scale(
+                                        scale,
+                                        scale,
+                                        pivot =
+                                            Offset(
+                                                drawX + extraPaddingPx + vc.width / 2f,
+                                                drawY + extraPaddingPx + vc.subLayout.size.height * 0.8f + fontSizePx * 0.3f,
+                                            ),
+                                    )
+                                }
+                            }) {
+                                drawText(
+                                    textLayoutResult = vc.subLayout,
+                                    topLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx),
+                                    brush = SolidColor(transparentAccent),
+                                    shadow = shadow,
+                                    blendMode = BlendMode.Lighten,
+                                )
+                            }
                         }
                     }
                 }

@@ -6,9 +6,9 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -28,18 +28,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +67,7 @@ import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.lyrics.words.containsJoiningScript
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import kotlinx.coroutines.launch
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 private fun TextStyle.forDisplayedText(text: String): TextStyle =
@@ -74,49 +76,66 @@ private fun TextStyle.forDisplayedText(text: String): TextStyle =
         textDirection = if (isRtlText(text)) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
     )
 
-private const val BG_SLIDE_SIGN = 1f
-private val BgFadeOutEasing = CubicBezierEasing(0.42f, 0f, 1f, 1f)
-
 @Composable
 private fun LyricsBgReveal(
     visible: Boolean,
     bgBeforeMain: Boolean,
+    alignment: TextAlign = TextAlign.Start,
     onLayoutShift: (Float) -> Unit = {},
     durationMs: () -> Long = { 400L },
     content: @Composable () -> Unit,
 ) {
-    val contentH = remember { floatArrayOf(0f) }
-    val lastLayoutH = remember { intArrayOf(-1) }
+    val lastLayoutH = remember { intArrayOf(if (visible) -1 else 0) }
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
     val progress = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible) {
-        val spring = LyPlusSpring(durationMs().coerceAtLeast(1L).toFloat())
-        val total = spring.totalMs
+        val baseDuration = durationMs().coerceAtLeast(1L).toFloat()
+        val spring = LyPlusSpring(baseDuration)
+        val inScaleMs = spring.totalMs.roundToInt().coerceAtLeast(1)
+        val inAlphaMs = (baseDuration * 0.95f).roundToInt().coerceIn(300, 450)
+        val outMs = (baseDuration * 0.8f).roundToInt().coerceIn(260, 360)
+
         if (visible) {
-            val springEasing = Easing { f -> spring.value(f * total) }
-            val inMs = total.roundToInt().coerceAtLeast(1)
-            launch { alpha.animateTo(1f, tween(inMs, easing = springEasing)) }
-            progress.animateTo(1f, tween(inMs, easing = springEasing))
-        } else {
+            val scaleEasing = Easing { f -> spring.value(f * spring.totalMs) }
             launch {
-                alpha.animateTo(0f, tween((total * 0.4f).roundToInt().coerceAtLeast(1), easing = BgFadeOutEasing))
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = inAlphaMs, easing = LinearOutSlowInEasing),
+                )
             }
             progress.animateTo(
-                0f,
-                tween((total * 0.6f).roundToInt().coerceAtLeast(1), easing = FastOutSlowInEasing),
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = inScaleMs, easing = scaleEasing),
+            )
+        } else {
+            launch {
+                alpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = outMs, easing = FastOutSlowInEasing),
+                )
+            }
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = outMs, easing = FastOutSlowInEasing),
             )
         }
     }
     val currentVisible by rememberUpdatedState(visible)
     val hidden by remember { derivedStateOf { !currentVisible && alpha.value <= 0f && progress.value <= 0f } }
     if (hidden) return
+    val pivotX =
+        when (alignment) {
+            TextAlign.Center, TextAlign.Justify -> 0.5f
+            TextAlign.End -> 1f
+            else -> 0f
+        }
+    val pivotY = if (bgBeforeMain) 1f else 0f
     Box(
         modifier =
             Modifier
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val reportedH = if (visible) placeable.height else 0
-                    contentH[0] = placeable.height.toFloat()
                     if (lastLayoutH[0] >= 0 && lastLayoutH[0] != reportedH) {
                         onLayoutShift((reportedH - lastLayoutH[0]).toFloat())
                     }
@@ -126,18 +145,11 @@ private fun LyricsBgReveal(
                     }
                 }.graphicsLayer {
                     this.alpha = alpha.value.coerceIn(0f, 1f)
-                    val slide = contentH[0] / 3f * (if (bgBeforeMain) -1f else 1f) * BG_SLIDE_SIGN
-                    translationY = slide * (1f - progress.value)
+                    val scale = (0.8f + 0.2f * progress.value).coerceAtLeast(0f)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(pivotX, pivotY)
                     clip = false
-                }.drawWithContent {
-                    val p = progress.value
-                    val pad = 16.dp.toPx()
-                    val h = contentH[0]
-                    val top = if (bgBeforeMain) h * (1f - p) - pad * p else -pad
-                    val bottom = if (bgBeforeMain) h + pad else h * p + pad * p
-                    clipRect(left = -pad, top = top, right = size.width + pad, bottom = bottom) {
-                        this@drawWithContent.drawContent()
-                    }
                 },
     ) {
         content()
@@ -310,6 +322,67 @@ fun ActiveLyricsLineContent(
     }
 }
 
+private data class LineLook(
+    val alpha: Float,
+    val translationAlpha: Float,
+    val focusedAlpha: Float,
+    val visibility: Float,
+    val scale: Float,
+)
+
+private const val LINE_VISIBILITY_MS = 250
+
+@Stable
+private class LineLookState(
+    initial: LineLook,
+) {
+    private class Segment(
+        val from: LineLook,
+        val to: LineLook,
+        val alphaMs: Int,
+        val scaleMs: Int,
+        val clock: Animatable<Float, AnimationVector1D>,
+    )
+
+    private var segment by mutableStateOf(Segment(initial, initial, 1, 1, Animatable(0f)))
+
+    private fun fraction(
+        clockMs: Float,
+        durationMs: Int,
+    ): Float = FastOutSlowInEasing.transform((clockMs / durationMs.coerceAtLeast(1)).coerceIn(0f, 1f))
+
+    private fun mix(
+        a: Float,
+        b: Float,
+        t: Float,
+    ): Float = a + (b - a) * t
+
+    val alpha: Float
+        get() = segment.let { mix(it.from.alpha, it.to.alpha, fraction(it.clock.value, it.alphaMs)) }
+    val translationAlpha: Float
+        get() = segment.let { mix(it.from.translationAlpha, it.to.translationAlpha, fraction(it.clock.value, it.alphaMs)) }
+    val focusedAlpha: Float
+        get() = segment.let { mix(it.from.focusedAlpha, it.to.focusedAlpha, fraction(it.clock.value, it.alphaMs)) }
+    val visibility: Float
+        get() = segment.let { mix(it.from.visibility, it.to.visibility, fraction(it.clock.value, LINE_VISIBILITY_MS)) }
+    val scale: Float
+        get() = segment.let { mix(it.from.scale, it.to.scale, fraction(it.clock.value, it.scaleMs)) }
+
+    private fun current(): LineLook = LineLook(alpha, translationAlpha, focusedAlpha, visibility, scale)
+
+    suspend fun animateTo(
+        target: LineLook,
+        alphaMs: Int,
+        scaleMs: Int,
+    ) {
+        if (segment.to == target) return
+        val clock = Animatable(0f)
+        segment = Segment(current(), target, alphaMs, scaleMs, clock)
+        val total = max(max(alphaMs, scaleMs), LINE_VISIBILITY_MS)
+        clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
+    }
+}
+
 @Composable
 internal fun InlineLyricsLine(
     entry: LyricsEntry,
@@ -412,27 +485,6 @@ internal fun InlineLyricsLine(
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
-    val animatedAlpha by animateFloatAsState(
-        targetAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsLineAlpha",
-    )
-    val animatedTranslationAlpha by animateFloatAsState(
-        targetTranslationAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsTranslationAlpha",
-    )
-    val animatedFocusedAlpha by animateFloatAsState(
-        targetFocusedAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsFocusedAlpha",
-    )
-    val visibilityFactor by animateFloatAsState(
-        if (isActive || isSelectionMode) 1f else 0f,
-        tween(250, easing = FastOutSlowInEasing),
-        label = "lyricsLineVisibility",
-    )
-
     val targetScale =
         if (isActive || !isAutoScrollEnabled || isSelectionMode) {
             1.0f
@@ -446,17 +498,23 @@ internal fun InlineLyricsLine(
         } else {
             0.92f
         }
-    val animatedScaleState =
-        animateFloatAsState(
-            targetScale,
-            tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
-            label = "lyricsLineScale",
+    val lineLookTarget =
+        LineLook(
+            alpha = targetAlpha,
+            translationAlpha = targetTranslationAlpha,
+            focusedAlpha = targetFocusedAlpha,
+            visibility = if (isActive || isSelectionMode) 1f else 0f,
+            scale = targetScale,
         )
-    val lineColor = ColorProducer { textColor.copy(alpha = animatedAlpha) }
-    val lineColorProvider: () -> Color = { textColor.copy(alpha = animatedAlpha) }
+    val lineLook = remember { LineLookState(lineLookTarget) }
+    LaunchedEffect(lineLookTarget) {
+        lineLook.animateTo(lineLookTarget, staggerDurationMs, scaleStaggerDurationMs)
+    }
+    val lineColor = ColorProducer { textColor.copy(alpha = lineLook.alpha) }
+    val lineColorProvider: () -> Color = { textColor.copy(alpha = lineLook.alpha) }
     val textColorProvider: () -> Color = { textColor }
-    val focusedAlphaProvider: () -> Float = { animatedFocusedAlpha }
-    val translationColor = ColorProducer { textColor.copy(alpha = animatedTranslationAlpha) }
+    val focusedAlphaProvider: () -> Float = { lineLook.focusedAlpha }
+    val translationColor = ColorProducer { textColor.copy(alpha = lineLook.translationAlpha) }
 
     val displayedMainText = mainText.orEmpty()
     val isRtlContent = remember(displayedMainText) { isRtlText(displayedMainText) }
@@ -517,7 +575,7 @@ internal fun InlineLyricsLine(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    val s = animatedScaleState.value
+                    val s = lineLook.scale
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin.Center
@@ -640,6 +698,7 @@ internal fun InlineLyricsLine(
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
+                        alignment = alignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                     ) {
@@ -650,7 +709,7 @@ internal fun InlineLyricsLine(
                                         top = if (bgBeforeMain) 0.dp else bgMargin,
                                         bottom = if (bgBeforeMain) bgMargin else 0.dp,
                                     ).graphicsLayer {
-                                        alpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                                        alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
                         ) {
@@ -763,6 +822,7 @@ internal fun InlineLyricsLine(
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
+                        alignment = alignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                     ) {
@@ -772,7 +832,7 @@ internal fun InlineLyricsLine(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                                     .graphicsLayer {
-                                        alpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                                        alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
                         ) {

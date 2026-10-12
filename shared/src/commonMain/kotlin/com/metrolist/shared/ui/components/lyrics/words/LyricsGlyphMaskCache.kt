@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -50,6 +51,47 @@ internal class ClusterMaskCache(
     private val white = SolidColor(Color.White)
 
     val layerPaint = Paint()
+
+    private val glowBitmaps = arrayOfNulls<ImageBitmap>(count)
+    private val glowScales = FloatArray(count)
+    private val glowFill = SolidColor(Color.White.copy(alpha = 0f))
+    val glowFilter: ColorFilter = ColorFilter.tint(Color.White)
+
+    fun glowScaleOf(idx: Int): Float = glowScales[idx]
+
+    fun obtainGlow(
+        idx: Int,
+        layout: TextLayoutResult,
+        requiredScale: Float,
+        blurRadius: Float,
+        density: Density,
+    ): ImageBitmap {
+        val existing = glowBitmaps[idx]
+        if (existing != null && requiredScale <= glowScales[idx] + 0.0001f) return existing
+
+        val lw = max(1f, layout.size.width + padPx * 2f)
+        val lh = max(1f, layout.size.height + padPx * 2f)
+        var s = if (requiredScale <= 1f) 1f else ceil(requiredScale * 4f) / 4f
+        s = min(s, MAX_MASK_SIDE / max(lw, lh)).coerceAtLeast(1f)
+        val w = ceil(lw * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
+        val h = ceil(lh * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
+
+        val bmp = ImageBitmap(w, h, ImageBitmapConfig.Alpha8)
+        rasterScope.draw(density, LayoutDirection.Ltr, Canvas(bmp), Size(w.toFloat(), h.toFloat())) {
+            withTransform({ scale(s, s, Offset.Zero) }) {
+                drawText(
+                    textLayoutResult = layout,
+                    topLeft = Offset(padPx, padPx),
+                    brush = glowFill,
+                    shadow = Shadow(color = Color.White, offset = Offset.Zero, blurRadius = blurRadius),
+                )
+            }
+        }
+        glowBitmaps[idx] = bmp
+        glowScales[idx] = s
+        return bmp
+    }
+
     val pastTint = TintFilterCache()
     val unlitTint = TintFilterCache()
     val inactiveTint = TintFilterCache()
@@ -180,6 +222,8 @@ internal fun DrawScope.drawMaskTinted(
     maskScale: Float,
     padPx: Float,
     filter: ColorFilter,
+    alpha: Float = 1f,
+    blendMode: BlendMode = BlendMode.SrcOver,
 ) {
     val inv = 1f / maskScale
     val padM = padPx * maskScale
@@ -193,7 +237,9 @@ internal fun DrawScope.drawMaskTinted(
             srcSize = IntSize(mask.width, mask.height),
             dstOffset = IntOffset.Zero,
             dstSize = IntSize(mask.width, mask.height),
+            alpha = alpha,
             colorFilter = filter,
+            blendMode = blendMode,
             filterQuality = FilterQuality.Low,
         )
     }
