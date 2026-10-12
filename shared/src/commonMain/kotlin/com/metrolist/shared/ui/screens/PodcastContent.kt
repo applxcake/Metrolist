@@ -340,7 +340,7 @@ private fun EpisodeRow(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).onSecondaryClick { showMenu = true },
+        modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick).onSecondaryClick { showMenu = true },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = shape,
     ) {

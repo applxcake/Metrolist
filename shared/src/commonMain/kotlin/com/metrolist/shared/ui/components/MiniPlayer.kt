@@ -176,7 +176,9 @@ fun MiniPlayer(
                             change.consume()
                         },
                     )
-                }.clickable(onClick = onExpand),
+                },
+        // Card's own onClick keeps the ripple inside the rounded shape without clipping the elevation shadow.
+        onClick = onExpand,
         shape = RoundedCornerShape(cornerRadius),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         colors = CardDefaults.cardColors(containerColor = backgroundColor),

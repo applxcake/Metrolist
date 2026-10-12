@@ -423,6 +423,7 @@ fun OtherVersionItem(
         modifier =
             modifier
                 .width(thumbnailSize)
+                .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

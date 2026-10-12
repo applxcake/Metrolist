@@ -415,6 +415,7 @@ fun YTGridItem(
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
+                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .combinedClickable(
                     enabled = enabled,
                     onClick = onClick ?: {},

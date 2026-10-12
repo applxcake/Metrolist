@@ -81,6 +81,7 @@ fun HistoryEntryRow(
             modifier
                 .fillMaxWidth()
                 .padding(vertical = 1.dp)
+                .clip(shape)
                 .combinedClickable(
                     onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
                     onLongClick = onSongMenu,
