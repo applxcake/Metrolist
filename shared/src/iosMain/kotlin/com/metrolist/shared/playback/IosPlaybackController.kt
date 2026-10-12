@@ -595,11 +595,12 @@ internal class IosPlaybackController(
         } else if (snapshot.error == null && player.currentPlaybackResource.value != null && player.loadError.value == null) {
             player.resume()
         } else {
-            snapshot.currentSong?.let {
+            val current = player.currentSong.value ?: snapshot.currentSong
+            current?.let {
                 requestPlayback(
                     it,
-                    snapshot.queue,
-                    snapshot.currentQueueIndex.coerceAtLeast(0),
+                    activeQueue,
+                    activeIndex.coerceAtLeast(0),
                     pendingPlayback.value?.startPositionMs ?: player.currentPosition.value,
                 )
             }
