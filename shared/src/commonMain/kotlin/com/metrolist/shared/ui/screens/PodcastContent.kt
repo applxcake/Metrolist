@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -270,7 +271,7 @@ private fun PodcastHeader(
                 }
                 Text(stringResource(if (page.saved) Res.string.saved else Res.string.save), maxLines = 1)
             }
-            IconButton(onClick = onMenuClick) {
+            FilledTonalIconButton(onClick = onMenuClick) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }

@@ -15,7 +15,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -37,9 +39,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.clear_search
+import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 data class PlaylistOrderControlsText(
     val sortLabels: Map<PlaylistSongSort, String>,
@@ -61,6 +67,9 @@ fun PlaylistOrderControls(
     onSortDirectionChange: (SortDirection) -> Unit,
     onReorderModeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    // Non-null shows a round search toggle right after the sort control.
+    onSearchToggle: (() -> Unit)? = null,
+    isSearchOpen: Boolean = false,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val leadingFocusRequester = remember { FocusRequester() }
@@ -154,6 +163,24 @@ fun PlaylistOrderControls(
                         },
                     )
                 }
+            }
+        }
+        if (onSearchToggle != null) {
+            FilledTonalIconButton(
+                onClick = onSearchToggle,
+                modifier = Modifier.size(ButtonDefaults.MinHeight),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor =
+                            if (isSearchOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor =
+                            if (isSearchOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+            ) {
+                Icon(
+                    imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                    contentDescription = stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
+                )
             }
         }
         Spacer(Modifier.weight(1f))

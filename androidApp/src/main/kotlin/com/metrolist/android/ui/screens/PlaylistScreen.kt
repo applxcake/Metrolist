@@ -106,7 +106,6 @@ import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
-import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.delete_playlist_question
@@ -380,17 +379,6 @@ fun PlaylistScreen(
                     }
                 },
                 actions = {
-                    if (playlistInfo != null && !reorderMode) {
-                        IconButton(onClick = {
-                            if (searchOpen) searchQuery = ""
-                            searchOpen = !searchOpen
-                        }) {
-                            Icon(
-                                if (searchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                                contentDescription = stringResource(if (searchOpen) Res.string.clear_search else Res.string.search_songs),
-                            )
-                        }
-                    }
                     IconButton(onClick = { showMenu = true }) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
                     }
@@ -556,6 +544,16 @@ fun PlaylistScreen(
                                 }
                             },
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            onSearchToggle =
+                                if (reorderMode) {
+                                    null
+                                } else {
+                                    {
+                                        if (searchOpen) searchQuery = ""
+                                        searchOpen = !searchOpen
+                                    }
+                                },
+                            isSearchOpen = searchOpen,
                         )
                     },
                     selectionControls = {
