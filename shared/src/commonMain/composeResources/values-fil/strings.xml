@@ -234,9 +234,9 @@
     <string name="hide_from_library">Itago sa library</string>
     <string name="hide_from_library_local">Itago sa device na ito</string>
     <string name="hide_explicit">Itago ang malalaswang nilalaman</string>
-    <string name="hide_explicit_desc">Itago ang mga explicit na kanta sa pag-browse, search, at playback.</string>
+    <string name="hide_explicit_desc">Itago ang mga explicit na kanta sa browsing, search, at playback</string>
     <string name="explicit_only">Explicit na kanta lang</string>
-    <string name="explicit_only_desc">Itago ang mga kanta na hindi marked explicit.</string>
+    <string name="explicit_only_desc">Itago ang mga kantang hindi na-markahan bilang explicit</string>
     <string name="action_backup">Backup</string>
     <string name="action_restore">Ibalik</string>
     <string name="backup_create_success">Matagumpay na nilikha ang backup</string>
@@ -261,7 +261,7 @@
     <string name="sponsor_developer">Sponsor developer</string>
     <string name="credits_view_repo">Tignan ang repository</string>
     <string name="credits_license_name">Lisensya</string>
-    <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng lisensyang GPL-3.0.</string>
+    <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng GPL-3.0 license</string>
     <string name="yeah">Oo!</string>
     <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="community_and_info">Komunidad at Impormasyon</string>
@@ -403,7 +403,7 @@
     <string name="player_settings_title">Manlalaro at tunog</string>
     <string name="lyrics_settings_title">Liriko</string>
     <string name="sources">Sources</string>
-    <string name="lyrics_provider_better_lyrics_description">Word-synced TTML na may mga role ng mang-aawit, background vocals, at transliteration kapag available.</string>
+    <string name="lyrics_provider_better_lyrics_description">Word-synced TTML na may singer roles, background vocals, at transliterations kapag available</string>
     <string name="lyrics_provider_unison_description">Crowdsourced na source matching gamit ang YouTube ID o metadata na maaaring magbigay ng naka-sync sa salita, naka-sync sa linya, o plain na liriko.</string>
     <string name="lyrics_provider_lrclib_description">Database ng komunidad na may liriko na naka-sync sa bawat linya o plain na liriko lang.</string>
     <string name="lyrics_provider_kugou_description">Line-synced na LRC na may tugmang duration, para sa Chinese at Asian na musika.</string>
@@ -1220,15 +1220,15 @@
     <string name="cast_connection_failed">Hindi makakonekta sa casting device.</string>
     <string name="animated_cover_resolution_desc">Ang mga clip na single-resolution ay gumagamit ng orihinal na resolution.</string>
     <string name="youtube_canvas_quality">Quality ng YouTube canvas</string>
-    <string name="youtube_canvas_quality_desc">Resolusyon ng mga YouTube music video para sa canvas backgrounds.</string>
+    <string name="youtube_canvas_quality_desc">Resolyusyon na ginamit para sa mga YouTube music video na ipinapakita bilang mga canvas background</string>
     <string name="youtube_canvas_mode_short_clips">Maikling clips</string>
     <string name="youtube_canvas_mode_full_video">Buong music video</string>
     <string name="apple_music_artist_images_title">Mga larawan ng Apple Music artist</string>
-    <string name="apple_music_artist_images_description">Gamitin ang mga larawan ng profile ng Apple Music na may mataas na resolusyon sa mga pahina ng artista</string>
+    <string name="apple_music_artist_images_description">Gamitin ang mga profile image ng Apple Music na may mataas na resolusyon sa mga artist page</string>
     <string name="apple_music_artist_videos_title">Mga video sa profile ng artist ng Apple Music</string>
-    <string name="apple_music_artist_videos_description">Mag-play ng mga animated na Apple Music profile na video sa mga page ng artist kapag available.</string>
+    <string name="apple_music_artist_videos_description">Iplay ang mga animated na Apple Music profile videos sa mga page ng artista kapag available</string>
     <string name="apple_music_artist_video_quality_title">Kalidad ng video ng profile ng artist</string>
-    <string name="apple_music_artist_video_quality_description">Piliin ang maximum na resolution para sa mga animated na video ng profile ng artist.</string>
+    <string name="apple_music_artist_video_quality_description">Piliin ang maximum na resolution para sa mga animated video ng mga artist profile</string>
     <string name="youtube_canvas_mode">Pag-playback ng canvas sa YouTube</string>
     <string name="youtube_video_canvas">Canvas ng video sa YouTube</string>
     <string name="play_music_videos">Magpatugtog ng mga bidyong pangmusika</string>
@@ -2027,4 +2027,6 @@
         <item quantity="other">%1$d mga kanta sa download queue</item>
     </plurals>
     <string name="download_paused">Paused</string>
+    <string name="ui_enhancements">UI enhancements</string>
+    <string name="ui_enhancements_description">Mas bilog na artwork, expressive artist shapes, at playing indicators imbes na play buttons</string>
 </resources>
