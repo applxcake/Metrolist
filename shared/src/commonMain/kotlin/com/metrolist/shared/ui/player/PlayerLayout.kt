@@ -741,7 +741,7 @@ private val LandscapeRightPaneStartGap = 24.dp
 private val LandscapeRightPaneEndGap = 32.dp
 private val LandscapeBottomBarHorizontalPadding = 30.dp
 private val LandscapeTitleToSliderGap = 6.dp
-private val LandscapeSliderToControlsGap = 20.dp
+private val LandscapeSliderToControlsGap = 6.dp
 private const val LANDSCAPE_ARTWORK_AREA_HEIGHT_FRACTION = 0.76f
 private const val LANDSCAPE_ARTWORK_HALF_WIDTH_FRACTION = 0.51f
 
@@ -1160,7 +1160,7 @@ internal fun LandscapePlayerContent(
                         exit = shrinkVertically() + fadeOut(),
                     ) {
                         Column {
-                            Spacer(modifier = Modifier.height(LandscapeSliderToControlsGap))
+                            Spacer(modifier = Modifier.height(if (isVintage) LandscapeSliderToControlsGap else 20.dp))
                             if (!isListenTogetherGuest) {
                                 if (isVintage) {
                                     VintageClassicControls(
@@ -1206,7 +1206,7 @@ internal fun LandscapePlayerContent(
                                         contentColor = textBackgroundColor,
                                         buttonColor = textBackgroundColor,
                                         onButtonColor = vintageOnButtonColor(textBackgroundColor),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().offset(y = (-6).dp),
                                     )
                                 } else {
                                     PlayerPrimaryControls(
