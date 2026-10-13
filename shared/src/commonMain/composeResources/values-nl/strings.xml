@@ -1023,7 +1023,6 @@
     <string name="charts">Grafieken</string>
     <string name="recap_playlists">Afspeellijsten samenvatten</string>
     <string name="search_placeholder">Zoek muziek…</string>
-    <string name="stats_title">Statistieken</string>
     <string name="action_import">Importeren</string>
     <string name="account_user_icon">Gebruiker</string>
     <string name="account_logout_confirm">Ben je zeker dat je wilt uitloggen?</string>
@@ -1184,10 +1183,6 @@
     <string name="max_animated_artwork_cache_size">Maximale cachegrootte voor geanimeerde afbeeldingen</string>
     <string name="clear_animated_artwork_cache">Cache voor geanimeerde afbeeldingen wissen</string>
     <string name="clear_animated_artwork_cache_dialog">Alle geanimeerde hoezen en Canvas-video’s uit de cache verwijderen? Ze moeten opnieuw worden geladen wanneer je online bent.</string>
-    <string name="appearance_home_actions">Acties op het startscherm</string>
-    <string name="home_action_app_bar">Appbalk</string>
-    <string name="home_action_account_menu">Accountmenu</string>
-    <string name="home_action_nowhere">Nergens</string>
     <string name="now_playing">Nu afspelen</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

@@ -84,10 +84,6 @@
     <string name="max_animated_artwork_cache_size">Maximum animated artwork cache size</string>
     <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>
     <string name="clear_animated_artwork_cache_dialog">Clear all cached animated covers and Canvas videos? They will need to load again when you are online.</string>
-    <string name="appearance_home_actions">Home actions</string>
-    <string name="home_action_app_bar">App bar</string>
-    <string name="home_action_account_menu">Account menu</string>
-    <string name="home_action_nowhere">Nowhere</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

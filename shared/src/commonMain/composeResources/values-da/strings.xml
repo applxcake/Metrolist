@@ -99,10 +99,6 @@
     <string name="max_animated_artwork_cache_size">Maksimal cachestørrelse til animerede billeder</string>
     <string name="clear_animated_artwork_cache">Ryd cache til animerede billeder</string>
     <string name="clear_animated_artwork_cache_dialog">Slet alle cachelagrede animerede omslag og Canvas-videoer? De skal indlæses igen, når du er online.</string>
-    <string name="appearance_home_actions">Handlinger på startskærmen</string>
-    <string name="home_action_app_bar">Applinje</string>
-    <string name="home_action_account_menu">Kontomenu</string>
-    <string name="home_action_nowhere">Ingen steder</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

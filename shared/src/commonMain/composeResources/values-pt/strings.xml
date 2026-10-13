@@ -705,10 +705,6 @@
     <string name="max_animated_artwork_cache_size">Tamanho máximo da cache de imagens animadas</string>
     <string name="clear_animated_artwork_cache">Limpar cache de imagens animadas</string>
     <string name="clear_animated_artwork_cache_dialog">Limpar todas as capas animadas e vídeos Canvas em cache? Terão de ser carregados novamente quando estiver online.</string>
-    <string name="appearance_home_actions">Ações do ecrã inicial</string>
-    <string name="home_action_app_bar">Barra da aplicação</string>
-    <string name="home_action_account_menu">Menu da conta</string>
-    <string name="home_action_nowhere">Em lado nenhum</string>
     <string name="now_playing">Agora a Tocar</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

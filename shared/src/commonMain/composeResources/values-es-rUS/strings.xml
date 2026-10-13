@@ -1328,7 +1328,6 @@
     <string name="album_charts">Álbumes más populares</string>
     <string name="recap_playlists">Listas de reproducción de Recap</string>
     <string name="search_placeholder">Buscar música…</string>
-    <string name="stats_title">Estadísticas</string>
     <string name="action_import">Importar</string>
     <string name="account_user_icon">Usuario</string>
     <string name="account_logout_confirm">¿Seguro que deseas cerrar sesión?</string>
@@ -1500,7 +1499,6 @@
     <string name="menu_download">Descargar</string>
     <string name="menu_remove_download">Eliminar descarga</string>
     <string name="menu_history">Historial</string>
-    <string name="menu_stats">Estadísticas</string>
     <string name="sleep_timer_end_of_song">Fin de la canción actual</string>
     <string name="fade_out_audio">Atenuar audio al pausar (Fade out)</string>
     <string name="sign_in_to_add_playlists">Inicia sesión para agregar a listas de reproducción</string>
@@ -2121,10 +2119,6 @@
     <string name="max_animated_artwork_cache_size">Tamaño máximo de la caché de imágenes animadas</string>
     <string name="clear_animated_artwork_cache">Borrar caché de imágenes animadas</string>
     <string name="clear_animated_artwork_cache_dialog">¿Borrar todas las portadas animadas y los videos Canvas de la caché? Tendrán que volver a cargarse cuando tengas conexión.</string>
-    <string name="appearance_home_actions">Acciones de inicio</string>
-    <string name="home_action_app_bar">Barra de la aplicación</string>
-    <string name="home_action_account_menu">Menú de la cuenta</string>
-    <string name="home_action_nowhere">En ningún lugar</string>
     <string name="now_playing">Reproduciendo Ahora</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

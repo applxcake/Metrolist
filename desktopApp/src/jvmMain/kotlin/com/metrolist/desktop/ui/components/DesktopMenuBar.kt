@@ -101,7 +101,6 @@ import com.metrolist.shared.generated.resources.menu_shuffle_on
 import com.metrolist.shared.generated.resources.menu_sign_in
 import com.metrolist.shared.generated.resources.menu_sign_out
 import com.metrolist.shared.generated.resources.menu_song
-import com.metrolist.shared.generated.resources.menu_stats
 import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.menu_switch_account
 import com.metrolist.shared.generated.resources.menu_undo
@@ -112,6 +111,7 @@ import com.metrolist.shared.generated.resources.menu_window
 import com.metrolist.shared.generated.resources.menu_zoom
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
@@ -462,7 +462,7 @@ fun FrameWindowScope.DesktopMenuBar(
                 onClick = { navigateToMainTab(2, navigator) },
             )
             Item(
-                text = stringResource(Res.string.menu_stats),
+                text = stringResource(Res.string.statistics),
                 icon = menuIcon(statsPainter),
                 onClick = { navigateToMainTab(3, navigator) },
             )

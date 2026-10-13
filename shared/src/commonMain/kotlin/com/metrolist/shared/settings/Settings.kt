@@ -50,7 +50,6 @@ import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HideShortSongsKey
-import com.metrolist.shared.constants.HistoryActionPlacementKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
@@ -69,7 +68,6 @@ import com.metrolist.shared.constants.LibrarySortingByFilterKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
-import com.metrolist.shared.constants.ListenTogetherActionPlacementKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
@@ -82,7 +80,6 @@ import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PendingSongVotesJsonKey
-import com.metrolist.shared.constants.PinnedAppItemIdsKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
 import com.metrolist.shared.constants.PlaybackPitchKey
@@ -106,7 +103,6 @@ import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
-import com.metrolist.shared.constants.StatisticsActionPlacementKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VarispeedKey
@@ -144,7 +140,6 @@ class Settings(
     init {
         migrateLegacySettings(settings)
         migrateAnimatedArtworkCacheSettings(settings)
-        migrateHomeActionPlacements(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
             if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
         }
@@ -217,10 +212,6 @@ class Settings(
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey, "ORIGINAL")
     var enableHapticFeedback by preference(true)
-    var pinnedAppItemIds by preference(PinnedAppItemIdsKey, "")
-    var historyActionPlacement by preference(HistoryActionPlacementKey, HomeActionPlacement.ACCOUNT_MENU)
-    var listenTogetherActionPlacement by preference(ListenTogetherActionPlacementKey, HomeActionPlacement.APP_BAR)
-    var statisticsActionPlacement by preference(StatisticsActionPlacementKey, HomeActionPlacement.ACCOUNT_MENU)
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
@@ -833,7 +824,6 @@ class Settings(
                     ?.toBooleanStrict() ?: false
             settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
         }
-        migrateHomeActionPlacements(settings)
         (settings as? FlushableSettings)?.flush()
         preferenceRefreshers.forEach { it() }
     }
@@ -1078,6 +1068,10 @@ internal val retiredPortableSettingTypes =
         "discordRpcShowIdle" to SettingType.BOOLEAN,
         "discordRpcUseDetails" to SettingType.BOOLEAN,
         "discordRpcShowButtons" to SettingType.BOOLEAN,
+        "pinnedAppItemIds" to SettingType.STRING,
+        "historyActionPlacement" to SettingType.INT,
+        "listenTogetherActionPlacement" to SettingType.INT,
+        "statisticsActionPlacement" to SettingType.INT,
         "discordRpcButton1Visible" to SettingType.BOOLEAN,
         "discordRpcButton2Visible" to SettingType.BOOLEAN,
         "topListLength" to SettingType.FLOAT,

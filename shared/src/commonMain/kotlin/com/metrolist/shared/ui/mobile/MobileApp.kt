@@ -163,7 +163,6 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.repository.LyricsRepository
-import com.metrolist.shared.settings.HomeActionPlacement
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
@@ -184,7 +183,6 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
-import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -699,32 +697,6 @@ fun MobileApp(
                                     )
                                 },
                                 actions = {
-                                    val pinnedIds = PinnableAppItem.loadPinnedIds()
-                                    PinnableAppItem.entries.forEach { item ->
-                                        val isPinned = item.id in pinnedIds
-                                        AnimatedVisibility(
-                                            visible = isPinned,
-                                            enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
-                                            exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
-                                        ) {
-                                            IconButton(
-                                                onClick = {
-                                                    when (item) {
-                                                        PinnableAppItem.HISTORY -> open(MobileRoute.History)
-                                                        PinnableAppItem.STATISTICS -> open(MobileRoute.Statistics)
-                                                        PinnableAppItem.INTEGRATIONS -> open(MobileRoute.Integrations)
-                                                        PinnableAppItem.SETTINGS -> open(MobileRoute.Settings())
-                                                    }
-                                                },
-                                            ) {
-                                                Icon(
-                                                    item.icon,
-                                                    contentDescription = stringResource(item.labelRes),
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                        }
-                                    }
                                     if (Settings.shared.devtoolsUnlocked) {
                                         IconButton(
                                             onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
@@ -736,14 +708,12 @@ fun MobileApp(
                                             )
                                         }
                                     }
-                                    if (Settings.shared.listenTogetherActionPlacement == HomeActionPlacement.APP_BAR) {
-                                        IconButton(onClick = { open(MobileRoute.ListenTogether()) }) {
-                                            Icon(
-                                                MetrolistIcons.Outlined.Group,
-                                                contentDescription = stringResource(Res.string.listen_together),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
+                                    IconButton(onClick = { open(MobileRoute.ListenTogether()) }) {
+                                        Icon(
+                                            MetrolistIcons.Outlined.Group,
+                                            contentDescription = stringResource(Res.string.listen_together),
+                                            modifier = Modifier.size(24.dp),
+                                        )
                                     }
                                     Box {
                                         IconButton(onClick = { showAccountMenu = true }) {
@@ -773,7 +743,6 @@ fun MobileApp(
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
                                                 onNavigateToHistory = { open(MobileRoute.History) },
-                                                onNavigateToListenTogether = { open(MobileRoute.ListenTogether()) },
                                                 onNavigateToStatistics = { open(MobileRoute.Statistics) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },

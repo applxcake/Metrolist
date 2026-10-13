@@ -96,10 +96,6 @@
     <string name="max_animated_artwork_cache_size">Didžiausias animuotų vaizdų podėlio dydis</string>
     <string name="clear_animated_artwork_cache">Išvalyti animuotų vaizdų podėlį</string>
     <string name="clear_animated_artwork_cache_dialog">Pašalinti visus podėlyje esančius animuotus viršelius ir „Canvas“ vaizdo įrašus? Prisijungus prie interneto juos reikės įkelti iš naujo.</string>
-    <string name="appearance_home_actions">Pradžios ekrano veiksmai</string>
-    <string name="home_action_app_bar">Programos juosta</string>
-    <string name="home_action_account_menu">Paskyros meniu</string>
-    <string name="home_action_nowhere">Niekur</string>
     <string name="now_playing">Dabar groja</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

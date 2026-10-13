@@ -10,6 +10,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLibrarySection
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
+import com.metrolist.shared.model.withoutRegionalCharts
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.HomeContentText
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
@@ -35,6 +36,17 @@ class HomeSectionCategorizationTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun signedInHomeDropsRegionalChartShelves() {
+        val sections =
+            listOf(
+                HomeSection("Quick picks", listOf(song("mine")), browseId = "FEmusic_quickpicks"),
+                HomeSection("Trending", listOf(song("hit")), browseId = "FEmusic_charts"),
+            )
+        assertEquals(sections, sections.withoutRegionalCharts(signedIn = false))
+        assertEquals(listOf("Quick picks"), sections.withoutRegionalCharts(signedIn = true).map { it.title })
     }
 
     @Test

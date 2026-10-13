@@ -912,7 +912,6 @@
     <string name="filter_episodes">Episode</string>
     <string name="filter_channels">Saluran</string>
     <string name="search_placeholder">Cari musik…</string>
-    <string name="stats_title">Statistik</string>
     <string name="action_import">Impor</string>
     <string name="account_user_icon">Pengguna</string>
     <string name="account_logout_confirm">Apakah Anda yakin untuk keluar?</string>
@@ -1350,7 +1349,6 @@
     <string name="menu_download">Unduh</string>
     <string name="menu_remove_download">Hapus Unduhan</string>
     <string name="menu_history">Riwayat</string>
-    <string name="menu_stats">Statistik</string>
     <string name="fade_out_audio">Pudarkan audio</string>
     <string name="sign_in_to_add_playlists">Masuk untuk menambahkan ke playlist</string>
     <string name="sign_in">Masuk</string>
@@ -1459,10 +1457,6 @@
     <string name="max_animated_artwork_cache_size">Ukuran maksimum cache gambar animasi</string>
     <string name="clear_animated_artwork_cache">Hapus cache gambar animasi</string>
     <string name="clear_animated_artwork_cache_dialog">Hapus semua sampul animasi dan video Canvas yang tersimpan di cache? Semuanya perlu dimuat ulang saat Anda terhubung ke internet.</string>
-    <string name="appearance_home_actions">Tindakan beranda</string>
-    <string name="home_action_app_bar">Bilah aplikasi</string>
-    <string name="home_action_account_menu">Menu akun</string>
-    <string name="home_action_nowhere">Tidak di mana pun</string>
     <string name="now_playing">Sedang Diputar</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

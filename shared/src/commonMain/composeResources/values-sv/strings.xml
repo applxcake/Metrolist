@@ -1290,7 +1290,6 @@
     <string name="album_charts">Toppalbum</string>
     <string name="recap_playlists">Sammanfattningsspellistor</string>
     <string name="search_placeholder">Sök musik…</string>
-    <string name="stats_title">Statistik</string>
     <string name="action_import">Importera</string>
     <string name="account_user_icon">Användare</string>
     <string name="account_logout_confirm">Är du säker på att du vill logga ut?</string>
@@ -1411,7 +1410,6 @@
     <string name="menu_download">Ladda ned</string>
     <string name="menu_remove_download">Ta Bort Nedladdning</string>
     <string name="menu_history">Historik</string>
-    <string name="menu_stats">Statistik</string>
     <string name="sleep_timer_end_of_song">Slut av nuvarande sång</string>
     <string name="sign_in_to_add_playlists">Logga in för att lägga till spellistor</string>
     <string name="sign_in">Logga in</string>
@@ -1581,10 +1579,6 @@
     <string name="max_animated_artwork_cache_size">Maximal cachestorlek för animerade bilder</string>
     <string name="clear_animated_artwork_cache">Rensa cache för animerade bilder</string>
     <string name="clear_animated_artwork_cache_dialog">Ta bort alla cachelagrade animerade omslag och Canvas-videor? De måste läsas in igen när du är online.</string>
-    <string name="appearance_home_actions">Åtgärder på startskärmen</string>
-    <string name="home_action_app_bar">Appfält</string>
-    <string name="home_action_account_menu">Kontomeny</string>
-    <string name="home_action_nowhere">Ingenstans</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

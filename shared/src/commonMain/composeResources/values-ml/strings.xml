@@ -265,10 +265,6 @@
     <string name="max_animated_artwork_cache_size">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെയുടെ പരമാവധി വലുപ്പം</string>
     <string name="clear_animated_artwork_cache">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെ മായ്ക്കുക</string>
     <string name="clear_animated_artwork_cache_dialog">കാഷെയിലെ എല്ലാ ആനിമേറ്റഡ് കവറുകളും Canvas വീഡിയോകളും നീക്കം ചെയ്യണോ? ഇന്റർനെറ്റിൽ ബന്ധിപ്പിക്കുമ്പോൾ അവ വീണ്ടും ലോഡ് ചെയ്യേണ്ടിവരും.</string>
-    <string name="appearance_home_actions">ഹോം പ്രവർത്തനങ്ങൾ</string>
-    <string name="home_action_app_bar">ആപ്പ് ബാർ</string>
-    <string name="home_action_account_menu">അക്കൗണ്ട് മെനു</string>
-    <string name="home_action_nowhere">ഒരിടത്തും വേണ്ട</string>
     <string name="file_size_unit_byte">ബൈറ്റ്</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

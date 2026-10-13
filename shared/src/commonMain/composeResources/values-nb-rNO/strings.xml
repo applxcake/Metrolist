@@ -264,10 +264,6 @@
     <string name="max_animated_artwork_cache_size">Maksimal hurtigbufferstørrelse for animerte bilder</string>
     <string name="clear_animated_artwork_cache">Tøm hurtigbuffer for animerte bilder</string>
     <string name="clear_animated_artwork_cache_dialog">Slette alle mellomlagrede animerte omslag og Canvas-videoer? De må lastes inn igjen når du er på nett.</string>
-    <string name="appearance_home_actions">Handlinger på startskjermen</string>
-    <string name="home_action_app_bar">Applinje</string>
-    <string name="home_action_account_menu">Kontomeny</string>
-    <string name="home_action_nowhere">Ingen steder</string>
     <string name="now_playing">Spiller nå</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

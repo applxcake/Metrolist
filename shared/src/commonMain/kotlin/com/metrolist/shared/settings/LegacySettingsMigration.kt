@@ -10,10 +10,7 @@ import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
-import com.metrolist.shared.constants.HistoryActionPlacementKey
-import com.metrolist.shared.constants.ListenTogetherActionPlacementKey
 import com.metrolist.shared.constants.LoudnessLevelKey
-import com.metrolist.shared.constants.StatisticsActionPlacementKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.PlaylistSongSort
@@ -145,9 +142,6 @@ private val enumTypes =
     mapOf(
         LoudnessLevelKey to LoudnessLevel.entries.map { it.name },
         "themeMode" to ThemeMode.entries.map { it.name },
-        HistoryActionPlacementKey to HomeActionPlacement.entries.map { it.name },
-        ListenTogetherActionPlacementKey to HomeActionPlacement.entries.map { it.name },
-        StatisticsActionPlacementKey to HomeActionPlacement.entries.map { it.name },
         "appLayout" to AppLayout.entries.map { it.name },
         "sliderStyle" to SliderStyle.entries.map { it.name },
         "playerThumbnailStyle" to PlayerThumbnailStyle.entries.map { it.name },

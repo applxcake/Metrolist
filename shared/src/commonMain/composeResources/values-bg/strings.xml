@@ -274,10 +274,6 @@
     <string name="max_animated_artwork_cache_size">Максимален размер на кеша за анимирани изображения</string>
     <string name="clear_animated_artwork_cache">Изчистване на кеша за анимирани изображения</string>
     <string name="clear_animated_artwork_cache_dialog">Да се изтрият ли всички кеширани анимирани обложки и видеоклипове Canvas? Ще трябва да се заредят отново, когато сте онлайн.</string>
-    <string name="appearance_home_actions">Действия на началния екран</string>
-    <string name="home_action_app_bar">Лента на приложението</string>
-    <string name="home_action_account_menu">Меню на профила</string>
-    <string name="home_action_nowhere">Никъде</string>
     <string name="now_playing">Сега слушате</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

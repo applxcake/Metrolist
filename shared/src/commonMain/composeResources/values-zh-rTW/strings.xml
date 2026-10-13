@@ -439,10 +439,6 @@
     <string name="max_animated_artwork_cache_size">動態圖片快取上限</string>
     <string name="clear_animated_artwork_cache">清除動態圖片快取</string>
     <string name="clear_animated_artwork_cache_dialog">清除所有快取的動態封面和 Canvas 影片？連線後需要重新載入。</string>
-    <string name="appearance_home_actions">首頁操作</string>
-    <string name="home_action_app_bar">應用程式列</string>
-    <string name="home_action_account_menu">帳戶選單</string>
-    <string name="home_action_nowhere">不顯示</string>
     <string name="now_playing">現在播放</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

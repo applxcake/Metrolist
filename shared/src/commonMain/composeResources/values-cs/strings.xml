@@ -1357,7 +1357,6 @@
     <string name="album_charts">Top alba</string>
     <string name="recap_playlists">Recap playlisty</string>
     <string name="search_placeholder">Hledat skladby…</string>
-    <string name="stats_title">Statistiky</string>
     <string name="action_import">Importovat</string>
     <string name="account_user_icon">Uživatel</string>
     <string name="account_logout_confirm">Opravdu se chceš odhlásit?</string>
@@ -1530,7 +1529,6 @@
     <string name="menu_download">Stáhnout</string>
     <string name="menu_remove_download">Odstranit ze stažených</string>
     <string name="menu_history">Historie</string>
-    <string name="menu_stats">Statistiky</string>
     <string name="sleep_timer_end_of_song">Konec součásné skladby</string>
     <string name="fade_out_audio">Postupné doznívání zvuku</string>
     <string name="sign_in_to_add_playlists">Přihlaste se abyste mohl přidat do playlistu</string>
@@ -2153,10 +2151,6 @@
     <string name="max_animated_artwork_cache_size">Maximální velikost mezipaměti animovaných obrázků</string>
     <string name="clear_animated_artwork_cache">Vymazat mezipaměť animovaných obrázků</string>
     <string name="clear_animated_artwork_cache_dialog">Smazat všechny animované obaly a videa Canvas z mezipaměti? Po připojení k internetu je bude nutné znovu načíst.</string>
-    <string name="appearance_home_actions">Akce na domovské obrazovce</string>
-    <string name="home_action_app_bar">Lišta aplikace</string>
-    <string name="home_action_account_menu">Nabídka účtu</string>
-    <string name="home_action_nowhere">Nikde</string>
     <string name="now_playing">Právě hraje</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

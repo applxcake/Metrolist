@@ -94,10 +94,6 @@
     <string name="max_animated_artwork_cache_size">متحرک تصاویر کے کیش کا زیادہ سے زیادہ حجم</string>
     <string name="clear_animated_artwork_cache">متحرک تصاویر کا کیش صاف کریں</string>
     <string name="clear_animated_artwork_cache_dialog">کیش میں محفوظ تمام متحرک سرورق اور Canvas ویڈیوز حذف کریں؟ انٹرنیٹ سے جڑنے پر انہیں دوبارہ لوڈ کرنا ہوگا۔</string>
-    <string name="appearance_home_actions">مرکزی صفحے کی کارروائیاں</string>
-    <string name="home_action_app_bar">ایپ بار</string>
-    <string name="home_action_account_menu">اکاؤنٹ مینو</string>
-    <string name="home_action_nowhere">کہیں بھی نہیں</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

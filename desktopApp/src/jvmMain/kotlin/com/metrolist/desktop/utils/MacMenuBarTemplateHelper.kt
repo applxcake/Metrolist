@@ -59,7 +59,6 @@ import com.metrolist.shared.generated.resources.menu_show_playing_next
 import com.metrolist.shared.generated.resources.menu_shuffle
 import com.metrolist.shared.generated.resources.menu_sign_in
 import com.metrolist.shared.generated.resources.menu_sign_out
-import com.metrolist.shared.generated.resources.menu_stats
 import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.menu_switch_account
 import com.metrolist.shared.generated.resources.menu_undo
@@ -68,6 +67,7 @@ import com.metrolist.shared.generated.resources.menu_unmute
 import com.metrolist.shared.generated.resources.menu_zoom
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
@@ -253,7 +253,7 @@ object MacMenuBarTemplateHelper {
             Res.string.home to "house",
             Res.string.menu_library to "books.vertical",
             Res.string.menu_history to "clock",
-            Res.string.menu_stats to "chart.bar",
+            Res.string.statistics to "chart.bar",
             Res.string.menu_enter_full_screen to "arrow.up.left.and.arrow.down.right",
             Res.string.menu_exit_full_screen to "arrow.down.right.and.arrow.up.left",
             Res.string.search to "magnifyingglass",

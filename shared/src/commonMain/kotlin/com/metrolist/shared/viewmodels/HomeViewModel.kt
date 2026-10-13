@@ -34,6 +34,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastChip
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.model.withoutRegionalCharts
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -504,10 +505,12 @@ class HomeViewModel(
                                     homeRequestResult { authenticatedSpeedDialSections(params, browseId) }
                                 }
                             }
+                        val signedIn = AuthManager().isLoggedIn
+                        // Explore shelves follow the content region, not the listener; signed-in homes stay personal.
                         val exploreSectionsDeferred =
                             async {
                                 homeRequestResult {
-                                    if (!isFiltered) {
+                                    if (!isFiltered && !signedIn) {
                                         GlobalYouTubeRepository.instance
                                             .getHomePageData(browseId = "FEmusic_explore")
                                             .sections
@@ -560,7 +563,7 @@ class HomeViewModel(
                         initialSpeedDialPins.await()
                         val localSpeedDial = latestSpeedDialPins
 
-                        val rawHomeSections = homePageData.sections
+                        val rawHomeSections = homePageData.sections.withoutRegionalCharts(signedIn)
                         val rawSpeedDialSections =
                             authenticatedSpeedDialSectionsDeferred.await().getOrDefault(emptyList()).ifEmpty { rawHomeSections }
                         val localSongMetadata =
@@ -836,7 +839,7 @@ class HomeViewModel(
         val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
         val allSections =
             mergeAndDeduplicateHomeSections(
-                data.orEmpty() + newSections.withoutNonMusicalVideos(),
+                data.orEmpty() + newSections.withoutRegionalCharts(AuthManager().isLoggedIn).withoutNonMusicalVideos(),
                 userPlaylistIds,
             )
         val apiQuickPicks = findSectionSongs(allSections, "FEmusic_quickpicks")

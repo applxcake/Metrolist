@@ -1292,7 +1292,6 @@
     <string name="album_charts">Àlbums més populars</string>
     <string name="recap_playlists">Llistes de resum</string>
     <string name="search_placeholder">Cerca música…</string>
-    <string name="stats_title">Estadístiques</string>
     <string name="action_import">Importa</string>
     <string name="account_user_icon">Usuari</string>
     <string name="account_logout_confirm">Segur que vols tancar la sessió?</string>
@@ -1463,7 +1462,6 @@
     <string name="menu_download">Descarregar</string>
     <string name="menu_remove_download">Eliminar descàrrega</string>
     <string name="menu_history">Historial</string>
-    <string name="menu_stats">Estadístiques</string>
     <string name="sleep_timer_end_of_song">Fi de la cançó actual</string>
     <string name="fade_out_audio">Desvaneix l\u0027àudio</string>
     <string name="sign_in_to_add_playlists">Inicia sessió per afegir a les llistes de reproducció</string>
@@ -2077,10 +2075,6 @@
     <string name="max_animated_artwork_cache_size">Mida màxima de la memòria cau d’imatges animades</string>
     <string name="clear_animated_artwork_cache">Buida la memòria cau d’imatges animades</string>
     <string name="clear_animated_artwork_cache_dialog">Voleu esborrar totes les portades animades i els vídeos Canvas de la memòria cau? S’hauran de tornar a carregar quan tingueu connexió.</string>
-    <string name="appearance_home_actions">Accions de la pantalla inicial</string>
-    <string name="home_action_app_bar">Barra superior</string>
-    <string name="home_action_account_menu">Menú del compte</string>
-    <string name="home_action_nowhere">Enlloc</string>
     <string name="now_playing">Reproduïnt</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

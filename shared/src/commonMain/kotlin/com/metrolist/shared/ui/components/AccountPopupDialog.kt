@@ -43,7 +43,6 @@ fun AccountPopupDialog(
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
-    onNavigateToListenTogether: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -66,12 +65,12 @@ fun AccountPopupDialog(
                     .pointerInput(Unit) {
                         detectTapGestures(onTap = { onDismiss() })
                     },
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Surface(
                 modifier =
                     Modifier
-                        .padding(top = 72.dp, start = 16.dp, end = 16.dp)
+                        .padding(16.dp)
                         // Cap the width so landscape screens don't get an edge-to-edge dialog.
                         .widthIn(max = AccountPopupMaxWidth)
                         .fillMaxWidth()
@@ -90,7 +89,6 @@ fun AccountPopupDialog(
                     onTokenLogin = onTokenLogin,
                     onSwitchChannel = onSwitchChannel,
                     onNavigateToHistory = onNavigateToHistory,
-                    onNavigateToListenTogether = onNavigateToListenTogether,
                     onNavigateToStatistics = onNavigateToStatistics,
                     onNavigateToIntegrations = onNavigateToIntegrations,
                     onNavigateToSettings = onNavigateToSettings,

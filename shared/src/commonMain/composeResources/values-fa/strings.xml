@@ -370,10 +370,6 @@
     <string name="max_animated_artwork_cache_size">حداکثر اندازهٔ حافظهٔ پنهان تصاویر متحرک</string>
     <string name="clear_animated_artwork_cache">پاک کردن حافظهٔ پنهان تصاویر متحرک</string>
     <string name="clear_animated_artwork_cache_dialog">همهٔ جلدهای متحرک و ویدیوهای Canvas ذخیره‌شده در حافظهٔ پنهان پاک شوند؟ هنگام اتصال به اینترنت باید دوباره بارگیری شوند.</string>
-    <string name="appearance_home_actions">عملیات صفحهٔ اصلی</string>
-    <string name="home_action_app_bar">نوار برنامه</string>
-    <string name="home_action_account_menu">منوی حساب</string>
-    <string name="home_action_nowhere">هیچ‌جا</string>
     <string name="now_playing">در حال پخش</string>
     <string name="file_size_unit_byte">بایت</string>
     <string name="file_size_unit_kilobyte">kB</string>

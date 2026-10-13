@@ -1328,7 +1328,6 @@
     <string name="album_charts">Albume de top</string>
     <string name="recap_playlists">Playlisturi recap</string>
     <string name="search_placeholder">Caută muzică…</string>
-    <string name="stats_title">Statistici</string>
     <string name="action_import">Importă</string>
     <string name="account_user_icon">Utilizator</string>
     <string name="account_logout_confirm">Ești sigur(ă) că vrei să te deconectezi?</string>
@@ -1495,7 +1494,6 @@
     <string name="menu_download">Descarcă</string>
     <string name="menu_remove_download">Elimină descărcarea</string>
     <string name="menu_history">Istoric</string>
-    <string name="menu_stats">Statistici</string>
     <string name="sleep_timer_end_of_song">Sfârșitul melodiei curente</string>
     <string name="fade_out_audio">Estompează audioul</string>
     <string name="sign_in_to_add_playlists">Autentifică-te pentru a adăuga în playlisturi</string>
@@ -2127,10 +2125,6 @@
     <string name="max_animated_artwork_cache_size">Dimensiunea maximă a memoriei cache pentru imagini animate</string>
     <string name="clear_animated_artwork_cache">Golește memoria cache pentru imagini animate</string>
     <string name="clear_animated_artwork_cache_dialog">Ștergi toate coperțile animate și videoclipurile Canvas din memoria cache? Vor trebui încărcate din nou când te conectezi la internet.</string>
-    <string name="appearance_home_actions">Acțiuni pe ecranul principal</string>
-    <string name="home_action_app_bar">Bara aplicației</string>
-    <string name="home_action_account_menu">Meniul contului</string>
-    <string name="home_action_nowhere">Nicăieri</string>
     <string name="now_playing">Acum se redă</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

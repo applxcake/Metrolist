@@ -1295,7 +1295,6 @@
     <string name="album_charts">Popüler Albümler</string>
     <string name="recap_playlists">Özet çalma listeleri</string>
     <string name="search_placeholder">Müzik ara…</string>
-    <string name="stats_title">İstatistikler</string>
     <string name="action_import">İçe aktar</string>
     <string name="account_user_icon">Kullanıcı</string>
     <string name="account_logout_confirm">Oturumu kapatmak istediğinizden emin misiniz?</string>
@@ -1466,7 +1465,6 @@
     <string name="menu_download">İndir</string>
     <string name="menu_remove_download">İndirmeyi Kaldır</string>
     <string name="menu_history">Geçmiş</string>
-    <string name="menu_stats">İstatistikler</string>
     <string name="sleep_timer_end_of_song">Çalan şarkının sonunda</string>
     <string name="fade_out_audio">Sesi yavaşça azalt</string>
     <string name="sign_in_to_add_playlists">Çalma listelerine eklemek için oturum açın</string>
@@ -1984,10 +1982,6 @@
     <string name="max_animated_artwork_cache_size">En büyük hareketli görsel önbelleği boyutu</string>
     <string name="clear_animated_artwork_cache">Hareketli görsel önbelleğini temizle</string>
     <string name="clear_animated_artwork_cache_dialog">Önbellekteki tüm hareketli kapaklar ve Canvas videoları silinsin mi? İnternete bağlandığınızda yeniden yüklenmeleri gerekecek.</string>
-    <string name="appearance_home_actions">Ana ekran işlemleri</string>
-    <string name="home_action_app_bar">Uygulama çubuğu</string>
-    <string name="home_action_account_menu">Hesap menüsü</string>
-    <string name="home_action_nowhere">Hiçbir yerde</string>
     <string name="now_playing">Şimdi Oynatılıyor</string>
     <string name="file_size_unit_byte">bayt</string>
     <string name="file_size_unit_kilobyte">kB</string>

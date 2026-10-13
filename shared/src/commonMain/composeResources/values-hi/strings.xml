@@ -1019,10 +1019,6 @@
     <string name="max_animated_artwork_cache_size">एनिमेटेड चित्रों के कैश का अधिकतम आकार</string>
     <string name="clear_animated_artwork_cache">एनिमेटेड चित्रों का कैश साफ़ करें</string>
     <string name="clear_animated_artwork_cache_dialog">कैश में सहेजे गए सभी एनिमेटेड कवर और Canvas वीडियो मिटाएँ? इंटरनेट से जुड़ने पर इन्हें फिर से लोड करना होगा।</string>
-    <string name="appearance_home_actions">होम की कार्रवाइयाँ</string>
-    <string name="home_action_app_bar">ऐप बार</string>
-    <string name="home_action_account_menu">खाता मेन्यू</string>
-    <string name="home_action_nowhere">कहीं नहीं</string>
     <string name="file_size_unit_byte">बाइट</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

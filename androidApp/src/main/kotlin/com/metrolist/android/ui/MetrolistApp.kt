@@ -253,7 +253,6 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
-import com.metrolist.shared.settings.HomeActionPlacement
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
@@ -268,7 +267,6 @@ import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
-import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
@@ -769,7 +767,6 @@ fun MetrolistApp(
                     if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
                 },
             ) {
-                val rootColumnScope = this
                 ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
                     Modifier
@@ -1149,59 +1146,6 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    val pinnedIds = PinnableAppItem.loadPinnedIds()
-                                                    PinnableAppItem.entries.forEach { item ->
-                                                        val isPinned = item.id in pinnedIds
-                                                        rootColumnScope.AnimatedVisibility(
-                                                            visible = isPinned,
-                                                            enter =
-                                                                expandHorizontally(
-                                                                    expandFrom = Alignment.End,
-                                                                    animationSpec = spring(stiffness = 200f),
-                                                                ) + fadeIn(spring(stiffness = 200f)),
-                                                            exit =
-                                                                shrinkHorizontally(
-                                                                    shrinkTowards = Alignment.End,
-                                                                    animationSpec = spring(stiffness = 200f),
-                                                                ) + fadeOut(spring(stiffness = 200f)),
-                                                        ) {
-                                                            IconButton(
-                                                                onClick = {
-                                                                    when (item) {
-                                                                        PinnableAppItem.HISTORY -> {
-                                                                            navigator.navigate(Screen.History)
-                                                                        }
-
-                                                                        PinnableAppItem.STATISTICS -> {
-                                                                            navigator.navigate(Screen.Statistics)
-                                                                        }
-
-                                                                        PinnableAppItem.INTEGRATIONS -> {
-                                                                            navigator.navigate(
-                                                                                Screen.Integrations,
-                                                                            )
-                                                                        }
-
-                                                                        PinnableAppItem.SETTINGS -> {
-                                                                            navigator.navigate(Screen.Settings)
-                                                                        }
-                                                                    }
-                                                                },
-                                                                modifier =
-                                                                    Modifier.tvFocusHighlight(
-                                                                        CircleShape,
-                                                                        scale = 1.08f,
-                                                                        bringIntoView = false,
-                                                                    ),
-                                                            ) {
-                                                                Icon(
-                                                                    item.icon,
-                                                                    contentDescription = stringResource(item.labelRes),
-                                                                    modifier = Modifier.size(24.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                    }
                                                     if (Settings.shared.devtoolsUnlocked) {
                                                         IconButton(
                                                             onClick = { navigator.navigate(Screen.Devtools) },
@@ -1219,22 +1163,20 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    if (Settings.shared.listenTogetherActionPlacement == HomeActionPlacement.APP_BAR) {
-                                                        IconButton(
-                                                            onClick = { navigator.navigate(Screen.ListenTogether) },
-                                                            modifier =
-                                                                Modifier.tvFocusHighlight(
-                                                                    CircleShape,
-                                                                    scale = 1.08f,
-                                                                    bringIntoView = false,
-                                                                ),
-                                                        ) {
-                                                            Icon(
-                                                                MetrolistIcons.Outlined.Group,
-                                                                contentDescription = stringResource(Res.string.listen_together),
-                                                                modifier = Modifier.size(24.dp),
-                                                            )
-                                                        }
+                                                    IconButton(
+                                                        onClick = { navigator.navigate(Screen.ListenTogether) },
+                                                        modifier =
+                                                            Modifier.tvFocusHighlight(
+                                                                CircleShape,
+                                                                scale = 1.08f,
+                                                                bringIntoView = false,
+                                                            ),
+                                                    ) {
+                                                        Icon(
+                                                            MetrolistIcons.Outlined.Group,
+                                                            contentDescription = stringResource(Res.string.listen_together),
+                                                            modifier = Modifier.size(24.dp),
+                                                        )
                                                     }
                                                     val updatePending = stringResource(Res.string.update_pending)
                                                     Box {
@@ -1268,7 +1210,6 @@ fun MetrolistApp(
                                                                     navigator.navigate(Screen.SwitchChannel)
                                                                 },
                                                                 onNavigateToHistory = { navigator.navigate(Screen.History) },
-                                                                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
                                                                 onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                                                                 onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                                                                 onNavigateToSettings = { navigator.navigate(Screen.Settings) },

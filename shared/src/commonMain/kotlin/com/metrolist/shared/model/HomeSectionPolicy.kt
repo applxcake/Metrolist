@@ -27,6 +27,10 @@ fun HomeSection.isLibrarySection(userPlaylistIds: Set<String> = emptySet()): Boo
     return false
 }
 
+/** Chart and trending shelves are regional, so signed-in listeners only get recommendations built from their taste. */
+fun List<HomeSection>.withoutRegionalCharts(signedIn: Boolean): List<HomeSection> =
+    if (signedIn) filterNot { it.browseId?.startsWith("FEmusic_charts") == true } else this
+
 fun canonicalHomeItemId(item: YTItem): String {
     if (item is BrowseItem && !item.params.isNullOrBlank()) {
         return "${item.id}_${item.params}"

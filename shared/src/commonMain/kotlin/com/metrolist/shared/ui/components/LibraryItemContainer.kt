@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -37,7 +38,8 @@ fun LibraryItemContainer(
             RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
         }
     Row(Modifier.clip(shape).then(modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { content() }
+        // Grid captions sit flush with the cell bottom; keep descenders clear of the rounded clip.
+        Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(bottom = 6.dp) else Modifier)) { content() }
         if (!isGridView && onMenuClick != null) {
             IconButton(onClick = onMenuClick, modifier = Modifier.width(60.dp).height(48.dp)) {
                 Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))

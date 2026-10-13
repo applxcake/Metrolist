@@ -1364,7 +1364,6 @@
     <string name="album_charts">Топ альбомы</string>
     <string name="recap_playlists">Плейлисты Итога</string>
     <string name="search_placeholder">Поиск музыки…</string>
-    <string name="stats_title">Статистика</string>
     <string name="action_import">Импорт</string>
     <string name="account_user_icon">Пользователь</string>
     <string name="account_logout_confirm">Вы уверены что хотите выйти?</string>
@@ -1537,7 +1536,6 @@
     <string name="menu_download">Скачать</string>
     <string name="menu_remove_download">Убрать скачанное</string>
     <string name="menu_history">История</string>
-    <string name="menu_stats">Статистика</string>
     <string name="sleep_timer_end_of_song">Конец текущей песни</string>
     <string name="fade_out_audio">Плавное затухание звука</string>
     <string name="sign_in_to_add_playlists">Войдите в аккаунт, чтобы добавить в плейлисты</string>
@@ -2085,10 +2083,6 @@
     <string name="max_animated_artwork_cache_size">Максимальный размер кэша анимированных изображений</string>
     <string name="clear_animated_artwork_cache">Очистить кэш анимированных изображений</string>
     <string name="clear_animated_artwork_cache_dialog">Удалить все анимированные обложки и видео Canvas из кэша? Их потребуется загрузить заново при подключении к интернету.</string>
-    <string name="appearance_home_actions">Действия на главном экране</string>
-    <string name="home_action_app_bar">Панель приложения</string>
-    <string name="home_action_account_menu">Меню аккаунта</string>
-    <string name="home_action_nowhere">Нигде</string>
     <string name="now_playing">Сейчас играет</string>
     <string name="file_size_unit_byte">Б</string>
     <string name="file_size_unit_kilobyte">кБ</string>

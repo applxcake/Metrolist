@@ -821,7 +821,7 @@
     <!-- Translators: Supporting text beneath the storage option in the settings. -->
     <string name="settings_storage_description">Storage and cache management</string>
     <!-- Translators: Supporting text beneath the restore option in the settings. -->
-    <string name="settings_backup_restore_description">Backup &amp; restore, import playlists</string>
+    <string name="settings_backup_restore_description">Save your library or bring it over from other apps</string>
     <!-- Translators: Option or section label for application about in the settings. -->
     <string name="settings_application_about">Application &amp; About</string>
     <!-- Translators: Heading for open supported links in the settings. -->
@@ -1318,6 +1318,16 @@
     <string name="backup_restore_import_desc">Restore a Metrolist backup. The app will restart after a successful restore.</string>
     <!-- Translators: Progress or status message for restore busy in the Backup & Restore. -->
     <string name="backup_restore_busy">Working…</string>
+    <!-- Translators: Title of the Backup & Restore option that imports a backup made by a different YouTube Music app. -->
+    <string name="foreign_import_title">Import from another app</string>
+    <!-- Translators: Supporting text beneath the import-from-another-app option in the Backup & Restore. App names are product names. -->
+    <string name="foreign_import_desc">Add likes, playlists and listening history from an InnerTune, OuterTune, ViMusic, RiMusic, Kreate or SimpMusic backup. Your current library is kept.</string>
+    <!-- Translators: Result message after importing another app's backup. %1$d songs, %2$d newly liked songs, %3$d playlists, %4$d history plays. -->
+    <string name="foreign_import_success">Imported %1$d songs, %2$d likes, %3$d playlists and %4$d plays</string>
+    <!-- Translators: Error shown when the selected file is not a backup from a supported music app. -->
+    <string name="foreign_import_unsupported">This file is not a backup from a supported music app</string>
+    <!-- Translators: Error shown when importing another app's backup fails. %1$s is the technical error message. -->
+    <string name="foreign_import_failed">Import failed: %1$s</string>
     <!-- Translators: Heading for sensitive in the Backup & Restore. -->
     <string name="backup_sensitive_title">Sensitive backup</string>
     <!-- Translators: Dialog or notice body text for sensitive in the Backup & Restore. -->
@@ -3350,7 +3360,6 @@
     <string name="search_placeholder">Search music&#8230;</string>
     <!-- Translators: Imperative action label for clear all; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Heading for stats in the account menu. -->
-    <string name="stats_title">Stats</string>
     <!-- Translators: Imperative action label for import in the playlist import. -->
     <string name="action_import">Import</string>
     <!-- Translators: Label for user icon in the account menu. -->
@@ -3724,7 +3733,6 @@
     <!-- Translators: Label for history in the desktop application menu. -->
     <string name="menu_history">History</string>
     <!-- Translators: Label for stats in the desktop application menu. -->
-    <string name="menu_stats">Stats</string>
 
     <!-- Desktop: player / sleep timer -->
     <!-- Translators: Label for end of song in the sleep timer. -->
@@ -5027,10 +5035,6 @@
     <string name="max_animated_artwork_cache_size">Maximum animated artwork cache size</string>
     <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>
     <string name="clear_animated_artwork_cache_dialog">Clear all cached animated covers and Canvas videos? They will need to load again when you are online.</string>
-    <string name="appearance_home_actions">Home actions</string>
-    <string name="home_action_app_bar">App bar</string>
-    <string name="home_action_account_menu">Account menu</string>
-    <string name="home_action_nowhere">Nowhere</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

@@ -1301,7 +1301,6 @@
     <string name="charts">Tilastot</string>
     <string name="action_import">Tuo</string>
     <string name="account_downloading_update">Ladataan v%1$s</string>
-    <string name="stats_title">Tilastot</string>
     <string name="account_sign_in">Kirjaudu sisään</string>
     <string name="spotify_session_read_failed">Spotify-istunnon lukeminen epäonnistui.</string>
     <string name="filter_episodes">Jaksot</string>
@@ -1516,7 +1515,6 @@
     <string name="menu_download">Lataa</string>
     <string name="menu_remove_download">Poista lataus</string>
     <string name="menu_history">Historia</string>
-    <string name="menu_stats">Tilastot</string>
     <string name="sleep_timer_end_of_song">Nykyisen kappaleen loppu</string>
     <string name="fade_out_audio">Uloshäivytä ääni</string>
     <string name="sign_in_to_add_playlists">Kirjaudu sisään lisätäksesi tämän soittolistaan</string>
@@ -2067,10 +2065,6 @@
     <string name="max_animated_artwork_cache_size">Animoitujen kuvien välimuistin enimmäiskoko</string>
     <string name="clear_animated_artwork_cache">Tyhjennä animoitujen kuvien välimuisti</string>
     <string name="clear_animated_artwork_cache_dialog">Poistetaanko kaikki välimuistiin tallennetut animoidut kansikuvat ja Canvas-videot? Ne on ladattava uudelleen, kun olet verkossa.</string>
-    <string name="appearance_home_actions">Aloitusnäkymän toiminnot</string>
-    <string name="home_action_app_bar">Sovelluspalkki</string>
-    <string name="home_action_account_menu">Tilivalikko</string>
-    <string name="home_action_nowhere">Ei missään</string>
     <string name="file_size_unit_byte">t</string>
     <string name="file_size_unit_kilobyte">kt</string>
     <string name="file_size_unit_megabyte">Mt</string>

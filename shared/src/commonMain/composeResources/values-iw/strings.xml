@@ -280,10 +280,6 @@
     <string name="max_animated_artwork_cache_size">גודל מרבי של מטמון תמונות מונפשות</string>
     <string name="clear_animated_artwork_cache">ניקוי מטמון תמונות מונפשות</string>
     <string name="clear_animated_artwork_cache_dialog">למחוק את כל העטיפות המונפשות וסרטוני Canvas מהמטמון? יהיה צורך לטעון אותם שוב לאחר חיבור לאינטרנט.</string>
-    <string name="appearance_home_actions">פעולות במסך הבית</string>
-    <string name="home_action_app_bar">סרגל היישום</string>
-    <string name="home_action_account_menu">תפריט החשבון</string>
-    <string name="home_action_nowhere">בשום מקום</string>
     <string name="now_playing">מתנגן כעת</string>
     <string name="file_size_unit_byte">בייט</string>
     <string name="file_size_unit_kilobyte">kB</string>

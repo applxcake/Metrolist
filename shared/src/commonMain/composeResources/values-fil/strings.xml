@@ -1350,7 +1350,6 @@
     <string name="album_charts">Nangungunang Album</string>
     <string name="recap_playlists">Recap playlists</string>
     <string name="search_placeholder">Maghanap ng musika…</string>
-    <string name="stats_title">Stats</string>
     <string name="action_import">Import</string>
     <string name="account_user_icon">User</string>
     <string name="account_logout_confirm">Sigurado ka bang gusto mong mag-logout?</string>
@@ -1523,7 +1522,6 @@
     <string name="menu_download">I-download</string>
     <string name="menu_remove_download">Tanggalin ang download</string>
     <string name="menu_history">Kasaysayan</string>
-    <string name="menu_stats">Stats</string>
     <string name="sleep_timer_end_of_song">Sa katapusan ng kanta</string>
     <string name="fade_out_audio">I-fade out ang audio</string>
     <string name="sign_in_to_add_playlists">Mag-sign in para magdagdag sa mga playlist</string>
@@ -1992,10 +1990,6 @@
     <string name="max_animated_artwork_cache_size">Pinakamalaking sukat ng cache ng gumagalaw na larawan</string>
     <string name="clear_animated_artwork_cache">Burahin ang cache ng gumagalaw na larawan</string>
     <string name="clear_animated_artwork_cache_dialog">Burahin ang lahat ng naka-cache na gumagalaw na pabalat at Canvas video? Kakailanganing i-load muli ang mga ito kapag nakakonekta ka sa internet.</string>
-    <string name="appearance_home_actions">Mga aksyon sa pangunahing pahina</string>
-    <string name="home_action_app_bar">Bar ng app</string>
-    <string name="home_action_account_menu">Menu ng account</string>
-    <string name="home_action_nowhere">Wala saanman</string>
     <string name="now_playing">Tumutugtog ngayon</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>

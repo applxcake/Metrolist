@@ -700,7 +700,6 @@
     <string name="app_language_system">Sistemski podrazumevano</string>
     <string name="charts">Grafikoni</string>
     <string name="search_placeholder">Pretraži muziku…</string>
-    <string name="stats_title">Statistika</string>
     <string name="action_import">Uvezi</string>
     <string name="account_user_icon">Korisnik</string>
     <string name="account_sign_in">Prijavi se</string>
@@ -763,7 +762,6 @@
     <string name="menu_download">Preuzmi</string>
     <string name="menu_remove_download">Obriši preuzimanja</string>
     <string name="menu_history">Istorija</string>
-    <string name="menu_stats">Statistika</string>
     <string name="sign_in">Uloguj se</string>
     <string name="retry_cleanup">Pokušaj čisćenje ponovo</string>
     <string name="clear_collection_confirm">Obriši %1$s?</string>
@@ -976,10 +974,6 @@
     <string name="max_animated_artwork_cache_size">Максимална величина кеша анимираних слика</string>
     <string name="clear_animated_artwork_cache">Обриши кеш анимираних слика</string>
     <string name="clear_animated_artwork_cache_dialog">Обрисати све анимиране омоте и Canvas видео-снимке из кеша? Мораће поново да се учитају када се повежете на интернет.</string>
-    <string name="appearance_home_actions">Радње на почетном екрану</string>
-    <string name="home_action_app_bar">Трака апликације</string>
-    <string name="home_action_account_menu">Мени налога</string>
-    <string name="home_action_nowhere">Нигде</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>

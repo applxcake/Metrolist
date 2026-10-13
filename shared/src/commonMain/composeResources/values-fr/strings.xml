@@ -992,7 +992,6 @@
     </plurals>
     <string name="device_connect_this_device_label">Cet appareil</string>
     <string name="device_connect_devices">Appareils</string>
-    <string name="stats_title">Statistiques</string>
     <string name="statistics_activity">Activité</string>
     <string name="statistics_detailed">Détails</string>
     <string name="statistics_duration_hours_minutes">%1$d h %2$d min</string>
@@ -1738,7 +1737,6 @@
     <string name="menu_download">Télécharger</string>
     <string name="menu_remove_download">Supprimer le téléchargement</string>
     <string name="menu_history">Historique</string>
-    <string name="menu_stats">Statistiques</string>
     <string name="sleep_timer_end_of_song">Fin du titre en cours</string>
     <string name="fade_out_audio">Fondu de fin</string>
     <string name="sign_in_to_add_playlists">Connectez-vous pour ajouter à vos playlists</string>
@@ -1886,10 +1884,6 @@
     <string name="max_animated_artwork_cache_size">Taille maximale du cache des illustrations animées</string>
     <string name="clear_animated_artwork_cache">Vider le cache des illustrations animées</string>
     <string name="clear_animated_artwork_cache_dialog">Supprimer toutes les pochettes animées et vidéos Canvas en cache ? Elles devront être rechargées lorsque vous serez en ligne.</string>
-    <string name="appearance_home_actions">Actions de l’accueil</string>
-    <string name="home_action_app_bar">Barre supérieure</string>
-    <string name="home_action_account_menu">Menu du compte</string>
-    <string name="home_action_nowhere">Nulle part</string>
     <string name="now_playing">En cours de lecture</string>
     <string name="file_size_unit_byte">o</string>
     <string name="file_size_unit_kilobyte">ko</string>

@@ -247,10 +247,6 @@
     <string name="max_animated_artwork_cache_size">Максімальны памер кэша анімаваных выяў</string>
     <string name="clear_animated_artwork_cache">Ачысціць кэш анімаваных выяў</string>
     <string name="clear_animated_artwork_cache_dialog">Выдаліць усе анімаваныя вокладкі і відэа Canvas з кэша? Іх трэба будзе загрузіць зноў пры падключэнні да інтэрнэту.</string>
-    <string name="appearance_home_actions">Дзеянні на галоўнай старонцы</string>
-    <string name="home_action_app_bar">Панэль праграмы</string>
-    <string name="home_action_account_menu">Меню ўліковага запісу</string>
-    <string name="home_action_nowhere">Нідзе</string>
     <string name="now_playing">Зараз грае</string>
     <string name="file_size_unit_byte">Б</string>
     <string name="file_size_unit_kilobyte">КБ</string>
