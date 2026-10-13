@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
@@ -127,7 +132,7 @@ internal fun ExpressiveWordAnimation(
             remember(textLayoutResult) {
                 BooleanArray(lineCount) { i ->
                     textLayoutResult.getParagraphDirection(i) ==
-                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
                 }
             }
 
@@ -141,7 +146,8 @@ internal fun ExpressiveWordAnimation(
                 FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
             }
 
-        val alignedSyllables = remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
+        val alignedSyllables =
+            remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
 
         val romanClusters =
             rememberRomanClusters(
@@ -156,7 +162,8 @@ internal fun ExpressiveWordAnimation(
                 expressiveAccent = expressiveAccent,
             )
 
-        val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
+        val hasSyllableRomanization =
+            showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
 
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
@@ -176,7 +183,8 @@ internal fun ExpressiveWordAnimation(
                         val next = alignedSyllables[idx]
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
-                        val hasSpaceBetween = gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                        val hasSpaceBetween =
+                            gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -298,7 +306,14 @@ internal fun ExpressiveWordAnimation(
         }
 
         val clusters =
-            remember(formattedMainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle, isBackground) {
+            remember(
+                formattedMainText,
+                textLayoutResult,
+                reconstructedWords,
+                alignedSyllables,
+                lyricStyle,
+                isBackground
+            ) {
                 val metaList = mutableListOf<ClusterMeta>()
                 var i = 0
                 while (i < formattedMainText.length) {
@@ -318,7 +333,10 @@ internal fun ExpressiveWordAnimation(
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
+                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(
+                        end,
+                        true
+                    ) else textLayoutResult.getLineRight(li)
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -577,9 +595,14 @@ internal fun ExpressiveWordAnimation(
                             }
 
                             isActive -> {
-                                val startProgress = ((currentPosition - ssMs).toFloat() / (seMs - ssMs).coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val startProgress =
+                                    ((currentPosition - ssMs).toFloat() / (seMs - ssMs).coerceAtLeast(1)).coerceIn(
+                                        0f,
+                                        1f
+                                    )
                                 anim.snapTo(startProgress)
-                                val remainingMs = (((seMs - currentPosition) / playbackSpeed).coerceAtLeast(16f)).toInt()
+                                val remainingMs =
+                                    (((seMs - currentPosition) / playbackSpeed).coerceAtLeast(16f)).toInt()
                                 anim.animateTo(1f, tween(remainingMs, easing = LinearEasing))
                             }
 
@@ -619,7 +642,12 @@ internal fun ExpressiveWordAnimation(
                     val s = alignedSyllables.getOrNull(idx)
                     val lineIdx =
                         if (s != null) {
-                            textLayoutResult.getLineForOffset(s.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)))
+                            textLayoutResult.getLineForOffset(
+                                s.startOffset.coerceIn(
+                                    0,
+                                    maxOf(0, formattedMainText.length - 1)
+                                )
+                            )
                         } else {
                             -1
                         }
@@ -634,8 +662,14 @@ internal fun ExpressiveWordAnimation(
                                     textLayoutResult.getLineForOffset(
                                         nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                                     )
-                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
-                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
+                                    0,
+                                    formattedMainText.length
+                                )
+                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
+                                    0,
+                                    formattedMainText.length
+                                )
                                 nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
                             }
                         } else {
@@ -691,7 +725,10 @@ internal fun ExpressiveWordAnimation(
                         val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                         if (isPlaying && remainingMs > 0) {
                             withContext(FixedMotionDurationScale) {
-                                animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                                animState.globalX.animateTo(
+                                    sgEnd,
+                                    tween(durationMillis = remainingMs, easing = LinearEasing)
+                                )
                             }
                         }
                     }
@@ -709,7 +746,10 @@ internal fun ExpressiveWordAnimation(
             if (animState.isFirstRun) {
                 animState.colorState.snapTo(targetCS)
             } else {
-                animState.colorState.animateTo(targetCS, spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy))
+                animState.colorState.animateTo(
+                    targetCS,
+                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy)
+                )
             }
         }
 
@@ -717,13 +757,17 @@ internal fun ExpressiveWordAnimation(
             if (animState.isFirstRun) {
                 animState.simpleState.snapTo(targetSS)
             } else {
-                animState.simpleState.animateTo(targetSS, spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy))
+                animState.simpleState.animateTo(
+                    targetSS,
+                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy)
+                )
             }
         }
 
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
-        val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val lineStartMs =
+            alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val currentPosition = currentPositionProvider()
@@ -816,11 +860,15 @@ internal fun ExpressiveWordAnimation(
             remember(clusters, isArabicOrRtl) {
                 BooleanArray(clusters.size) { isArabicOrRtl || clusters[it].isRtl || clusters[it].isJoiningScript }
             }
-        val clusterGroupSizeF = remember(clusters) { FloatArray(clusters.size) { clusterGroupSize[it].coerceAtLeast(1).toFloat() } }
-        val clusterGroupFrac = remember(clusters) { FloatArray(clusters.size) { clusterGroupPos[it].toFloat() / clusterGroupSizeF[it] } }
+        val clusterGroupSizeF =
+            remember(clusters) { FloatArray(clusters.size) { clusterGroupSize[it].coerceAtLeast(1).toFloat() } }
+        val clusterGroupFrac =
+            remember(clusters) { FloatArray(clusters.size) { clusterGroupPos[it].toFloat() / clusterGroupSizeF[it] } }
         val clusterWordDurMs =
             remember(clusters) {
-                FloatArray(clusters.size) { (clusters[it].wordEndMs - clusters[it].wordStartMs).coerceAtLeast(100L).toFloat() }
+                FloatArray(clusters.size) {
+                    (clusters[it].wordEndMs - clusters[it].wordStartMs).coerceAtLeast(100L).toFloat()
+                }
             }
         val clusterInWordGroup =
             remember(clusters, alignedSyllables) {
@@ -848,12 +896,15 @@ internal fun ExpressiveWordAnimation(
                 FloatArray(clusters.size) { idx ->
                     val vc = clusters[idx]
                     val wDurMs = (vc.wordEndMs - vc.wordStartMs).toFloat()
-                    val len = if (vc.syllableIndex != -1) sylTextLen[vc.syllableIndex] else (vc.end - vc.start).coerceAtLeast(1)
+                    val len =
+                        if (vc.syllableIndex != -1) sylTextLen[vc.syllableIndex] else (vc.end - vc.start).coerceAtLeast(
+                            1
+                        )
                     val impactRatio = wDurMs / len
                     (
-                        ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                            ((wDurMs - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
-                    ).coerceIn(0f, 1f)
+                            ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
+                                    ((wDurMs - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
+                            ).coerceIn(0f, 1f)
                 }
             }
 
@@ -938,7 +989,8 @@ internal fun ExpressiveWordAnimation(
                                 )
                             }
                         val placeable = measurable.measure(newConstraints)
-                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                        val originalWidth =
+                            if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
                         layout(originalWidth, originalHeight) {
                             placeable.placeRelative(-extraPx, -extraPx)
                         }
@@ -1048,18 +1100,19 @@ internal fun ExpressiveWordAnimation(
                             if (pOut > 0f) {
                                 val baseAtEnd = groupPos * baseScalePerSegment
                                 val totalAtEnd = baseAtEnd + peakScale
-                                val springOut = totalAtEnd * kotlin.math.exp(-decay * pOut) * cos(freq * pOut * PI.toFloat()) * (1f - pOut)
+                                val springOut =
+                                    totalAtEnd * kotlin.math.exp(-decay * pOut) * cos(freq * pOut * PI.toFloat()) * (1f - pOut)
                                 crescendoDeltaX = springOut
                                 crescendoDeltaY = springOut
                             } else {
                                 val base = groupPos * baseScalePerSegment
                                 val springPart =
                                     peakScale *
-                                        (
-                                            1f -
-                                                kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) *
-                                                (1f - sungFactor)
-                                        )
+                                            (
+                                                    1f -
+                                                            kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) *
+                                                            (1f - sungFactor)
+                                                    )
                                 crescendoDeltaX = base + springPart
                                 crescendoDeltaY = base + springPart
                             }

@@ -1,3 +1,10 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Some UI stuff inside of this file are using YouLyPlus code under MIT code
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable

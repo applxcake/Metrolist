@@ -1,3 +1,10 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Some UI stuff inside of this file are using YouLyPlus code under MIT code
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import com.metrolist.shared.model.LyricsEntry
@@ -15,9 +22,11 @@ private const val RETIMING_OVERLAP_THRESHOLD_MS = 5L
 private const val RETIMING_GAP_THRESHOLD_MS = 1L
 private const val RETIMING_MAX_EXTENSION_MS = 1300L
 
-internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
+internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long =
+    minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
 
-internal fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float = scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
+internal fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float =
+    scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
 
 internal data class RetimedEntry(
     val entry: LyricsEntry,

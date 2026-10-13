@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.LinearEasing
@@ -115,7 +120,7 @@ internal fun SimpleWordAnimation(
             remember(textLayoutResult) {
                 BooleanArray(lineCount) { i ->
                     textLayoutResult.getParagraphDirection(i) ==
-                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
                 }
             }
 
@@ -129,7 +134,8 @@ internal fun SimpleWordAnimation(
                 FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
             }
 
-        val alignedSyllables = remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
+        val alignedSyllables =
+            remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
 
         val romanClusters =
             rememberRomanClusters(
@@ -144,7 +150,8 @@ internal fun SimpleWordAnimation(
                 expressiveAccent = expressiveAccent,
             )
 
-        val hasSyllableRomanization = showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
+        val hasSyllableRomanization =
+            showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
 
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
@@ -164,7 +171,8 @@ internal fun SimpleWordAnimation(
                         val next = alignedSyllables[idx]
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
-                        val hasSpaceBetween = gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                        val hasSpaceBetween =
+                            gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -255,7 +263,10 @@ internal fun SimpleWordAnimation(
                     val li = textLayoutResult.getLineForOffset(safeStart)
                     val eli = textLayoutResult.getLineForOffset(safeEnd)
                     val hStart = textLayoutResult.getHorizontalPosition(safeStart, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
+                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(
+                        end,
+                        true
+                    ) else textLayoutResult.getLineRight(li)
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -350,7 +361,12 @@ internal fun SimpleWordAnimation(
                     val s = alignedSyllables.getOrNull(idx)
                     val lineIdx =
                         if (s != null) {
-                            textLayoutResult.getLineForOffset(s.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)))
+                            textLayoutResult.getLineForOffset(
+                                s.startOffset.coerceIn(
+                                    0,
+                                    maxOf(0, formattedMainText.length - 1)
+                                )
+                            )
                         } else {
                             -1
                         }
@@ -365,8 +381,14 @@ internal fun SimpleWordAnimation(
                                     textLayoutResult.getLineForOffset(
                                         nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                                     )
-                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
-                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(0, formattedMainText.length)
+                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
+                                    0,
+                                    formattedMainText.length
+                                )
+                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
+                                    0,
+                                    formattedMainText.length
+                                )
                                 nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
                             }
                         } else {
@@ -423,7 +445,10 @@ internal fun SimpleWordAnimation(
                         val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                         if (isPlaying && remainingMs > 0) {
                             withContext(FixedMotionDurationScale) {
-                                animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                                animState.globalX.animateTo(
+                                    sgEnd,
+                                    tween(durationMillis = remainingMs, easing = LinearEasing)
+                                )
                             }
                         }
                     }
@@ -432,7 +457,8 @@ internal fun SimpleWordAnimation(
 
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
-        val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val lineStartMs =
+            alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
         val reachedLineEnd by remember(lineStartMs) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val currentPosition = currentPositionProvider()
@@ -541,7 +567,8 @@ internal fun SimpleWordAnimation(
                                 )
                             }
                         val placeable = measurable.measure(newConstraints)
-                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                        val originalWidth =
+                            if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
                         layout(originalWidth, originalHeight) {
                             placeable.placeRelative(-extraPx, -extraPx)
                         }

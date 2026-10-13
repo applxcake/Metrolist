@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
@@ -154,14 +159,19 @@ fun buildFormattedMainText(
         val prevSyl = alignedSyllables.getOrNull(sylIdx - 1)
 
         if (prevSyl != null) {
-            val gapText = mainText.substring(prevSyl.endOffset.coerceIn(0, mainText.length), syl.startOffset.coerceIn(0, mainText.length))
+            val gapText = mainText.substring(
+                prevSyl.endOffset.coerceIn(0, mainText.length),
+                syl.startOffset.coerceIn(0, mainText.length)
+            )
             if (gapText.contains('\n')) {
                 currentLineSlotSum = 0f
                 syllablesOnCurrentLine = 0
                 currentLineStartOffset = syl.startOffset.coerceIn(0, mainText.length)
             } else {
-                val gapStart = unconstrainedResult.getHorizontalPosition(prevSyl.endOffset.coerceIn(0, mainText.length), true)
-                val gapEnd = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
+                val gapStart =
+                    unconstrainedResult.getHorizontalPosition(prevSyl.endOffset.coerceIn(0, mainText.length), true)
+                val gapEnd =
+                    unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
                 val gapW = maxOf(0f, gapEnd - gapStart)
                 currentLineSlotSum += gapW
             }
@@ -266,7 +276,7 @@ private fun isProhibitedLineStart(c: Char): Boolean =
         '、', '。', '！', '？', ')', ']', '}', '”', '’', '…', '—',
         ' ', ' ', '』', '」', '≫', ' ', ' ', '＞', '›', '〕', '〛',
         ',', '.', '!', '?', ':', ';',
-        -> true
+            -> true
 
         else -> false
     }
@@ -283,7 +293,7 @@ private fun findSafeBreakOffset(
 
     val atCjkBoundary =
         (before == null || before == ' ' || isCJKChar(before)) &&
-            (at == null || at == ' ' || isCJKChar(at) || before?.let { isCJKChar(it) } == true)
+                (at == null || at == ' ' || isCJKChar(at) || before?.let { isCJKChar(it) } == true)
 
     var candidate = rawBreakAt
     if (!atCjkBoundary) {
@@ -570,7 +580,7 @@ internal fun romanizedSyllableText(
     hasMainTrailingSpace: Boolean,
 ): String =
     word.text.stripBidiControls() +
-        if (word.hasTrailingSpace || hasMainTrailingSpace) " " else ""
+            if (word.hasTrailingSpace || hasMainTrailingSpace) " " else ""
 
 internal fun groupRomanClustersByLine(
     romanClusters: List<RomanizedWordCluster>,
@@ -768,7 +778,8 @@ internal fun DrawScope.drawRomanizedWordClusters(
                 }
             }
 
-        val activeWordInLine = activeSylIdx >= 0 && activeSylIdx < line.hasWordIndex.size && line.hasWordIndex[activeSylIdx]
+        val activeWordInLine =
+            activeSylIdx >= 0 && activeSylIdx < line.hasWordIndex.size && line.hasWordIndex[activeSylIdx]
         val brushShift =
             if ((li == activeLineIdx || activeWordInLine) && isActiveSylLastOfLine) {
                 activeSylProgress * halfGradientWidth
@@ -785,7 +796,12 @@ internal fun DrawScope.drawRomanizedWordClusters(
             if (localX >= localEnd + halfGradientWidth) {
                 drawText(textLayoutResult = cs[i].subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
             } else if (localX <= localStart - halfGradientWidth) {
-                drawText(textLayoutResult = cs[i].subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
+                drawText(
+                    textLayoutResult = cs[i].subLayout,
+                    topLeft = topLeft,
+                    brush = unlitBrush,
+                    shadow = clearShadow
+                )
             } else {
                 val relWiperX = localX - localStart
                 val bandStartRel: Float
@@ -891,7 +907,8 @@ internal class LyricAnimationState {
 
     fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> = elevations.getOrPut(key) { Animatable(0f) }
 
-    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> = growAnimations.getOrPut(index) { Animatable(0f) }
+    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
+        growAnimations.getOrPut(index) { Animatable(0f) }
 }
 
 internal fun packElevationKey(
@@ -1049,12 +1066,12 @@ internal fun isArabic(text: String): Boolean {
 
 internal fun isJoiningScript(text: String): Boolean =
     isArabic(text) ||
-        text.any {
-            it.category == CharCategory.NON_SPACING_MARK ||
-                it.category == CharCategory.COMBINING_SPACING_MARK ||
-                it.category == CharCategory.ENCLOSING_MARK ||
-                it == '\u200D' || it == '\u200C'
-        }
+            text.any {
+                it.category == CharCategory.NON_SPACING_MARK ||
+                        it.category == CharCategory.COMBINING_SPACING_MARK ||
+                        it.category == CharCategory.ENCLOSING_MARK ||
+                        it == '\u200D' || it == '\u200C'
+            }
 
 // Timed syllables may end inside a conjunct. Shape the entire word as one run.
 internal fun shapingWordRanges(words: List<WordTimestamp>): List<IntRange> =
@@ -1099,7 +1116,7 @@ internal fun Char.isBidiOrInvisible(): Boolean =
     when (this) {
         '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
         '\u2066', '\u2067', '\u2068', '\u2069', '\uFEFF',
-        -> true
+            -> true
 
         else -> false
     }

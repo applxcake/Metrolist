@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.Composable
@@ -53,7 +58,7 @@ fun WordLevelLyrics(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean =
         Settings.shared.lyricsRomanizationEnabled &&
-            Settings.shared.lyricsSyllableRomanizationEnabled,
+                Settings.shared.lyricsSyllableRomanizationEnabled,
     prewarmMasks: Boolean = isActiveLine,
 ) {
     val ranges = remember(words) { shapingWordRanges(words) }
