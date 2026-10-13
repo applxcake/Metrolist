@@ -459,6 +459,40 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun unchangedRemoteVotesDoNotNotifyContentFilters() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        val version = BlockedContent.version.value
+        val votes = mapOf(testSong.id to SongVote.LIKE, "neutral-song" to SongVote.INDIFFERENT)
+
+        repeat(3) {
+            SongLikeState.reconcileRemoteVotes(votes, SongLikeState.voteObservationRevision())
+        }
+
+        assertEquals(version, BlockedContent.version.value)
+        assertTrue(SongLikeState.isLiked(testSong.id))
+    }
+
+    @Test
+    fun repeatedRemoteDislikeDoesNotNotifyContentFiltersAgain() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        val version = BlockedContent.version.value
+        val votes = mapOf(testSong.id to SongVote.DISLIKE)
+        SongLikeState.reconcileRemoteVotes(votes, SongLikeState.voteObservationRevision())
+        assertTrue(BlockedContent.version.value > version)
+        val dislikedVersion = BlockedContent.version.value
+
+        repeat(3) {
+            SongLikeState.reconcileRemoteVotes(votes, SongLikeState.voteObservationRevision())
+        }
+
+        assertEquals(dislikedVersion, BlockedContent.version.value)
+        assertTrue(BlockedContent.isSongBlocked(testSong.id))
+        SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.LIKE), SongLikeState.voteObservationRevision())
+        assertTrue(BlockedContent.version.value > dislikedVersion)
+        assertFalse(BlockedContent.isSongBlocked(testSong.id))
+    }
+
+    @Test
     fun explicitRemoteVotesReconcileDislikesAndIgnoreMissingOrStaleState() {
         Settings.shared.dislikedSongIds = ""
         SongLikeState.refreshFromSettings()

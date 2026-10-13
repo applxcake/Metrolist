@@ -406,6 +406,7 @@ object SongLikeState {
         revision: Long,
     ) = synchronized(remoteSyncGate) {
         if (votes.isEmpty() || voteRevision.value != revision) return@synchronized
+        val previousDislikedSongIds = dislikedSongIds
         val pending = pendingVotes().toMutableMap()
         votes.forEach { (id, vote) ->
             if (pending[id] != null && pending[id] != vote) return@forEach
@@ -430,7 +431,7 @@ object SongLikeState {
         savePendingVotes(pending)
         saveLikedSongs()
         saveDislikedSongIds()
-        if (votes.isNotEmpty()) BlockedContent.contentFiltersChanged()
+        if (dislikedSongIds != previousDislikedSongIds) BlockedContent.contentFiltersChanged()
     }
 
     private fun pendingVotes(): Map<String, SongVote> =
