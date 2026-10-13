@@ -266,7 +266,7 @@ android {
     sourceSets {
         getByName("benchmark") {
             kotlin.srcDir("src/release/kotlin")
-            manifest.srcFile("src/release/AndroidManifest.xml")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
     }
 
