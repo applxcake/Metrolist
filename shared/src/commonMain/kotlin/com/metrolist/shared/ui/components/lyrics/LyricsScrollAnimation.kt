@@ -259,18 +259,12 @@ internal class LyricsScrollShifter {
     ) {
         val wasUnplaced = flip.lastTop.isNaN()
         flip.lastTop = top
-        if (wasUnplaced || flip.seenShiftSeq == 0L) {
-            flip.reset(top)
+        if (wasUnplaced) {
             flip.seenShiftSeq = shiftSeq
             return
         }
         val shift = consumeLayoutShift(flip, index)
-        if (abs(shift) < MIN_FLIP_DISTANCE_PX) {
-            if (flip.translation() != 0f) {
-                flip.reset(top)
-            }
-            return
-        }
+        if (abs(shift) < MIN_FLIP_DISTANCE_PX) return
         scope?.let { flip.add(it, -shift, 0f, lyPlusSpringFor(lastDurationMs)) }
     }
 

@@ -27,6 +27,10 @@ data class LyricsGapIndex(
     val afterLineIndex: Int,
 )
 
+internal const val LYRICS_GAP_MIN_MS = 7000L
+internal const val LYRICS_GAP_START_LAG_MS = 310L
+internal const val LYRICS_GAP_END_LEAD_MS = 800L
+
 class LyricsItemIndex(
     val firstLineListIndex: Int,
     val lineListIndices: IntArray,
@@ -70,6 +74,7 @@ internal fun calculateLyricsPlaybackListIndex(
     predictiveLineIndex: Int,
     currentPosition: Long,
     shouldFollowPlayback: Boolean,
+    scrollLookAheadMs: Long = SCROLL_LOOK_AHEAD_MAX_MS,
 ): Int {
     val firstLineIndex = itemIndex.firstLineListIndex
     if (!shouldFollowPlayback) return firstLineIndex
@@ -88,7 +93,7 @@ internal fun calculateLyricsPlaybackListIndex(
     }
 
     val gap = itemIndex.gaps.getOrNull(gapCandidateIndex)
-    if (gap != null && currentPosition < gap.gapEndMs) {
+    if (gap != null && currentPosition + scrollLookAheadMs < gap.gapEndMs + LYRICS_GAP_END_LEAD_MS) {
         return gap.listIndex
     }
 
