@@ -302,7 +302,7 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_player_audio_description">Audio, transitions, pila</string>
     <string name="track_transition_fade_desc">Dahan-dahang nagfa-fade sa pagitan ng kasalukuyan at susunod na track</string>
-    <string name="settings_content_title">Nilalaman</string>
+    <string name="settings_content_title">Content</string>
     <string name="settings_content_description">Wika, feed, pagtuklas</string>
     <string name="settings_lyrics_description">Pagkuha at pagsasalin ng liriko</string>
     <string name="settings_privacy_security">Privacy at Seguridad</string>
@@ -1232,7 +1232,7 @@
     <string name="youtube_canvas_mode">Pag-playback ng canvas sa YouTube</string>
     <string name="youtube_video_canvas">Canvas ng video sa YouTube</string>
     <string name="play_music_videos">Magpatugtog ng mga bidyong pangmusika</string>
-    <string name="canvas_content_order">Pagkakasunud-sunod ng nilalaman ng canvas</string>
+    <string name="canvas_content_order">Pagkakasunud-sunod ng content ng canvas</string>
     <string name="canvas_content_order_desc">Piliin kung aling animated na pinagmulan ng likhang sining ang unang sinubukan.</string>
     <string name="canvas_source_youtube_music_video">Music video sa YouTube</string>
     <string name="cast_playback_failed">Hindi makumpleto ng casting device ang aksyong iyon sa pag-playback.</string>
@@ -1437,8 +1437,8 @@
     <string name="spotify_imported_song">Na-import ang %1$d kanta.</string>
     <string name="spotify_import_alert_title">Pag-import ng Spotify</string>
     <string name="settings_localization">Lokalisasyon</string>
-    <string name="settings_content_language">Default na wika ng nilalaman</string>
-    <string name="settings_content_country">Bansa ng default na nilalaman</string>
+    <string name="settings_content_language">Default na wika ng content</string>
+    <string name="settings_content_country">Default na bansa ng content</string>
     <string name="settings_layouts">Mga layout</string>
     <string name="settings_app_layout">Layout ng App</string>
     <string name="settings_layout_canvas">Canvas</string>
@@ -1719,7 +1719,7 @@
     <string name="detail_album">Album</string>
     <string name="detail_artist">Artist</string>
     <string name="detail_available">Available</string>
-    <string name="detail_content">Nilalaman</string>
+    <string name="detail_content">Content</string>
     <string name="detail_duration">Tagal</string>
     <string name="detail_explicit">Explicit</string>
     <string name="detail_in_library">Nasa Library</string>
@@ -2018,4 +2018,12 @@
     <string name="collection_sort_most_played">Pinakamadalas patugtugin</string>
     <string name="library_grid_columns">Mga column ng grid ng library</string>
     <string name="artist_play_all">Patugtugin lahat</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d na download ay nabigo</item>
+        <item quantity="other">%1$d na download ay nabigo</item>
+    </plurals>
+    <plurals name="download_queue_pending">
+        <item quantity="one">%1$d na kanta sa download queue</item>
+        <item quantity="other">%1$d mga kanta sa download queue</item>
+    </plurals>
 </resources>
