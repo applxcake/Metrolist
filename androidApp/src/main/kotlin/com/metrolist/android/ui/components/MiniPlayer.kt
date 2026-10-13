@@ -190,6 +190,7 @@ fun MiniPlayer(
 
     if (currentSong == null) return
     val song = SongMetadataState.apply(currentSong!!)
+    val artworkCrossfade = crossfadeState?.takeUnless { it.progress >= 1f && it.nextSong.id == song.id }
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
@@ -259,8 +260,8 @@ fun MiniPlayer(
         MiniPlayerCard(
             currentSong = song,
             marqueeModifier = marqueeModifier,
-            nextArtworkUrl = crossfadeState?.nextSong?.thumbnail,
-            artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
+            nextArtworkUrl = artworkCrossfade?.nextSong?.thumbnail,
+            artworkCrossfadeProgress = artworkCrossfade?.progress ?: 0f,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },

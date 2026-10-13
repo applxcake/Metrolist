@@ -68,7 +68,7 @@ internal class MobilePlayerPlatform(
     override fun isTouchExplorationEnabled() = false
 
     @Composable
-    override fun artworkCrossfade() = PlayerArtworkCrossfade()
+    override fun artworkCrossfade(currentSongId: String?) = PlayerArtworkCrossfade()
 
     @Composable
     override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit = onShowCastDialog

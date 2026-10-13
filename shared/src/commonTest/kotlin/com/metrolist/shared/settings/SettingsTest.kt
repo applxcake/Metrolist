@@ -44,9 +44,11 @@ class SettingsTest {
         LibraryFilterType.entries.forEach { assertEquals(legacy, settings.librarySorting(it)) }
         val playlists = LibrarySorting(LibraryContentSort.NAME, SortDirection.ASCENDING)
         val albums = LibrarySorting(LibraryContentSort.RECENTLY_ADDED, SortDirection.DESCENDING)
+        val owned = LibrarySorting(LibraryContentSort.LAST_UPDATED, SortDirection.ASCENDING)
         settings.setLibrarySorting(LibraryFilterType.PLAYLISTS, playlists)
         settings.setLibrarySorting(LibraryFilterType.ALBUMS, albums)
         settings.setLibrarySorting(LibraryFilterType.DEFAULT, albums)
+        settings.setLibrarySorting(LibraryFilterType.OWNED, owned)
         val restored = Settings(MapSettings())
         restored.importBackupSettings(settings.exportBackupSettings())
         for (loaded in listOf(settings, Settings(backing), restored)) {
@@ -54,7 +56,7 @@ class SettingsTest {
             assertEquals(albums, loaded.librarySorting(LibraryFilterType.ALBUMS))
             assertEquals(albums, loaded.librarySorting(LibraryFilterType.ALL))
             assertEquals(legacy, loaded.librarySorting(LibraryFilterType.ARTISTS))
-            assertEquals(legacy, loaded.librarySorting(LibraryFilterType.OWNED))
+            assertEquals(owned, loaded.librarySorting(LibraryFilterType.OWNED))
             assertEquals(legacy, loaded.librarySorting(LibraryFilterType.PODCASTS))
         }
     }

@@ -13,6 +13,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +41,7 @@ internal fun PlayerProgressSlider(
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive(positionActive)
+    val currentPosition by key(songId) { viewModel.currentPosition.collectWhilePlayerActive(positionActive) }
     val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
     val isProgressAnimating = active && isPlaying && !isPlaybackLoading
@@ -51,46 +52,46 @@ internal fun PlayerProgressSlider(
             0f
         }
     val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive(positionActive)
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-    var isDraggingSlider by remember { mutableStateOf(false) }
+    var sliderValue by remember(songId) { mutableFloatStateOf(0f) }
+    var isDraggingSlider by remember(songId) { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
     val sliderDisplayValue = if (isDraggingSlider) sliderValue else progress
 
-    PlaybackProgressSlider(
-        value = sliderDisplayValue,
-        onValueChange = { newValue ->
-            if (canSeek) {
-                isDraggingSlider = true
-                sliderValue = newValue
-            }
-        },
-        onValueChangeFinished = {
-            if (canSeek) {
-                Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
-                hapticManager.performHapticFeedback(HapticType.SELECTION)
-                viewModel.seekTo(sliderValue)
-                isDraggingSlider = false
-            }
-        },
-        enabled = canSeek,
-        isPlaying = isPlaying && !isPlaybackLoading,
-        bufferedFraction = bufferedProgress,
-        animate = active,
-        colors =
-            progressColor?.let { color ->
-                // Vintage: one palette for every slider style (same as Squiggly/Slim):
-                // active = light color, inactive = same color at 30% alpha, thumb = active color.
-                val inactive = color.copy(alpha = color.alpha * (77f / 255f))
-                SliderDefaults.colors(
-                    thumbColor = color,
-                    activeTrackColor = color,
-                    inactiveTrackColor = inactive,
-                    disabledThumbColor = color,
-                    disabledActiveTrackColor = color,
-                    disabledInactiveTrackColor = inactive,
-                )
-            } ?: SliderDefaults.colors(),
-    )
+    key(songId) {
+        PlaybackProgressSlider(
+            value = sliderDisplayValue,
+            onValueChange = { newValue ->
+                if (canSeek) {
+                    isDraggingSlider = true
+                    sliderValue = newValue
+                }
+            },
+            onValueChangeFinished = {
+                if (canSeek) {
+                    Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
+                    hapticManager.performHapticFeedback(HapticType.SELECTION)
+                    viewModel.seekTo(sliderValue)
+                    isDraggingSlider = false
+                }
+            },
+            enabled = canSeek,
+            isPlaying = isPlaying && !isPlaybackLoading,
+            bufferedFraction = bufferedProgress,
+            animate = active,
+            colors =
+                progressColor?.let { color ->
+                    val inactive = color.copy(alpha = color.alpha * (77f / 255f))
+                    SliderDefaults.colors(
+                        thumbColor = color,
+                        activeTrackColor = color,
+                        inactiveTrackColor = inactive,
+                        disabledThumbColor = color,
+                        disabledActiveTrackColor = color,
+                        disabledInactiveTrackColor = inactive,
+                    )
+                } ?: SliderDefaults.colors(),
+        )
+    }
 
     if (showTimers) {
         Row(

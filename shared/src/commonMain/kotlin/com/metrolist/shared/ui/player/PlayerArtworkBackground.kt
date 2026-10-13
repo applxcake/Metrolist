@@ -6,7 +6,12 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -94,6 +99,38 @@ internal data class FullscreenTransitionBounds(
     val bottomTransitionEndFraction: Float,
 )
 
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+internal fun PlayerBackgroundArtwork(
+    thumbnailUrl: String,
+    artworkCrossfade: PlayerArtworkCrossfade,
+    content: @Composable (String) -> Unit,
+) {
+    val transitionState = remember { SeekableTransitionState(thumbnailUrl) }
+    val transition = rememberTransition(transitionState)
+    LaunchedEffect(thumbnailUrl, artworkCrossfade.nextArtworkUrl, artworkCrossfade.progress) {
+        val nextUrl = artworkCrossfade.nextArtworkUrl
+        when {
+            nextUrl != null && nextUrl != thumbnailUrl -> {
+                transitionState.seekTo(artworkCrossfade.progress.coerceIn(0f, 1f), nextUrl)
+            }
+
+            thumbnailUrl == transitionState.targetState -> {
+                transitionState.snapTo(thumbnailUrl)
+            }
+
+            else -> {
+                transitionState.animateTo(thumbnailUrl)
+            }
+        }
+    }
+    transition.Crossfade(
+        modifier = Modifier.fillMaxSize(),
+        animationSpec = tween(500, easing = LinearEasing),
+        content = content,
+    )
+}
+
 @Composable
 internal fun LyricsPlayerBackground(
     playerBackground: PlayerBackgroundStyle,
@@ -101,16 +138,19 @@ internal fun LyricsPlayerBackground(
     backgroundColor: Color,
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
+    artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     if (alpha <= 0f) return
 
     when (playerBackground) {
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
             if (thumbnailUrl != null) {
-                LyricsBlurredArtworkBackground(
-                    thumbnailUrl = thumbnailUrl,
-                    alpha = alpha,
-                )
+                PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
+                    LyricsBlurredArtworkBackground(
+                        thumbnailUrl = currentUrl,
+                        alpha = alpha,
+                    )
+                }
             } else {
                 Box(
                     modifier =
@@ -236,6 +276,7 @@ internal fun FullscreenThumbnailBackground(
     onAnimatedCoverError: (String) -> Unit = {},
     canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
     canvasReady: Boolean = false,
+    artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -244,6 +285,7 @@ internal fun FullscreenThumbnailBackground(
             backgroundColor = backgroundColor,
             gradientColorStops = gradientColorStops,
             alpha = alpha,
+            artworkCrossfade = artworkCrossfade,
         )
         return
     }
@@ -314,11 +356,7 @@ internal fun FullscreenThumbnailBackground(
             -> {}
         }
 
-        Crossfade(
-            targetState = thumbnailUrl,
-            animationSpec = tween(200),
-            label = "artworkCrossfade",
-        ) { currentUrl ->
+        PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
             val backdropBitmap = artworkBitmap
             if (artworkBitmap != null) {
@@ -438,6 +476,7 @@ private fun LandscapeFullscreenThumbnailBackground(
     backgroundColor: Color,
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
+    artworkCrossfade: PlayerArtworkCrossfade,
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
@@ -466,11 +505,7 @@ private fun LandscapeFullscreenThumbnailBackground(
             )
         }
 
-        Crossfade(
-            targetState = thumbnailUrl,
-            animationSpec = tween(200),
-            label = "artworkCrossfade",
-        ) { currentUrl ->
+        PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
             if (artworkBitmap != null) {
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
@@ -833,12 +868,18 @@ internal fun rememberAnimatedGradientStops(
     gradientColorStops: Array<Pair<Float, Color>>,
     animate: Boolean,
 ): () -> Array<Pair<Float, Color>> {
-    if (!animate || gradientColorStops.size < 2) return { gradientColorStops }
+    val transitioningStops =
+        gradientColorStops
+            .map { (position, color) ->
+                val animatedColor by animateColorAsState(color, tween(500))
+                position to animatedColor
+            }.toTypedArray()
+    if (!animate || transitioningStops.size < 2) return { transitioningStops }
     val motionEnabled = LocalPlayerBackgroundAnimating.current
 
-    val colors = remember(gradientColorStops) { gradientColorStops.map { it.second } }
+    val colors = transitioningStops.map { it.second }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(colors, motionEnabled) {
+    LaunchedEffect(colors.size, motionEnabled) {
         if (!motionEnabled) return@LaunchedEffect
         var lastUpdateTime = withFrameMillis { it }
         while (true) {

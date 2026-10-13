@@ -84,7 +84,6 @@ fun BrowseContent(
     onRetry: () -> Unit = {},
     loadMoreError: String? = null,
     onLoadMoreRetry: () -> Unit = onLoadMore,
-    onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -268,23 +267,24 @@ fun BrowseContent(
                                 span = { _, _ -> GridItemSpan(if (isList) maxLineSpan else 1) },
                                 contentType = { _, item -> item::class },
                             ) { _, item ->
-                                val onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { { it(album) } } }
                                 if (isList) {
                                     YTListItem(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
-                                        onShowMenu = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onAlbumPlay = onAlbumPlay,
+                                        onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                        onShowMenu =
+                                            onItemLongClick?.takeUnless { item is AlbumItem }?.let { callback ->
+                                                { callback(item) }
+                                            },
                                     )
                                 } else {
                                     YTGridItem(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu = onItemLongClick,
+                                        onShowMenu = onItemLongClick?.takeUnless { item is AlbumItem },
                                         modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
-                                        onAlbumPlay = onAlbumPlay,
                                     )
                                 }
                             }

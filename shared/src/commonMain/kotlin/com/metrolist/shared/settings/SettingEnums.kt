@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.settings
 
+import kotlinx.serialization.Serializable
+
 enum class ThemeMode {
     LIGHT,
     DARK,
@@ -77,6 +79,7 @@ enum class LibraryViewType {
     GRID,
 }
 
+@Serializable
 enum class LibraryFilterType {
     DEFAULT,
     ALL,

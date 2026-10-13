@@ -74,6 +74,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.PlaybackCrossfadeState
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -135,10 +136,7 @@ internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 internal const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
 internal const val CROSSFADE_UPDATE_INTERVAL_MS = 16L
 
-internal data class AndroidCrossfadeState(
-    val nextSong: SongItem,
-    val progress: Float,
-)
+internal typealias AndroidCrossfadeState = PlaybackCrossfadeState<SongItem>
 
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
 internal const val QUEUE_PRE_CACHE_LIMIT = 3
@@ -240,6 +238,7 @@ internal fun shouldStartAndroidCrossfade(
 internal class CrossfadeCompletionGuard {
     private var playbackInstanceId: Long? = null
     private var completionConsumed = false
+    val hasConsumedCompletion: Boolean get() = completionConsumed
 
     fun arm(playbackInstanceId: Long) {
         this.playbackInstanceId = playbackInstanceId

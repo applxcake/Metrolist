@@ -132,20 +132,25 @@ class NextTrackPreloadTest {
     fun delayedCompletionFromCrossfadedTrackIsConsumedOnce() {
         val guard = CrossfadeCompletionGuard()
         guard.arm(41L)
+        assertFalse(guard.hasConsumedCompletion)
 
         assertFalse(guard.consume(40L))
         assertTrue(guard.consume(41L))
+        assertTrue(guard.hasConsumedCompletion)
         assertFalse(guard.consume(41L))
         assertTrue(guard.takeConsumedCompletion())
+        assertFalse(guard.hasConsumedCompletion)
         assertFalse(guard.takeConsumedCompletion())
 
         guard.arm(42L)
         assertTrue(guard.consume(42L))
         guard.discardConsumedCompletion()
+        assertFalse(guard.hasConsumedCompletion)
         assertFalse(guard.takeConsumedCompletion())
 
         guard.arm(43L)
         guard.clear()
+        assertFalse(guard.hasConsumedCompletion)
         assertFalse(guard.consume(43L))
 
         guard.arm(44L)

@@ -411,7 +411,7 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
-    val artworkCrossfade = if (isPlayerSettled) platform.artworkCrossfade() else PlayerArtworkCrossfade()
+    val artworkCrossfade = if (isPlayerSettled) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
     val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
     val artworkCrossfadeProgress = artworkCrossfade.progress
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -803,6 +803,7 @@ fun PlayerScreen(
                                     backgroundColor = backgroundColor,
                                     gradientColorStops = gradientColorStops,
                                     alpha = 1f,
+                                    artworkCrossfade = artworkCrossfade,
                                 )
                             } else {
                                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
@@ -815,6 +816,7 @@ fun PlayerScreen(
                                         transitionBounds = fullscreenTransitionBounds,
                                         isLandscape = useLandscapeLayout,
                                         canvasReady = animatedCoverReady,
+                                        artworkCrossfade = artworkCrossfade,
                                         canvasContent =
                                             if (currentCanvasLayer != null && isPlayerSettled && !uiState.isLyricsVisible) {
                                                 { modifier, onFrame ->
@@ -839,16 +841,18 @@ fun PlayerScreen(
                                     val nativeBlur = supportsNativeBlur()
                                     val blurRadiusPx =
                                         PLAYER_BACKGROUND_BLUR_RADIUS_PX
-                                    AsyncImage(
-                                        url = currentSong.displayThumbnail,
-                                        contentDescription = null,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .alpha(if (nativeBlur) 0.6f else 0.22f)
-                                                .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
-                                        contentScale = ContentScale.Crop,
-                                    )
+                                    PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
+                                        AsyncImage(
+                                            url = backgroundUrl,
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .alpha(if (nativeBlur) 0.6f else 0.22f)
+                                                    .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    }
                                     Box(
                                         modifier =
                                             Modifier

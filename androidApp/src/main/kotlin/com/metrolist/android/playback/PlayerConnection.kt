@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -344,11 +343,6 @@ class PlayerConnection(
         player.setPlaybackPitch(Settings.shared.playbackPitch)
         player.setPlaybackSpeed(Settings.shared.playbackSpeed)
         scope.launch {
-            player.currentSong.collect { song ->
-                _currentSong.value = song
-            }
-        }
-        scope.launch {
             player.isPlaying.collect {
                 if (!_castState.value.isConnected) _isPlaying.value = it
             }
@@ -368,16 +362,15 @@ class PlayerConnection(
             player.playbackPitch.collect { _playbackPitchFlow.value = it }
         }
         scope.launch {
-            combine(player.currentPosition, player.duration, player.bufferedPosition) { position, duration, buffered ->
-                Triple(position, duration, buffered)
-            }.flowOn(Dispatchers.Default).collect { (position, duration, buffered) ->
+            combine(player.currentSong, player.currentPosition, player.duration, player.bufferedPosition) { _, _, _, _ ->
                 if (!_castState.value.isConnected) {
-                    _currentPosition.value = position
-                    _duration.value = duration
-                    _bufferedPosition.value = buffered
+                    _currentPosition.value = player.currentPosition.value
+                    _duration.value = player.duration.value
+                    _bufferedPosition.value = player.bufferedPosition.value
                     updateProgress()
                 }
-            }
+                _currentSong.value = player.currentSong.value
+            }.collect {}
         }
         scope.launch {
             service.castManager.devices.collect { _castDevices.value = it }

@@ -108,9 +108,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun artworkCrossfade(): PlayerArtworkCrossfade {
+    override fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade {
         val crossfade by playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
-        return PlayerArtworkCrossfade(nextArtworkUrl = crossfade?.nextSong?.thumbnail, progress = crossfade?.progress ?: 0f)
+        val transition = crossfade?.takeUnless { it.progress >= 1f && it.nextSong.id == currentSongId }
+        return PlayerArtworkCrossfade(nextArtworkUrl = transition?.nextSong?.thumbnail, progress = transition?.progress ?: 0f)
     }
 
     @Composable

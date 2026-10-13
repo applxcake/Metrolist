@@ -908,9 +908,6 @@ private fun ArtistSectionContent(
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(Res.string.play))
                         }
-                        IconButton(onClick = { onItemLongClick(release) }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
-                        }
                     }
                 }
             }
@@ -986,7 +983,6 @@ private fun ArtistSectionContent(
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,
-                        onAlbumPlay = onPlayItem?.let { play -> { play(item) } },
                         subtitleOverride =
                             when (item) {
                                 is AlbumItem -> {
