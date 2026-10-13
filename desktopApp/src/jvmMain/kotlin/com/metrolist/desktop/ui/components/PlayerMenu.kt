@@ -33,14 +33,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,10 +92,7 @@ import com.metrolist.shared.generated.resources.lyrics_show_translations
 import com.metrolist.shared.generated.resources.manual_translate_this_track
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
-import com.metrolist.shared.generated.resources.offset
-import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.playback_speed
-import com.metrolist.shared.generated.resources.positive_values_delay_lyrics
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.romanize_track
@@ -143,7 +138,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -151,6 +145,7 @@ fun LyricsActionsMenuCard(
     colorScheme: ColorScheme,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowLyricsOffset: () -> Unit = { LyricsState.showLyricsOffsetEditor = true },
 ) {
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
@@ -201,39 +196,6 @@ fun LyricsActionsMenuCard(
                 PlayerState.currentTrack?.let { LyricsState.fetchProviderResults(it, title, artist) }
                 showSearchDialog = false
                 showProviderDialog = true
-            },
-        )
-    }
-
-    var showOffsetDialog by remember { mutableStateOf(false) }
-    var pendingOffsetMs by remember(LyricsState.currentLyricsOffsetMs) {
-        mutableIntStateOf(LyricsState.currentLyricsOffsetMs)
-    }
-    if (showOffsetDialog) {
-        AlertDialog(
-            onDismissRequest = { showOffsetDialog = false },
-            title = { Text(stringResource(Res.string.lyrics_offset)) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(Res.string.offset_ms, pendingOffsetMs), style = MaterialTheme.typography.headlineSmall)
-                    Slider(
-                        value = pendingOffsetMs.toFloat(),
-                        onValueChange = { pendingOffsetMs = (it / 50f).roundToInt() * 50 },
-                        valueRange = -3000f..3000f,
-                        steps = 119,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(stringResource(Res.string.positive_values_delay_lyrics), style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    LyricsState.updateLyricsOffset(pendingOffsetMs)
-                    showOffsetDialog = false
-                }) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -412,29 +374,22 @@ fun LyricsActionsMenuCard(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
-                            LyricsActionChip(
-                                icon = MetrolistIcons.Default.Speed,
-                                label = stringResource(Res.string.offset),
-                                colorScheme = colorScheme,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                pendingOffsetMs = LyricsState.currentLyricsOffsetMs
-                                showOffsetDialog = true
-                            }
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         color = colorScheme.onSurface.copy(alpha = 0.12f),
                     )
+
+                    if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
+                        LyricsActionRow(
+                            icon = MetrolistIcons.Outlined.FastForward,
+                            title = stringResource(Res.string.lyrics_offset),
+                            subtitle = "${LyricsState.currentLyricsOffsetMs}ms",
+                            colorScheme = colorScheme,
+                        ) {
+                            onDismiss()
+                            onShowLyricsOffset()
+                        }
+                    }
 
                     // Settings toggles
                     LyricsToggleRow(
@@ -529,6 +484,54 @@ private fun LyricsActionChip(
             Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(4.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurface, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun LyricsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(),
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
+                )
+            }
         }
     }
 }

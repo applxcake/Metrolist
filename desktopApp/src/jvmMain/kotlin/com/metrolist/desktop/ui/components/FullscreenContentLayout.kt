@@ -64,6 +64,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
@@ -227,7 +228,26 @@ private fun LyricsSection() {
         targetValue = if (isSolid) colorScheme.onSurface else Color.White,
         label = "LyricsSectionTextColor",
     )
-    DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) {
+            DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f)
+        }
+        AnimatedVisibility(
+            visible = LyricsState.showLyricsOffsetEditor,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            LyricsOffsetEditor(
+                offsetMs = LyricsState.currentLyricsOffsetMs,
+                onOffsetChange = { offset ->
+                    LyricsState.updateLyricsOffset(offset)
+                },
+                onDone = { LyricsState.showLyricsOffsetEditor = false },
+                contentColor = lyricsTextColor,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
 }
 
 @Suppress("ktlint:standard:function-naming")

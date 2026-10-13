@@ -25,8 +25,10 @@ import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 import org.koin.core.context.GlobalContext
 
 object LyricsState {
@@ -43,6 +45,7 @@ object LyricsState {
     var translationFailed by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
     var currentLyricsOffsetMs by mutableStateOf(0)
+    var showLyricsOffsetEditor by mutableStateOf(false)
     var providerResults by mutableStateOf<List<LyricsProviderResult>>(emptyList())
     var isProviderResultsLoading by mutableStateOf(false)
     var currentLyricsSongId by mutableStateOf<String?>(null)
@@ -53,6 +56,7 @@ object LyricsState {
     private var lyricsFetchJob: Job? = null
     private var providerResultsJob: Job? = null
     private var lyricsRetimingJob: Job? = null
+    private var lyricsOffsetSaveJob: Job? = null
     private var lyricsRequestId = 0L
     private var providerResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
@@ -100,6 +104,7 @@ object LyricsState {
         lyricsFetchJob?.cancel()
         providerResultsJob?.cancel()
         lyricsRetimingJob?.cancel()
+        lyricsOffsetSaveJob?.cancel()
         currentLyrics = null
         currentLyricsAgents = emptyMap()
         currentLyricsSongwriters = emptyList()
@@ -109,6 +114,7 @@ object LyricsState {
         isLyricsLoading = false
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
+        showLyricsOffsetEditor = false
         providerResults = emptyList()
         isProviderResultsLoading = false
         mvLyricsRetimed = false
@@ -137,6 +143,7 @@ object LyricsState {
         previousFetchJob?.cancel()
         providerResultsJob?.cancel()
         previousRetimeJob?.cancel()
+        lyricsOffsetSaveJob?.cancel()
         currentLyrics = null
         currentLyricsAgents = emptyMap()
         currentLyricsSongwriters = emptyList()
@@ -145,6 +152,7 @@ object LyricsState {
         currentLyricsSongId = song.id
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
+        showLyricsOffsetEditor = false
         providerResults = emptyList()
         isProviderResultsLoading = false
         mvLyricsRetimed = false
@@ -383,15 +391,16 @@ object LyricsState {
 
     fun updateLyricsOffset(offsetMs: Int) {
         val song = PlayerState.currentTrack ?: return
-        val songId = song.id
         val targetId = activeLyricsVideoId(song)
-        AppState.scope.launch {
-            val clamped = offsetMs.coerceIn(-3000, 3000)
-            val saved = withContext(Dispatchers.IO) { lyricsRepository.setLyricsOffset(targetId, clamped) }
-            if (saved && PlayerState.currentTrack?.id == songId) {
-                currentLyricsOffsetMs = clamped
+        currentLyricsOffsetMs = offsetMs
+        lyricsOffsetSaveJob?.cancel()
+        lyricsOffsetSaveJob =
+            AppState.scope.launch {
+                delay(150.milliseconds)
+                withContext(Dispatchers.IO) {
+                    lyricsRepository.setLyricsOffset(targetId, offsetMs)
+                }
             }
-        }
     }
 
     fun saveCustomLyrics(

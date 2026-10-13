@@ -5,9 +5,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,6 +57,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlayerGradientBackground
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -159,11 +162,16 @@ fun LyricsDrawer(
                                         expanded = showLyricsMenu,
                                         colorScheme = colorScheme,
                                         onDismiss = { showLyricsMenu = false },
+                                        onShowLyricsOffset = {
+                                            showLyricsMenu = false
+                                            LyricsState.showLyricsOffsetEditor = true
+                                        },
                                     )
                                 }
                                 IconButton(
                                     onClick = {
                                         showLyricsMenu = false
+                                        LyricsState.showLyricsOffsetEditor = false
                                         onClose()
                                     },
                                     modifier = Modifier.size(36.dp),
@@ -213,6 +221,22 @@ fun LyricsDrawer(
                                         ) { showLyricsMenu = false },
                             )
                         }
+                    }
+
+                    AnimatedVisibility(
+                        visible = LyricsState.showLyricsOffsetEditor,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        LyricsOffsetEditor(
+                            offsetMs = LyricsState.currentLyricsOffsetMs,
+                            onOffsetChange = { offset ->
+                                LyricsState.updateLyricsOffset(offset)
+                            },
+                            onDone = { LyricsState.showLyricsOffsetEditor = false },
+                            contentColor = textBackgroundColor,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
                     }
                 }
             }
