@@ -183,7 +183,8 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
-    private val listenTogetherPlaybackRequestsState = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
+    private val listenTogetherPlaybackRequestsState =
+        MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
     val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = listenTogetherPlaybackRequestsState
 
     private val _isPlaying = MutableStateFlow(false)
@@ -554,14 +555,12 @@ class PlayerConnection(
         albumId: String,
         title: String,
         shuffle: Boolean = false,
-    ) = playPagedCollection(title, shuffle) {
-        requireNotNull(GlobalYouTubeRepository.instance.getAlbum(albumId, loadAllPages = false)?.playlistPage)
-    }
+    ) = playPagedCollection(title, shuffle) { GlobalYouTubeRepository.instance.getAlbumPlaybackPage(albumId) }
 
     private fun playPagedCollection(
         title: String,
         shuffle: Boolean,
-        load: suspend () -> PlaylistPage,
+        load: suspend () -> PlaylistPage?,
     ) {
         val generation = ++playlistRequestGeneration
         scope.launch {
@@ -571,7 +570,7 @@ class PlayerConnection(
                         load()
                     }
                 if (generation != playlistRequestGeneration) return@launch
-                val songs = BlockedContent.filterSongs(page.songs)
+                val songs = page?.songs?.let(BlockedContent::filterSongs).orEmpty()
                 if (songs.isEmpty()) {
                     Toast.makeText(context, getString(Res.string.playlist_unavailable), Toast.LENGTH_SHORT).show()
                 } else if (shuffle) {
@@ -628,11 +627,21 @@ class PlayerConnection(
                 try {
                     val complete =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.completePlaylistPage(playlistPage, applyContentFilters = false)
+                            GlobalYouTubeRepository.instance.completePlaylistPage(
+                                playlistPage,
+                                applyContentFilters = false,
+                            )
                         }
                     if (generation == playlistRequestGeneration) {
                         val additions = BlockedContent.filterSongs(complete.songs.drop(playlistPage.songs.size))
-                        playQueue(songs + additions, startIndex, queueTitle, finite, shuffleModeEnabled, songsOnly = songsOnly)
+                        playQueue(
+                            songs + additions,
+                            startIndex,
+                            queueTitle,
+                            finite,
+                            shuffleModeEnabled,
+                            songsOnly = songsOnly,
+                        )
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -691,7 +700,9 @@ class PlayerConnection(
     override fun togglePlayPause() {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val action =
-            if (_castState.value.takeIf { it.isConnected }?.isPlaying ?: (musicService?.player?.wantsPlayback == true)) {
+            if (_castState.value.takeIf { it.isConnected }?.isPlaying
+                ?: (musicService?.player?.wantsPlayback == true)
+            ) {
                 DcPlaybackAction.PAUSE
             } else {
                 DcPlaybackAction.PLAY
@@ -854,7 +865,15 @@ class PlayerConnection(
     }
 
     override fun toggleShuffle() {
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = !_shuffleModeEnabled.value))) return
+        if (AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(
+                    DcPlaybackAction.SHUFFLE,
+                    enabled = !_shuffleModeEnabled.value,
+                ),
+            )
+        ) {
+            return
+        }
         val service = musicService
         _shuffleModeEnabled.value =
             if (service != null) {
@@ -929,7 +948,11 @@ class PlayerConnection(
                             .isRecommendedQueueSource()
                 } ?: state.entries.size
             val targetIndex = firstSuggestedIndex.coerceAtMost(state.entries.lastIndex)
-            moveQueueEntry(entryKey, state.entries[targetIndex].key, song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY))
+            moveQueueEntry(
+                entryKey,
+                state.entries[targetIndex].key,
+                song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY),
+            )
         } else {
             addToQueue(song)
         }
@@ -1027,15 +1050,22 @@ class PlayerConnection(
             )
         ) {
             queueUndo =
-                (queueUndo ?: QueueUndo(emptyList(), expectedQueue, expectedQueue, sync.state.value.sessionId, sync.queueRevision))
-                    .append(
-                        removal,
+                (
+                    queueUndo ?: QueueUndo(
+                        emptyList(),
                         expectedQueue,
-                        after,
+                        expectedQueue,
                         sync.state.value.sessionId,
                         sync.queueRevision,
-                        sync.queueRevision?.plus(1),
                     )
+                ).append(
+                    removal,
+                    expectedQueue,
+                    after,
+                    sync.state.value.sessionId,
+                    sync.queueRevision,
+                    sync.queueRevision?.plus(1),
+                )
             return removal
         }
         val localRemoval = player.removeQueueItems(validIndices) ?: return null

@@ -6,6 +6,7 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -28,7 +29,13 @@ val coreModule =
 object GlobalYouTube {
     val client = createHttpClient()
     val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
-    val repository: YouTubeRepository = YouTubeRepository(innerTube) { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() }
+    val repository: YouTubeRepository =
+        YouTubeRepository(
+            innerTube,
+            ::currentStreamResolver,
+            databaseProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() },
+            offlineSongAvailabilityProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<OfflineSongAvailability>() },
+        )
     private val playbackSessionGenerationCounter = atomic(0L)
     val playbackSessionGeneration: Long get() = playbackSessionGenerationCounter.value
 

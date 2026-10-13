@@ -19,6 +19,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.could_not_finish_removing_songs
 import com.metrolist.shared.generated.resources.unknown_artist
@@ -489,9 +491,7 @@ class AudioCacheManager(
                 error(getString(Res.string.could_not_finish_removing_songs, song.title))
             }
             val now = System.currentTimeMillis()
-            if (database.dao().getSongById(song.id) == null) {
-                database.dao().upsert(song.toEntity().copy(isCached = true))
-            }
+            database.withDatabaseTransaction { database.dao().upsertHistorySong(song) }
             database.dao().upsert(
                 CachedAudioEntity(
                     songId = song.id,

@@ -51,7 +51,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.koin.core.context.GlobalContext
+import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -96,7 +96,12 @@ internal fun playlistDownloadProgress(
     if (songIds.isEmpty()) return 0
     return (
         songIds.sumOf { songId ->
-            if (states[songId] == DownloadState.DOWNLOADED) 1.0 else progress[songId]?.coerceIn(0f, 1f)?.toDouble() ?: 0.0
+            if (states[songId] == DownloadState.DOWNLOADED) {
+                1.0
+            } else {
+                progress[songId]?.coerceIn(0f, 1f)?.toDouble()
+                    ?: 0.0
+            }
         } / songIds.size * 100
     ).toInt()
 }
@@ -167,6 +172,7 @@ internal fun parseHttpByteRange(value: String?): HttpByteRange? {
 }
 
 object DownloadManager {
+    private val database: MusicDatabase? by lazy { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() }
     private const val PROGRESS_STEP_BYTES = 256L * 1024
     private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
     private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
@@ -234,6 +240,9 @@ object DownloadManager {
             }
         _downloadedFiles.value = loaded
         _downloadStates.value = loaded.associate { it.songId to DownloadState.DOWNLOADED }
+        scope.launch {
+            database?.let { restoreDownloadedSongs(it, loaded) }
+        }
     }
 
     internal fun isValidSongId(songId: String): Boolean =
@@ -344,7 +353,12 @@ object DownloadManager {
         if (!temp.isFile || temp.length() < minimumBytes) return false
         return try {
             try {
-                Files.move(temp.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(
+                    temp.toPath(),
+                    destination.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(temp.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
@@ -428,7 +442,10 @@ object DownloadManager {
                                         }
                                         val expectedBytes = (end - start + 1).toInt()
                                         val bytes =
-                                            response.bodyAsChannel().toInputStream().use { it.readNBytes(expectedBytes + 1) }
+                                            response
+                                                .bodyAsChannel()
+                                                .toInputStream()
+                                                .use { it.readNBytes(expectedBytes + 1) }
                                         if (bytes.size != expectedBytes) throw IOException("Invalid chunk size")
                                         RandomAccessFile(temp, "rw").use { raf ->
                                             raf.seek(start)
@@ -477,8 +494,12 @@ object DownloadManager {
                         val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
                         totalBytes?.let { if (it > limit) return@execute null }
                         val destination =
-                            fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
-                        val pendingFile = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
+                            fileInDownloadDir(
+                                baseName + mimeToExtension(response.headers["Content-Type"], isImage),
+                                isImage = isImage,
+                            )
+                        val pendingFile =
+                            fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
                         temp = pendingFile
                         val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
                         if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
@@ -532,7 +553,9 @@ object DownloadManager {
     private fun readMetadata(): List<DownloadedFile> =
         synchronized(metadataLock) {
             if (!downloadMetadataFile.isFile) return@synchronized emptyList()
-            runCatching { json.decodeFromString<List<DownloadedFile>>(downloadMetadataFile.readText()) }.getOrDefault(emptyList())
+            runCatching { json.decodeFromString<List<DownloadedFile>>(downloadMetadataFile.readText()) }.getOrDefault(
+                emptyList(),
+            )
         }
 
     private fun persistMetadata(files: List<DownloadedFile>) {
@@ -632,7 +655,13 @@ object DownloadManager {
                                         source.absolutePath
                                     } else {
                                         if (!resource.isDirectFile) throw IOException("Unsupported download transport")
-                                        downloadUrl(resource.url, "${song.id}.source", false, resource.headers, onProgress)
+                                        downloadUrl(
+                                            resource.url,
+                                            "${song.id}.source",
+                                            false,
+                                            resource.headers,
+                                            onProgress,
+                                        )
                                     }
                             } catch (e: CancellationException) {
                                 throw e
@@ -644,8 +673,10 @@ object DownloadManager {
                             }
                         }
 
-                        audioPath = downloadedAudioPath ?: throw IOException("Failed to download audio after $maxRetries attempts")
-                        val sourceFile = safePersistedFile(audioPath) ?: throw IOException("Downloaded source file is unavailable")
+                        audioPath = downloadedAudioPath
+                            ?: throw IOException("Failed to download audio after $maxRetries attempts")
+                        val sourceFile =
+                            safePersistedFile(audioPath) ?: throw IOException("Downloaded source file is unavailable")
                         val destination = reserveM4aDestination(song)
                         try {
                             transcodeSemaphore.withPermit {
@@ -661,8 +692,7 @@ object DownloadManager {
                             throw e
                         }
 
-                        val database = GlobalContext.get().get<MusicDatabase>()
-                        database.withDatabaseTransaction { database.dao().upsertHistorySong(song) }
+                        database?.let { db -> db.withDatabaseTransaction { db.dao().upsertHistorySong(song) } }
                         val entry =
                             DownloadedFile(
                                 songId = song.id,
@@ -693,6 +723,10 @@ object DownloadManager {
                         // Enrich thumbnail & lyrics in background without slowing down the download queue
                         val targetSongId = song.id
                         val targetSongThumbnail = song.thumbnail
+                        val targetSongTitle = song.title
+                        val targetSongArtists = song.artists
+                        val targetSongDuration = song.duration
+                        val targetSongAlbum = song.album?.name
 
                         val enrichmentJob =
                             scope.launch(start = CoroutineStart.LAZY) {
@@ -710,17 +744,18 @@ object DownloadManager {
                                                     null
                                                 }
                                             }
-                                        coroutineContext.ensureActive()
-                                        if (downloadedThumbPath != null) {
-                                            var saved = false
-                                            synchronized(metadataLock) {
-                                                if (enrichmentJobs[targetSongId] === coroutineContext[Job]) {
-                                                    mutateMetadata { files ->
-                                                        val index = files.indexOfFirst { it.songId == targetSongId }
-                                                        if (index >= 0) {
-                                                            files[index] = files[index].copy(thumbnailFilePath = downloadedThumbPath)
-                                                            saved = true
-                                                        }
+                                    }
+                                    coroutineContext.ensureActive()
+                                    if (downloadedThumbPath != null) {
+                                        var saved = false
+                                        synchronized(metadataLock) {
+                                            if (enrichmentJobs[targetSongId] === coroutineContext[Job]) {
+                                                mutateMetadata { files ->
+                                                    val index = files.indexOfFirst { it.songId == targetSongId }
+                                                    if (index >= 0) {
+                                                        files[index] =
+                                                            files[index].copy(thumbnailFilePath = downloadedThumbPath)
+                                                        saved = true
                                                     }
                                                 }
                                             }
@@ -728,25 +763,32 @@ object DownloadManager {
                                                 downloadedThumbPath = null
                                             }
                                         }
-                                        if (enrichmentJobs[targetSongId] !== coroutineContext[Job]) return@launch
+                                    }
+                                    if (enrichmentJobs[targetSongId] !== coroutineContext[Job]) return@launch
 
-                                        // 2. Fetch & cache lyrics into SQLite asynchronously
-                                        try {
-                                            val lyricsRepo =
-                                                GlobalContext
-                                                    .get()
-                                                    .getOrNull<LyricsRepository>()
-                                            val preferred =
-                                                LyricsProvider.preferredProvidersForFetch(
-                                                    LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
-                                                    LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
-                                                )
-                                            lyricsRepo?.prefetchDownloadLyrics(song, preferred)
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (_: Exception) {
-                                            return@launch
-                                        }
+                                    // 2. Fetch & cache lyrics into SQLite asynchronously
+                                    try {
+                                        val lyricsRepo =
+                                            KoinPlatform
+                                                .getKoinOrNull()
+                                                ?.getOrNull<LyricsRepository>()
+                                        val preferred =
+                                            LyricsProvider.preferredProvidersForFetch(
+                                                LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                                                LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                                            )
+                                        lyricsRepo?.getLyrics(
+                                            videoId = targetSongId,
+                                            title = targetSongTitle,
+                                            artist = targetSongArtists.joinToString(", ") { it.name },
+                                            duration = targetSongDuration,
+                                            album = targetSongAlbum,
+                                            preferredProviders = preferred,
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        return@launch
                                     }
                                 } finally {
                                     downloadedThumbPath?.let { safePersistedFile(it)?.delete() }

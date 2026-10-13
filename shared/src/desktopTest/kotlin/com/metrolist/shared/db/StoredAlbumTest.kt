@@ -9,6 +9,7 @@ import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -19,7 +20,6 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -44,7 +44,20 @@ class StoredAlbumTest {
                     listOf("second", "first").map {
                         SongItem(it, it, null, emptyList(), AlbumTiny("album", "Album"))
                     }
-                database.storeAlbumPage(AlbumPage(AlbumItem("album", "Album", null, emptyList(), playlistId = "remote"), songs))
+                database.storeAlbumPage(
+                    AlbumPage(
+                        AlbumItem(
+                            "album",
+                            "Album",
+                            "artwork",
+                            listOf(ArtistTiny("artist", "Artist")),
+                            year = "2026",
+                            playlistId = "remote",
+                        ),
+                        songs,
+                    ),
+                )
+                songs.forEach { dao.updateCachedInfo(it.id, true) }
                 dao.upsert(PlaylistEntity(id = "saved", name = "Saved", browseId = "remote", isEditable = true))
                 songs.forEachIndexed {
                     index,
@@ -65,11 +78,14 @@ class StoredAlbumTest {
                     AlbumPage(AlbumItem("album", "Album", null, emptyList()), partial.songs, playlistPage = partial),
                 )
                 assertEquals(albumBefore, dao.album("album").first())
-                val repository = YouTubeRepository(InnerTube(client)) { database }
+                val repository = YouTubeRepository(InnerTube(client), databaseProvider = { database })
                 val page = assertNotNull(repository.getAlbum("album", loadAllPages = false))
                 assertEquals(listOf("second", "first"), page.songs.map { it.id })
-                assertFalse(assertNotNull(page.playlistPage).hasMore)
-                assertEquals(page.songs, page.playlistPage?.songs)
+                assertNull(page.playlistPage)
+                assertEquals("artwork", page.album.thumbnail)
+                assertEquals("2026", page.album.year)
+                assertEquals("remote", page.album.playlistId)
+                assertEquals(listOf(ArtistTiny("artist", "Artist")), page.album.artists)
                 val attempted = requests
                 PlaybackNetworkStateStore.publish(PlaybackNetworkState("offline", connected = false))
                 assertEquals(page.songs, repository.getAlbum("album")?.songs)

@@ -741,7 +741,6 @@ fun StandardBottomPlayer(
                                             AppLogger.warning("Main", "${e.error}: ${e.message}")
                                         }
                                     }
-                                    // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
                             groupHeight = 36.dp,
@@ -984,7 +983,6 @@ fun StandardBottomPlayer(
                                                         AppLogger.warning("Main", "${e.error}: ${e.message}")
                                                     }
                                                 }
-                                                // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },

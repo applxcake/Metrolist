@@ -52,7 +52,7 @@ internal class YouTubeSearchOperations(
     suspend fun search(
         query: String,
         recordSearchHistory: Boolean,
-    ): List<YTItem> =
+    ): List<YTItem>? =
         try {
             val response =
                 innerTube
@@ -62,13 +62,13 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            null
         }
 
     suspend fun getSearchSummary(
         query: String,
         recordSearchHistory: Boolean,
-    ): SearchSummaryPage =
+    ): SearchSummaryPage? =
         try {
             val response =
                 innerTube
@@ -145,7 +145,14 @@ internal class YouTubeSearchOperations(
                         if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
                             allItems.add(
                                 ytItem.copy(
-                                    artists = listOf(ArtistTiny(id = cardItem.id, name = cardItem.title, thumbnail = cardItem.thumbnail)),
+                                    artists =
+                                        listOf(
+                                            ArtistTiny(
+                                                id = cardItem.id,
+                                                name = cardItem.title,
+                                                thumbnail = cardItem.thumbnail,
+                                            ),
+                                        ),
                                 ) to "Top result related",
                             )
                         } else if (ytItem != null) {
@@ -272,7 +279,7 @@ internal class YouTubeSearchOperations(
             throw e
         } catch (e: Exception) {
             Logger.e("YouTubeSearch", "Search summary failed", e)
-            SearchSummaryPage(emptyList())
+            null
         }
 
     /**
@@ -482,7 +489,7 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
-    ): SearchResultPage =
+    ): SearchResultPage? =
         withContext(responseDecodeDispatcher) {
             searchFilteredOnCaller(query, filter, continuation, recordSearchHistory)
         }
@@ -492,7 +499,7 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
-    ): SearchResultPage =
+    ): SearchResultPage? =
         try {
             val response =
                 if (continuation != null) {
@@ -641,6 +648,6 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            SearchResultPage(emptyList(), null)
+            null
         }
 }

@@ -695,7 +695,6 @@ fun PlayerMenuPanel(
                                 AppLogger.warning("Main", "${e.error}: ${e.message}")
                             }
                         }
-                        // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                         onDismiss()
                     }
                 },

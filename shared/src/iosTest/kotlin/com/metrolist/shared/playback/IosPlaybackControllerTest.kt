@@ -227,6 +227,7 @@ class IosPlaybackControllerTest {
             Settings.shared.autoLoadMore = false
             val incoming = song("incoming").copy(duration = 240L)
             var resource = CompletableDeferred<PlaybackResource>()
+            val requestedIds = mutableListOf<String>()
             val heldResolver =
                 object : StreamResolver {
                     override suspend fun resolve(
@@ -234,7 +235,16 @@ class IosPlaybackControllerTest {
                         hints: ContentHints,
                         audioQuality: AudioQuality,
                         sourceSong: SongItem?,
-                    ) = if (videoId == incoming.id) resource.await() else fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                    ): PlaybackResource {
+                        requestedIds += videoId
+                        return if (videoId ==
+                            incoming.id
+                        ) {
+                            resource.await()
+                        } else {
+                            fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                        }
+                    }
 
                     override suspend fun refresh(
                         videoId: String,
@@ -285,6 +295,8 @@ class IosPlaybackControllerTest {
                 controller.togglePlayPause()
                 runCurrent()
                 assertEquals(old, playback.currentSong.value)
+                assertEquals(listOf(old.id, incoming.id, incoming.id), requestedIds)
+                assertTrue(controller.state.value.isLoading)
                 resource.complete(fileResolver.resolve(incoming.id, ContentHints(), AudioQuality.MP4, incoming))
                 runCurrent()
                 assertEquals(incoming, playback.currentSong.value)
@@ -1237,6 +1249,7 @@ class IosPlaybackControllerTest {
         val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
         val player = MusicPlayer()
         var resolution = CompletableDeferred<PlaybackResource>()
+        val requestedIds = mutableListOf<String>()
         val resolver =
             object : StreamResolver {
                 override suspend fun resolve(
@@ -1244,7 +1257,10 @@ class IosPlaybackControllerTest {
                     hints: ContentHints,
                     audioQuality: AudioQuality,
                     sourceSong: SongItem?,
-                ): PlaybackResource = resolution.await().copy(videoId = videoId)
+                ): PlaybackResource {
+                    requestedIds += videoId
+                    return resolution.await().copy(videoId = videoId)
+                }
 
                 override suspend fun refresh(
                     videoId: String,
@@ -1346,6 +1362,8 @@ class IosPlaybackControllerTest {
             resolution = CompletableDeferred()
             controller.togglePlayPause()
             runCurrent()
+            assertEquals(listOf(songs[1].id, failedSong.id, failedSong.id), requestedIds)
+            assertTrue(controller.state.value.isLoading)
             resolution.complete(resource)
             runCurrent()
             assertNull(controller.state.value.error)

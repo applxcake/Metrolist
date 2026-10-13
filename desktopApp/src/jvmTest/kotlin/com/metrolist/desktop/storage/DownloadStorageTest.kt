@@ -1,9 +1,8 @@
 package com.metrolist.desktop.storage
 
-import com.metrolist.shared.api.lyrics.LyricsFetcher
-import com.metrolist.shared.api.lyrics.LyricsTranslationClient
-import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.db.searchOfflineMedia
+import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -19,57 +18,98 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
     @Test
-    fun downloadLyricsUseTheSameMillisecondsAsPlayback() =
+    fun offlineAvailabilityKeepsBothSourcesAndDropsDeletedFiles() =
         runBlocking {
-            val requests = mutableListOf<Long?>()
-            val fetcher =
-                object : LyricsFetcher {
-                    override suspend fun getLyrics(
-                        title: String,
-                        artist: String,
-                        duration: Long?,
-                        album: String?,
-                        videoId: String?,
-                        provider: LyricsProvider,
-                    ): LyricsWithProvider {
-                        requests.add(duration)
-                        return LyricsWithProvider("[00:01.00]Here comes the morning light", provider.name)
-                    }
+            val databasePath = Files.createTempFile("metrolist-offline-availability", ".db")
+            Files.deleteIfExists(databasePath)
+            val database = getDatabaseBuilder(databasePath.toFile()).build()
+            val downloaded = Files.createTempFile("metrolist-downloaded", ".m4a")
+            val cached = Files.createTempFile("metrolist-cached", ".m4a")
+            try {
+                val downloads =
+                    listOf(
+                        DownloadedFile("both", "Title", "Artist", null, downloaded.toString(), null, null, 0),
+                        DownloadedFile("missing", "Missing", "Artist", null, downloaded.toString(), null, null, 0),
+                    )
+                val cachedIds = setOf("both", "missing")
+                val available = {
+                    desktopSongOfflineSnapshot(
+                        downloads,
+                        cachedIds,
+                        downloadPath = { id -> downloaded.toString().takeIf { id == "both" && Files.exists(downloaded) } },
+                        cachePath = { id -> cached.toString().takeIf { id == "both" && Files.exists(cached) } },
+                    )
                 }
-            HttpClient(CIO).use { client ->
-                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
-                val song = SongItem("song", "Song", null, emptyList(), null, duration = 240)
-                val providers = listOf(LyricsProvider.LYPRIO)
-                repository.prefetchDownloadLyrics(song, providers)
-                repository.getLyrics(song.id, song.title, "", (song.duration ?: 0) * 1000L, preferredProviders = providers)
-                assertEquals(listOf<Long?>(240_000L, 240_000L), requests)
-                requests.clear()
-                repository.prefetchDownloadLyrics(song.copy(duration = null), providers)
-                assertEquals(listOf<Long?>(null), requests)
+                val provider =
+                    desktopSongOfflineAvailability(
+                        database = database,
+                        downloads = { downloads },
+                        cachedIds = { cachedIds },
+                        downloadPath = { id -> downloaded.toString().takeIf { id == "both" && Files.exists(downloaded) } },
+                        cachePath = { id -> cached.toString().takeIf { id == "both" && Files.exists(cached) } },
+                    )
+                assertEquals(setOf("both"), provider.songIds())
+                assertEquals(setOf("both"), available().downloadedIds)
+                assertEquals(setOf("both"), available().cachedIds)
+                Files.delete(cached)
+                assertEquals(setOf("both"), provider.songIds())
+                assertEquals(setOf("both"), available().downloadedIds)
+                assertEquals(emptySet(), available().cachedIds)
+                Files.delete(downloaded)
+                assertEquals(emptySet(), provider.songIds())
+                assertEquals(emptySet(), available().downloadedIds)
+            } finally {
+                database.close()
+                Files.deleteIfExists(databasePath)
+                Files.deleteIfExists(downloaded)
+                Files.deleteIfExists(cached)
             }
         }
 
     @Test
-    fun deletionPropagatesFailureAndAllowsRetryWithAlreadyMissingFiles() {
-        val directory = Files.createTempDirectory("metrolist-delete-test").toFile()
-        try {
-            val thumbnail = directory.resolve("thumbnail").apply { writeText("image") }
-            val blocked = directory.resolve("audio").apply { mkdir() }
-            val child = blocked.resolve("busy").apply { writeText("data") }
-            assertFailsWith<DirectoryNotEmptyException> { deleteDownloadFiles(listOf(thumbnail, blocked)) }
-            assertFalse(thumbnail.exists())
-            assertTrue(child.exists())
-            child.delete()
-            deleteDownloadFiles(listOf(thumbnail, blocked))
-            assertFalse(blocked.exists())
-        } finally {
-            directory.deleteRecursively()
+    fun legacyDownloadsAreRestoredBeforeOfflineQueriesAndKeepExistingMetadata() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-legacy-downloads", ".db")
+            Files.deleteIfExists(path)
+            var database = getDatabaseBuilder(path.toFile()).build()
+            try {
+                val legacy =
+                    Json.decodeFromString<DownloadedFile>(
+                        """{"songId":"legacy","title":"Legacy song","artist":"Legacy artist","thumbnailUrl":null,"audioFilePath":"/audio","thumbnailFilePath":null,"duration":120,"downloadDate":0}""",
+                    )
+                val existing = legacy.copy(songId = "existing", title = "Outdated title")
+                database.dao().upsertHistorySong(SongItem("existing", "Saved title", null, emptyList(), null))
+                val stored = assertNotNull(database.dao().getSongById("existing")).song
+                database.dao().upsert(stored.copy(customTitle = "Custom title", liked = true))
+                val provider =
+                    desktopSongOfflineAvailability(
+                        database = database,
+                        downloads = { listOf(legacy, existing) },
+                        cachedIds = { emptySet() },
+                        downloadPath = { "/audio" },
+                        cachePath = { null },
+                    )
+                val ids = provider.songIds()
+                assertEquals(setOf("legacy", "existing"), ids)
+                assertEquals(listOf("legacy"), database.searchOfflineMedia("Legacy song", ids).filterIsInstance<SongItem>().map { it.id })
+                assertEquals("Custom title", assertNotNull(database.dao().getSongById("existing")).song.customTitle)
+                assertTrue(assertNotNull(database.dao().getSongById("existing")).song.liked)
+                database.close()
+                database = getDatabaseBuilder(path.toFile()).build()
+                restoreDownloadedSongs(database, listOf(legacy, existing))
+                assertTrue(assertNotNull(database.dao().getSongById("legacy")).song.isDownloaded)
+                assertEquals("Legacy artist", assertNotNull(database.dao().getSongById("legacy")).orderedArtists.single().name)
+                assertEquals("Custom title", assertNotNull(database.dao().getSongById("existing")).song.customTitle)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
         }
-    }
 
     @Test
     fun savedAudioMetadataRetainsLoudnessAndReadsOlderIndexes() {

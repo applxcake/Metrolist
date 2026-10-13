@@ -43,7 +43,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
-import org.koin.core.context.GlobalContext
+import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -107,6 +107,7 @@ internal fun cacheEvictionCount(
 }
 
 object SongCacheManager {
+    private val database: MusicDatabase? by lazy { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() }
     private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
     private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
     private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
@@ -132,9 +133,19 @@ object SongCacheManager {
     private val _cachedSongs = MutableStateFlow<List<CachedSongEntry>>(emptyList())
     val cachedSongs: StateFlow<List<CachedSongEntry>> = _cachedSongs.asStateFlow()
     private val _cacheSizeBytes = MutableStateFlow(0L)
-    private val settingsDir by lazy { File(XdgUtils.getXdgConfigHome(), "metrolist").also { check(it.mkdirs() || it.isDirectory) } }
+    private val settingsDir by lazy {
+        File(
+            XdgUtils.getXdgConfigHome(),
+            "metrolist",
+        ).also { check(it.mkdirs() || it.isDirectory) }
+    }
     private val cacheSettingsFile by lazy { File(settingsDir, "cache.properties") }
-    val cacheDir: File by lazy { File(XdgUtils.getXdgCacheHome(), "metrolist/cache").also { check(it.mkdirs() || it.isDirectory) } }
+    val cacheDir: File by lazy {
+        File(
+            XdgUtils.getXdgCacheHome(),
+            "metrolist/cache",
+        ).also { check(it.mkdirs() || it.isDirectory) }
+    }
     private val indexFile by lazy { File(cacheDir, CACHE_INDEX_FILE_NAME) }
 
     init {
@@ -217,6 +228,13 @@ object SongCacheManager {
     }
 
     fun isSongCached(songId: String): Boolean = songId in _cachedSongIds.value
+
+    fun getCachedFilePath(songId: String): String? =
+        _cachedSongs.value
+            .find { it.songId == songId }
+            ?.takeIf { isSongCached(songId) }
+            ?.filePath
+            ?.takeIf { File(it).isFile }
 
     fun getCachedPlaybackResource(songId: String): PlaybackResource? =
         _cachedSongs.value
@@ -399,8 +417,7 @@ object SongCacheManager {
                                     null
                                 }
                             }
-                        val database = GlobalContext.get().get<MusicDatabase>()
-                        database.withDatabaseTransaction { database.dao().upsertHistorySong(targetSong) }
+                        database?.let { db -> db.withDatabaseTransaction { db.dao().upsertHistorySong(targetSong) } }
                         val unknownArtistLabel = getString(Res.string.unknown_artist)
                         synchronized(indexLock) {
                             if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")

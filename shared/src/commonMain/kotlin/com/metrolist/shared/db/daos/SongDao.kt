@@ -101,20 +101,42 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song JOIN song_album_map ON song.id = song_album_map.songId WHERE song_album_map.albumId = :albumId",
+        "SELECT song.* FROM song JOIN song_album_map ON song.id = song_album_map.songId WHERE song_album_map.albumId = :albumId ORDER BY song_album_map.`index`",
     )
     fun albumSongs(albumId: String): Flow<List<Song>>
 
     @Transaction
     @Query(
-        """
-        SELECT song.* FROM song
-        LEFT JOIN song_album_map m ON m.songId = song.id AND m.albumId = :albumId
-        WHERE song.albumId = :albumId OR m.albumId = :albumId
-        ORDER BY m.`index` IS NULL, m.`index`, song.rowid
-        """,
+        "SELECT song.* FROM song LEFT JOIN song_album_map ON song.id = song_album_map.songId AND song_album_map.albumId = :albumId WHERE (song_album_map.albumId = :albumId OR (song.albumId = :albumId AND song_album_map.songId IS NULL)) ORDER BY song_album_map.`index` IS NULL, song_album_map.`index`, song.rowid",
     )
     fun storedAlbumSongs(albumId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song JOIN song_artist_map ON song.id = song_artist_map.songId WHERE artistId = :artistId ORDER BY song.rowid",
+    )
+    fun storedArtistSongs(artistId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song WHERE title LIKE '%' || :query || '%' OR customTitle LIKE '%' || :query || '%' OR albumName LIKE '%' || :query || '%' OR customArtist LIKE '%' || :query || '%' OR EXISTS (SELECT 1 FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId WHERE song_artist_map.songId = song.id AND artist.name LIKE '%' || :query || '%') ORDER BY song.rowid",
+    )
+    fun storedSearchSongs(query: String): Flow<List<Song>>
+
+    @Query("SELECT * FROM song_album_map WHERE albumId = :albumId ORDER BY `index`")
+    suspend fun albumSongMaps(albumId: String): List<SongAlbumMap>
+
+    @Query("DELETE FROM song_album_map WHERE albumId = :albumId")
+    suspend fun clearAlbumSongs(albumId: String)
+
+    @Query("DELETE FROM album_artist_map WHERE albumId = :albumId")
+    suspend fun clearAlbumArtists(albumId: String)
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY inLibrary",
+    )
+    fun artistSongsByCreateDateAsc(artistId: String): Flow<List<Song>>
 
     @Transaction
     @Query(
@@ -603,9 +625,6 @@ interface SongDao {
 
     @Upsert
     suspend fun upsert(map: SongAlbumMap)
-
-    @Query("DELETE FROM album_artist_map WHERE albumId = :albumId")
-    suspend fun clearAlbumArtists(albumId: String)
 
     @Upsert
     suspend fun upsert(map: AlbumArtistMap)
