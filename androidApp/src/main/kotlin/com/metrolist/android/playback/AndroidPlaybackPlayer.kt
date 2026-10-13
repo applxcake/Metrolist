@@ -90,6 +90,14 @@ interface AndroidPlaybackPlayer {
 
     fun setPlaybackPitch(pitch: Float)
 
+    fun setTempoPitch(
+        speed: Float,
+        pitch: Float,
+    ) {
+        setPlaybackSpeed(speed)
+        setPlaybackPitch(pitch)
+    }
+
     fun setQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,

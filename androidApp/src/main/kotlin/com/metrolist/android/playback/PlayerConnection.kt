@@ -36,6 +36,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -340,8 +341,11 @@ class PlayerConnection(
         wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
-        player.setPlaybackPitch(Settings.shared.playbackPitch)
-        player.setPlaybackSpeed(Settings.shared.playbackSpeed)
+        val restoredSpeed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
+        val restoredPitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
+        Settings.shared.playbackSpeed = restoredSpeed
+        Settings.shared.playbackPitch = restoredPitch
+        player.setTempoPitch(restoredSpeed, restoredPitch)
         scope.launch {
             player.isPlaying.collect {
                 if (!_castState.value.isConnected) _isPlaying.value = it
@@ -821,15 +825,13 @@ class PlayerConnection(
     }
 
     fun setPlaybackPitch(pitch: Float) {
-        if (!pitch.isFinite()) return
-        val normalizedPitch = pitch.coerceIn(0.5f, 2f)
+        val normalizedPitch = normalizePlaybackTempo(pitch) ?: return
         Settings.shared.playbackPitch = normalizedPitch
         musicService?.player?.setPlaybackPitch(normalizedPitch)
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (!speed.isFinite()) return
-        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = normalizedSpeed))) return
         Settings.shared.playbackSpeed = normalizedSpeed
         musicService?.player?.setPlaybackSpeed(normalizedSpeed)
@@ -1221,7 +1223,8 @@ class PlayerConnection(
     }
 
     fun setPlaybackSpeedFromRemote(speed: Float) {
-        musicService?.player?.setPlaybackSpeed(speed)
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
+        musicService?.player?.setPlaybackSpeed(normalizedSpeed)
     }
 
     fun setVolumeFromRemote(volume: Float) {

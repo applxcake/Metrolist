@@ -63,6 +63,16 @@ class FormatUtilsTest {
     }
 
     @Test
+    fun normalizePlaybackTempoCoercesToSupportedRange() {
+        assertEquals(1f, normalizePlaybackTempo(1f))
+        assertEquals(0.5f, normalizePlaybackTempo(0f))
+        assertEquals(2f, normalizePlaybackTempo(10f))
+        assertEquals(null, normalizePlaybackTempo(Float.NaN))
+        assertEquals(null, normalizePlaybackTempo(Float.POSITIVE_INFINITY))
+        assertEquals(null, normalizePlaybackTempo(Float.NEGATIVE_INFINITY))
+    }
+
+    @Test
     fun formatLoudnessFormatsTwoDecimals() {
         val loudnessFloat = formatLoudness(-7.523456f)
         assertTrue(loudnessFloat.startsWith("-7") && loudnessFloat.endsWith("52"))

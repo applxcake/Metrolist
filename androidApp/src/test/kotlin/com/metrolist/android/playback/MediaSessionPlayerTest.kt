@@ -1618,6 +1618,12 @@ private class RecordingPlaybackPlayer(
                 Unit
             }
 
+            "setTempoPitch" -> {
+                playbackSpeed.value = args!![0] as Float
+                playbackPitch.value = args[1] as Float
+                Unit
+            }
+
             "getPlaybackSpeed" -> {
                 playbackSpeed
             }

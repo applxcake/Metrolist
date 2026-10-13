@@ -589,8 +589,7 @@ class MediaSessionPlayer(
         PlaybackParameters(musicPlayer.playbackSpeed(), musicPlayer.playbackPitch.value)
 
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
-        setPlaybackSpeed(playbackParameters.speed)
-        musicPlayer.setPlaybackPitch(playbackParameters.pitch)
+        musicPlayer.setTempoPitch(playbackParameters.speed, playbackParameters.pitch)
     }
 
     override fun getCurrentTimeline(): Timeline {

@@ -20,6 +20,11 @@ fun playbackPitchToSemitones(pitch: Float): Int = (12 * log2(pitch.coerceIn(0.5f
 
 fun semitonesToPlaybackPitch(semitones: Int): Float = 2f.pow(semitones.coerceIn(-12, 12) / 12f)
 
+fun normalizePlaybackTempo(value: Float): Float? {
+    if (!value.isFinite()) return null
+    return value.coerceIn(0.5f, 2f)
+}
+
 fun formatLoudness(loudness: Float): String = formatLoudness(loudness.toDouble())
 
 fun formatLoudness(loudness: Double): String = loudness.formatFixed(2)

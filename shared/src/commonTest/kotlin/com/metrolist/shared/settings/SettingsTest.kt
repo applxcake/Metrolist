@@ -62,6 +62,29 @@ class SettingsTest {
     }
 
     @Test
+    fun everyLibraryFilterSortingSurvivesBackupAndRestart() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val expected =
+            LibraryFilterType.entries
+                .filterNot { it == LibraryFilterType.DEFAULT }
+                .mapIndexed { index, filter ->
+                    filter to
+                        LibrarySorting(
+                            LibraryContentSort.entries[index % LibraryContentSort.entries.size],
+                            SortDirection.entries[index % SortDirection.entries.size],
+                        )
+                }.toMap()
+        expected.forEach { (filter, sorting) -> settings.setLibrarySorting(filter, sorting) }
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(Settings(backing), restored)) {
+            expected.forEach { (filter, sorting) -> assertEquals(sorting, loaded.librarySorting(filter)) }
+            assertEquals(expected.getValue(LibraryFilterType.ALL), loaded.librarySorting(LibraryFilterType.DEFAULT))
+        }
+    }
+
+    @Test
     fun existingLibrarySortKeepsItsDirectionUntilChanged() {
         val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
         val settings = Settings(backing)
