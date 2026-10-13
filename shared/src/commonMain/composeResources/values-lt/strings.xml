@@ -100,4 +100,5 @@
     <string name="home_action_app_bar">Programos juosta</string>
     <string name="home_action_account_menu">Paskyros meniu</string>
     <string name="home_action_nowhere">Niekur</string>
+    <string name="now_playing">Dabar groja</string>
 </resources>

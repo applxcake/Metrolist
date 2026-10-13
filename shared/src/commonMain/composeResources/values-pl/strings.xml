@@ -2160,4 +2160,5 @@
     <string name="home_action_app_bar">Pasek aplikacji</string>
     <string name="home_action_account_menu">Menu konta</string>
     <string name="home_action_nowhere">Nigdzie</string>
+    <string name="now_playing">Teraz odtwarzane</string>
 </resources>

@@ -432,4 +432,5 @@
     <string name="home_action_app_bar">Traka aplikacije</string>
     <string name="home_action_account_menu">Izbornik računa</string>
     <string name="home_action_nowhere">Nigdje</string>
+    <string name="now_playing">Trenutna reprodukcija</string>
 </resources>

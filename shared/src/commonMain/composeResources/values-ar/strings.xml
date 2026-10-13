@@ -395,4 +395,5 @@
     <string name="home_action_app_bar">شريط التطبيق</string>
     <string name="home_action_account_menu">قائمة الحساب</string>
     <string name="home_action_nowhere">لا مكان</string>
+    <string name="now_playing">المُشغل الأن</string>
 </resources>

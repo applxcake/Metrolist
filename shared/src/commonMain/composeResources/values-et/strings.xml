@@ -411,4 +411,5 @@
     <string name="home_action_app_bar">Rakenduse riba</string>
     <string name="home_action_account_menu">Konto menüü</string>
     <string name="home_action_nowhere">Mitte kusagil</string>
+    <string name="now_playing">Praegu esitamisel</string>
 </resources>

@@ -1011,4 +1011,5 @@
     <string name="home_action_app_bar">Bar aplikasi</string>
     <string name="home_action_account_menu">Menu akaun</string>
     <string name="home_action_nowhere">Tiada di mana-mana</string>
+    <string name="now_playing">Dimainkan Sekarang</string>
 </resources>

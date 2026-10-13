@@ -1188,4 +1188,5 @@
     <string name="home_action_app_bar">Appbalk</string>
     <string name="home_action_account_menu">Accountmenu</string>
     <string name="home_action_nowhere">Nergens</string>
+    <string name="now_playing">Nu afspelen</string>
 </resources>

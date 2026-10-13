@@ -123,20 +123,32 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
+import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.menu_seek_backward
 import com.metrolist.shared.generated.resources.menu_seek_forward
+import com.metrolist.shared.generated.resources.more_lyrics_options
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.seek_feedback_description
 import com.metrolist.shared.generated.resources.seek_feedback_seconds
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
@@ -156,10 +168,16 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.SleepTimerDialog
-import com.metrolist.shared.ui.components.VintagePlayerControls
+import com.metrolist.shared.ui.components.VintageClassicActionButtons
+import com.metrolist.shared.ui.components.VintageClassicBottomBar
+import com.metrolist.shared.ui.components.VintageClassicControls
+import com.metrolist.shared.ui.components.VintageClassicControlsText
+import com.metrolist.shared.ui.components.VintageAudioVideoModeSwitcher
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
+import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -1034,7 +1052,7 @@ fun PlayerScreen(
                                         .windowInsetsPadding(
                                             WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
                                         ).padding(horizontal = 24.dp)
-                                        .padding(top = uiEnhanced(8.dp, 16.dp)),
+                                        .padding(top = 16.dp),
                             ) {
                                 AnimatedContent(
                                     targetState = uiState.isLyricsVisible,
@@ -1082,7 +1100,25 @@ fun PlayerScreen(
                                                     val isResolvingToVideo = isVideoResolving && !isVideoActive
                                                     val isResolvingToSong = isVideoResolving && isVideoActive
 
-                                                    if (showVideoButton) {
+                                                    if (showVideoButton && playerType == PlayerType.VINTAGE) {
+                                                        VintageAudioVideoModeSwitcher(
+                                                            songDescription = songText,
+                                                            videoDescription = videoText,
+                                                            isVideoActive = isVideoActive,
+                                                            isResolving = isVideoResolving,
+                                                            contentColor = textBackgroundColor,
+                                                            onSongClick = {
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(false)
+                                                            },
+                                                            onVideoClick = {
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(true)
+                                                            },
+                                                        )
+                                                    }
+
+                                                    if (showVideoButton && playerType != PlayerType.VINTAGE) {
                                                         ButtonGroup(
                                                             overflowIndicator = { menuState ->
                                                                 ButtonGroupDefaults.OverflowIndicator(menuState)
@@ -1257,6 +1293,29 @@ fun PlayerScreen(
                                                                     )
                                                                 },
                                                             )
+                                                        }
+                                                    }
+
+                                                    if (!showVideoButton && playerType == PlayerType.VINTAGE) {
+                                                        Column(
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
+                                                        ) {
+                                                            Text(
+                                                                text = stringResource(Res.string.now_playing),
+                                                                style = MaterialTheme.typography.titleMedium,
+                                                                color = textBackgroundColor,
+                                                                maxLines = 1,
+                                                            )
+                                                            uiState.queueTitle?.takeIf { it.isNotBlank() }?.let { playingFrom ->
+                                                                Text(
+                                                                    text = playingFrom,
+                                                                    style = MaterialTheme.typography.titleMedium,
+                                                                    color = textBackgroundColor.copy(alpha = 0.8f),
+                                                                    maxLines = 1,
+                                                                    modifier = Modifier.basicMarquee(),
+                                                                )
+                                                            }
                                                         }
                                                     }
 
@@ -1617,30 +1676,65 @@ fun PlayerScreen(
                                             shrinkHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                                                 fadeOut(animationSpec = tween(canvasFadeDuration)),
                                     ) {
-                                        PlayerActionRow(
-                                            isLyricsVisible = uiState.isLyricsVisible,
-                                            isLyricsExpanded = uiState.isLyricsExpanded,
-                                            onToggleLyricsExpanded = {
-                                                Logger.d(
-                                                    "Haptics",
-                                                    "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
-                                                )
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
-                                            },
-                                            onShowLyricsMenu = { showLyricsMenu = true },
-                                            isLiked = isLiked,
-                                            onLikeClick = {
-                                                Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                viewModel.toggleLike()
-                                            },
-                                            onShareClick = {
-                                                Logger.d("Haptics", "Trigger PlayerScreen share click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                viewModel.shareSong()
-                                            },
-                                        )
+                                        if (playerType == PlayerType.VINTAGE) {
+                                            VintageClassicActionButtons(
+                                                isLyricsVisible = uiState.isLyricsVisible,
+                                                isLyricsExpanded = uiState.isLyricsExpanded,
+                                                shareDescription = stringResource(Res.string.share),
+                                                expandDescription = stringResource(Res.string.expand),
+                                                collapseDescription = stringResource(Res.string.collapse),
+                                                moreDescription = stringResource(Res.string.more_options),
+                                                moreLyricsDescription = stringResource(Res.string.more_lyrics_options),
+                                                onToggleLyricsExpanded = {
+                                                    Logger.d(
+                                                        "Haptics",
+                                                        "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
+                                                    )
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
+                                                },
+                                                onShowLyricsMenu = {
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    showLyricsMenu = true
+                                                },
+                                                onShareClick = {
+                                                    Logger.d("Haptics", "Trigger PlayerScreen share click")
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.shareSong()
+                                                },
+                                                onShowPlayerMenu = {
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    showPlayerMenu = true
+                                                },
+                                                buttonColor = textBackgroundColor,
+                                                onButtonColor = vintageOnButtonColor(textBackgroundColor),
+                                            )
+                                        } else {
+                                            PlayerActionRow(
+                                                isLyricsVisible = uiState.isLyricsVisible,
+                                                isLyricsExpanded = uiState.isLyricsExpanded,
+                                                onToggleLyricsExpanded = {
+                                                    Logger.d(
+                                                        "Haptics",
+                                                        "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
+                                                    )
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
+                                                },
+                                                onShowLyricsMenu = { showLyricsMenu = true },
+                                                isLiked = isLiked,
+                                                onLikeClick = {
+                                                    Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.toggleLike()
+                                                },
+                                                onShareClick = {
+                                                    Logger.d("Haptics", "Trigger PlayerScreen share click")
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.shareSong()
+                                                },
+                                            )
+                                        }
                                     }
                                 }
 
@@ -1665,6 +1759,7 @@ fun PlayerScreen(
                                     canSeek = !isListenTogetherGuest,
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
+                                    progressColor = textBackgroundColor.takeIf { playerType == PlayerType.VINTAGE },
                                 )
 
                                 AnimatedVisibility(
@@ -1688,10 +1783,26 @@ fun PlayerScreen(
                                             )
 
                                             if (playerType == PlayerType.VINTAGE) {
-                                                VintagePlayerControls(
-                                                    text = vintagePlayerControlsText(),
+                                                VintageClassicControls(
+                                                    text =
+                                                        VintageClassicControlsText(
+                                                            repeat = stringResource(Res.string.repeat),
+                                                            previous = stringResource(Res.string.previous),
+                                                            play = stringResource(Res.string.play),
+                                                            pause = stringResource(Res.string.pause),
+                                                            next = stringResource(Res.string.next),
+                                                            like = stringResource(Res.string.action_like),
+                                                            unlike = stringResource(Res.string.unlike),
+                                                        ),
                                                     isPlaying = isPlaying,
                                                     isLoading = isPlaybackLoading && contentActive,
+                                                    repeatMode = repeatMode,
+                                                    isLiked = isLiked,
+                                                    onToggleRepeat = {
+                                                        Logger.d("Haptics", "Trigger PlayerScreen repeat click")
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        viewModel.toggleRepeat()
+                                                    },
                                                     onSkipPrevious = {
                                                         Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1707,7 +1818,14 @@ fun PlayerScreen(
                                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                         viewModel.next()
                                                     },
-                                                    sideButtonColor = textBackgroundColor,
+                                                    onToggleLike = {
+                                                        Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        viewModel.toggleLike()
+                                                    },
+                                                    contentColor = textBackgroundColor,
+                                                    buttonColor = textBackgroundColor,
+                                                    onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                                     modifier = Modifier.fillMaxWidth(),
                                                 )
                                             } else {
@@ -1744,7 +1862,10 @@ fun PlayerScreen(
 
                                         // Spacer for queue sheet collapsed content
                                         AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
-                                            Spacer(modifier = Modifier.height(QueuePeekHeight + uiEnhanced(28.dp, 16.dp)))
+                                            Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
+                                        }
+                                        if (playerType == PlayerType.VINTAGE && uiState.isLyricsExpanded) {
+                                            Spacer(modifier = Modifier.height(24.dp))
                                         }
                                     }
                                 }
@@ -1797,21 +1918,54 @@ fun PlayerScreen(
                                 }
                             },
                             collapsedContent = {
-                                PlayerBottomControls(
-                                    sleepTimerState = sleepTimerState,
-                                    onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
-                                    isShuffleOn = isShuffleOn,
-                                    onToggleShuffle = viewModel::toggleShuffle,
-                                    repeatMode = repeatMode,
-                                    onToggleRepeat = viewModel::toggleRepeat,
-                                    navigationBarBottomPadding = navigationBarBottomPadding,
-                                    onOpenQueue = { queueSheetState.expandSoft() },
-                                    onShowPlayerMenu = { showPlayerMenu = true },
-                                    isLyricsVisible = uiState.isLyricsVisible,
-                                    onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                                    isVideoAvailable = uiState.isVideoAvailable,
-                                    isListenTogetherGuest = isListenTogetherGuest,
-                                )
+                                if (playerType == PlayerType.VINTAGE) {
+                                    VintageClassicBottomBar(
+                                        queueText = stringResource(Res.string.queue),
+                                        sleepTimerText = stringResource(Res.string.sleep_timer),
+                                        lyricsText = stringResource(Res.string.lyrics),
+                                        sleepTimerRemaining =
+                                            sleepTimerState.remainingMs
+                                                ?.takeIf { sleepTimerState.isActive }
+                                                ?.let(::formatSleepTimerRemaining),
+                                        isSleepTimerEnabled = sleepTimerState.isActive,
+                                        onQueueClick = {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            queueSheetState.expandSoft()
+                                        },
+                                        onSleepTimerClick = {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            if (!isListenTogetherGuest) {
+                                                if (sleepTimerState.isActive) {
+                                                    playerConnection?.cancelSleepTimer()
+                                                } else {
+                                                    showSleepTimerDialog = true
+                                                }
+                                            }
+                                        },
+                                        onLyricsClick = {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            viewModel.setLyricsVisible(!uiState.isLyricsVisible)
+                                        },
+                                        contentColor = textBackgroundColor,
+                                        modifier = Modifier.padding(bottom = navigationBarBottomPadding),
+                                    )
+                                } else {
+                                    PlayerBottomControls(
+                                        sleepTimerState = sleepTimerState,
+                                        onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                                        isShuffleOn = isShuffleOn,
+                                        onToggleShuffle = viewModel::toggleShuffle,
+                                        repeatMode = repeatMode,
+                                        onToggleRepeat = viewModel::toggleRepeat,
+                                        navigationBarBottomPadding = navigationBarBottomPadding,
+                                        onOpenQueue = { queueSheetState.expandSoft() },
+                                        onShowPlayerMenu = { showPlayerMenu = true },
+                                        isLyricsVisible = uiState.isLyricsVisible,
+                                        onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                                        isVideoAvailable = uiState.isVideoAvailable,
+                                        isListenTogetherGuest = isListenTogetherGuest,
+                                    )
+                                }
                             },
                         ) {
                             Surface(

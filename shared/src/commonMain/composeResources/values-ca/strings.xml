@@ -2081,4 +2081,5 @@
     <string name="home_action_app_bar">Barra superior</string>
     <string name="home_action_account_menu">Menú del compte</string>
     <string name="home_action_nowhere">Enlloc</string>
+    <string name="now_playing">Reproduïnt</string>
 </resources>

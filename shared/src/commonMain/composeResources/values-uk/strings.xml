@@ -292,4 +292,5 @@
     <string name="home_action_app_bar">Панель застосунку</string>
     <string name="home_action_account_menu">Меню облікового запису</string>
     <string name="home_action_nowhere">Ніде</string>
+    <string name="now_playing">Зараз грає</string>
 </resources>

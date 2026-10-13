@@ -278,4 +278,5 @@
     <string name="home_action_app_bar">Лента на приложението</string>
     <string name="home_action_account_menu">Меню на профила</string>
     <string name="home_action_nowhere">Никъде</string>
+    <string name="now_playing">Сега слушате</string>
 </resources>

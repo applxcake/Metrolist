@@ -1996,4 +1996,5 @@
     <string name="home_action_app_bar">Bar ng app</string>
     <string name="home_action_account_menu">Menu ng account</string>
     <string name="home_action_nowhere">Wala saanman</string>
+    <string name="now_playing">Tumutugtog ngayon</string>
 </resources>

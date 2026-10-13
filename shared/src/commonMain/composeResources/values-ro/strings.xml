@@ -2131,4 +2131,5 @@
     <string name="home_action_app_bar">Bara aplicației</string>
     <string name="home_action_account_menu">Meniul contului</string>
     <string name="home_action_nowhere">Nicăieri</string>
+    <string name="now_playing">Acum se redă</string>
 </resources>

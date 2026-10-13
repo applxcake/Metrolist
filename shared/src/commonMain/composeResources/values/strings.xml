@@ -456,6 +456,8 @@
     <string name="audio_quality_low">Low</string>
     <!-- Translators: Name of the player’s upcoming-track queue. -->
     <string name="queue">Queue</string>
+    <!-- Translators: Small header above the queue title at the top of the classic player. -->
+    <string name="now_playing">Now Playing</string>
     <!-- Translators: Option or section label for persistent queue in the settings. -->
     <string name="persistent_queue">Persistent queue</string>
     <!-- Translators: Supporting text beneath the persistent queue option in the settings. -->

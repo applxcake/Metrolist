@@ -251,4 +251,5 @@
     <string name="home_action_app_bar">Панэль праграмы</string>
     <string name="home_action_account_menu">Меню ўліковага запісу</string>
     <string name="home_action_nowhere">Нідзе</string>
+    <string name="now_playing">Зараз грае</string>
 </resources>

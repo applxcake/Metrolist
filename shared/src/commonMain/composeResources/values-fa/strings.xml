@@ -374,4 +374,5 @@
     <string name="home_action_app_bar">نوار برنامه</string>
     <string name="home_action_account_menu">منوی حساب</string>
     <string name="home_action_nowhere">هیچ‌جا</string>
+    <string name="now_playing">در حال پخش</string>
 </resources>

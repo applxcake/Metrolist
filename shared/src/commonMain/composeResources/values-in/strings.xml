@@ -1463,4 +1463,5 @@
     <string name="home_action_app_bar">Bilah aplikasi</string>
     <string name="home_action_account_menu">Menu akun</string>
     <string name="home_action_nowhere">Tidak di mana pun</string>
+    <string name="now_playing">Sedang Diputar</string>
 </resources>

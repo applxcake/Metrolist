@@ -284,4 +284,5 @@
     <string name="home_action_app_bar">סרגל היישום</string>
     <string name="home_action_account_menu">תפריט החשבון</string>
     <string name="home_action_nowhere">בשום מקום</string>
+    <string name="now_playing">מתנגן כעת</string>
 </resources>

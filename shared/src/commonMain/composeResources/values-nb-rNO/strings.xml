@@ -268,4 +268,5 @@
     <string name="home_action_app_bar">Applinje</string>
     <string name="home_action_account_menu">Kontomeny</string>
     <string name="home_action_nowhere">Ingen steder</string>
+    <string name="now_playing">Spiller nå</string>
 </resources>

@@ -277,4 +277,5 @@
     <string name="home_action_app_bar">Alkalmazássáv</string>
     <string name="home_action_account_menu">Fiókmenü</string>
     <string name="home_action_nowhere">Sehol</string>
+    <string name="now_playing">Jelenleg játszott</string>
 </resources>

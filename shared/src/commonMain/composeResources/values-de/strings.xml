@@ -2076,4 +2076,5 @@
     <string name="home_action_app_bar">App-Leiste</string>
     <string name="home_action_account_menu">Kontomenü</string>
     <string name="home_action_nowhere">Nirgends</string>
+    <string name="now_playing">Wird gerade abgespielt</string>
 </resources>

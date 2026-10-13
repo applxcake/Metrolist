@@ -2089,4 +2089,5 @@
     <string name="home_action_app_bar">Панель приложения</string>
     <string name="home_action_account_menu">Меню аккаунта</string>
     <string name="home_action_nowhere">Нигде</string>
+    <string name="now_playing">Сейчас играет</string>
 </resources>

@@ -2109,4 +2109,5 @@
     <string name="home_action_app_bar">Barra superiore</string>
     <string name="home_action_account_menu">Menu account</string>
     <string name="home_action_nowhere">Da nessuna parte</string>
+    <string name="now_playing">In riproduzione</string>
 </resources>

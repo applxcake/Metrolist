@@ -709,4 +709,5 @@
     <string name="home_action_app_bar">Barra da aplicação</string>
     <string name="home_action_account_menu">Menu da conta</string>
     <string name="home_action_nowhere">Em lado nenhum</string>
+    <string name="now_playing">Agora a Tocar</string>
 </resources>

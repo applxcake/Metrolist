@@ -271,4 +271,5 @@
     <string name="home_action_app_bar">Thanh ứng dụng</string>
     <string name="home_action_account_menu">Menu tài khoản</string>
     <string name="home_action_nowhere">Không hiển thị</string>
+    <string name="now_playing">ĐANG PHÁT</string>
 </resources>

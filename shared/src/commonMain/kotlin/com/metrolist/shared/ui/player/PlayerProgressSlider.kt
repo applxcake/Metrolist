@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ internal fun PlayerProgressSlider(
     isCasting: Boolean,
     songId: String? = null,
     showTimers: Boolean = true,
+    progressColor: Color? = null,
 ) {
     val active = LocalPlayerContentActive.current
     val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
@@ -83,6 +85,10 @@ internal fun PlayerProgressSlider(
         isPlaying = isPlaying && !isPlaybackLoading,
         bufferedFraction = bufferedProgress,
         animate = active,
+        colors =
+            progressColor?.let { color ->
+                SliderDefaults.colors(activeTrackColor = color, disabledActiveTrackColor = color)
+            } ?: SliderDefaults.colors(),
     )
 
     if (showTimers) {

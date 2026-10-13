@@ -2157,4 +2157,5 @@
     <string name="home_action_app_bar">Lišta aplikace</string>
     <string name="home_action_account_menu">Nabídka účtu</string>
     <string name="home_action_nowhere">Nikde</string>
+    <string name="now_playing">Právě hraje</string>
 </resources>

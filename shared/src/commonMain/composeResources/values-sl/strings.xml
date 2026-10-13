@@ -387,4 +387,5 @@
     <string name="home_action_app_bar">Vrstica aplikacije</string>
     <string name="home_action_account_menu">Meni računa</string>
     <string name="home_action_nowhere">Nikjer</string>
+    <string name="now_playing">Igra zdaj</string>
 </resources>
