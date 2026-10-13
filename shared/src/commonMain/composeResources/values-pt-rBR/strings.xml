@@ -413,9 +413,9 @@
     <string name="player_settings_title">Reprodutor e áudio</string>
     <string name="lyrics_settings_title">Letras</string>
     <string name="sources">Fontes</string>
-    <string name="lyrics_provider_better_lyrics_description">TTML sincronizado com a letra, incluindo as partes do cantor, os vocais de fundo e as transliterações, quando disponíveis.</string>
-    <string name="lyrics_provider_unison_description">Correspondência de fontes através de colaboração coletiva, com base no ID do YouTube ou em metadados que pode apresentar letras sincronizadas com as palavras sincronizadas, sincronizadas com as linhas ou apenas letras sem sincronização.</string>
-    <string name="lyrics_provider_lrclib_description">Database comunitária com sincronização das linhas ou letras sem sincronização.</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML sincronizado palavra por palavra com papéis dos vocalistas, vocais de apoio e transliterações quando disponível</string>
+    <string name="lyrics_provider_unison_description">Correspondência de fonte colaborativa por ID do YouTube ou metadados que pode retornar letras sincronizadas por palavra, por linha ou simples</string>
+    <string name="lyrics_provider_lrclib_description">Banco de dados comunitário com letras simples ou sincronizadas por linha</string>
     <string name="lyrics_provider_kugou_description">LRC sincronizado por linha com correspondência de duração, especialmente útil para música chinesa e asiática</string>
     <string name="lyrics_provider_paxsenix_description">Pesquisa na Apple Music e obtém letras sincronizadas, vocais de fundo e transliterações</string>
     <string name="lyrics_provider_lyrics_plus_description">Fonte com vários backends, incluindo a duração das palavras ou linhas, os papéis do cantor, vocais de fundo e transliterações</string>
@@ -678,10 +678,10 @@
     <string name="ai_provider_keyless">%1$s (sem chave)</string>
     <string name="ai_runtime">Tempo de execução</string>
     <string name="ai_same_provider_default">Padrão do mesmo provedor</string>
-    <string name="ai_api_key_label">Chave de API de IA</string>
+    <string name="ai_api_key_label">Chave de API</string>
     <string name="ai_system_prompt_label">Prompt de sistema</string>
     <string name="ai_translation_enable">Traduzir letras</string>
-    <string name="ai_translation_enable_description">Mostra as letras no seu idioma abaixo das palavras originais.</string>
+    <string name="ai_translation_enable_description">Mostra as letras no seu idioma abaixo das palavras originais</string>
     <string name="ai_translation_for_track">Tradução por IA para essa faixa</string>
     <string name="ai_translation_new_title">Nova tradução de letras por IA</string>
     <string name="ai_translation_new_desc">Criar uma nova tradução</string>
@@ -830,11 +830,11 @@
     <string name="login_failed_with_error">Falha no login: %1$s</string>
     <string name="lyrics_romanization_as_main_description">Exibe a linha original abaixo. O destaque por palavra permanece apenas no texto original.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectar cirílico por linha</string>
-    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Útil para músicas que misturam várias línguas cirílicas.</string>
+    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Útil para músicas que misturam várias línguas cirílicas</string>
     <string name="lyrics_romanization_display">Exibir</string>
     <string name="lyrics_romanization_enable">Letras em alfabeto latino</string>
-    <string name="lyrics_romanization_enable_description">Mostra em letras latinas como se pronunciam as letras em idiomas como japonês, coreano ou russo.</string>
-    <string name="lyrics_romanization_languages_description">Linhas apenas com Hanzi chinês precisam do modo de romanização por IA para pinyin preciso.</string>
+    <string name="lyrics_romanization_enable_description">Mostra em letras latinas como se pronunciam as letras em idiomas como japonês, coreano ou russo</string>
+    <string name="lyrics_romanization_languages_description">Linhas apenas em hanzi chinês precisam do modo de romanização por IA para pinyin preciso</string>
     <string name="manual">Manual</string>
     <string name="metadata_refreshed">Metadados atualizados</string>
     <string name="microphone_unavailable">Microfone indisponível</string>
@@ -1274,7 +1274,7 @@
     <string name="ai_provider">Provedor</string>
     <string name="ai_base_url">URL Base</string>
     <string name="ai_translation_model">Modelo de tradução</string>
-    <string name="ai_judge_detector_model">Modelo de avaliação/detecção</string>
+    <string name="ai_judge_detector_model">Modelo de detector</string>
     <string name="ai_target_language">Idioma base</string>
     <string name="ai_deepl_formality">Formalidade</string>
     <string name="ai_deepl_formality_default">Padrão</string>
@@ -1664,7 +1664,7 @@
     <string name="youtube_canvas_mode_short_clips">Clipes curtos</string>
     <string name="youtube_canvas_mode_full_video">Videoclipe completo</string>
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
-    <string name="canvas_content_order_desc">Escolha qual fonte de arte animada tentar primeiro.</string>
+    <string name="canvas_content_order_desc">Escolha qual fonte de arte animada é testada primeiro</string>
     <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
     <string name="recap_playlists">Playlists de Recap</string>
     <string name="menu_seek_forward">Avançar</string>
@@ -1697,7 +1697,7 @@
     <string name="device_connect_this_device_label">Este dispositivo</string>
     <string name="device_connect_sync_too_large">Esta fila é grande demais para sincronizar.</string>
     <string name="device_connect_sync_stale_queue">A fila mudou. Tente novamente.</string>
-    <string name="device_connect_sync_conflict">Encerre a sessão atual antes de sincronizar.</string>
+    <string name="device_connect_sync_conflict">Pare a reprodução remota antes de transmitir.</string>
     <string name="video_stats_position_vol">Posição / Vol</string>
     <string name="video_stats_media_stream">Stream de Mídia</string>
     <string name="video_stats_stream_source">Fonte de Stream</string>
@@ -1804,9 +1804,9 @@
     <string name="show_player_video_button">Mostrar seletor de áudio/vídeo</string>
     <string name="onboarding_language_lyrics_description">Escolha o idioma do aplicativo e como as letras são exibidas.</string>
     <string name="onboarding_playback_description">Escolha se quer ver vídeos e reproduzir música em outros dispositivos.</string>
-    <string name="app_language_description">O idioma em que o aplicativo é exibido.</string>
-    <string name="play_music_videos_description">Mostra o vídeo das músicas que têm um (consome mais dados).</string>
-    <string name="cast_description">Reproduz música na sua TV, Chromecast ou caixas de som Sonos conectados à mesma rede Wi-Fi.</string>
+    <string name="app_language_description">O idioma em que o aplicativo é exibido</string>
+    <string name="play_music_videos_description">Mostra o vídeo das músicas que têm um (consome mais dados)</string>
+    <string name="cast_description">Reproduz música na sua TV, Chromecast ou caixas de som Sonos conectados à mesma rede Wi-Fi</string>
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Reproduções</string>
     <string name="statistics_chart_less">Menos</string>
@@ -1824,7 +1824,7 @@
     <string name="basic_settings">Configurações básicas</string>
     <string name="lastfm_scrobble_percentage">Porcentagem: %1$d%2$s</string>
     <string name="lastfm_login_session_invalid">Resposta de sessão inválida</string>
-    <string name="listenbrainz_description">Conecte-se ao ListenBrainz e ajuste o comportamento do scrobble.</string>
+    <string name="listenbrainz_description">Conectar o ListenBrainz e ajustar o comportamento de scrobble</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
     <string name="listenbrainz_not_connected">Não conectado</string>
     <string name="update_settings">Configurações de Atualização</string>
@@ -2168,4 +2168,32 @@
     <string name="ai_model_none_found">Nenhum modelo corresponde à sua busca</string>
     <string name="openrouter_account">Conta OpenRouter</string>
     <string name="openrouter_sign_in_title">Login no navegador</string>
+    <string name="openrouter_sign_in_description">Faça login no seu navegador ou insira uma chave de API abaixo</string>
+    <string name="ai_test_connection">Testar conexão</string>
+    <string name="ai_test_connection_running">Testando…</string>
+    <string name="ai_test_connection_success">Conexão bem-sucedida.</string>
+    <string name="ai_test_connection_failed">Falha na conexão. Verifique suas credenciais e modelos.</string>
+    <string name="ai_test_missing_credentials">Adicione credenciais antes de testar.</string>
+    <string name="ai_test_detection_result">Detecção: precisa de tradução = %1$s</string>
+    <string name="ai_test_translation_result">Tradução de exemplo: %1$s</string>
+    <string name="openrouter_signed_in_description">Logado. Sua chave de API é ignorada enquanto você permanecer logado.</string>
+    <string name="lyrics_translation_unavailable">A tradução da letra está indisponível</string>
+    <string name="export_as_format">Exportar como “%1$s”</string>
+    <string name="exporting_collection">Exportando %1$s</string>
+    <string name="device_connect_play_on">Reproduzir em</string>
+    <string name="device_connect_pair_hint">Para emparelhar um novo dispositivo, abra Integrações em Configurações.</string>
+    <string name="playlist_order_original">Ordem da playlist</string>
+    <string name="tap_to_recognize">Toque para reconhecer</string>
+    <string name="processing">Processando…</string>
+    <string name="no_match_found">Nenhum resultado encontrado</string>
+    <string name="recognition_error">Erro de reconhecimento</string>
+    <string name="try_again">Tente novamente</string>
+    <string name="play_on_app">Reproduzir no Metrolist</string>
+    <string name="re_listen">Ouvir novamente</string>
+    <string name="buy_mo_a_coffee">Me dê um café!</string>
+    <string name="wanna_play_favorite_song">Quer ouvir a música favorita deles?</string>
+    <string name="stands_with_palestine">Este projeto está com a Palestina 🇵🇸</string>
+    <string name="mini_player_subscribe_artist">Inscrever-se no artista</string>
+    <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>
+    <string name="ai_test_connection_description">Envie uma solicitação de letra de exemplo usando suas configurações atuais</string>
 </resources>
