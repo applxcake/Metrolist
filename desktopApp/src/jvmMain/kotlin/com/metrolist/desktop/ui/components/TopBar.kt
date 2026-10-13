@@ -310,7 +310,8 @@ fun WindowScope.TopBarWithPlayer(
     val duration by PlayerState.playbackDuration.collectAsState()
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val rawTopBarProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val progress = if (PlayerState.isCrossfading) rawTopBarProgress.coerceIn(0f, 0.995f) else rawTopBarProgress.coerceIn(0f, 1f)
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac

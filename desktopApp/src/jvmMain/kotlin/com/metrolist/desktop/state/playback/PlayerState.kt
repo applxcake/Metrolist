@@ -82,6 +82,7 @@ import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
+import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -611,6 +612,7 @@ object PlayerState {
     var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
     var crossfadeDuration by Settings.shared::crossfadeDuration
+    val isCrossfading: Boolean get() = transitions.isCrossfading
     private val transitions by lazy {
         DesktopQueueTransitions(
             scope,
@@ -1563,12 +1565,24 @@ object PlayerState {
                 .collectLatest { (pos, dur) ->
                     if (dur <= 0L || transitions.isCrossfading || deviceConnect.isActive) return@collectLatest
                     val remaining = dur - pos
-                    val threshold = if (crossfadeEnabled) (crossfadeDuration * 1000f).toLong() else GAPLESS_PRELOAD_WINDOW_MS
+                    val next = queue.peekNext() ?: return@collectLatest
+                    val gapless =
+                        Settings.shared.crossfadeGapless && currentTrack?.album != null &&
+                            next.album != null && currentTrack?.album == next.album
+                    val threshold =
+                        if (crossfadeEnabled) {
+                            playbackCrossfadeDurationMs(
+                                enabled = true,
+                                preserveSameAlbumGapless = Settings.shared.crossfadeGapless,
+                                sameAlbum = gapless,
+                                configuredDurationMs = (crossfadeDuration * 1000f).toLong(),
+                                outgoingDurationMs = dur,
+                                incomingDurationMs = next.duration?.times(1000L) ?: dur,
+                            ).takeIf { it > 0L } ?: GAPLESS_PRELOAD_WINDOW_MS
+                        } else {
+                            GAPLESS_PRELOAD_WINDOW_MS
+                        }
                     if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
-                        val next = queue.peekNext() ?: return@collectLatest
-                        val gapless =
-                            Settings.shared.crossfadeGapless && currentTrack?.album != null &&
-                                next.album != null && currentTrack?.album == next.album
                         transitions.nearEnd(next, gapless)
                     }
                 }

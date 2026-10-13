@@ -10,6 +10,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackCrossfadeController
 import com.metrolist.shared.playback.SleepTimerController
+import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
 import com.metrolist.shared.settings.BlockedContent
@@ -108,8 +109,6 @@ internal class AndroidQueueTransitions(
             ) { position, duration, isPlaying ->
                 Triple(position, duration, isPlaying)
             }.collect { (position, duration, isPlaying) ->
-                val crossfadeDurationMs =
-                    (Settings.shared.crossfadeDuration * 1_000f).toLong().coerceAtLeast(1_000L)
                 val songs = player.songQueue.value
                 val next =
                     nextQueuedIndex(
@@ -125,6 +124,15 @@ internal class AndroidQueueTransitions(
                         current?.album != null &&
                         next.album != null &&
                         current.album == next.album
+                val crossfadeDurationMs =
+                    playbackCrossfadeDurationMs(
+                        enabled = Settings.shared.crossfadeEnabled,
+                        preserveSameAlbumGapless = Settings.shared.crossfadeGapless,
+                        sameAlbum = isGapless,
+                        configuredDurationMs = (Settings.shared.crossfadeDuration * 1_000f).toLong().coerceAtLeast(1_000L),
+                        outgoingDurationMs = duration,
+                        incomingDurationMs = next.duration?.times(1_000L) ?: duration,
+                    )
                 if (
                     shouldStartAndroidCrossfade(
                         playbackPositionMs = position,

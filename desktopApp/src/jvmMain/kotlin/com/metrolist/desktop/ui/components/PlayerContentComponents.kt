@@ -410,7 +410,8 @@ fun PlayerProgressSection() {
             frameInterval = PlaybackAnimationFrameInterval,
             isCasting = castState.isConnected,
         )
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val rawProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val progress = if (PlayerState.isCrossfading) rawProgress.coerceIn(0f, 0.995f) else rawProgress.coerceIn(0f, 1f)
     val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }

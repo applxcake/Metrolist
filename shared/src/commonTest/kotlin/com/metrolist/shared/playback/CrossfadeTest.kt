@@ -94,10 +94,26 @@ class CrossfadeTest {
     fun gainsStaySmoothAndIncomingReachesFullVolumeOnlyAtTheEnd() {
         assertEquals(1f to 0f, playbackCrossfadeGains(0f))
         val midpoint = playbackCrossfadeGains(0.5f)
-        assertTrue(midpoint.first in 0.7f..0.71f)
-        assertTrue(midpoint.second in 0.7f..0.71f)
+        assertEquals(0.5f to 0.5f, midpoint)
         assertTrue(playbackCrossfadeGains(1f.nextDown()).second < 1f)
         assertEquals(0f to 1f, playbackCrossfadeGains(1f))
+    }
+
+    @Test
+    fun gainsStartAndEndWithZeroSlope() {
+        val startStep = playbackCrossfadeGains(0.05f)
+        val endStep = playbackCrossfadeGains(0.95f)
+        assertTrue(startStep.second < 0.05f)
+        assertTrue(endStep.first < 0.05f)
+        var previousOutgoing = 1f
+        var previousIncoming = 0f
+        for (i in 1..20) {
+            val (outgoing, incoming) = playbackCrossfadeGains(i / 20f)
+            assertTrue(outgoing <= previousOutgoing)
+            assertTrue(incoming >= previousIncoming)
+            previousOutgoing = outgoing
+            previousIncoming = incoming
+        }
     }
 
     @Test

@@ -369,12 +369,14 @@ class PlayerConnection(
         scope.launch {
             combine(player.currentSong, player.currentPosition, player.duration, player.bufferedPosition) { _, _, _, _ ->
                 if (!_castState.value.isConnected) {
+                    _currentSong.value = player.currentSong.value
                     _currentPosition.value = player.currentPosition.value
                     _duration.value = player.duration.value
                     _bufferedPosition.value = player.bufferedPosition.value
                     updateProgress()
+                } else {
+                    _currentSong.value = player.currentSong.value
                 }
-                _currentSong.value = player.currentSong.value
             }.collect {}
         }
         scope.launch {
@@ -464,7 +466,9 @@ class PlayerConnection(
     private fun updateProgress() {
         val dur = _duration.value
         if (dur > 0) {
-            _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            var fraction = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            if (isCrossfadeTransitionActive()) fraction = fraction.coerceAtMost(0.995f)
+            _progress.value = fraction
             val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
             _bufferedProgress.value =
                 if (inVideoMode) {
@@ -1198,6 +1202,11 @@ class PlayerConnection(
     override fun currentPositionMs(): Long = musicService?.player?.getRealtimePositionMs() ?: _currentPosition.value
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
+
+    private fun isCrossfadeTransitionActive(): Boolean {
+        val transition = crossfadeStateValue.value ?: return false
+        return transition.progress < 1f && transition.nextSong.id != _currentSong.value?.id
+    }
 
     override fun queueSong(entryKey: Long): SongItem? {
         val state = _queueState.value
