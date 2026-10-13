@@ -192,8 +192,7 @@ class LrcredLyricsProviderTest {
                   <body>
                     <div begin="00:01.000" end="00:05.000" lrc:songPart="Chorus">
                       <p begin="00:01.000" end="00:04.000">
-                        <span begin="00:01.000" end="00:02.000">Cruel</span>
-                        <span begin="00:02.000" end="00:04.000">summer</span>
+                        <span begin="00:01.000" end="00:02.000">Cruel</span> <span begin="00:02.000" end="00:04.000">summer</span>
                       </p>
                     </div>
                   </body>
