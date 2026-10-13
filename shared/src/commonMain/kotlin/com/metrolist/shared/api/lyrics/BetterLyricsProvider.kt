@@ -107,7 +107,7 @@ internal fun parseTtmlToMlx(
                     if (name == "agent") {
                         val id = child.getAttribute("xml:id")
                         if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
-                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters") {
+                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters" || name == "sourceMetadata" || name == "sourcemetadata") {
                         extractSongwriters(child, songwriters)
                     }
                 }
@@ -121,6 +121,30 @@ internal fun parseTtmlToMlx(
         val romanTimeMap = romanLinesList.groupBy { (it.startTime * 4).toLong() }
 
         val sortedLines = lines.sortedBy { it.startTime }
+
+        if (sortedLines.isEmpty()) {
+            val plainLines = mutableListOf<String>()
+            fun collectPlain(element: XmlElement) {
+                if (element.localName == "p") {
+                    val text = element.textContent.trim()
+                    if (text.isNotEmpty()) plainLines.add(text)
+                    return
+                }
+                for (child in element.children) {
+                    collectPlain(child)
+                }
+            }
+            findChild(root, "body")?.let { collectPlain(it) }
+            if (plainLines.isNotEmpty()) {
+                val builder =
+                    MlxBuilder()
+                        .meta(source)
+                        .song(title = title, artist = artist, songwriters = songwriters.takeIf { it.isNotEmpty() })
+                plainLines.forEach { builder.unsyncedLine(it) }
+                return builder.build()
+            }
+            return ""
+        }
 
         val agentMap = mutableMapOf<String, AgentEntry>()
         var personCount = 0
@@ -306,6 +330,10 @@ private fun getAttr(
     if (itunes.isNotEmpty()) return itunes
     val itunesNs = el.getAttributeNS("http://music.apple.com/lyric-ttml-internal", localName)
     if (itunesNs.isNotEmpty()) return itunesNs
+    val lrc = el.getAttribute("lrc:$localName")
+    if (lrc.isNotEmpty()) return lrc
+    val lrcNs = el.getAttributeNS("http://lrc.red/lyric-ttml-internal", localName)
+    if (lrcNs.isNotEmpty()) return lrcNs
     val ttm = el.getAttribute("ttm:$localName")
     if (ttm.isNotEmpty()) return ttm
     val direct = el.getAttribute(localName)
@@ -498,7 +526,7 @@ private fun extractSongwriters(
 ) {
     for (child in element.children) {
         val name = child.localName
-        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata") {
+        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata" || name == "sourceMetadata" || name == "sourcemetadata") {
             extractSongwriters(child, out)
         } else if (name == "songwriter" || name == "songWriter") {
             val writer = child.textContent.trim()

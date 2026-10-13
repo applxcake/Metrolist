@@ -32,6 +32,7 @@ class LyricsClient(
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
     private val lrcLibProvider = LrcLibLyricsProvider(httpClient)
+    private val lrcredLyricsProvider = LrcredLyricsProvider(httpClient)
     private val lyricsPlusProvider = LyricsPlusProvider(httpClient)
     private val simpMusicProvider = SimpMusicLyricsProvider(httpClient)
     private val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
@@ -58,6 +59,10 @@ class LyricsClient(
 
             LyricsProvider.BETTERLYRICS -> {
                 result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
+            }
+
+            LyricsProvider.LRCRED -> {
+                result("lrc.red") { lrcredLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
             }
 
             LyricsProvider.UNISON -> {
@@ -136,6 +141,7 @@ class LyricsClient(
             listOf(
                 LyricsProvider.LYPRIO,
                 LyricsProvider.BETTERLYRICS,
+                LyricsProvider.LRCRED,
                 LyricsProvider.UNISON,
                 LyricsProvider.LRCLIB,
                 LyricsProvider.KUGOU,

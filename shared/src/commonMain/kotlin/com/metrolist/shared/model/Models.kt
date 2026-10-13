@@ -430,6 +430,7 @@ enum class LyricsProvider {
     AUTO,
     LYPRIO,
     BETTERLYRICS,
+    LRCRED,
     UNISON,
     SIMPMUSIC,
     LRCLIB,
@@ -447,10 +448,12 @@ enum class LyricsProvider {
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            listOf(LYPRIO, BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
+            listOf(LYPRIO, BETTERLYRICS, LRCRED, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
         private val previousDefaultUserOrder = listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
+        private val preLrcredDefaultUserOrder =
+            listOf(LYPRIO, BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         /**
          * After all user-enabled sources are tried: YouTube subtitles, then YouTube Music lyrics.
@@ -468,6 +471,7 @@ enum class LyricsProvider {
             return when (t) {
                 "Lyprio" -> LYPRIO
                 "BetterLyrics" -> BETTERLYRICS
+                "lrc.red" -> LRCRED
                 "Unison" -> UNISON
                 "LyricsPlus" -> LYRICSPLUS
                 "LrcLib" -> LRCLIB
@@ -488,7 +492,9 @@ enum class LyricsProvider {
         fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
-            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder) return userConfigurable
+            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder || parsed == preLrcredDefaultUserOrder) {
+                return userConfigurable
+            }
             val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }
             val seen = mutableSetOf<LyricsProvider>()
             for (p in withoutFallbacks) {
@@ -507,7 +513,9 @@ enum class LyricsProvider {
             if (trimmed.isBlank()) return userConfigurable.toSet()
             val parsed =
                 trimmed.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it in userConfigurable }
-            if (parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder) return userConfigurable.toSet()
+            if (parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder || parsed == preLrcredDefaultUserOrder) {
+                return userConfigurable.toSet()
+            }
             return parsed.toSet()
         }
 

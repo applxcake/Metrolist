@@ -1110,6 +1110,8 @@
     <string name="lyrics_provider_unison_description">Crowdsourced source matching by YouTube ID or metadata that can return word-synced, line-synced, or plain lyrics</string>
     <!-- Translators: Supporting text beneath the provider LrcLib option in the lyrics. -->
     <string name="lyrics_provider_lrclib_description">Community database with line-synced or plain lyrics</string>
+    <!-- Translators: Supporting text beneath the provider lrc.red option in the lyrics. -->
+    <string name="lyrics_provider_lrcred_description">Database of line-level and word-by-word lyrics, offering both time-labeled and auto-synced lyrics.</string>
     <!-- Translators: Supporting text beneath the provider KuGou option in the lyrics. -->
     <string name="lyrics_provider_kugou_description">Line-synced LRC with duration matching, especially useful for Chinese and Asian music</string>
     <!-- Translators: Supporting text beneath the provider Paxsenix option in the lyrics. -->
@@ -1846,6 +1848,8 @@
     <string name="brand_unison" translatable="false">Unison</string>
     <!-- Translators: Option or section label for LrcLib in the settings. -->
     <string name="brand_lrclib" translatable="false">LrcLib</string>
+    <!-- Translators: Option or section label for lrc.red in the settings. -->
+    <string name="brand_lrcred" translatable="false">lrc.red</string>
     <!-- Translators: Option or section label for KuGou in the settings. -->
     <string name="brand_kugou" translatable="false">KuGou</string>
     <!-- Translators: Option or section label for Paxsenix in the settings. -->
