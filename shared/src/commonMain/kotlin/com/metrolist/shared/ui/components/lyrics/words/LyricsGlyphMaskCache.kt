@@ -197,6 +197,7 @@ internal class ClusterMaskCache(
         glowBlurOf: (Int) -> Float,
     ) {
         var mark = TimeSource.Monotonic.markNow()
+
         suspend fun yieldIfOverBudget() {
             if (mark.elapsedNow() >= PREWARM_FRAME_BUDGET) {
                 withFrameNanos { }

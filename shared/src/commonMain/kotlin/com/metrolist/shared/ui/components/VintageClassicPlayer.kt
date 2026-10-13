@@ -14,16 +14,16 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -408,7 +408,13 @@ fun VintageAudioVideoModeSwitcher(
     val selectedIconColor = vintageOnButtonColor(contentColor)
     // Same proportions as the YouTube Music audio/video toggle (~96x36dp pill, 44x32dp segments).
     Row(
-        modifier = modifier.width(96.dp).height(36.dp).clip(capsuleShape).background(trackColor).padding(2.dp),
+        modifier =
+            modifier
+                .width(96.dp)
+                .height(36.dp)
+                .clip(capsuleShape)
+                .background(trackColor)
+                .padding(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VintageAudioVideoModeItem(
@@ -454,9 +460,11 @@ private fun VintageAudioVideoModeItem(
     val shape = RoundedCornerShape(50)
     val iconTint = if (selected) selectedContentColor else contentColor
     Box(
-        modifier = modifier.clip(shape)
-            .background(if (selected) selectedColor else Color.Transparent)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        modifier =
+            modifier
+                .clip(shape)
+                .background(if (selected) selectedColor else Color.Transparent)
+                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (showProgress) {

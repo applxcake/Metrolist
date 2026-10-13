@@ -185,8 +185,8 @@ internal fun AppleWordAnimation(
 
     fun isEmphasisAttached(ch: Char): Boolean =
         emphasisTrailingPunct.indexOf(ch) >= 0 ||
-                ch.code in 0x0300..0x036F || ch.code in 0x3099..0x309A ||
-                ch.code == 0x200D || ch.code == 0xFE0F || ch.code == 0xFE0E
+            ch.code in 0x0300..0x036F || ch.code in 0x3099..0x309A ||
+            ch.code == 0x200D || ch.code == 0xFE0F || ch.code == 0xFE0E
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
@@ -240,7 +240,7 @@ internal fun AppleWordAnimation(
             remember(textLayoutResult) {
                 BooleanArray(lineCount) { i ->
                     textLayoutResult.getParagraphDirection(i) ==
-                            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
                 }
             }
 
@@ -367,7 +367,7 @@ internal fun AppleWordAnimation(
                 reconstructedWords,
                 alignedSyllables,
                 lyricStyle,
-                isBackground
+                isBackground,
             ) {
                 val metaList = mutableListOf<ClusterMeta>()
                 var i = 0
@@ -388,10 +388,15 @@ internal fun AppleWordAnimation(
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(
-                        end,
-                        true
-                    ) else textLayoutResult.getLineRight(li)
+                    val hEnd =
+                        if (li == eli) {
+                            textLayoutResult.getHorizontalPosition(
+                                end,
+                                true,
+                            )
+                        } else {
+                            textLayoutResult.getLineRight(li)
+                        }
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -655,8 +660,8 @@ internal fun AppleWordAnimation(
                             textLayoutResult.getLineForOffset(
                                 s.startOffset.coerceIn(
                                     0,
-                                    maxOf(0, formattedMainText.length - 1)
-                                )
+                                    maxOf(0, formattedMainText.length - 1),
+                                ),
                             )
                         } else {
                             -1
@@ -672,14 +677,16 @@ internal fun AppleWordAnimation(
                                     textLayoutResult.getLineForOffset(
                                         nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                                     )
-                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
-                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
+                                val sOffset =
+                                    minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
+                                val eOffset =
+                                    maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
                                 nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
                             }
                         } else {
@@ -738,7 +745,7 @@ internal fun AppleWordAnimation(
                             withContext(FixedMotionDurationScale) {
                                 animState.globalX.animateTo(
                                     sgEnd,
-                                    tween(durationMillis = remainingMs, easing = LinearEasing)
+                                    tween(durationMillis = remainingMs, easing = LinearEasing),
                                 )
                             }
                         }
@@ -759,7 +766,7 @@ internal fun AppleWordAnimation(
             } else {
                 animState.colorState.animateTo(
                     targetCS,
-                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy)
+                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
@@ -770,7 +777,7 @@ internal fun AppleWordAnimation(
             } else {
                 animState.simpleState.animateTo(
                     targetSS,
-                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy)
+                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
@@ -802,8 +809,10 @@ internal fun AppleWordAnimation(
                             releaseAnim.animateTo(
                                 1f,
                                 tween(
-                                    durationMillis = (minOf(500f, ownRemaining) / playbackSpeed).toInt()
-                                        .coerceAtLeast(1),
+                                    durationMillis =
+                                        (minOf(500f, ownRemaining) / playbackSpeed)
+                                            .toInt()
+                                            .coerceAtLeast(1),
                                     easing = Easing { t -> t * t * (3f - 2f * t) },
                                 ),
                             )
@@ -827,12 +836,12 @@ internal fun AppleWordAnimation(
         syllableElevationIndices.forEach { sIdx ->
             val startMs =
                 (
-                        alignedSyllables
-                            .getOrNull(sIdx)
-                            ?.syllable
-                            ?.startTime
-                            ?.times(1000)
-                        )?.toLong() ?: 0L
+                    alignedSyllables
+                        .getOrNull(sIdx)
+                        ?.syllable
+                        ?.startTime
+                        ?.times(1000)
+                )?.toLong() ?: 0L
             val targetElev by remember(sIdx, isActiveLine, startMs, elevationAmount) {
                 derivedStateOf(structuralEqualityPolicy()) {
                     if (isActiveLine &&
@@ -963,10 +972,11 @@ internal fun AppleWordAnimation(
             remember(clusters) {
                 Array(clusters.size) { idx ->
                     val vc = clusters[idx]
-                    val key = packElevationKey(
-                        vc.isHeavy,
-                        if (vc.isHeavy) idx.toLong() else vc.syllableIndex.coerceAtLeast(0).toLong()
-                    )
+                    val key =
+                        packElevationKey(
+                            vc.isHeavy,
+                            if (vc.isHeavy) idx.toLong() else vc.syllableIndex.coerceAtLeast(0).toLong(),
+                        )
                     animState.elevationFor(key)
                 }
             }

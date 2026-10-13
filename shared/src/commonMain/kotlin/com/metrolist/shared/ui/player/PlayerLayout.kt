@@ -745,7 +745,6 @@ private val LandscapeSliderToControlsGap = 6.dp
 private const val LANDSCAPE_ARTWORK_AREA_HEIGHT_FRACTION = 0.76f
 private const val LANDSCAPE_ARTWORK_HALF_WIDTH_FRACTION = 0.51f
 
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LandscapePlayerContent(
@@ -1051,8 +1050,7 @@ internal fun LandscapePlayerContent(
                                 start = LandscapeRightPaneStartGap,
                                 end = LandscapeRightPaneEndGap,
                                 top = verticalPadding + topButtonSize + 4.dp,
-                            )
-                            .offset(y = if (isVintage) (-4).dp else 0.dp)
+                            ).offset(y = if (isVintage) (-4).dp else 0.dp)
                             .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .focusGroup(),
                     verticalArrangement = Arrangement.Center,
@@ -1080,7 +1078,10 @@ internal fun LandscapePlayerContent(
                                         },
                             )
                             Text(
-                                text = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown_artist),
+                                text =
+                                    currentSong?.artists?.joinToString(
+                                        ", ",
+                                    ) { it.displayName } ?: stringResource(Res.string.unknown_artist),
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
                                 color = textBackgroundColor.copy(alpha = 0.9f),
                                 maxLines = 1,
@@ -1238,7 +1239,6 @@ internal fun LandscapePlayerContent(
                                         playPauseFocusRequester = playPauseFocusRequester,
                                     )
                                 }
-
                             }
                         }
                     }

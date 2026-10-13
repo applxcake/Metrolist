@@ -113,12 +113,13 @@ fun rememberSmoothLyricsPositionState(
                         val elapsed = frameTime - lastFrameTime
                         lastFrameTime = frameTime
 
-                        estimate = advanceSmoothPlaybackPosition(
-                            estimate,
-                            elapsed,
-                            currentPlaybackSpeed,
-                            boundedMaxPosition,
-                        )
+                        estimate =
+                            advanceSmoothPlaybackPosition(
+                                estimate,
+                                elapsed,
+                                currentPlaybackSpeed,
+                                boundedMaxPosition,
+                            )
 
                         if (sampleUpdated) {
                             sampleUpdated = false

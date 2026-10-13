@@ -206,10 +206,14 @@ class LrcredLyricsProviderTest {
                         "/api/v1" -> {
                             respond(searchJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
                         }
+
                         "/s/1.ttml" -> {
                             respond(ttml, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/xml"))
                         }
-                        else -> error("Unexpected url: ${request.url}")
+
+                        else -> {
+                            error("Unexpected url: ${request.url}")
+                        }
                     }
                 }
 
@@ -226,12 +230,17 @@ class LrcredLyricsProviderTest {
                     )
 
                 val doc = assertNotNull(LyricsUtils.parseMlxDocument(lyrics))
-                assertEquals("Cruel Summer", doc.song?.title)
-                assertEquals("Taylor Swift", doc.song?.artist)
-                assertEquals(listOf("Taylor Swift", "Jack Antonoff"), doc.song?.songwriters)
+                assertEquals("Cruel Summer", doc.song.title)
+                assertEquals("Taylor Swift", doc.song.artist)
+                assertEquals(listOf("Taylor Swift", "Jack Antonoff"), doc.song.songwriters)
                 assertEquals(1, doc.lines.size)
                 assertEquals("Cruel summer", doc.lines[0].text)
-                assertTrue(doc.lines[0].words.orEmpty().isNotEmpty())
+                assertTrue(
+                    doc.lines[0]
+                        .words
+                        .orEmpty()
+                        .isNotEmpty(),
+                )
             }
         }
 
@@ -279,10 +288,14 @@ class LrcredLyricsProviderTest {
                                 respond(fallbackSearch, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
                             }
                         }
+
                         "/s/2.ttml" -> {
                             respond(ttml, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/xml"))
                         }
-                        else -> error("Unexpected url: ${request.url}")
+
+                        else -> {
+                            error("Unexpected url: ${request.url}")
+                        }
                     }
                 }
 

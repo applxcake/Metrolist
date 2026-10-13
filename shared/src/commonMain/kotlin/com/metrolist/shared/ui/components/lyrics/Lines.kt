@@ -225,8 +225,8 @@ fun ActiveLyricsLineContent(
         remember(prep, density) {
             with(density) {
                 prep.mainStyle.fontSize.toDp() * 1.2f +
-                        prep.secondaryStyle.fontSize.toDp() * 1.2f * prep.secondaryLineCount +
-                        4.dp * prep.secondaryLineCount
+                    prep.secondaryStyle.fontSize.toDp() * 1.2f * prep.secondaryLineCount +
+                    4.dp * prep.secondaryLineCount
             }
         }
     val contentWidth =
@@ -333,8 +333,11 @@ fun ActiveLyricsLineContent(
         translation?.let { translation ->
             Text(
                 text = translation,
-                style = (prep.translationStyle
-                    ?: secondaryStyle).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
+                style =
+                    (
+                        prep.translationStyle
+                            ?: secondaryStyle
+                    ).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
                 textAlign = alignment,
                 maxLines = maxLines,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -393,10 +396,10 @@ private class ActiveLinePrep(
             val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
             val showSyllableRomanization =
                 isWordAnimationEnabled &&
-                        romanized != null &&
-                        entry.hasTimedRomanization() &&
-                        syllableRomanizationSetting &&
-                        !isRtlText(displayText)
+                    romanized != null &&
+                    entry.hasTimedRomanization() &&
+                    syllableRomanizationSetting &&
+                    !isRtlText(displayText)
             val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
             return ActiveLinePrep(
                 romanized = romanized,
@@ -459,13 +462,14 @@ private class LineLookState(
     val alpha: Float
         get() = segment.let { mix(it.from.alpha, it.to.alpha, fraction(it.clock.value, it.alphaMs)) }
     val translationAlpha: Float
-        get() = segment.let {
-            mix(
-                it.from.translationAlpha,
-                it.to.translationAlpha,
-                fraction(it.clock.value, it.alphaMs)
-            )
-        }
+        get() =
+            segment.let {
+                mix(
+                    it.from.translationAlpha,
+                    it.to.translationAlpha,
+                    fraction(it.clock.value, it.alphaMs),
+                )
+            }
     val focusedAlpha: Float
         get() = segment.let { mix(it.from.focusedAlpha, it.to.focusedAlpha, fraction(it.clock.value, it.alphaMs)) }
     val visibility: Float
@@ -770,9 +774,9 @@ internal fun InlineLyricsLine(
 
             val isSyllableRomanizationActive =
                 isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
-                        hasTimedRoman &&
-                        Settings.shared.lyricsSyllableRomanizationEnabled &&
-                        !isRtlContent
+                    hasTimedRoman &&
+                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                    !isRtlContent
 
             val mainContent: @Composable () -> Unit = {
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {

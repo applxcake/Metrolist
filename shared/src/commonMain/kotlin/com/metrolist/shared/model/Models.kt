@@ -492,7 +492,9 @@ enum class LyricsProvider {
         fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
-            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder || parsed == preLrcredDefaultUserOrder) {
+            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder ||
+                parsed == preLrcredDefaultUserOrder
+            ) {
                 return userConfigurable
             }
             val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }

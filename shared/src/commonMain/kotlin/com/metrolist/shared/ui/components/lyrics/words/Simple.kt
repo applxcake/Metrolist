@@ -120,7 +120,7 @@ internal fun SimpleWordAnimation(
             remember(textLayoutResult) {
                 BooleanArray(lineCount) { i ->
                     textLayoutResult.getParagraphDirection(i) ==
-                            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
                 }
             }
 
@@ -263,10 +263,15 @@ internal fun SimpleWordAnimation(
                     val li = textLayoutResult.getLineForOffset(safeStart)
                     val eli = textLayoutResult.getLineForOffset(safeEnd)
                     val hStart = textLayoutResult.getHorizontalPosition(safeStart, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(
-                        end,
-                        true
-                    ) else textLayoutResult.getLineRight(li)
+                    val hEnd =
+                        if (li == eli) {
+                            textLayoutResult.getHorizontalPosition(
+                                end,
+                                true,
+                            )
+                        } else {
+                            textLayoutResult.getLineRight(li)
+                        }
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -364,8 +369,8 @@ internal fun SimpleWordAnimation(
                             textLayoutResult.getLineForOffset(
                                 s.startOffset.coerceIn(
                                     0,
-                                    maxOf(0, formattedMainText.length - 1)
-                                )
+                                    maxOf(0, formattedMainText.length - 1),
+                                ),
                             )
                         } else {
                             -1
@@ -381,14 +386,16 @@ internal fun SimpleWordAnimation(
                                     textLayoutResult.getLineForOffset(
                                         nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                                     )
-                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
-                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
+                                val sOffset =
+                                    minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
+                                val eOffset =
+                                    maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
                                 nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
                             }
                         } else {
@@ -447,7 +454,7 @@ internal fun SimpleWordAnimation(
                             withContext(FixedMotionDurationScale) {
                                 animState.globalX.animateTo(
                                     sgEnd,
-                                    tween(durationMillis = remainingMs, easing = LinearEasing)
+                                    tween(durationMillis = remainingMs, easing = LinearEasing),
                                 )
                             }
                         }

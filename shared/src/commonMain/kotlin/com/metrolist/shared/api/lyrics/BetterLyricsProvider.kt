@@ -112,7 +112,9 @@ internal fun parseTtmlToMlx(
                     if (name == "agent") {
                         val id = child.getAttribute("xml:id")
                         if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
-                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters" || name == "sourceMetadata" || name == "sourcemetadata") {
+                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters" || name == "sourceMetadata" ||
+                        name == "sourcemetadata"
+                    ) {
                         extractSongwriters(child, songwriters)
                     }
                 }
@@ -129,6 +131,7 @@ internal fun parseTtmlToMlx(
 
         if (sortedLines.isEmpty()) {
             val plainLines = mutableListOf<String>()
+
             fun collectPlain(element: XmlElement) {
                 if (element.localName == "p") {
                     val text = element.textContent.trim()
@@ -531,7 +534,10 @@ private fun extractSongwriters(
 ) {
     for (child in element.children) {
         val name = child.localName
-        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata" || name == "sourceMetadata" || name == "sourcemetadata") {
+        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata" ||
+            name == "sourceMetadata" ||
+            name == "sourcemetadata"
+        ) {
             extractSongwriters(child, out)
         } else if (name == "songwriter" || name == "songWriter") {
             val writer = child.textContent.trim()

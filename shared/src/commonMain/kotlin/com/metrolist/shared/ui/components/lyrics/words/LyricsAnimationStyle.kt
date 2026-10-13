@@ -58,7 +58,7 @@ fun WordLevelLyrics(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean =
         Settings.shared.lyricsRomanizationEnabled &&
-                Settings.shared.lyricsSyllableRomanizationEnabled,
+            Settings.shared.lyricsSyllableRomanizationEnabled,
     prewarmMasks: Boolean = isActiveLine,
 ) {
     val ranges = remember(words) { shapingWordRanges(words) }

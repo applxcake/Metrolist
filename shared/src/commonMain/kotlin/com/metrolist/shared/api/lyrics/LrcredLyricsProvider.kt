@@ -173,13 +173,13 @@ class LrcredLyricsProvider(
         ).takeIf { it.isNotBlank() }
     }
 
-    private fun cleanVideoTitle(title: String): String =
-        title.replace(VIDEO_TAG_REMOVAL, "").trim()
+    private fun cleanVideoTitle(title: String): String = title.replace(VIDEO_TAG_REMOVAL, "").trim()
 
     internal companion object {
         fun normalize(str: String?): String {
             if (str.isNullOrBlank()) return ""
-            return str.lowercase()
+            return str
+                .lowercase()
                 .replace(NON_ALPHANUMERIC_OR_SPACE, " ")
                 .replace(MULTIPLE_SPACES, " ")
                 .trim()
@@ -196,7 +196,8 @@ class LrcredLyricsProvider(
 
         fun extractArtists(str: String?): List<String> {
             if (str.isNullOrBlank()) return emptyList()
-            return str.split(ARTIST_DELIMITER)
+            return str
+                .split(ARTIST_DELIMITER)
                 .map { normalize(it) }
                 .filter { it.isNotEmpty() }
         }

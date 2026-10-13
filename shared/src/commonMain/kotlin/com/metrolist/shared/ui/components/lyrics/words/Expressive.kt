@@ -132,7 +132,7 @@ internal fun ExpressiveWordAnimation(
             remember(textLayoutResult) {
                 BooleanArray(lineCount) { i ->
                     textLayoutResult.getParagraphDirection(i) ==
-                            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
                 }
             }
 
@@ -312,7 +312,7 @@ internal fun ExpressiveWordAnimation(
                 reconstructedWords,
                 alignedSyllables,
                 lyricStyle,
-                isBackground
+                isBackground,
             ) {
                 val metaList = mutableListOf<ClusterMeta>()
                 var i = 0
@@ -333,10 +333,15 @@ internal fun ExpressiveWordAnimation(
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, formattedMainText.length - 1))
                     val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(
-                        end,
-                        true
-                    ) else textLayoutResult.getLineRight(li)
+                    val hEnd =
+                        if (li == eli) {
+                            textLayoutResult.getHorizontalPosition(
+                                end,
+                                true,
+                            )
+                        } else {
+                            textLayoutResult.getLineRight(li)
+                        }
                     val x = minOf(hStart, hEnd)
                     val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
@@ -598,7 +603,7 @@ internal fun ExpressiveWordAnimation(
                                 val startProgress =
                                     ((currentPosition - ssMs).toFloat() / (seMs - ssMs).coerceAtLeast(1)).coerceIn(
                                         0f,
-                                        1f
+                                        1f,
                                     )
                                 anim.snapTo(startProgress)
                                 val remainingMs =
@@ -645,8 +650,8 @@ internal fun ExpressiveWordAnimation(
                             textLayoutResult.getLineForOffset(
                                 s.startOffset.coerceIn(
                                     0,
-                                    maxOf(0, formattedMainText.length - 1)
-                                )
+                                    maxOf(0, formattedMainText.length - 1),
+                                ),
                             )
                         } else {
                             -1
@@ -662,14 +667,16 @@ internal fun ExpressiveWordAnimation(
                                     textLayoutResult.getLineForOffset(
                                         nextSyl.startOffset.coerceIn(0, maxOf(0, formattedMainText.length - 1)),
                                     )
-                                val sOffset = minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
-                                val eOffset = maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
-                                    0,
-                                    formattedMainText.length
-                                )
+                                val sOffset =
+                                    minOf(currentSyl.startOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
+                                val eOffset =
+                                    maxOf(currentSyl.endOffset, nextSyl.startOffset).coerceIn(
+                                        0,
+                                        formattedMainText.length,
+                                    )
                                 nextLineIdx > lineIdx || formattedMainText.substring(sOffset, eOffset).contains('\n')
                             }
                         } else {
@@ -727,7 +734,7 @@ internal fun ExpressiveWordAnimation(
                             withContext(FixedMotionDurationScale) {
                                 animState.globalX.animateTo(
                                     sgEnd,
-                                    tween(durationMillis = remainingMs, easing = LinearEasing)
+                                    tween(durationMillis = remainingMs, easing = LinearEasing),
                                 )
                             }
                         }
@@ -748,7 +755,7 @@ internal fun ExpressiveWordAnimation(
             } else {
                 animState.colorState.animateTo(
                     targetCS,
-                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy)
+                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
@@ -759,7 +766,7 @@ internal fun ExpressiveWordAnimation(
             } else {
                 animState.simpleState.animateTo(
                     targetSS,
-                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy)
+                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
@@ -897,14 +904,18 @@ internal fun ExpressiveWordAnimation(
                     val vc = clusters[idx]
                     val wDurMs = (vc.wordEndMs - vc.wordStartMs).toFloat()
                     val len =
-                        if (vc.syllableIndex != -1) sylTextLen[vc.syllableIndex] else (vc.end - vc.start).coerceAtLeast(
-                            1
-                        )
+                        if (vc.syllableIndex != -1) {
+                            sylTextLen[vc.syllableIndex]
+                        } else {
+                            (vc.end - vc.start).coerceAtLeast(
+                                1,
+                            )
+                        }
                     val impactRatio = wDurMs / len
                     (
-                            ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                                    ((wDurMs - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
-                            ).coerceIn(0f, 1f)
+                        ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
+                            ((wDurMs - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
+                    ).coerceIn(0f, 1f)
                 }
             }
 
@@ -1108,11 +1119,11 @@ internal fun ExpressiveWordAnimation(
                                 val base = groupPos * baseScalePerSegment
                                 val springPart =
                                     peakScale *
-                                            (
-                                                    1f -
-                                                            kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) *
-                                                            (1f - sungFactor)
-                                                    )
+                                        (
+                                            1f -
+                                                kotlin.math.exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) *
+                                                (1f - sungFactor)
+                                        )
                                 crescendoDeltaX = base + springPart
                                 crescendoDeltaY = base + springPart
                             }
