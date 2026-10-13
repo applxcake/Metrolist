@@ -5,11 +5,15 @@
 
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
+import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +21,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.mp.KoinPlatform
@@ -36,39 +43,91 @@ object AlbumLikeState {
     fun toggleAlbumLike(
         album: AlbumItem,
         songs: List<SongItem>,
+        onResult: (Result<Boolean>) -> Unit,
     ) {
-        scope.launch(Dispatchers.Default) {
-            runCatching {
-                val db = KoinPlatform.getKoin().get<MusicDatabase>()
-                db.toggleAlbumLiked(album, songs)
-            }
+        scope.launch {
+            val result =
+                withContext(Dispatchers.Default) {
+                    try {
+                        val db = KoinPlatform.getKoin().get<MusicDatabase>()
+                        Result.success(db.toggleAlbumLiked(album, songs, GlobalYouTubeRepository.instance))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+            onResult(result)
         }
     }
 }
 
+private val albumBookmarkMutex = Mutex()
+
 internal suspend fun MusicDatabase.toggleAlbumLiked(
     album: AlbumItem,
     songs: List<SongItem>,
-) = withDatabaseTransaction {
-    val dao = dao()
-    val existing = dao.album(album.id).first()?.album
-    val duration = songs.sumOf { it.duration?.coerceIn(0L, Int.MAX_VALUE.toLong()) ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    val entity =
-        existing ?: AlbumEntity(
-            id = album.id,
-            playlistId = album.playlistId,
-            title = album.title,
-            year = album.year?.toIntOrNull(),
-            thumbnailUrl = album.thumbnail,
-            songCount = songs.size,
-            duration = duration,
-            explicit = album.isExplicit,
-        )
-    dao.upsert(
-        entity.copy(
-            songCount = entity.songCount.takeIf { it > 0 } ?: songs.size,
-            duration = entity.duration.takeIf { it > 0 } ?: duration,
-            bookmarkedAt = if (entity.bookmarkedAt == null) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
-        ),
-    )
-}
+    repository: YouTubeRepository,
+): Boolean =
+    albumBookmarkMutex.withLock {
+        val existing = dao().album(album.id).first()?.album
+        val liked = existing?.bookmarkedAt == null
+        var playlistId = album.playlistId?.takeIf { it.isNotBlank() } ?: existing?.playlistId?.takeIf { it.isNotBlank() }
+        if (repository.canManagePlaylists()) {
+            if (playlistId == null) {
+                playlistId =
+                    repository
+                        .getAlbum(album.id, loadAllPages = false)
+                        ?.album
+                        ?.playlistId
+                        ?.takeIf { it.isNotBlank() }
+            }
+            repository.setPlaylistSaved(checkNotNull(playlistId), liked).getOrThrow()
+        }
+        withDatabaseTransaction {
+            val dao = dao()
+            val current = dao.album(album.id).first()?.album
+            val duration =
+                songs
+                    .sumOf { song -> song.duration?.coerceIn(0L, Int.MAX_VALUE.toLong()) ?: 0L }
+                    .coerceAtMost(Int.MAX_VALUE.toLong())
+                    .toInt()
+            val entity =
+                current ?: AlbumEntity(
+                    id = album.id,
+                    playlistId = playlistId,
+                    title = album.title,
+                    year = album.year?.toIntOrNull(),
+                    thumbnailUrl = album.thumbnail,
+                    songCount = songs.size,
+                    duration = duration,
+                    explicit = album.isExplicit,
+                )
+            dao.upsert(
+                entity.copy(
+                    playlistId = playlistId ?: entity.playlistId,
+                    songCount = entity.songCount.takeIf { it > 0 } ?: songs.size,
+                    duration = entity.duration.takeIf { it > 0 } ?: duration,
+                    bookmarkedAt = if (liked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+                ),
+            )
+            if (album.artists.isNotEmpty()) {
+                dao.clearAlbumArtists(album.id)
+                album.artists.distinctBy { it.id?.takeIf(String::isNotBlank) ?: it.name }.forEachIndexed { index, artist ->
+                    val artistId = artist.id?.takeIf { it.isNotBlank() } ?: "LA:${album.id}:$index"
+                    val stored = dao.getArtistById(artistId)
+                    dao.upsert(
+                        stored?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: stored.thumbnailUrl)
+                            ?: ArtistEntity(
+                                id = artistId,
+                                name = artist.name,
+                                thumbnailUrl = artist.thumbnail,
+                                isLocal = artist.id.isNullOrBlank(),
+                            ),
+                    )
+                    dao.upsert(AlbumArtistMap(album.id, artistId, index))
+                }
+            }
+        }
+        liked
+    }

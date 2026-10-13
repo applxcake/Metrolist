@@ -1,5 +1,6 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.PlaylistItem
@@ -71,7 +72,7 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
     val entity =
         (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
             name = playlist.title,
-            browseId = requestedId.removePrefix("VL"),
+            browseId = (existing?.browseId ?: requestedId).removePrefix("VL"),
             thumbnailUrl = playlist.thumbnail,
             isEditable = playlist.isEditable || existing?.isEditable == true,
             remoteSongCount = songs.size,
@@ -85,4 +86,19 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
         dao.upsertHistorySong(song)
         dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
     }
+}
+
+suspend fun MusicDatabase.loadAndCachePlaylist(
+    repository: YouTubeRepository,
+    id: String,
+): Map<String, List<YTItem>> {
+    val remoteId = dao().findPlaylistEntity(id)?.browseId ?: id
+    val page =
+        repository.completePlaylistPage(
+            repository.getPlaylistPageData(remoteId, applyContentFilters = false),
+            applyContentFilters = false,
+        )
+    val header = checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem)
+    cacheRemotePlaylist(id, header, page.songs)
+    return page.sections
 }

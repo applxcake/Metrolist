@@ -45,22 +45,32 @@ internal object YouTubeRadioParser {
                 ?.get("playlistPanelRenderer")
                 ?.jsonObject
 
-        val queueContents =
+        val queuePanel =
             panelRenderer
-                ?.get("contents")
-                ?.jsonArray
                 ?: response["continuationContents"]
                     ?.jsonObject
                     ?.get("playlistPanelContinuation")
                     ?.jsonObject
-                    ?.get("contents")
-                    ?.jsonArray
+        val queueContents = queuePanel?.get("contents")?.jsonArray
 
         val songs =
             queueContents
                 ?.mapNotNull { item -> runCatching { parsePlaylistPanelItem(item.jsonObject) }.getOrNull() }
                 .orEmpty()
-        val continuation = queueContents?.findContinuationToken()
+        val continuations = queuePanel?.get("continuations")
+        val continuation =
+            continuations
+                ?.jsonArray
+                ?.firstNotNullOfOrNull {
+                    it.jsonObject["nextRadioContinuationData"]
+                        ?.jsonObject
+                        ?.get("continuation")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.takeIf(String::isNotBlank)
+                }
+                ?: continuations.findContinuationToken()
+                ?: queueContents.findContinuationToken()
         val chips =
             queueRenderer
                 ?.get("subHeaderChipCloud")

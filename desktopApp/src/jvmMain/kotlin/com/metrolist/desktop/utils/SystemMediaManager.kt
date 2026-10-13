@@ -145,7 +145,7 @@ object SystemMediaManager {
             }
 
             is MediaControlEvent.SetVolume -> {
-                PlayerState.setVolumeLevel(event.volume.toFloat())
+                applySystemVolume(event.volume, PlayerState::setVolumeLevel)
             }
 
             is MediaControlEvent.OpenUri -> {
@@ -174,4 +174,13 @@ object SystemMediaManager {
             mutex.withLock { MediaControlService.detach() }
         }
     }
+}
+
+internal fun applySystemVolume(
+    requested: Double,
+    setAppVolume: (Float) -> Unit,
+) {
+    if (!requested.isFinite()) return
+    val volume = requested.coerceIn(0.0, 1.0).toFloat()
+    setAppVolume(volume)
 }

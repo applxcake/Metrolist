@@ -381,11 +381,7 @@ class SongDownloadManager(
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints = song.toContentHints().forAudioDownload()
         val quality = resolveAudioQuality()
-        return if (refresh) {
-            resolver.refresh(song.id, hints, quality, sourceSong = song)
-        } else {
-            resolver.resolve(song.id, hints, quality, sourceSong = song)
-        }
+        return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }
 
     private fun resolveAudioQuality(): AudioQuality =

@@ -4,10 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.AlbumLikeState
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.AlbumViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,10 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import timber.log.Timber
-import kotlin.time.Clock
 
 class AlbumViewModel(
     val albumId: String? = null,
@@ -59,40 +57,38 @@ class AlbumViewModel(
         album: AlbumItem,
         songs: List<SongItem>,
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val dao = database.dao()
-            val existing = dao.album(album.id).first()?.album
-            val bookmarkedAt =
-                if (existing?.bookmarkedAt == null) {
-                    Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                } else {
-                    null
+        if (savingFavorite) return
+        savingFavorite = true
+        val cursor = albumPage.value?.takeIf { it.album.id == album.id }?.playlistPage
+        AlbumLikeState.toggleAlbumLike(album, songs) { result ->
+            savingFavorite = false
+            result
+                .onSuccess { liked ->
+                    if (selectedAlbumId.value == album.id) _isFavorite.value = liked
+                    if (shouldAutoDownloadLikedAlbum(liked, Settings.shared.autoDownloadOnLike, songs.size)) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            try {
+                                val allSongs = cursor?.let { GlobalYouTubeRepository.instance.completePlaylistPage(it).songs } ?: songs
+                                downloadManager.downloadAll(allSongs)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.w("Unable to load album for automatic download type=%s", e::class.simpleName)
+                            }
+                        }
+                    }
+                }.onFailure {
+                    _favoriteFailed.value = true
                 }
-            dao.upsert(
-                (
-                    existing ?: AlbumEntity(
-                        id = album.id,
-                        playlistId = album.playlistId,
-                        title = album.title,
-                        year = album.year?.toIntOrNull(),
-                        thumbnailUrl = album.thumbnail,
-                        songCount = songs.size,
-                        duration = songs.sumOf { it.duration ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                        explicit = album.isExplicit,
-                    )
-                ).copy(bookmarkedAt = bookmarkedAt),
-            )
-            _isFavorite.value = bookmarkedAt != null
-            if (shouldAutoDownloadLikedAlbum(bookmarkedAt != null, Settings.shared.autoDownloadOnLike, songs.size)) {
-                try {
-                    downloadManager.downloadAll(sharedViewModel.allSongs())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.w("Unable to load album for automatic download type=%s", e::class.simpleName)
-                }
-            }
         }
+    }
+
+    private var savingFavorite = false
+    private val _favoriteFailed = MutableStateFlow(false)
+    val favoriteFailed = _favoriteFailed.asStateFlow()
+
+    fun consumeFavoriteFailure() {
+        _favoriteFailed.value = false
     }
 
     private fun refreshFavorite(albumId: String) {

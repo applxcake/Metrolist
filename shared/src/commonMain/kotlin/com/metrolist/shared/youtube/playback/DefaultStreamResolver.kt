@@ -52,6 +52,7 @@ class DefaultStreamResolver(
     private val resolveTimeoutMs: Long = DEFAULT_RESOLVE_TIMEOUT_MS,
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
+    private val localAudioSource: LocalAudioSource? = null,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -183,6 +184,14 @@ class DefaultStreamResolver(
         return resolveInternal(videoId, hints, audioQuality, sourceSong, refresh = true)
     }
 
+    override suspend fun resolveRemote(
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+        sourceSong: SongItem?,
+        refresh: Boolean,
+    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, sourceSong, refresh, preferLocal = false)
+
     override suspend fun reportPlaybackFailure(
         videoId: String,
         clientName: String?,
@@ -278,7 +287,12 @@ class DefaultStreamResolver(
         audioQuality: AudioQuality,
         sourceSong: SongItem?,
         refresh: Boolean,
+        preferLocal: Boolean = true,
     ): PlaybackResource {
+        // Recheck storage before signed URL reuse: a download can finish between plays.
+        if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
+            localAudioSource?.resolve(videoId, sourceSong)?.let { return it }
+        }
         val sessionFingerprint = playbackSessionFingerprint()
         val sessionIdentityFingerprint = playbackSessionIdentityFingerprint()
         val scope = networkState()

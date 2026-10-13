@@ -706,9 +706,6 @@ fun AutoPlaylistScreen(
                                 sortDirection = likedSortDirection,
                                 reorderMode = likedReorderMode,
                                 canReorder = true,
-                                reorderEnabled =
-                                    likedSort == PlaylistSongSort.ORIGINAL ||
-                                        (likedSort == PlaylistSongSort.DATE_ADDED && likedSortDirection == SortDirection.ASCENDING),
                                 onSortChange = {
                                     likedSort = it
                                     Settings.shared.playlistSongSort = it

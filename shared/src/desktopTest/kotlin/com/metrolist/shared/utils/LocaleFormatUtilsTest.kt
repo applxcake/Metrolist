@@ -1,5 +1,13 @@
 package com.metrolist.shared.utils
 
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.file_size_unit_byte
+import com.metrolist.shared.generated.resources.file_size_unit_gigabyte
+import com.metrolist.shared.generated.resources.file_size_unit_kilobyte
+import com.metrolist.shared.generated.resources.file_size_unit_megabyte
+import com.metrolist.shared.generated.resources.file_size_unit_terabyte
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,9 +19,30 @@ class LocaleFormatUtilsTest {
         try {
             Locale.setDefault(Locale.GERMANY)
             assertEquals("1,25", formatPlaybackSpeed(1.25))
-            assertEquals("1,5 KB", formatFileSize(1536))
+            assertEquals("1,5 KB", formatFileSize(1536, FileSizeUnits("B", "KB", "MB", "GB", "TB")))
         } finally {
             Locale.setDefault(previous)
         }
     }
+
+    @Test
+    fun fileSizeUnitsResolveFromTheResourceLocale() =
+        runTest {
+            val previous = Locale.getDefault()
+            try {
+                Locale.setDefault(Locale.FRANCE)
+                val units =
+                    FileSizeUnits(
+                        getString(Res.string.file_size_unit_byte),
+                        getString(Res.string.file_size_unit_kilobyte),
+                        getString(Res.string.file_size_unit_megabyte),
+                        getString(Res.string.file_size_unit_gigabyte),
+                        getString(Res.string.file_size_unit_terabyte),
+                    )
+                assertEquals(FileSizeUnits("o", "ko", "Mo", "Go", "To"), units)
+                assertEquals("1,5 Mo", formatFileSize(1536L * 1024, units))
+            } finally {
+                Locale.setDefault(previous)
+            }
+        }
 }

@@ -960,14 +960,6 @@ private fun ArtistSectionContent(
             }
         }
     } else {
-        val itemWidth =
-            if (isWide) {
-                210.dp
-            } else if (isMedium) {
-                160.dp
-            } else {
-                currentGridThumbnailHeight()
-            }
         val imageSize =
             if (isWide) {
                 200.dp
@@ -985,7 +977,7 @@ private fun ArtistSectionContent(
         ) {
             itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
                 LaunchedEffect(item.id, (item as? AlbumItem)?.songCount) { onItemsVisible?.invoke(listOf(item)) }
-                Box(Modifier.width(itemWidth)) {
+                Box(Modifier.width(imageSize)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },

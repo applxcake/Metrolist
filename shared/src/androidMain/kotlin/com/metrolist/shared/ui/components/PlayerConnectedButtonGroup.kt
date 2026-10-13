@@ -200,7 +200,7 @@ actual fun PlayerConnectedButtonGroup(
                         checked = action.checked == true,
                         onCheckedChange = { action.onClick() },
                         enabled = action.enabled,
-                        shapes = shapes,
+                        shapes = shapes.withStaticCorners(),
                         contentPadding =
                             if (action.text != null) {
                                 PaddingValues(horizontal = 8.dp)

@@ -36,9 +36,11 @@ import com.metrolist.shared.model.PlaylistPresentation
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.preparePlaylistPresentation
+import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
+import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -53,12 +55,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import java.util.IdentityHashMap
-import kotlin.time.Clock
 
 class PlaylistViewModel(
     playlistId: String? = null,
@@ -144,6 +143,13 @@ class PlaylistViewModel(
 
     init {
         viewModelScope.launch {
+            PlaylistChanges.flow.collect { changedId ->
+                val id = _playlistId.value ?: return@collect
+                val remoteId = database.dao().findPlaylistEntity(id)?.browseId ?: id
+                if (_playlistId.value == id && remoteId.removePrefix("VL") == changedId) loadPlaylist(id)
+            }
+        }
+        viewModelScope.launch {
             snapshotFlow { _songs.value to presentationOptions.value }.collectLatest { (songs, options) ->
                 if (songs === preparedSongs && options == preparedOptions) return@collectLatest
                 val (prepared, indices) =
@@ -212,7 +218,10 @@ class PlaylistViewModel(
 
                         val page =
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
+                                GlobalYouTubeRepository.instance.getPlaylistPageData(
+                                    localEntity?.browseId ?: id,
+                                    applyContentFilters = false,
+                                )
                             }
                         val data = page.sections
                         if (data.isEmpty()) {
@@ -255,12 +264,7 @@ class PlaylistViewModel(
                 try {
                     playlistLoadJob?.join()
                     pageLoadJob?.join()
-                    var pagesLoaded = 0
                     while (_page.value?.hasMore == true && _errorMessage.value == null) {
-                        if (pagesLoaded++ >= 50) {
-                            _errorMessage.value = getString(Res.string.error_unknown)
-                            break
-                        }
                         searchPageJob = loadMore(Int.MAX_VALUE, retry = true) ?: break
                         if (!searchPageJob.joinSuccessfully()) {
                             _errorMessage.value = getString(Res.string.error_unknown)
@@ -502,45 +506,27 @@ class PlaylistViewModel(
         _operationState.value = _operationState.value.copy(message = null)
     }
 
+    private var bookmarkJob: Job? = null
+
     fun toggleFavorite() {
+        if (bookmarkJob?.isActive == true) return
         val id = _playlistId.value ?: return
         val playlist = _playlistInfo.value ?: return
         val bookmarked = !_isFavorite.value
-        _isFavorite.value = bookmarked
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val dao = database.dao()
-                val existing = dao.findPlaylistEntity(id)
-                val bookmarkedAt =
-                    if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
-                dao.upsert(
-                    existing?.copy(
-                        name = playlist.title,
-                        browseId = existing.browseId ?: id.removePrefix("VL"),
-                        thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
-                        remoteSongCount = if (_page.value?.hasMore == true) existing.remoteSongCount else _playlistTrackCount.value,
-                        playEndpointParams = playlist.playEndpointParams,
-                        radioEndpointParams = playlist.radioEndpointParams,
-                        isEditable = playlist.isEditable,
-                        description = playlist.description,
-                        bookmarkedAt = bookmarkedAt,
-                    ) ?: PlaylistEntity(
-                        name = playlist.title,
-                        browseId = id.removePrefix("VL"),
-                        isEditable = playlist.isEditable,
-                        bookmarkedAt = bookmarkedAt,
-                        remoteSongCount = _playlistTrackCount.value.takeUnless { _page.value?.hasMore == true },
-                        playEndpointParams = playlist.playEndpointParams,
-                        thumbnailUrl = playlist.thumbnail,
-                        radioEndpointParams = playlist.radioEndpointParams,
-                        isAutoSync = true,
-                        description = playlist.description,
-                    ),
-                )
-            } catch (e: Exception) {
-                _isFavorite.value = !bookmarked
+        val songCount = _playlistTrackCount.value.takeUnless { _page.value?.hasMore == true }
+        bookmarkJob =
+            viewModelScope.launch {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        setStoredPlaylistBookmarked(database, GlobalYouTubeRepository.instance, id, playlist, bookmarked, songCount)
+                    }
+                if (_playlistId.value != id) return@launch
+                if (result.isSuccess) {
+                    _isFavorite.value = bookmarked
+                } else {
+                    _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+                }
             }
-        }
     }
 
     fun moveDisplayedSong(

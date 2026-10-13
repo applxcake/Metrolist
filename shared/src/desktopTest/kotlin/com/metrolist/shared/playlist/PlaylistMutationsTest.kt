@@ -12,9 +12,12 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.state.toggleAlbumLiked
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -29,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -45,6 +49,90 @@ import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
+    @Test
+    fun remoteBookmarksSaveAndUnsaveCanonicalIdsAndFailuresLeaveLocalStateUntouched() =
+        withDatabase { database ->
+            var fail = true
+            val engine =
+                MockEngine {
+                    respondJson("{}", if (fail) HttpStatusCode.Forbidden else HttpStatusCode.OK)
+                }
+            val repository = authenticatedRepository(engine)
+            val playlist = PlaylistItem(id = "VLPLsaved", title = "Saved", thumbnail = null, author = null)
+            assertTrue(setStoredPlaylistBookmarked(database, repository, playlist.id, playlist, true, 250).isFailure)
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+            fail = false
+            setStoredPlaylistBookmarked(database, repository, playlist.id, playlist, true, 250).getOrThrow()
+            val saved = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertTrue(saved.bookmarkedAt != null)
+            assertEquals("PLsaved", saved.browseId)
+            assertEquals(250, saved.remoteSongCount)
+            fail = true
+            assertTrue(setStoredPlaylistBookmarked(database, repository, playlist.id, playlist, false, null).isFailure)
+            assertEquals(saved, database.dao().findPlaylistEntity(playlist.id))
+            fail = false
+            setStoredPlaylistBookmarked(database, repository, saved.id, playlist, false, null).getOrThrow()
+            assertNull(database.dao().findPlaylistEntity(saved.id)?.bookmarkedAt)
+            assertEquals(
+                "/youtubei/v1/like/removelike",
+                engine.requestHistory
+                    .last()
+                    .url.encodedPath,
+            )
+            engine.requestHistory.forEach { request ->
+                val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                assertEquals("PLsaved", body["target"]!!.jsonObject["playlistId"]!!.jsonPrimitive.content)
+            }
+        }
+
+    @Test
+    fun signedOutBookmarksAndSignedInLocalBookmarksNeverCallYouTube() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Local bookmarks must not issue requests") }
+            val playlist = PlaylistItem(id = "PLsignedout", title = "Saved", thumbnail = null, author = null)
+            val repository = YouTubeRepository(InnerTube(HttpClient(engine)))
+            setStoredPlaylistBookmarked(database, repository, playlist.id, playlist, true, null).getOrThrow()
+            assertTrue(database.dao().findPlaylistEntity(playlist.id)?.bookmarkedAt != null)
+            val local = createStoredLocalPlaylist(database, "Local").getOrThrow()
+            setStoredPlaylistBookmarked(
+                database,
+                authenticatedRepository(engine),
+                local.id,
+                playlist.copy(id = local.id, isLocal = true),
+                false,
+                0,
+            ).getOrThrow()
+            assertNull(database.dao().findPlaylistEntity(local.id)?.browseId)
+            assertTrue(engine.requestHistory.isEmpty())
+        }
+
+    @Test
+    fun albumBookmarksSaveCanonicalPlaylistAndKeepMetadataOnFailure() =
+        withDatabase { database ->
+            var fail = false
+            val engine = MockEngine { respondJson("{}", if (fail) HttpStatusCode.Forbidden else HttpStatusCode.OK) }
+            val repository = authenticatedRepository(engine)
+            val album = AlbumItem("MPREalbum", "Album", null, listOf(ArtistTiny("UCartist", "Artist")), "2026", "OLAKalbum")
+            assertTrue(database.toggleAlbumLiked(album, emptyList(), repository))
+            val saved = database.dao().album(album.id).first()!!
+            assertEquals(listOf("Artist"), saved.artists.map { it.name })
+            val body = Json.parseToJsonElement((engine.requestHistory.single().body as TextContent).text).jsonObject
+            assertEquals("OLAKalbum", body["target"]!!.jsonObject["playlistId"]!!.jsonPrimitive.content)
+            fail = true
+            assertTrue(runCatching { database.toggleAlbumLiked(album, emptyList(), repository) }.isFailure)
+            assertEquals(saved, database.dao().album(album.id).first())
+            fail = false
+            assertFalse(database.toggleAlbumLiked(album, emptyList(), repository))
+            assertNull(
+                database
+                    .dao()
+                    .album(album.id)
+                    .first()
+                    ?.album
+                    ?.bookmarkedAt,
+            )
+        }
+
     @Test
     fun localPlaylistsNeverResolveToRemoteMutationIds() {
         assertNull(remotePlaylistId(PlaylistEntity(id = "LP123", name = "Local", isLocal = true), "LP123"))
@@ -831,49 +919,65 @@ class PlaylistMutationsTest {
     @Test
     fun remoteAddCommitsLocallyOnlyAfterRemoteSuccess() =
         withDatabase { database ->
-            val playlist = PlaylistEntity(id = "stored-add", name = "Remote", browseId = "VLPLadd", remoteSongCount = 0)
-            database.dao().insert(playlist)
-            val engine =
-                MockEngine { request ->
-                    assertTrue(request.url.encodedPath in listOf("/youtubei/v1/browse", "/youtubei/v1/browse/edit_playlist"))
-                    assertTrue(
-                        database
-                            .dao()
-                            .playlistSongs(playlist.id)
-                            .first()
-                            .isEmpty(),
-                    )
-                    assertNull(database.dao().getSongById("add-song"))
-                    if (request.url.encodedPath.endsWith("/browse/edit_playlist")) {
-                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
-                        val action = body["actions"]!!.jsonArray.single().jsonObject
-                        assertEquals("PLadd", body["playlistId"]?.jsonPrimitive?.content)
-                        assertEquals("ACTION_ADD_VIDEO", action["action"]?.jsonPrimitive?.content)
-                        assertEquals("add-song", action["addedVideoId"]?.jsonPrimitive?.content)
-                        respondJson(PLAYLIST_EDIT_SUCCEEDED)
-                    } else {
-                        respondJson("{}")
+            coroutineScope {
+                val playlist = PlaylistEntity(id = "stored-add", name = "Remote", browseId = "VLPLadd", remoteSongCount = 0)
+                database.dao().insert(playlist)
+                val engine =
+                    MockEngine { request ->
+                        assertTrue(request.url.encodedPath in listOf("/youtubei/v1/browse", "/youtubei/v1/browse/edit_playlist"))
+                        assertTrue(
+                            database
+                                .dao()
+                                .playlistSongs(playlist.id)
+                                .first()
+                                .isEmpty(),
+                        )
+                        assertNull(database.dao().getSongById("add-song"))
+                        if (request.url.encodedPath.endsWith("/browse/edit_playlist")) {
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            val action = body["actions"]!!.jsonArray.single().jsonObject
+                            assertEquals("PLadd", body["playlistId"]?.jsonPrimitive?.content)
+                            assertEquals("ACTION_ADD_VIDEO", action["action"]?.jsonPrimitive?.content)
+                            assertEquals("add-song", action["addedVideoId"]?.jsonPrimitive?.content)
+                            respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                        } else {
+                            respondJson("{}")
+                        }
                     }
-                }
 
-            assertTrue(
-                addSongToStoredPlaylist(
-                    database,
-                    authenticatedRepository(engine),
-                    playlist.id,
-                    createSongItem("add-song", "Song", null),
-                ).isSuccess,
-            )
+                val notification =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        PlaylistChanges.flow.first().also {
+                            assertEquals(
+                                listOf("add-song"),
+                                database
+                                    .dao()
+                                    .playlistSongs(playlist.id)
+                                    .first()
+                                    .map { it.song.id },
+                            )
+                        }
+                    }
+                assertTrue(
+                    addSongToStoredPlaylist(
+                        database,
+                        authenticatedRepository(engine),
+                        playlist.id,
+                        createSongItem("add-song", "Song", null),
+                    ).isSuccess,
+                )
 
-            assertEquals(
-                listOf("add-song"),
-                database
-                    .dao()
-                    .playlistSongs(playlist.id)
-                    .first()
-                    .map { it.song.id },
-            )
-            assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+                assertEquals(
+                    listOf("add-song"),
+                    database
+                        .dao()
+                        .playlistSongs(playlist.id)
+                        .first()
+                        .map { it.song.id },
+                )
+                assertEquals("PLadd", withTimeout(5_000) { notification.await() })
+                assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+            }
         }
 
     @Test

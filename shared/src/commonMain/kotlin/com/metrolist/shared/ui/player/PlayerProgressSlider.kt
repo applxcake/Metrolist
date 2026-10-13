@@ -39,9 +39,10 @@ internal fun PlayerProgressSlider(
     progressColor: Color? = null,
 ) {
     val active = LocalPlayerContentActive.current
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
-    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive()
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    val positionActive = LocalPlayerPositionActive.current
+    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive(positionActive)
+    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
     val isProgressAnimating = active && isPlaying && !isPlaybackLoading
     val progress =
         if (duration > 0L) {
@@ -49,7 +50,7 @@ internal fun PlayerProgressSlider(
         } else {
             0f
         }
-    val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive()
+    val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive(positionActive)
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()

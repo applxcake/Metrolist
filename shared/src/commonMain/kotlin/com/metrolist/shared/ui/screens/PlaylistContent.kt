@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
@@ -68,6 +69,7 @@ fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
     artworkSongs: List<SongItem> = songs,
+    hasMoreSongs: Boolean = false,
     previewThumbnail: String? = null,
     loadingHeader: (@Composable () -> Unit)? = null,
     paginationContent: (@Composable () -> Unit)? = null,
@@ -112,6 +114,16 @@ fun PlaylistContent(
     onEdit: (() -> Unit)? = null,
 ) {
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
+    val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
+    val songCountLabel =
+        reportedSongCount?.toIntOrNull()?.let { text.songCount(it) }
+            ?: reportedSongCount
+            ?: if (hasMoreSongs) {
+                stringResource(Res.string.partial_song_count, text.songCount(artworkSongs.size))
+            } else {
+                text.songCount(artworkSongs.size)
+            }
+
     var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     val isSearchOpen = searchOpen ?: internalSearchOpen
     val setSearchOpen: (Boolean) -> Unit = { if (searchOpen != null) onSearchOpenChange(it) else internalSearchOpen = it }
@@ -235,7 +247,7 @@ fun PlaylistContent(
                                 onDownload = onDownload,
                                 playLabel = text.play,
                                 shuffleLabel = text.shuffle,
-                                songCountLabel = text.songCount(songs.size),
+                                songCountLabel = songCountLabel,
                                 fallbackIcon = fallbackIcon,
                                 isFavorite = isFavorite,
                                 onFavorite = onAddToLibrary,
@@ -426,7 +438,7 @@ fun PlaylistContent(
                                     onDownload = onDownload,
                                     playLabel = text.play,
                                     shuffleLabel = text.shuffle,
-                                    songCountLabel = text.songCount(songs.size),
+                                    songCountLabel = songCountLabel,
                                     fallbackIcon = fallbackIcon,
                                     isMedium = isMedium,
                                     isFavorite = isFavorite,

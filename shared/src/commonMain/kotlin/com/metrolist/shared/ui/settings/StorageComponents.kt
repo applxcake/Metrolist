@@ -49,7 +49,7 @@ import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
-import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -72,6 +72,7 @@ fun StorageSummary(
     totalBytes: Long,
     loading: Boolean,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (loading) {
             val calculating = stringResource(Res.string.calculating)

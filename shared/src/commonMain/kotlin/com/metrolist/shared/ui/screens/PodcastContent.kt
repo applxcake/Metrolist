@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,13 +36,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +68,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.episode_actions
 import com.metrolist.shared.generated.resources.episode_duration_hours
 import com.metrolist.shared.generated.resources.episode_duration_minutes
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.no_episode_description
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_latest
@@ -85,6 +89,7 @@ import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableText
+import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -92,6 +97,7 @@ import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 @Composable
 fun PodcastContent(
@@ -258,18 +264,38 @@ private fun PodcastHeader(
         }
     }
     val actions: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.play_latest), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.play_latest))
             }
-            FilledTonalButton(onClick = onToggleSaved, enabled = !isSaving, modifier = Modifier.weight(1f)) {
-                if (isSaving) {
-                    ContainedLoadingIndicator(Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+            val saveLabel = stringResource(if (page.saved) Res.string.saved else Res.string.save)
+            val loadingLabel = stringResource(Res.string.loading)
+            FilledTonalButton(
+                onClick = onToggleSaved,
+                enabled = !isSaving,
+                modifier =
+                    Modifier.semantics {
+                        if (isSaving) {
+                            contentDescription = saveLabel
+                            stateDescription = loadingLabel
+                        }
+                    },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(saveLabel, modifier = Modifier.alpha(if (isSaving) 0f else 1f))
+                    if (isSaving) {
+                        ContainedLoadingIndicator(
+                            Modifier.size(18.dp),
+                        )
+                    }
                 }
-                Text(stringResource(if (page.saved) Res.string.saved else Res.string.save), maxLines = 1)
             }
             FilledTonalIconButton(onClick = onMenuClick) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))

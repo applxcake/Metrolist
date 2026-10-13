@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -68,7 +67,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.shared.constants.GridRowSpacing
 import com.metrolist.shared.constants.GridScreenPadding
@@ -95,7 +96,10 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.LibraryContentSort
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryGridPinch
+import com.metrolist.shared.settings.LibrarySorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
@@ -110,6 +114,8 @@ import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.viewmodels.LibraryPresentation
@@ -170,14 +176,12 @@ fun LibraryContent(
     isLoading: Boolean,
     isGridView: Boolean,
     selectedFilter: LibraryFilter?,
-    sortType: LibrarySortType,
     manualOrder: String,
     topPadding: Dp,
     compactGrid: Boolean,
     useGridItemSize: Boolean = true,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
-    onSortTypeChange: (LibrarySortType) -> Unit,
     onManualOrderChange: (String) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String) -> Unit,
@@ -197,7 +201,10 @@ fun LibraryContent(
 ) {
     val rootActive = LocalRootContentActive.current
 
-    val sortDirection = Settings.shared.librarySortDirection
+    val sortingFilter = selectedFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
+    val sorting = Settings.shared.librarySorting(sortingFilter)
+    val sortType = LibrarySortType.valueOf(sorting.sort.name)
+    val sortDirection = sorting.direction
     val gridColumns = Settings.shared.libraryGridColumns
     val pinchColumns = if (useGridItemSize) Settings.shared.libraryPinchColumns else 0
     val sizedGrid = isGridView && useGridItemSize && pinchColumns == 0
@@ -300,7 +307,6 @@ fun LibraryContent(
                         onSearchToggle = onSearchToggle,
                         onFilterChange = onFilterChange,
                         onGridViewChange = onGridViewChange,
-                        onSortTypeChange = onSortTypeChange,
                     )
                 }
                 if (onSearchQueryChange != null) {
@@ -471,18 +477,17 @@ private fun LibraryHeader(
     onSearchToggle: () -> Unit,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
-    onSortTypeChange: (LibrarySortType) -> Unit,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
-    val ascending = Settings.shared.librarySortDirection == SortDirection.ASCENDING
+    var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
+    val sortingFilter = selectedFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
+    val sorting = Settings.shared.librarySorting(sortingFilter)
+    val ascending = sorting.direction == SortDirection.ASCENDING
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipShelf(
             options = LibraryFilter.entries.filterNot { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts },
             selectedOption = selectedFilter,
-            onSelectionChange = { filter ->
-                onFilterChange(filter)
-                if (!sortType.isAvailableFor(filter)) onSortTypeChange(LibrarySortType.RECENTLY_ADDED)
-            },
+            onSelectionChange = onFilterChange,
             label = { text.filterLabels.getValue(it) },
             // Match Home screen ChipShelf top padding
             modifier = Modifier.padding(top = 1.dp),
@@ -495,7 +500,7 @@ private fun LibraryHeader(
             Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
+            Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(onClick = { sortExpanded = true }) {
@@ -512,12 +517,10 @@ private fun LibraryHeader(
                             colors = ButtonDefaults.filledTonalButtonColors(),
                             elevation = ButtonDefaults.filledTonalButtonElevation(),
                             onClick = {
-                                Settings.shared.librarySortDirection =
-                                    if (ascending) {
-                                        SortDirection.DESCENDING
-                                    } else {
-                                        SortDirection.ASCENDING
-                                    }
+                                Settings.shared.setLibrarySorting(
+                                    sortingFilter,
+                                    sorting.copy(direction = if (ascending) SortDirection.DESCENDING else SortDirection.ASCENDING),
+                                )
                             },
                             enabled = sortType != LibrarySortType.MANUAL,
                             modifier =
@@ -553,25 +556,20 @@ private fun LibraryHeader(
                         }
                     },
                 )
-                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                    LibrarySortType.entries.filter { it.isAvailableFor(selectedFilter) }.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = text.sortLabels.getValue(option),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            onClick = {
-                                Settings.shared.librarySortDirection = option.defaultDirection
-                                onSortTypeChange(option)
-                                sortExpanded = false
-                            },
+                ExpressiveSelectionMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false },
+                    anchorOffset = sortMenuOffset,
+                    options = LibrarySortType.entries.filter { it.isAvailableFor(selectedFilter) },
+                    selectedOption = sortType,
+                    optionLabel = { text.sortLabels.getValue(it) },
+                    onOptionSelected = { option ->
+                        Settings.shared.setLibrarySorting(
+                            sortingFilter,
+                            LibrarySorting(LibraryContentSort.valueOf(option.name), option.defaultDirection),
                         )
-                    }
-                }
+                    },
+                )
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onSearchToggle) {

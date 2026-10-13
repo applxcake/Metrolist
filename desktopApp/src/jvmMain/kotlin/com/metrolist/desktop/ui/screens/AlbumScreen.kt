@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
@@ -54,6 +55,7 @@ import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
@@ -66,6 +68,8 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -108,7 +112,15 @@ fun AlbumScreen(
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
-            onFavorite = { AlbumLikeState.toggleAlbumLike(album, songs) },
+            onFavorite = {
+                AlbumLikeState.toggleAlbumLike(album, songs) { result ->
+                    if (result.isFailure) {
+                        AppState.scope.launch {
+                            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+                        }
+                    }
+                }
+            },
             onArtistClick = { ArtistState.fetchArtistData(it) },
             onTrackClick = { song, _ -> PlayerState.playTrack(song, displayedSongs) },
             onTrackMenuClick = {
@@ -116,7 +128,7 @@ fun AlbumScreen(
                 songMenu.open()
             },
             listState = listState,
-            contentPadding = PaddingValues(top = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
             description = page.description,

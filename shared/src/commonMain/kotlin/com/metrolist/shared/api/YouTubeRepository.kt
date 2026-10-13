@@ -39,6 +39,9 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.loadStoredAlbum
+import com.metrolist.shared.db.storeAlbumPage
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -59,8 +62,11 @@ import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
@@ -176,7 +182,7 @@ fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
         }
 
     val namedTracks = (get("Tracks").orEmpty() + get("Continuation").orEmpty()).asSongs()
-    if (namedTracks.isNotEmpty()) return namedTracks.distinctBy { it.id }
+    if (namedTracks.isNotEmpty()) return namedTracks.distinctBy { it.id to it.playlistSetVideoId }
 
     return entries
         .asSequence()
@@ -189,7 +195,7 @@ fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
                 is EpisodeItem -> item.toSongItem()
                 else -> null
             }
-        }.distinctBy { it.id }
+        }.distinctBy { it.id to it.playlistSetVideoId }
         .toList()
 }
 
@@ -228,6 +234,7 @@ internal fun JsonObject.searchContinuationShelf(): SearchContinuationShelf? {
 
 class YouTubeRepository(
     private val innerTube: InnerTube,
+    private val database: () -> MusicDatabase? = { null },
 ) {
     companion object {
         private const val TAG = "YouTubeRepository"
@@ -414,25 +421,27 @@ class YouTubeRepository(
         params: String? = null,
         requestSession: InnerTube.SessionSnapshot = innerTube.sessionSnapshot(),
     ): PaginationResult<YTItem> {
+        val voteRevision = SongLikeState.voteObservationRevision()
         requireCurrentSession(requestSession)
         val httpResponse =
             innerTube
                 .browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = params, setLogin = true)
         requireCurrentSession(requestSession)
         check(httpResponse.status.isSuccess()) { "Library browse failed with HTTP ${httpResponse.status.value}" }
-        val first = parseBrowseResponse(httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+        val first = parseBrowseResponse(httpResponse.browseResponseWithVotes(innerTube, requestSession, voteRevision))
         requireCurrentSession(requestSession)
         return collectPages(
             initial = ParsedPage(first.sections.values.flatten(), first.continuation, first.continuationAmbiguous),
             maxRequests = Int.MAX_VALUE,
         ) { continuation ->
+            val continuationRevision = SongLikeState.voteObservationRevision()
             requireCurrentSession(requestSession)
             val nextResponse =
                 innerTube
                     .browse(YouTubeClient.WEB_REMIX, continuation = continuation, setLogin = true)
             requireCurrentSession(requestSession)
             check(nextResponse.status.isSuccess()) { "Library continuation failed with HTTP ${nextResponse.status.value}" }
-            val next = parseBrowseResponse(nextResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+            val next = parseBrowseResponse(nextResponse.browseResponseWithVotes(innerTube, requestSession, continuationRevision))
             requireCurrentSession(requestSession)
             ParsedPage(next.sections.values.flatten(), next.continuation, next.continuationAmbiguous)
         }
@@ -532,6 +541,7 @@ class YouTubeRepository(
         applyContentFilters: Boolean = true,
     ): PlaylistPage {
         val id = playlistId.toPlaylistBrowseId()
+        val voteRevision = SongLikeState.voteObservationRevision()
         val requestSession = innerTube.sessionSnapshot()
         return try {
             requireCurrentSession(requestSession)
@@ -544,8 +554,7 @@ class YouTubeRepository(
                     )
             requireCurrentSession(requestSession)
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
-            val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            requireCurrentSession(requestSession)
+            val response = httpResponse.browseResponseWithVotes(innerTube, requestSession, voteRevision)
             val parsed = parseBrowseResponse(response)
 
             val sections = YouTubePlaylistParser.parsePlaylistSections(response, parsed, playlistId)
@@ -568,7 +577,6 @@ class YouTubeRepository(
     ): PlaylistPage {
         var page = initial
         while (page.hasMore) {
-            check(page.seen.size < 50) { "Playlist pagination limit reached" }
             page = continuePlaylistPage(page, applyContentFilters)
         }
         return page
@@ -576,7 +584,7 @@ class YouTubeRepository(
 
     suspend fun getPlaylistPlaybackPage(playlistId: String): PlaylistPage {
         var page = getPlaylistPageData(playlistId, applyContentFilters = false)
-        while (page.songs.isEmpty() && page.hasMore && page.seen.size < 50) {
+        while (page.songs.isEmpty() && page.hasMore) {
             page = continuePlaylistPage(page, applyContentFilters = false)
         }
         return page
@@ -587,12 +595,12 @@ class YouTubeRepository(
         applyContentFilters: Boolean = true,
     ): PlaylistPage {
         val branch = page.pending.firstOrNull() ?: return page
+        val voteRevision = SongLikeState.voteObservationRevision()
         requireCurrentSession(page.session)
         val response = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = branch.token, setLogin = true)
         requireCurrentSession(page.session)
         check(response.status.isSuccess()) { "Playlist continuation failed with HTTP ${response.status.value}" }
-        val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
-        requireCurrentSession(page.session)
+        val parsed = parseBrowseResponse(response.browseResponseWithVotes(innerTube, page.session, voteRevision))
         val sections = page.sections.toMutableMap()
         parsed.sections.forEach { (title, items) ->
             val inheritedTitle = if (title == "Continuation") branch.sectionTitle ?: title else title
@@ -613,6 +621,9 @@ class YouTubeRepository(
                 pending = pending,
                 seen = seen,
             ).withAlbumMetadata()
+            .also { updated ->
+                updated.album?.let { album -> database()?.storeAlbumPage(AlbumPage(album, updated.songs, playlistPage = updated)) }
+            }
     }
 
     suspend fun playlistSongIds(playlistId: String): Set<String> =
@@ -784,6 +795,28 @@ class YouTubeRepository(
     suspend fun getAlbum(
         albumId: String,
         loadAllPages: Boolean = true,
+    ): AlbumPage? {
+        val remote = if (PlaybackNetworkStateStore.current.connected) getRemoteAlbum(albumId, loadAllPages) else null
+        if (remote != null) {
+            database()?.storeAlbumPage(remote)
+            return remote
+        }
+        val local = database()?.loadStoredAlbum(albumId)?.let(BlockedContent::filterAlbumPage) ?: return null
+        return local.copy(
+            playlistPage =
+                PlaylistPage(
+                    sections = mapOf("songs" to local.songs),
+                    pending = emptyList(),
+                    seen = emptySet(),
+                    session = innerTube.sessionSnapshot(),
+                    album = local.album,
+                ),
+        )
+    }
+
+    private suspend fun getRemoteAlbum(
+        albumId: String,
+        loadAllPages: Boolean,
     ): AlbumPage? {
         return try {
             val requestSession = innerTube.sessionSnapshot()
@@ -1017,9 +1050,8 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun likeVideo(videoId: String) {
+    suspend fun likeVideo(videoId: String): Boolean =
         runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
-    }
 
     internal suspend fun likeVideos(
         videoIds: List<String>,
@@ -1045,13 +1077,11 @@ class YouTubeRepository(
         return SongVoteBatchResult(authenticated = true, succeededIds = succeeded)
     }
 
-    suspend fun dislikeVideo(videoId: String) {
+    suspend fun dislikeVideo(videoId: String): Boolean =
         runSongVote { session -> innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
-    }
 
-    suspend fun unlikeVideo(videoId: String) {
+    suspend fun unlikeVideo(videoId: String): Boolean =
         runSongVote { session -> innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
-    }
 
     private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse): Boolean =
         runSongVote(innerTube.sessionSnapshot(), request)
@@ -1288,6 +1318,11 @@ class YouTubeRepository(
 
     fun canManagePlaylists(): Boolean = playlistEdits.canManagePlaylists()
 
+    suspend fun setPlaylistSaved(
+        playlistId: String,
+        saved: Boolean,
+    ): Result<Unit> = playlistEdits.setPlaylistSaved(playlistId, saved)
+
     private suspend fun resolvePlaylistEditability(
         playlistId: String,
         requestSession: InnerTube.SessionSnapshot,
@@ -1362,7 +1397,11 @@ class YouTubeRepository(
         playlistId: String,
         videoId: String,
         allowDuplicate: Boolean = true,
-    ): Result<Unit> = playlistEdits.addToPlaylist(playlistId, videoId, allowDuplicate)
+        notifyChange: Boolean = true,
+    ): Result<Unit> =
+        playlistEdits.addToPlaylist(playlistId, videoId, allowDuplicate).also {
+            if (it.isSuccess && notifyChange) PlaylistChanges.notifyChanged(playlistId)
+        }
 
     suspend fun movePlaylistSong(
         playlistId: String,
@@ -1399,6 +1438,7 @@ class YouTubeRepository(
         continuation: String? = null,
     ): JsonObject {
         val session = innerTube.sessionSnapshot()
+        val voteRevision = SongLikeState.voteObservationRevision()
         val key = NextRequestKey(session, videoId, playlistId, params, continuation)
         while (true) {
             val request = CompletableDeferred<JsonObject>()
@@ -1420,6 +1460,9 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Next request failed with HTTP ${response.status.value}" }
                 val body = response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
                 requireCurrentSession(session)
+                if (session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
+                    SongLikeState.reconcileRemoteVotes(parseSongVotes(body), voteRevision)
+                }
                 return body.also(request::complete)
             } catch (error: Throwable) {
                 request.completeExceptionally(error)

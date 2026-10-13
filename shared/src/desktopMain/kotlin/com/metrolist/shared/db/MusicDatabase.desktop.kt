@@ -134,8 +134,9 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     return getDesktopDatabaseBuilder(dbFile)
 }
 
-internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<MusicDatabase> =
-    Room
+internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<MusicDatabase> {
+    checkDesktopDatabaseVersion(dbFile)
+    return Room
         .databaseBuilder<MusicDatabase>(
             name = dbFile.absolutePath,
         ).setDriver(JdbcSQLiteDriver())
@@ -159,3 +160,4 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             MIGRATION_51_52,
             MIGRATION_52_53,
         )
+}

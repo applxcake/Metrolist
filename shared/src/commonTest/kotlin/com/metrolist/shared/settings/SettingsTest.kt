@@ -23,6 +23,43 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun changingStartupCategoryResetsSavedFilterButNavigationKeepsIt() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.libraryFilter = LibraryFilterType.PLAYLISTS
+        settings.updateDefaultOpenTab("ALBUMS")
+        assertEquals("ALBUMS", Settings(backing).defaultOpenTab)
+        assertEquals(LibraryFilterType.DEFAULT, Settings(backing).libraryFilter)
+        settings.libraryFilter = LibraryFilterType.ARTISTS
+        settings.updateDefaultOpenTab("ALBUMS")
+        assertEquals(LibraryFilterType.ARTISTS, Settings(backing).libraryFilter)
+    }
+
+    @Test
+    fun librarySortPairsMigrateIndependentlyAndSurviveRestartAndBackup() {
+        val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
+        val settings = Settings(backing)
+        settings.librarySortDirection = SortDirection.DESCENDING
+        val legacy = LibrarySorting(LibraryContentSort.NAME, SortDirection.DESCENDING)
+        LibraryFilterType.entries.forEach { assertEquals(legacy, settings.librarySorting(it)) }
+        val playlists = LibrarySorting(LibraryContentSort.NAME, SortDirection.ASCENDING)
+        val albums = LibrarySorting(LibraryContentSort.RECENTLY_ADDED, SortDirection.DESCENDING)
+        settings.setLibrarySorting(LibraryFilterType.PLAYLISTS, playlists)
+        settings.setLibrarySorting(LibraryFilterType.ALBUMS, albums)
+        settings.setLibrarySorting(LibraryFilterType.DEFAULT, albums)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(settings, Settings(backing), restored)) {
+            assertEquals(playlists, loaded.librarySorting(LibraryFilterType.PLAYLISTS))
+            assertEquals(albums, loaded.librarySorting(LibraryFilterType.ALBUMS))
+            assertEquals(albums, loaded.librarySorting(LibraryFilterType.ALL))
+            assertEquals(legacy, loaded.librarySorting(LibraryFilterType.ARTISTS))
+            assertEquals(legacy, loaded.librarySorting(LibraryFilterType.OWNED))
+            assertEquals(legacy, loaded.librarySorting(LibraryFilterType.PODCASTS))
+        }
+    }
+
+    @Test
     fun existingLibrarySortKeepsItsDirectionUntilChanged() {
         val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
         val settings = Settings(backing)

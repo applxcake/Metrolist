@@ -107,6 +107,17 @@ interface SongDao {
 
     @Transaction
     @Query(
+        """
+        SELECT song.* FROM song
+        LEFT JOIN song_album_map m ON m.songId = song.id AND m.albumId = :albumId
+        WHERE song.albumId = :albumId OR m.albumId = :albumId
+        ORDER BY m.`index` IS NULL, m.`index`, song.rowid
+        """,
+    )
+    fun storedAlbumSongs(albumId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
         "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY title",
     )
     fun artistSongsByNameAsc(artistId: String): Flow<List<Song>>
@@ -592,6 +603,9 @@ interface SongDao {
 
     @Upsert
     suspend fun upsert(map: SongAlbumMap)
+
+    @Query("DELETE FROM album_artist_map WHERE albumId = :albumId")
+    suspend fun clearAlbumArtists(albumId: String)
 
     @Upsert
     suspend fun upsert(map: AlbumArtistMap)

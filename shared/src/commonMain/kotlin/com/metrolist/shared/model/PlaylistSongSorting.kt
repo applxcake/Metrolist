@@ -15,6 +15,8 @@ enum class SortDirection {
     DESCENDING,
 }
 
+fun PlaylistSongSort.allowsReordering(): Boolean = this == PlaylistSongSort.ORIGINAL
+
 fun List<SongItem>.sortedForPlaylist(
     sort: PlaylistSongSort,
     direction: SortDirection,

@@ -54,6 +54,32 @@ internal class YouTubePlaylistEdits(
 
     fun canManagePlaylists(): Boolean = innerTube.hasSapCookieAuth()
 
+    suspend fun setPlaylistSaved(
+        playlistId: String,
+        saved: Boolean,
+    ): Result<Unit> =
+        try {
+            val session = innerTube.sessionSnapshot()
+            runQueuedPlaylistEdit {
+                require(innerTube.hasSapCookieAuth(session))
+                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
+                val id = playlistId.removePrefix("VL")
+                val response =
+                    if (saved) {
+                        innerTube.likePlaylist(YouTubeClient.WEB_REMIX, id)
+                    } else {
+                        innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, id, session)
+                    }
+                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
+                check(response.status.isSuccess())
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
     suspend fun createPlaylist(title: String): Result<String> =
         try {
             require(canManagePlaylists()) { "YouTube Music sign-in is required" }

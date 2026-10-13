@@ -31,21 +31,24 @@ class PlayerPresentationPolicyTest {
         val resumedCollapsed = resolvePlayerContentState(false, false, true, false)
 
         assertTrue(foreground.isActive)
+        assertTrue(foreground.isPositionActive)
         assertTrue(background.isVisible)
         assertTrue(background.isSettled)
         assertFalse(background.isActive)
+        assertFalse(background.isPositionActive)
         assertEquals(foreground, resumed)
-        assertEquals(PlayerContentState(false, false, false), collapsedInBackground)
+        assertEquals(PlayerContentState(false, false, false, false), collapsedInBackground)
         assertEquals(collapsedInBackground, resumedCollapsed)
     }
 
     @Test
-    fun sheetTransitionsRetainContentWithoutActivatingPlaybackWork() {
+    fun sheetTransitionsResumePositionSamplesWithoutActivatingAnimationClocks() {
         for (screenVisible in listOf(true, false)) {
             val transitioning = resolvePlayerContentState(true, false, screenVisible, false)
             assertTrue(transitioning.isVisible)
             assertFalse(transitioning.isSettled)
             assertFalse(transitioning.isActive)
+            assertEquals(screenVisible, transitioning.isPositionActive)
         }
     }
 
@@ -53,11 +56,11 @@ class PlayerPresentationPolicyTest {
     fun collapsedAndPictureInPicturePlayersDoNotRetainExpandedContent() {
         for (screenVisible in listOf(true, false)) {
             assertEquals(
-                PlayerContentState(false, false, false),
+                PlayerContentState(false, false, false, false),
                 resolvePlayerContentState(false, false, screenVisible, false),
             )
             assertEquals(
-                PlayerContentState(false, false, false),
+                PlayerContentState(false, false, false, false),
                 resolvePlayerContentState(true, true, screenVisible, true),
             )
         }

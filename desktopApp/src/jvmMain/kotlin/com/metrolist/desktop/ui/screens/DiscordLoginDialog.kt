@@ -12,17 +12,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.AwtWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.auth.DiscordLoginNavigation
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
-import com.metrolist.shared.discord.DiscordAuthResult
+import com.metrolist.desktop.web.LinuxWebViewCanvas
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
@@ -39,9 +43,17 @@ import io.github.kdroidfilter.webview.web.WebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import java.awt.Dimension
+import java.awt.KeyboardFocusManager
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import javax.swing.JDialog
+import javax.swing.WindowConstants
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun DiscordLoginDialog(
@@ -53,9 +65,44 @@ fun DiscordLoginDialog(
         remember {
             runCatching { prepareDesktopWebViewDataDirectory().absolutePath }
         }
-    var hasCompleted by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val webKitAvailable = rememberLinuxWebKitAvailable()
+    val currentOnComplete by rememberUpdatedState(onComplete)
+    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val navigation =
+        remember(session, coroutineScope) {
+            DiscordLoginNavigation(
+                session = session,
+                scope = coroutineScope,
+                exchangeCode = { code ->
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            DiscordRpcManager.auth.exchangeCode(
+                                code = code,
+                                verifier = session.pkceVerifier,
+                                state = session.state,
+                                expectedState = session.state,
+                            )
+                        }
+                    DiscordRpcManager.storeAndConnect(
+                        accessToken = result.accessToken,
+                        refreshToken = result.refreshToken,
+                        expiresInSec = result.expiresInSec,
+                    )
+                },
+                onComplete = { currentOnComplete() },
+                onDismissRequest = { currentOnDismissRequest() },
+            )
+        }
+    if (OsUtil.isLinux && webKitAvailable && webViewDataDirectory.isSuccess) {
+        LinuxDiscordLoginWindow(
+            session = session,
+            dataDirectory = webViewDataDirectory.getOrThrow(),
+            navigation = navigation,
+            onDismissRequest = onDismissRequest,
+        )
+        return
+    }
 
     DialogWindow(
         onCloseRequest = onDismissRequest,
@@ -85,51 +132,6 @@ fun DiscordLoginDialog(
                     webSettings.customUserAgentString = buildBrowserUserAgent()
                 }
 
-            fun handleUrl(url: String) {
-                if (hasCompleted) return
-
-                if (url.startsWith(session.redirectUri)) {
-                    hasCompleted = true
-
-                    val uri = java.net.URI(url)
-                    val query = uri.query ?: ""
-                    val params =
-                        query.split("&").filter { it.contains("=") }.associate {
-                            val parts = it.split("=", limit = 2)
-                            parts[0] to parts[1]
-                        }
-
-                    val code = params["code"]
-                    val state = params["state"]
-
-                    if (code != null && state != null) {
-                        coroutineScope.launch {
-                            try {
-                                val result =
-                                    withContext(Dispatchers.IO) {
-                                        DiscordRpcManager.auth.exchangeCode(
-                                            code = code,
-                                            verifier = session.pkceVerifier,
-                                            state = state,
-                                            expectedState = session.state,
-                                        )
-                                    }
-                                DiscordRpcManager.storeAndConnect(
-                                    accessToken = result.accessToken,
-                                    refreshToken = result.refreshToken,
-                                    expiresInSec = result.expiresInSec,
-                                )
-                                onComplete()
-                            } catch (_: Exception) {
-                                onDismissRequest()
-                            }
-                        }
-                    } else {
-                        onDismissRequest()
-                    }
-                }
-            }
-
             val navigator =
                 rememberWebViewNavigator(
                     requestInterceptor =
@@ -137,15 +139,12 @@ fun DiscordLoginDialog(
                             override fun onInterceptUrlRequest(
                                 request: WebRequest,
                                 navigator: WebViewNavigator,
-                            ): WebRequestInterceptResult {
-                                if (request.url.startsWith(session.redirectUri)) {
-                                    coroutineScope.launch {
-                                        handleUrl(request.url)
-                                    }
-                                    return WebRequestInterceptResult.Reject
+                            ): WebRequestInterceptResult =
+                                if (navigation.onNavigate(request.url)) {
+                                    WebRequestInterceptResult.Allow
+                                } else {
+                                    WebRequestInterceptResult.Reject
                                 }
-                                return WebRequestInterceptResult.Allow
-                            }
                         },
                 )
 
@@ -153,7 +152,7 @@ fun DiscordLoginDialog(
                 snapshotFlow { webViewState.lastLoadedUrl }
                     .collect { url ->
                         if (url != null) {
-                            handleUrl(url)
+                            navigation.onNavigate(url)
                         }
                     }
             }
@@ -165,6 +164,68 @@ fun DiscordLoginDialog(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LinuxDiscordLoginWindow(
+    session: DiscordAuthSession,
+    dataDirectory: String,
+    navigation: DiscordLoginNavigation,
+    onDismissRequest: () -> Unit,
+) {
+    val title = stringResource(Res.string.sign_in_discord)
+    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val density = LocalDensity.current
+    val owner = remember { KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow }
+    var webView: LinuxWebViewCanvas? by remember { mutableStateOf(null) }
+
+    AwtWindow(
+        create = {
+            JDialog(owner, title).apply {
+                defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
+                addWindowListener(
+                    object : WindowAdapter() {
+                        override fun windowClosing(event: WindowEvent) {
+                            currentOnDismissRequest()
+                        }
+                    },
+                )
+                val panel =
+                    LinuxWebViewCanvas(
+                        initialUrl = session.authorizeUrl,
+                        userAgent = buildBrowserUserAgent(),
+                        dataDirectory = dataDirectory,
+                        onNavigate = navigation::onNavigate,
+                        onFailure = { currentOnDismissRequest() },
+                    )
+                contentPane.add(panel)
+                val transform = graphicsConfiguration.defaultTransform
+                contentPane.preferredSize =
+                    Dimension(
+                        (with(density) { 600.dp.toPx() } / transform.scaleX).roundToInt(),
+                        (with(density) { 700.dp.toPx() } / transform.scaleY).roundToInt(),
+                    )
+                pack()
+                setLocationRelativeTo(owner)
+                webView = panel
+                isVisible = true
+            }
+        },
+        dispose = { dialog ->
+            webView = null
+            dialog.dispose()
+        },
+        update = { dialog -> dialog.title = title },
+    )
+
+    LaunchedEffect(webView) {
+        val panel = webView ?: return@LaunchedEffect
+        while (true) {
+            panel.updateWebView()
+            panel.currentUrl?.let(navigation::onNavigate)
+            delay(250.milliseconds)
         }
     }
 }

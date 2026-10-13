@@ -226,9 +226,9 @@ import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
-import com.metrolist.shared.utils.formatFileSize
 import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.HomeViewModel
@@ -282,6 +282,7 @@ fun MobileApp(
         onTokenLogin: () -> Unit,
     ) -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val onSwipeFeedback: (String) -> Unit = { message ->

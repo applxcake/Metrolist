@@ -46,6 +46,7 @@ import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -58,11 +59,14 @@ import com.metrolist.shared.generated.resources.delete_playlist_confirm
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.http_status_code
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
+import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -85,7 +89,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
-    if (PlaylistAlbumState.isPlaylistLoading) {
+    if (PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistData.isEmpty()) {
         LoadingScreen()
         return
     }
@@ -137,6 +141,28 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
+            header = {
+                PlaylistAlbumState.playlistLoadError?.let { error ->
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(stringResource(Res.string.playlist_unavailable), color = colorScheme.error)
+                        (error as? InnerTubeHttpException)?.status?.value?.let { status ->
+                            Text(stringResource(Res.string.http_status_code, status))
+                        }
+                        TextButton(
+                            enabled = !PlaylistAlbumState.isPlaylistLoading,
+                            onClick = {
+                                PlaylistAlbumState.selectedPlaylistId?.let { id ->
+                                    PlaylistAlbumState.fetchPlaylistData(
+                                        id,
+                                        PlaylistAlbumState.pendingPlaylistThumbnail,
+                                        addToHistory = false,
+                                    )
+                                }
+                            },
+                        ) { Text(stringResource(Res.string.retry)) }
+                    }
+                }
+            },
             onEdit =
                 if (isEditable) {
                     {

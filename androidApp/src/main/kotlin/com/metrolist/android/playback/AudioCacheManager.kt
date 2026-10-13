@@ -83,7 +83,7 @@ internal fun cacheableAudioResource(
     now: Instant = Clock.System.now(),
 ): PlaybackResource? =
     resource?.takeIf {
-        it.isDirectFile && it.profileId != "cached-audio" && !it.url.startsWith("file:") &&
+        (it.isDirectFile || it.isSabr) && it.profileId != "cached-audio" && !it.url.startsWith("file:") &&
             (it.expiresAt?.let { expiry -> expiry > now + 60.seconds } != false)
     }
 
@@ -191,8 +191,8 @@ class AudioCacheManager(
         resource: PlaybackResource? = null,
     ) = withContext(Dispatchers.IO) {
         if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
-        val directResource = cacheableAudioResource(resource) ?: return@withContext
-        val mvId = directResource.musicVideoId
+        val cacheResource = cacheableAudioResource(resource) ?: return@withContext
+        val mvId = cacheResource.musicVideoId
         val targetSong =
             if (mvId != null && mvId != song.id) {
                 song.copy(id = mvId)
@@ -207,7 +207,7 @@ class AudioCacheManager(
         }
 
         try {
-            storageLock.song(targetSong.id) { storeAudioFile(targetSong, directResource, KIND_CACHE) }
+            storageLock.song(targetSong.id) { storeAudioFile(targetSong, cacheResource, KIND_CACHE) }
             evictIfNeeded()
         } catch (e: Exception) {
             if (e is CancellationException) throw e

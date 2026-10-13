@@ -99,4 +99,11 @@
     <string name="home_action_app_bar">යෙදුම් තීරුව</string>
     <string name="home_action_account_menu">ගිණුම් මෙනුව</string>
     <string name="home_action_nowhere">කිසි තැනක නැත</string>
+    <string name="file_size_unit_byte">බයිට්</string>
+    <string name="file_size_unit_kilobyte">කිබ</string>
+    <string name="file_size_unit_megabyte">මෙබ</string>
+    <string name="file_size_unit_gigabyte">ගිබ</string>
+    <string name="file_size_unit_terabyte">ටෙබ</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

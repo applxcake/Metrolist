@@ -172,8 +172,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.formatDuration
-import com.metrolist.shared.utils.formatFileSize
 import dev.nucleusframework.share.ShareException
 import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
@@ -1210,6 +1210,7 @@ internal fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val playbackResource by PlayerState.player.currentPlaybackResource.collectAsState()
     val stream = playbackResource?.takeIf { it.videoId == song?.id }
 

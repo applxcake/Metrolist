@@ -47,6 +47,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.AlbumLikeState
@@ -148,7 +149,11 @@ internal fun MobileAlbumScreen(
                     }
                 },
                 onMoreOptions = { onMoreOptions(page.album) },
-                onFavorite = { AlbumLikeState.toggleAlbumLike(loaded.album, loaded.songs) },
+                onFavorite = {
+                    AlbumLikeState.toggleAlbumLike(loaded.album, loaded.songs) { result ->
+                        if (result.isFailure) onSwipeFeedback(errorText)
+                    }
+                },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
                 onTrackClick = { _, index -> playbackController.playQueue(page.songs, index) },
@@ -312,6 +317,11 @@ internal fun MobilePlaylistScreen(
 
     val blockedVersion by BlockedContent.version.collectAsState()
 
+    LaunchedEffect(playlistId) {
+        PlaylistChanges.flow.collect { changedId ->
+            if (playlistId.removePrefix("VL") == changedId) reloadKey++
+        }
+    }
     LaunchedEffect(playlistId, reloadKey) {
         isLoading = true
         loadError = null

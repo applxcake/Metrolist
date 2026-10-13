@@ -491,6 +491,7 @@ private fun WebViewContent(
     val navigator = rememberWebViewNavigator()
     val coroutineScope = rememberCoroutineScope()
     var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
+    var pendingAuthData by remember { mutableStateOf<AuthData?>(null) }
     var pendingAccounts by remember { mutableStateOf<List<AccountsListResponse.Account>?>(null) }
     var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
     var hasCompletedLogin by remember { mutableStateOf(false) }
@@ -551,6 +552,7 @@ private fun WebViewContent(
             }
 
         if (accounts.size > 1) {
+            pendingAuthData = authData
             pendingAccounts = accounts
             selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
             loginStage = LoginStage.SelectingAccount
@@ -640,22 +642,22 @@ private fun WebViewContent(
                         enabled = selectedAccount != null,
                         onClick = {
                             val account = selectedAccount ?: return@Button
-                            if (account.isSelected) {
-                                loginStage = LoginStage.Completing
-                                coroutineScope.launch {
-                                    val authData = extractAuthData() ?: return@launch
-                                    finalizeLogin(authData)
+                            val authData = pendingAuthData ?: return@Button
+                            loginStage = LoginStage.Completing
+                            coroutineScope.launch {
+                                if (!selectWebViewAccount(
+                                        authData,
+                                        account,
+                                        validateAndComplete = { finalizeLogin(it) },
+                                        navigate = { url ->
+                                            loginStage = LoginStage.SwitchingAccount
+                                            navigator.loadUrl(url)
+                                        },
+                                    )
+                                ) {
+                                    loginStage = LoginStage.SelectingAccount
+                                    validationFailed = true
                                 }
-                            } else {
-                                val signinUrl = account.signinUrl ?: return@Button
-                                val absoluteUrl =
-                                    when {
-                                        signinUrl.startsWith("http://") || signinUrl.startsWith("https://") -> signinUrl
-                                        signinUrl.startsWith("/") -> "https://music.youtube.com$signinUrl"
-                                        else -> "https://music.youtube.com/$signinUrl"
-                                    }
-                                loginStage = LoginStage.SwitchingAccount
-                                navigator.loadUrl(absoluteUrl)
                             }
                         },
                     ) { Text(stringResource(Res.string.continue_action)) }
@@ -728,6 +730,28 @@ internal fun AuthData.forAccount(account: AccountsListResponse.Account): AuthDat
             ?: account.pageId?.takeIf(String::isNotBlank)
             ?: return null
     return copy(dataSyncId = selectedDataSyncId)
+}
+
+internal suspend fun selectWebViewAccount(
+    authData: AuthData,
+    account: AccountsListResponse.Account,
+    validateAndComplete: suspend (AuthData) -> Unit,
+    navigate: (String) -> Unit,
+): Boolean {
+    val candidate = authData.forAccount(account)
+    if (candidate != null) {
+        validateAndComplete(candidate)
+        return true
+    }
+    val signinUrl = account.signinUrl?.takeIf(String::isNotBlank) ?: return false
+    val absoluteUrl =
+        when {
+            signinUrl.startsWith("http://") || signinUrl.startsWith("https://") -> signinUrl
+            signinUrl.startsWith("/") -> "https://music.youtube.com$signinUrl"
+            else -> "https://music.youtube.com/$signinUrl"
+        }
+    navigate(absoluteUrl)
+    return true
 }
 
 private const val LOGIN_WEBVIEW_INIT_SCRIPT =

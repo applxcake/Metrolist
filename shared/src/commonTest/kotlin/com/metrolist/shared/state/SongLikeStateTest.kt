@@ -1,5 +1,6 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.SongVote
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -44,11 +45,15 @@ class SongLikeStateTest {
     fun setUp() {
         backing = MapSettings()
         Settings.replaceSharedForTest(Settings(backing))
+        SongLikeState.refreshFromSettings()
         SongLikeState.replaceLikesFromRemote(emptyList())
     }
 
     @AfterTest
     fun tearDown() {
+        Settings.shared.pendingSongVotesJson = "{}"
+        Settings.shared.dislikedSongIds = ""
+        SongLikeState.refreshFromSettings()
         SongLikeState.replaceLikesFromRemote(emptyList())
         Settings.replaceSharedForTest(null)
     }
@@ -206,7 +211,7 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun firstRefreshMigratesThePersistedPreUpgradeOrder() {
+    fun firstRefreshUsesServerOrderForLegacySnapshots() {
         val first = testSong.copy(id = "first")
         val second = testSong.copy(id = "second")
         val added = testSong.copy(id = "added")
@@ -220,8 +225,8 @@ class SongLikeStateTest {
 
         SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
 
-        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
-        assertTrue(Settings.shared.likedSongsOrderCustomized)
+        assertEquals(listOf("added", "first", "second"), SongLikeState.likedSongs.map(SongItem::id))
+        assertFalse(Settings.shared.likedSongsOrderCustomized)
     }
 
     @Test
@@ -420,6 +425,57 @@ class SongLikeStateTest {
 
         assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map(SongItem::id))
         assertFalse(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @Test
+    fun remoteLikeClearsAnOldDislikeButPreservesAnUnsentLocalDislike() {
+        Settings.shared.dislikedSongIds = testSong.id
+        SongLikeState.refreshFromSettings()
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        assertFalse(SongLikeState.isDisliked(testSong.id))
+        SongLikeState.dislike(testSong)
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        assertTrue(SongLikeState.isDisliked(testSong.id))
+        assertFalse(SongLikeState.isLiked(testSong.id))
+    }
+
+    @Test
+    fun pendingLikeSurvivesRestartAndEmptyRefreshUntilRemoteAcknowledgesIt() {
+        SongLikeState.addLike(testSong)
+        SongLikeState.refreshFromSettings()
+        SongLikeState.replaceLikesFromRemote(emptyList())
+        assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        SongLikeState.replaceLikesFromRemote(emptyList())
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+    }
+
+    @Test
+    fun emptyRefreshPreservesLikeAddedDuringRequest() {
+        val (generation, snapshot) = SongLikeState.beginRemoteRefresh()
+        SongLikeState.addLike(testSong)
+        assertTrue(SongLikeState.applyRemoteRefresh(generation, emptyList(), snapshot))
+        assertEquals(listOf(testSong), SongLikeState.likedSongs)
+    }
+
+    @Test
+    fun explicitRemoteVotesReconcileDislikesAndIgnoreMissingOrStaleState() {
+        Settings.shared.dislikedSongIds = ""
+        SongLikeState.refreshFromSettings()
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.DISLIKE), SongLikeState.voteObservationRevision())
+        assertTrue(SongLikeState.isDisliked(testSong.id))
+        assertFalse(SongLikeState.isLiked(testSong.id))
+        SongLikeState.reconcileRemoteVotes(emptyMap(), SongLikeState.voteObservationRevision())
+        assertTrue(SongLikeState.isDisliked(testSong.id))
+        SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.INDIFFERENT), SongLikeState.voteObservationRevision())
+        assertFalse(SongLikeState.isDisliked(testSong.id))
+        val revision = SongLikeState.voteObservationRevision()
+        SongLikeState.addLike(testSong)
+        SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.DISLIKE), revision)
+        assertTrue(SongLikeState.isLiked(testSong.id))
+        SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.INDIFFERENT), SongLikeState.voteObservationRevision())
+        assertTrue(SongLikeState.isLiked(testSong.id))
     }
 
     @Test

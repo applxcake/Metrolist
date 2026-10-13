@@ -857,10 +857,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         result
                             .onSuccess { mapped ->
                                 pendingImportData = mapped
-                                AndroidPlaylistImportTransfer.replacePreparationResult(
-                                    PlaylistImportPreparationType.IMPORT_DATA,
-                                    Result.success(mapped),
-                                )
+                                AndroidPlaylistImportTransfer.replacePreparationResult(mapped)
                             }.onFailure { error ->
                                 pendingImportData = null
                                 showDestinationPicker = false
@@ -1191,10 +1188,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             provider = ImportSourceType.SPOTIFY,
                         )
                     pendingImportData = data
-                    AndroidPlaylistImportTransfer.replacePreparationResult(
-                        PlaylistImportPreparationType.IMPORT_DATA,
-                        data,
-                    )
+                    AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },
             )
@@ -1301,10 +1295,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             provider = ImportSourceType.APPLE_MUSIC,
                         )
                     pendingImportData = data
-                    AndroidPlaylistImportTransfer.replacePreparationResult(
-                        PlaylistImportPreparationType.IMPORT_DATA,
-                        data,
-                    )
+                    AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },
             )

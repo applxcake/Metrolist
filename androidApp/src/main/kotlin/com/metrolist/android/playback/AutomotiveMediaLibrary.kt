@@ -2,7 +2,6 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.os.Bundle
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
@@ -34,6 +33,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -208,6 +208,7 @@ internal class AutomotiveMediaLibrary(
     private val context: Context,
     private val database: MusicDatabase,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
+    private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },
 ) {
     private data class RemotePlaylistState(
         var page: PlaylistPage? = null,
@@ -220,6 +221,7 @@ internal class AutomotiveMediaLibrary(
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
+    private val songQueueParents = ConcurrentHashMap<String, String>()
     private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
     private val signedOutLocalLibrary: Boolean
         get() = Settings.shared.dataSyncId.isBlank() && !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
@@ -307,7 +309,9 @@ internal class AutomotiveMediaLibrary(
         }
 
         AutomotiveMediaIds.youtubePlaylistId(parentId)?.let { playlistId ->
-            return remotePlaylistChildren(playlistId, page, pageSize).also(::cacheSongQueue)
+            return remotePlaylistChildren(playlistId, page, pageSize).also { items ->
+                items.forEach { songQueueParents[it.mediaId] = parentId }
+            }
         }
 
         val items =
@@ -440,12 +444,24 @@ internal class AutomotiveMediaLibrary(
                     )
                 }
             }
-        return AutomotivePaging.page(items, page, pageSize).also { cacheSongQueue(it, liked = parentId == AutomotiveMediaIds.LIKED) }
+        cacheSongQueue(items, liked = parentId == AutomotiveMediaIds.LIKED)
+        items.filter { it.mediaMetadata.isPlayable == true }.forEach { songQueueParents[it.mediaId] = parentId }
+        return AutomotivePaging.page(items, page, pageSize)
     }
 
     suspend fun item(mediaId: String): MediaItem? {
         if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
-        mediaItems[mediaId]?.let { return it }
+        mediaItems[mediaId]?.let { item ->
+            val artwork = mediaArtworkUri(context, item.mediaMetadata.artworkUri?.toString())
+            return item
+                .buildUpon()
+                .setMediaMetadata(
+                    item.mediaMetadata
+                        .buildUpon()
+                        .setArtworkUri(artwork)
+                        .build(),
+                ).build()
+        }
         rootChildren().firstOrNull { it.mediaId == mediaId }?.let { return it }
         rootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
         // Browsers can restore a subscription after the service's item cache has been lost.
@@ -502,6 +518,7 @@ internal class AutomotiveMediaLibrary(
                     }
                 val remote =
                     async {
+                        if (!isNetworkConnected()) return@async emptyList()
                         repository
                             .searchFiltered(query.trim(), SearchFilter.SONG)
                             .items
@@ -599,6 +616,7 @@ internal class AutomotiveMediaLibrary(
             request.bestMatch(candidates)?.let { return listOf(it) }
             if (request.focus == VoiceSearchFocus.SONG) return emptyList()
         }
+        if (!isNetworkConnected()) return emptyList()
         val filters =
             when (request.focus) {
                 VoiceSearchFocus.ARTIST -> listOf(SearchFilter.ARTIST)
@@ -615,13 +633,15 @@ internal class AutomotiveMediaLibrary(
         }.let(::filterSongs)
     }
 
-    private suspend fun remoteVoicePlaylist(id: String): List<SongItem> =
-        repository
+    private suspend fun remoteVoicePlaylist(id: String): List<SongItem> {
+        if (!isNetworkConnected()) return playlistSongs(id, null)
+        return repository
             .getPlaylist(id)
             .values
             .flatten()
             .filterIsInstance<SongItem>()
             .distinctBy { it.id }
+    }
 
     suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {
         val sourceAndId =
@@ -642,10 +662,7 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 AutomotivePlaylistSource.YOUTUBE -> {
-                    loadRemotePlaylistSongs(
-                        pinned.id,
-                        requiredCount = PINNED_PLAYLIST_INITIAL_SONGS,
-                    )
+                    playlistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS)
                 }
 
                 AutomotivePlaylistSource.AUTO -> {
@@ -661,8 +678,16 @@ internal class AutomotiveMediaLibrary(
 
     fun playableItem(song: SongItem): MediaItem = song(song)
 
-    fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
+    suspend fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
         invalidateChangedLikeQueues()
+        if (!isNetworkConnected()) {
+            songQueueParents[mediaItem.mediaId]?.let { parent ->
+                val songs = children(parent, 0, Int.MAX_VALUE).mapNotNull { songsByMediaId[it.mediaId] }
+                if (songs.isEmpty()) return null
+                val selectedId = AutomotiveMediaIds.songId(mediaItem.mediaId)
+                return AutomotiveSongQueue(songs, songs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0))
+            }
+        }
         return songQueuesByMediaId[mediaItem.mediaId]
     }
 
@@ -733,7 +758,7 @@ internal class AutomotiveMediaLibrary(
                 .playlistSongs(playlistId)
                 .first()
                 .map { it.song.toSongItem() }
-        if (remoteId == null) return stored
+        if (remoteId == null || !isNetworkConnected()) return stored
         // Synced playlists may have no local membership; cached songs remain the offline fallback.
         val remote =
             try {
@@ -833,14 +858,24 @@ internal class AutomotiveMediaLibrary(
     ): List<MediaItem> {
         if (page < 0 || pageSize <= 0) return emptyList()
         val requiredCount = ((page.toLong() + 1L) * pageSize.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val songs = loadRemotePlaylistSongs(playlistId, requiredCount)
-        return AutomotivePaging.page(songs, page, pageSize).map(::song)
+        val items = filterSongs(playlistSongs(playlistId, requiredCount)).map(::song)
+        cacheSongQueue(items)
+        return AutomotivePaging.page(items, page, pageSize)
+    }
+
+    private suspend fun playlistSongs(
+        playlistId: String,
+        requiredCount: Int?,
+    ): List<SongItem> {
+        val stored = database.dao().findPlaylistEntity(playlistId)
+        return if (stored != null) storedPlaylistSongs(stored.id, requiredCount) else loadRemotePlaylistSongs(playlistId, requiredCount)
     }
 
     private suspend fun loadRemotePlaylistSongs(
         playlistId: String,
         requiredCount: Int?,
     ): List<SongItem> {
+        if (!isNetworkConnected()) return remotePlaylists[playlistId]?.songs.orEmpty()
         val state = remotePlaylists.getOrPut(playlistId) { RemotePlaylistState() }
         val lock = remotePlaylistLocks.getOrPut(playlistId) { Mutex() }
         lock.withLock {
@@ -870,6 +905,7 @@ internal class AutomotiveMediaLibrary(
         if (songs.isEmpty()) return
         if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) {
             songQueuesByMediaId.clear()
+            songQueueParents.clear()
             likedQueueContexts.clear()
         }
         songs.forEachIndexed { index, song ->
@@ -883,27 +919,26 @@ internal class AutomotiveMediaLibrary(
     private fun song(song: SongItem): MediaItem {
         cacheSong(song)
         val mediaId = AutomotiveMediaIds.song(song.id)
-        return mediaItems.getOrPut(mediaId) {
-            MediaItem
-                .Builder()
-                .setMediaId(mediaId)
-                .setUri("metrolist://${song.id}")
-                .setCustomCacheKey(song.id)
-                .setMediaMetadata(
-                    MediaMetadata
-                        .Builder()
-                        .setTitle(song.title)
-                        .setDisplayTitle(song.title)
-                        .setSubtitle(song.artists.joinToString { it.displayName })
-                        .setArtist(song.artists.joinToString { it.displayName })
-                        .setAlbumTitle(song.album?.name)
-                        .setArtworkUri(song.thumbnail?.toUri())
-                        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                        .setIsBrowsable(false)
-                        .setIsPlayable(true)
-                        .build(),
-                ).build()
-        }
+        return MediaItem
+            .Builder()
+            .setMediaId(mediaId)
+            .setUri("metrolist://${song.id}")
+            .setCustomCacheKey(song.id)
+            .setMediaMetadata(
+                MediaMetadata
+                    .Builder()
+                    .setTitle(song.title)
+                    .setDisplayTitle(song.title)
+                    .setSubtitle(song.artists.joinToString { it.displayName })
+                    .setArtist(song.artists.joinToString { it.displayName })
+                    .setAlbumTitle(song.album?.name)
+                    .setArtworkUri(mediaArtworkUri(context, song.thumbnail))
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build(),
+            ).build()
+            .also { mediaItems[mediaId] = it }
     }
 
     private fun pinnedPlaylist(playlist: AutomotivePinnedPlaylist): MediaItem {
@@ -927,7 +962,7 @@ internal class AutomotiveMediaLibrary(
                     .setTitle(playlist.title)
                     .setDisplayTitle(playlist.title)
                     .setSubtitle(subtitle)
-                    .setArtworkUri(playlist.thumbnail?.toUri())
+                    .setArtworkUri(mediaArtworkUri(context, playlist.thumbnail))
                     .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
@@ -955,32 +990,31 @@ internal class AutomotiveMediaLibrary(
         childPlayableStyle: Int? = null,
         childBrowsableStyle: Int? = null,
     ): MediaItem =
-        mediaItems.getOrPut(mediaId) {
-            MediaItem
-                .Builder()
-                .setMediaId(mediaId)
-                .setMediaMetadata(
-                    MediaMetadata
-                        .Builder()
-                        .setTitle(title)
-                        .setDisplayTitle(title)
-                        .setSubtitle(subtitle)
-                        .setArtworkUri(artwork?.toUri())
-                        .setMediaType(mediaType)
-                        .setIsBrowsable(true)
-                        .setIsPlayable(false)
-                        .setExtras(
-                            Bundle().apply {
-                                childPlayableStyle?.let {
-                                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it)
-                                }
-                                childBrowsableStyle?.let {
-                                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it)
-                                }
-                            },
-                        ).build(),
-                ).build()
-        }
+        MediaItem
+            .Builder()
+            .setMediaId(mediaId)
+            .setMediaMetadata(
+                MediaMetadata
+                    .Builder()
+                    .setTitle(title)
+                    .setDisplayTitle(title)
+                    .setSubtitle(subtitle)
+                    .setArtworkUri(mediaArtworkUri(context, artwork))
+                    .setMediaType(mediaType)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setExtras(
+                        Bundle().apply {
+                            childPlayableStyle?.let {
+                                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it)
+                            }
+                            childBrowsableStyle?.let {
+                                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it)
+                            }
+                        },
+                    ).build(),
+            ).build()
+            .also { mediaItems[mediaId] = it }
 
     private companion object {
         const val SEARCH_LIMIT = 100

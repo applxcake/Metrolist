@@ -131,6 +131,7 @@ import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
+import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
@@ -138,12 +139,14 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.db.DesktopDatabaseVersionException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.database_newer_version
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
@@ -663,6 +666,17 @@ fun main() {
         runDesktopApp()
     } catch (error: Throwable) {
         System.err.println(AppLogger.sanitize(error.stackTraceToString()))
+        val versionError = generateSequence(error) { it.cause }.filterIsInstance<DesktopDatabaseVersionException>().firstOrNull()
+        if (versionError != null) {
+            runCatching {
+                val message =
+                    runBlocking {
+                        getString(Res.string.database_newer_version, versionError.databaseVersion, versionError.supportedVersion)
+                    }
+                val title = runBlocking { getString(Res.string.startup_error_title) }
+                EventQueue.invokeAndWait { JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE) }
+            }
+        }
         runBoundedShutdown(
             beginShutdown = { terminate ->
                 DesktopSingleInstance.release()
@@ -1038,6 +1052,8 @@ private fun runDesktopApp() {
                     windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
                 UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
             }
+
+            ObserveHyprlandRenderVisibility(window)
 
             DisposableEffect(window) {
                 var preMinimizePlacement: WindowPlacement? = null

@@ -236,4 +236,11 @@
     <string name="home_action_app_bar">অ্যাপ বার</string>
     <string name="home_action_account_menu">অ্যাকাউন্ট মেনু</string>
     <string name="home_action_nowhere">কোথাও নয়</string>
+    <string name="file_size_unit_byte">বাইট</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

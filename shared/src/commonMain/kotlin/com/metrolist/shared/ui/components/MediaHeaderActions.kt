@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,14 +13,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -225,17 +231,25 @@ fun ExpandableSearchBar(
     placeholder: String = stringResource(Res.string.search_songs),
     maxWidth: Dp? = null,
 ) {
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibility,
         enter = fadeIn(animationSpec = tween(200)) + expandVertically(animationSpec = tween(250)),
         exit = fadeOut(animationSpec = tween(150)) + shrinkVertically(animationSpec = tween(200)),
         modifier = modifier,
     ) {
         val focusRequester = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            try {
+        val bringIntoViewRequester = remember { BringIntoViewRequester() }
+        val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+        LaunchedEffect(visibility.isIdle, visibility.currentState) {
+            if (visibility.isIdle && visibility.currentState) {
                 focusRequester.requestFocus()
-            } catch (_: Throwable) {
+            }
+        }
+        LaunchedEffect(visibility.isIdle, visibility.currentState, imeBottom) {
+            if (visibility.isIdle && visibility.currentState) {
+                bringIntoViewRequester.bringIntoView()
             }
         }
         CompactSearchBar(
@@ -247,7 +261,8 @@ fun ExpandableSearchBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier),
+                    .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
+                    .bringIntoViewRequester(bringIntoViewRequester),
         )
     }
 }

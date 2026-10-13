@@ -252,9 +252,6 @@ fun StoredPlaylistContent(
                             sortDirection = playlistSortDirection,
                             reorderMode = reorderMode,
                             canReorder = true,
-                            reorderEnabled =
-                                playlistSort == PlaylistSongSort.ORIGINAL ||
-                                    (playlistSort == PlaylistSongSort.DATE_ADDED && playlistSortDirection == SortDirection.ASCENDING),
                             onSortChange = {
                                 playlistSort = it
                                 Settings.shared.playlistSongSort = it

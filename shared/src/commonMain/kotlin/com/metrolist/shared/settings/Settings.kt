@@ -65,6 +65,7 @@ import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LibraryPinchColumnsKey
 import com.metrolist.shared.constants.LibrarySortDirectionKey
+import com.metrolist.shared.constants.LibrarySortingByFilterKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -80,6 +81,7 @@ import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
+import com.metrolist.shared.constants.PendingSongVotesJsonKey
 import com.metrolist.shared.constants.PinnedAppItemIdsKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
@@ -560,11 +562,7 @@ class Settings(
     var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
     var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
 
-    internal fun hasUnmigratedLikedSongsOrder(): Boolean =
-        settings.hasKey("likedSongsJson") &&
-            !settings.hasKey(LikedSongsOrderCustomizedKey) &&
-            !settings.hasKey(LikedSongsOrderAccountKey) &&
-            !settings.hasKey(LikedSongsCustomOrdersJsonKey)
+    var pendingSongVotesJson by preference(PendingSongVotesJsonKey, "{}")
 
     var likedSongIds by preference("")
     var dislikedSongIds by preference("")
@@ -601,6 +599,24 @@ class Settings(
             SortDirection.ASCENDING
         },
     )
+    private var librarySortingByFilterJson by preference(LibrarySortingByFilterKey, "{}")
+
+    fun librarySorting(filter: LibraryFilterType): LibrarySorting =
+        librarySortingByFilter()[filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL]
+            ?: LibrarySorting(libraryContentSort, librarySortDirection)
+
+    fun setLibrarySorting(
+        filter: LibraryFilterType,
+        sorting: LibrarySorting,
+    ) {
+        val key = filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL
+        librarySortingByFilterJson = Json.encodeToString(librarySortingByFilter() + (key to sorting))
+    }
+
+    private fun librarySortingByFilter(): Map<LibraryFilterType, LibrarySorting> =
+        runCatching { Json.decodeFromString<Map<LibraryFilterType, LibrarySorting>>(librarySortingByFilterJson) }
+            .getOrDefault(emptyMap())
+
     var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---

@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,43 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+
+private val playlistBookmarkMutex = Mutex()
+
+suspend fun setStoredPlaylistBookmarked(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    id: String,
+    playlist: PlaylistItem,
+    bookmarked: Boolean,
+    songCount: Int?,
+): Result<Unit> =
+    playlistMutation {
+        playlistBookmarkMutex.withLock {
+            val dao = database.dao()
+            val existing = dao.findPlaylistEntity(id)
+            val remoteId = if (playlist.isLocal) null else remotePlaylistId(existing, id)
+            if (remoteId != null && repository.canManagePlaylists()) {
+                repository.setPlaylistSaved(remoteId, bookmarked).getOrThrow()
+            }
+            database.withDatabaseTransaction {
+                val current = dao.findPlaylistEntity(id)
+                dao.upsert(
+                    (current ?: PlaylistEntity(name = playlist.title, browseId = remoteId, isLocal = remoteId == null)).copy(
+                        name = playlist.title,
+                        thumbnailUrl = playlist.thumbnail ?: current?.thumbnailUrl,
+                        remoteSongCount = songCount ?: current?.remoteSongCount,
+                        isAutoSync = current?.isAutoSync ?: (remoteId != null),
+                        playEndpointParams = playlist.playEndpointParams ?: current?.playEndpointParams,
+                        radioEndpointParams = playlist.radioEndpointParams ?: current?.radioEndpointParams,
+                        isEditable = playlist.isEditable || current?.isEditable == true,
+                        description = playlist.description ?: current?.description,
+                        bookmarkedAt = if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+                    ),
+                )
+            }
+        }
+    }
 
 suspend fun removeSongsFromStoredPlaylist(
     database: MusicDatabase,
@@ -230,7 +268,7 @@ suspend fun addSongToStoredPlaylist(
                 throw PlaylistSongAlreadyPresentException()
             }
             if (remoteId != null) {
-                repository.addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate).getOrThrow()
+                repository.addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate, notifyChange = false).getOrThrow()
             }
 
             database.withDatabaseTransaction {
@@ -253,6 +291,7 @@ suspend fun addSongToStoredPlaylist(
                     ),
                 )
             }
+            PlaylistChanges.notifyChanged(remoteId ?: targetLocalId)
         }
     }
 

@@ -2,10 +2,23 @@
 
 ## Status
 
-Confirmed with the packaged build from `266b9e38e` (desktop runtime sources
-unchanged through `f757b37a7`); **not fixed**. No runtime change is proposed: the
-confirmed wait is in the bundled Linux renderer, and the inspected APIs do not
-provide a safe, bounded-rendering switch for the application's existing window.
+The measurements below describe the original failure. The current candidate uses
+Hyprland's local IPC to identify off-workspace windows and stops their Skia layers
+from showing. Skiko then skips presentation for those layers; playback ownership,
+native vsync and the visible-window frame limiter remain unchanged.
+
+`HyprlandRenderVisibility.kt` observes both the main window and miniplayer. It
+matches a unique client by process ID and window title, includes every monitor's
+active and special workspaces, and keeps pinned windows rendering. Missing,
+ambiguous or unavailable compositor data restores rendering. IPC runs off the EDT
+with bounded response size and time; layer visibility and disposal stay on the EDT.
+It subscribes to Hyprland's event socket before the initial query, coalesces relevant
+events over 100 ms, and stays idle between events. A dropped or unavailable event
+socket restores rendering and reconnects with backoff (250 ms to 8 seconds).
+
+This is a Hyprland-specific candidate, **not a measured latency fix yet**. A buffer
+swap already in progress cannot be interrupted, and event coalescing adds 100 ms
+before a probe. The native acceptance checks below remain required.
 
 ## Evidence
 
@@ -23,7 +36,7 @@ thread dump places `AWT-EventQueue-0` inside native
 The coordinator also verified that `Dispatchers.Main` is the Swing dispatcher.
 These are supplied native observations, not results of the headless checks below.
 
-## Execution path
+## Original execution path
 
 - `desktopApp/.../utils/MprisManager.kt`: transport methods call `dispatch`, which
   launches on `Dispatchers.Main`. Property observation already runs on IO, but
@@ -63,7 +76,7 @@ presentation. Changing only MPRIS's property cache cannot unblock commands.
   an off-workspace window. Driver hacks, forced software rendering and reflective
   renderer changes are not acceptable fixes.
 
-## Remaining correction boundary
+## Correction boundary from the original investigation
 
 Prefer a renderer-level correction that prevents compositor-throttled presentation
 from blocking the EDT while retaining bounded frame pacing, correct GL context
@@ -78,7 +91,7 @@ owner. The current coordinator has no such isolated transport boundary. Moving
 just its scope or the MPRIS dispatcher is not that migration. Neither approach is
 a safe minimal patch in this investigation.
 
-## Backend verification
+## Original backend verification
 
 The isolated `:desktopApp:jvmTest` run compiled shared/desktop production and test
 sources and passed 12 existing checks: four service-free `MprisManagerTest` methods

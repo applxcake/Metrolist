@@ -272,4 +272,11 @@
     <string name="home_action_account_menu">Menu tài khoản</string>
     <string name="home_action_nowhere">Không hiển thị</string>
     <string name="now_playing">ĐANG PHÁT</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

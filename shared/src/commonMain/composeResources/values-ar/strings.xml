@@ -396,4 +396,11 @@
     <string name="home_action_account_menu">قائمة الحساب</string>
     <string name="home_action_nowhere">لا مكان</string>
     <string name="now_playing">المُشغل الأن</string>
+    <string name="file_size_unit_byte">بايت</string>
+    <string name="file_size_unit_kilobyte">كيلوبايت</string>
+    <string name="file_size_unit_megabyte">م.ب</string>
+    <string name="file_size_unit_gigabyte">غ.ب</string>
+    <string name="file_size_unit_terabyte">تيرابايت</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

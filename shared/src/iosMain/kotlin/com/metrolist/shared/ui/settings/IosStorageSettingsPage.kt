@@ -47,7 +47,7 @@ import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +77,7 @@ fun IosStorageSettingsPage(
     onNavigateToCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
     val imageLoader = remember { SingletonImageLoader.get(context) }

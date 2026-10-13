@@ -12,12 +12,63 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RadioQueueRequestTest {
+    @Test
+    fun initialAndContinuedRadioPagesReadPanelContinuations() {
+        for (continuationKind in listOf("nextRadioContinuationData", "nextContinuationData")) {
+            val panel =
+                """
+                {
+                  "contents": [{"playlistPanelVideoRenderer": {
+                    "videoId": "seed", "title": {"runs": [{"text": "Seed"}]}
+                  }}],
+                  "continuations": [{"$continuationKind": {"continuation": "next"}}]
+                }
+                """.trimIndent()
+            val initial =
+                """
+                {"contents": {"singleColumnMusicWatchNextResultsRenderer": {
+                  "tabbedRenderer": {"watchNextTabbedResultsRenderer": {"tabs": [
+                    {"tabRenderer": {"content": {"musicQueueRenderer": {
+                      "content": {"playlistPanelRenderer": $panel}
+                    }}}},
+                    {"tabRenderer": {"content": {"continuationCommand": {"token": "unrelated"}}}}
+                  ]}}
+                }}}
+                """.trimIndent()
+            val continued = """{"continuationContents":{"playlistPanelContinuation":$panel}}"""
+            for (response in listOf(initial, continued)) {
+                val page = YouTubeRadioParser.parseRadioQueueResponse(Json.parseToJsonElement(response).jsonObject)
+                assertEquals(listOf("seed"), page.songs.map { it.id })
+                assertEquals("next", page.continuation)
+            }
+        }
+    }
+
+    @Test
+    fun radioStillAcceptsInlineContinuationCommandsAndIgnoresReloadTokens() {
+        val response =
+            """
+            {"continuationContents":{"playlistPanelContinuation":{
+              "contents":[{"continuationItemRenderer":{
+                "continuationEndpoint":{"continuationCommand":{"token":"next"}}
+              }}],
+              "continuations":[{"reloadContinuationData":{"continuation":"reload"}}]
+            }}}
+            """.trimIndent()
+        val page = YouTubeRadioParser.parseRadioQueueResponse(Json.parseToJsonElement(response).jsonObject)
+        assertTrue(page.songs.isEmpty())
+        assertEquals("next", page.continuation)
+    }
+
     @Test
     fun failedRadioRequestsAreNotReportedAsAnExhaustedQueue() =
         runBlocking {

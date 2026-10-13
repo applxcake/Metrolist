@@ -9,7 +9,8 @@ import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.distinctPlaylistItems
+import com.metrolist.shared.db.localPlaylists
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -37,15 +38,8 @@ internal class DesktopPlaybackLibrary(
                 .dao()
                 .allPlaylists()
                 .first()
-                .filter {
-                    it.isEditable && (it.isLocal || it.browseId == null) && it.id !in
-                        setOf(
-                            PlaylistEntity.LIKED_PLAYLIST_ID,
-                            PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
-                            PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
-                            PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
-                        )
-                }.map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
+                .localPlaylists()
+                .map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
         publishLocal(local)
         if (!signedIn) {
             local
@@ -141,7 +135,7 @@ internal class DesktopPlaybackLibrary(
                             }
                         } ?: userPlaylists
                     if (!isCurrent()) return@launch
-                    userPlaylists = playlists
+                    userPlaylists = playlists.distinctPlaylistItems()
                     isUserPlaylistsLoading = false
                     val membership =
                         playlists

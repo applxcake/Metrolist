@@ -1891,4 +1891,11 @@
     <string name="home_action_account_menu">Menu du compte</string>
     <string name="home_action_nowhere">Nulle part</string>
     <string name="now_playing">En cours de lecture</string>
+    <string name="file_size_unit_byte">o</string>
+    <string name="file_size_unit_kilobyte">ko</string>
+    <string name="file_size_unit_megabyte">Mo</string>
+    <string name="file_size_unit_gigabyte">Go</string>
+    <string name="file_size_unit_terabyte">To</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

@@ -103,7 +103,7 @@ import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
-import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +113,7 @@ import java.util.Locale
 
 @Composable
 fun SettingsOverlay(colorScheme: ColorScheme) {
+    val formatFileSize = rememberFileSizeFormatter()
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val openDevtoolsOnLaunch = remember { UiState.openDevtoolsSettingsRequested }
     val openPlaylistImportOnLaunch = remember { UiState.openPlaylistImportRequested }
@@ -308,7 +309,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
         val storageSummary by
-            produceState<String?>(null, downloadedFiles, cachedSongIds) {
+            produceState<String?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
                 value =
                     withContext(Dispatchers.IO) {
                         val downloadSize = DownloadManager.getDownloadDir().walkTopDown().sumOf { it.length() }

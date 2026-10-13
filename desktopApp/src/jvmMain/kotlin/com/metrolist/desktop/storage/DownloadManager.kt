@@ -7,6 +7,9 @@ package com.metrolist.desktop.storage
 
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsProvider
@@ -580,11 +583,7 @@ object DownloadManager {
                 .toContentHints()
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
                 .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
-        return if (refresh) {
-            resolver.refresh(song.id, hints, resolveAudioQuality(), sourceSong = song)
-        } else {
-            resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
-        }
+        return resolver.resolveRemote(song.id, hints, resolveAudioQuality(), sourceSong = song, refresh = refresh)
     }
 
     fun downloadAll(songs: List<SongItem>) {
@@ -662,6 +661,8 @@ object DownloadManager {
                             throw e
                         }
 
+                        val database = GlobalContext.get().get<MusicDatabase>()
+                        database.withDatabaseTransaction { database.dao().upsertHistorySong(song) }
                         val entry =
                             DownloadedFile(
                                 songId = song.id,

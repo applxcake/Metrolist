@@ -153,6 +153,18 @@ internal fun validatedLocalMediaUrl(
     }.getOrNull()
 }
 
+internal fun shouldDeferSabrCache(
+    songId: String,
+    current: PlaybackResource?,
+    currentInstanceId: Long,
+    completedInstanceId: Long,
+    preloaded: Boolean,
+): Boolean =
+    preloaded || (
+        current?.isSabr == true && currentInstanceId != completedInstanceId &&
+            (current.videoId == songId || current.musicVideoId == songId)
+    )
+
 internal fun localPlaybackResource(
     videoId: String,
     hints: ContentHints,
@@ -427,6 +439,9 @@ object PlayerState {
             }
         }
     private var automaticCacheJob: Job? = null
+
+    @Volatile
+    private var completedCachePlaybackInstanceId = 0L
     private var automaticCacheAllowedForCurrentTrack = true
     private const val PERSISTENCE_INTERVAL_MS = 5000L
     private var restoringPersistedPlayback = false
@@ -1523,6 +1538,7 @@ object PlayerState {
         scope.launch {
             player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
                 if (!transitions.acceptsEof(completedPlaybackInstanceId)) return@collect
+                completedCachePlaybackInstanceId = completedPlaybackInstanceId
                 if (deviceConnect.isActive) {
                     if (sleepTimerStopAfterCurrentSong) {
                         setPlaybackPlaying(false)
@@ -2032,7 +2048,7 @@ object PlayerState {
                 playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
                 sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
-        val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality)
+        val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality, forceDirect)
         val failure = result.failure
         if (showError && failure != null) {
             withContext(Dispatchers.Main) {
@@ -2059,6 +2075,7 @@ object PlayerState {
         hints: ContentHints,
         sourceSong: SongItem?,
         audioQuality: AudioQuality? = null,
+        forceRemote: Boolean = false,
     ): PlaybackFetchResult =
         try {
             val resource =
@@ -2068,7 +2085,11 @@ object PlayerState {
                     val resolver =
                         GlobalYouTubeRepository.streamResolver
                             ?: throw IllegalStateException("Stream resolver is not available")
-                    resolver.resolve(videoId, hints, audioQuality ?: playbackAudioQuality(), sourceSong = sourceSong)
+                    if (forceRemote) {
+                        resolver.resolveRemote(videoId, hints, audioQuality ?: playbackAudioQuality(), sourceSong = sourceSong)
+                    } else {
+                        resolver.resolve(videoId, hints, audioQuality ?: playbackAudioQuality(), sourceSong = sourceSong)
+                    }
                 }
             PlaybackFetchResult(resource = resource)
         } catch (e: CancellationException) {
@@ -3036,7 +3057,6 @@ object PlayerState {
         if (
             !automaticCacheAllowedForCurrentTrack ||
             !Settings.shared.songCacheEnabled ||
-            resource.isSabr ||
             Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID
         ) {
             return
@@ -3052,7 +3072,21 @@ object PlayerState {
             scope.launch {
                 delay(10_000.milliseconds)
                 if (currentTrack?.id == song.id && player.isPlaying.value) {
-                    SongCacheManager.cacheSong(targetSong, resource)
+                    SongCacheManager.cacheSong(targetSong, resource) {
+                        while (
+                            shouldDeferSabrCache(
+                                songId = targetSong.id,
+                                current = player.currentPlaybackResource.value,
+                                currentInstanceId = player.currentPlaybackInstanceId,
+                                completedInstanceId = completedCachePlaybackInstanceId,
+                                preloaded = player.hasSabrPreload(targetSong.id),
+                            )
+                        ) {
+                            if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                            delay(250.milliseconds)
+                        }
+                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                    }
                 }
             }
     }

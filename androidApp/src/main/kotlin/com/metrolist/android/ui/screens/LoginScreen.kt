@@ -610,7 +610,7 @@ fun LoginScreen(
                 val accounts = pendingAccounts
                 if (accounts != null) {
                     AlertDialog(
-                        onDismissRequest = { },
+                        onDismissRequest = onNavigateBack,
                         title = { Text(stringResource(Res.string.choose_youtube_channel)) },
                         text = {
                             Column(

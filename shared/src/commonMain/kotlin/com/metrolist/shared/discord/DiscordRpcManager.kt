@@ -80,6 +80,7 @@ object DiscordRpcManager {
     private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var httpClient: HttpClient? = null
     private var gateway: DiscordGateway? = null
+    private var presenceSender: DiscordPresenceSender? = null
 
     val auth: DiscordAuth by lazy { DiscordAuth(httpClient!!) }
 
@@ -111,6 +112,7 @@ object DiscordRpcManager {
         this.httpClient = httpClient
         this.gateway = DiscordGateway(DISCORD_APP_ID, { "Bearer ${accessToken ?: ""}" }, scope, httpClient)
 
+        presenceSender = DiscordPresenceSender(scope, send = { gateway?.sendAndAwait(it) == true })
         shuttingDown = false
         initialized = true
         _connectionStatus.value = Status.Disconnected
@@ -159,6 +161,7 @@ object DiscordRpcManager {
 
     private suspend fun performConnection(token: String) {
         _connectionStatus.value = Status.Authorizing
+        presenceSender?.setReady(false)
         ready = false
         authorized = false
         try {
@@ -262,20 +265,12 @@ object DiscordRpcManager {
                 val newSmall = smallImageUrl?.let { resolved[it] } ?: smallCached
 
                 if (newLarge != null || newSmall != null) {
-                    if (!samePendingActivity(activity, songId, status)) return@launch
-                    // Wait a bit to avoid rate limits if we just sent text-only
-                    delay(2000)
-                    if (!samePendingActivity(activity, songId, status)) return@launch
-                    sendPresence(activity, status, activityUrl, newLarge, newSmall, buttons)
+                    val latest = pendingActivity ?: return@launch
+                    if (latest.songId != songId || latest.status != status || !sameDiscordActivity(latest.activity, activity)) return@launch
+                    sendPresence(latest.activity, status, activityUrl, newLarge, newSmall, buttons)
                 }
             }
     }
-
-    private fun samePendingActivity(
-        activity: DiscordActivity,
-        songId: String?,
-        status: PresenceStatus,
-    ): Boolean = pendingActivity?.let { it.songId == songId && it.status == status && sameDiscordActivity(it.activity, activity) } == true
 
     private fun sendPresence(
         activity: DiscordActivity,
@@ -309,7 +304,7 @@ object DiscordRpcManager {
         pendingPresence = attempt
         val json = DiscordPresence.buildPresenceUpdate(status, activities = listOf(payload))
         Logger.i(TAG, "presence attempt generation=$generation images=${largeImage != null || smallImage != null}")
-        gateway?.send(
+        presenceSender?.submit(
             json,
             onSuccess = success@{
                 if (pendingPresence != attempt || generation != presenceGeneration || pendingActivity == null) return@success
@@ -322,7 +317,6 @@ object DiscordRpcManager {
             },
             onFailure = failure@{
                 if (pendingPresence != attempt || generation != presenceGeneration) return@failure
-                pendingPresence = null
                 needsPresenceResend = true
                 Logger.w(TAG, "presence failed generation=$generation")
             },
@@ -341,27 +335,19 @@ object DiscordRpcManager {
 
     fun clear() {
         if (shuttingDown) return
-        if (pendingPresence?.activity == null && pendingPresence != null) return
-        presenceGeneration++
         pendingActivity = null
         imageResolutionJob?.cancel()
         imageResolutionJob = null
+        if (pendingPresence?.activity == null && pendingPresence != null) return
+        presenceGeneration++
         val priorAttempt = pendingPresence
         if (lastActivity == null && priorAttempt?.activity == null) return
         val generation = presenceGeneration
         val attempt = PresenceAttempt(generation, null)
         pendingPresence = attempt
-        if (!ready) {
-            pendingPresence = null
-            currentSongId = null
-            currentIsPlaying = false
-            lastActivity = null
-            needsPresenceResend = false
-            return
-        }
         val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
         Logger.i(TAG, "presence clear attempt")
-        gateway?.send(
+        presenceSender?.submit(
             json,
             onSuccess = success@{
                 if (pendingPresence != attempt || generation != presenceGeneration || pendingActivity != null) return@success
@@ -374,7 +360,6 @@ object DiscordRpcManager {
             },
             onFailure = failure@{
                 if (pendingPresence != attempt || generation != presenceGeneration) return@failure
-                pendingPresence = null
                 needsPresenceResend = true
                 Logger.w(TAG, "presence clear failed")
             },
@@ -447,7 +432,9 @@ object DiscordRpcManager {
                 authorized = true
                 _connectionStatus.value = Status.Connected
                 lastFailedToken = null
+                needsPresenceResend = true
                 pendingActivity?.let { setActivity(it.activity, it.songId, it.isPlaying, it.status) }
+                presenceSender?.setReady(true)
                 scope.launch {
                     val user = fetchCurrentUser(accessToken ?: "")
                     _currentUser.value = user
@@ -457,6 +444,7 @@ object DiscordRpcManager {
             is GatewayEvent.Disconnected -> {
                 Logger.w(TAG, "Gateway disconnected (code=${event.code})")
                 ready = false
+                presenceSender?.setReady(false)
                 needsPresenceResend = pendingActivity != null
                 _connectionStatus.value = Status.Disconnected
                 if (event.code == 4004) {
@@ -479,6 +467,7 @@ object DiscordRpcManager {
     }
 
     fun disconnect() {
+        presenceSender?.setReady(false)
         gateway?.close()
     }
 
@@ -489,6 +478,8 @@ object DiscordRpcManager {
         ready = false
         authorized = false
         val activeGateway = gateway
+        presenceSender?.stop()
+        presenceSender = null
         presenceGeneration++
         pendingActivity = null
         imageResolutionJob?.cancel()
@@ -527,6 +518,10 @@ object DiscordRpcManager {
     }
 
     fun logout() {
+        presenceSender?.reset()
+        imageResolutionJob?.cancel()
+        imageResolutionJob = null
+        presenceGeneration++
         gateway?.close()
         accessToken = null
         _accessTokenFlow.value = null
@@ -557,7 +552,7 @@ internal fun shouldSendDiscordPresence(
     needsResend: Boolean,
 ): Boolean =
     needsResend ||
-        (!sameDiscordPresence(lastActivity, nextActivity) && !sameDiscordPresence(pendingActivity, nextActivity))
+        !sameDiscordPresence(pendingActivity ?: lastActivity, nextActivity)
 
 private fun sameDiscordActivity(
     first: DiscordActivity?,

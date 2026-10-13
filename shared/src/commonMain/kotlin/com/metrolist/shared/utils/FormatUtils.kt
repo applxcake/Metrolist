@@ -24,15 +24,29 @@ fun formatLoudness(loudness: Float): String = formatLoudness(loudness.toDouble()
 
 fun formatLoudness(loudness: Double): String = loudness.formatFixed(2)
 
-fun formatFileSize(bytes: Long): String {
-    if (bytes < 0) return "-${formatFileSize(-bytes)}"
-    return when {
-        bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> "${(bytes.toDouble() / 1024.0).format(1)} KB"
-        bytes < 1024L * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0)).format(1)} MB"
-        bytes < 1024L * 1024 * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).format(1)} GB"
-        else -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0 * 1024.0)).format(1)} TB"
-    }
+data class FileSizeUnits(
+    val byte: String,
+    val kilobyte: String,
+    val megabyte: String,
+    val gigabyte: String,
+    val terabyte: String,
+)
+
+fun formatFileSize(
+    bytes: Long,
+    units: FileSizeUnits,
+): String {
+    val magnitude = bytes.toDouble().absoluteValue
+    val (value, unit) =
+        when {
+            magnitude < 1024 -> magnitude.toLong().toString() to units.byte
+            magnitude < 1024 * 1024 -> (magnitude / 1024.0).format(1) to units.kilobyte
+            magnitude < 1024L * 1024 * 1024 -> (magnitude / (1024.0 * 1024.0)).format(1) to units.megabyte
+            magnitude < 1024L * 1024 * 1024 * 1024 -> (magnitude / (1024.0 * 1024.0 * 1024.0)).format(1) to units.gigabyte
+            else -> (magnitude / (1024.0 * 1024.0 * 1024.0 * 1024.0)).format(1) to units.terabyte
+        }
+    val sign = if (bytes < 0) "-" else ""
+    return "$sign$value $unit"
 }
 
 private fun Double.formatFixed(digits: Int): String {

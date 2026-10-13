@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -29,6 +30,7 @@ import com.metrolist.shared.generated.resources.tray_tooltip_playing
 import com.metrolist.shared.generated.resources.tray_unknown
 import com.metrolist.shared.generated.resources.tray_unknown_title
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.OsUtil
 import dev.nucleusframework.composenativetray.lib.mac.MacOSMenuBarThemeDetector
 import dev.nucleusframework.composenativetray.tray.api.Tray
@@ -106,16 +108,16 @@ object ComposeTrayManager {
 
     fun showWindow() {
         EventQueue.invokeLater {
+            // Disposal can precede tray cleanup; a disposed Compose window cannot be shown again.
+            val window = mainWindow?.takeIf { it.isDisplayable } ?: return@invokeLater
             windowState?.let { state ->
                 state.isMinimized = false
                 if (state.placement == WindowPlacement.Fullscreen) state.placement = WindowPlacement.Floating
                 isWindowVisible.value = true
             }
-            mainWindow?.let { window ->
-                window.isVisible = true
-                window.toFront()
-                window.requestFocus()
-            }
+            window.isVisible = true
+            window.toFront()
+            window.requestFocus()
         }
     }
 
@@ -187,8 +189,14 @@ object ComposeTrayManager {
                     val titleLabel = track.title.takeIf { it.isNotBlank() } ?: strUnknownTitle
                     val artistStr = track.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: strUnknown
                     val artistLabel = String.format(strTrayByTemplate, artistStr)
-                    Item(label = titleLabel, isEnabled = false)
-                    Item(label = artistLabel, isEnabled = false)
+                    Item(label = titleLabel) { showWindow() }
+                    val artistId = track.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
+                    Item(label = artistLabel, isEnabled = artistId != null) {
+                        artistId?.let {
+                            showWindow()
+                            EventQueue.invokeLater { DesktopNavigation.navigate(Screen.Artist(it)) }
+                        }
+                    }
                     Divider()
                 }
 

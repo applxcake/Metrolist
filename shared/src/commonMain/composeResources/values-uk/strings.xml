@@ -293,4 +293,11 @@
     <string name="home_action_account_menu">Меню облікового запису</string>
     <string name="home_action_nowhere">Ніде</string>
     <string name="now_playing">Зараз грає</string>
+    <string name="file_size_unit_byte">Б</string>
+    <string name="file_size_unit_kilobyte">кБ</string>
+    <string name="file_size_unit_megabyte">МБ</string>
+    <string name="file_size_unit_gigabyte">ГБ</string>
+    <string name="file_size_unit_terabyte">ТБ</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

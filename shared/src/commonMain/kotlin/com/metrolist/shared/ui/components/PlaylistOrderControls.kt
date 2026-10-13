@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -38,13 +36,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.allowsReordering
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
 import org.jetbrains.compose.resources.stringResource
 
 data class PlaylistOrderControlsText(
@@ -62,7 +65,6 @@ fun PlaylistOrderControls(
     sortDirection: SortDirection,
     reorderMode: Boolean,
     canReorder: Boolean,
-    reorderEnabled: Boolean = true,
     onSortChange: (PlaylistSongSort) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
     onReorderModeChange: (Boolean) -> Unit,
@@ -72,6 +74,7 @@ fun PlaylistOrderControls(
     isSearchOpen: Boolean = false,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     val leadingFocusRequester = remember { FocusRequester() }
     val trailingFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -83,7 +86,7 @@ fun PlaylistOrderControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box {
+        Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
             SplitButtonLayout(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
@@ -143,27 +146,15 @@ fun PlaylistOrderControls(
                     }
                 },
             )
-            DropdownMenu(
+            ExpressiveSelectionMenu(
                 expanded = sortMenuExpanded,
                 onDismissRequest = { sortMenuExpanded = false },
-            ) {
-                text.sortLabels.keys.forEach { option ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = text.sortLabels.getValue(option),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        onClick = {
-                            onSortChange(option)
-                            sortMenuExpanded = false
-                        },
-                    )
-                }
-            }
+                anchorOffset = sortMenuOffset,
+                options = text.sortLabels.keys.toList(),
+                selectedOption = sort,
+                optionLabel = { text.sortLabels.getValue(it) },
+                onOptionSelected = { option -> onSortChange(option) },
+            )
         }
         if (onSearchToggle != null) {
             FilledTonalIconButton(
@@ -191,7 +182,7 @@ fun PlaylistOrderControls(
         if (canReorder) {
             FilledTonalButton(
                 onClick = { onReorderModeChange(!reorderMode) },
-                enabled = reorderEnabled,
+                enabled = reorderMode || sort.allowsReordering(),
                 modifier = Modifier.semantics { selected = reorderMode },
                 shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
                 colors =

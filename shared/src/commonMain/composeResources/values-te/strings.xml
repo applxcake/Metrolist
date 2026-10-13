@@ -503,4 +503,11 @@
     <string name="home_action_account_menu">ఖాతా మెను</string>
     <string name="home_action_nowhere">ఎక్కడా వద్దు</string>
     <string name="now_playing">ఇప్పుడు వింటున్నది</string>
+    <string name="file_size_unit_byte">బై</string>
+    <string name="file_size_unit_kilobyte">కేబీ</string>
+    <string name="file_size_unit_megabyte">ఎమ్‌బి</string>
+    <string name="file_size_unit_gigabyte">జీబీ</string>
+    <string name="file_size_unit_terabyte">టీబీ</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

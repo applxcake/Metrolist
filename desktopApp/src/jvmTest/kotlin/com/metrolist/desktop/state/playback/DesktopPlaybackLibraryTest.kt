@@ -31,7 +31,7 @@ class DesktopPlaybackLibraryTest {
                 DesktopPlaybackLibrary(
                     scope = this,
                     database = { error("Injected loader") },
-                    loadPlaylists = { _, _ -> playlists },
+                    loadPlaylists = { _, _ -> playlists + playlists.single().copy(id = "playlist") },
                     containsSong = { _, _ ->
                         membership.await()
                         true

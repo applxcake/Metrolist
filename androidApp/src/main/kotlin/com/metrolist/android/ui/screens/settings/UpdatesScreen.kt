@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
@@ -89,6 +88,7 @@ import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
 import com.metrolist.shared.generated.resources.updates_version
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -223,6 +223,7 @@ private val AppUpdateState.release: GitHubRelease?
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
+    val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by AppUpdateManager.state.collectAsState()
@@ -427,7 +428,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                             stringResource(Res.string.updates_size) to
                                 release.apk
                                     ?.size
-                                    ?.let(::formatFileSize)
+                                    ?.let(formatFileSize)
                                     .orEmpty(),
                             stringResource(Res.string.updates_date) to release.publishedAt?.substringBefore('T').orEmpty(),
                         ),

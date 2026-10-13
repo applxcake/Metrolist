@@ -76,6 +76,7 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
+import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
@@ -132,6 +133,7 @@ fun MiniplayerWindow() {
         state = windowState,
         alwaysOnTop = true,
     ) {
+        ObserveHyprlandRenderVisibility(window)
         if (OsUtil.isWindows) {
             val areWeInDarkMode = remember { mutableStateOf(false) }
             WindowsMiniPlayerWindowFrame(

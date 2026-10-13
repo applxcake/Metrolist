@@ -49,7 +49,12 @@ internal class AndroidQueueTransitions(
 
     private var nextTrackPreloadJob: Job? = null
     private var nextTrackPreloadToken: AndroidPlaybackPlayer.PlaybackPreloadToken? = null
-    private var nextTrackPreloadResource: PlaybackResource? = null
+    private val nextTrackPreloadResourceState = MutableStateFlow<PlaybackResource?>(null)
+    private var nextTrackPreloadResource: PlaybackResource?
+        get() = nextTrackPreloadResourceState.value
+        set(value) {
+            nextTrackPreloadResourceState.value = value
+        }
     private var nextTrackPreloadSong: SongItem? = null
     private var nextTrackPreloadSourceSong: SongItem? = null
     private var nextTrackPreloadExpectedInstanceId = 0L
@@ -63,6 +68,7 @@ internal class AndroidQueueTransitions(
     val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
     private val queuePreCacheScheduler = QueuePreCacheScheduler(scope)
     private var queueCacheTargets: Pair<Long, List<String>>? = null
+    private val deferredSabrCacheSongs = linkedMapOf<String, SongItem>()
 
     fun observe(sleepTimer: SleepTimerController) {
         scope.launch {
@@ -142,12 +148,14 @@ internal class AndroidQueueTransitions(
                 player.currentMediaItemIndex,
                 player.songQueue,
                 player.currentPlaybackResource,
-            ) { currentIndex, queue, resource ->
+                player.playbackStateFlow,
+                nextTrackPreloadResourceState,
+            ) { currentIndex, queue, resource, playbackState, preloaded ->
                 val currentSongId = queue.getOrNull(currentIndex)?.id
                 val targetIds = upcomingPreCacheTracks(queue, currentIndex, QUEUE_PRE_CACHE_LIMIT).map { it.id }
-                Triple(resource?.videoId, currentSongId, targetIds)
+                listOf(resource?.videoId, currentSongId, targetIds, playbackState, preloaded?.videoId)
             }.distinctUntilChanged()
-                .collect { (_, _, _) -> scheduleQueuePreCache(queue.queueSessionId) }
+                .collect { scheduleQueuePreCache(queue.queueSessionId) }
         }
 
         scope.launch {
@@ -161,6 +169,7 @@ internal class AndroidQueueTransitions(
                 .distinctUntilChanged()
                 .collect { (autoLoad, cacheSize) ->
                     if (!autoLoad || cacheSize == 0) {
+                        deferredSabrCacheSongs.clear()
                         cancelSongCache()
                     } else {
                         scheduleQueuePreCache(queue.queueSessionId)
@@ -205,7 +214,7 @@ internal class AndroidQueueTransitions(
                 queuePreCacheScheduler.prepare preparation@{
                     if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return@preparation
                     val cachedAudio =
-                        if (!wantNextVideo && nextSong.canSwitchToAudioTrack && audioCacheManager.isDownloaded(nextSong.id)) {
+                        if (!wantNextVideo && nextSong.canSwitchToAudioTrack) {
                             audioCacheManager.getCachedPlaybackResource(sourceSong)
                         } else {
                             null
@@ -404,32 +413,56 @@ internal class AndroidQueueTransitions(
         queueCacheTargets = null
     }
 
+    private fun activeSabrCacheIds(): Set<String> =
+        activeSabrCacheTargets(
+            current = player.currentPlaybackResource.value,
+            currentSongId = player.currentSong.value?.id,
+            playbackState = player.playbackStateFlow.value,
+            preloaded = nextTrackPreloadResource,
+            preloadedSongId = nextTrackPreloadToken?.queueSongId,
+        )
+
     fun scheduleQueuePreCache(sessionId: Long) {
-        val targets = upcomingPreCacheTracks(player.songQueue.value, player.currentMediaItemIndex.value)
-        val currentResource = player.currentPlaybackResource.value
-        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0 || targets.isEmpty() || currentResource == null) {
+        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) {
+            deferredSabrCacheSongs.clear()
             cancelSongCache()
             return
         }
-        if (currentResource.videoId != targets.first().id) {
+        val currentResource = player.currentPlaybackResource.value
+        val upcoming =
+            upcomingPreCacheTracks(player.songQueue.value, player.currentMediaItemIndex.value)
+                .takeIf { it.firstOrNull()?.id == currentResource?.videoId }
+                .orEmpty()
+        val targets = (deferredSabrCacheSongs.values + upcoming).distinctBy { it.id }
+        if (targets.isEmpty()) {
             cancelSongCache()
             return
         }
         val key = sessionId to targets.map { it.id }
-        if (queueCacheTargets == key) return
         queueCacheTargets = key
         queuePreCacheScheduler.schedule {
             cacheQueueSequentially(
                 targets = targets,
                 isCurrent = { sessionId == queue.queueSessionId && queueCacheTargets == key },
-                isCached = audioCacheManager::isCached,
+                isCached = { id ->
+                    audioCacheManager.isCached(id).also { cached -> if (cached) deferredSabrCacheSongs.remove(id) }
+                },
                 cache = { song ->
                     if (!song.isLocal) {
-                        val resource =
-                            currentResource.takeIf { it.videoId == song.id }
-                                ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id }
-                                ?: fetchPlaybackResource(song, false)
-                        if (resource != null) audioCacheManager.cacheSong(song, resource)
+                        cacheWhenSabrReleased(
+                            song = song,
+                            deferred = deferredSabrCacheSongs,
+                            activeIds = ::activeSabrCacheIds,
+                            resolve = {
+                                player.currentPlaybackResource.value?.takeIf { it.videoId == song.id && !it.isSabr }
+                                    ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id && !it.isSabr }
+                                    ?: fetchPlaybackResource(song, false)
+                            },
+                            store = { resource ->
+                                audioCacheManager.cacheSong(song, resource)
+                                audioCacheManager.isCached(resource.musicVideoId ?: song.id)
+                            },
+                        )
                     }
                 },
                 onFailure = { song, error -> Timber.tag(TAG).w(error, "Failed to cache song in queue: %s", song.id) },

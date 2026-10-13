@@ -33,6 +33,7 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
+import com.metrolist.shared.settings.updateDefaultOpenTab
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -426,7 +427,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     valueLabel = tabChoices.firstOrNull { it.id == normalized }?.label,
                     choices = tabChoices,
                     selectedChoiceId = normalized,
-                ) { settings.defaultOpenTab = it }
+                ) { settings.updateDefaultOpenTab(it) }
                 switch(
                     id = "slimNavigation",
                     title = stringResource(Res.string.appearance_slim_bottom_nav),

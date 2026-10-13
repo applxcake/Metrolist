@@ -436,6 +436,11 @@ class MusicPlayer constructor() {
         return accepted
     }
 
+    fun hasSabrPreload(videoId: String): Boolean =
+        synchronized(playerLock) {
+            nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true
+        }
+
     /** Loads a track without starting decoder or renderer worker threads. */
     fun playPaused(
         song: SongItem,

@@ -113,7 +113,6 @@ import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.HiddenLibraryItems
-import com.metrolist.shared.settings.LibraryContentSort
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
@@ -127,7 +126,6 @@ import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
-import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -159,22 +157,6 @@ fun LibraryScreen(
             )
         }
     var isGridView by remember { mutableStateOf(LibraryState.libraryViewType == LibraryViewType.GRID) }
-    var sortType by
-        remember {
-            mutableStateOf(
-                when (Settings.shared.libraryContentSort) {
-                    LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
-                    LibraryContentSort.NAME -> LibrarySortType.NAME
-                    LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
-                    LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
-                    LibraryContentSort.YEAR -> LibrarySortType.YEAR
-                    LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
-                    LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
-                    LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
-                    LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
-                },
-            )
-        }
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
@@ -202,7 +184,6 @@ fun LibraryScreen(
                 isLoading = LibraryContentState.isLibraryLoading,
                 isGridView = isGridView,
                 selectedFilter = selectedFilter,
-                sortType = sortType,
                 manualOrder = manualOrder,
                 topPadding = MdSpacing.sm,
                 compactGrid = false,
@@ -222,21 +203,6 @@ fun LibraryScreen(
                 onGridViewChange = {
                     isGridView = it
                     LibraryState.updateLibraryViewType(if (it) LibraryViewType.GRID else LibraryViewType.LIST)
-                },
-                onSortTypeChange = {
-                    sortType = it
-                    Settings.shared.libraryContentSort =
-                        when (it) {
-                            LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
-                            LibrarySortType.NAME -> LibraryContentSort.NAME
-                            LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
-                            LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
-                            LibrarySortType.YEAR -> LibraryContentSort.YEAR
-                            LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
-                            LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
-                            LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
-                            LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
-                        }
                 },
                 onManualOrderChange = {
                     manualOrder = it

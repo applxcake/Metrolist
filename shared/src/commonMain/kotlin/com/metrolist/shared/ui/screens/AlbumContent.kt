@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,12 +29,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -43,6 +46,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.ui.components.AlbumHeader
+import com.metrolist.shared.ui.components.CompactSearchBar
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -194,26 +198,32 @@ fun AlbumContent(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         if (searchAvailable) {
-                            if (!isSearchOpen) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    FilledTonalIconButton(onClick = toggleSearch) {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Default.Search,
-                                            contentDescription = stringResource(Res.string.search_songs),
+                            Crossfade(
+                                targetState = isSearchOpen,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).height(48.dp),
+                            ) { searchOpen ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                                    if (searchOpen) {
+                                        val focusRequester = remember { FocusRequester() }
+                                        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                                        CompactSearchBar(
+                                            query = effectiveQuery,
+                                            onQueryChange = updateQuery,
+                                            onClose = toggleSearch,
+                                            placeholder = stringResource(Res.string.search_songs),
+                                            focusRequester = focusRequester,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
+                                    } else {
+                                        FilledTonalIconButton(onClick = toggleSearch) {
+                                            Icon(
+                                                imageVector = MetrolistIcons.Default.Search,
+                                                contentDescription = stringResource(Res.string.search_songs),
+                                            )
+                                        }
                                     }
                                 }
                             }
-                            ExpandableSearchBar(
-                                visible = isSearchOpen,
-                                query = effectiveQuery,
-                                onQueryChange = updateQuery,
-                                onClose = toggleSearch,
-                                modifier = Modifier.padding(bottom = 16.dp),
-                            )
                         }
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),

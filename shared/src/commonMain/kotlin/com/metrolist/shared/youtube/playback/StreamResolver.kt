@@ -20,6 +20,15 @@ interface StreamResolver {
         sourceSong: SongItem? = null,
     ): PlaybackResource
 
+    suspend fun resolveRemote(
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+        sourceSong: SongItem? = null,
+        refresh: Boolean = false,
+    ): PlaybackResource =
+        if (refresh) refresh(videoId, hints, audioQuality, sourceSong) else resolve(videoId, hints, audioQuality, sourceSong)
+
     suspend fun prewarm() {}
 
     suspend fun clearPlaybackFailures(videoId: String) {}

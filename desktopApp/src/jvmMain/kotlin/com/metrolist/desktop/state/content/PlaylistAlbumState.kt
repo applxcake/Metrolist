@@ -14,32 +14,33 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.cacheRemotePlaylist
-import com.metrolist.shared.db.entities.AlbumEntity
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.upsertHistorySong
-import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.db.loadAndCachePlaylist
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
+import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
 import org.koin.core.context.GlobalContext
-import kotlin.time.Clock
 
 object PlaylistAlbumState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
@@ -55,6 +56,8 @@ object PlaylistAlbumState {
     var isPlaylistBookmarked by mutableStateOf(false)
         private set
     var isPlaylistLoading by mutableStateOf(false)
+    var playlistLoadError by mutableStateOf<Exception?>(null)
+        private set
     var pendingPlaylistThumbnail by mutableStateOf<String?>(null)
     var selectedPlaylistIdSetter: String? = null
 
@@ -70,6 +73,15 @@ object PlaylistAlbumState {
 
     init {
         AppState.scope.launch {
+            PlaylistChanges.flow.collect { changedId ->
+                val id = selectedPlaylistId ?: return@collect
+                val remoteId = database.dao().findPlaylistEntity(id)?.browseId ?: id
+                if (selectedPlaylistId == id && remoteId.removePrefix("VL") == changedId) {
+                    fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
+                }
+            }
+        }
+        AppState.scope.launch {
             BlockedContent.version.drop(1).collect {
                 applyBlockedContentFilter()
             }
@@ -84,9 +96,12 @@ object PlaylistAlbumState {
         PodcastState.clear()
         if (addToHistory) DesktopNavigation.navigate(Screen.Playlist(id, thumbnailHint = thumbnailHint))
         PlayerState.exitExpanded()
+        if (selectedPlaylistId != id) {
+            playlistData = emptyMap()
+            unfilteredPlaylistData = emptyMap()
+        }
         selectedPlaylistId = id
-        playlistData = emptyMap()
-        unfilteredPlaylistData = emptyMap()
+        playlistLoadError = null
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
@@ -135,13 +150,8 @@ object PlaylistAlbumState {
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.getPlaylist(targetFetchId, applyContentFilters = false).also { data ->
-                                (data["header"]?.firstOrNull() as? PlaylistItem)?.let { header ->
-                                    database.cacheRemotePlaylist(targetFetchId, header, data.playlistSongs())
-                                }
-                            }
+                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId)
                         }
-                    if (unfilteredResult.isEmpty()) return@launch
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val isBookmarked =
                         if (playlist == null) {
@@ -173,59 +183,38 @@ object PlaylistAlbumState {
                         unfilteredPlaylistData = unfilteredResult
                         playlistData = unfilteredPlaylistData.withoutBlockedContent()
                     }
-                } catch (_: Exception) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (selectedPlaylistId == id) playlistLoadError = e
                 } finally {
-                    if (selectedPlaylistId == id) isPlaylistLoading = false
+                    if (selectedPlaylistId == id && currentCoroutineContext().isActive) isPlaylistLoading = false
                 }
             }
     }
 
+    private var bookmarkJob: Job? = null
+
     fun toggleSelectedPlaylistBookmark() {
+        if (bookmarkJob?.isActive == true) return
         val id = selectedPlaylistId ?: return
         val playlist = playlistData["header"]?.firstOrNull() as? PlaylistItem ?: return
         val bookmarked = !isPlaylistBookmarked
-        isPlaylistBookmarked = bookmarked
-        AppState.scope.launch {
-            val succeeded =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val dao = database.dao()
-                        val existing = dao.findPlaylistEntity(id)
-                        val bookmarkedAt =
-                            if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
-                        dao.upsert(
-                            existing?.copy(
-                                name = playlist.title,
-                                browseId = existing.browseId ?: id.removePrefix("VL"),
-                                thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
-                                remoteSongCount = playlistTrackCount,
-                                playEndpointParams = playlist.playEndpointParams,
-                                radioEndpointParams = playlist.radioEndpointParams,
-                                isEditable = playlist.isEditable,
-                                description = playlist.description,
-                                bookmarkedAt = bookmarkedAt,
-                            ) ?: PlaylistEntity(
-                                name = playlist.title,
-                                browseId = id.removePrefix("VL"),
-                                isEditable = playlist.isEditable,
-                                bookmarkedAt = bookmarkedAt,
-                                remoteSongCount = playlistTrackCount,
-                                playEndpointParams = playlist.playEndpointParams,
-                                thumbnailUrl = playlist.thumbnail,
-                                radioEndpointParams = playlist.radioEndpointParams,
-                                isAutoSync = true,
-                                description = playlist.description,
-                            ),
-                        )
-                    }.isSuccess
+        val songCount = playlistTrackCount
+        bookmarkJob =
+            AppState.scope.launch {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        setStoredPlaylistBookmarked(database, GlobalYouTubeRepository.instance, id, playlist, bookmarked, songCount)
+                    }
+                if (selectedPlaylistId != id) return@launch
+                if (result.isSuccess) {
+                    isPlaylistBookmarked = bookmarked
+                    LibraryContentState.fetchLibraryData()
+                } else {
+                    AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
                 }
-            if (!succeeded && selectedPlaylistId == id) {
-                isPlaylistBookmarked = !bookmarked
             }
-            if (succeeded && selectedPlaylistId == id) {
-                LibraryContentState.fetchLibraryData()
-            }
-        }
     }
 
     fun fetchAlbumData(
@@ -248,33 +237,7 @@ object PlaylistAlbumState {
                 try {
                     val result =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.getAlbum(id)?.also { page ->
-                                database.withDatabaseTransaction {
-                                    val dao = database.dao()
-                                    val existing = dao.album(id).first()?.album
-                                    dao.upsert(
-                                        (
-                                            existing ?: AlbumEntity(
-                                                id = id,
-                                                title = page.album.title,
-                                                songCount = page.songs.size,
-                                                duration =
-                                                    page.songs
-                                                        .sumOf { it.duration ?: 0L }
-                                                        .coerceAtMost(
-                                                            Int.MAX_VALUE.toLong(),
-                                                        ).toInt(),
-                                                thumbnailUrl = page.album.thumbnail,
-                                                playlistId = page.album.playlistId,
-                                                year = page.album.year?.toIntOrNull(),
-                                                explicit = page.album.isExplicit,
-                                                bookmarkedAt = null,
-                                            )
-                                        ).copy(songCount = page.songs.size),
-                                    )
-                                    page.songs.forEach { dao.upsertHistorySong(it) }
-                                }
-                            }
+                            GlobalYouTubeRepository.instance.getAlbum(id)
                         }
                     if (selectedAlbumId == id) {
                         unfilteredAlbumPageData = result

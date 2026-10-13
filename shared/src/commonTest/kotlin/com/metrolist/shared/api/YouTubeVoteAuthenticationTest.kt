@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -22,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class YouTubeVoteAuthenticationTest {
     @BeforeTest
@@ -31,8 +33,44 @@ class YouTubeVoteAuthenticationTest {
 
     @AfterTest
     fun tearDown() {
+        Settings.shared.pendingSongVotesJson = "{}"
+        Settings.shared.dislikedSongIds = ""
+        SongLikeState.refreshFromSettings()
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun playlistAndNextVotesReconcileOnlyAuthenticatedResponses() =
+        runBlocking {
+            SongLikeState.refreshFromSettings()
+            var status = "DISLIKE"
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"contents":{"likeButtonRenderer":{"target":{"videoId":"vote-song"},"likeStatus":"$status"}}}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            client.use {
+                val innerTube = InnerTube(it)
+                val repository = YouTubeRepository(innerTube)
+                repository.getPlaylistPageData("PLtest")
+                assertFalse(SongLikeState.isDisliked("vote-song"))
+                innerTube.cookie = "SAPISID=test"
+                repository.getPlaylistPageData("PLtest")
+                assertTrue(SongLikeState.isDisliked("vote-song"))
+                status = "INDIFFERENT"
+                innerTube.useLoginForBrowse = false
+                repository.getMusicVideoCounterpart("vote-song")
+                assertTrue(SongLikeState.isDisliked("vote-song"))
+                innerTube.useLoginForBrowse = true
+                repository.getMusicVideoCounterpart("vote-song")
+                assertFalse(SongLikeState.isDisliked("vote-song"))
+            }
+        }
 
     @Test
     fun loggedOutVotesStayLocal() =
@@ -49,9 +87,9 @@ class YouTubeVoteAuthenticationTest {
                 }
             val repository = YouTubeRepository(InnerTube(client))
 
-            repository.likeVideo("liked")
-            repository.dislikeVideo("disliked")
-            repository.unlikeVideo("unliked")
+            assertFalse(repository.likeVideo("liked"))
+            assertFalse(repository.dislikeVideo("disliked"))
+            assertFalse(repository.unlikeVideo("unliked"))
 
             assertEquals(0, requests)
             client.close()

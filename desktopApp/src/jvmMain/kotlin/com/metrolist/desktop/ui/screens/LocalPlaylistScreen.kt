@@ -85,7 +85,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.StoredPlaylistContent
-import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -213,6 +213,7 @@ private fun DownloadedPlaylistScreen() {
 
 @Composable
 private fun CachedPlaylistScreen() {
+    val formatFileSize = rememberFileSizeFormatter()
     val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
     val entries = remember(cachedSongIds) { runCatching(SongCacheManager::getCachedSongs).getOrDefault(emptyList()) }
     val songs = entries.map(CachedSongEntry::toSafeSongItem)

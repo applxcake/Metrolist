@@ -65,7 +65,7 @@ import com.metrolist.shared.ui.settings.StorageSettingRow
 import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
-import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -100,6 +100,7 @@ fun StorageSettingsScreen(
     onNavigateToDownloads: () -> Unit,
     onNavigateToCache: () -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
     val imageCache = remember { DesktopImageLoader.create(context).diskCache as ResizableImageDiskCache }
@@ -196,7 +197,7 @@ fun StorageSettingsScreen(
             else -> formatFileSize(value * 1024 * 1024)
         }
 
-    fun sizeLabel(bytes: Long?) = bytes?.let(::formatFileSize) ?: calculating
+    fun sizeLabel(bytes: Long?) = bytes?.let(formatFileSize) ?: calculating
 
     fun requestLimit(
         value: Long,

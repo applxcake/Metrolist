@@ -270,7 +270,7 @@ actual fun PlayerConnectedButtonGroup(
                                             0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                                             actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                        },
+                                        }.withStaticCorners(),
                                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =

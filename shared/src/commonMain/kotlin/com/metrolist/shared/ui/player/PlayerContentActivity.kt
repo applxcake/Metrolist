@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -10,6 +11,7 @@ internal data class PlayerContentState(
     val isVisible: Boolean,
     val isSettled: Boolean,
     val isActive: Boolean,
+    val isPositionActive: Boolean,
 )
 
 internal fun resolvePlayerContentState(
@@ -20,15 +22,19 @@ internal fun resolvePlayerContentState(
 ): PlayerContentState {
     val visible = isContentVisible && !isInPipMode
     val settled = visible && isSettledExpanded
-    return PlayerContentState(visible, settled, settled && isScreenVisible)
+    return PlayerContentState(visible, settled, settled && isScreenVisible, visible && isScreenVisible)
 }
 
-// A retained player shell has no playback clocks until it is visible and settled.
+// Position samples resume during expansion; animation clocks wait until the sheet settles.
+internal val LocalPlayerPositionActive = compositionLocalOf { true }
 internal val LocalPlayerContentActive = compositionLocalOf { true }
 internal val LocalPlayerBackgroundAnimating = compositionLocalOf { true }
 
 @Composable
 internal fun <T> StateFlow<T>.collectWhilePlayerActive(active: Boolean = LocalPlayerContentActive.current): State<T> =
-    produceState(value, this, active) {
-        if (active) collect { value = it }
+    // Reopening must seed from the live value instead of retaining the last inactive sample.
+    key(this, active) {
+        produceState(value) {
+            if (active) collect { value = it }
+        }
     }

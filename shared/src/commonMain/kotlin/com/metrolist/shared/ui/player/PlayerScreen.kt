@@ -525,7 +525,8 @@ fun PlayerScreen(
     LaunchedEffect(currentSong?.musicVideoCanvas) { canvasLayers.failed = emptySet() }
     val currentCanvasLayer = canvasLayers.select(currentSong, platform)
     // Spotify and YouTube canvases are full-screen backdrops; only Apple Music covers play inside the artwork square.
-    val usesCanvasThumbnail = Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer?.source != CanvasContentSource.APPLE_MUSIC
+    val canRenderCanvasThumbnail =
+        Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
     val artworkOverlay: @Composable (Modifier) -> Unit = { artworkModifier ->
         if (isPlayerSettled && !uiState.isLyricsVisible && currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC) {
             canvasLayers.Render(
@@ -536,7 +537,7 @@ fun PlayerScreen(
         }
     }
     val animatedCoverReady = isPlayerSettled && (currentCanvasLayer?.key in canvasLayers.ready || canvasLayers.isVisible)
-    val showCanvas = usesCanvasThumbnail && animatedCoverReady
+    val usesCanvasThumbnail = canRenderCanvasThumbnail && animatedCoverReady
     LaunchedEffect(currentSong?.id, uiState.nextCanvasSongId, uiState.previousCanvasSongId) {
         canvasLayers.failed =
             canvasLayers.failed
@@ -571,7 +572,7 @@ fun PlayerScreen(
     val showVideoSurface = shouldPresentMusicVideo && !uiState.isLyricsVisible
 
     val isCanvasBackdropVisible =
-        showCanvas &&
+        usesCanvasThumbnail &&
             !bottomSheetState.isCollapsed &&
             !showVideoSurface &&
             !uiState.isLyricsVisible
@@ -597,11 +598,7 @@ fun PlayerScreen(
     )
 
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
-    var minimalUiSongId by remember { mutableStateOf(currentSong?.id) }
-    if (minimalUiSongId != currentSong?.id) {
-        minimalUiSongId = currentSong?.id
-        if (!showCanvas) canvasMinimalUi = false
-    }
+    if (!isCanvasBackdropVisible) canvasMinimalUi = false
     val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
@@ -736,12 +733,6 @@ fun PlayerScreen(
                 shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeOut(animationSpec = tween(canvasFadeDuration))
 
-            LaunchedEffect(usesCanvasThumbnail, uiState.isLyricsVisible, showVideoSurface) {
-                if (!usesCanvasThumbnail || uiState.isLyricsVisible || showVideoSurface) {
-                    canvasMinimalUi = false
-                }
-            }
-
             LaunchedEffect(showQueue, useLandscapeLayout) {
                 if (showQueue && !useLandscapeLayout) {
                     showQueue = false
@@ -779,6 +770,7 @@ fun PlayerScreen(
 
             CompositionLocalProvider(
                 LocalPlayerContentActive provides contentActive,
+                LocalPlayerPositionActive provides playerContentState.isPositionActive,
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
             ) {
                 Box(
@@ -895,7 +887,8 @@ fun PlayerScreen(
                                     )
                                 }
 
-                                if (usesCanvasThumbnail && (!showFullscreenThumbnailBackground || currentSong?.displayThumbnail == null) &&
+                                if (canRenderCanvasThumbnail &&
+                                    (!showFullscreenThumbnailBackground || currentSong?.displayThumbnail == null) &&
                                     isPlayerSettled && !showVideoSurface
                                 ) {
                                     Box(Modifier.fillMaxSize()) {
@@ -904,7 +897,7 @@ fun PlayerScreen(
                                             onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                                             modifier = Modifier.fillMaxSize(),
                                         )
-                                        if (showCanvas) {
+                                        if (usesCanvasThumbnail) {
                                             Box(
                                                 Modifier
                                                     .fillMaxSize()
@@ -1416,13 +1409,13 @@ fun PlayerScreen(
                                                                 seekEnabled = !isListenTogetherGuest,
                                                                 stepMs = artworkSeekStepMs,
                                                                 onTap =
-                                                                    if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                    if (isCanvasBackdropVisible) {
                                                                         { canvasMinimalUi = !canvasMinimalUi }
                                                                     } else {
                                                                         null
                                                                     },
                                                                 tapLabel =
-                                                                    if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                    if (isCanvasBackdropVisible) {
                                                                         stringResource(
                                                                             if (canvasMinimalUi) Res.string.expand else Res.string.collapse,
                                                                         )
@@ -1450,7 +1443,7 @@ fun PlayerScreen(
                                                         )
                                                     } else if (
                                                         !usesFullscreenThumbnail &&
-                                                        (!usesCanvasThumbnail || !showCanvas) &&
+                                                        !usesCanvasThumbnail &&
                                                         currentSong?.displayThumbnail != null &&
                                                         !(
                                                             isVideoModeActive &&
@@ -1536,7 +1529,7 @@ fun PlayerScreen(
                                     ) {
                                         AnimatedVisibility(
                                             visible =
-                                                (if (usesCanvasThumbnail) showCanvas else !isImmersive && uiState.isLyricsVisible) &&
+                                                (usesCanvasThumbnail || (!isImmersive && uiState.isLyricsVisible)) &&
                                                     currentSong?.displayThumbnail != null,
                                             enter = expandHorizontally(),
                                             exit = shrinkHorizontally(),

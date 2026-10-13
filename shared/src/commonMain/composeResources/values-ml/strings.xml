@@ -269,4 +269,11 @@
     <string name="home_action_app_bar">ആപ്പ് ബാർ</string>
     <string name="home_action_account_menu">അക്കൗണ്ട് മെനു</string>
     <string name="home_action_nowhere">ഒരിടത്തും വേണ്ട</string>
+    <string name="file_size_unit_byte">ബൈറ്റ്</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

@@ -2084,21 +2084,13 @@ fun getEntryProvider(
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-            if (playlist.id.isLikedMusicPlaylistId()) {
-                AutoPlaylistScreen(
-                    type = "liked",
-                    onBackClick = { navigator.goBack() },
-                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                )
-            } else {
-                PlaylistScreen(
-                    playlistId = playlist.id,
-                    thumbnailHint = playlist.thumbnailHint,
-                    onBackClick = { navigator.goBack() },
-                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                    onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
-                )
-            }
+            PlaylistScreen(
+                playlistId = playlist.id,
+                thumbnailHint = playlist.thumbnailHint,
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+            )
         }
 
         entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->
@@ -2245,8 +2237,3 @@ fun getEntryProvider(
             )
         }
     }
-
-fun String.isLikedMusicPlaylistId(): Boolean =
-    this == "LM" ||
-        this == "VLLM" ||
-        startsWith("LM:")

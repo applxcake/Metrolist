@@ -95,25 +95,6 @@ fun SongMenu(
             }
         }
 
-    if (showEditDialog) {
-        val effectiveSong = SongMetadataState.apply(song)
-        EditSongDialog(
-            title = effectiveSong.title,
-            artist =
-                effectiveSong.artists
-                    .firstOrNull()
-                    ?.name
-                    .orEmpty(),
-            onSave = { title, artist ->
-                editAction(title, artist)
-                showEditDialog = false
-                onDismiss()
-            },
-            onDismiss = { showEditDialog = false },
-        )
-        return
-    }
-
     val model =
         songMediaMenuModel(
             song = song,
@@ -199,5 +180,23 @@ fun SongMenu(
         )
     MediaMenuBottomSheet(onDismissRequest = onDismiss) {
         MediaMenuSheetContent(model)
+    }
+
+    if (showEditDialog) {
+        val effectiveSong = SongMetadataState.apply(song)
+        EditSongDialog(
+            title = effectiveSong.title,
+            artist =
+                effectiveSong.artists
+                    .firstOrNull()
+                    ?.name
+                    .orEmpty(),
+            onSave = { title, artist ->
+                editAction(title, artist)
+                showEditDialog = false
+                onDismiss()
+            },
+            onDismiss = { showEditDialog = false },
+        )
     }
 }

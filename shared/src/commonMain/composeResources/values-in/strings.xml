@@ -1464,4 +1464,11 @@
     <string name="home_action_account_menu">Menu akun</string>
     <string name="home_action_nowhere">Tidak di mana pun</string>
     <string name="now_playing">Sedang Diputar</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

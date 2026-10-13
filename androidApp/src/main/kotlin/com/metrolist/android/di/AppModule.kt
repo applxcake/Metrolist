@@ -24,11 +24,13 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.LocalAudioSource
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,13 @@ val appModule =
                 context = androidContext(),
                 database = get(),
             )
+        }
+
+        single<LocalAudioSource> {
+            LocalAudioSource { id, song ->
+                val storedSong = song ?: get<MusicDatabase>().dao().getSongById(id)?.toSongItem()
+                storedSong?.let { get<AudioCacheManager>().getCachedPlaybackResource(it) }
+            }
         }
 
         single<SongDownloadManager> {

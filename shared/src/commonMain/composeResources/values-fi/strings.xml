@@ -2071,4 +2071,11 @@
     <string name="home_action_app_bar">Sovelluspalkki</string>
     <string name="home_action_account_menu">Tilivalikko</string>
     <string name="home_action_nowhere">Ei missään</string>
+    <string name="file_size_unit_byte">t</string>
+    <string name="file_size_unit_kilobyte">kt</string>
+    <string name="file_size_unit_megabyte">Mt</string>
+    <string name="file_size_unit_gigabyte">Gt</string>
+    <string name="file_size_unit_terabyte">Tt</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

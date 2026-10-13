@@ -661,6 +661,7 @@
 
     <!-- Translators: Imperative action label for dismiss in the playlist import and integration settings. -->
     <string name="dismiss">Dismiss</string>
+    <string name="bottom_sheet_pane_title">Bottom sheet</string>
     <!-- Translators: Label for preview; retained for translation compatibility but not currently referenced by app code. -->
     <string name="preview">Preview</string>
 
@@ -4819,6 +4820,7 @@
     <!-- Translators: Label for source YouTube music; retained for translation compatibility but not currently referenced by app code. -->
     <string name="import_source_youtube_music">YouTube Music</string>
     <!-- Translators: Heading for startup error; retained for translation compatibility but not currently referenced by app code. -->
+    <string name="database_newer_version">Your library was created by a newer version of Metrolist (database %1$d; this app supports %2$d). Install the newer app to open it. Your library has not been changed.</string>
     <string name="startup_error_title">Metrolist startup error</string>
     <!-- Translators: Error message about startup error; retained for translation compatibility but not currently referenced by app code. %1$s is the temporary-storage location; %2$s is the initialization error details. -->
 
@@ -5029,4 +5031,11 @@
     <string name="home_action_app_bar">App bar</string>
     <string name="home_action_account_menu">Account menu</string>
     <string name="home_action_nowhere">Nowhere</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
 </resources>

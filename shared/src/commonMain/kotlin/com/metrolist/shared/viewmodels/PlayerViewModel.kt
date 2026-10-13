@@ -82,6 +82,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 data class PlayerArtworkColors(
@@ -180,6 +181,7 @@ class PlayerViewModel(
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
 
+    private val canvasPlaybackRecovery = CanvasPlaybackRecovery()
     private val canvasPreloader = CanvasPreloader(viewModelScope, ::preloadCanvas)
 
     init {
@@ -193,6 +195,7 @@ class PlayerViewModel(
         }.onEach { song ->
             val isNewSong = song?.id != lastProcessedSongId
             if (isNewSong) {
+                canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
                 originalThumbnailUrl = song?.thumbnail
                 lyricsFetchJob?.cancel()
@@ -616,13 +619,14 @@ class PlayerViewModel(
         val song = playerConnection.currentSong.value?.takeIf { it.id == songId } ?: return
         _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
         canvasPreloader.forget(songId)
-        fetchMusicVideoCanvas(song, refresh = true)
+        fetchMusicVideoCanvas(song, failedResource = current.musicVideoCanvas.resource)
     }
 
     private fun fetchMusicVideoCanvas(
         song: SongItem,
-        refresh: Boolean = false,
+        failedResource: PlaybackResource? = null,
     ) {
+        if (failedResource == null) canvasPlaybackRecovery.reset()
         musicVideoCanvasFetchJob?.cancel()
         _uiState.value =
             _uiState.value.copy(
@@ -635,8 +639,26 @@ class PlayerViewModel(
             viewModelScope.launchCanvasFetch {
                 val canvas =
                     try {
-                        if (refresh) delay(5_000L)
-                        retryCanvasLookup { loadMusicVideoCanvas(song, refresh = refresh) }
+                        if (failedResource == null) {
+                            retryCanvasLookup { loadMusicVideoCanvas(song) }
+                        } else {
+                            canvasPlaybackRecovery.recover(
+                                expired = failedResource.expiresAt?.let { it <= Clock.System.now() } == true,
+                                reportFailure = {
+                                    GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                                        videoId = failedResource.videoId,
+                                        clientName = failedResource.clientName,
+                                        responseCode = null,
+                                        profileId = failedResource.profileId,
+                                        hints = platform.musicVideoCanvasHints(song),
+                                    )
+                                },
+                                refresh = {
+                                    delay(5_000L)
+                                    retryCanvasLookup { loadMusicVideoCanvas(song, refresh = true) }
+                                },
+                            )
+                        }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {

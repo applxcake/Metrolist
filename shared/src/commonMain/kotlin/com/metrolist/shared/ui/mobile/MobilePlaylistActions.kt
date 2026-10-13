@@ -9,12 +9,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,8 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
+import com.metrolist.shared.db.selectablePlaylistDetails
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_anyway
@@ -37,7 +35,9 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlaylistChooser
+import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
@@ -52,12 +52,7 @@ internal fun MobilePlaylistActions(
     val userPlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(emptyList())
     val editablePlaylists =
         remember(userPlaylists) {
-            userPlaylists.filter {
-                it.id != PlaylistEntity.LIKED_PLAYLIST_ID &&
-                    it.id != PlaylistEntity.DOWNLOADED_PLAYLIST_ID &&
-                    it.id != PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID &&
-                    it.id != PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID
-            }
+            userPlaylists.selectablePlaylistDetails()
         }
     LaunchedEffect(workflow.song != null) {
         if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
@@ -80,8 +75,8 @@ internal fun MobilePlaylistActions(
             onDismissRequest = { workflow.dismissSong() },
             // Expanded only: the remote playlist refresh resizes the list, which would otherwise jump the sheet between anchors.
             sheetState =
-                rememberModalBottomSheetState(
-                    skipPartiallyExpanded = true,
+                rememberModalSheetState(
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
                     confirmValueChange = { !workflow.busy || it != SheetValue.Hidden },
                 ),
             shape = ComponentShapes.BottomSheetShape,

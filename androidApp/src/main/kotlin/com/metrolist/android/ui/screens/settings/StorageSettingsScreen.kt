@@ -13,23 +13,17 @@ import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +51,6 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.CanvasCache
-import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
@@ -112,6 +105,7 @@ import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,6 +129,7 @@ fun StorageSettingsScreen(
     onNavigateToDownloads: () -> Unit,
     onNavigateToCache: () -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -152,9 +147,6 @@ fun StorageSettingsScreen(
     var clearDownloadsDialog by remember { mutableStateOf(false) }
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var clearMusicVideoCacheDialog by remember { mutableStateOf(false) }
-    var cacheLocationDialog by remember { mutableStateOf(false) }
-    var downloadLocationDialog by remember { mutableStateOf(false) }
-    var musicVideoQualityDialog by remember { mutableStateOf(false) }
     var showCacheWarningDialog by remember { mutableStateOf(false) }
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
@@ -185,7 +177,6 @@ fun StorageSettingsScreen(
     val selectDownloadLocation: (String) -> Unit = { location ->
         Settings.shared.downloadLocation = location
         downloadLocation = location
-        downloadLocationDialog = false
         coroutineScope.launch {
             runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
                 .onFailure { Timber.w(it, "Failed to migrate downloads") }
@@ -536,148 +527,6 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (cacheLocationDialog) {
-        AlertDialog(
-            onDismissRequest = { cacheLocationDialog = false },
-            title = { Text(stringResource(Res.string.song_cache_location)) },
-            text = {
-                Column {
-                    TextButton(
-                        onClick = {
-                            Settings.shared.audioCacheLocation = AudioCacheManager.LOCATION_INTERNAL
-                            audioCacheLocation = Settings.shared.audioCacheLocation
-                            cacheLocationDialog = false
-                        },
-                    ) {
-                        Text(stringResource(Res.string.song_cache_location_internal))
-                    }
-                    TextButton(
-                        onClick = {
-                            Settings.shared.audioCacheLocation = AudioCacheManager.LOCATION_SHARED_MEDIA
-                            audioCacheLocation = Settings.shared.audioCacheLocation
-                            cacheLocationDialog = false
-                        },
-                    ) {
-                        Text(stringResource(Res.string.song_cache_location_shared_media))
-                    }
-                }
-            },
-            confirmButton = {},
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-
-    if (musicVideoQualityDialog) {
-        AlertDialog(
-            onDismissRequest = { musicVideoQualityDialog = false },
-            title = { Text(stringResource(Res.string.music_video_quality)) },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
-                    items(MusicVideoQuality.entries) { option ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        Settings.shared.musicVideoQuality = option
-                                        musicVideoQuality = option
-                                        musicVideoQualityDialog = false
-                                    }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = musicVideoQuality == option, onClick = null)
-                            Text(
-                                when (option) {
-                                    MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
-                                    else -> stringResource(Res.string.music_video_quality_resolution, option.name.drop(1))
-                                },
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-
-    if (downloadLocationDialog) {
-        AlertDialog(
-            onDismissRequest = { downloadLocationDialog = false },
-            title = { Text(stringResource(Res.string.download_location)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectDownloadLocation(AudioCacheManager.LOCATION_INTERNAL)
-                                }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = downloadLocation == AudioCacheManager.LOCATION_INTERNAL,
-                            onClick = null,
-                        )
-                        Text(
-                            stringResource(Res.string.song_cache_location_internal),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (
-                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                                        PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
-                                    } else {
-                                        legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                    }
-                                }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = downloadLocation == AudioCacheManager.LOCATION_SHARED_MEDIA,
-                            onClick = null,
-                        )
-                        Text(
-                            stringResource(Res.string.song_cache_location_shared_media),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    downloadLocationDialog = false
-                                    customFolderPickerLauncher.launch(null)
-                                }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = downloadLocation == AudioCacheManager.LOCATION_CUSTOM,
-                            onClick = null,
-                        )
-                        Text(
-                            stringResource(Res.string.song_cache_location_custom),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-
     SettingsSubScreen(
         title = stringResource(Res.string.storage),
         onNavigateBack = onNavigateBack,
@@ -747,7 +596,7 @@ fun StorageSettingsScreen(
                     val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
                     SettingsSubScreenItemRow(
                         item =
-                            SettingsSubScreenItem(
+                            ListChooserSettingsItem(
                                 title = stringResource(Res.string.download_location),
                                 description =
                                     when (downloadLocation) {
@@ -773,7 +622,52 @@ fun StorageSettingsScreen(
                                             stringResource(Res.string.song_cache_location_internal_desc)
                                         }
                                     },
-                                onClick = { downloadLocationDialog = true },
+                                options =
+                                    listOf(
+                                        AudioCacheManager.LOCATION_INTERNAL,
+                                        AudioCacheManager.LOCATION_SHARED_MEDIA,
+                                        AudioCacheManager.LOCATION_CUSTOM,
+                                    ),
+                                selectedOption = downloadLocation,
+                                optionToString = {
+                                    when (it) {
+                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
+                                            stringResource(
+                                                Res.string.song_cache_location_shared_media,
+                                            )
+                                        }
+
+                                        AudioCacheManager.LOCATION_CUSTOM -> {
+                                            stringResource(Res.string.song_cache_location_custom)
+                                        }
+
+                                        else -> {
+                                            stringResource(Res.string.song_cache_location_internal)
+                                        }
+                                    }
+                                },
+                                onOptionSelected = { location ->
+                                    when (location) {
+                                        AudioCacheManager.LOCATION_CUSTOM -> {
+                                            customFolderPickerLauncher.launch(null)
+                                        }
+
+                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                                                PackageManager.PERMISSION_GRANTED
+                                            ) {
+                                                selectDownloadLocation(location)
+                                            } else {
+                                                legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                            }
+                                        }
+
+                                        else -> {
+                                            selectDownloadLocation(location)
+                                        }
+                                    }
+                                },
                             ),
                         isFirst = false,
                         isLast = false,
@@ -811,22 +705,20 @@ fun StorageSettingsScreen(
                 ) {
                     SettingsSubScreenItemRow(
                         item =
-                            SettingsSubScreenItem(
+                            ListChooserSettingsItem(
                                 title = stringResource(Res.string.music_video_quality),
-                                description =
-                                    when (musicVideoQuality) {
-                                        MusicVideoQuality.AUTO -> {
-                                            stringResource(Res.string.music_video_quality_auto)
-                                        }
-
-                                        else -> {
-                                            stringResource(
-                                                Res.string.music_video_quality_resolution,
-                                                musicVideoQuality.name.drop(1),
-                                            )
-                                        }
-                                    },
-                                onClick = { musicVideoQualityDialog = true },
+                                options = MusicVideoQuality.entries,
+                                selectedOption = musicVideoQuality,
+                                optionToString = {
+                                    when (it) {
+                                        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
+                                        else -> stringResource(Res.string.music_video_quality_resolution, it.name.drop(1))
+                                    }
+                                },
+                                onOptionSelected = { option ->
+                                    Settings.shared.musicVideoQuality = option
+                                    musicVideoQuality = option
+                                },
                             ),
                         isFirst = true,
                         isLast = false,
@@ -889,7 +781,7 @@ fun StorageSettingsScreen(
 
                     SettingsSubScreenItemRow(
                         item =
-                            SettingsSubScreenItem(
+                            ListChooserSettingsItem(
                                 title = stringResource(Res.string.song_cache_location),
                                 description =
                                     when (audioCacheLocation) {
@@ -903,7 +795,23 @@ fun StorageSettingsScreen(
                                             stringResource(Res.string.song_cache_location_internal_desc)
                                         }
                                     },
-                                onClick = { cacheLocationDialog = true },
+                                options = listOf(AudioCacheManager.LOCATION_INTERNAL, AudioCacheManager.LOCATION_SHARED_MEDIA),
+                                selectedOption = audioCacheLocation,
+                                optionToString = {
+                                    stringResource(
+                                        if (it ==
+                                            AudioCacheManager.LOCATION_SHARED_MEDIA
+                                        ) {
+                                            Res.string.song_cache_location_shared_media
+                                        } else {
+                                            Res.string.song_cache_location_internal
+                                        },
+                                    )
+                                },
+                                onOptionSelected = { location ->
+                                    Settings.shared.audioCacheLocation = location
+                                    audioCacheLocation = Settings.shared.audioCacheLocation
+                                },
                             ),
                         isFirst = false,
                         isLast = false,

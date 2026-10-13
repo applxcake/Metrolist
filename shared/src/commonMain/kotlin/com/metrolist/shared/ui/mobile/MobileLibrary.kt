@@ -107,7 +107,6 @@ import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
-import com.metrolist.shared.settings.LibraryContentSort
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -125,7 +124,6 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
-import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
@@ -207,21 +205,6 @@ internal fun MobileLibrary(
     }
 
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
-    var sortType by remember {
-        mutableStateOf(
-            when (Settings.shared.libraryContentSort) {
-                LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
-                LibraryContentSort.NAME -> LibrarySortType.NAME
-                LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
-                LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
-                LibraryContentSort.YEAR -> LibrarySortType.YEAR
-                LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
-                LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
-                LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
-                LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
-            },
-        )
-    }
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     val autoPlaylists = libraryAutoPlaylists()
 
@@ -281,7 +264,6 @@ internal fun MobileLibrary(
                     isLoading = uiState.isLoading,
                     isGridView = isGridView,
                     selectedFilter = selectedFilter,
-                    sortType = sortType,
                     manualOrder = manualOrder,
                     topPadding = MdSpacing.xs + MdSpacing.xxs,
                     compactGrid = true,
@@ -300,21 +282,6 @@ internal fun MobileLibrary(
                     onGridViewChange = {
                         isGridView = it
                         Settings.shared.libraryGridView = it
-                    },
-                    onSortTypeChange = {
-                        sortType = it
-                        Settings.shared.libraryContentSort =
-                            when (it) {
-                                LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
-                                LibrarySortType.NAME -> LibraryContentSort.NAME
-                                LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
-                                LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
-                                LibrarySortType.YEAR -> LibraryContentSort.YEAR
-                                LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
-                                LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
-                                LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
-                                LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
-                            }
                     },
                     onManualOrderChange = {
                         manualOrder = it
@@ -819,9 +786,6 @@ internal fun MobileSongCollectionScreen(
                                 sortDirection = likedSortDirection,
                                 reorderMode = likedReorderMode,
                                 canReorder = true,
-                                reorderEnabled =
-                                    likedSort == PlaylistSongSort.ORIGINAL ||
-                                        (likedSort == PlaylistSongSort.DATE_ADDED && likedSortDirection == SortDirection.ASCENDING),
                                 onSortChange = {
                                     likedSort = it
                                     Settings.shared.playlistSongSort = it
