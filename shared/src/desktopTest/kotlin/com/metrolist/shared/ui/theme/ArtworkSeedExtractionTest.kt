@@ -43,7 +43,7 @@ class ArtworkSeedExtractionTest {
             bitmap.allocN32Pixels(2000, 1200)
             bitmap.erase(0)
             Image.makeFromBitmap(bitmap).use { transparent ->
-                assertEquals(DefaultThemeColor, extractor.extractSeedColor(transparent))
+                assertEquals(ArtworkFallbackSeedColor, extractor.extractSeedColor(transparent))
                 assertFalse(extractor.isArtworkBright(transparent))
             }
             bitmap.erase(0xFFFFFFFF.toInt())

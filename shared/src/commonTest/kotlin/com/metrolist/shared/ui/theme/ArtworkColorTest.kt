@@ -24,9 +24,9 @@ class ArtworkColorTest {
 
     @Test
     fun seedSkipsTransparencyAndUsesMaterialFallbackForUnscorableArt() {
-        assertEquals(DefaultThemeColor, selectArtworkSeedColor(1, 1) { _, _ -> 0x00FF0000 })
-        assertEquals(DefaultThemeColor, selectArtworkSeedColor(2, 2) { _, _ -> 0xFFFFFFFF.toInt() })
-        assertEquals(DefaultThemeColor, selectArtworkSeedColor(2, 2) { _, _ -> 0xFF000000.toInt() })
+        assertEquals(ArtworkFallbackSeedColor, selectArtworkSeedColor(1, 1) { _, _ -> 0x00FF0000 })
+        assertEquals(ArtworkFallbackSeedColor, selectArtworkSeedColor(2, 2) { _, _ -> 0xFFFFFFFF.toInt() })
+        assertEquals(ArtworkFallbackSeedColor, selectArtworkSeedColor(2, 2) { _, _ -> 0xFF000000.toInt() })
         assertEquals(
             Color(0xFFCC3311),
             selectArtworkSeedColor(2, 1) { x, _ ->

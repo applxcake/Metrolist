@@ -396,15 +396,19 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
+    val artworkSeedColor =
+        playbackViewModel.seedColor
+            .collectAsState()
+            .value
+            .takeIf { themeColorPolicy.useSongArtworkColors }
     MetrolistTheme(
         darkTheme = darkTheme,
-        dynamicColor = themeColorPolicy.useSystemDynamicColors,
-        themeColor =
-            if (themeColorPolicy.useSongArtworkColors) {
-                playbackViewModel.seedColor.collectAsState().value
-            } else {
-                parseThemeSeedColor(Settings.shared.selectedThemeColor)
-            },
+        // With artwork colours on but no artwork (player closed, no song, load failed) use the regular
+        // Material You palette instead of a seed-based TonalSpot scheme built from a placeholder colour.
+        dynamicColor =
+            themeColorPolicy.useSystemDynamicColors ||
+                (themeColorPolicy.useSongArtworkColors && artworkSeedColor == null && hasDynamicColorSdk),
+        themeColor = artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor),
         pureBlack = pureBlack,
     ) {
         val composeView = LocalView.current

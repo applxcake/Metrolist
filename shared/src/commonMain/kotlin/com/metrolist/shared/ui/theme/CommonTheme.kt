@@ -38,6 +38,12 @@ import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
+// Official material-color-utilities Score fallback (Google Blue), used when the artwork has no usable colour.
+val ArtworkFallbackSeedColor = Color(0xFF4285F4)
+
+// Official material-color-utilities quantizer sample size (QuantizerCelebi.quantize(pixels, 128)).
+private const val ARTWORK_QUANTIZER_MAX_COLORS = 128
+
 fun parseThemeSeedColor(value: Long): Color {
     if (value == 0L) return DefaultThemeColor
     val ulong = value.toULong()
@@ -178,10 +184,10 @@ fun selectArtworkSeedColor(
         IntArray(64 * 64) { index ->
             pixelAt((index % 64) * width / 64, (index / 64) * height / 64)
         }.filter { it ushr 24 >= 128 }
-    if (pixels.isEmpty()) return DefaultThemeColor
+    if (pixels.isEmpty()) return ArtworkFallbackSeedColor
     val opaque = pixels.map { it or 0xFF000000.toInt() }.toIntArray()
-    val colors = QuantizerCelebi.quantize(opaque, 8)
-    return Color(Score.score(colors, fallbackColorArgb = DefaultThemeColor.toArgb()).first())
+    val colors = QuantizerCelebi.quantize(opaque, ARTWORK_QUANTIZER_MAX_COLORS)
+    return Color(Score.score(colors, fallbackColorArgb = ArtworkFallbackSeedColor.toArgb()).first())
 }
 
 internal fun isArtworkBright(argbPixels: List<Int>): Boolean {
