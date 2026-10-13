@@ -54,6 +54,7 @@ fun WordLevelLyrics(
     showSyllableRomanization: Boolean =
         Settings.shared.lyricsRomanizationEnabled &&
             Settings.shared.lyricsSyllableRomanizationEnabled,
+    prewarmMasks: Boolean = isActiveLine,
 ) {
     val ranges = remember(words) { shapingWordRanges(words) }
     val shapedWords = remember(words, ranges) { mergeShapingWords(words, ranges) }
@@ -80,6 +81,7 @@ fun WordLevelLyrics(
                 romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
+                prewarmMasks = prewarmMasks,
             )
         }
 
@@ -101,6 +103,7 @@ fun WordLevelLyrics(
                 romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
+                prewarmMasks = prewarmMasks,
             )
         }
 

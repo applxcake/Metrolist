@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -27,6 +28,8 @@ import com.metrolist.shared.ui.utils.markPixelsImmutable
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 internal class TintFilterCache {
     private var color = Color.Unspecified
@@ -111,20 +114,24 @@ internal class ClusterMaskCache(
 
     fun glowScaleOf(idx: Int): Float = glowScales[idx]
 
+    fun hasGlow(idx: Int): Boolean = glowBitmaps[idx] != null
+
+    fun peek(idx: Int): ImageBitmap? = bitmaps[idx]
+
+    fun peekGlow(idx: Int): ImageBitmap? = glowBitmaps[idx]
+
     fun obtainGlow(
         idx: Int,
         layout: TextLayoutResult,
-        requiredScale: Float,
         blurRadius: Float,
         density: Density,
     ): ImageBitmap {
         val existing = glowBitmaps[idx]
-        if (existing != null && requiredScale <= glowScales[idx] + 0.0001f) return existing
+        if (existing != null) return existing
 
         val lw = max(1f, layout.size.width + padPx * 2f)
         val lh = max(1f, layout.size.height + padPx * 2f)
-        var s = if (requiredScale <= 1f) 1f else ceil(requiredScale * 4f) / 4f
-        s = min(s, MAX_MASK_SIDE / max(lw, lh)).coerceAtLeast(1f)
+        val s = min(GLOW_RASTER_SCALE, MAX_MASK_SIDE / max(lw, lh))
         val w = ceil(lw * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
         val h = ceil(lh * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
 
@@ -148,22 +155,73 @@ internal class ClusterMaskCache(
     val pastTint = TintFilterCache()
     val unlitTint = TintFilterCache()
     val inactiveTint = TintFilterCache()
+    val glowTint = TintFilterCache()
+
+    private var bandLit = Color.Unspecified
+    private var bandUnlit = Color.Unspecified
+    private var bandDx = Float.NaN
+    private var bandBrushCached: Brush? = null
+
+    fun bandBrush(
+        lit: Color,
+        unlit: Color,
+        dx: Float,
+    ): Brush {
+        val cached = bandBrushCached
+        if (cached != null && lit == bandLit && unlit == bandUnlit && dx == bandDx) return cached
+        return Brush
+            .linearGradient(
+                0.0f to lit,
+                0.1f to lit,
+                0.9f to unlit,
+                1.0f to unlit,
+                start = Offset.Zero,
+                end = Offset(dx, 0f),
+            ).also {
+                bandBrushCached = it
+                bandLit = lit
+                bandUnlit = unlit
+                bandDx = dx
+            }
+    }
+
+    suspend fun prewarmSliced(
+        count: Int,
+        density: Density,
+        layoutOf: (Int) -> TextLayoutResult,
+        glowBlurOf: (Int) -> Float,
+    ) {
+        var mark = TimeSource.Monotonic.markNow()
+        suspend fun yieldIfOverBudget() {
+            if (mark.elapsedNow() >= PREWARM_FRAME_BUDGET) {
+                withFrameNanos { }
+                mark = TimeSource.Monotonic.markNow()
+            }
+        }
+        for (idx in 0 until count) {
+            obtain(idx, layoutOf(idx), density)
+            yieldIfOverBudget()
+            val blur = glowBlurOf(idx)
+            if (blur > 0f && !hasGlow(idx)) {
+                obtainGlow(idx, layoutOf(idx), blur, density)
+                yieldIfOverBudget()
+            }
+        }
+    }
 
     fun scaleOf(idx: Int): Float = scales[idx]
 
     fun obtain(
         idx: Int,
         layout: TextLayoutResult,
-        requiredScale: Float,
         density: Density,
     ): ImageBitmap {
         val existing = bitmaps[idx]
-        if (existing != null && requiredScale <= scales[idx] + 0.0001f) return existing
+        if (existing != null) return existing
 
         val lw = max(1f, layout.size.width + padPx * 2f)
         val lh = max(1f, layout.size.height + padPx * 2f)
-        var s = if (requiredScale <= 1f) 1f else ceil(requiredScale * 4f) / 4f
-        s = min(s, MAX_MASK_SIDE / max(lw, lh)).coerceAtLeast(1f)
+        val s = min(MASK_RASTER_SCALE, MAX_MASK_SIDE / max(lw, lh))
         val w = ceil(lw * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
         val h = ceil(lh * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
 
@@ -189,7 +247,10 @@ internal class ClusterMaskCache(
     }
 }
 
-internal const val MASK_PREWARM_SCALE = 1.25f
+internal const val MASK_RASTER_SCALE = 1.25f
+internal const val GLOW_RASTER_SCALE = 0.5f
+internal val PREWARM_FRAME_BUDGET = 3.milliseconds
+
 internal const val WIPE_PAST = 0
 internal const val WIPE_UNLIT = 1
 internal const val WIPE_BAND = 2
@@ -302,23 +363,14 @@ internal fun DrawScope.drawMaskBand(
     maskScale: Float,
     padPx: Float,
     wipe: WipeResult,
-    litColor: Color,
-    unlitColor: Color,
+    brush: Brush,
     layerPaint: Paint,
 ) {
     val inv = 1f / maskScale
     val padM = padPx * maskScale
     val w = mask.width.toFloat()
     val h = mask.height.toFloat()
-    val brush =
-        Brush.linearGradient(
-            0.0f to litColor,
-            0.1f to litColor,
-            0.9f to unlitColor,
-            1.0f to unlitColor,
-            start = Offset(wipe.bandStart * maskScale + padM, 0f),
-            end = Offset(wipe.bandEnd * maskScale + padM, 0f),
-        )
+    val bandX = wipe.bandStart * maskScale + padM
     withTransform({
         scale(inv, inv, Offset.Zero)
         translate(-padM, -padM)
@@ -333,7 +385,9 @@ internal fun DrawScope.drawMaskBand(
             dstSize = IntSize(mask.width, mask.height),
             filterQuality = FilterQuality.Low,
         )
-        drawRect(brush = brush, topLeft = Offset.Zero, size = Size(w, h), blendMode = BlendMode.SrcIn)
+        withTransform({ translate(bandX, 0f) }) {
+            drawRect(brush = brush, topLeft = Offset(-bandX, 0f), size = Size(w, h), blendMode = BlendMode.SrcIn)
+        }
         canvas.restore()
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -77,6 +76,7 @@ internal fun AppleWordAnimation(
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
+    prewarmMasks: Boolean = isActiveLine,
 ) {
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
@@ -927,16 +927,17 @@ internal fun AppleWordAnimation(
             remember(clusters, extraPaddingPx) {
                 ClusterMaskCache(clusters.size, extraPaddingPx)
             }
-        LaunchedEffect(maskCacheStore) {
-            val cache = maskCacheStore ?: return@LaunchedEffect
-            for (idx in clusters.indices) {
-                val vc = clusters[idx]
-                cache.obtain(idx, vc.subLayout, if (vc.isHeavy) MASK_PREWARM_SCALE else 1f, density)
-                if (vc.isHeavy && !(isArabicOrRtl || vc.isRtl || vc.isJoiningScript)) {
-                    cache.obtainGlow(idx, vc.subLayout, MASK_PREWARM_SCALE, fontSizePx * 0.1f, density)
-                }
-                if (idx % 4 == 3) withFrameNanos { }
-            }
+        LaunchedEffect(maskCacheStore, prewarmMasks) {
+            if (!prewarmMasks) return@LaunchedEffect
+            maskCacheStore.prewarmSliced(
+                count = clusters.size,
+                density = density,
+                layoutOf = { clusters[it].subLayout },
+                glowBlurOf = {
+                    val vc = clusters[it]
+                    if (vc.isHeavy && !(isArabicOrRtl || vc.isRtl || vc.isJoiningScript)) fontSizePx * 0.1f else 0f
+                },
+            )
         }
         val wipeScratch = remember { WipeResult() }
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
@@ -1135,7 +1136,7 @@ internal fun AppleWordAnimation(
                         val drawX = clusterDrawX[idx]
                         val drawY = clusterDrawY[idx]
                         if (maskCache != null) {
-                            val glowMask = maskCache.obtainGlow(idx, vc.subLayout, scale, glowBlurRadius, this)
+                            val glowMask = maskCache.peekGlow(idx) ?: continue
                             withTransform({
                                 translate(drawX + extraPaddingPx, drawY + extraPaddingPx)
                                 if (scale != 1.0f) {
@@ -1202,7 +1203,8 @@ internal fun AppleWordAnimation(
                 val isScaling = cdScale != 1.0f
                 val isElevating = clusterIsYMoving[idx]
                 val isAnimating = isActiveLine && (isScaling || isElevating)
-                if (maskCache == null || !isAnimating) {
+                val mask = if (isAnimating) maskCache?.peek(idx) else null
+                if (mask == null || maskCache == null) {
                     if (isScaling) {
                         withTransform({
                             translate(topLeft.x, topLeft.y)
@@ -1278,7 +1280,6 @@ internal fun AppleWordAnimation(
                         }
                     }
                 } else {
-                    val mask = maskCache.obtain(idx, vc.subLayout, cdScale, this)
                     val maskScale = maskCache.scaleOf(idx)
                     withTransform({
                         translate(topLeft.x, topLeft.y)
@@ -1323,8 +1324,11 @@ internal fun AppleWordAnimation(
                                         maskScale,
                                         maskCache.padPx,
                                         wipeScratch,
-                                        litColor,
-                                        unlitColor,
+                                        maskCache.bandBrush(
+                                            litColor,
+                                            unlitColor,
+                                            (wipeScratch.bandEnd - wipeScratch.bandStart) * maskScale,
+                                        ),
                                         maskCache.layerPaint,
                                     )
                                 }

@@ -18,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -47,6 +46,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 
+private const val EXPRESSIVE_GLOW_BLUR_FACTOR = 0.6f
+
 @Composable
 internal fun ExpressiveWordAnimation(
     mainText: String,
@@ -65,6 +66,7 @@ internal fun ExpressiveWordAnimation(
     romanizedWords: List<WordTimestamp>? = null,
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
+    prewarmMasks: Boolean = isActiveLine,
 ) {
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
@@ -869,13 +871,14 @@ internal fun ExpressiveWordAnimation(
             remember(clusters, extraPaddingPx) {
                 ClusterMaskCache(clusters.size, extraPaddingPx)
             }
-        LaunchedEffect(maskCacheStore) {
-            val cache = maskCacheStore ?: return@LaunchedEffect
-            for (idx in clusters.indices) {
-                val vc = clusters[idx]
-                cache.obtain(idx, vc.subLayout, if (vc.isHeavy) MASK_PREWARM_SCALE else 1f, density)
-                if (idx % 4 == 3) withFrameNanos { }
-            }
+        LaunchedEffect(maskCacheStore, prewarmMasks) {
+            if (!prewarmMasks) return@LaunchedEffect
+            maskCacheStore.prewarmSliced(
+                count = clusters.size,
+                density = density,
+                layoutOf = { clusters[it].subLayout },
+                glowBlurOf = { if (clusters[it].isHeavy) shadowBlurRadius * EXPRESSIVE_GLOW_BLUR_FACTOR else 0f },
+            )
         }
         val wipeScratch = remember { WipeResult() }
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
@@ -1118,29 +1121,48 @@ internal fun ExpressiveWordAnimation(
                         val sy = clusterScaleY[idx]
                         val drawX = clusterDrawX[idx]
                         val drawY = clusterDrawY[idx]
-                        val shadow =
-                            Shadow(
-                                color = expressiveAccent.copy(alpha = glowAlpha),
-                                offset = Offset.Zero,
-                                blurRadius = maxOf(shadowBlurRadius * 0.35f, shadowBlurRadius * glowAlpha * 2f),
-                            )
                         val tLeft = Offset(drawX + extraPaddingPx, drawY + extraPaddingPx)
-                        withTransform({
-                            if (sx != 1.0f || sy != 1.0f) {
-                                scale(
-                                    sx,
-                                    sy,
-                                    pivot = Offset(tLeft.x + statics.pivotX[idx], tLeft.y + statics.pivotY[idx]),
+                        if (maskCache != null) {
+                            val glowMask = maskCache.peekGlow(idx) ?: continue
+                            withTransform({
+                                translate(tLeft.x, tLeft.y)
+                                if (sx != 1.0f || sy != 1.0f) {
+                                    scale(sx, sy, pivot = Offset(statics.pivotX[idx], statics.pivotY[idx]))
+                                }
+                            }) {
+                                drawMaskTinted(
+                                    mask = glowMask,
+                                    maskScale = maskCache.glowScaleOf(idx),
+                                    padPx = maskCache.padPx,
+                                    filter = maskCache.glowTint.get(expressiveAccent),
+                                    alpha = glowAlpha,
+                                    blendMode = BlendMode.Lighten,
                                 )
                             }
-                        }) {
-                            drawText(
-                                textLayoutResult = vc.subLayout,
-                                topLeft = tLeft,
-                                brush = transparentAccentBrush,
-                                shadow = shadow,
-                                blendMode = BlendMode.Lighten,
-                            )
+                        } else {
+                            val shadow =
+                                Shadow(
+                                    color = expressiveAccent.copy(alpha = glowAlpha),
+                                    offset = Offset.Zero,
+                                    blurRadius = maxOf(shadowBlurRadius * 0.35f, shadowBlurRadius * glowAlpha * 2f),
+                                )
+                            withTransform({
+                                if (sx != 1.0f || sy != 1.0f) {
+                                    scale(
+                                        sx,
+                                        sy,
+                                        pivot = Offset(tLeft.x + statics.pivotX[idx], tLeft.y + statics.pivotY[idx]),
+                                    )
+                                }
+                            }) {
+                                drawText(
+                                    textLayoutResult = vc.subLayout,
+                                    topLeft = tLeft,
+                                    brush = transparentAccentBrush,
+                                    shadow = shadow,
+                                    blendMode = BlendMode.Lighten,
+                                )
+                            }
                         }
                     }
                 }
@@ -1168,7 +1190,8 @@ internal fun ExpressiveWordAnimation(
 
                 val isScaling = cdScaleX != 1.0f || cdScaleY != 1.0f
                 val isAnimating = isActiveLine && isScaling
-                if (maskCache == null || !isAnimating) {
+                val mask = if (isAnimating) maskCache?.peek(idx) else null
+                if (mask == null || maskCache == null) {
                     if (isScaling) {
                         withTransform({
                             translate(topLeft.x, topLeft.y)
@@ -1244,7 +1267,6 @@ internal fun ExpressiveWordAnimation(
                         }
                     }
                 } else {
-                    val mask = maskCache.obtain(idx, vc.subLayout, maxOf(cdScaleX, cdScaleY), this)
                     val maskScale = maskCache.scaleOf(idx)
                     withTransform({
                         translate(topLeft.x, topLeft.y)
@@ -1289,8 +1311,11 @@ internal fun ExpressiveWordAnimation(
                                         maskScale,
                                         maskCache.padPx,
                                         wipeScratch,
-                                        litColor,
-                                        unlitColor,
+                                        maskCache.bandBrush(
+                                            litColor,
+                                            unlitColor,
+                                            (wipeScratch.bandEnd - wipeScratch.bandStart) * maskScale,
+                                        ),
                                         maskCache.layerPaint,
                                     )
                                 }

@@ -777,6 +777,7 @@ internal fun InlineLyricsLine(
                         romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
                         romanizedText = if (romanizeAsMain) entry.text else entry.romanizedText,
                         showSyllableRomanization = isSyllableRomanizationActive,
+                        prewarmMasks = isActive || signedDistance in -1..1,
                     )
                 } else {
                     Text(
