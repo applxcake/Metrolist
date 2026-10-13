@@ -28,8 +28,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 import org.koin.core.context.GlobalContext
+import kotlin.time.Duration.Companion.milliseconds
 
 object LyricsState {
     var cancelSelection: (() -> Unit)? = null
