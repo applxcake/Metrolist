@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -46,16 +45,7 @@ internal fun PlayerProgressSlider(
     val isProgressAnimating = active && isPlaying && !isPlaybackLoading
     val progress =
         if (duration > 0L) {
-            (
-                rememberSmoothLyricsPosition(
-                    currentPosition = currentPosition,
-                    isPlaying = isProgressAnimating,
-                    songId = songId,
-                    playbackSpeed = playbackSpeed,
-                    maxPosition = duration,
-                    isCasting = isCasting,
-                ).toFloat() / duration
-            ).coerceIn(0f, 1f)
+            (currentPosition.toFloat() / duration).coerceIn(0f, 1f)
         } else {
             0f
         }

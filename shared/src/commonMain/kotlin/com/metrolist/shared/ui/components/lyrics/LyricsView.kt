@@ -108,6 +108,7 @@ import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -177,7 +178,8 @@ fun LyricsView(
     lyricsWrittenBy: ((List<String>) -> String)? = null,
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String? = null,
-    currentPosition: Long,
+    currentPosition: Long = 0L,
+    currentPositionFlow: StateFlow<Long>? = null,
     timingOffsetMs: Int = 0,
     isPlaying: Boolean = false,
     onSeek: (Long) -> Unit,
@@ -206,12 +208,21 @@ fun LyricsView(
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
 
     val smoothPositionState =
-        rememberSmoothLyricsPositionState(
-            currentPosition = currentPosition,
-            isPlaying = isPlaying,
-            songId = songId?.toString(),
-            isCasting = isCasting,
-        )
+        if (currentPositionFlow != null) {
+            rememberSmoothLyricsPositionState(
+                positionFlow = currentPositionFlow,
+                isPlaying = isPlaying,
+                songId = songId?.toString(),
+                isCasting = isCasting,
+            )
+        } else {
+            rememberSmoothLyricsPositionState(
+                currentPosition = currentPosition,
+                isPlaying = isPlaying,
+                songId = songId?.toString(),
+                isCasting = isCasting,
+            )
+        }
     // Changes every frame: read it only in derived states and in the few items that animate with it,
     // otherwise every frame recomposes this view and every visible line.
     val lyricsPositionState =

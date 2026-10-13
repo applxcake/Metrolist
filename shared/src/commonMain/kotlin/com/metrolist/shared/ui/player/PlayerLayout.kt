@@ -1560,7 +1560,6 @@ internal fun LyricsViewWithPosition(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val uiState by viewModel.uiState.collectWhilePlayerActive()
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
@@ -1576,7 +1575,7 @@ internal fun LyricsViewWithPosition(
         songwriters = songwriters,
         agents = agents,
         provider = displayedProvider,
-        currentPosition = currentPosition,
+        currentPositionFlow = viewModel.currentPosition,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying && LocalPlayerContentActive.current,
         onSeek = onSeek,
@@ -1601,11 +1600,10 @@ internal fun ActiveLyricsLine(
     modifier: Modifier = Modifier,
 ) {
     if (!showLyrics || lyrics.isEmpty()) return
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
     val lyricsPosition =
         lyricsPositionForOffset(
             rememberSmoothLyricsPosition(
-                currentPosition = currentPosition,
+                positionFlow = viewModel.currentPosition,
                 isPlaying = isPlaying && LocalPlayerContentActive.current,
                 songId = songId,
                 isCasting = isCasting,
