@@ -77,7 +77,17 @@ internal fun PlayerProgressSlider(
         animate = active,
         colors =
             progressColor?.let { color ->
-                SliderDefaults.colors(activeTrackColor = color, disabledActiveTrackColor = color)
+                // Vintage: one palette for every slider style (same as Squiggly/Slim):
+                // active = light color, inactive = same color at 30% alpha, thumb = active color.
+                val inactive = color.copy(alpha = color.alpha * (77f / 255f))
+                SliderDefaults.colors(
+                    thumbColor = color,
+                    activeTrackColor = color,
+                    inactiveTrackColor = inactive,
+                    disabledThumbColor = color,
+                    disabledActiveTrackColor = color,
+                    disabledInactiveTrackColor = inactive,
+                )
             } ?: SliderDefaults.colors(),
     )
 

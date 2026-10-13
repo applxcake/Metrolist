@@ -333,7 +333,7 @@ fun VintageClassicBottomBar(
             icon = MetrolistIcons.Default.Bedtime,
             onClick = onSleepTimerClick,
             colors = colors,
-            modifier = Modifier.weight(1.2f),
+            modifier = Modifier.weight(1.4f),
         ) {
             AnimatedContent(targetState = isSleepTimerEnabled, label = "sleepTimer") { enabled ->
                 VintageBottomBarLabel(if (enabled && sleepTimerRemaining != null) sleepTimerRemaining else sleepTimerText)
@@ -384,6 +384,7 @@ private fun VintageBottomBarLabel(text: String) {
 }
 
 /** Compact pill-style audio/video switch used only by the Vintage player. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun VintageAudioVideoModeSwitcher(
     songDescription: String,
@@ -396,9 +397,14 @@ fun VintageAudioVideoModeSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val capsuleShape = RoundedCornerShape(50)
-    val trackColor = if (contentColor.luminance() > 0.5f) Color.Black.copy(alpha = 0.86f) else Color.White.copy(alpha = 0.86f)
+    // Material colors (dynamic-color aware) instead of a fixed black/white track.
+    val colorScheme = MaterialTheme.colorScheme
+    val trackColor = colorScheme.surfaceContainerHigh
+    val selectedColor = colorScheme.onSurface.copy(alpha = 0.16f)
+    val iconColor = colorScheme.onSurface
+    // Same proportions as the YouTube Music audio/video toggle (~96x36dp pill, 44x32dp segments).
     Row(
-        modifier = modifier.width(108.dp).height(40.dp).clip(capsuleShape).background(trackColor).padding(3.dp),
+        modifier = modifier.width(96.dp).height(36.dp).clip(capsuleShape).background(trackColor).padding(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VintageAudioVideoModeItem(
@@ -407,7 +413,8 @@ fun VintageAudioVideoModeSwitcher(
             description = songDescription,
             icon = if (isVideoActive) MetrolistIcons.Outlined.Headphones else MetrolistIcons.Filled.Headphones,
             showProgress = isResolving && isVideoActive,
-            contentColor = contentColor,
+            contentColor = iconColor,
+            selectedColor = selectedColor,
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onClick = onSongClick,
         )
@@ -417,7 +424,8 @@ fun VintageAudioVideoModeSwitcher(
             description = videoDescription,
             icon = if (isVideoActive) MetrolistIcons.Filled.SmartDisplay else MetrolistIcons.Outlined.SmartDisplay,
             showProgress = isResolving && !isVideoActive,
-            contentColor = contentColor,
+            contentColor = iconColor,
+            selectedColor = selectedColor,
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onClick = onVideoClick,
         )
@@ -432,13 +440,14 @@ private fun VintageAudioVideoModeItem(
     icon: ImageVector,
     showProgress: Boolean,
     contentColor: Color,
+    selectedColor: Color,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier.clip(shape)
-            .background(if (selected) contentColor.copy(alpha = 0.24f) else Color.Transparent)
+            .background(if (selected) selectedColor else Color.Transparent)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
