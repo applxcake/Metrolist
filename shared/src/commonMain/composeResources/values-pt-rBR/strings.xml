@@ -567,7 +567,7 @@
     <string name="hide_podcasts">Ocultar podcasts</string>
     <string name="hide_podcasts_desc">Oculte podcasts e episódios da navegação, pesquisa, e reprodução</string>
     <string name="hide_short_songs">Ocultar músicas curtas</string>
-    <string name="hide_short_songs_desc">Oculte prévias, áudios de Shorts e outras faixas abaixo de um limite de duração</string>
+    <string name="hide_short_songs_desc">Oculta prévias, áudios de Shorts e outras faixas abaixo de um limite de duração</string>
     <string name="minimum_song_duration">Duração mínima da música</string>
     <string name="minimum_song_duration_desc">Oculte músicas com menos de %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas gerados por IA conhecidos</string>
