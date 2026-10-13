@@ -152,6 +152,8 @@ internal class IosPlaybackController(
             state.copy(bufferedPositionMs = buffered)
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
+    private val activeSong: SongItem?
+        get() = pendingPlayback.value?.song ?: player.currentSong.value
     private val activeQueue: List<SongItem>
         get() = pendingPlayback.value?.queue ?: player.songQueue.value
     private val activeIndex: Int
@@ -595,7 +597,7 @@ internal class IosPlaybackController(
         } else if (snapshot.error == null && player.currentPlaybackResource.value != null && player.loadError.value == null) {
             player.resume()
         } else {
-            val current = player.currentSong.value ?: snapshot.currentSong
+            val current = activeSong ?: snapshot.currentSong
             current?.let {
                 requestPlayback(
                     it,

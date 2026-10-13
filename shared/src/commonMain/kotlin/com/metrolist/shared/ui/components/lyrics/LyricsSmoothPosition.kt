@@ -83,15 +83,7 @@ fun rememberSmoothLyricsPositionState(
 
                 if (lastSampleTimeMs != lastCorrectedSampleTimeMs) {
                     lastCorrectedSampleTimeMs = lastSampleTimeMs
-                    val error = lastSamplePosition.toDouble() - estimate
-                    val absError = abs(error)
-                    estimate +=
-                        when {
-                            absError > 500.0 -> error
-                            absError > 100.0 -> error * 0.6
-                            else -> error * 0.5
-                        }
-                    estimate = estimate.coerceIn(0.0, boundedMaxPosition.toDouble())
+                    estimate = correctSmoothEstimate(estimate, lastSamplePosition, boundedMaxPosition)
                 }
 
                 smoothPosition.longValue = estimate.toLong()
@@ -108,5 +100,22 @@ internal fun advanceSmoothPlaybackPosition(
     playbackSpeed: Float,
     maxPosition: Long,
 ): Double =
-    (position + elapsedMillis.coerceIn(0L, 100L) * playbackSpeed.coerceAtLeast(0.1f))
+    (position + elapsedMillis.coerceIn(0L, 500L) * playbackSpeed.coerceAtLeast(0.1f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
+
+internal fun correctSmoothEstimate(
+    estimate: Double,
+    samplePosition: Long,
+    maxPosition: Long,
+): Double {
+    val error = samplePosition.toDouble() - estimate
+    val absError = abs(error)
+    val corrected =
+        estimate +
+            when {
+                absError > 150.0 -> error
+                absError > 30.0 -> error * 0.85
+                else -> error * 0.5
+            }
+    return corrected.coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
+}
