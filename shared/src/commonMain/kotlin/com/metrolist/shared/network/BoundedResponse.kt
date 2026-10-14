@@ -6,7 +6,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.io.readByteArray
 
 suspend fun HttpResponse.bodyAsTextLimited(maxBytes: Int): String? {
@@ -15,7 +15,7 @@ suspend fun HttpResponse.bodyAsTextLimited(maxBytes: Int): String? {
     try {
         if (headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { it > maxBytes } == true) return null
         // Read at most one byte past the limit without preallocating maxBytes (up to 16 MiB per request).
-        val bytes = channel.readRemaining(maxBytes + 1L).readByteArray()
+        val bytes = channel.readBuffer(maxBytes + 1L).readByteArray()
         if (bytes.size > maxBytes) return null
         return bytes.decodeToString()
     } finally {

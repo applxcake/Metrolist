@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import coil3.toBitmap
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
@@ -251,7 +251,7 @@ private class DesktopLiquidRenderer : RememberObserver {
         val ty = -(bh - height.roundToInt()) / 2
 
         scope.drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawImageRect(
+            canvas.skiaCanvas.drawImageRect(
                 renderedImage,
                 current.srcRect,
                 Rect.makeXYWH(tx.toFloat(), ty.toFloat(), bw.toFloat(), bh.toFloat()),
