@@ -29,6 +29,7 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -201,6 +202,200 @@ class PlaylistMutationsTest {
                 removeSongFromLocalPlaylist(database, it.map).getOrThrow()
             }
             assertEquals(listOf("b", "c", "d", "e"), database.dao().playlistPreviewThumbnails(playlist.id))
+        }
+
+    @Test
+    fun localCoverPersistsWithoutNetworkAndRejectsBlank() =
+        withDatabase { database ->
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local cover must not use network") })))
+            val playlist = createStoredLocalPlaylist(database, "Covers").getOrThrow()
+            assertTrue(setStoredPlaylistCover(database, repository, playlist.id, "  ").isFailure)
+            assertTrue(setStoredPlaylistCover(database, repository, "missing", "/covers/a.jpg").isFailure)
+            assertTrue(setStoredPlaylistCover(database, repository, playlist.id, " /covers/a.jpg ").isSuccess)
+            assertEquals("/covers/a.jpg", database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl)
+        }
+
+    @Test
+    fun metadataEditPreservesCoverChangedWhileRemoteRequestIsPending() =
+        withDatabase { database ->
+            val requestStarted = CompletableDeferred<Unit>()
+            val finishRequest = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    requestStarted.complete(Unit)
+                    finishRequest.await()
+                    respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                }
+            val repository = authenticatedRepository(engine)
+            val playlist = PlaylistEntity(id = "pending-edit", name = "Old", browseId = "VLPLedit", isEditable = true)
+            database.dao().insert(playlist)
+            coroutineScope {
+                withTimeout(5_000.milliseconds) {
+                    val edit = async { updateStoredPlaylist(database, repository, playlist.id, "Old", null, "New", "") }
+                    requestStarted.await()
+                    setStoredPlaylistCover(database, repository, playlist.id, "/covers/new.jpg").getOrThrow()
+                    finishRequest.complete(Unit)
+                    edit.await().getOrThrow()
+                }
+            }
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertEquals("New", stored.name)
+            assertEquals("/covers/new.jpg", stored.customThumbnailUrl)
+        }
+
+    @Test
+    fun coverUploadPreservesMetadataChangedWhileRemoteRequestIsPending() =
+        withDatabase { database ->
+            val requestStarted = CompletableDeferred<Unit>()
+            val finishRequest = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine { request ->
+                    if (request.url.encodedPath.contains("playlist_image_upload")) {
+                        requestStarted.complete(Unit)
+                        finishRequest.await()
+                        respond(
+                            content = """{"encryptedBlobId":"blob123"}""",
+                            status = HttpStatusCode.OK,
+                            headers =
+                                headersOf(
+                                    HttpHeaders.ContentType to listOf("application/json"),
+                                    "X-Goog-Upload-Id" to listOf("upload123"),
+                                ),
+                        )
+                    } else {
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                    }
+                }
+            val repository = authenticatedRepository(engine)
+            val playlist = PlaylistEntity(id = "pending-cover", name = "Old", browseId = "VLPLcover", isEditable = true)
+            database.dao().insert(playlist)
+            coroutineScope {
+                withTimeout(5_000.milliseconds) {
+                    val upload = async { uploadStoredPlaylistCover(database, repository, playlist.id, byteArrayOf(1, 2, 3)) }
+                    requestStarted.await()
+                    database.dao().update(playlist.copy(name = "New", description = "Description"))
+                    setStoredPlaylistCover(database, repository, playlist.id, "/covers/new.jpg").getOrThrow()
+                    finishRequest.complete(Unit)
+                    upload.await().getOrThrow()
+                }
+            }
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertEquals("New", stored.name)
+            assertEquals("Description", stored.description)
+            assertEquals("/covers/new.jpg", stored.customThumbnailUrl)
+        }
+
+    @Test
+    fun remoteCoverUploadStoresRemoteThumbnail() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.contains("playlist_image_upload") -> {
+                            respond(
+                                content = """{"encryptedBlobId":"blob123"}""",
+                                status = HttpStatusCode.OK,
+                                headers =
+                                    io.ktor.http.Headers.build {
+                                        append(HttpHeaders.ContentType, "application/json")
+                                        append("X-Goog-Upload-Id", "upload123")
+                                    },
+                            )
+                        }
+
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                            respondJson(
+                                """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/custom=s0","width":60},{"url":"https://example.com/custom=s0-w200","width":200}]}}}}}}}}""",
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist = PlaylistEntity(id = "remote-cover", name = "Remote", browseId = "VLPLcover", isEditable = true)
+            database.dao().insert(playlist)
+            val result = uploadStoredPlaylistCover(database, authenticatedRepository(engine), playlist.id, byteArrayOf(1, 2, 3))
+            assertTrue(result.isSuccess)
+            assertEquals("https://example.com/custom=s0-w200", result.getOrNull())
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertEquals("https://example.com/custom=s0-w200", stored.customThumbnailUrl)
+            assertEquals("https://example.com/custom=s0-w200", stored.thumbnailUrl)
+        }
+
+    @Test
+    fun rejectedRemoteCoverUploadsReturnFailureAndPreserveStoredCover() =
+        withDatabase { database ->
+            val playlist =
+                PlaylistEntity(
+                    id = "rejected-cover",
+                    name = "Remote",
+                    browseId = "VLPLcover",
+                    isEditable = true,
+                    thumbnailUrl = "https://example.com/old.jpg",
+                    customThumbnailUrl = "/covers/local.jpg",
+                )
+            database.dao().insert(playlist)
+            val storedBeforeUpload = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            for (rejectUpload in listOf(true, false)) {
+                val engine =
+                    MockEngine { request ->
+                        if (request.url.encodedPath.contains("playlist_image_upload") && !rejectUpload) {
+                            respond(
+                                content = """{"encryptedBlobId":"blob123"}""",
+                                status = HttpStatusCode.OK,
+                                headers =
+                                    headersOf(
+                                        HttpHeaders.ContentType to listOf("application/json"),
+                                        "X-Goog-Upload-Id" to listOf("upload123"),
+                                    ),
+                            )
+                        } else {
+                            respondJson("{}", HttpStatusCode.Forbidden)
+                        }
+                    }
+
+                val result = uploadStoredPlaylistCover(database, authenticatedRepository(engine), playlist.id, byteArrayOf(1, 2, 3))
+
+                assertTrue(result.isFailure)
+                assertEquals(storedBeforeUpload, database.dao().findPlaylistEntity(playlist.id))
+                assertEquals(!rejectUpload, engine.requestHistory.any { it.url.encodedPath.endsWith("/browse/edit_playlist") })
+            }
+        }
+
+    @Test
+    fun remoteCoverRemovalClearsCustomAndKeepsFallback() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                            respondJson(
+                                """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/default=s0","width":60}]}}}}}}}}""",
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist =
+                PlaylistEntity(
+                    id = "remote-remove",
+                    name = "Remote",
+                    browseId = "VLPLremove",
+                    isEditable = true,
+                    thumbnailUrl = "https://example.com/old=s0",
+                    customThumbnailUrl = "/covers/local.jpg",
+                )
+            database.dao().insert(playlist)
+            val result = removeStoredPlaylistCover(database, authenticatedRepository(engine), playlist.id)
+            assertTrue(result.isSuccess)
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertNull(stored.customThumbnailUrl)
+            assertEquals("https://example.com/default=s0", stored.thumbnailUrl)
         }
 
     @Test

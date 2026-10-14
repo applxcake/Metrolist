@@ -39,7 +39,16 @@ internal class DesktopPlaybackLibrary(
                 .allPlaylists()
                 .first()
                 .localPlaylists()
-                .map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
+                .map {
+                    PlaylistItem(
+                        it.id,
+                        it.name,
+                        it.customThumbnailUrl ?: it.thumbnailUrl,
+                        isEditable = true,
+                        isLocal = true,
+                        customThumbnail = it.customThumbnailUrl,
+                    )
+                }
         publishLocal(local)
         if (!signedIn) {
             local

@@ -51,6 +51,13 @@ val MIGRATION_52_53 =
         }
     }
 
+val MIGRATION_53_54 =
+    object : Migration(53, 54) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_53_54_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
 val MIGRATION_50_51 =
     object : Migration(50, 51) {
         override fun migrate(connection: SQLiteConnection) {
@@ -159,5 +166,6 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             MIGRATION_50_51,
             MIGRATION_51_52,
             MIGRATION_52_53,
+            MIGRATION_53_54,
         )
 }

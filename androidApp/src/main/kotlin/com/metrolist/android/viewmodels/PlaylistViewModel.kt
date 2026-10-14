@@ -39,9 +39,12 @@ import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
+import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
+import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
+import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -374,6 +377,7 @@ class PlaylistViewModel(
                     isEditable = playlist.playlist.isEditable,
                     description = playlist.playlist.description,
                     isLocal = playlist.playlist.isLocal || playlist.playlist.browseId == null,
+                    customThumbnail = playlist.playlist.customThumbnailUrl,
                 )
         }
         return true
@@ -705,7 +709,7 @@ class PlaylistViewModel(
                 )
             if (result.isSuccess) {
                 _playlistInfo.value =
-                    current.copy(
+                    _playlistInfo.value?.copy(
                         title = normalizedName,
                         description = normalizedDescription.ifEmpty { null },
                     )
@@ -726,6 +730,65 @@ class PlaylistViewModel(
                 _playlistInfo.value = null
                 _songs.value = emptyList()
                 _suggestions.value = emptyList()
+            }
+            onResult(result)
+        }
+    }
+
+    fun setPlaylistCover(
+        coverUrl: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+            result.onSuccess {
+                _playlistInfo.value = _playlistInfo.value?.copy(thumbnail = coverUrl.trim(), customThumbnail = coverUrl.trim())
+            }
+            onResult(result)
+        }
+    }
+
+    fun uploadPlaylistCover(
+        image: ByteArray,
+        onResult: (Result<String?>) -> Unit,
+    ) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+            result.onSuccess { remoteThumbnail ->
+                val current = _playlistInfo.value
+                if (current != null) {
+                    val effective = remoteThumbnail?.takeIf { it.isNotBlank() } ?: current.thumbnail
+                    _playlistInfo.value = current.copy(thumbnail = effective, customThumbnail = effective)
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    fun removePlaylistCover(onResult: (Result<String?>) -> Unit) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+            result.onSuccess { fallback ->
+                val current = _playlistInfo.value
+                if (current != null) {
+                    _playlistInfo.value = current.copy(thumbnail = fallback ?: current.thumbnail, customThumbnail = null)
+                }
+                loadPlaylist(id)
             }
             onResult(result)
         }

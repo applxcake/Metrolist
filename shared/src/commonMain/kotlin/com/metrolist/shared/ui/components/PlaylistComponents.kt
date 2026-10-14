@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.edit_playlist_cover
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -76,6 +79,7 @@ fun PlaylistHeader(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     when {
         isWide -> {
@@ -99,6 +103,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
 
@@ -123,6 +128,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
 
@@ -147,6 +153,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
     }
@@ -174,6 +181,7 @@ fun PlaylistHeaderMedium(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -183,32 +191,53 @@ fun PlaylistHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (cover != null) {
-                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-            } else if (playlist?.isLocal == true) {
-                LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-                Surface(
-                    modifier = Modifier.size(160.dp),
-                    shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            fallbackIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Box {
+                if (cover != null) {
+                    Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+                } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                    AsyncImage(
+                        url = playlist?.customThumbnail,
+                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (playlist?.isLocal == true) {
+                    Image(
+                        painterResource(Res.drawable.logo),
+                        null,
+                        Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                    Surface(
+                        modifier = Modifier.size(160.dp),
+                        shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                fallbackIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    AsyncImage(
+                        url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                        previewUrl = previewThumbnail,
+                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (onEditCover != null) {
+                    FilledTonalIconButton(
+                        onClick = onEditCover,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
+                    ) {
+                        Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                     }
                 }
-            } else {
-                AsyncImage(
-                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                    previewUrl = previewThumbnail,
-                    modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop,
-                )
             }
 
             Column(
@@ -282,44 +311,69 @@ private fun PlaylistHeaderCompact(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
     ) {
-        if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))))
-            Spacer(Modifier.height(16.dp))
-        } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(
-                playlist.artworkThumbnails,
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-            )
-            Spacer(Modifier.height(16.dp))
-        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        Box {
+            if (cover != null) {
+                Image(
+                    painterResource(cover),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                )
+            } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist?.customThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.isLocal == true) {
+                Image(
+                    painterResource(Res.drawable.logo),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            fallbackIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (!playlist?.thumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            if (onEditCover != null &&
+                (
+                    cover != null || !playlist?.customThumbnail.isNullOrBlank() || playlist?.isLocal == true ||
+                        !playlist?.thumbnail.isNullOrBlank()
+                )
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        fallbackIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(96.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                FilledTonalIconButton(
+                    onClick = onEditCover,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
             }
-            Spacer(Modifier.height(16.dp))
-        } else if (!playlist?.thumbnail.isNullOrBlank()) {
-            AsyncImage(
-                url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
-                previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(Modifier.height(16.dp))
         }
+        Spacer(Modifier.height(16.dp))
 
         PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
 
@@ -375,40 +429,63 @@ private fun PlaylistHeaderWide(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
     ) {
-        if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-        } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(
-                playlist.artworkThumbnails,
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-            )
-        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        fallbackIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(100.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Box {
+            if (cover != null) {
+                Image(
+                    painterResource(cover),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                )
+            } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist?.customThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.isLocal == true) {
+                Image(
+                    painterResource(Res.drawable.logo),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            fallbackIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(100.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                AsyncImage(
+                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            if (onEditCover != null) {
+                FilledTonalIconButton(
+                    onClick = onEditCover,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
             }
-        } else {
-            AsyncImage(
-                url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                contentScale = ContentScale.Crop,
-            )
         }
 
         Spacer(Modifier.height(20.dp))

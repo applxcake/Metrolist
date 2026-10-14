@@ -112,6 +112,7 @@ fun PlaylistContent(
     onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
@@ -254,6 +255,7 @@ fun PlaylistContent(
                                 isSearchOpen = isSearchOpen,
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,
+                                onEditCover = onEditCover,
                                 onSearchQueryChange = updateQuery,
                                 isSearchAvailable = false,
                                 onMoreOptions = onMoreOptions,
@@ -449,6 +451,7 @@ fun PlaylistContent(
                                     onSearchQueryChange = updateQuery,
                                     isSearchAvailable = searchEnabled && !reorderMode && searchOpen == null,
                                     onMoreOptions = onMoreOptions,
+                                    onEditCover = onEditCover,
                                 )
                             }
                         }

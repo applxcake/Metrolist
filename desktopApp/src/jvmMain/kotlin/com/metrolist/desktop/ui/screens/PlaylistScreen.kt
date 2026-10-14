@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
@@ -54,16 +57,23 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.choose_from_library
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
+import com.metrolist.shared.generated.resources.description
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.http_status_code
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.generated.resources.playlist_cover_update_failed
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.playlist_unavailable
+import com.metrolist.shared.generated.resources.remove_custom_image
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
@@ -85,6 +95,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -130,6 +141,108 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val isEditable = playlistInfo.isUserCreatedPlaylist()
     val isLocal = playlistInfo?.isLocal == true || playlistInfo?.id?.startsWith("LP") == true
     val canRemoveFromLibrary = !isLocal && (PlaylistAlbumState.isPlaylistBookmarked || isEditable)
+    val canEditCover =
+        playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED") &&
+            (isEditable || (isLocal && playlistInfo?.id?.startsWith("LP") == true))
+    val canEditSingle = isEditable || canEditCover
+    var coverError by remember { mutableStateOf(false) }
+    val editCoverLabel = stringResource(Res.string.edit_playlist_cover)
+
+    fun coverFiles(id: String): List<java.io.File> {
+        val dir = java.io.File(System.getProperty("user.home") + "/.local/share/metrolist/playlist_covers")
+        return dir
+            .listFiles { _, name ->
+                name == "$id.jpg" || (name.startsWith("${id}_") && name.endsWith(".jpg"))
+            }?.toList()
+            .orEmpty()
+    }
+
+    fun persistDesktopCoverBytes(
+        bytes: ByteArray,
+        id: String,
+    ): String? =
+        runCatching {
+            val coversDir = java.io.File(System.getProperty("user.home") + "/.local/share/metrolist/playlist_covers").apply { mkdirs() }
+            val dest = java.io.File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
+            dest.outputStream().use { output -> output.write(bytes) }
+            coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { runCatching { it.delete() } }
+            dest.absolutePath
+        }.getOrNull()
+
+    fun handleRemoveDesktopCover() {
+        val id = playlistInfo?.id ?: return
+        PlaylistAlbumState.removeSelectedPlaylistCover { result ->
+            result.onSuccess { coverFiles(id).forEach { runCatching { it.delete() } } }
+            result.onFailure { coverError = true }
+        }
+    }
+
+    var stagedDesktopCoverPath by remember { mutableStateOf<String?>(null) }
+    var stagedDesktopCoverBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var stagedDesktopCoverRemove by remember { mutableStateOf(false) }
+
+    fun clearStagedDesktopCover() {
+        stagedDesktopCoverPath = null
+        stagedDesktopCoverBytes = null
+        stagedDesktopCoverRemove = false
+    }
+
+    fun applyStagedDesktopCover() {
+        val info = playlistInfo ?: return
+        if (stagedDesktopCoverRemove) {
+            handleRemoveDesktopCover()
+            return
+        }
+        val bytes = stagedDesktopCoverBytes ?: return
+        if (info.isLocal) {
+            val path =
+                persistDesktopCoverBytes(bytes, info.id) ?: run {
+                    coverError = true
+                    return
+                }
+            PlaylistAlbumState.setSelectedPlaylistCover(path) { result -> result.onFailure { coverError = true } }
+        } else {
+            PlaylistAlbumState.uploadSelectedPlaylistCover(bytes) { result -> result.onFailure { coverError = true } }
+        }
+    }
+
+    fun openDesktopEdit() {
+        editName = playlistInfo?.title.orEmpty()
+        editDescription = playlistInfo?.description.orEmpty()
+        clearStagedDesktopCover()
+        showRenameDialog = true
+    }
+
+    fun saveDesktopEdit() {
+        applyStagedDesktopCover()
+        if (isEditable && editName.isNotBlank()) {
+            PlaylistAlbumState.updateSelectedPlaylist(editName, editDescription) {}
+        }
+        clearStagedDesktopCover()
+        showRenameDialog = false
+    }
+
+    fun cancelDesktopEdit() {
+        clearStagedDesktopCover()
+        showRenameDialog = false
+    }
+
+    fun pickDesktopCover() {
+        val dialog = java.awt.FileDialog(null as java.awt.Frame?, editCoverLabel, java.awt.FileDialog.LOAD)
+        dialog.isVisible = true
+        val chosen =
+            dialog.directory?.let { dir -> dialog.file?.let { file -> java.io.File(dir, file) } }?.takeIf { it.exists() }
+        dialog.dispose()
+        if (chosen == null) return
+        val bytes =
+            runCatching { chosen.readBytes() }.getOrNull() ?: run {
+                coverError = true
+                return
+            }
+        stagedDesktopCoverPath = chosen.absolutePath
+        stagedDesktopCoverBytes = bytes
+        stagedDesktopCoverRemove = false
+    }
     val navigator = LocalNavigator.current
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
@@ -163,13 +276,10 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     }
                 }
             },
-            onEdit =
-                if (isEditable) {
-                    {
-                        editName = playlistInfo?.title.orEmpty()
-                        editDescription = playlistInfo?.description.orEmpty()
-                        showRenameDialog = true
-                    }
+            onEdit = null,
+            onEditCover =
+                if (canEditSingle) {
+                    { openDesktopEdit() }
                 } else {
                     null
                 },
@@ -356,27 +466,84 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     if (showRenameDialog) {
+        val dialogPreview =
+            when {
+                stagedDesktopCoverRemove -> null
+                stagedDesktopCoverPath != null -> stagedDesktopCoverPath
+                else -> playlistInfo?.customThumbnail ?: playlistInfo?.thumbnail
+            }
+        val hasDesktopCustom = !playlistInfo?.customThumbnail.isNullOrBlank() && !stagedDesktopCoverRemove
         AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
+            onDismissRequest = { cancelDesktopEdit() },
             title = { Text(stringResource(Res.string.edit_playlist)) },
             text = {
-                OutlinedTextField(
-                    value = editName,
-                    onValueChange = { editName = it },
-                    label = { Text(stringResource(Res.string.playlist_name)) },
-                    singleLine = true,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (dialogPreview != null) {
+                            com.metrolist.shared.ui.components.images.AsyncImage(
+                                url = dialogPreview,
+                                modifier =
+                                    Modifier.size(72.dp).clip(
+                                        androidx.compose.foundation.shape
+                                            .RoundedCornerShape(12.dp),
+                                    ),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        } else {
+                            Image(
+                                painterResource(Res.drawable.logo),
+                                contentDescription = null,
+                                modifier =
+                                    Modifier.size(72.dp).clip(
+                                        androidx.compose.foundation.shape
+                                            .RoundedCornerShape(12.dp),
+                                    ),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { pickDesktopCover() }) {
+                                Text(stringResource(Res.string.choose_from_library))
+                            }
+                            if (stagedDesktopCoverPath != null || hasDesktopCustom) {
+                                TextButton(onClick = {
+                                    stagedDesktopCoverPath = null
+                                    stagedDesktopCoverBytes = null
+                                    stagedDesktopCoverRemove = true
+                                }) { Text(stringResource(Res.string.remove_custom_image)) }
+                            }
+                        }
+                    }
+                    if (isEditable) {
+                        OutlinedTextField(
+                            value = editName,
+                            onValueChange = { editName = it },
+                            label = { Text(stringResource(Res.string.playlist_name)) },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = editDescription,
+                            onValueChange = { editDescription = it },
+                            label = { Text(stringResource(Res.string.description)) },
+                            singleLine = false,
+                        )
+                    }
+                }
             },
             confirmButton = {
-                TextButton(
-                    enabled = editName.isNotBlank(),
-                    onClick = {
-                        PlaylistAlbumState.updateSelectedPlaylist(editName, editDescription) {}
-                        showRenameDialog = false
-                    },
-                ) { Text(stringResource(Res.string.playlist_rename_action)) }
+                if (isEditable) {
+                    TextButton(
+                        enabled = editName.isNotBlank(),
+                        onClick = { saveDesktopEdit() },
+                    ) { Text(stringResource(Res.string.playlist_rename_action)) }
+                } else {
+                    TextButton(onClick = { saveDesktopEdit() }) { Text(stringResource(Res.string.done)) }
+                }
             },
-            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { cancelDesktopEdit() }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -444,6 +611,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onAddSong = { song, _ ->
                 PlaylistAlbumState.addSong(song) { }
             },
+        )
+    }
+
+    if (coverError) {
+        AlertDialog(
+            onDismissRequest = { coverError = false },
+            title = { Text(stringResource(Res.string.edit_playlist_cover)) },
+            text = { Text(stringResource(Res.string.playlist_cover_update_failed)) },
+            confirmButton = { TextButton(onClick = { coverError = false }) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }

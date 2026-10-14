@@ -7,7 +7,11 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +109,7 @@ import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.choose_from_library
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
@@ -113,15 +118,22 @@ import com.metrolist.shared.generated.resources.description
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.duplicate_song
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.edit_playlist_cover
+import com.metrolist.shared.generated.resources.edit_playlist_cover_note
+import com.metrolist.shared.generated.resources.edit_playlist_cover_note_wait
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.playlist_cover_update_failed
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queued_songs
+import com.metrolist.shared.generated.resources.remove_custom_image
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
@@ -155,15 +167,19 @@ import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.theme.uiEnhanced
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
@@ -194,6 +210,7 @@ fun PlaylistScreen(
     val errorMessage by viewModel.errorMessage
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
+    val coverUpdateFailedText = stringResource(Res.string.playlist_cover_update_failed)
     val updateFailedText = stringResource(Res.string.playlist_update_failed)
     val deleteFailedText = stringResource(Res.string.delete_failed)
     val errorOccurredText = stringResource(Res.string.error_occurred)
@@ -231,6 +248,158 @@ fun PlaylistScreen(
             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
     val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
     val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
+    val canEditCover =
+        playlistId !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED") &&
+            (isEditablePlaylist || (isLocalPlaylist && playlistId.startsWith("LP")))
+    val canEditSingle = isEditablePlaylist || canEditCover
+    var showCoverNoteDialog by remember { mutableStateOf(false) }
+    var isCoverUploading by remember { mutableStateOf(false) }
+
+    fun coverFiles(id: String): List<File> {
+        val dir = File(context.filesDir, "playlist_covers")
+        return dir
+            .listFiles { _, name ->
+                name == "$id.jpg" || (name.startsWith("${id}_") && name.endsWith(".jpg"))
+            }?.toList()
+            .orEmpty()
+    }
+
+    fun persistLocalCoverBytes(
+        bytes: ByteArray,
+        id: String,
+    ): String? =
+        runCatching {
+            val coversDir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
+            val dest = File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
+            dest.outputStream().use { output -> output.write(bytes) }
+            coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { runCatching { it.delete() } }
+            dest.absolutePath
+        }.getOrNull()
+
+    var stagedCoverUri by remember { mutableStateOf<Uri?>(null) }
+    var stagedCoverBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var stagedCoverRemove by remember { mutableStateOf(false) }
+
+    fun handleRemoveCover() {
+        val info = playlistInfo ?: return
+        viewModel.removePlaylistCover { result ->
+            result.onSuccess { coverFiles(info.id).forEach { runCatching { it.delete() } } }
+            result.onFailure {
+                Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun clearStagedCover() {
+        stagedCoverUri = null
+        stagedCoverBytes = null
+        stagedCoverRemove = false
+    }
+
+    fun applyStagedCover() {
+        val info = playlistInfo ?: return
+        if (stagedCoverRemove) {
+            handleRemoveCover()
+            return
+        }
+        val bytes = stagedCoverBytes ?: return
+        if (isCoverUploading) return
+        isCoverUploading = true
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                if (info.isLocal) {
+                    val path = persistLocalCoverBytes(bytes, info.id)
+                    if (path != null) {
+                        withContext(Dispatchers.Main) {
+                            viewModel.setPlaylistCover(path) { result ->
+                                result.onFailure {
+                                    Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        viewModel.uploadPlaylistCover(bytes) { result ->
+                            result.onFailure {
+                                Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            } finally {
+                isCoverUploading = false
+            }
+        }
+    }
+
+    fun handlePickedCover(uri: Uri) {
+        if (isCoverUploading) return
+        isCoverUploading = true
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                withContext(Dispatchers.Main) {
+                    if (bytes == null) {
+                        Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
+                    } else {
+                        stagedCoverUri = uri
+                        stagedCoverBytes = bytes
+                        stagedCoverRemove = false
+                    }
+                }
+            } finally {
+                isCoverUploading = false
+            }
+        }
+    }
+    val coverPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) handlePickedCover(uri)
+        }
+
+    fun launchCoverPicker() {
+        val info = playlistInfo ?: return
+        if (info.isLocal) {
+            coverPicker.launch(arrayOf("image/*"))
+        } else {
+            showCoverNoteDialog = true
+        }
+    }
+
+    fun openFullEdit() {
+        editName = playlistInfo?.title.orEmpty()
+        editDescription = playlistInfo?.description.orEmpty()
+        clearStagedCover()
+        showRenameDialog = true
+    }
+
+    fun saveFullEdit() {
+        applyStagedCover()
+        if (isEditablePlaylist && editName.isNotBlank()) {
+            viewModel.updatePlaylist(editName, editDescription) { result ->
+                result.onFailure {
+                    Toast
+                        .makeText(
+                            context,
+                            if (it is PlaylistRemovalFailedException) errorOccurredText else updateFailedText,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                }
+            }
+        }
+        clearStagedCover()
+        showRenameDialog = false
+    }
+
+    fun cancelFullEdit() {
+        clearStagedCover()
+        showRenameDialog = false
+    }
     SideEffect {
         viewModel.presentationOptions.value = PlaylistPresentationOptions(sortType, sortDirection, reorderMode, searchQuery)
     }
@@ -408,16 +577,8 @@ fun PlaylistScreen(
                         },
                     artworkSongs = songs,
                     hasMoreSongs = page?.hasMore == true,
-                    onEdit =
-                        if (isEditablePlaylist) {
-                            {
-                                editName = playlistInfo?.title.orEmpty()
-                                editDescription = playlistInfo?.description.orEmpty()
-                                showRenameDialog = true
-                            }
-                        } else {
-                            null
-                        },
+                    onEdit = null,
+                    onEditCover = if (canEditSingle) ({ openFullEdit() }) else null,
                     previewThumbnail = thumbnailHint,
                     paginationContent =
                         if (page?.hasMore == true) {
@@ -763,12 +924,8 @@ fun PlaylistScreen(
                         }
                     },
                     onRename =
-                        if (isEditablePlaylist) {
-                            {
-                                editName = playlist.title
-                                editDescription = playlist.description.orEmpty()
-                                showRenameDialog = true
-                            }
+                        if (canEditSingle) {
+                            { openFullEdit() }
                         } else {
                             null
                         },
@@ -794,45 +951,86 @@ fun PlaylistScreen(
         }
 
         if (showRenameDialog) {
+            val dialogPreview =
+                when {
+                    stagedCoverRemove -> null
+                    stagedCoverUri != null -> stagedCoverUri.toString()
+                    else -> playlistInfo?.customThumbnail ?: playlistInfo?.thumbnail
+                }
+            val hasStagedCustom = !playlistInfo?.customThumbnail.isNullOrBlank() && !stagedCoverRemove
             AlertDialog(
-                onDismissRequest = { showRenameDialog = false },
+                onDismissRequest = { cancelFullEdit() },
                 title = { Text(stringResource(Res.string.edit_playlist)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = editName,
-                            onValueChange = { editName = it },
-                            label = { Text(stringResource(Res.string.playlist_name)) },
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = editDescription,
-                            onValueChange = { editDescription = it },
-                            label = { Text(stringResource(Res.string.description)) },
-                            minLines = 3,
-                            maxLines = 6,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (dialogPreview != null) {
+                                AsyncImage(
+                                    url = dialogPreview,
+                                    contentDescription = null,
+                                    modifier =
+                                        Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            } else {
+                                Image(
+                                    painterResource(Res.drawable.logo),
+                                    contentDescription = null,
+                                    modifier =
+                                        Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = { launchCoverPicker() }) {
+                                    Text(stringResource(Res.string.choose_from_library))
+                                }
+                                if (stagedCoverUri != null || hasStagedCustom) {
+                                    TextButton(onClick = {
+                                        stagedCoverUri = null
+                                        stagedCoverBytes = null
+                                        stagedCoverRemove = true
+                                    }) {
+                                        Text(stringResource(Res.string.remove_custom_image))
+                                    }
+                                }
+                            }
+                        }
+                        if (isEditablePlaylist) {
+                            OutlinedTextField(
+                                value = editName,
+                                onValueChange = { editName = it },
+                                label = { Text(stringResource(Res.string.playlist_name)) },
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = editDescription,
+                                onValueChange = { editDescription = it },
+                                label = { Text(stringResource(Res.string.description)) },
+                                minLines = 3,
+                                maxLines = 6,
+                            )
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(
-                        enabled = editName.isNotBlank(),
-                        onClick = {
-                            viewModel.updatePlaylist(editName, editDescription) { result ->
-                                result.onFailure {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            if (it is PlaylistRemovalFailedException) errorOccurredText else updateFailedText,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                }
-                            }
-                            showRenameDialog = false
-                        },
-                    ) { Text(stringResource(Res.string.save)) }
+                    if (isEditablePlaylist) {
+                        TextButton(
+                            enabled = editName.isNotBlank(),
+                            onClick = { saveFullEdit() },
+                        ) { Text(stringResource(Res.string.save)) }
+                    } else {
+                        TextButton(onClick = { saveFullEdit() }) { Text(stringResource(Res.string.done)) }
+                    }
                 },
-                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+                dismissButton = { TextButton(onClick = { cancelFullEdit() }) { Text(stringResource(Res.string.cancel)) } },
             )
         }
 
@@ -891,6 +1089,30 @@ fun PlaylistScreen(
                     }
                 },
                 dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+            )
+        }
+
+        if (showCoverNoteDialog) {
+            AlertDialog(
+                onDismissRequest = { showCoverNoteDialog = false },
+                title = { Text(stringResource(Res.string.edit_playlist_cover)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.edit_playlist_cover_note))
+                        Text(
+                            stringResource(Res.string.edit_playlist_cover_note_wait),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showCoverNoteDialog = false
+                        coverPicker.launch(arrayOf("image/*"))
+                    }) { Text(stringResource(Res.string.ok)) }
+                },
+                dismissButton = { TextButton(onClick = { showCoverNoteDialog = false }) { Text(stringResource(Res.string.cancel)) } },
             )
         }
 

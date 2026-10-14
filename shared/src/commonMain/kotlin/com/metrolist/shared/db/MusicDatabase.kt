@@ -40,7 +40,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 53
+const val DATABASE_VERSION = 54
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -158,6 +158,9 @@ internal val MIGRATION_52_53_SQL =
     listOf(
         "CREATE INDEX IF NOT EXISTS `index_history_snapshot_remoteFeedbackToken` ON `history_snapshot` (`remoteFeedbackToken`)",
     )
+
+internal val MIGRATION_53_54_SQL =
+    listOf("ALTER TABLE playlist ADD COLUMN customThumbnailUrl TEXT")
 
 @Database(
     entities = [

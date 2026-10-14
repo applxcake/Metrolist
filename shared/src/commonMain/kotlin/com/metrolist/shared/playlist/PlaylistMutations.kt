@@ -188,6 +188,79 @@ suspend fun updateStoredPlaylist(
         updateLocalPlaylist(database, entity, normalizedName, normalizedDescription.ifEmpty { null })
     }
 
+suspend fun setStoredPlaylistCover(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    id: String,
+    coverUrl: String,
+): Result<Unit> =
+    playlistMutation {
+        val normalized = coverUrl.trim()
+        require(normalized.isNotEmpty()) { "Playlist cover must not be empty" }
+        database.withDatabaseTransaction {
+            val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
+            database.dao().update(
+                entity.copy(
+                    customThumbnailUrl = normalized,
+                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                ),
+            )
+        }
+    }
+
+suspend fun uploadStoredPlaylistCover(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    id: String,
+    image: ByteArray,
+): Result<String?> =
+    playlistMutation {
+        require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
+        val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
+        val remoteId = remotePlaylistId(entity, id) ?: throw IllegalStateException("Playlist is not synced")
+        val remoteThumbnail = repository.setPlaylistThumbnail(remoteId, image).getOrThrow()
+        val effective = remoteThumbnail?.takeIf { it.isNotBlank() }
+        database.withDatabaseTransaction {
+            val current = database.dao().findPlaylistEntity(entity.id) ?: throw NoSuchElementException()
+            database.dao().update(
+                current.copy(
+                    customThumbnailUrl = effective ?: current.customThumbnailUrl,
+                    thumbnailUrl = effective ?: current.thumbnailUrl,
+                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                ),
+            )
+        }
+        effective
+    }
+
+suspend fun removeStoredPlaylistCover(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    id: String,
+): Result<String?> =
+    playlistMutation {
+        val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
+        val remoteId = remotePlaylistId(entity, id)
+        val remoteThumbnail =
+            if (remoteId != null && repository.canManagePlaylists()) {
+                repository.removePlaylistThumbnail(remoteId).getOrThrow()
+            } else {
+                null
+            }
+        val fallback = remoteThumbnail?.takeIf { it.isNotBlank() }
+        database.withDatabaseTransaction {
+            val current = database.dao().findPlaylistEntity(entity.id) ?: throw NoSuchElementException()
+            database.dao().update(
+                current.copy(
+                    customThumbnailUrl = null,
+                    thumbnailUrl = fallback ?: current.thumbnailUrl,
+                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                ),
+            )
+        }
+        fallback
+    }
+
 suspend fun deleteStoredPlaylist(
     database: MusicDatabase,
     repository: YouTubeRepository,
@@ -234,14 +307,17 @@ private suspend fun updateLocalPlaylist(
     description: String?,
 ) {
     if (entity == null) return
-    database.dao().update(
-        entity.copy(
-            name = name,
-            description = description,
-            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-        ),
-    )
-    database.speedDialDao().updatePlaylistTitle(entity.id, name)
+    database.withDatabaseTransaction {
+        val current = database.dao().findPlaylistEntity(entity.id) ?: return@withDatabaseTransaction
+        database.dao().update(
+            current.copy(
+                name = name,
+                description = description,
+                lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+            ),
+        )
+        database.speedDialDao().updatePlaylistTitle(entity.id, name)
+    }
 }
 
 // ponytail: serialize membership checks and additions; use per-playlist locks if parallel imports need this path.

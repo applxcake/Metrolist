@@ -109,10 +109,11 @@ data class PlaylistItem(
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
     val isDownloaded: Boolean = false,
+    val customThumbnail: String? = null,
 ) : YTItem()
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =
-    if (isLocal) {
+    if (isLocal && customThumbnail.isNullOrBlank()) {
         copy(
             artworkThumbnails =
                 songs

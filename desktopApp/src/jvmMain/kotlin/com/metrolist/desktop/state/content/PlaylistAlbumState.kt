@@ -25,8 +25,11 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
+import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
+import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
+import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
@@ -153,8 +156,22 @@ object PlaylistAlbumState {
                             database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId)
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
+                    val storedCustom =
+                        withContext(Dispatchers.IO) {
+                            val entity =
+                                localPlaylist?.playlist
+                                    ?: database.dao().findPlaylistEntity(id)
+                                    ?: database.dao().findPlaylistEntity(id.removePrefix("VL"))
+                            entity?.customThumbnailUrl
+                        }
+                    val effectivePlaylist =
+                        if (storedCustom.isNullOrBlank()) {
+                            playlist
+                        } else {
+                            playlist?.copy(thumbnail = storedCustom, customThumbnail = storedCustom)
+                        }
                     val isBookmarked =
-                        if (playlist == null) {
+                        if (effectivePlaylist == null) {
                             false
                         } else {
                             runCatching {
@@ -166,10 +183,10 @@ object PlaylistAlbumState {
                                     entity?.let {
                                         database.dao().update(
                                             it.copy(
-                                                name = playlist.title,
-                                                description = playlist.description,
-                                                thumbnailUrl = playlist.thumbnail ?: it.thumbnailUrl,
-                                                isEditable = playlist.isEditable || it.isEditable,
+                                                name = effectivePlaylist.title,
+                                                description = effectivePlaylist.description,
+                                                thumbnailUrl = effectivePlaylist.thumbnail ?: it.thumbnailUrl,
+                                                isEditable = effectivePlaylist.isEditable || it.isEditable,
                                             ),
                                         )
                                     }
@@ -180,7 +197,12 @@ object PlaylistAlbumState {
                     if (selectedPlaylistId == id) {
                         playlistTrackCount = unfilteredResult.playlistSongs().size
                         isPlaylistBookmarked = isBookmarked
-                        unfilteredPlaylistData = unfilteredResult
+                        unfilteredPlaylistData =
+                            if (effectivePlaylist == null) {
+                                unfilteredResult
+                            } else {
+                                unfilteredResult + ("header" to listOf(effectivePlaylist))
+                            }
                         playlistData = unfilteredPlaylistData.withoutBlockedContent()
                     }
                 } catch (e: CancellationException) {
@@ -302,6 +324,63 @@ object PlaylistAlbumState {
                 selectedPlaylistId = null
                 unfilteredPlaylistData = emptyMap()
                 playlistData = emptyMap()
+                LibraryContentState.fetchLibraryData()
+            }
+            onResult(result)
+        }
+    }
+
+    fun setSelectedPlaylistCover(
+        coverUrl: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        AppState.scope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+                }
+            if (result.isSuccess) {
+                fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
+                LibraryContentState.fetchLibraryData()
+            }
+            onResult(result)
+        }
+    }
+
+    fun uploadSelectedPlaylistCover(
+        image: ByteArray,
+        onResult: (Result<String?>) -> Unit,
+    ) {
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        AppState.scope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+                }
+            if (result.isSuccess) {
+                fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
+                LibraryContentState.fetchLibraryData()
+            }
+            onResult(result)
+        }
+    }
+
+    fun removeSelectedPlaylistCover(onResult: (Result<String?>) -> Unit) {
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        AppState.scope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+                }
+            if (result.isSuccess) {
+                fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
                 LibraryContentState.fetchLibraryData()
             }
             onResult(result)

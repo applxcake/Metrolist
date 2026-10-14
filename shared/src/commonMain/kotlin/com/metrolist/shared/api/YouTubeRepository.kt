@@ -1558,6 +1558,13 @@ class YouTubeRepository(
         description: String,
     ): Result<Unit> = playlistEdits.setPlaylistDescription(playlistId, description)
 
+    suspend fun setPlaylistThumbnail(
+        playlistId: String,
+        image: ByteArray,
+    ): Result<String?> = playlistEdits.setPlaylistThumbnail(playlistId, image)
+
+    suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = playlistEdits.removePlaylistThumbnail(playlistId)
+
     suspend fun deletePlaylist(playlistId: String): Result<Unit> = playlistEdits.deletePlaylist(playlistId)
 
     suspend fun addToPlaylist(

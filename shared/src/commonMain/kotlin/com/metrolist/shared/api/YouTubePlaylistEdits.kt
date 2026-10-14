@@ -14,8 +14,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -130,6 +135,92 @@ internal class YouTubePlaylistEdits(
         } catch (e: Exception) {
             Result.failure(e)
         }
+
+    suspend fun setPlaylistThumbnail(
+        playlistId: String,
+        image: ByteArray,
+    ): Result<String?> =
+        try {
+            require(canManagePlaylists()) { "YouTube Music sign-in is required" }
+            require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
+            var thumbnail: String? = null
+            runQueuedPlaylistEdit {
+                val response = innerTube.setPlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId, image)
+                check(response.status.isSuccess()) { "Set playlist cover failed with HTTP ${response.status.value}" }
+                thumbnail = parseEditPlaylistThumbnail(response.bodyAsTextLimited(FEED_RESPONSE_LIMIT))
+            }
+            Result.success(thumbnail)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> =
+        try {
+            require(canManagePlaylists()) { "YouTube Music sign-in is required" }
+            var thumbnail: String? = null
+            runQueuedPlaylistEdit {
+                val response = innerTube.removePlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId)
+                check(response.status.isSuccess()) { "Remove playlist cover failed with HTTP ${response.status.value}" }
+                thumbnail = parseEditPlaylistThumbnail(response.bodyAsTextLimited(FEED_RESPONSE_LIMIT))
+            }
+            Result.success(thumbnail)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private fun parseEditPlaylistThumbnail(body: String): String? =
+        try {
+            val root = Json.parseToJsonElement(body).jsonObject
+            val candidates =
+                listOfNotNull(
+                    root["newHeader"]?.jsonObject,
+                    root["header"]?.jsonObject,
+                    root,
+                )
+            candidates.firstNotNullOfOrNull(::largestThumbnailInTree)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun largestThumbnailInTree(element: JsonObject): String? {
+        var bestUrl: String? = null
+        var bestWidth = -1
+
+        fun visitThumbnails(thumbnails: JsonArray) {
+            thumbnails.forEach { item ->
+                val obj = item.jsonObject
+                val url = obj["url"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+                val width = obj["width"]?.jsonPrimitive?.intOrNull ?: 0
+                if (width >= bestWidth) {
+                    bestWidth = width
+                    bestUrl = url
+                }
+            }
+        }
+
+        fun visit(node: kotlinx.serialization.json.JsonElement) {
+            when (node) {
+                is JsonObject -> {
+                    node["thumbnails"]?.jsonArray?.let(::visitThumbnails)
+                    node.values.forEach(::visit)
+                }
+
+                is JsonArray -> {
+                    node.forEach(::visit)
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+        }
+        visit(element)
+        return bestUrl
+    }
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         try {

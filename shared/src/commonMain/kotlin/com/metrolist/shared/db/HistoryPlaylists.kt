@@ -115,6 +115,7 @@ private suspend fun MusicDatabase.writeHistoryPlaylist(
                 isEditable = false,
                 bookmarkedAt = existing?.bookmarkedAt ?: now,
                 isLocal = true,
+                customThumbnailUrl = existing?.customThumbnailUrl,
             )
         dao.upsert(entity)
         dao.clearPlaylist(period.playlistId)

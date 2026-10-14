@@ -78,6 +78,7 @@ import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.model.AlbumItem
@@ -827,6 +828,10 @@ private fun LibraryItem(
             )
 
         val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
+        val defaultLogoCover =
+            (item as? PlaylistItem)
+                ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
+                ?.let { Res.drawable.logo }
         if (grid) {
             Column {
                 Box {
@@ -834,7 +839,8 @@ private fun LibraryItem(
                         title = item.displayTitle,
                         subtitle = subtitle,
                         thumbnail = item.displayThumbnailUrl,
-                        localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
+                        localArtwork = null,
+                        cover = defaultLogoCover,
                         icon = null,
                         isArtist = isArtist,
                         artworkModifier = artworkModifier,
@@ -855,7 +861,8 @@ private fun LibraryItem(
                         title = item.displayTitle,
                         subtitle = subtitle,
                         thumbnail = item.displayThumbnailUrl,
-                        localArtwork = (item as? PlaylistItem)?.takeIf { it.isLocal }?.artworkThumbnails,
+                        localArtwork = null,
+                        cover = defaultLogoCover,
                         icon = null,
                         isArtist = isArtist,
                         artworkModifier = artworkModifier,

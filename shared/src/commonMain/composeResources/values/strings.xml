@@ -242,6 +242,22 @@
 
     <!-- Translators: Imperative action label for edit playlist in the playlist screen. -->
     <string name="edit_playlist">Edit playlist</string>
+    <!-- Translators: Action label for editing the playlist cover image. -->
+    <string name="edit_playlist_cover">Edit playlist cover</string>
+    <!-- Translators: Notice explaining that a YouTube Music account must be verified to change a synced playlist cover. -->
+    <string name="edit_playlist_cover_note">Your account must be linked to a phone number and verified on YouTube Music to change the playlist cover</string>
+    <!-- Translators: Notice that the new playlist cover takes a moment to appear after selecting an image. -->
+    <string name="edit_playlist_cover_note_wait">After selecting an image, please wait a moment for the new cover to appear in your playlist</string>
+    <!-- Translators: Action label for choosing a replacement image from the device library. -->
+    <string name="choose_from_library">Choose from library</string>
+    <!-- Translators: Action label for removing a custom playlist cover image. -->
+    <string name="remove_custom_image">Remove custom image</string>
+    <!-- Translators: Confirmation message after a playlist cover was updated. -->
+    <string name="playlist_cover_updated">Playlist cover updated</string>
+    <!-- Translators: Confirmation message after a custom playlist cover was removed. -->
+    <string name="playlist_cover_removed">Custom cover removed</string>
+    <!-- Translators: Error message when a playlist cover could not be updated. -->
+    <string name="playlist_cover_update_failed">Could not update playlist cover</string>
     <!-- Translators: Imperative action label for create playlist in the player menu and Library. -->
     <string name="create_playlist">Create playlist</string>
     <!-- Translators: Error message about could not create playlist; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
