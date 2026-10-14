@@ -825,7 +825,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 } else {
                     Res.string.import_connect_spotify_account
                 },
-            descriptionRes = Res.string.import_provider_spotify_desc,
+            descriptionRes =
+                if (spotifyImportManager.isAuthenticated) {
+                    Res.string.import_spotify_account_playlists
+                } else {
+                    Res.string.import_provider_spotify_desc
+                },
             linkPromptRes = Res.string.import_paste_spotify_link,
             linkHintRes = Res.string.import_paste_spotify_hint,
             input = spotifyInputUrl,
