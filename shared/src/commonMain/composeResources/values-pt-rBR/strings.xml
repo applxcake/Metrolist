@@ -729,9 +729,9 @@
     <string name="deepl_api_key">Chave de API DeepL</string>
     <string name="delete_all_recent_from_searches_question">Remover todas as músicas das pesquisas recentes?</string>
     <string name="delete_all_recent_searches_question">Remover todas as pesquisas recentes?</string>
-    <string name="delete_downloaded_audio">Excluir áudio baixado</string>
-    <string name="delete_downloaded_episodes">Excluir episódios baixados</string>
-    <string name="delete_failed">Falha ao excluir</string>
+    <string name="delete_downloaded_audio">Remover áudio baixado</string>
+    <string name="delete_downloaded_episodes">Remover episódios baixados</string>
+    <string name="delete_failed">Falha ao remover</string>
     <string name="delete_playlist">Excluir playlist</string>
     <string name="delete_playlist_question">Excluir playlist?</string>
     <string name="delete_selected_count">Excluir (%1$d)</string>
@@ -740,7 +740,7 @@
     <string name="device_connect_discovered">Descoberto</string>
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
-    <string name="disliked_song">Marcada como \u0027Não gostei\u0027</string>
+    <string name="disliked_song">Marcado como \'Não gostei\'</string>
     <string name="dislike_song">Não gostei</string>
     <string name="done">Pronto</string>
     <string name="download_not_found">Download não encontrado</string>
@@ -1576,7 +1576,7 @@
     <string name="settings_floating_search">Pesquisa flutuante</string>
     <string name="settings_floating_search_description">Abrir a pesquisa no pop-up de destaque</string>
     <string name="settings_system_window_frame">Frame da janela do sistema</string>
-    <string name="settings_system_window_frame_description">Usa o frame da janela do sistema ao invés de decorações customizadas. Requer uma reinicialização.</string>
+    <string name="settings_system_window_frame_description">Use o frame da janela do sistema ao invés de decorações customizadas. Requer uma reinicialização.</string>
     <string name="settings_disable_wayland_fix">Desativar a correção de escala do Wayland</string>
     <string name="settings_disable_wayland_fix_description">Desativa a detecção de escala automática para sessões do Wayland. Requer uma reinicialização.</string>
     <string name="settings_crop_album_art">Cortar a arte do álbum</string>
@@ -1586,7 +1586,7 @@
     <string name="settings_swap_player_controls">Troque os botões do reprodutor e as informações da músicca</string>
     <string name="settings_swap_player_controls_description">Coloca os botões do reprodutor no meio e as informações da música na direita</string>
     <string name="settings_player_interface">Interface do reprodutor</string>
-    <string name="settings_rounded_play_button_description">Usa um retângulo redondo para o reprodutor principal e o botão de pausa</string>
+    <string name="settings_rounded_play_button_description">Use um retângulo redondo para o reprodutor principal e o botão de pausa</string>
     <string name="settings_artist_sources">Fontes das imagens do artista</string>
     <string name="settings_artist_icon_source">Fontes dos ícones do artista</string>
     <string name="settings_artist_icon_source_description">Escolha a fonte usada para o ícone do artista</string>
