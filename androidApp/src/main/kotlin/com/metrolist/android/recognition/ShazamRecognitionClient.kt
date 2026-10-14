@@ -2,7 +2,6 @@ package com.metrolist.android.recognition
 
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recognition_failed
-import com.metrolist.shared.generated.resources.recognition_failed_with_code
 import com.metrolist.shared.generated.resources.recognition_notification_no_match
 import com.metrolist.shared.generated.resources.recognition_service_temporarily_unavailable
 import com.metrolist.shared.generated.resources.recognition_too_many_requests
@@ -130,13 +129,12 @@ object ShazamRecognitionClient {
                 if (response.code == 404) {
                     throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
                 }
-                throw IllegalStateException(
-                    when (response.code) {
-                        429 -> getString(Res.string.recognition_too_many_requests)
-                        in 500..599 -> getString(Res.string.recognition_service_temporarily_unavailable)
-                        else -> getString(Res.string.recognition_failed_with_code, response.code)
-                    },
-                )
+                when (response.code) {
+                    429 -> throw RecognitionUserException(getString(Res.string.recognition_too_many_requests))
+                    in 500..599 -> throw RecognitionUserException(getString(Res.string.recognition_service_temporarily_unavailable))
+                    // Technical detail: only goes to the logs, the UI shows a generic message.
+                    else -> throw IllegalStateException("Shazam request failed with HTTP ${response.code}")
+                }
             }
             return parseResult(responseText)
                 ?: throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
@@ -252,5 +250,10 @@ object ShazamRecognitionClient {
 }
 
 internal class NoRecognitionMatchException(
+    message: String,
+) : IllegalStateException(message)
+
+/** An error whose message is already written for the user and can be shown in the UI as is. */
+internal class RecognitionUserException(
     message: String,
 ) : IllegalStateException(message)

@@ -2348,12 +2348,14 @@
     <string name="recognition_failed">Recognition failed</string>
     <!-- Translators: Error message about failed with code in the music recognition. %1$d is the numeric code. -->
     <string name="recognition_failed_with_code">Recognition failed (%1$d)</string>
+    <!-- Translators: Error message shown in the music recognition when the recognition service cannot be reached, for example because the device is offline. -->
+    <string name="recognition_network_error">Couldn't reach the recognition service. Check your internet connection and try again.</string>
     <!-- Translators: Label for microphone permission not granted in the music recognition. -->
     <string name="recognition_microphone_permission_not_granted">Microphone permission not granted</string>
     <!-- Translators: Message explaining no match try clearer section in the music recognition. -->
     <string name="recognition_no_match_try_clearer_section">No match found. Try a louder or clearer section.</string>
     <!-- Translators: Error message about service temporarily unavailable in the music recognition. -->
-    <string name="recognition_service_temporarily_unavailable">Shazam service temporarily unavailable</string>
+    <string name="recognition_service_temporarily_unavailable">Music recognition service temporarily unavailable</string>
     <!-- Translators: Label for too many requests in the music recognition. -->
     <string name="recognition_too_many_requests">Too many recognition requests</string>
     <!-- Translators: Imperative action label for recognize; retained for translation compatibility but not currently referenced by app code. -->
@@ -5042,4 +5044,12 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="recognition_match_found">Match found</string>
+    <string name="recognition_listening_hint">Hold your phone near the music</string>
+    <string name="no_recognized_songs_hint">Songs you identify will show up here.</string>
+    <string name="recognition_history_earlier">Earlier</string>
+    <string name="recognition_no_match_message">We could not identify this song.</string>
+    <string name="recognition_tip_move_closer">Move closer to the music</string>
+    <string name="recognition_tip_reduce_noise">Reduce background noise</string>
+    <string name="recognition_tip_clearer_part">Try a louder or clearer part</string>
 </resources>

@@ -849,7 +849,6 @@
     <string name="recognition_failed_with_code">Nabigo ang pagkilala (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Hindi ibinigay ang pahintulot sa mikropono</string>
     <string name="recognition_no_match_try_clearer_section">Walang natagpuang tugma. Subukan ang mas malakas o mas malinaw na bahagi.</string>
-    <string name="recognition_service_temporarily_unavailable">Ang Shazam service ay pansamantalang hindi available</string>
     <string name="recognition_too_many_requests">Masyadong maraming recognition requests</string>
     <string name="recognize">Kilalanin</string>
     <string name="recognize_nearby_music">Kilalanin ang malapit na musika</string>

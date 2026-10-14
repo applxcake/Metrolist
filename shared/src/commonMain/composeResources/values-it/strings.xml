@@ -1083,7 +1083,6 @@
     <string name="new_playlist">Nuova playlist</string>
     <string name="move_up">Sposta in alto</string>
     <string name="restore_replaces_data">Questa operazione sostituirà le impostazioni, credenziali, account e dati della libreria attuali. Metrolist si riavvierà automaticamente.</string>
-    <string name="recognition_service_temporarily_unavailable">Servizio Shazam temporaneamente non disponibile</string>
     <string name="small_album_art">Copertina album piccola</string>
     <string name="language_arabic">Arabo</string>
     <string name="onboarding_no_saved_accounts">Nessun account collegato trovato.</string>

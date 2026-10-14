@@ -860,7 +860,6 @@
     <string name="recognition_failed_with_code">Identifieringen misslyckades (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Tillåtelse för mikrofon har inte beviljats</string>
     <string name="recognition_no_match_try_clearer_section">Ingen träff hittades. Prova ett högre eller tydligare avsnitt.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam-tjänsten är tillfälligt otillgänglig</string>
     <string name="recognition_too_many_requests">För många igenkänningsförfrågningar</string>
     <string name="recognize">Identifiera</string>
     <string name="recognize_nearby_music">Identifiera musik i närheten</string>

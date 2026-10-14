@@ -886,7 +886,6 @@
     <string name="recognition_failed_with_code">Błąd rozpoznawania ­­(%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Nie przyznano uprawnienia dostępu do mikrofonu</string>
     <string name="recognition_no_match_try_clearer_section">Nie znaleziono dopasowania. Spróbuj odtworzyć głośniejszy lub wyraźniejszy fragment.</string>
-    <string name="recognition_service_temporarily_unavailable">Usługa Shazam jest tymczasowo niedostępna</string>
     <string name="recognition_too_many_requests">Zbyt wiele żądań rozpoznawania</string>
     <string name="recognize">Rozpoznaj</string>
     <string name="recognize_nearby_music">Rozpoznaj muzykę w pobliżu</string>

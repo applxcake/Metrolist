@@ -873,7 +873,6 @@
     <string name="recognition_failed_with_code">Error en el reconocimiento (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Necesita permiso para usar el micrófono</string>
     <string name="recognition_no_match_try_clearer_section">No se encontró ninguna coincidencia. Prueba con un fragmento más claro.</string>
-    <string name="recognition_service_temporarily_unavailable">Los servicios de Shazam no se encuentran disponibles</string>
     <string name="recognition_too_many_requests">Demasiadas solicitudes de reconocimiento</string>
     <string name="recognize">Reconocer</string>
     <string name="recognize_nearby_music">Reconocer música cercana</string>

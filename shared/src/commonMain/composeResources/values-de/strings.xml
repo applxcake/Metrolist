@@ -860,7 +860,6 @@
     <string name="recognition_failed_with_code">Erkennung fehlgeschlagen (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofon-Berechtigung nicht gewährt</string>
     <string name="recognition_no_match_try_clearer_section">Keine Übereinstimmung gefunden. Versuche eine lautere oder klarere Sektion.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam-Dienst temporär nicht verfügbar</string>
     <string name="recognition_too_many_requests">Zu viele Erkennungsanfragen</string>
     <string name="recognize">Erkennen</string>
     <string name="recognize_nearby_music">Erkenne Musik in der Nähe</string>

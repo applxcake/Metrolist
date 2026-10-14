@@ -873,7 +873,6 @@
     <string name="recognition_failed_with_code">Recunoaștere eșuată (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permisiunea pentru microfon nu a fost acordată</string>
     <string name="recognition_no_match_try_clearer_section">Nicio potrivire găsită. Încearcă o secțiune mai gălăgioasă sau mai clară.</string>
-    <string name="recognition_service_temporarily_unavailable">Serviciul Shazam este momentan indisponibil</string>
     <string name="recognition_too_many_requests">Prea multe cereri de recunoaștere</string>
     <string name="recognize">Recunoaște</string>
     <string name="recognize_nearby_music">Recunoaște muzica din apropiere</string>

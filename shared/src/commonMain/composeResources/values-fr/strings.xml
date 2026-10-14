@@ -1214,7 +1214,6 @@
     <string name="queue_source_started_from">Débutée par %1$s</string>
     <string name="recognition_microphone_permission_not_granted">L\u0027autorisation d\u0027accéder au microphone n\u0027est pas accordée</string>
     <string name="recognition_no_match_try_clearer_section">Aucune correspondance. Réessayez avec un passage plus fort ou plus clair.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam est temporairement indisponible</string>
     <string name="recognition">Identifier un titre</string>
     <string name="recognition_history">Historique des titres identifiés</string>
     <string name="recognition_notification_no_match">Aucune correspondance</string>

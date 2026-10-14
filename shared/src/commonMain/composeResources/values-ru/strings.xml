@@ -886,7 +886,6 @@
     <string name="recognition_failed_with_code">Ошибка распознавания (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Разрешение на микрофон не предоставлено</string>
     <string name="recognition_no_match_try_clearer_section">Ничего не найдено. Попробуйте более громкий или чёткий фрагмент.</string>
-    <string name="recognition_service_temporarily_unavailable">Сервис Shazam временно недоступен</string>
     <string name="recognition_too_many_requests">Слишком много запросов распознавания</string>
     <string name="recognize">Распознать</string>
     <string name="recognize_nearby_music">Распознать музыку рядом</string>

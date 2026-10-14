@@ -853,7 +853,6 @@
     <string name="recognition_failed_with_code">Tunnistus epäonnistui (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofonin käyttöoikeus puuttuu</string>
     <string name="recognition_no_match_try_clearer_section">Vastaavuuksia ei löytynyt. Kokeile äänekkäämpää tai selkeämpää kohtaa.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam ei hetkellisesti ole saatavilla</string>
     <string name="recognition_too_many_requests">Liian monta tunnistuspyyntöä</string>
     <string name="recognize">Tunnista</string>
     <string name="recognize_nearby_music">Tunnista soivaa musiikkia</string>

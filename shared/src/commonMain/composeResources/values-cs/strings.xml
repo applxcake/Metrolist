@@ -880,7 +880,6 @@
     <string name="recognition_failed_with_code">Rozpoznávání selhalo (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Oprávnění k mikrofonu nebylo uděleno</string>
     <string name="recognition_no_match_try_clearer_section">Nebyla nalezena žádná shoda. Zkus hlasitější nebo čistější část.</string>
-    <string name="recognition_service_temporarily_unavailable">Služba Shazam dočasně nedostupná</string>
     <string name="recognition_too_many_requests">Příliš mnoho požadávků na rozpozvávání</string>
     <string name="recognize">Rozpoznat</string>
     <string name="recognize_nearby_music">Rozpoznat hudbu v okolí</string>

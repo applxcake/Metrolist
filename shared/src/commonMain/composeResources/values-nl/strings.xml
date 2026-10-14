@@ -620,7 +620,6 @@
     <string name="recognition_failed_with_code">Herkenning mislukt (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Geen toestemming voor de microfoon</string>
     <string name="recognition_no_match_try_clearer_section">Er is geen overeenkomst gevonden. Probeer een luider of duidelijker gedeelte.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam dienst is tijdelijk niet beschikbaar</string>
     <string name="recognition_too_many_requests">Te veel herkenning aanvragen</string>
     <string name="recognize">Herkennen</string>
     <string name="recognize_nearby_music">Herken muziek in de buurt</string>

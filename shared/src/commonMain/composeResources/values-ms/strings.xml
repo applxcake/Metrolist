@@ -821,7 +821,6 @@
     <string name="recognition_failed_with_code">Pengecaman gagal (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Kebenaran mikrofon tidak diberikan</string>
     <string name="recognition_no_match_try_clearer_section">Tiada padanan ditemui. Cuba bahagian yang lebih kuat atau lebih jelas.</string>
-    <string name="recognition_service_temporarily_unavailable">Perkhidmatan Shazam tidak tersedia buat sementara waktu</string>
     <string name="recognition_too_many_requests">Terlalu banyak permintaan pengecaman</string>
     <string name="recognize">Mengiktiraf</string>
     <string name="recognize_nearby_music">Kenali muzik berdekatan</string>

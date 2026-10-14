@@ -864,7 +864,6 @@
     <string name="recognition_failed_with_code">Tanıma başarısız oldu (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofon izni verilmedi</string>
     <string name="recognition_no_match_try_clearer_section">Eşleşme bulunamadı. Daha yüksek sesli veya daha net bir bölüm deneyin.</string>
-    <string name="recognition_service_temporarily_unavailable">Shazam hizmeti geçici olarak kullanılamıyor</string>
     <string name="recognition_too_many_requests">Çok fazla tanıma isteği</string>
     <string name="recognize">Tanı</string>
     <string name="recognize_nearby_music">Yakındaki müziği tanı</string>

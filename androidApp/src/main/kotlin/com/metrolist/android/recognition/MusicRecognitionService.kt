@@ -13,7 +13,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recognition_failed
-import com.metrolist.shared.generated.resources.recognition_failed_with_code
+import com.metrolist.shared.generated.resources.recognition_network_error
 import com.metrolist.shared.generated.resources.recognition_microphone_permission_not_granted
 import com.metrolist.shared.generated.resources.recognition_no_match_try_clearer_section
 import com.metrolist.shared.model.SearchFilter
@@ -36,24 +36,37 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.sqrt
 import kotlin.time.Clock
 
 object MusicRecognitionService : KoinComponent {
+    private const val LOG_TAG = "MusicRecognition"
     private const val INPUT_SAMPLE_RATE = 44_100
     private const val FINGERPRINT_SAMPLE_RATE = 16_000
     private const val RECORDING_DURATION_MS = 12_000L
     private val _status = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Ready)
     val status: StateFlow<RecognitionStatus> = _status.asStateFlow()
+    private val _audioLevel = MutableStateFlow(0f)
+
+    /** Normalized microphone level (0..1) while listening, used to animate the recognition UI. */
+    val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
     private val database: MusicDatabase by inject()
     private val mutex = Mutex()
+
+    @Volatile
+    private var cancelRequested = false
 
     fun hasRecordPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun reset() {
+        // Stops an in-flight recording as well, so the next tap on the mic starts a fresh listening session.
+        cancelRequested = true
         _status.value = RecognitionStatus.Ready
     }
 
@@ -66,16 +79,28 @@ object MusicRecognitionService : KoinComponent {
                     .also { _status.value = it }
             }
             if (!mutex.tryLock()) {
-                return@withContext _status.value
+                val current = _status.value
+                if (current is RecognitionStatus.Listening || current is RecognitionStatus.Processing) {
+                    return@withContext current
+                }
+                // A cancelled session is still winding down; wait for it, then start listening.
+                mutex.lock()
             }
             try {
+                cancelRequested = false
                 _status.value = RecognitionStatus.Listening
                 val audio = recordAudio()
+                if (cancelRequested) {
+                    return@withContext RecognitionStatus.Ready.also { _status.value = it }
+                }
                 _status.value = RecognitionStatus.Processing
                 val resampled = resample16BitMono(audio, INPUT_SAMPLE_RATE, FINGERPRINT_SAMPLE_RATE)
                 val signature = ShazamSignatureGenerator.fromI16(resampled)
                 val sampleDurationMs = (resampled.size / 2) * 1000L / FINGERPRINT_SAMPLE_RATE
                 val result = ShazamRecognitionClient.recognize(signature, sampleDurationMs).getOrThrow()
+                if (cancelRequested) {
+                    return@withContext RecognitionStatus.Ready.also { _status.value = it }
+                }
                 val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
                 val finalResult = result.copy(youtubeVideoId = playable)
                 val isLiked = playable?.let { SongLikeState.isLiked(it) } == true
@@ -106,16 +131,26 @@ object MusicRecognitionService : KoinComponent {
                 _status.value = RecognitionStatus.Ready
                 throw e
             } catch (e: Exception) {
-                if (e is NoRecognitionMatchException) {
+                if (cancelRequested) {
+                    RecognitionStatus.Ready
+                } else if (e is NoRecognitionMatchException) {
                     RecognitionStatus.NoMatch(getString(Res.string.recognition_no_match_try_clearer_section))
                 } else {
-                    RecognitionStatus.Error(
-                        e.message?.takeIf { it.isNotBlank() } ?: getString(Res.string.recognition_failed),
-                    )
+                    // Technical details (host names, HTTP codes, stack traces) belong in the logs only.
+                    Timber.tag(LOG_TAG).e(e, "Music recognition failed")
+                    RecognitionStatus.Error(userFacingMessage(e))
                 }.also { _status.value = it }
             } finally {
                 mutex.unlock()
             }
+        }
+
+    /** Maps any failure to a short, human-readable message; the raw exception is never shown to the user. */
+    private suspend fun userFacingMessage(error: Exception): String =
+        when (error) {
+            is RecognitionUserException -> error.message?.takeIf { it.isNotBlank() } ?: getString(Res.string.recognition_failed)
+            is IOException -> getString(Res.string.recognition_network_error)
+            else -> getString(Res.string.recognition_failed)
         }
 
     @SuppressLint("MissingPermission")
@@ -136,17 +171,35 @@ object MusicRecognitionService : KoinComponent {
             val started = SystemClock.elapsedRealtime()
             try {
                 recorder.startRecording()
-                while (SystemClock.elapsedRealtime() - started < RECORDING_DURATION_MS && coroutineContext.isActive) {
+                while (SystemClock.elapsedRealtime() - started < RECORDING_DURATION_MS && coroutineContext.isActive && !cancelRequested) {
                     val read = recorder.read(buffer, 0, buffer.size)
-                    check(read > 0) { getString(Res.string.recognition_failed_with_code, read) }
+                    check(read > 0) { "AudioRecord.read returned $read" }
                     output.write(buffer, 0, read)
+                    _audioLevel.value = computeAudioLevel(buffer, read)
                 }
             } finally {
+                _audioLevel.value = 0f
                 runCatching { recorder.stop() }
                 recorder.release()
             }
             output.toByteArray()
         }
+
+    private fun computeAudioLevel(
+        buffer: ByteArray,
+        read: Int,
+    ): Float {
+        val sampleCount = read / 2
+        if (sampleCount == 0) return 0f
+        val samples = ByteBuffer.wrap(buffer, 0, read).order(ByteOrder.LITTLE_ENDIAN)
+        var sumSquares = 0.0
+        repeat(sampleCount) {
+            val sample = samples.short.toDouble()
+            sumSquares += sample * sample
+        }
+        val rms = sqrt(sumSquares / sampleCount) / 32768.0
+        return (sqrt(rms) * 1.6).coerceIn(0.0, 1.0).toFloat()
+    }
 
     internal suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? =
         runCatching {
