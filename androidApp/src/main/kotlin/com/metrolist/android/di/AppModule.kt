@@ -35,6 +35,7 @@ import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -130,7 +131,8 @@ val appModule =
                     PlaybackBenchmarkEnvironment(
                         httpClient = benchmarkInnerTube.httpClient,
                         youtubeRepository = YouTubeRepository(benchmarkInnerTube),
-                        playerFactory = { ExoPlaybackBenchmarkPlayer(androidContext()) },
+                        // The runner calls this off the main thread; ExoPlayer must be created and configured on main.
+                        playerFactory = { runBlocking(Dispatchers.Main) { ExoPlaybackBenchmarkPlayer(androidContext()) } },
                         resolverFor = {
                             DefaultStreamResolver(
                                 extractor = benchmarkExtractor,

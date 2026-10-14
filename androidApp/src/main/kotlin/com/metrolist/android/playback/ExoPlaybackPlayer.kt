@@ -2359,12 +2359,14 @@ internal class ExoPlaybackBenchmarkPlayer(
 
     override suspend fun seekTo(positionMs: Long) =
         withContext(Dispatchers.Main.immediate) {
+            activeSources.forEach { it.updatePlaybackPosition(positionMs.coerceAtLeast(0L)) }
             exo.seekTo(positionMs.coerceAtLeast(0L))
         }
 
+    // SABR only streams ahead of the reported playback position; the runner polls this while playing.
     override suspend fun currentPosition(): Long =
         withContext(Dispatchers.Main.immediate) {
-            exo.currentPosition.coerceAtLeast(0L)
+            exo.currentPosition.coerceAtLeast(0L).also { position -> activeSources.forEach { it.updatePlaybackPosition(position) } }
         }
 
     override suspend fun duration(): Long =
