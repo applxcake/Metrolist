@@ -131,7 +131,9 @@ object ShazamRecognitionClient {
                 }
                 when (response.code) {
                     429 -> throw RecognitionUserException(getString(Res.string.recognition_too_many_requests))
+
                     in 500..599 -> throw RecognitionUserException(getString(Res.string.recognition_service_temporarily_unavailable))
+
                     // Technical detail: only goes to the logs, the UI shows a generic message.
                     else -> throw IllegalStateException("Shazam request failed with HTTP ${response.code}")
                 }

@@ -30,9 +30,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -98,11 +98,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -224,7 +224,11 @@ fun RecognitionScreen(
     }
 
     // The blob sits at the vertical center of the screen; the texts and buttons flow below it.
-    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val screenHeight =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp()
+        }
     val chromeAboveContent = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp + 16.dp
     val topEmptySpace = (screenHeight / 2 - chromeAboveContent - HeroBlobCenterOffset).coerceAtLeast(0.dp)
 
@@ -500,7 +504,11 @@ private fun RecognitionHistoryRow(
             val millis = entry.recognizedAt.toInstant(TimeZone.UTC).toEpochMilliseconds()
             DateTimeFormatter
                 .ofLocalizedTime(FormatStyle.SHORT)
-                .format(java.time.Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+                .format(
+                    java.time.Instant
+                        .ofEpochMilli(millis)
+                        .atZone(ZoneId.systemDefault()),
+                )
         }
     val playable = remember(entry) { entry.toSongItem() != null }
     // Same grouped container shapes as the regular history screen.
