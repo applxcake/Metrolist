@@ -45,6 +45,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.withLocalArtwork
+import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -213,7 +214,7 @@ fun PlaylistContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = CollectionHeaderHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header

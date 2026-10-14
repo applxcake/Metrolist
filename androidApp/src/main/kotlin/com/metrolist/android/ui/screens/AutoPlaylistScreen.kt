@@ -140,6 +140,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
+import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
@@ -642,7 +643,6 @@ fun AutoPlaylistScreen(
                         songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
                     }
                 },
-                searchEnabled = !isStoredCollection,
                 searchQuery = collectionQuery,
                 onSearchQueryChange = { collectionQuery = it },
                 trackContainer = { song, reordering, content ->
@@ -668,7 +668,7 @@ fun AutoPlaylistScreen(
                                     DownloadQueuePanel(
                                         manager = songDownloadManager,
                                         onSeeAll = onOpenDownloadQueue,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                                     )
                                 }
                                 CollectionFilterBar(
@@ -694,7 +694,8 @@ fun AutoPlaylistScreen(
                                             }
                                     },
                                     onRemoveSelected = { showSelectedRemovalConfirmation = true },
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                    showSearch = false,
                                 )
                             }
                         }
@@ -719,7 +720,7 @@ fun AutoPlaylistScreen(
                                     selectionMode = false
                                     selectedSongIds = emptySet()
                                 },
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                             )
                         }
                     }

@@ -81,6 +81,8 @@ fun CollectionFilterBar(
     onRemoveSelected: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    // False when the screen exposes search through its header button instead of an inline field.
+    showSearch: Boolean = true,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
@@ -113,43 +115,45 @@ fun CollectionFilterBar(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SearchBar(
-            inputField = {
-                SearchBarDefaults.InputField(
-                    state = textFieldState,
-                    onSearch = {},
-                    expanded = true,
-                    onExpandedChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(text.searchLabel) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Search,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
-                                Icon(
-                                    imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = null,
-                                )
+        if (showSearch) {
+            SearchBar(
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        state = textFieldState,
+                        onSearch = {},
+                        expanded = true,
+                        onExpandedChange = {},
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(text.searchLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { onQueryChange("") }) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Default.Clear,
+                                        contentDescription = null,
+                                    )
+                                }
                             }
-                        }
-                    },
-                    colors = searchBarColors.inputFieldColors,
-                )
-            },
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            colors = searchBarColors,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            windowInsets = WindowInsets(0),
-            content = {},
-        )
+                        },
+                        colors = searchBarColors.inputFieldColors,
+                    )
+                },
+                expanded = false,
+                onExpandedChange = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = searchBarColors,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                windowInsets = WindowInsets(0),
+                content = {},
+            )
+        }
         Row(
             modifier =
                 Modifier

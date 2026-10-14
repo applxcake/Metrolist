@@ -43,18 +43,26 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
+import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CompactSearchBar
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.OtherVersionItem
+import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.carouselScroll
 import org.jetbrains.compose.resources.stringResource
+
+private val AlbumSortOptions =
+    setOf(PlaylistSongSort.ORIGINAL, PlaylistSongSort.TITLE, PlaylistSongSort.ARTIST, PlaylistSongSort.DURATION)
 
 data class AlbumContentText(
     val play: String,
@@ -96,7 +104,11 @@ fun AlbumContent(
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
     searchAvailable: Boolean = true,
+    // Shows the shared sort row (sort split button and search toggle) under the header in the compact layout.
+    sortAvailable: Boolean = false,
 ) {
+    var sort by remember(album.id) { mutableStateOf(PlaylistSongSort.ORIGINAL) }
+    var sortDirection by remember(album.id) { mutableStateOf(SortDirection.ASCENDING) }
     var isSearchOpen by remember(album.id, searchAvailable) {
         mutableStateOf(searchAvailable && searchQuery.isNotBlank())
     }
@@ -120,13 +132,25 @@ fun AlbumContent(
             updateQuery("")
         }
     }
+    val sortedSongs =
+        remember(songs, sortAvailable, sort, sortDirection) {
+            if (sortAvailable) songs.sortedForPlaylist(sort, sortDirection) else songs
+        }
     val displayedSongs =
-        remember(songs, effectiveQuery) {
+        remember(sortedSongs, effectiveQuery) {
             if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
-                songs.filterForPlaylistSearch(effectiveQuery)
+                sortedSongs.filterForPlaylistSearch(effectiveQuery)
             } else {
-                songs
+                sortedSongs
             }
+        }
+    // Callers queue the album in its original order, so a sorted row maps back to its index there.
+    val sourceIndexOf: (SongItem, Int) -> Int = { song, index ->
+        if (sortAvailable) songs.indexOfFirst { it === song }.takeIf { it >= 0 } ?: index else index
+    }
+    val orderText =
+        playlistOrderControlsText().let { base ->
+            base.copy(sortLabels = base.sortLabels.filterKeys { it in AlbumSortOptions })
         }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -148,7 +172,7 @@ fun AlbumContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = CollectionHeaderHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header
@@ -372,7 +396,7 @@ fun AlbumContent(
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,
                                 onSearchQueryChange = updateQuery,
-                                isSearchAvailable = searchAvailable,
+                                isSearchAvailable = searchAvailable && !sortAvailable,
                             )
                         }
                     }
@@ -386,6 +410,26 @@ fun AlbumContent(
                                     onQueryChange = updateQuery,
                                     onClose = toggleSearch,
                                     modifier = Modifier.padding(horizontal = if (isMedium) 0.dp else 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (sortAvailable) {
+                        item(key = "order_controls") {
+                            Box(itemModifier) {
+                                PlaylistOrderControls(
+                                    text = orderText,
+                                    sort = sort,
+                                    sortDirection = sortDirection,
+                                    reorderMode = false,
+                                    canReorder = false,
+                                    onSortChange = { sort = it },
+                                    onSortDirectionChange = { sortDirection = it },
+                                    onReorderModeChange = {},
+                                    modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                    onSearchToggle = if (searchAvailable) toggleSearch else null,
+                                    isSearchOpen = isSearchOpen,
                                 )
                             }
                         }
@@ -423,7 +467,7 @@ fun AlbumContent(
                                         isCurrent = song.id == currentSongId,
                                         isPlaying = isPlaying,
                                         isDownloaded = song.id in downloadedSongIds,
-                                        onClick = { onTrackClick(song, index) },
+                                        onClick = { onTrackClick(song, sourceIndexOf(song, index)) },
                                         onShowMenu = { onTrackMenuClick(song) },
                                         showThumbnail = false,
                                         showAlbum = false,

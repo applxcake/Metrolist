@@ -313,33 +313,37 @@ private fun PlaylistHeaderCompact(
     onMoreOptions: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
 ) {
+    val coverShape = collectionCoverShape()
+    val coverModifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape)
+    val hasCover =
+        cover != null ||
+            !playlist?.customThumbnail.isNullOrBlank() ||
+            playlist?.isLocal == true ||
+            (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) ||
+            !playlist?.thumbnail.isNullOrBlank()
+
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CollectionHeaderHorizontalPadding)
+                .padding(top = 8.dp, bottom = 8.dp),
     ) {
         Box {
             if (cover != null) {
-                Image(
-                    painterResource(cover),
-                    null,
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-                )
+                Image(painterResource(cover), null, coverModifier)
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                 AsyncImage(
                     url = playlist?.customThumbnail,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                    modifier = coverModifier,
                     contentScale = ContentScale.Crop,
                 )
             } else if (playlist?.isLocal == true) {
-                Image(
-                    painterResource(Res.drawable.logo),
-                    null,
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-                    contentScale = ContentScale.Crop,
-                )
+                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier)
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                    shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
+                    modifier = coverModifier,
+                    shape = coverShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -353,9 +357,9 @@ private fun PlaylistHeaderCompact(
                 }
             } else if (!playlist?.thumbnail.isNullOrBlank()) {
                 AsyncImage(
-                    url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
+                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                     previewUrl = previewThumbnail,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+                    modifier = coverModifier,
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -373,38 +377,43 @@ private fun PlaylistHeaderCompact(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (hasCover) 16.dp else 8.dp))
 
-        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
+        CollectionInfoCard {
+            // The edit action lives in the action row, so the title block never shows its own edit button.
+            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), null)
 
-        if (songCountLabel.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = songCountLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            if (songCountLabel.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = songCountLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            MediaHeaderActions(
+                buttonHeight = 40.dp,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+                onDownload = onDownload,
+                playLabel = playLabel,
+                shuffleLabel = shuffleLabel,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
+                onEdit = onEdit,
             )
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onDownload = onDownload,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            isFavorite = isFavorite,
-            onFavorite = onFavorite,
-            isSearchOpen = isSearchOpen,
-            onToggleSearch = onToggleSearch,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchAvailable = isSearchAvailable,
-            onMoreOptions = onMoreOptions,
-        )
     }
 }
 

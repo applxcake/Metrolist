@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.clear_search
+import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -79,6 +80,7 @@ fun MediaHeaderActions(
     wrapContent: Boolean = false,
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
     searchPlaceholder: String = stringResource(Res.string.search_songs),
 ) {
     Column(modifier = modifier) {
@@ -149,22 +151,6 @@ fun MediaHeaderActions(
                 )
             }
 
-            if (onFavorite != null) {
-                FilledTonalIconButton(
-                    onClick = onFavorite,
-                    modifier = Modifier.size(buttonHeight),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        ),
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                        contentDescription = null,
-                    )
-                }
-            }
-
             if (isSearchAvailable) {
                 FilledTonalIconButton(
                     onClick = onToggleSearch,
@@ -191,6 +177,38 @@ fun MediaHeaderActions(
                             stringResource(
                                 if (isSearchOpen) Res.string.clear_search else Res.string.search_songs,
                             ),
+                    )
+                }
+            }
+
+            if (onEdit != null) {
+                FilledTonalIconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(buttonHeight),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Default.Edit,
+                        contentDescription = stringResource(Res.string.edit_playlist),
+                    )
+                }
+            }
+
+            if (onFavorite != null) {
+                FilledTonalIconButton(
+                    onClick = onFavorite,
+                    modifier = Modifier.size(buttonHeight),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                        contentDescription = null,
                     )
                 }
             }

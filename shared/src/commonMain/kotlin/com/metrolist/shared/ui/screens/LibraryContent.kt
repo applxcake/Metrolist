@@ -40,8 +40,10 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -499,6 +501,7 @@ private fun LibraryHeader(
             // Fixed height: LazyVerticalGrid gives children infinite max height, and
             // expressive ButtonGroup/SplitButton can inflate under release optimizations.
             Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
@@ -572,13 +575,23 @@ private fun LibraryHeader(
                     },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onSearchToggle) {
+            FilledTonalIconButton(
+                onClick = onSearchToggle,
+                modifier = Modifier.size(40.dp),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor =
+                            if (isSearchOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor =
+                            if (isSearchOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+            ) {
                 Icon(
                     if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
                     contentDescription = text.search,
                 )
             }
+            Spacer(Modifier.weight(1f))
             ButtonGroup(
                 overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),

@@ -292,6 +292,7 @@ fun AlbumScreen(
                             },
                             listState = listState,
                             searchAvailable = false,
+                            sortAvailable = true,
                             isFavorite = isFavorite,
                             onPlayAll = {
                                 if (songs.isNotEmpty()) {

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -66,9 +64,11 @@ fun DetailArtGallery(
             }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
         val isLandscape = maxWidth > 600.dp
-        val pageWidth = (maxWidth - 72.dp).coerceAtLeast(220.dp)
+        // Same margins as the cover of the album and playlist headers; the neighbouring page peeks in beside it.
+        val pageWidth = (maxWidth - CollectionHeaderHorizontalPadding * 2).coerceAtLeast(220.dp)
+        val coverShape = collectionCoverShape()
 
         // On desktop/landscape, we cap the size of the gallery items
         val pageSize =
@@ -91,7 +91,7 @@ fun DetailArtGallery(
             val itemModifier =
                 Modifier
                     .size(pageSize)
-                    .clip(RoundedCornerShape(uiEnhanced(8.dp, 22.dp)))
+                    .clip(coverShape)
                     .semantics { selected = item?.id == selectedId }
                     .clickable(enabled = item != null && item.id != selectedId) {
                         item?.let(onItemSelected)
