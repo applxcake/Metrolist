@@ -67,6 +67,7 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -1569,6 +1570,7 @@ class ExoPlaybackPlayer(
         replaceCurrentQueueItem: Boolean,
         positionMsProvider: (() -> Long)?,
         playWhenReadyProvider: (() -> Boolean)?,
+        replaceInForeground: Boolean,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1621,7 +1623,7 @@ class ExoPlaybackPlayer(
             val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
-            val prepareInBackground = previousInstance > 0L
+            val prepareInBackground = previousInstance > 0L && !replaceInForeground
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
             val videoSurfaceRevisionAtPrepare = videoSurfaceRevision
 
@@ -2472,7 +2474,10 @@ private fun buildAudioMediaSource(
                             bootstrap = bootstrap,
                             playbackPositionMs = position,
                             initialPlayerTimeMs = initial,
-                            onResponse = { diagnostics -> diagnostics.httpStatus?.let(onResponseStatus) },
+                            onResponse = { diagnostics ->
+                                diagnostics.httpStatus?.let(onResponseStatus)
+                                PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
+                            },
                             logger = MetrolistInnerTubeLogger,
                         ).chunks()
                     },
@@ -2535,6 +2540,9 @@ internal fun buildVideoDataSourceFactory(
                         httpClient = httpClient,
                         bootstrap = bootstrap,
                         playbackPositionMs = position,
+                        onResponse = { diagnostics ->
+                            PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
+                        },
                         initialPlayerTimeMs = initial,
                         logger = MetrolistInnerTubeLogger,
                     ).chunks()

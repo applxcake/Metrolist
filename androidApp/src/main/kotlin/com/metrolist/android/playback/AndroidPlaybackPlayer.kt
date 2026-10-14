@@ -210,6 +210,8 @@ interface AndroidPlaybackPlayer {
         replaceCurrentQueueItem: Boolean = false,
         positionMsProvider: (() -> Long)? = null,
         playWhenReadyProvider: (() -> Boolean)? = null,
+        // Swap sources on the current player instead of warming a second one; for a source that has already stalled.
+        replaceInForeground: Boolean = false,
     ): Boolean
 
     suspend fun prepareNextTrack(

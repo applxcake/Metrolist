@@ -48,6 +48,7 @@ import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.sabr.SabrVideoVariant
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.PlaylistPage
@@ -436,6 +437,46 @@ internal fun androidVideoMaxHeight(
     } else {
         resolvedMaxHeight
     }
+
+/**
+ * Picks the next SABR video rung for AUTO quality, or null to keep [currentHeight]. Only a stall steps down, to at most
+ * half the current bitrate: SABR paces its responses, so measured throughput understates capacity. Steps up one rung
+ * when fresh [bandwidthBps] covers it with [SABR_UPSWITCH_HEADROOM] to spare.
+ */
+internal fun nextAutoSabrVideoVariant(
+    variants: List<SabrVideoVariant>,
+    currentHeight: Int,
+    maxHeight: Int,
+    bandwidthBps: Long?,
+    audioBitrate: Int,
+    stalled: Boolean,
+    allowUpswitch: Boolean,
+): SabrVideoVariant? {
+    val usable = variants.filter { it.height <= maxHeight }
+    val index = usable.indexOfFirst { it.height == currentHeight }
+    if (index < 0) return null
+    val current = usable[index]
+    if (stalled) {
+        val lower = usable.take(index)
+        return lower.lastOrNull { it.bitrate <= current.bitrate / 2 } ?: lower.firstOrNull()
+    }
+    if (!allowUpswitch || bandwidthBps == null) return null
+    return usable.getOrNull(index + 1)?.takeIf { (it.bitrate + audioBitrate) * SABR_UPSWITCH_HEADROOM <= bandwidthBps }
+}
+
+internal fun PlaybackResource.withSabrVideoVariant(variant: SabrVideoVariant): PlaybackResource =
+    copy(
+        sabrVideoBootstrap = checkNotNull(sabrVideoBootstrap).withVideoVariant(variant),
+        videoItag = variant.format.itag,
+        videoWidth = variant.width,
+        videoHeight = variant.height,
+        videoMimeType = variant.mimeType,
+        videoCodecs = null,
+        videoBitrate = variant.bitrate,
+        videoContentLengthBytes = variant.contentLengthBytes,
+    )
+
+private const val SABR_UPSWITCH_HEADROOM = 1.5
 
 internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
     toContentHints().let { hints ->
