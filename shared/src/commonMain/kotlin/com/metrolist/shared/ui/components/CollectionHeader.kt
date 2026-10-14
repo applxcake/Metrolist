@@ -18,6 +18,9 @@ val CollectionHeaderHorizontalPadding = 12.dp
 /** Corner shape of the cover in the compact album, playlist and auto playlist headers. */
 fun collectionCoverShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(8.dp, 28.dp))
 
+/** One shared information-card radius for playlist and album headers. */
+fun collectionInfoCardShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp))
+
 /** Rounded card holding the title, info and action buttons of a collection; the cover and sort row stay outside it. */
 @Composable
 fun CollectionInfoCard(
@@ -26,7 +29,7 @@ fun CollectionInfoCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
+        shape = collectionInfoCardShape(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(modifier = Modifier.padding(16.dp), content = content)

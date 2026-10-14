@@ -25,12 +25,15 @@ import org.jetbrains.compose.resources.stringResource
 fun LibraryItemContainer(
     isGridView: Boolean,
     onMenuClick: (() -> Unit)?,
+    useLargeCorners: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     // Clip before the caller's click handling so the press ripple follows the cell's rounded corners.
     val shape =
-        if (isGridView) {
+        if (useLargeCorners) {
+            RoundedCornerShape(20.dp)
+        } else if (isGridView) {
             RoundedCornerShape(
                 uiEnhanced(ThumbnailCornerRadius, 12.dp),
             )

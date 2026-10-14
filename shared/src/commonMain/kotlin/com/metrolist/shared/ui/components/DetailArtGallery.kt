@@ -29,11 +29,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+
+private val DetailGalleryPeekWidth = 48.dp
+
+private fun detailGalleryPageSize(maxWidth: Dp): Dp {
+    val pageWidth = (maxWidth - CollectionHeaderHorizontalPadding * 2 - DetailGalleryPeekWidth).coerceAtLeast(220.dp)
+    return if (maxWidth > 600.dp) minOf(pageWidth, 400.dp) else minOf(pageWidth, maxWidth)
+}
+
+/** Horizontal inset of a gallery page, shared with controls that should align to its edges. */
+fun detailGalleryHorizontalInset(maxWidth: Dp): Dp = ((maxWidth - detailGalleryPageSize(maxWidth)) / 2).coerceAtLeast(0.dp)
 
 data class DetailGalleryItem(
     val id: String,
@@ -65,22 +76,13 @@ fun DetailArtGallery(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
-        val isLandscape = maxWidth > 600.dp
-        // Same margins as the cover of the album and playlist headers; the neighbouring page peeks in beside it.
-        val pageWidth = (maxWidth - CollectionHeaderHorizontalPadding * 2).coerceAtLeast(220.dp)
+        // Leave room for a visible slice of the neighbouring cover as a swipe affordance.
+        val pageSize = detailGalleryPageSize(maxWidth)
         val coverShape = collectionCoverShape()
-
-        // On desktop/landscape, we cap the size of the gallery items
-        val pageSize =
-            if (isLandscape) {
-                minOf(pageWidth, 400.dp)
-            } else {
-                pageWidth
-            }
 
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = (maxWidth - pageSize) / 2),
+            contentPadding = PaddingValues(horizontal = detailGalleryHorizontalInset(maxWidth)),
             pageSpacing = 16.dp,
             modifier =
                 Modifier

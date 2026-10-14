@@ -184,7 +184,6 @@ fun PlaylistOrderControls(
                 onClick = { onReorderModeChange(!reorderMode) },
                 enabled = reorderMode || sort.allowsReordering(),
                 modifier = Modifier.semantics { selected = reorderMode },
-                shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor =
