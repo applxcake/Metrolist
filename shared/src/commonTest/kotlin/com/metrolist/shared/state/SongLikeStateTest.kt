@@ -198,6 +198,27 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun consecutiveDragMovesPersistAndSurviveRemoteRefresh() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        val third = testSong.copy(id = "third")
+        val original = listOf(first, second, third)
+        SongLikeState.replaceLikesFromRemote(original)
+
+        SongLikeState.moveLike(first.id, second.id)
+        assertEquals(listOf(second, first, third), SongLikeState.likedSongsFlow.value)
+        SongLikeState.moveLike(first.id, third.id)
+        assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
+
+        Settings.replaceSharedForTest(Settings(backing))
+        SongLikeState.refreshFromSettings()
+        SongLikeState.replaceLikesFromRemote(original)
+
+        assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
+        assertTrue(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @Test
     fun remoteRefreshPreservesPersistedManualOrder() {
         val first = testSong.copy(id = "first")
         val second = testSong.copy(id = "second")

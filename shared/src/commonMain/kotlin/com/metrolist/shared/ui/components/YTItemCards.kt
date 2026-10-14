@@ -235,6 +235,7 @@ fun SongListItem(
     clickableMetadata: Boolean = true,
     showThumbnail: Boolean = false,
     showAlbum: Boolean = false,
+    longClickEnabled: Boolean = true,
 ) {
     val effectiveSong = SongMetadataState.apply(song)
     val hasArtwork = song.thumbnail != null && (showThumbnail || leadingContent != null || index == null)
@@ -246,7 +247,7 @@ fun SongListItem(
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = onLongClick ?: onShowMenu,
+                    onLongClick = if (longClickEnabled) onLongClick ?: onShowMenu else null,
                 ).onSecondaryClick(onShowMenu)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

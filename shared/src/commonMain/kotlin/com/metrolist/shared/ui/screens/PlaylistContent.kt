@@ -638,9 +638,13 @@ private fun LazyItemScope.PlaylistSongItem(
                     onLongClick = onLongClick,
                     onArtistClick = onArtistClick,
                     trailingContent = trailingContent,
-                    modifier = modifier,
+                    modifier =
+                        modifier.longPressDraggableHandle(
+                            onDragStarted = { _ -> onReorderDragStarted() },
+                        ),
                     showThumbnail = true,
                     clickableMetadata = false,
+                    longClickEnabled = false,
                     leadingContent = {
                         Icon(
                             imageVector = MetrolistIcons.Outlined.DragIndicator,
