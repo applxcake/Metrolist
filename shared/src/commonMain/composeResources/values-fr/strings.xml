@@ -546,13 +546,13 @@
     <string name="backup_sensitive_message">Cette sauvegarde contient vos clés API, vos identifiants de connexion, vos cookies d\'authentification, vos jetons de session et d\'autres informations sensibles. N\'importe qui POURRA accéder à vos comptes grâce à ce fichier. Stockez-le dans un endroit sécurisé et NE LE PARTAGEZ JAMAIS.</string>
     <string name="restore_in_progress">Restauration de votre sauvegarde…\nMetrolist va redémarrer automatiquement.</string>
     <string name="scrobble_section">Scrobbling</string>
-    <string name="scrobble_tap_to_disconnect">Appuyez pour déconnecter</string>
-    <string name="scrobble_enable">Activer le scrobbling</string>
+    <string name="scrobble_tap_to_disconnect">Appuyez pour vous déconnecter</string>
+    <string name="scrobble_enable">Scrobbling</string>
     <string name="scrobble_connecting">Connexion en cours…</string>
     <string name="scrobble_connection_failed">Échec de la connexion</string>
     <string name="scrobble_sensitivity">Sensibilité</string>
     <string name="scrobble_delay">Délai du scrobble</string>
-    <string name="scrobble_delay_description">Pourcentage de la durée du titre à attendre avant de scrobbler</string>
+    <string name="scrobble_delay_description">Taux de lecture du titre à atteindre pour scrobbler</string>
     <string name="scrobble_min_duration_description">Durée minimale de lecture en seconde avant de scrobbler</string>
     <string name="scrobble_max_delay">Délai maximum</string>
     <string name="scrobble_max_delay_description">Durée maximum en secondes avant de forcer le scrobble</string>
@@ -1686,7 +1686,7 @@
     <string name="settings_theme_color">Couleur du thème</string>
     <string name="settings_theme_color_description">Choisissez la couleur utilisée pour la palette de couleurs de l\u0027application</string>
     <string name="settings_color_hex">Code Hex</string>
-    <string name="settings_home_sections">Compartiments de l\u0027écran d\u0027accueil</string>
+    <string name="settings_home_sections">Sections de l\'écran d\'accueil</string>
     <string name="settings_home_sections_description">Choisissez quels compartiments apparaissent dans l\u0027onglet Accueil</string>
     <string name="settings_home_section_items">%1$d éléments</string>
     <string name="settings_home_section_dynamic">Compartiment dynamique de l\u0027onglet Accueil</string>
@@ -1904,7 +1904,7 @@
     <string name="remove_server">Supprimer le serveur</string>
     <string name="selected">Sélectionné</string>
     <string name="lastfm_logged_in_as">Connecté en tant que %1$s</string>
-    <string name="lastfm_scrobble_percentage">Pourcentage : %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">%1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Nom d\u0027utilisateur ou mot de passe invalide. Veuillez vérifier vos identifiants Last.fm.</string>
     <string name="lastfm_account_section">Compte</string>
     <plurals name="download_queue_pending">
@@ -2180,5 +2180,9 @@
     <string name="cd_playback_position">Position du lecteur</string>
     <string name="scrobble_now_playing">Now Playing</string>
     <string name="ai_provider_default">Valeur par défaut du fournisseur</string>
-    <string name="spotify_import_picker_description">Sélectionnez une liste de lecture pour l\'ajouter à une destination existante, ou plusieurs pour les créer séparément.</string>
+    <string name="spotify_import_picker_description">Sélectionnez une playlist pour l\'ajouter à une destination existante, ou plusieurs pour les créer séparément.</string>
+    <string name="lastfm_home_title_short">Écran d\'accueil</string>
+    <string name="ai_same_provider_default">Valeur par défaut du même fournisseur</string>
+    <string name="cast_no_media">Sélectionnez un titre avant de pouvoir diffuser.</string>
+    <string name="cast_unsupported_stream">Ce titre n\'est pas compatible avec la diffusion.</string>
 </resources>
