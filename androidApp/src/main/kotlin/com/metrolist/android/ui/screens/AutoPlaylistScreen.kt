@@ -149,6 +149,7 @@ import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.localizedErrorMessage
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.playlistContentText
@@ -327,7 +328,13 @@ fun AutoPlaylistScreen(
         selectedSongIds = selectedSongIds.intersect(songs.mapTo(mutableSetOf()) { it.id })
     }
 
-    suspend fun loadUploadedSongs(): List<SongItem> = GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
+    suspend fun loadUploadedSongs(): List<SongItem> {
+        val result = GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500)
+        return result.getOrElse {
+            Toast.makeText(context, getString(Res.string.upload_failed), Toast.LENGTH_LONG).show()
+            songs
+        }
+    }
 
     val uploadLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -350,12 +357,14 @@ fun AutoPlaylistScreen(
                         Toast
                             .makeText(
                                 context,
-                                result.errorMessage ?: getString(Res.string.upload_failed),
+                                result.localizedErrorMessage(),
                                 Toast.LENGTH_LONG,
                             ).show()
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: getString(Res.string.upload_failed), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, getString(Res.string.upload_failed), Toast.LENGTH_LONG).show()
                 } finally {
                     isUploading = false
                 }

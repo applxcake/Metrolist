@@ -80,6 +80,7 @@ import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PendingSongVotesJsonKey
+import com.metrolist.shared.constants.PersistentPlaybackPositionKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
 import com.metrolist.shared.constants.PlaybackPitchKey
@@ -264,6 +265,7 @@ class Settings(
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
+    var persistentPlaybackPosition by blobPreference(PersistentPlaybackPositionKey)
     var persistentPlaybackState by blobPreference("persistentPlaybackState")
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)

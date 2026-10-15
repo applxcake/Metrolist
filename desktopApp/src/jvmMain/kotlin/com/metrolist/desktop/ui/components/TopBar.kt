@@ -164,6 +164,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.OsUtil
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -910,7 +911,7 @@ fun M3ExpressiveSearchBar(
         selectedIndex = -1
         SearchState.onQueryChange(searchText)
         if (searchText.isNotBlank()) {
-            kotlinx.coroutines.delay(300L.milliseconds)
+            delay(300L.milliseconds)
             SearchState.previewSearch(searchText)
         } else {
             SearchState.reset()

@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.first
 
 suspend fun MusicDatabase.loadStoredAlbum(albumId: String): AlbumPage? {
@@ -35,7 +36,10 @@ suspend fun MusicDatabase.loadStoredAlbum(albumId: String): AlbumPage? {
     )
 }
 
-suspend fun MusicDatabase.storeAlbumPage(page: AlbumPage) {
+suspend fun MusicDatabase.storeAlbumPage(
+    page: AlbumPage,
+    incrementalSongs: List<SongItem>? = null,
+) {
     withDatabaseTransaction {
         val dao = dao()
         val album = page.album
@@ -71,7 +75,7 @@ suspend fun MusicDatabase.storeAlbumPage(page: AlbumPage) {
         val savedPositions = if (complete) emptyMap() else dao.albumSongMaps(album.id).associate { it.songId to it.index }
         var nextPosition = (savedPositions.values.maxOrNull() ?: -1) + 1
         if (complete) dao.clearAlbumSongs(album.id)
-        page.songs.forEachIndexed { index, song ->
+        (if (complete) page.songs else incrementalSongs ?: page.songs).forEachIndexed { index, song ->
             dao.upsertHistorySong(song)
             val position = if (complete) index else savedPositions[song.id] ?: nextPosition++
             dao.upsert(SongAlbumMap(song.id, album.id, position))

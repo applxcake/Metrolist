@@ -1,14 +1,49 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HistoryVisibilityTest {
+    @Test
+    fun recentHistoryPagesPastBlockedRowsAndDeletesOnlyRequestedIds() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val root = Files.createTempDirectory("bounded-history").toFile()
+            val db = getDatabaseBuilder(root.resolve("music.db")).build()
+            try {
+                val time = 1_765_000_000_000L
+                val first = db.recordHistoryPlay(SongItem("first", "First", null, listOf(ArtistTiny(null, "Visible")), null), time)!!
+                val second = db.recordHistoryPlay(SongItem("second", "Second", null, listOf(ArtistTiny(null, "Visible")), null), time)!!
+                repeat(260) { index ->
+                    db.recordHistoryPlay(
+                        SongItem("blocked$index", "Blocked", null, listOf(ArtistTiny(null, "Tyler, The Creator")), null),
+                        time + index + 1,
+                        token = "token$index",
+                    )
+                }
+                BlockedContent.blockArtist("artist", "Tyler, The Creator")
+                assertEquals(listOf(second, first), db.recentVisibleHistory(2).map { it.id })
+                assertEquals(listOf(second), db.recentVisibleHistory(1, time, time).map { it.id })
+                assertEquals(emptyList(), db.recentVisibleHistory(2, time + 1))
+                db.withDatabaseTransaction { db.dao().deleteHistoryIds(listOf(first)) }
+                assertEquals(listOf(second), db.recentVisibleHistory(2).map { it.id })
+                assertEquals(261, db.history().size)
+            } finally {
+                db.close()
+                root.deleteRecursively()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun blocksSnapshotArtistNamesAndSongIdsWithoutLosingUnknownListeningTime() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

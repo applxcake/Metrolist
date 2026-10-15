@@ -46,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
@@ -93,7 +94,7 @@ import com.metrolist.shared.model.HistoryDateBucket
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
-import com.metrolist.shared.model.historyDateBucket
+import com.metrolist.shared.model.groupHistory
 import com.metrolist.shared.model.historyEntryTimeText
 import com.metrolist.shared.model.toggleDisplayedHistorySelection
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -107,9 +108,12 @@ import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -163,11 +167,15 @@ fun HistoryContent(
             HistoryDateBucket.THIS_WEEK to stringResource(Res.string.this_week),
             HistoryDateBucket.LAST_WEEK to stringResource(Res.string.last_week),
         )
+    val timeZone = TimeZone.currentSystemDefault()
+    val day = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(timeZone).date
     val grouped =
-        if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
-            groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth)
-        } else {
-            linkedMapOf("" to displayedEntries)
+        remember(displayedEntries, sortMode, day, timeZone, bucketLabels, formatMonth, Locale.current) {
+            if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
+                groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth, timeZone)
+            } else {
+                linkedMapOf("" to displayedEntries)
+            }
         }
 
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -568,21 +576,6 @@ private fun RemoteDeleteOption(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-private fun groupHistory(
-    entries: List<HistoryEntryUi>,
-    nowMs: Long,
-    bucketLabels: Map<HistoryDateBucket, String>,
-    formatMonth: (Long) -> String,
-): Map<String, List<HistoryEntryUi>> {
-    val groups = LinkedHashMap<String, MutableList<HistoryEntryUi>>()
-    entries.forEach { entry ->
-        val bucket = historyDateBucket(entry.playedAt, nowMs)
-        val title = if (bucket == HistoryDateBucket.MONTH) formatMonth(entry.playedAt) else bucketLabels.getValue(bucket)
-        groups.getOrPut(title) { mutableListOf() }.add(entry)
-    }
-    return groups
 }
 
 @Composable

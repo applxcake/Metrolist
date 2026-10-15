@@ -4,17 +4,16 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.estimateHistoryPlayedAtMs
-import com.metrolist.shared.db.history
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.importHistorySources
+import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
-import com.metrolist.shared.db.visibleHistory
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -190,12 +189,7 @@ object HistoryRepository {
         initialized = true
     }
 
-    private fun rows(): List<StoredHistoryRow> {
-        initialize()
-        return runBlocking { database.history() }.visibleHistory()
-    }
-
-    @Synchronized fun recordPlay(
+    suspend fun recordPlay(
         song: SongItem,
         playedAt: Long = System.currentTimeMillis(),
         source: String = "LOCAL",
@@ -204,53 +198,56 @@ object HistoryRepository {
         playTimeMs: Long? = null,
     ) {
         initialize()
-        runBlocking { database.recordHistoryPlay(song, playedAt, source, remoteFeedbackToken, remoteSynced, playTimeMs) }
+        database.recordHistoryPlay(song, playedAt, source, remoteFeedbackToken, remoteSynced, playTimeMs)
     }
 
-    @Synchronized fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = rows().take(limit).map(StoredHistoryRow::toHistoryEntry)
+    suspend fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = getRecentHistorySince(Long.MIN_VALUE, limit = limit)
 
-    @Synchronized fun getRecentHistorySince(
+    suspend fun getRecentHistorySince(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
         limit: Int = 2000,
-    ): List<HistoryEntry> = rows().filter { it.playedAt in sinceMs..untilMs }.take(limit).map(StoredHistoryRow::toHistoryEntry)
+    ): List<HistoryEntry> {
+        initialize()
+        return database.recentVisibleHistory(limit, sinceMs, untilMs).map(StoredHistoryRow::toHistoryEntry)
+    }
 
-    @Synchronized fun getHistoryTotals(
+    suspend fun getHistoryTotals(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
-    ) = runBlocking {
+    ) = run {
         initialize()
         database.historyStatisticsTotals(sinceMs, untilMs)
     }
 
-    @Synchronized fun getMostPlayed(
+    suspend fun getMostPlayed(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryStat> =
-        runBlocking {
+        run {
             initialize()
             database.historySongStatistics(sinceMs, untilMs).take(limit).map {
                 HistoryStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.lastPlayedAt)
             }
         }
 
-    @Synchronized fun getArtistStats(
+    suspend fun getArtistStats(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<ArtistStat> =
-        runBlocking {
+        run {
             initialize()
             database.historyArtistStatistics(sinceMs, untilMs).take(limit).map { ArtistStat(it.name, it.playCount) }
         }
 
-    @Synchronized fun getAlbumStats(
+    suspend fun getAlbumStats(
         limit: Int = 20,
         sinceMs: Long = 0,
         untilMs: Long = Long.MAX_VALUE,
     ): List<AlbumStat> =
-        runBlocking {
+        run {
             initialize()
             database
                 .historyAlbumStatistics(
@@ -260,43 +257,32 @@ object HistoryRepository {
                 .map { AlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount) }
         }
 
-    @Synchronized fun getScrobblesPerDay(
+    suspend fun getScrobblesPerDay(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<String, Int> =
-        runBlocking {
+        run {
             initialize()
             database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = true).associate { it.bucket to it.playCount }
         }
 
-    @Synchronized fun getScrobblesPerHour(
+    suspend fun getScrobblesPerHour(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<Int, Int> =
-        runBlocking {
+        run {
             initialize()
             database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = true).associate { it.bucket.toInt() to it.playCount }
         }
 
-    @Synchronized fun updateHistoryEntry(
+    suspend fun updateHistoryEntry(
         id: Long,
         title: String,
         artists: String,
         album: String?,
     ) {
         initialize()
-        runBlocking { database.updateHistoryEntry(id, title, artists, album) }
-    }
-
-    @Synchronized fun deleteHistoryEntry(id: Long) {
-        initialize()
-        runBlocking {
-            database
-                .dao()
-                .historyRows()
-                .firstOrNull { it.event.id == id }
-                ?.let { database.dao().delete(it.event) }
-        }
+        database.updateHistoryEntry(id, title, artists, album)
     }
 
     suspend fun deleteHistoryEntry(
@@ -310,21 +296,18 @@ object HistoryRepository {
     ) {
         if (ids.isEmpty()) return
         initialize()
-        val entries = database.history().filter { it.id in ids }
+        val chunks = ids.toList().chunked(500)
         if (deleteRemote) {
-            GlobalYouTubeRepository.instance.removeHistoryItems(
-                entries
-                    .mapNotNull {
-                        it.remoteFeedbackToken?.takeIf(String::isNotBlank)
-                    }.distinct(),
-            )
+            val tokens =
+                chunks
+                    .flatMap { database.dao().historyTokens(it) }
+                    .filterNotNull()
+                    .filter(String::isNotBlank)
+                    .distinct()
+            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
         }
         database.withDatabaseTransaction {
-            database.dao().historyRows().filter { it.event.id in ids }.forEach {
-                database.dao().delete(
-                    it.event,
-                )
-            }
+            chunks.forEach { database.dao().deleteHistoryIds(it) }
         }
     }
 

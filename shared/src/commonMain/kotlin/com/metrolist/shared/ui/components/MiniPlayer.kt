@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -97,7 +98,7 @@ fun MiniPlayer(
     song: SongItem,
     isPlaying: Boolean,
     isLoading: Boolean,
-    positionMs: Long,
+    positionMs: () -> Long,
     durationMs: Long,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
@@ -138,7 +139,7 @@ fun MiniPlayer(
 
     val coroutineScope = rememberCoroutineScope()
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val progress = { if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
 
     Card(
         modifier =
@@ -244,7 +245,7 @@ fun MiniPlayer(
                                     drawArc(
                                         color = primaryColor,
                                         startAngle = -90f,
-                                        sweepAngle = 360f * progress,
+                                        sweepAngle = 360f * progress(),
                                         useCenter = false,
                                         topLeft = topLeft,
                                         size = arcSize,
@@ -405,22 +406,21 @@ fun MiniPlayer(
                 }
 
                 // Bottom linear progress
+                val progressColor = MaterialTheme.colorScheme.primary
                 Box(
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             .height(3.dp)
-                            .background(contentColor.copy(alpha = 0.1f)),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
+                            .background(contentColor.copy(alpha = 0.1f))
+                            .drawWithContent {
+                                drawContent()
+                                val width = size.width * progress()
+                                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                                drawRect(progressColor, topLeft = Offset(left, 0f), size = Size(width, size.height))
+                            },
+                )
             }
         }
     }

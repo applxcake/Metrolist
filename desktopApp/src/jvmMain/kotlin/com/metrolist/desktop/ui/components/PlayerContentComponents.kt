@@ -74,7 +74,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -421,7 +423,7 @@ fun PlayerProgressSection() {
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200.milliseconds)
+            delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }
@@ -430,7 +432,7 @@ fun PlayerProgressSection() {
         if (isDragging) return@LaunchedEffect
         val targetMs = pendingSeekTargetMs
         if (targetMs != null) {
-            if (position != dragStartPosMs && kotlin.math.abs(position - targetMs) < 2000L) {
+            if (position != dragStartPosMs && abs(position - targetMs) < 2000L) {
                 pendingSeekTargetMs = null
             }
         }

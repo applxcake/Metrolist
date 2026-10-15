@@ -399,4 +399,15 @@
     <string name="file_size_unit_terabyte">تيرابايت</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d مللي ثانية</string>
+    <string name="lyrics_offset_increase">+%1$d مللي ثانية</string>
+    <string name="milliseconds_unit">مللي ثانية</string>
+    <string name="playlist_add_progress">تمت معالجة %1$d من أصل %2$d أغنية</string>
+    <string name="playlist_add_stopped">تمت إضافة %1$d أغنية أو كانت موجودة بالفعل؛ لا تزال إضافة %2$d أغنية غير مؤكدة. تم الاحتفاظ بالأغاني التي أُضيفت.</string>
+    <string name="playlist_add_uncertain">قد يكون الطلب الأخير قد نجح. تحقّق من قائمة الأغاني قبل إعادة المحاولة.</string>
+    <string name="upload_sign_in_required">سجّل الدخول إلى YouTube Music قبل رفع الأغاني.</string>
+    <string name="upload_unsupported_type">نوع الملف غير مدعوم. استخدم mp3 أو m4a أو wma أو flac أو ogg.</string>
+    <string name="upload_empty_file">الملف المحدد فارغ أو لا يمكن معرفة حجمه.</string>
+    <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
+    <string name="upload_http_error">فشل الرفع (%1$d).</string>
 </resources>

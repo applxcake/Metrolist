@@ -168,7 +168,7 @@ class DeviceConnectManager
 
         @Volatile private var discoveryGeneration = 0L
 
-        @Volatile private var lastDiscoveryRestartMs = 0L
+        private val discoveryRetry = DeviceConnectDiscoveryRetry()
 
         private var accountIdentity: AccountIdentitySnapshot? = null
 
@@ -921,6 +921,7 @@ class DeviceConnectManager
             heartbeatJob?.cancel()
             heartbeatJob =
                 scope.launch {
+                    stateMutex.withLock { discoveryRetry.reset(nowMs()) }
                     while (isActive && _state.value.serverRunning) {
                         delay(PING_INTERVAL.milliseconds)
                         refreshDiscoveryAfterNetworkChange()
@@ -943,15 +944,17 @@ class DeviceConnectManager
          * can only be reached when the other side dials it. Re-registering and re-browsing makes both sides see each other.
          */
         private suspend fun restartDiscoveryIfPairedDeviceMissing() {
-            val missing =
+            val shouldRestart =
                 stateMutex.withLock {
                     val current = _state.value
-                    current.pairedDevices.any { paired ->
-                        current.peers.none { it.id == paired.deviceId && it.state == PeerState.CONNECTED }
-                    }
+                    val missing =
+                        current.pairedDevices
+                            .filter { paired ->
+                                current.peers.none { it.id == paired.deviceId && it.state == PeerState.CONNECTED }
+                            }.mapTo(mutableSetOf()) { it.deviceId }
+                    discoveryRetry.shouldRestart(nowMs(), missing)
                 }
-            if (!missing || nowMs() - lastDiscoveryRestartMs < DISCOVERY_RESTART_INTERVAL) return
-            lastDiscoveryRestartMs = nowMs()
+            if (!shouldRestart) return
             lifecycleMutex.withLock {
                 val info = localInfo ?: return
                 val port = _state.value.serverPort
@@ -969,6 +972,7 @@ class DeviceConnectManager
                 if (!current.serverRunning || localAddresses == addresses) return@withLock
                 localAddresses = addresses
                 stateMutex.withLock {
+                    discoveryRetry.reset(nowMs())
                     _state.value = _state.value.copy(localAddress = addresses.sorted().firstOrNull().orEmpty())
                 }
                 logInfo("Local network changed; restarting service discovery.")
@@ -2498,7 +2502,6 @@ class DeviceConnectManager
             private const val PING_INTERVAL = 5_000L
             private const val AUTO_CONNECT_YIELD = 2_000L
             private const val AUTO_CONNECT_RETRY = 15_000L
-            private const val DISCOVERY_RESTART_INTERVAL = 30_000L
             private const val HEARTBEAT_TIMEOUT = 20_000L
             private const val HANDSHAKE_TIMEOUT = 10_000L
             private const val PROOF_IDENTITY = "identity"

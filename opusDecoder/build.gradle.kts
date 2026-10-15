@@ -72,6 +72,7 @@ abstract class BuildOpusJni
             val sdk = sdkDirectory.get().asFile
             val ndk = sdk.resolve("ndk/${ndkVersion.get()}")
             val cmakeBin = sdk.resolve("cmake/${cmakeVersion.get()}/bin")
+            val executableSuffix = if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""
             if (!ndk.isDirectory || !cmakeBin.isDirectory) installToolchain(sdk)
 
             fs.delete { delete(outputDirectory) }
@@ -79,21 +80,21 @@ abstract class BuildOpusJni
                 val buildDir = workDirectory.get().asFile.resolve(abi)
                 exec.exec {
                     commandLine(
-                        cmakeBin.resolve("cmake"),
+                        cmakeBin.resolve("cmake$executableSuffix"),
                         "-S",
                         jniDirectory.get().asFile,
                         "-B",
                         buildDir,
                         "-G",
                         "Ninja",
-                        "-DCMAKE_MAKE_PROGRAM=${cmakeBin.resolve("ninja")}",
+                        "-DCMAKE_MAKE_PROGRAM=${cmakeBin.resolve("ninja$executableSuffix")}",
                         "-DCMAKE_TOOLCHAIN_FILE=${ndk.resolve("build/cmake/android.toolchain.cmake")}",
                         "-DANDROID_ABI=$abi",
                         "-DANDROID_PLATFORM=android-${minSdk.get()}",
                         "-DCMAKE_BUILD_TYPE=Release",
                     )
                 }
-                exec.exec { commandLine(cmakeBin.resolve("cmake"), "--build", buildDir, "--target", "opusV2JNI") }
+                exec.exec { commandLine(cmakeBin.resolve("cmake$executableSuffix"), "--build", buildDir, "--target", "opusV2JNI") }
                 fs.copy {
                     from(buildDir.resolve("libopusV2JNI.so"))
                     into(outputDirectory.get().asFile.resolve(abi))
@@ -102,15 +103,20 @@ abstract class BuildOpusJni
         }
 
         private fun installToolchain(sdk: File) {
+            val isWindows = System.getProperty("os.name").startsWith("Windows")
+            val sdkManagerName = if (isWindows) "sdkmanager.bat" else "sdkmanager"
             val sdkManager =
                 sdk
                     .resolve("cmdline-tools")
                     .listFiles()
                     .orEmpty()
-                    .map { it.resolve("bin/sdkmanager") }
-                    .firstOrNull { it.canExecute() }
+                    .map { it.resolve("bin/$sdkManagerName") }
+                    .firstOrNull { it.isFile && (isWindows || it.canExecute()) }
                     ?: error("Install NDK ${ndkVersion.get()} and CMake ${cmakeVersion.get()}, or the SDK command-line tools")
-            exec.exec { commandLine(sdkManager, "--install", "ndk;${ndkVersion.get()}", "cmake;${cmakeVersion.get()}") }
+            val command = listOf(sdkManager.absolutePath, "--install", "ndk;${ndkVersion.get()}", "cmake;${cmakeVersion.get()}")
+            exec.exec {
+                commandLine(if (isWindows) listOf("cmd.exe", "/d", "/c", "call") + command else command)
+            }
         }
     }
 
@@ -141,4 +147,6 @@ dependencies {
     implementation(libs.media3.exoplayer)
     api(libs.media3.decoder)
     implementation(libs.androidx.annotation)
+    testImplementation(libs.junit4)
+    testImplementation("org.robolectric:robolectric:4.17")
 }

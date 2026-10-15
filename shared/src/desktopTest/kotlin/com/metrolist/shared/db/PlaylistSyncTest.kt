@@ -34,6 +34,24 @@ import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
     @Test
+    fun formattedCountsPersistAndAbbreviatedCountsDoNotReplaceKnownTotals() =
+        runBlocking {
+            val path = Files.createTempFile("playlist-count", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val item = PlaylistItem("PLcount", "Playlist", null, songCount = "1,234 songs")
+                database.syncRemotePlaylists(listOf(item))
+                assertEquals(1234, database.dao().findPlaylistEntity(item.id)?.remoteSongCount)
+                database.syncRemotePlaylists(listOf(item.copy(songCount = "1.2K songs")))
+                assertEquals(1234, database.dao().findPlaylistEntity(item.id)?.remoteSongCount)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun playlistFetchPropagatesStatusAndPreservesCacheUntilSuccessfulRetry() =
         runBlocking {
             val path = Files.createTempFile("metrolist-playlist-fetch", ".db")

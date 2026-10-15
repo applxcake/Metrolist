@@ -436,4 +436,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Obrađeno %1$d od %2$d pjesama</string>
+    <string name="playlist_add_stopped">Dodane ili već prisutne pjesme: %1$d; pjesme čije dodavanje još nije potvrđeno: %2$d. Uspješno dodane pjesme su zadržane.</string>
+    <string name="playlist_add_uncertain">Posljednji zahtjev možda je uspio. Provjerite playlistu prije ponovnog pokušaja.</string>
+    <string name="upload_sign_in_required">Prijavite se na YouTube Music prije prijenosa pjesama.</string>
+    <string name="upload_unsupported_type">Nepodržana vrsta datoteke. Upotrijebite mp3, m4a, wma, flac ili ogg.</string>
+    <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
+    <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
+    <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
 </resources>

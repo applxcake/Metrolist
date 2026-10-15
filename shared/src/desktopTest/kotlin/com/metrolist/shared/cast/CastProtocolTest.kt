@@ -5,6 +5,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.utils.LogBridge
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -13,9 +14,15 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
+import okhttp3.Request
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +33,88 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class CastProtocolTest {
+    @Test
+    fun proxyDiagnosticsOmitSensitiveExceptionMessages() {
+        val previous = LogBridge.sink
+        val logs = mutableListOf<Pair<String, String>>()
+        LogBridge.sink = { level, tag, message, error ->
+            if (tag == "CastProxy") {
+                assertNull(error)
+                logs += level to message
+            }
+        }
+        try {
+            runCastProxyWorker { throw IllegalStateException("secret signed URL") }
+            runCastProxyWorker { throw SocketException("secret token") }
+            runCastProxyWorker(isClosed = { true }) { throw IOException("shutdown") }
+            assertEquals(listOf("WARN", "DEBUG", "DEBUG"), logs.map { it.first })
+            assertTrue(logs.none { "secret" in it.second })
+        } finally {
+            LogBridge.sink = previous
+        }
+    }
+
+    @Test
+    fun proxyBoundsAcceptedSocketsAndClosesActiveAndQueuedClients() {
+        val address = InetAddress.getLoopbackAddress()
+        val media =
+            CastMedia(
+                SongItem("id", "Title", null, emptyList(), null),
+                null,
+                PlaybackResource(
+                    "id",
+                    "https://r1.googlevideo.com/videoplayback",
+                    emptyMap(),
+                    null,
+                    null,
+                    contentLengthBytes = 10L,
+                    mimeType = "audio/mp4",
+                ),
+                0L,
+            )
+        val proxy = CastProxyServer(address, address, media)
+        val clients = mutableListOf<Socket>()
+        val workers =
+            CastProxyServer::class.java
+                .getDeclaredField("workers")
+                .apply { isAccessible = true }
+                .get(proxy) as ThreadPoolExecutor
+
+        fun awaitCondition(condition: () -> Boolean) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!condition()) {
+                check(System.nanoTime() < deadline) { "Proxy condition timed out" }
+                Thread.sleep(5)
+            }
+        }
+        try {
+            repeat(12) { clients += Socket(address, proxy.port).apply { soTimeout = 5_000 } }
+            awaitCondition { workers.activeCount == 4 && workers.queue.size == 8 }
+            Socket(address, proxy.port).use { rejected ->
+                rejected.soTimeout = 5_000
+                assertEquals(-1, rejected.getInputStream().read())
+            }
+            val upstream = sharedOkHttpClient.newCall(Request.Builder().url("https://r1.googlevideo.com/videoplayback").build())
+            val unrelated = sharedOkHttpClient.newCall(Request.Builder().url("https://r1.googlevideo.com/videoplayback").build())
+
+            @Suppress("UNCHECKED_CAST")
+            val calls =
+                CastProxyServer::class.java
+                    .getDeclaredField("calls")
+                    .apply { isAccessible = true }
+                    .get(proxy) as MutableSet<Call>
+            calls.add(upstream)
+            proxy.close()
+            assertTrue(upstream.isCanceled())
+            assertFalse(unrelated.isCanceled())
+            clients.forEach { assertEquals(-1, it.getInputStream().read()) }
+            assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS))
+        } finally {
+            proxy.close()
+            clients.forEach { it.close() }
+        }
+    }
+
     @Test
     fun googleCastMusicLoadPreservesSongMetadata() {
         val song =

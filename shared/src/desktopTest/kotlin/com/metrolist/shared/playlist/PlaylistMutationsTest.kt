@@ -51,6 +51,49 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
     @Test
+    fun addingToAGappedPlaylistUsesMaxPositionButCountsActualEntries() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "LPgap", name = "Local", isLocal = true, remoteSongCount = null)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("old", "Old"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "old", position = 4))
+            val repository = authenticatedRepository(MockEngine { error("Local addition must not use network") })
+            assertTrue(addSongToStoredPlaylist(database, repository, playlist.id, createSongItem("new", "New", null)).isSuccess)
+            assertEquals(listOf(4, 5), database.dao().playlistSongMaps(playlist.id, 0).map { it.position })
+            assertEquals(2, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+        }
+
+    @Test
+    fun bulkRemovalRereadsPositionsAndCountsAfterRemoteSuspension() =
+        withDatabase { database ->
+            val playlist =
+                PlaylistEntity(id = "stored-race", name = "Remote", browseId = "PLrace", remoteSongCount = 3)
+            database.dao().insert(playlist)
+            listOf("a", "b", "c").forEachIndexed { index, id ->
+                database.dao().insert(SongEntity(id, id))
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index, setVideoId = "set-$id"))
+            }
+            val repository =
+                authenticatedRepository(
+                    MockEngine {
+                        val first = database.dao().playlistSongMaps(playlist.id, 0).first()
+                        database.dao().delete(first)
+                        database.dao().decrementPositionsAfter(playlist.id, first.position)
+                        database.dao().update(playlist.copy(name = "Renamed", remoteSongCount = 2))
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                    },
+                )
+            assertTrue(
+                removeSongsFromStoredPlaylist(database, repository, playlist.id, listOf(createSongItem("b", "b", "set-b"))).isSuccess,
+            )
+            val remaining = database.dao().playlistSongMaps(playlist.id, 0).single()
+            assertEquals("c", remaining.songId)
+            assertEquals(0, remaining.position)
+            assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+            assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
+        }
+
+    @Test
     fun remoteBookmarksSaveAndUnsaveCanonicalIdsAndFailuresLeaveLocalStateUntouched() =
         withDatabase { database ->
             var fail = true

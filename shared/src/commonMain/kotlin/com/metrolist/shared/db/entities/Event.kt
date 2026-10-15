@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalDateTime
     tableName = "event",
     indices = [
         Index(value = ["remoteFeedbackToken"], unique = true),
+        Index(value = ["timestamp"]),
     ],
     foreignKeys = [
         ForeignKey(

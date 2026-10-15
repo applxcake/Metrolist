@@ -39,6 +39,7 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.state.playback.PlaylistAdditionStopped
 import com.metrolist.desktop.ui.screens.PlaylistNameDialog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
@@ -48,6 +49,9 @@ import com.metrolist.shared.generated.resources.could_not_add_to_playlist
 import com.metrolist.shared.generated.resources.create_playlist_dialog_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.no_editable_playlists
+import com.metrolist.shared.generated.resources.playlist_add_progress
+import com.metrolist.shared.generated.resources.playlist_add_stopped
+import com.metrolist.shared.generated.resources.playlist_add_uncertain
 import com.metrolist.shared.generated.resources.playlist_create_action
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
@@ -60,6 +64,7 @@ fun AddToPlaylistDialog() {
     val songs = PlayerState.showAddToPlaylistSongs
     if (songs.isEmpty()) return
     var addErrorPlaylist by remember(songs) { mutableStateOf<String?>(null) }
+    var additionStopped by remember(songs) { mutableStateOf<PlaylistAdditionStopped?>(null) }
     var addInProgress by remember(songs) { mutableStateOf(false) }
     var creating by remember(songs) { mutableStateOf(false) }
     var name by remember(songs) { mutableStateOf("") }
@@ -79,6 +84,13 @@ fun AddToPlaylistDialog() {
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             Column {
+                if (addInProgress && PlayerState.playlistAddTotal > 0) {
+                    Text(stringResource(Res.string.playlist_add_progress, PlayerState.playlistAddCompleted, PlayerState.playlistAddTotal))
+                }
+                additionStopped?.let {
+                    Text(stringResource(Res.string.playlist_add_stopped, it.completed, it.total - it.completed))
+                    if (it.uncertain) Text(stringResource(Res.string.playlist_add_uncertain))
+                }
                 addErrorPlaylist?.let {
                     Text(
                         stringResource(
@@ -137,12 +149,16 @@ fun AddToPlaylistDialog() {
                                     Surface(
                                         onClick = {
                                             addErrorPlaylist = null
+                                            additionStopped = null
                                             addInProgress = true
                                             PlayerState.addToPlaylist(playlist.id, songs) { result ->
                                                 addInProgress = false
                                                 result.fold(
                                                     onSuccess = { PlayerState.dismissAddToPlaylist() },
-                                                    onFailure = { addErrorPlaylist = playlist.title },
+                                                    onFailure = {
+                                                        additionStopped = it as? PlaylistAdditionStopped
+                                                        addErrorPlaylist = playlist.title
+                                                    },
                                                 )
                                             }
                                         },
@@ -188,7 +204,7 @@ fun AddToPlaylistDialog() {
             }
         },
         dismissButton = {
-            TextButton(onClick = ::dismiss) {
+            TextButton(onClick = { if (addInProgress) PlayerState.cancelPlaylistAddition() else dismiss() }) {
                 Text(stringResource(Res.string.cancel))
             }
         },
@@ -211,6 +227,7 @@ fun AddToPlaylistDialog() {
                             .onSuccess { PlayerState.dismissAddToPlaylist() }
                             .onFailure {
                                 creating = false
+                                additionStopped = it as? PlaylistAdditionStopped
                                 addErrorPlaylist = name
                             }
                     }
@@ -227,6 +244,7 @@ fun AddToPlaylistDialog() {
                             }.onFailure {
                                 addInProgress = false
                                 creating = false
+                                additionStopped = it as? PlaylistAdditionStopped
                                 addErrorPlaylist = name
                             }
                     }

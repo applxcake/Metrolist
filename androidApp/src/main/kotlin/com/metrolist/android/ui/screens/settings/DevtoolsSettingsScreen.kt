@@ -35,6 +35,10 @@ import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.cd_devtools
+import com.metrolist.shared.generated.resources.devtools_disable_message
+import com.metrolist.shared.generated.resources.devtools_disable_title
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_open
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_title
@@ -51,6 +55,7 @@ import com.metrolist.shared.generated.resources.devtools_playback_sabr_clients
 import com.metrolist.shared.generated.resources.devtools_playback_sabr_clients_description
 import com.metrolist.shared.generated.resources.devtools_switch_description
 import com.metrolist.shared.generated.resources.devtools_title
+import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.CapabilityStatusKey
@@ -139,8 +144,8 @@ fun DevtoolsSettingsScreen(
         if (showDisableConfirmation) {
             AlertDialog(
                 onDismissRequest = { showDisableConfirmation = false },
-                title = { Text("Disable developer tools?") },
-                text = { Text("This will turn off developer tools and reset the playback client override and benchmark selection.") },
+                title = { Text(stringResource(Res.string.devtools_disable_title)) },
+                text = { Text(stringResource(Res.string.devtools_disable_message)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -148,10 +153,10 @@ fun DevtoolsSettingsScreen(
                             Settings.shared.setDevtoolsEnabled(false)
                             onNavigateBack()
                         },
-                    ) { Text("Disable") }
+                    ) { Text(stringResource(Res.string.disable)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDisableConfirmation = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDisableConfirmation = false }) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }
@@ -168,7 +173,7 @@ private fun DevtoolsMasterCard(onTurnOff: () -> Unit) {
         items =
             listOf(
                 Material3SettingsItem(
-                    title = { Text("Developer tools") },
+                    title = { Text(stringResource(Res.string.cd_devtools)) },
                     description = { Text(stringResource(Res.string.devtools_switch_description)) },
                     icon = MetrolistIcons.Default.Settings,
                     checked = true,

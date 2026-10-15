@@ -1190,4 +1190,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">%1$d van %2$d nummers verwerkt</string>
+    <string name="playlist_add_stopped">%1$d nummers toegevoegd of al aanwezig; het toevoegen van %2$d nummers is nog niet bevestigd. Toegevoegde nummers zijn behouden.</string>
+    <string name="playlist_add_uncertain">Het laatste verzoek is mogelijk geslaagd. Controleer de afspeellijst voordat je het opnieuw probeert.</string>
+    <string name="upload_sign_in_required">Log in bij YouTube Music voordat je nummers uploadt.</string>
+    <string name="upload_unsupported_type">Niet-ondersteund bestandstype. Gebruik mp3, m4a, wma, flac of ogg.</string>
+    <string name="upload_empty_file">Het geselecteerde bestand is leeg of de grootte is niet beschikbaar.</string>
+    <string name="upload_too_large">Bestanden die je naar YouTube Music uploadt, moeten kleiner zijn dan 300 MB.</string>
+    <string name="upload_http_error">Uploaden mislukt (%1$d).</string>
 </resources>

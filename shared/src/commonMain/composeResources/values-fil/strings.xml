@@ -1997,4 +1997,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Naproseso na ang %1$d sa %2$d na track</string>
+    <string name="playlist_add_stopped">Naidagdag na o naroon na ang %1$d na track; hindi pa kumpirmado ang pagdagdag ng %2$d na track. Napanatili ang mga naidagdag na track.</string>
+    <string name="playlist_add_uncertain">Maaaring nagtagumpay ang huling kahilingan. Tingnan ang playlist bago subukang muli.</string>
+    <string name="upload_sign_in_required">Mag-sign in sa YouTube Music bago mag-upload ng mga kanta.</string>
+    <string name="upload_unsupported_type">Hindi suportadong uri ng file. Gumamit ng mp3, m4a, wma, flac, o ogg.</string>
+    <string name="upload_empty_file">Walang laman ang napiling file o hindi makuha ang laki nito.</string>
+    <string name="upload_too_large">Dapat mas maliit sa 300 MB ang mga file na ia-upload sa YouTube Music.</string>
+    <string name="upload_http_error">Nabigo ang pag-upload (%1$d).</string>
 </resources>

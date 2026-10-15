@@ -2,6 +2,7 @@ package com.metrolist.shared.model
 
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
@@ -67,3 +68,26 @@ fun HistoryEntryUi.toSongItem(): SongItem =
         album = album?.let { AlbumTiny(null, it) },
         thumbnail = thumbnailUrl,
     )
+
+internal fun groupHistory(
+    entries: List<HistoryEntryUi>,
+    nowMs: Long,
+    bucketLabels: Map<HistoryDateBucket, String>,
+    formatMonth: (Long) -> String,
+    timeZone: TimeZone,
+): Map<String, List<HistoryEntryUi>> {
+    val groups = LinkedHashMap<String, MutableList<HistoryEntryUi>>()
+    val months = mutableMapOf<Pair<Int, Month>, String>()
+    entries.forEach { entry ->
+        val bucket = historyDateBucket(entry.playedAt, nowMs, timeZone)
+        val title =
+            if (bucket == HistoryDateBucket.MONTH) {
+                val date = Instant.fromEpochMilliseconds(entry.playedAt).toLocalDateTime(timeZone).date
+                months.getOrPut(date.year to date.month) { formatMonth(entry.playedAt) }
+            } else {
+                bucketLabels.getValue(bucket)
+            }
+        groups.getOrPut(title) { mutableListOf() }.add(entry)
+    }
+    return groups
+}

@@ -57,6 +57,22 @@ internal class YouTubePlaylistEdits(
         }
     }
 
+    private suspend fun runSessionPlaylistEdit(block: suspend (InnerTube) -> Unit) {
+        val session = innerTube.sessionSnapshot()
+        val requestTube = innerTube.createIsolatedSession(true)
+        requestTube.replaceSession(session.cookie, session.visitorData, session.dataSyncId, session.authUser, session.useLoginForBrowse)
+        try {
+            require(innerTube.hasSapCookieAuth(session))
+            runQueuedPlaylistEdit {
+                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
+                block(requestTube)
+                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
+            }
+        } finally {
+            requestTube.close()
+        }
+    }
+
     fun canManagePlaylists(): Boolean = innerTube.hasSapCookieAuth()
 
     suspend fun setPlaylistSaved(
@@ -64,18 +80,14 @@ internal class YouTubePlaylistEdits(
         saved: Boolean,
     ): Result<Unit> =
         try {
-            val session = innerTube.sessionSnapshot()
-            runQueuedPlaylistEdit {
-                require(innerTube.hasSapCookieAuth(session))
-                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
+            runSessionPlaylistEdit { requestTube ->
                 val id = playlistId.removePrefix("VL")
                 val response =
                     if (saved) {
-                        innerTube.likePlaylist(YouTubeClient.WEB_REMIX, id)
+                        requestTube.likePlaylist(YouTubeClient.WEB_REMIX, id)
                     } else {
-                        innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, id, session)
+                        requestTube.unlikePlaylist(YouTubeClient.WEB_REMIX, id)
                     }
-                if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
                 check(response.status.isSuccess())
             }
             Result.success(Unit)
@@ -107,8 +119,8 @@ internal class YouTubePlaylistEdits(
             require(canManagePlaylists()) { "YouTube Music sign-in is required" }
             val normalizedTitle = title.trim()
             require(normalizedTitle.isNotEmpty()) { "Playlist name cannot be empty" }
-            runQueuedPlaylistEdit {
-                val response = innerTube.renamePlaylist(YouTubeClient.WEB_REMIX, playlistId, normalizedTitle)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.renamePlaylist(YouTubeClient.WEB_REMIX, playlistId, normalizedTitle)
                 check(response.status.isSuccess()) { "Rename playlist failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
@@ -125,8 +137,8 @@ internal class YouTubePlaylistEdits(
         try {
             require(canManagePlaylists()) { "YouTube Music sign-in is required" }
             val normalizedDescription = description.trim()
-            runQueuedPlaylistEdit {
-                val response = innerTube.setPlaylistDescription(YouTubeClient.WEB_REMIX, playlistId, normalizedDescription)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.setPlaylistDescription(YouTubeClient.WEB_REMIX, playlistId, normalizedDescription)
                 check(response.status.isSuccess()) { "Set playlist description failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
@@ -144,8 +156,8 @@ internal class YouTubePlaylistEdits(
             require(canManagePlaylists()) { "YouTube Music sign-in is required" }
             require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
             var thumbnail: String? = null
-            runQueuedPlaylistEdit {
-                val response = innerTube.setPlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId, image)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.setPlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId, image)
                 check(response.status.isSuccess()) { "Set playlist cover failed with HTTP ${response.status.value}" }
                 thumbnail = parseEditPlaylistThumbnail(response.bodyAsTextLimited(FEED_RESPONSE_LIMIT))
             }
@@ -160,8 +172,8 @@ internal class YouTubePlaylistEdits(
         try {
             require(canManagePlaylists()) { "YouTube Music sign-in is required" }
             var thumbnail: String? = null
-            runQueuedPlaylistEdit {
-                val response = innerTube.removePlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.removePlaylistThumbnail(YouTubeClient.WEB_REMIX, playlistId)
                 check(response.status.isSuccess()) { "Remove playlist cover failed with HTTP ${response.status.value}" }
                 thumbnail = parseEditPlaylistThumbnail(response.bodyAsTextLimited(FEED_RESPONSE_LIMIT))
             }
@@ -224,8 +236,9 @@ internal class YouTubePlaylistEdits(
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         try {
+            val requestSession = innerTube.sessionSnapshot()
             runQueuedPlaylistEdit {
-                val requestSession = innerTube.sessionSnapshot()
+                if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
                 require(innerTube.hasSapCookieAuth(requestSession)) { "YouTube Music sign-in is required" }
                 val ownershipResponse =
                     try {
@@ -276,6 +289,7 @@ internal class YouTubePlaylistEdits(
                     ownershipBody.contains("deletePlaylistEndpoint") ||
                         ownershipBody.contains("musicPlaylistEditHeaderRenderer")
                 deleteRemotePlaylist(owned, playlistId, requestSession)
+                if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -354,13 +368,13 @@ internal class YouTubePlaylistEdits(
     ): Result<Unit> =
         try {
             val requestSession = innerTube.sessionSnapshot()
-            runQueuedPlaylistEdit {
+            runSessionPlaylistEdit { requestTube ->
                 require(innerTube.hasSapCookieAuth(requestSession))
                 if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
                 val alreadyPresent = !allowDuplicate && playlistContainsSong(playlistId, videoId)
                 if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
                 if (alreadyPresent) throw PlaylistSongAlreadyPresentException()
-                val response = innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
+                val response = requestTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
                 check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
                 check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
@@ -377,8 +391,8 @@ internal class YouTubePlaylistEdits(
         successorSetVideoId: String?,
     ): Result<Unit> =
         try {
-            runQueuedPlaylistEdit {
-                val response = innerTube.movePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, successorSetVideoId)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.movePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, successorSetVideoId)
                 check(response.status.isSuccess()) { "Move song failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
@@ -394,8 +408,8 @@ internal class YouTubePlaylistEdits(
         videoId: String,
     ): Result<Unit> =
         try {
-            runQueuedPlaylistEdit {
-                val response = innerTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
                 check(response.status.isSuccess()) { "Remove song failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
@@ -411,8 +425,8 @@ internal class YouTubePlaylistEdits(
     ): Result<Unit> =
         try {
             if (songs.isEmpty()) return Result.success(Unit)
-            runQueuedPlaylistEdit {
-                val response = innerTube.removePlaylistSongs(YouTubeClient.WEB_REMIX, playlistId, songs)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.removePlaylistSongs(YouTubeClient.WEB_REMIX, playlistId, songs)
                 check(response.status.isSuccess()) { "Remove songs failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)

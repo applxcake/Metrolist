@@ -11,6 +11,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.parseDisplayCount
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -416,7 +417,7 @@ internal object YouTubeItemParser {
                     artists,
                     year = year,
                     type = type,
-                    songCount = countText?.substringBefore(' ')?.toIntOrNull(),
+                    songCount = parseDisplayCount(countText),
                     isExplicit = isExplicit,
                     isNew = isNew,
                 )

@@ -5,10 +5,9 @@
 
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
@@ -121,8 +120,8 @@ class LrcredLyricsProvider(
             return null
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            return null
+        } catch (error: Exception) {
+            throw error
         }
     }
 
@@ -137,12 +136,10 @@ class LrcredLyricsProvider(
         if (query.isEmpty()) return null
 
         val response =
-            httpClient.get(LRCRED_BASE_URL) {
+            httpClient.prepareGet(LRCRED_BASE_URL) {
                 parameter("q", query)
             }
-        if (response.status != HttpStatusCode.OK) return null
-
-        val body = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+        val body = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
         val data = json.decodeFromString<LrcredSearchResponse>(body)
         if (data.results.isEmpty()) return null
 
@@ -159,10 +156,8 @@ class LrcredLyricsProvider(
         val lyricsUrl = match.lyricsUrl?.takeIf { it.isNotBlank() } ?: return null
         val fullLyricsUrl = if (lyricsUrl.startsWith("/")) "https://lrc.red$lyricsUrl" else lyricsUrl
 
-        val lyricsResponse = httpClient.get(fullLyricsUrl)
-        if (lyricsResponse.status != HttpStatusCode.OK) return null
-
-        val ttmlText = lyricsResponse.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+        val lyricsResponse = httpClient.prepareGet(fullLyricsUrl)
+        val ttmlText = lyricsResponse.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
         if (ttmlText.isBlank()) return null
 
         return parseTtmlToMlx(
@@ -170,7 +165,7 @@ class LrcredLyricsProvider(
             title = match.trackName?.takeIf { it.isNotBlank() } ?: title,
             artist = match.artistName?.takeIf { it.isNotBlank() } ?: artist,
             source = "lrc.red",
-        ).takeIf { it.isNotBlank() }
+        ).also { check(it.isNotBlank()) { "Invalid TTML lyrics" } }
     }
 
     private fun cleanVideoTitle(title: String): String = title.replace(VIDEO_TAG_REMOVAL, "").trim()

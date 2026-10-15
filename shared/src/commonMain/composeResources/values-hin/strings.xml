@@ -741,4 +741,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d मिलीसेकंड</string>
+    <string name="lyrics_offset_increase">+%1$d मिलीसेकंड</string>
+    <string name="milliseconds_unit">मिलीसेकंड</string>
+    <string name="playlist_add_progress">%2$d mein se %1$d gaanon par kaam ho gaya</string>
+    <string name="playlist_add_stopped">%1$d gaane jod diye gaye ya pehle se maujood hain; %2$d gaanon ke judne ki pushti abhi baaki hai. Jode gaye gaane rakhe gaye hain.</string>
+    <string name="playlist_add_uncertain">Pichhla anurodh safal ho sakta hai. Dobara koshish karne se pehle geet suchi jaanch lein.</string>
+    <string name="upload_sign_in_required">Gaane bhejne se pehle YouTube Music mein login karein.</string>
+    <string name="upload_unsupported_type">Is tarah ki file samarthit nahi hai. mp3, m4a, wma, flac ya ogg ka istemal karein.</string>
+    <string name="upload_empty_file">Chuni gayi file khaali hai ya uska aakar uplabdh nahi hai.</string>
+    <string name="upload_too_large">YouTube Music par bheji jaane waali file ka aakar 300 MB se chhota hona chahiye.</string>
+    <string name="upload_http_error">File bhejna asafal raha (%1$d).</string>
 </resources>

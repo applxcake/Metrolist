@@ -21,6 +21,9 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.delay
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.beans.PropertyChangeListener
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -39,6 +42,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
         val listener =
             object : ComponentAdapter() {
                 override fun componentMoved(e: ComponentEvent) {
+                    WaylandScale.requestMonitorRefresh()
                     // Instantly check scale when moved
                     val newScale = WaylandScale.getWindowScale(window.x, window.y)
                     if (newScale != scale) {
@@ -47,9 +51,20 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
                 }
             }
 
+        val focusListener =
+            object : WindowAdapter() {
+                override fun windowGainedFocus(e: WindowEvent) {
+                    WaylandScale.requestMonitorRefresh()
+                }
+            }
+        val screenListener = PropertyChangeListener { WaylandScale.requestMonitorRefresh() }
+        window.addWindowFocusListener(focusListener)
+        window.addPropertyChangeListener("graphicsConfiguration", screenListener)
         window.addComponentListener(listener)
         onDispose {
             window.removeComponentListener(listener)
+            window.removeWindowFocusListener(focusListener)
+            window.removePropertyChangeListener("graphicsConfiguration", screenListener)
         }
     }
 

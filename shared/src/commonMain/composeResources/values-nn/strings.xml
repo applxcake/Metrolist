@@ -273,4 +273,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Handsama %1$d av %2$d songar</string>
+    <string name="playlist_add_stopped">%1$d songar er lagde til eller finst frå før; det er enno ikkje stadfesta om %2$d songar er lagde til. Songane som vart lagde til, er tekne vare på.</string>
+    <string name="playlist_add_uncertain">Den siste førespurnaden kan ha lukkast. Sjekk spelelista før du prøver på nytt.</string>
+    <string name="upload_sign_in_required">Logg inn på YouTube Music før du lastar opp songar.</string>
+    <string name="upload_unsupported_type">Filtypen er ikkje støtta. Bruk mp3, m4a, wma, flac eller ogg.</string>
+    <string name="upload_empty_file">Den valde fila er tom, eller storleiken er ikkje tilgjengeleg.</string>
+    <string name="upload_too_large">Filer som vert lasta opp til YouTube Music, må vere mindre enn 300 MB.</string>
+    <string name="upload_http_error">Opplastinga mislukkast (%1$d).</string>
 </resources>

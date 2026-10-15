@@ -102,4 +102,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Apstrādātas %1$d no %2$d dziesmām</string>
+    <string name="playlist_add_stopped">Pievienotas vai jau sarakstā esošas dziesmas: %1$d; dziesmas, kuru pievienošana vēl nav apstiprināta: %2$d. Pievienotās dziesmas ir saglabātas.</string>
+    <string name="playlist_add_uncertain">Pēdējais pieprasījums, iespējams, bija veiksmīgs. Pirms mēģināt vēlreiz, pārbaudiet atskaņošanas sarakstu.</string>
+    <string name="upload_sign_in_required">Pirms dziesmu augšupielādes pierakstieties pakalpojumā YouTube Music.</string>
+    <string name="upload_unsupported_type">Neatbalstīts faila tips. Izmantojiet mp3, m4a, wma, flac vai ogg.</string>
+    <string name="upload_empty_file">Atlasītais fails ir tukšs vai tā izmērs nav pieejams.</string>
+    <string name="upload_too_large">Pakalpojumā YouTube Music augšupielādētajiem failiem jābūt mazākiem par 300 MB.</string>
+    <string name="upload_http_error">Augšupielāde neizdevās (%1$d).</string>
 </resources>

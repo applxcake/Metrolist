@@ -179,8 +179,18 @@ internal data class SongVoteBatchResult(
 
 data class UploadSongResult(
     val success: Boolean,
-    val errorMessage: String? = null,
+    val failure: UploadFailure? = null,
+    val httpStatus: Int? = null,
 )
+
+enum class UploadFailure {
+    SIGN_IN_REQUIRED,
+    UNSUPPORTED_TYPE,
+    EMPTY_FILE,
+    TOO_LARGE,
+    HTTP,
+    UNKNOWN,
+}
 
 data class LibraryItemsResult(
     val items: List<YTItem>,
@@ -468,9 +478,11 @@ class YouTubeRepository(
         }
     }
 
-    suspend fun getLibraryUploadSongs(limit: Int? = 100): List<SongItem> =
+    suspend fun getLibraryUploadSongs(limit: Int? = 100): List<SongItem> = getLibraryUploadSongsResult(limit).getOrDefault(emptyList())
+
+    suspend fun getLibraryUploadSongsResult(limit: Int? = 100): Result<List<SongItem>> =
         try {
-            if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
+            if (!innerTube.hasSapCookieAuth() || limit == 0) return Result.success(emptyList())
             val songs = mutableListOf<SongItem>()
             val response =
                 innerTube
@@ -498,7 +510,9 @@ class YouTubeRepository(
                 }
             }
             var continuation = shelves.firstNotNullOfOrNull { it.continuationToken() }
+            val seen = mutableSetOf<String>()
             while (continuation != null && (limit == null || songs.size < limit)) {
+                check(seen.add(continuation)) { "Upload continuation cycle" }
                 val continuationResponse =
                     innerTube
                         .browse(
@@ -517,12 +531,12 @@ class YouTubeRepository(
             }
 
             val distinctSongs = songs.distinctBy { it.id }
-            if (limit == null) distinctSongs else distinctSongs.take(limit)
+            Result.success(if (limit == null) distinctSongs else distinctSongs.take(limit))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "getLibraryUploadSongs failed type=${e::class.simpleName ?: "unknown"}")
-            emptyList()
+            Result.failure(e)
         }
 
     private suspend fun offlineArtist(channelId: String): ArtistPageResult =
@@ -673,7 +687,15 @@ class YouTubeRepository(
             ).withAlbumMetadata()
             .also { next ->
                 next.album?.let { album ->
-                    databaseProvider()?.storeAlbumPage(AlbumPage(album, next.songs, playlistPage = next))
+                    val newIds =
+                        parsed.sections.values
+                            .flatten()
+                            .filterIsInstance<SongItem>()
+                            .mapTo(mutableSetOf()) { it.id }
+                    databaseProvider()?.storeAlbumPage(
+                        AlbumPage(album, next.songs, playlistPage = next),
+                        incrementalSongs = next.songs.filter { it.id in newIds },
+                    )
                 }
             }
     }
@@ -1269,20 +1291,20 @@ class YouTubeRepository(
     ): UploadSongResult =
         try {
             if (!innerTube.hasSapCookieAuth()) {
-                return UploadSongResult(false, "Sign in to YouTube Music before uploading songs.")
+                return UploadSongResult(false, UploadFailure.SIGN_IN_REQUIRED)
             }
             val extension = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
             if (extension !in SUPPORTED_UPLOAD_EXTENSIONS) {
-                return UploadSongResult(false, "Unsupported file type. Use mp3, m4a, wma, flac, or ogg.")
+                return UploadSongResult(false, UploadFailure.UNSUPPORTED_TYPE)
             }
             if (contentLength <= 0L) {
                 return UploadSongResult(
                     false,
-                    "The selected file is empty or its size is unavailable.",
+                    UploadFailure.EMPTY_FILE,
                 )
             }
             if (contentLength >= MAX_UPLOAD_BYTES) {
-                return UploadSongResult(false, "YouTube Music uploads must be smaller than 300 MB.")
+                return UploadSongResult(false, UploadFailure.TOO_LARGE)
             }
 
             val response = innerTube.uploadSong(fileName, contentLength, content)
@@ -1291,13 +1313,13 @@ class YouTubeRepository(
             if (status in 200..299) {
                 UploadSongResult(true)
             } else {
-                UploadSongResult(false, "Upload failed ($status).")
+                UploadSongResult(false, UploadFailure.HTTP, status)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "uploadSong failed (${e::class.simpleName})")
-            UploadSongResult(false, e.message ?: "Upload failed.")
+            UploadSongResult(false, UploadFailure.UNKNOWN)
         }
 
     private val historyOperations = YouTubeHistoryOperations(innerTube, ::requireCurrentSession)

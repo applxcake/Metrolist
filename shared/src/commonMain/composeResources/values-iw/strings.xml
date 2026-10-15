@@ -288,4 +288,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d מ״ש</string>
+    <string name="lyrics_offset_increase">+%1$d מ״ש</string>
+    <string name="milliseconds_unit">מ״ש</string>
+    <string name="playlist_add_progress">עובדו %1$d מתוך %2$d שירים</string>
+    <string name="playlist_add_stopped">%1$d שירים נוספו או כבר קיימים; ההוספה של %2$d שירים עדיין לא אושרה. השירים שנוספו נשמרו.</string>
+    <string name="playlist_add_uncertain">ייתכן שהבקשה האחרונה הצליחה. יש לבדוק את הפלייליסט לפני ניסיון נוסף.</string>
+    <string name="upload_sign_in_required">יש להתחבר ל-YouTube Music לפני העלאת שירים.</string>
+    <string name="upload_unsupported_type">סוג הקובץ אינו נתמך. יש להשתמש ב-mp3, m4a, wma, flac או ogg.</string>
+    <string name="upload_empty_file">הקובץ שנבחר ריק או שגודלו אינו זמין.</string>
+    <string name="upload_too_large">גודל הקבצים שמועלים ל-YouTube Music חייב להיות קטן מ-300 MB.</string>
+    <string name="upload_http_error">ההעלאה נכשלה (%1$d).</string>
 </resources>

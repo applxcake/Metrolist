@@ -783,4 +783,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Spracovaných %1$d z %2$d piesní</string>
+    <string name="playlist_add_stopped">Pridaných alebo už prítomných: %1$d piesní; pridanie %2$d piesní zostáva nepotvrdené. Úspešne pridané piesne boli zachované.</string>
+    <string name="playlist_add_uncertain">Posledná požiadavka mohla byť úspešná. Pred ďalším pokusom skontrolujte playlist.</string>
+    <string name="upload_sign_in_required">Pred nahrávaním piesní sa prihláste do YouTube Music.</string>
+    <string name="upload_unsupported_type">Nepodporovaný typ súboru. Použite mp3, m4a, wma, flac alebo ogg.</string>
+    <string name="upload_empty_file">Vybraný súbor je prázdny alebo jeho veľkosť nie je dostupná.</string>
+    <string name="upload_too_large">Súbory nahrávané do YouTube Music musia byť menšie ako 300 MB.</string>
+    <string name="upload_http_error">Nahrávanie zlyhalo (%1$d).</string>
 </resources>

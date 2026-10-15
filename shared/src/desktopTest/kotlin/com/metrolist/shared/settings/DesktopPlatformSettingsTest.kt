@@ -7,14 +7,98 @@ package com.metrolist.shared.settings
 
 import java.io.File
 import java.util.Properties
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopPlatformSettingsTest {
+    @Test
+    fun failedBlobMigrationRetainsTheLegacyValue() {
+        val root = createTempDirectory("desktop-blob-migration").toFile()
+        try {
+            File(root, "settings-blobs").writeText("unavailable directory")
+            val file = File(root, "settings.properties")
+            val public = Properties().apply { setProperty("persistentPlaybackState", "legacy") }
+            file.outputStream().use { public.store(it, null) }
+            val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("Test fallback"))
+            val settings = DesktopFileSettings(file, public, secrets)
+            assertEquals("legacy", settings.getStringOrNull("persistentPlaybackState"))
+            assertFails { settings.putString("persistentPlaybackState", "new") }
+            assertEquals("legacy", settings.getStringOrNull("persistentPlaybackState"))
+            assertEquals("legacy", loadPublicProperties(file).getProperty("persistentPlaybackState"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun largeSettingsMigrateToFilesAndSmallWritesDoNotRewriteTheirPayloads() {
+        val root = createTempDirectory("desktop-blob-settings").toFile()
+        try {
+            val file = File(root, "settings.properties")
+            val public = Properties().apply { setProperty("persistentPlaybackState", "queue-東京") }
+            file.outputStream().use { public.store(it, null) }
+            val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("Test fallback"))
+            val settings = DesktopFileSettings(file, public, secrets)
+            settings.flush()
+            val blob = File(root, "settings-blobs/persistentPlaybackState")
+            assertEquals("queue-東京", blob.readText())
+            assertFalse(file.readText().contains("persistentPlaybackState"))
+            blob.setLastModified(1_600_000_000_000L)
+            val modified = blob.lastModified()
+            settings.putString("persistentPlaybackPosition", "5000")
+            settings.flush()
+            assertEquals("queue-東京", blob.readText())
+            assertEquals(modified, blob.lastModified())
+            assertEquals("queue-東京", settings.getStringOrNull("persistentPlaybackState"))
+            assertTrue(settings.hasKey("persistentPlaybackState"))
+            assertTrue("persistentPlaybackState" in settings.keys)
+            settings.putString("persistentPlaybackState", "updated")
+            val reopened = DesktopFileSettings(file, loadPublicProperties(file), secrets)
+            assertEquals("updated", reopened.getStringOrNull("persistentPlaybackState"))
+            reopened.remove("persistentPlaybackState")
+            reopened.flush()
+            assertNull(reopened.getStringOrNull("persistentPlaybackState"))
+            assertFalse(blob.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedAsynchronousWriteRemainsDirtyUntilLatestSnapshotIsPersisted() {
+        val tempDir = createTempDirectory("metrolist-settings-retry").toFile()
+        try {
+            val parent = File(tempDir, "blocked").apply { writeText("not a directory") }
+            val file = File(parent, "settings.properties")
+            val secrets = UnavailableSecretStore(File(tempDir, "secrets.properties"), RuntimeException("Test fallback"))
+            val settings = DesktopFileSettings(file, Properties(), secrets)
+            settings.putString("queue", "old")
+            val scheduled = DesktopFileSettings::class.java.getDeclaredField("pendingWrite").apply { isAccessible = true }
+            (scheduled.get(settings) as ScheduledFuture<*>).get(5, TimeUnit.SECONDS)
+            assertFailsWith<Exception> { settings.flush() }
+            assertTrue(parent.delete())
+            assertTrue(parent.mkdir())
+            settings.flush()
+            assertEquals("old", loadPublicProperties(file).getProperty("queue"))
+            settings.putString("queue", "new")
+            settings.flush()
+            assertEquals("new", loadPublicProperties(file).getProperty("queue"))
+            file.writeText("queue=external\n")
+            settings.flush()
+            assertEquals("external", loadPublicProperties(file).getProperty("queue"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     @Test
     fun mergeFallbackSecretsCopiesAllFallbackEntries() {
         val secure =
@@ -101,7 +185,16 @@ class DesktopPlatformSettingsTest {
             val persisted = loadPublicProperties(file)
             assertEquals("999", persisted.getProperty("position"))
             assertFalse(persisted.containsKey("removed"))
+            settings.putString("persistentPlaybackState", "queue-payload")
+            settings.putString("innerTubeCookie", "session-cookie")
+            assertEquals(setOf("position", "persistentPlaybackState", "innerTubeCookie"), settings.keys)
+            assertEquals(3, settings.size)
             settings.clear()
+            assertTrue(settings.keys.isEmpty())
+            assertFalse(File(tempDir, "settings-blobs/persistentPlaybackState").exists())
+            assertNull(settings.getStringOrNull("persistentPlaybackState"))
+            assertNull(settings.getStringOrNull("innerTubeCookie"))
+            assertNull(secrets.get("innerTubeCookie"))
             settings.putString("queue", "latest")
             settings.flush()
             assertEquals(setOf("queue"), loadPublicProperties(file).stringPropertyNames())
@@ -117,7 +210,7 @@ class DesktopPlatformSettingsTest {
             createTempDirectory("metrolist-test-secrets")
                 .toFile()
         try {
-            val secretsFile = java.io.File(tempDir, "secrets.properties")
+            val secretsFile = File(tempDir, "secrets.properties")
             val store = UnavailableSecretStore(secretsFile, RuntimeException("Test failure"))
 
             store.put("innerTubeCookie", "test-cookie-123")

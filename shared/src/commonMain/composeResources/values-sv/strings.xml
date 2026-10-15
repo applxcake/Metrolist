@@ -1585,4 +1585,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Bearbetat %1$d av %2$d spår</string>
+    <string name="playlist_add_stopped">%1$d spår har lagts till eller finns redan; det är ännu inte bekräftat om %2$d spår har lagts till. Tillagda spår har behållits.</string>
+    <string name="playlist_add_uncertain">Den senaste begäran kan ha lyckats. Kontrollera spellistan innan du försöker igen.</string>
+    <string name="upload_sign_in_required">Logga in på YouTube Music innan du laddar upp låtar.</string>
+    <string name="upload_unsupported_type">Filtypen stöds inte. Använd mp3, m4a, wma, flac eller ogg.</string>
+    <string name="upload_empty_file">Den valda filen är tom eller så är storleken inte tillgänglig.</string>
+    <string name="upload_too_large">Filer som laddas upp till YouTube Music måste vara mindre än 300 MB.</string>
+    <string name="upload_http_error">Uppladdningen misslyckades (%1$d).</string>
 </resources>

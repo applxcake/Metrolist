@@ -1989,4 +1989,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">%2$d parçadan %1$d tanesi işlendi</string>
+    <string name="playlist_add_stopped">%1$d parça eklendi veya zaten mevcut; %2$d parçanın eklendiği henüz doğrulanmadı. Eklenen parçalar korundu.</string>
+    <string name="playlist_add_uncertain">Son istek başarılı olmuş olabilir. Yeniden denemeden önce çalma listesini kontrol edin.</string>
+    <string name="upload_sign_in_required">Şarkı yüklemeden önce YouTube Music'te oturum açın.</string>
+    <string name="upload_unsupported_type">Desteklenmeyen dosya türü. mp3, m4a, wma, flac veya ogg kullanın.</string>
+    <string name="upload_empty_file">Seçilen dosya boş veya boyutu alınamıyor.</string>
+    <string name="upload_too_large">YouTube Music'e yüklenen dosyalar 300 MB'tan küçük olmalıdır.</string>
+    <string name="upload_http_error">Yükleme başarısız oldu (%1$d).</string>
 </resources>

@@ -1041,4 +1041,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d मिलिसेकेन्ड</string>
+    <string name="lyrics_offset_increase">+%1$d मिलिसेकेन्ड</string>
+    <string name="milliseconds_unit">मिलिसेकेन्ड</string>
+    <string name="playlist_add_progress">%2$d मध्ये %1$d गीतहरू प्रशोधन गरियो</string>
+    <string name="playlist_add_stopped">%1$d गीतहरू थपिएका छन् वा पहिले नै छन्; %2$d गीतहरू थपिएको पुष्टि हुन बाँकी छ। थपिएका गीतहरू राखिएका छन्।</string>
+    <string name="playlist_add_uncertain">पछिल्लो अनुरोध सफल भएको हुन सक्छ। फेरि प्रयास गर्नुअघि प्लेलिस्ट जाँच्नुहोस्।</string>
+    <string name="upload_sign_in_required">गीतहरू अपलोड गर्नुअघि YouTube Music मा लगइन गर्नुहोस्।</string>
+    <string name="upload_unsupported_type">यो फाइल प्रकार समर्थित छैन। mp3, m4a, wma, flac वा ogg प्रयोग गर्नुहोस्।</string>
+    <string name="upload_empty_file">चयन गरिएको फाइल खाली छ वा यसको आकार उपलब्ध छैन।</string>
+    <string name="upload_too_large">YouTube Music मा अपलोड गरिने फाइलहरूको आकार 300 MB भन्दा सानो हुनुपर्छ।</string>
+    <string name="upload_http_error">अपलोड असफल भयो (%1$d)।</string>
 </resources>

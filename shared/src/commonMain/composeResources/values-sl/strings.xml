@@ -391,4 +391,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Obdelanih %1$d od %2$d skladb</string>
+    <string name="playlist_add_stopped">Dodanih ali že prisotnih: %1$d skladb; dodajanje %2$d skladb še ni potrjeno. Uspešno dodane skladbe so bile ohranjene.</string>
+    <string name="playlist_add_uncertain">Zadnja zahteva je morda uspela. Pred ponovnim poskusom preverite seznam predvajanja.</string>
+    <string name="upload_sign_in_required">Pred nalaganjem skladb se prijavite v YouTube Music.</string>
+    <string name="upload_unsupported_type">Nepodprta vrsta datoteke. Uporabite mp3, m4a, wma, flac ali ogg.</string>
+    <string name="upload_empty_file">Izbrana datoteka je prazna ali njena velikost ni na voljo.</string>
+    <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
+    <string name="upload_http_error">Nalaganje ni uspelo (%1$d).</string>
 </resources>

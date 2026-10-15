@@ -48,6 +48,16 @@ internal suspend fun <T> replaceAudioAfterCommit(
     return result
 }
 
+internal suspend fun removeAudioAfterFileDeletion(
+    entry: CachedAudioEntity,
+    deleteFile: (String) -> Boolean,
+    removeMetadata: suspend (CachedAudioEntity) -> Unit,
+): Boolean {
+    if (!deleteFile(entry.filePath)) return false
+    removeMetadata(entry)
+    return true
+}
+
 internal fun safeAudioFileId(id: String): String =
     id
         .replace(Regex("[^A-Za-z0-9._-]"), "_")

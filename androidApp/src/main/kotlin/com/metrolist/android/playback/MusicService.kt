@@ -1813,9 +1813,9 @@ class MusicService :
     }
 
     override fun onDestroy() {
-        // Android has no suspending destruction callback; wait for IO before releasing the final snapshot.
+        // Bound lifecycle blocking while the independent writer can still finish a slow checkpoint.
         val checkpoint = saveFinalPlaybackState()
-        runBlocking { checkpoint?.join() }
+        runBlocking { awaitFinalPlaybackCheckpoint(checkpoint) }
         isRunning = false
         if (Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()

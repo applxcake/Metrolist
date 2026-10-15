@@ -8,6 +8,7 @@ package com.metrolist.shared.api.lyrics
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CancellationException
 
 interface LyricsFetcher {
     suspend fun getLyrics(
@@ -91,7 +92,7 @@ class LyricsClient(
             }
 
             LyricsProvider.YOUTUBESUBTITLE -> {
-                result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() } }
+                result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyricsOrNull(it) } }
             }
 
             LyricsProvider.LYRICSPLUS -> {
@@ -107,16 +108,20 @@ class LyricsClient(
             }
 
             LyricsProvider.AUTO -> {
-                defaultProviderOrder.firstNotNullOfOrNull { candidate ->
-                    getLyrics(
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        videoId = videoId,
-                        provider = candidate,
-                    )
-                }
+                var failure: Exception? = null
+                val lyrics =
+                    defaultProviderOrder.firstNotNullOfOrNull { candidate ->
+                        try {
+                            getLyrics(title, artist, duration, album, videoId, candidate)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            failure = error
+                            null
+                        }
+                    }
+                if (lyrics == null) failure?.let { throw it }
+                lyrics
             }
         }
     }

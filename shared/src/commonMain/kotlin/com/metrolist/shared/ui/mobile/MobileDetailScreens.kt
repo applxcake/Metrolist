@@ -273,7 +273,7 @@ internal fun MobileArtistScreen(
                             browse(MobileBrowseDestination(browseId, params, title))
                         }
                     },
-                isSongLiked = { songId -> SongLikeState.likedSongs.any { it.id == songId } },
+                isSongLiked = { songId -> SongLikeState.isLiked(songId) },
                 onLikeSong = { SongLikeState.toggleLike(it) },
                 onBackClick = onBack,
                 onMenuClick = { onSongMenu(artist) },

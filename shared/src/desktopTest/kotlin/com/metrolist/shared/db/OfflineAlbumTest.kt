@@ -302,7 +302,12 @@ class OfflineAlbumTest {
                     listOf("track-1", "track-2"),
                     assertNotNull(database.loadOfflineAlbum("album")).songs.map { it.id },
                 )
-                database.storeAlbumPage(page.copy(songs = page.songs.reversed(), playlistPage = partial))
+                val staleFirst = page.songs.first().copy(title = "Must not overwrite the first page")
+                database.storeAlbumPage(
+                    page.copy(songs = listOf(staleFirst, page.songs.last()), playlistPage = partial),
+                    incrementalSongs = listOf(page.songs.last()),
+                )
+                assertEquals(page.songs.first().title, database.dao().getSongById(staleFirst.id)?.title)
                 assertEquals(
                     listOf("track-1", "track-2"),
                     assertNotNull(database.loadOfflineAlbum("album")).songs.map { it.id },

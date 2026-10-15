@@ -29,6 +29,7 @@ import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.filterPodcastChips
 import com.metrolist.shared.model.isLibrarySection
+import com.metrolist.shared.model.isLikedMusicPlaylist
 import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastChip
@@ -989,8 +990,7 @@ class HomeViewModel(
         localPlaylists
             .filter {
                 it.id != "LM" &&
-                    it.browseId?.canonicalPlaylistId() != "LM" &&
-                    !it.name.equals("Liked Music", ignoreCase = true)
+                    it.browseId?.canonicalPlaylistId() != "LM"
             }.forEach { playlist ->
                 val remoteId = playlist.browseId ?: playlist.id
                 if (playlists.none { it.id.canonicalPlaylistId() == remoteId.canonicalPlaylistId() }) {
@@ -1011,12 +1011,6 @@ class HomeViewModel(
     }
 
     private fun String.canonicalPlaylistId(): String = removePrefix("VL")
-
-    private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
-        id.equals("LM", ignoreCase = true) ||
-            id.equals("VLLM", ignoreCase = true) ||
-            id.startsWith("LM:") ||
-            title.equals("Liked Music", ignoreCase = true)
 
     private fun PlaylistItem.toUserPlaylist(isAutoPlaylist: Boolean): UserPlaylist =
         UserPlaylist(

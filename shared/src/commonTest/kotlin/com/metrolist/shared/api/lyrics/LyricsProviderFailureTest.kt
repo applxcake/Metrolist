@@ -1,0 +1,85 @@
+package com.metrolist.shared.api.lyrics
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class LyricsProviderFailureTest {
+    @Test
+    fun kuGouNormalizationRetainsWholeSecondTimestamps() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        if (request.url.encodedPath == "/search") {
+                            respond("""{"candidates":[{"id":1,"accesskey":"key","duration":180}]}""")
+                        } else {
+                            val encoded = Base64.encode("[00:12]A complete lyric".encodeToByteArray())
+                            respond("""{"content":"$encoded"}""")
+                        }
+                    },
+                )
+            try {
+                val lyrics = assertNotNull(KuGouLyricsProvider(client).getLyrics("Song", "Artist", 180))
+                assertEquals(12000L, LyricsUtils.parseLyrics(lyrics).single().time)
+            } finally {
+                client.close()
+            }
+        }
+
+    private val fetches: List<suspend (HttpClient) -> String?> =
+        listOf(
+            { LrcLibLyricsProvider(it).getLyrics("title", "artist", null) },
+            { SimpMusicLyricsProvider(it).getLyrics("video") },
+            { KuGouLyricsProvider(it).getLyrics("title", "artist", 180) },
+            { BetterLyricsProvider(it).getLyrics("title", "artist", null) },
+            { LyricsPlusProvider(it).getLyrics("title", "artist", null) },
+        )
+
+    @Test
+    fun failuresAndOversizedResponsesAreNotSuccessfulMisses() =
+        runBlocking {
+            for (fetch in fetches) {
+                for ((body, status) in listOf(
+                    "outage" to HttpStatusCode.ServiceUnavailable,
+                    "invalid JSON" to HttpStatusCode.OK,
+                    "x".repeat(1024 * 1024 + 1) to HttpStatusCode.OK,
+                )) {
+                    val client = HttpClient(MockEngine { respond(body, status) })
+                    try {
+                        assertFailsWith<Exception> { fetch(client) }
+                    } finally {
+                        client.close()
+                    }
+                }
+                val cancelled = HttpClient(MockEngine { throw CancellationException("cancelled") })
+                try {
+                    assertFailsWith<CancellationException> { fetch(cancelled) }
+                } finally {
+                    cancelled.close()
+                }
+            }
+        }
+
+    @Test
+    fun confirmedNotFoundRemainsAMiss() =
+        runBlocking {
+            for (fetch in fetches) {
+                val client = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
+                try {
+                    assertNull(fetch(client))
+                } finally {
+                    client.close()
+                }
+            }
+        }
+}

@@ -15,6 +15,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.graphics.createBitmap
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -55,7 +55,7 @@ class PlaylistWidgetManager(
     @Volatile private var cachedRoundedAlbumArt: Bitmap? = null
 
     @Volatile private var cachedRoundedSource: Bitmap? = null
-    private val fallbackArtworkCache = ConcurrentHashMap<FallbackArtworkKey, Bitmap>()
+    private val fallbackArtworkCache = LruCache<FallbackArtworkKey, Bitmap>(8)
 
     @Volatile private var roundedAppIcon: Bitmap? = null
 
@@ -519,7 +519,7 @@ class PlaylistWidgetManager(
             icon.setBounds(iconOffset, iconOffset, iconOffset + iconSize, iconOffset + iconSize)
             icon.draw(canvas)
         }
-        fallbackArtworkCache[cacheKey] = bitmap
+        fallbackArtworkCache.put(cacheKey, bitmap)
         return bitmap
     }
 

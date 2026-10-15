@@ -1,6 +1,14 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
+import coil3.BitmapImage
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.maxBitmapSize
+import coil3.size.Precision
+import coil3.size.Size
 import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -9,10 +17,12 @@ import com.metrolist.shared.ui.playback.preferredPlaybackDurationMs
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.withFreshClientPlaybackNonce
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -24,10 +34,14 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.impl.use
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
@@ -73,7 +87,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.Foundation.NSUnderlyingErrorKey
-import platform.Foundation.dataWithContentsOfURL
+import platform.Foundation.create
 import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
 import platform.MediaPlayer.MPMediaItemArtwork
 import platform.MediaPlayer.MPMediaItemPropertyAlbumTitle
@@ -117,7 +131,11 @@ internal sealed interface IosPlaybackOverlapEvent {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-class MusicPlayer constructor() {
+class MusicPlayer internal constructor(
+    private val outputVolume: () -> Float,
+) {
+    constructor() : this({ AVAudioSession.sharedInstance().outputVolume })
+
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var playbackReporter = YouTubePlaybackReporter(scope, GlobalYouTubeRepository.instance)
 
@@ -143,7 +161,7 @@ class MusicPlayer constructor() {
     private var wantsPlayback = false
     private var wasPlayingBeforeInterruption = false
     private var wasPlayingBeforeVolumeMute = false
-    private var isPausedByVolumeMute = false
+    private val isPausedByVolumeMute = MutableStateFlow(false)
     private var endObserverToken: NSObjectProtocol? = null
     private var failObserverToken: NSObjectProtocol? = null
     private var interruptionObserverToken: NSObjectProtocol? = null
@@ -272,15 +290,21 @@ class MusicPlayer constructor() {
             }
         }
         scope.launch {
-            snapshotFlow { Settings.shared.pauseOnMute }.distinctUntilChanged().collect { enabled ->
+            combine(
+                snapshotFlow { Settings.shared.pauseOnMute },
+                _isPlaying,
+                isPausedByVolumeMute,
+            ) { enabled, playing, pausedByMute ->
+                enabled to (playing || pausedByMute)
+            }.distinctUntilChanged().collectLatest { (enabled, active) ->
                 if (!enabled) {
                     wasPlayingBeforeVolumeMute = false
-                    isPausedByVolumeMute = false
-                    return@collect
-                }
-                while (scope.isActive && Settings.shared.pauseOnMute) {
-                    handleOutputVolumeMute()
-                    delay(500)
+                    isPausedByVolumeMute.value = false
+                } else if (active) {
+                    while (isActive) {
+                        handleOutputVolumeMute()
+                        delay(500)
+                    }
                 }
             }
         }
@@ -328,17 +352,6 @@ class MusicPlayer constructor() {
                             _currentPosition.value = currentMs.coerceAtMost(_duration.value.takeIf { it > 0L } ?: Long.MAX_VALUE)
                             skipDetectedSilence(currentMs)
                             updatePreparedPlayback(currentMs, durationMs)
-                        }
-                        if (player === activePlayer && durationMs > 0L && wantsPlayback &&
-                            (
-                                currentMs >= durationMs ||
-                                    (
-                                        !crossfadeAwaitingIncoming && crossfadeStartMs == null && !isRendering &&
-                                            currentMs >= (durationMs - 1500L).coerceAtLeast(0L)
-                                    )
-                            )
-                        ) {
-                            notifyPlaybackEnded()
                         }
                     }
                 }
@@ -645,6 +658,8 @@ class MusicPlayer constructor() {
     }
 
     fun pause() {
+        wasPlayingBeforeVolumeMute = false
+        isPausedByVolumeMute.value = false
         wasPlayingBeforeInterruption = false
         cancelActiveCrossfade()
         player.pause()
@@ -693,24 +708,26 @@ class MusicPlayer constructor() {
     }
 
     private fun handleOutputVolumeMute() {
-        val muted = AVAudioSession.sharedInstance().outputVolume <= 0f
+        val muted = outputVolume() <= 0f
         if (muted) {
             if (_isPlaying.value) {
-                wasPlayingBeforeVolumeMute = true
-                isPausedByVolumeMute = true
                 pause()
+                wasPlayingBeforeVolumeMute = true
+                isPausedByVolumeMute.value = true
             }
         } else if (_isPlaying.value) {
             wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute = false
-        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute) {
+            isPausedByVolumeMute.value = false
+        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute.value) {
             wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute = false
+            isPausedByVolumeMute.value = false
             resume()
         }
     }
 
     fun stop() {
+        wasPlayingBeforeVolumeMute = false
+        isPausedByVolumeMute.value = false
         readinessFlow.value = PlaybackReadiness.IDLE
         isQueueTransitionPending = false
         cancelPreparedPlayback()
@@ -1474,18 +1491,34 @@ class MusicPlayer constructor() {
             }
     }
 
+    @OptIn(BetaInteropApi::class)
     private fun loadNowPlayingArtwork(song: SongItem) {
         artworkJob?.cancel()
         nowPlayingArtwork = null
         val artworkUrl = song.thumbnail ?: return
         artworkJob =
             scope.launch {
+                val context = PlatformContext.INSTANCE
+                val request =
+                    ImageRequest
+                        .Builder(context)
+                        .data(artworkUrl)
+                        .size(600, 600)
+                        .maxBitmapSize(Size(600, 600))
+                        .precision(Precision.EXACT)
+                        .build()
+                val bitmap =
+                    ((SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image as? BitmapImage)?.bitmap
+                        ?: return@launch
                 val image =
-                    withContext(Dispatchers.IO) {
-                        NSURL
-                            .URLWithString(artworkUrl)
-                            ?.let(NSData::dataWithContentsOfURL)
-                            ?.let(UIImage::imageWithData)
+                    withContext(Dispatchers.Default) {
+                        Image.makeFromBitmap(bitmap).use { skiaImage ->
+                            skiaImage.encodeToData()?.use { data ->
+                                data.bytes.usePinned { bytes ->
+                                    UIImage.imageWithData(NSData.create(bytes.addressOf(0), data.size.toULong()))
+                                }
+                            }
+                        }
                     } ?: return@launch
                 if (_currentSong.value?.id != song.id) return@launch
                 nowPlayingArtwork = MPMediaItemArtwork(CGSizeMake(600.0, 600.0)) { image }

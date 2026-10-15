@@ -148,11 +148,9 @@ interface SongDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT *, COUNT(1) AS referredCount
+        FROM (SELECT relatedSongId, COUNT(1) AS referredCount
               FROM related_song_map
-              GROUP BY relatedSongId) map
-                 JOIN song ON song.id = map.relatedSongId
-        WHERE songId IN (SELECT songId
+              WHERE songId IN (SELECT songId
                          FROM (SELECT songId
                                FROM event
                                ORDER BY ROWID DESC
@@ -171,6 +169,8 @@ interface SongDao {
                                FROM song
                                ORDER BY totalPlayTime DESC
                                LIMIT 10))
+              GROUP BY relatedSongId) map
+                 JOIN song ON song.id = map.relatedSongId
         ORDER BY referredCount DESC
         LIMIT 100
     """,
@@ -213,11 +213,11 @@ interface SongDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT n.songId      AS eid,
+        FROM (SELECT event.songId AS eid,
                      SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS oldPlayTime,
-                     newPlayTime
+                     COALESCE(newPlayTime, 0) AS newPlayTime
               FROM event
-                       JOIN
+                       LEFT JOIN
                    (SELECT songId, SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS newPlayTime
                     FROM event
                     WHERE timestamp > (:now - 86400000 * 30 * 1)
@@ -225,7 +225,7 @@ interface SongDao {
                     ORDER BY newPlayTime) as n
                    ON event.songId = n.songId
               WHERE timestamp < (:now - 86400000 * 30 * 1)
-              GROUP BY n.songId
+              GROUP BY event.songId
               ORDER BY oldPlayTime) AS t
                  JOIN song on song.id = t.eid
         WHERE 0.2 * t.oldPlayTime > t.newPlayTime

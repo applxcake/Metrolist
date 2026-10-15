@@ -104,4 +104,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Apdorota %1$d iš %2$d dainų</string>
+    <string name="playlist_add_stopped">Pridėta arba jau yra %1$d dainų; %2$d dainų pridėjimas dar nepatvirtintas. Sėkmingai pridėtos dainos išsaugotos.</string>
+    <string name="playlist_add_uncertain">Paskutinė užklausa galėjo būti sėkminga. Prieš bandydami dar kartą, patikrinkite grojaraštį.</string>
+    <string name="upload_sign_in_required">Prieš įkeldami dainas, prisijunkite prie „YouTube Music“.</string>
+    <string name="upload_unsupported_type">Nepalaikomas failo tipas. Naudokite mp3, m4a, wma, flac arba ogg.</string>
+    <string name="upload_empty_file">Pasirinktas failas tuščias arba jo dydis nežinomas.</string>
+    <string name="upload_too_large">Į „YouTube Music“ įkeliami failai turi būti mažesni nei 300 MB.</string>
+    <string name="upload_http_error">Įkelti nepavyko (%1$d).</string>
 </resources>

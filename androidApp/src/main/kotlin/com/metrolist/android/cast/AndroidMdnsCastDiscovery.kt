@@ -27,35 +27,46 @@ class AndroidMdnsCastDiscovery(
     private var onDeviceLost: ((String) -> Unit)? = null
     private var resolving = false
     private var running = false
+    private var generation = 0L
 
     override fun start(
         onDeviceFound: (CastDevice) -> Unit,
         onDeviceLost: (String) -> Unit,
     ) {
-        if (running) return
-        running = true
-        this.onDeviceFound = onDeviceFound
-        this.onDeviceLost = onDeviceLost
-        runCatching { multicastLock.acquire() }
-        discover(FCAST_TYPE, CastProtocol.FCAST)
-        discover(GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST)
+        handler.post {
+            if (running) return@post
+            running = true
+            generation++
+            this.onDeviceFound = onDeviceFound
+            this.onDeviceLost = onDeviceLost
+            runCatching { multicastLock.acquire() }
+            discover(FCAST_TYPE, CastProtocol.FCAST)
+            discover(GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST)
+        }
     }
 
     private fun discover(
         serviceType: String,
         protocol: CastProtocol,
     ) {
+        val discoveryGeneration = generation
         val listener =
             object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(regType: String) = Unit
 
                 override fun onServiceFound(service: NsdServiceInfo) {
-                    pendingResolutions += service to protocol
-                    resolveNext()
+                    handler.post {
+                        if (!running || generation != discoveryGeneration) return@post
+                        pendingResolutions += service to protocol
+                        resolveNext()
+                    }
                 }
 
                 override fun onServiceLost(service: NsdServiceInfo) {
-                    onDeviceLost?.invoke(deviceId(protocol, service.serviceName))
+                    handler.post {
+                        if (!running || generation != discoveryGeneration) return@post
+                        onDeviceLost?.invoke(deviceId(protocol, service.serviceName))
+                    }
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) = Unit
@@ -80,30 +91,38 @@ class AndroidMdnsCastDiscovery(
         if (pendingResolutions.isEmpty()) return
         val (service, protocol) = pendingResolutions.removeFirst()
         resolving = true
+        val resolutionGeneration = generation
         nsdManager.resolveService(
             service,
             object : NsdManager.ResolveListener {
                 override fun onResolveFailed(
                     serviceInfo: NsdServiceInfo,
                     errorCode: Int,
-                ) = finishResolution()
+                ) {
+                    handler.post {
+                        if (running && generation == resolutionGeneration) finishResolution()
+                    }
+                }
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                    val friendlyName =
-                        serviceInfo.attributes["fn"]
-                            ?.toString(Charsets.UTF_8)
-                            ?.takeIf(String::isNotBlank)
-                            ?: serviceInfo.serviceName
-                    onDeviceFound?.invoke(
-                        CastDevice(
-                            id = deviceId(protocol, serviceInfo.serviceName),
-                            name = friendlyName,
-                            protocol = protocol,
-                            host = requireNotNull(serviceInfo.host.hostAddress),
-                            port = serviceInfo.port,
-                        ),
-                    )
-                    finishResolution()
+                    handler.post {
+                        if (!running || generation != resolutionGeneration) return@post
+                        val friendlyName =
+                            serviceInfo.attributes["fn"]
+                                ?.toString(Charsets.UTF_8)
+                                ?.takeIf(String::isNotBlank)
+                                ?: serviceInfo.serviceName
+                        onDeviceFound?.invoke(
+                            CastDevice(
+                                id = deviceId(protocol, serviceInfo.serviceName),
+                                name = friendlyName,
+                                protocol = protocol,
+                                host = requireNotNull(serviceInfo.host.hostAddress),
+                                port = serviceInfo.port,
+                            ),
+                        )
+                        finishResolution()
+                    }
                 }
             },
         )
@@ -111,19 +130,22 @@ class AndroidMdnsCastDiscovery(
 
     private fun finishResolution() {
         resolving = false
-        handler.post(::resolveNext)
+        resolveNext()
     }
 
     override fun stop() {
-        if (!running) return
-        running = false
-        listeners.forEach { listener -> runCatching { nsdManager.stopServiceDiscovery(listener) } }
-        listeners.clear()
-        pendingResolutions.clear()
-        resolving = false
-        onDeviceFound = null
-        onDeviceLost = null
-        if (multicastLock.isHeld) multicastLock.release()
+        handler.post {
+            if (!running) return@post
+            running = false
+            generation++
+            listeners.forEach { listener -> runCatching { nsdManager.stopServiceDiscovery(listener) } }
+            listeners.clear()
+            pendingResolutions.clear()
+            resolving = false
+            onDeviceFound = null
+            onDeviceLost = null
+            if (multicastLock.isHeld) multicastLock.release()
+        }
     }
 
     private fun deviceId(

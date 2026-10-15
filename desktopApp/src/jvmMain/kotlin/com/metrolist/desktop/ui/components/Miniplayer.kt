@@ -96,7 +96,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -177,34 +179,7 @@ private fun StandardMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
-    val playerPosition by PlayerState.playbackPosition.collectAsState()
-    val playerDuration by PlayerState.playbackDuration.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    var isDragging by remember { mutableStateOf(false) }
-    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
-    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
-
-    LaunchedEffect(pendingSeekTargetMs) {
-        if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200.milliseconds)
-            pendingSeekTargetMs = null
-        }
-    }
-
-    LaunchedEffect(PlayerState.progress, playerPosition) {
-        if (isDragging) return@LaunchedEffect
-        val targetMs = pendingSeekTargetMs
-        if (targetMs != null) {
-            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
-                pendingSeekTargetMs = null
-                sliderValue = PlayerState.progress
-            }
-        } else {
-            sliderValue = PlayerState.progress
-        }
-    }
     Surface(
         modifier =
             Modifier
@@ -340,34 +315,13 @@ private fun StandardMiniplayer(
                     }
                 }
 
-                PlayerSlider(
-                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
-                    onValueChange = {
-                        if (!isDragging) {
-                            isDragging = true
-                            dragStartPosMs = playerPosition
-                        }
-                        pendingSeekTargetMs = null
-                        sliderValue = it
-                    },
-                    onValueChangeFinished = {
-                        val targetMs = (sliderValue * playerDuration).toLong()
-                        PlayerState.seekTo(sliderValue)
-                        isDragging = false
-                        pendingSeekTargetMs = targetMs
-                    },
-                    style = Settings.shared.sliderStyle,
-                    isPlaying = PlayerState.isPlaying,
-                    color = colorScheme.primary,
-                    bufferedValue = PlayerState.bufferedProgress,
+                MiniplayerProgress(
+                    colorScheme = colorScheme,
                     enabled = !isListenTogetherGuest,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .semantics {
-                                contentDescription = playbackPositionDescription
-                            },
+                            .height(48.dp),
                 )
             }
 
@@ -409,39 +363,11 @@ private fun FocusModeMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
-    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
-    val playerPosition by PlayerState.playbackPosition.collectAsState()
-    val playerDuration by PlayerState.playbackDuration.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     var hasFocus by remember { mutableStateOf(false) }
     val showControls = isHovered || hasFocus
-    var isDragging by remember { mutableStateOf(false) }
-    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
-    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(pendingSeekTargetMs) {
-        if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200.milliseconds)
-            pendingSeekTargetMs = null
-        }
-    }
-
-    LaunchedEffect(PlayerState.progress, playerPosition) {
-        if (isDragging) return@LaunchedEffect
-        val targetMs = pendingSeekTargetMs
-        if (targetMs != null) {
-            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
-                pendingSeekTargetMs = null
-                sliderValue = PlayerState.progress
-            }
-        } else {
-            sliderValue = PlayerState.progress
-        }
-    }
-
     Surface(
         modifier =
             Modifier
@@ -634,36 +560,15 @@ private fun FocusModeMiniplayer(
                         }
                     }
 
-                    PlayerSlider(
-                        value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
-                        onValueChange = {
-                            if (!isDragging) {
-                                isDragging = true
-                                dragStartPosMs = playerPosition
-                            }
-                            pendingSeekTargetMs = null
-                            sliderValue = it
-                        },
-                        onValueChangeFinished = {
-                            val targetMs = (sliderValue * playerDuration).toLong()
-                            PlayerState.seekTo(sliderValue)
-                            isDragging = false
-                            pendingSeekTargetMs = targetMs
-                        },
-                        style = Settings.shared.sliderStyle,
-                        isPlaying = PlayerState.isPlaying,
-                        color = colorScheme.primary,
-                        bufferedValue = PlayerState.bufferedProgress,
+                    MiniplayerProgress(
+                        colorScheme = colorScheme,
                         enabled = !isListenTogetherGuest,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .height(48.dp)
-                                .semantics {
-                                    contentDescription = playbackPositionDescription
-                                },
+                                .height(48.dp),
                     )
                 }
             }
@@ -780,4 +685,62 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight),
         ) { Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), modifier = Modifier.size(20.dp)) }
     }
+}
+
+@Composable
+private fun MiniplayerProgress(
+    colorScheme: ColorScheme,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val playerPosition by PlayerState.playbackPosition.collectAsState()
+    val playerDuration by PlayerState.playbackDuration.collectAsState()
+    var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
+    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
+    var sliderValue by remember { mutableFloatStateOf(0f) }
+    val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
+
+    LaunchedEffect(pendingSeekTargetMs) {
+        if (pendingSeekTargetMs != null) {
+            delay(1200.milliseconds)
+            pendingSeekTargetMs = null
+        }
+    }
+
+    LaunchedEffect(PlayerState.progress, playerPosition) {
+        if (isDragging) return@LaunchedEffect
+        val targetMs = pendingSeekTargetMs
+        if (targetMs != null) {
+            if (playerPosition != dragStartPosMs && abs(playerPosition - targetMs) < 2000L) {
+                pendingSeekTargetMs = null
+                sliderValue = PlayerState.progress
+            }
+        } else {
+            sliderValue = PlayerState.progress
+        }
+    }
+    PlayerSlider(
+        value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
+        onValueChange = {
+            if (!isDragging) {
+                isDragging = true
+                dragStartPosMs = PlayerState.playbackPosition.value
+            }
+            pendingSeekTargetMs = null
+            sliderValue = it
+        },
+        onValueChangeFinished = {
+            val targetMs = (sliderValue * playerDuration).toLong()
+            PlayerState.seekTo(sliderValue)
+            isDragging = false
+            pendingSeekTargetMs = targetMs
+        },
+        style = Settings.shared.sliderStyle,
+        isPlaying = PlayerState.isPlaying,
+        color = colorScheme.primary,
+        bufferedValue = PlayerState.bufferedProgress,
+        enabled = enabled,
+        modifier = modifier.semantics { contentDescription = playbackPositionDescription },
+    )
 }

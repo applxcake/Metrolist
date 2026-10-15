@@ -82,6 +82,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -159,7 +160,7 @@ fun AccountMenu(
     LaunchedEffect(Unit) { isVisible = true }
     LaunchedEffect(isVisible) {
         if (!isVisible) {
-            kotlinx.coroutines.delay(200.milliseconds)
+            delay(200.milliseconds)
             onDismiss()
         }
     }

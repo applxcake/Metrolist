@@ -44,3 +44,21 @@ private val REMOTE_ARTWORK_HOSTS =
         "scdn.co",
         "spotifycdn.com",
     )
+
+internal fun TrackInfo.mergeInto(local: SongItem?): SongItem {
+    val remote = toSongItem(omitNonPositiveDuration = true)
+    if (local == null) return remote
+    val artists =
+        if (local.artists.joinToString(", ") { it.name } == artist) {
+            local.artists
+        } else {
+            artist.split(", ").map { name -> local.artists.firstOrNull { it.name == name } ?: ArtistTiny(null, name) }
+        }
+    return local.copy(
+        title = remote.title,
+        artists = artists,
+        album = if (local.album?.name == album) local.album else remote.album,
+        thumbnail = remote.thumbnail,
+        duration = remote.duration,
+    )
+}

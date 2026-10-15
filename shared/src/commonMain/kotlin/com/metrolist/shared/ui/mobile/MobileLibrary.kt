@@ -474,7 +474,7 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "uploaded" -> {
-                                GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
+                                GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow()
                             }
 
                             "podcasts" -> {

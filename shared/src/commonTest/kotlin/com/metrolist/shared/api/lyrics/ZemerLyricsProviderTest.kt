@@ -55,12 +55,12 @@ class ZemerLyricsProviderTest {
                     }
                 }
 
-            assertNull(ZemerLyricsProvider(HttpClient(engine)).getLyrics("video", null, null))
+            assertFailsWith<IllegalStateException> { ZemerLyricsProvider(HttpClient(engine)).getLyrics("video", null, null) }
             assertEquals(2, engine.requestHistory.size)
         }
 
     @Test
-    fun oversizedSourceBodiesAreRejected() =
+    fun oversizedSourceBodiesAreRejected(): Unit =
         runBlocking {
             val engine =
                 MockEngine { request ->
@@ -78,7 +78,7 @@ class ZemerLyricsProviderTest {
                     }
                 }
 
-            assertNull(ZemerLyricsProvider(HttpClient(engine)).getLyrics("video", null, null))
+            assertFailsWith<IllegalStateException> { ZemerLyricsProvider(HttpClient(engine)).getLyrics("video", null, null) }
         }
 
     @Test

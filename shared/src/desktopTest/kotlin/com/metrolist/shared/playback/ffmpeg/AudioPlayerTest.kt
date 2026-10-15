@@ -19,6 +19,46 @@ import kotlin.test.assertTrue
 
 class AudioPlayerTest {
     @Test
+    fun pendingDecodedFrameSurvivesPauseAtFullQueue() {
+        val frame = byteArrayOf(1, 2, 3, 4)
+        val queued = mutableListOf<ByteArray>()
+        var paused = false
+        var offers = 0
+        var waits = 0
+        enqueueDecodedFrame(
+            isCurrent = { true },
+            isPaused = { paused },
+            offer = {
+                if (++offers == 1) {
+                    paused = true
+                    false
+                } else {
+                    queued += frame
+                    true
+                }
+            },
+            awaitResume = {
+                waits++
+                paused = false
+            },
+        )
+        assertEquals(1, waits)
+        assertSame(frame, queued.single())
+    }
+
+    @Test
+    fun pendingDecodedFrameIsDiscardedWhenSeekOrCloseInvalidatesItDuringPause() {
+        var current = true
+        enqueueDecodedFrame(
+            isCurrent = { current },
+            isPaused = { true },
+            offer = { error("Invalidated frame must not be queued") },
+            awaitResume = { current = false },
+        )
+        assertFalse(current)
+    }
+
+    @Test
     fun asynchronousCloseStopsTheAudioLineBeforeReturning() {
         assumeAudioOutputAvailable()
         val file = Files.createTempFile("metrolist-audio-close", ".wav")

@@ -278,4 +278,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Έγινε επεξεργασία %1$d από %2$d τραγούδια</string>
+    <string name="playlist_add_stopped">%1$d τραγούδια προστέθηκαν ή υπήρχαν ήδη· η προσθήκη %2$d τραγουδιών παραμένει ανεπιβεβαίωτη. Τα τραγούδια που προστέθηκαν διατηρήθηκαν.</string>
+    <string name="playlist_add_uncertain">Το τελευταίο αίτημα μπορεί να πέτυχε. Ελέγξτε τη λίστα πριν δοκιμάσετε ξανά.</string>
+    <string name="upload_sign_in_required">Συνδεθείτε στο YouTube Music πριν ανεβάσετε τραγούδια.</string>
+    <string name="upload_unsupported_type">Μη υποστηριζόμενος τύπος αρχείου. Χρησιμοποιήστε mp3, m4a, wma, flac ή ogg.</string>
+    <string name="upload_empty_file">Το επιλεγμένο αρχείο είναι κενό ή το μέγεθός του δεν είναι διαθέσιμο.</string>
+    <string name="upload_too_large">Τα αρχεία που ανεβάζετε στο YouTube Music πρέπει να είναι μικρότερα από 300 MB.</string>
+    <string name="upload_http_error">Η μεταφόρτωση απέτυχε (%1$d).</string>
 </resources>

@@ -12,6 +12,7 @@ import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
 import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
@@ -35,6 +36,36 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class ListenTogetherManagerSyncTest {
+    @Test
+    fun metadataOnlyQueueUpdatesPreserveLocalFieldsAndDuplicateOccurrences() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            val first = song("next", "First source").copy(artists = listOf(ArtistTiny("artist-id", "Artist")))
+            val second = first.copy(queueSourceTitle = "Second source")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current, first, second)
+            val testManager = newManager(playback)
+            try {
+                testManager.manager.handleReconnected(
+                    ReconnectedPayload("ROOM1234", "guest", roomState(current, listOf(track(first), track(second))), false),
+                )
+                val metadata =
+                    track(first).copy(
+                        title = "Updated",
+                        duration = 240_000L,
+                        thumbnail = "https://i.ytimg.com/vi/next/default.jpg",
+                    )
+                testManager.manager.handleBinary(canonicalQueueSnapshot(PlaybackActions.SYNC_QUEUE, listOf(metadata, metadata), 1L))
+                val upcoming = playback.queue.value.drop(1)
+                assertEquals(listOf("Updated", "Updated"), upcoming.map { it.title })
+                assertEquals(listOf("First source", "Second source"), upcoming.map { it.queueSourceTitle })
+                assertTrue(upcoming.all { it.artists == first.artists && it.duration == 240L && it.thumbnail == metadata.thumbnail })
+            } finally {
+                testManager.close()
+            }
+        }
+
     @Test
     fun `upcoming queue projection is reused until queue or current track changes`() {
         val playback = FakePlayback()
@@ -584,10 +615,23 @@ class ListenTogetherManagerSyncTest {
                     trackInfo = suggestion,
                 ),
             )
+            testManager.manager.handleBinary(
+                canonicalQueueSnapshot(
+                    action = PlaybackActions.SYNC_QUEUE,
+                    queue = listOf(track(playlistNext).copy(title = "Enriched while loading")),
+                    revision = 3L,
+                ),
+            )
             resolverReady.complete(Unit)
             yield()
 
             assertEquals(listOf("new", "playlist-next"), playback.queue.value.map { it.id })
+            assertEquals(
+                "Enriched while loading",
+                playback.queue.value
+                    .last()
+                    .title,
+            )
             testManager.close()
         }
 

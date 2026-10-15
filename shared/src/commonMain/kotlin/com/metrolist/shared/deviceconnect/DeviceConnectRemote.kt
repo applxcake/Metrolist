@@ -739,6 +739,7 @@ class DeviceConnectRemote(
                     delay(1_000L.milliseconds)
                     enqueue {
                         if (!isActive || isFollowing) return@enqueue
+                        val previous = canonical
                         if (applyJob?.isActive != true) observeLocal(false)
                         val current = canonical
                         if (current != null && current.playback.playing && current.playback.durationMs > 0 &&
@@ -747,7 +748,7 @@ class DeviceConnectRemote(
                         ) {
                             advanceNaturally()
                         }
-                        broadcastUpdate()
+                        if (canonical?.playback?.playing == true || canonical != previous) broadcastUpdate()
                     }
                 }
             }

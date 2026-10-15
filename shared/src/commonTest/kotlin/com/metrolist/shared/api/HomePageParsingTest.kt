@@ -38,6 +38,33 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class HomePageParsingTest {
+    @Test
+    fun repeatedUploadContinuationFailsWithoutLoopingOrReturningPartialSuccess() =
+        runBlocking {
+            var calls = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        calls++
+                        val shelf = """{"contents":[],"continuations":[{"nextContinuationData":{"continuation":"repeat"}}]}"""
+                        val body =
+                            if (calls == 1) {
+                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":$shelf}]}}}"""
+                            } else {
+                                """{"continuationContents":{"musicShelfContinuation":$shelf}}"""
+                            }
+                        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null).isFailure)
+                assertEquals(2, calls)
+            } finally {
+                client.close()
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

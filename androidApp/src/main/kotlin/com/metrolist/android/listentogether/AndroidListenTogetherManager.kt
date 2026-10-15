@@ -15,9 +15,7 @@ import com.metrolist.shared.listentogether.ListenTogetherPlayback
 import com.metrolist.shared.listentogether.ListenTogetherPresentationText
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherText
-import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.PlaybackReadiness
-import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -147,16 +145,10 @@ object AndroidListenTogetherManager {
             httpClient = createHttpClient(),
             playback = playback,
             resolver =
-                ListenTogetherTrackResolver { track ->
-                    runCatching { GlobalYouTubeRepository.instance.startRadio(track.id) }
-                        .getOrNull()
-                        .orEmpty()
-                        .firstOrNull { it.id == track.id }
-                        ?: track.toSongItem(
-                            fallbackArtist = getString(Res.string.unknown_artist),
-                            omitNonPositiveDuration = true,
-                        )
-                },
+                androidListenTogetherTrackResolver(
+                    metadata = { GlobalYouTubeRepository.instance.getSongMetadata(it) },
+                    fallbackArtist = { getString(Res.string.unknown_artist) },
+                ),
             monotonicClockMs = SystemClock::elapsedRealtime,
             wallClockMs = System::currentTimeMillis,
             timestampFormatter = { formatter.format(Instant.ofEpochMilli(it)) },

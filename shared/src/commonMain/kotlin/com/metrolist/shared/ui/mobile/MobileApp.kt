@@ -774,10 +774,9 @@ fun MobileApp(
                         }
                     },
                     bottomBar = {
-                        val positionMs by playerSession.currentPosition.collectAsState()
+                        val positionMs = playerSession.currentPosition.collectAsState()
                         playbackState.currentSong?.let { song ->
-                            val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
-                            val isLiked = likedSongs.any { it.id == song.id }
+                            val isLiked = SongLikeState.isLiked(song.id)
                             val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
                             Box(
                                 modifier =
@@ -808,7 +807,7 @@ fun MobileApp(
                                     song = song,
                                     isPlaying = playbackState.isPlaying,
                                     isLoading = playbackState.isLoading,
-                                    positionMs = positionMs,
+                                    positionMs = { positionMs.value },
                                     durationMs = playbackState.durationMs,
                                     isLiked = isLiked,
                                     onLike = { SongLikeState.toggleLike(song) },

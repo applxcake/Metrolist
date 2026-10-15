@@ -8,12 +8,35 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackPersistencePolicyTest {
+    @Test
+    fun destructionWaitIsBoundedWithoutCancellingTheFinalWriter() =
+        runTest {
+            val release = CompletableDeferred<Unit>()
+            var persisted = false
+            val checkpoint =
+                backgroundScope.launch {
+                    release.await()
+                    persisted = true
+                }
+            awaitFinalPlaybackCheckpoint(checkpoint)
+            assertEquals(3_000L, testScheduler.currentTime)
+            assertTrue(checkpoint.isActive)
+            assertFalse(persisted)
+            release.complete(Unit)
+            checkpoint.join()
+            assertTrue(persisted)
+            awaitFinalPlaybackCheckpoint(checkpoint)
+            awaitFinalPlaybackCheckpoint(null)
+            assertEquals(3_000L, testScheduler.currentTime)
+        }
+
     @Test
     fun restorationProtectsSavedQueueBeforeStartupAndUntilItFinishes() =
         runBlocking {

@@ -275,4 +275,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ミリ秒</string>
+    <string name="lyrics_offset_increase">+%1$d ミリ秒</string>
+    <string name="milliseconds_unit">ミリ秒</string>
+    <string name="playlist_add_progress">%2$d 曲中 %1$d 曲を処理しました</string>
+    <string name="playlist_add_stopped">%1$d 曲は追加済み、またはすでに存在します。%2$d 曲は追加を確認できていません。追加済みの曲は保持されています。</string>
+    <string name="playlist_add_uncertain">最後のリクエストは成功している可能性があります。再試行する前にプレイリストを確認してください。</string>
+    <string name="upload_sign_in_required">曲をアップロードする前に YouTube Music にログインしてください。</string>
+    <string name="upload_unsupported_type">対応していないファイル形式です。mp3、m4a、wma、flac、ogg を使用してください。</string>
+    <string name="upload_empty_file">選択したファイルが空か、サイズを取得できません。</string>
+    <string name="upload_too_large">YouTube Music にアップロードするファイルは 300 MB 未満である必要があります。</string>
+    <string name="upload_http_error">アップロードに失敗しました（%1$d）。</string>
 </resources>

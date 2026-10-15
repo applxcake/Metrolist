@@ -1014,4 +1014,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">%1$d daripada %2$d trek telah diproses</string>
+    <string name="playlist_add_stopped">%1$d trek telah ditambah atau sudah ada; penambahan %2$d trek masih belum disahkan. Trek yang berjaya ditambah telah dikekalkan.</string>
+    <string name="playlist_add_uncertain">Permintaan terakhir mungkin telah berjaya. Semak senarai main sebelum mencuba lagi.</string>
+    <string name="upload_sign_in_required">Log masuk ke YouTube Music sebelum memuat naik lagu.</string>
+    <string name="upload_unsupported_type">Jenis fail tidak disokong. Gunakan mp3, m4a, wma, flac atau ogg.</string>
+    <string name="upload_empty_file">Fail yang dipilih kosong atau saiznya tidak tersedia.</string>
+    <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
+    <string name="upload_http_error">Muat naik gagal (%1$d).</string>
 </resources>

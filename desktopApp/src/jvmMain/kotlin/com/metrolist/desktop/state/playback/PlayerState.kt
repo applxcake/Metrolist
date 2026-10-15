@@ -1796,7 +1796,7 @@ object PlayerState {
         syncSession.setTitle(title)
     }
 
-    fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
+    fun isLiked(songId: String): Boolean = SongLikeState.isLiked(songId)
 
     fun isDisliked(songId: String): Boolean = SongLikeState.isDisliked(songId)
 
@@ -2618,15 +2618,16 @@ object PlayerState {
             return
         }
         val totalMs = minutes * 60 * 1000L
+        val deadline = SleepTimerDeadline(totalMs)
         sleepTimerTimeLeftMs = totalMs
         sleepTimerJob =
             scope.launch {
                 while (sleepTimerTimeLeftMs > 0) {
                     delay(500L.milliseconds)
-                    sleepTimerTimeLeftMs = (sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
+                    sleepTimerTimeLeftMs = deadline.remainingMs()
                     // Fade out in last 60 seconds
-                    if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
-                        val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
+                    if (fadeOut) {
+                        val fadeFraction = (sleepTimerTimeLeftMs.toFloat() / 60_000f).coerceIn(0f, 1f)
                         player.setSleepTimerGain(fadeFraction)
                         updateVideoAudioRouting()
                     }
@@ -2883,6 +2884,11 @@ object PlayerState {
         songs: List<SongItem>,
         onResult: (Result<Unit>) -> Unit,
     ) = library.addToPlaylist(playlistId, songs, onResult)
+
+    val playlistAddCompleted get() = library.playlistAddCompleted
+    val playlistAddTotal get() = library.playlistAddTotal
+
+    fun cancelPlaylistAddition() = library.cancelPlaylistAddition()
 
     fun dismissAddToPlaylist() = library.dismissAddToPlaylist()
 

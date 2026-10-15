@@ -2071,4 +2071,15 @@
     <string name="file_size_unit_terabyte">Tt</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Käsitelty %1$d/%2$d kappaletta</string>
+    <string name="playlist_add_stopped">%1$d kappaletta on lisätty tai jo soittolistalla; %2$d kappaleen lisäystä ei ole vielä vahvistettu. Lisätyt kappaleet säilytettiin.</string>
+    <string name="playlist_add_uncertain">Viimeisin pyyntö on saattanut onnistua. Tarkista soittolista ennen kuin yrität uudelleen.</string>
+    <string name="upload_sign_in_required">Kirjaudu sisään YouTube Musiciin ennen kappaleiden lähettämistä.</string>
+    <string name="upload_unsupported_type">Tiedostotyyppiä ei tueta. Käytä mp3-, m4a-, wma-, flac- tai ogg-muotoa.</string>
+    <string name="upload_empty_file">Valittu tiedosto on tyhjä tai sen koko ei ole saatavilla.</string>
+    <string name="upload_too_large">YouTube Musiciin lähetettävien tiedostojen on oltava pienempiä kuin 300 Mt.</string>
+    <string name="upload_http_error">Lähettäminen epäonnistui (%1$d).</string>
 </resources>

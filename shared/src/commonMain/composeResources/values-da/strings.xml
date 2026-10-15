@@ -106,4 +106,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Behandlet %1$d af %2$d sange</string>
+    <string name="playlist_add_stopped">%1$d sange er tilføjet eller findes allerede; tilføjelsen af %2$d sange er stadig ubekræftet. De tilføjede sange er bevaret.</string>
+    <string name="playlist_add_uncertain">Den seneste anmodning kan være lykkedes. Tjek afspilningslisten, før du prøver igen.</string>
+    <string name="upload_sign_in_required">Log ind på YouTube Music, før du uploader sange.</string>
+    <string name="upload_unsupported_type">Filtypen understøttes ikke. Brug mp3, m4a, wma, flac eller ogg.</string>
+    <string name="upload_empty_file">Den valgte fil er tom, eller dens størrelse er ikke tilgængelig.</string>
+    <string name="upload_too_large">Filer, der uploades til YouTube Music, skal være mindre end 300 MB.</string>
+    <string name="upload_http_error">Upload mislykkedes (%1$d).</string>
 </resources>

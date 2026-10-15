@@ -6,10 +6,10 @@
 package com.metrolist.shared.api.lyrics
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class LrcLibResponse(
@@ -26,6 +26,7 @@ data class LrcLibResponse(
 class LrcLibLyricsProvider(
     private val httpClient: HttpClient,
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
     private val baseUrl = "https://lrclib.net/api"
 
     suspend fun getLyrics(
@@ -33,31 +34,29 @@ class LrcLibLyricsProvider(
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? =
-        try {
-            val response: List<LrcLibResponse> =
-                httpClient
-                    .get("$baseUrl/search") {
-                        parameter("track_name", title)
-                        parameter("artist_name", artist)
-                        if (album != null) parameter("album_name", album)
-                        if (duration != null) parameter("duration", duration / 1000)
-                    }.body()
+    ): String? {
+        val responseText =
+            httpClient
+                .prepareGet("$baseUrl/search") {
+                    parameter("track_name", title)
+                    parameter("artist_name", artist)
+                    if (album != null) parameter("album_name", album)
+                    if (duration != null) parameter("duration", duration / 1000)
+                }.readLyricsText() ?: return null
 
-            val best = response.firstOrNull() ?: return null
+        val response = json.decodeFromString<List<LrcLibResponse>>(responseText)
+        val best = response.firstOrNull() ?: return null
 
-            val synced = best.syncedLyrics?.takeIf { it.isNotBlank() }
-            if (synced != null) {
-                lrcToMlx(synced, title, artist)
-            } else {
-                val plain = best.plainLyrics?.takeIf { it.isNotBlank() } ?: return null
-                MlxBuilder()
-                    .meta("LrcLib")
-                    .song(title = title, artist = artist)
-                    .apply { plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
-                    .build()
-            }
-        } catch (_: Exception) {
-            null
+        val synced = best.syncedLyrics?.takeIf { it.isNotBlank() }
+        return if (synced != null) {
+            lrcToMlx(synced, title, artist)
+        } else {
+            val plain = best.plainLyrics?.takeIf { it.isNotBlank() } ?: return null
+            MlxBuilder()
+                .meta("LrcLib")
+                .song(title = title, artist = artist)
+                .apply { plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
+                .build()
         }
+    }
 }

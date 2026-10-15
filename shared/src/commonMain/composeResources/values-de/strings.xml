@@ -2077,4 +2077,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">%1$d von %2$d Songs verarbeitet</string>
+    <string name="playlist_add_stopped">%1$d Songs hinzugefügt oder bereits vorhanden; bei %2$d Songs ist das Hinzufügen noch unbestätigt. Erfolgreich hinzugefügte Songs wurden beibehalten.</string>
+    <string name="playlist_add_uncertain">Die letzte Anfrage war möglicherweise erfolgreich. Prüfe die Playlist, bevor du es erneut versuchst.</string>
+    <string name="upload_sign_in_required">Melde dich bei YouTube Music an, bevor du Songs hochlädst.</string>
+    <string name="upload_unsupported_type">Nicht unterstützter Dateityp. Verwende mp3, m4a, wma, flac oder ogg.</string>
+    <string name="upload_empty_file">Die ausgewählte Datei ist leer oder ihre Größe ist nicht verfügbar.</string>
+    <string name="upload_too_large">Dateien zum Hochladen auf YouTube Music müssen kleiner als 300 MB sein.</string>
+    <string name="upload_http_error">Hochladen fehlgeschlagen (%1$d).</string>
 </resources>

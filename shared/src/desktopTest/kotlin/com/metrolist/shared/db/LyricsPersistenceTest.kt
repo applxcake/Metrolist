@@ -1,5 +1,6 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.MlxBuilder
@@ -15,6 +16,8 @@ import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -30,6 +33,60 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
+    @Test
+    fun transientLrcLibFailureIsNotPersistedAndNextLookupCanSucceed() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-provider-failure", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var fail = true
+            val client =
+                HttpClient(
+                    MockEngine {
+                        if (fail) {
+                            respond("outage", HttpStatusCode.ServiceUnavailable)
+                        } else {
+                            respond(
+                                """[{"id":1,"name":"Song","artistName":"Artist","duration":180,"instrumental":false,"syncedLyrics":"[00:12]A recovered lyric"}]""",
+                            )
+                        }
+                    },
+                )
+            try {
+                val provider = LrcLibLyricsProvider(client)
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                        ): LyricsWithProvider? {
+                            if (provider != LyricsProvider.LRCLIB) return null
+                            return providerLyrics(title, artist, duration)
+                        }
+
+                        private suspend fun providerLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                        ) = provider.getLyrics(title, artist, duration)?.let { LyricsWithProvider(it, "LrcLib") }
+                    }
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                assertNull(repository.getLyrics("song", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.LRCLIB)))
+                assertNull(database.dao().cachedLyrics("song"))
+                fail = false
+                assertTrue(repository.getLyrics("song", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.LRCLIB)) != null)
+                assertTrue(database.dao().cachedLyrics("song") != null)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun providerFixturesAreRefetchedWithoutCachingAMissAndCustomLyricsArePreserved() =
         runBlocking {

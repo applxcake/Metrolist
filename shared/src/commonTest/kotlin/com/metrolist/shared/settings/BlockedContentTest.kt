@@ -22,6 +22,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BlockedContentTest {
+    @Test
+    fun itemShelvesCanShareOneImmutableBlockSnapshot() {
+        Settings.shared.blockedSongIds = "blocked"
+        val snapshot = BlockedContent.snapshot()
+        Settings.shared.blockedSongIds = "clean"
+        val items = listOf(song("blocked"), song("clean"))
+        assertEquals(listOf("clean"), BlockedContent.filterItems(items, snapshot).map { it.id })
+        assertEquals(listOf("clean"), BlockedContent.filterItemSections(mapOf("Songs" to items), snapshot).getValue("Songs").map { it.id })
+        assertEquals(listOf("blocked"), BlockedContent.filterItems(items).map { it.id })
+    }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

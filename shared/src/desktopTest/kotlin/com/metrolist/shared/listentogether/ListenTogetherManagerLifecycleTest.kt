@@ -35,6 +35,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -43,6 +44,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -58,6 +62,37 @@ import io.ktor.server.cio.CIO as ServerCIO
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
 class ListenTogetherManagerLifecycleTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun disconnectedObserversDoNotSchedulePolling() =
+        runTest {
+            val client = HttpClient(MockEngine { error("No request expected") })
+            val manager =
+                ListenTogetherManager(
+                    callerScope = this,
+                    httpClient = client,
+                    playback = FakePlayback(),
+                    resolver = ListenTogetherTrackResolver { null },
+                    monotonicClockMs = { currentTime },
+                    wallClockMs = { currentTime },
+                    timestampFormatter = { "time" },
+                    sessionPersistenceEnabled = false,
+                )
+            try {
+                advanceUntilIdle()
+                assertEquals(500L, currentTime)
+                manager.setGuestRoomStateForTesting()
+                advanceUntilIdle()
+                assertEquals(500L, currentTime)
+                manager.setGuestRoomStateForTesting(inRoom = false)
+                advanceUntilIdle()
+                assertEquals(500L, currentTime)
+            } finally {
+                manager.close()
+                client.close()
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -489,6 +524,15 @@ class ListenTogetherManagerLifecycleTest {
                 }
                 assertFalse(playback.playing.value)
                 assertTrue(actions.value.none { it.action == PlaybackActions.PLAY })
+
+                val enriched = song.copy(title = "Updated upcoming title")
+                playback.queue.value = listOf(song, enriched)
+                manager.publishHostPlaybackChange(trackChanged = false)
+                withTimeout(5_000L.milliseconds) {
+                    actions.first { messages ->
+                        messages.any { it.action == PlaybackActions.SYNC_QUEUE && it.queue?.singleOrNull()?.title == enriched.title }
+                    }
+                }
 
                 // The song StateFlow remains equal; only the actual playback occurrence changes.
                 playback.queueIndex = 1

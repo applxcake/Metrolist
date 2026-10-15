@@ -6,9 +6,8 @@
 package com.metrolist.shared.api.lyrics
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.prepareGet
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -31,48 +30,44 @@ class SimpMusicLyricsProvider(
         videoId: String,
         duration: Long? = null,
     ): String? {
-        return try {
-            val responseText =
-                httpClient
-                    .get("$baseUrl/$videoId") {
-                        header("User-Agent", "SimpMusicLyrics/1.0")
-                        header("Accept", "application/json")
-                    }.bodyAsText()
+        val responseText =
+            httpClient
+                .prepareGet("$baseUrl/$videoId") {
+                    header("User-Agent", "SimpMusicLyrics/1.0")
+                    header("Accept", "application/json")
+                }.readLyricsText() ?: return null
 
-            if (responseText.isBlank()) return null
-            val root = json.parseToJsonElement(responseText).jsonObject
-            if (root["type"]?.jsonPrimitive?.content != "success") return null
+        check(responseText.isNotBlank()) { "Empty lyrics response" }
+        val root = json.parseToJsonElement(responseText).jsonObject
+        check(root["type"]?.jsonPrimitive?.content == "success") { "Lyrics lookup failed" }
 
-            val data = root["data"]?.jsonArray ?: return null
-            if (data.isEmpty()) return null
+        val data = checkNotNull(root["data"]?.jsonArray) { "Missing lyrics data" }
+        if (data.isEmpty()) return null
 
-            val tracks =
-                if (duration != null && duration > 0) {
-                    val dSec = (duration / 1000).toInt()
-                    val filtered = data.filter { abs((it.jsonObject["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0) - dSec) <= 10 }
-                    filtered.ifEmpty { data.toList() }
-                } else {
-                    data.toList()
-                }
+        val tracks =
+            if (duration != null && duration > 0) {
+                val dSec = (duration / 1000).toInt()
+                val filtered = data.filter { abs((it.jsonObject["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0) - dSec) <= 10 }
+                filtered.ifEmpty { data.toList() }
+            } else {
+                data.toList()
+            }
 
-            val best =
-                if (duration != null) {
-                    val dSec = (duration / 1000).toInt()
-                    tracks.minByOrNull { abs((it.jsonObject["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0) - dSec) }
-                } else {
-                    tracks.firstOrNull() ?: return null
-                }
+        val best =
+            if (duration != null) {
+                val dSec = (duration / 1000).toInt()
+                tracks.minByOrNull { abs((it.jsonObject["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0) - dSec) }
+            } else {
+                tracks.firstOrNull() ?: return null
+            }
 
-            val obj = best!!.jsonObject
-            val rawLyrics =
-                obj["richSyncLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                    ?: obj["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                    ?: return null
+        val obj = best!!.jsonObject
+        val rawLyrics =
+            obj["richSyncLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: obj["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return null
 
-            lrcToMlx(rawLyrics.removeNoobSyncCredit(), null, null)
-        } catch (_: Exception) {
-            null
-        }
+        return lrcToMlx(rawLyrics.removeNoobSyncCredit(), null, null)
     }
 
     private fun String.removeNoobSyncCredit(): String =

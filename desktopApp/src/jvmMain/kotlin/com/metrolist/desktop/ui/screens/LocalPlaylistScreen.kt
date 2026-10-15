@@ -81,12 +81,14 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.localizedErrorMessage
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.StoredPlaylistContent
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -254,11 +256,11 @@ private fun UploadedPlaylistScreen() {
     var uploadError by remember { mutableStateOf<String?>(null) }
 
     suspend fun refresh() {
-        songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500) }
+        songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow() }
     }
 
     LaunchedEffect(Unit) {
-        runCatching { refresh() }.onFailure { uploadError = it.message ?: uploadFailed }
+        runCatching { refresh() }.onFailure { uploadError = uploadFailed }
         isLoading = false
     }
     if (isLoading) {
@@ -282,21 +284,21 @@ private fun UploadedPlaylistScreen() {
                 scope.launch {
                     isUploading = true
                     uploadError = null
-                    val result =
-                        runCatching {
+                    try {
+                        val result =
                             withContext(Dispatchers.IO) {
                                 GlobalYouTubeRepository.instance.uploadSong(file.name, file.length()) {
                                     file.inputStream().toByteReadChannel(Dispatchers.IO)
                                 }
                             }
-                        }
-                    result
-                        .onSuccess {
-                            if (it.success) refresh() else uploadError = it.errorMessage ?: uploadFailed
-                        }.onFailure {
-                            uploadError = it.message ?: uploadFailed
-                        }
-                    isUploading = false
+                        if (result.success) refresh() else uploadError = result.localizedErrorMessage()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        uploadError = uploadFailed
+                    } finally {
+                        isUploading = false
+                    }
                 }
             }
         },

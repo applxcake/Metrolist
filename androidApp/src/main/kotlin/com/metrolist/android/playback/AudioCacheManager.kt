@@ -39,8 +39,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +54,6 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -104,7 +103,7 @@ internal suspend fun <T> withSabrDownloadControl(
         val cancellation =
             control?.let {
                 launch {
-                    while (!control.isCancelled) delay(100)
+                    control.awaitCancellation()
                     throw IOException("Download cancelled")
                 }
             }
@@ -151,6 +150,18 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
             entry.kind == KIND_DOWNLOAD && !audioMissing(entry.filePath)
+        }
+
+    suspend fun downloadedIds(songIds: Collection<String>): Set<String> =
+        withContext(Dispatchers.IO) {
+            val candidates = songIds.toSet()
+            if (candidates.isEmpty()) return@withContext emptySet()
+            database
+                .dao()
+                .cachedAudioByKind(KIND_DOWNLOAD)
+                .first()
+                .filter { it.songId in candidates && !audioMissing(it.filePath) }
+                .mapTo(mutableSetOf()) { it.songId }
         }
 
     suspend fun isCached(songId: String): Boolean =
@@ -549,6 +560,7 @@ class AudioCacheManager(
                 null
             }
         contentLength?.let { validateDownloadSize(tempFile, it) }
+        val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
         client.newCall(buildRequest(resource, boundedRange)).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body
@@ -569,11 +581,7 @@ class AudioCacheManager(
                         check(downloadedBytes + read <= maxAllowedBytes) {
                             "Audio download exceeded the expected size"
                         }
-                        check(
-                            (tempFile.parentFile?.usableSpace ?: 0L) > read + MIN_FREE_SPACE_BYTES,
-                        ) {
-                            "Insufficient space for audio download"
-                        }
+                        spaceBudget.beforeWrite(read)
                         output.write(buffer, 0, read)
                         downloadedBytes += read
                         if (downloadedBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
@@ -613,6 +621,7 @@ class AudioCacheManager(
             RandomAccessFile(tempFile, "rw").use { it.setLength(totalBytes) }
         }
         val downloadedBytes = AtomicLong(0L)
+        val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
         val mimeType = arrayOf(probe?.mimeType)
 
         coroutineScope {
@@ -635,6 +644,7 @@ class AudioCacheManager(
                                 end = end,
                                 totalBytes = totalBytes,
                                 downloadedBytes = downloadedBytes,
+                                spaceBudget = spaceBudget,
                                 control = control,
                                 onProgress = onProgress,
                             )?.let { chunkMimeType ->
@@ -676,6 +686,7 @@ class AudioCacheManager(
         end: Long,
         totalBytes: Long,
         downloadedBytes: AtomicLong,
+        spaceBudget: DownloadSpaceBudget,
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): String? {
@@ -701,11 +712,7 @@ class AudioCacheManager(
                         val read = input.read(buffer)
                         if (read == -1) break
                         check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
-                        check(
-                            (tempFile.parentFile?.usableSpace ?: 0L) > read + MIN_FREE_SPACE_BYTES,
-                        ) {
-                            "Insufficient space for audio download"
-                        }
+                        spaceBudget.beforeWrite(read)
                         output.write(buffer, 0, read)
                         chunkBytes += read
                         val currentBytes = downloadedBytes.addAndGet(read.toLong())
@@ -1045,30 +1052,45 @@ internal class DownloadTransferException(
 ) : Exception(cause.message, cause)
 
 class AudioDownloadControl {
-    @Volatile
-    var isPaused: Boolean = false
-        private set
+    private enum class State { ACTIVE, PAUSED, CANCELLED }
 
-    @Volatile
-    var isCancelled: Boolean = false
-        private set
+    private val state = MutableStateFlow(State.ACTIVE)
+    val isPaused: Boolean get() = state.value == State.PAUSED
+    val isCancelled: Boolean get() = state.value == State.CANCELLED
 
     fun pause() {
-        isPaused = true
+        state.compareAndSet(State.ACTIVE, State.PAUSED)
     }
 
     fun resume() {
-        isPaused = false
+        state.compareAndSet(State.PAUSED, State.ACTIVE)
     }
 
     fun cancel() {
-        isCancelled = true
-        isPaused = false
+        state.value = State.CANCELLED
     }
 
     suspend fun awaitIfPaused() {
-        while (isPaused && !isCancelled) {
-            delay(250.milliseconds)
+        if (isPaused) state.first { it != State.PAUSED }
+    }
+
+    internal suspend fun awaitCancellation() {
+        state.first { it == State.CANCELLED }
+    }
+}
+
+internal class DownloadSpaceBudget(
+    private val reserveBytes: Long,
+    private val usableSpace: () -> Long,
+) {
+    private var remainingBytes = 0L
+
+    @Synchronized
+    fun beforeWrite(bytes: Int) {
+        if (remainingBytes < bytes) {
+            remainingBytes = minOf(8L * 1024 * 1024, usableSpace() - reserveBytes - 1)
         }
+        check(remainingBytes >= bytes) { "Insufficient space for audio download" }
+        remainingBytes -= bytes
     }
 }

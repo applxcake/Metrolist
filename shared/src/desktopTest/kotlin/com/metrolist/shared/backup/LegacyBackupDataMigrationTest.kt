@@ -100,6 +100,11 @@ class LegacyBackupDataMigrationTest {
             51,
             tables + setOf("import_track_match", "history_snapshot", "history_provenance", "history_import_policy"),
         )
+        requireSupportedBackupDatabaseTables(
+            55,
+            tables +
+                setOf("import_track_match", "history_snapshot", "history_provenance", "history_import_policy", "history_stat_exclusion"),
+        )
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(51, tables + "import_track_match") }
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(50, tables) }
         requireSupportedBackupDatabaseTables(1, setOf("song", "artist", "playlist", "playlist_song"))

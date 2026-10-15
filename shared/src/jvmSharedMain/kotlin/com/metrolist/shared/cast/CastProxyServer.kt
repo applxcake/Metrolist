@@ -2,6 +2,8 @@ package com.metrolist.shared.cast
 
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.utils.Logger
+import okhttp3.Call
 import okhttp3.Request
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -9,10 +11,15 @@ import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -42,10 +49,20 @@ internal fun parseByteRange(
     return end.takeIf { it >= start }?.let { ByteRange(start, it) }
 }
 
-internal fun runCastProxyWorker(block: () -> Unit) {
+internal fun runCastProxyWorker(
+    isClosed: () -> Boolean = { false },
+    block: () -> Unit,
+) {
     try {
         block()
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        val kind = error.javaClass.simpleName
+        if (isClosed() || error is SocketException || error is SocketTimeoutException || error is InterruptedException) {
+            Logger.d("CastProxy", "Client worker stopped ($kind)")
+        } else {
+            // Exception messages can contain signed upstream URLs or the proxy token.
+            Logger.w("CastProxy", "Client worker failed ($kind)")
+        }
     }
 }
 
@@ -61,9 +78,16 @@ internal class CastProxyServer(
         runCatching { ServerSocket(0, PROXY_BACKLOG, localAddress) }
             .getOrElse { ServerSocket(0, PROXY_BACKLOG) }
     private val workers =
-        Executors.newFixedThreadPool(4) { runnable ->
-            Thread(runnable, "cast-media-proxy").apply { isDaemon = true }
-        }
+        ThreadPoolExecutor(
+            4,
+            4,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(PROXY_BACKLOG),
+            { runnable -> Thread(runnable, "cast-media-proxy").apply { isDaemon = true } },
+        )
+    private val sockets = ConcurrentHashMap.newKeySet<Socket>()
+    private val calls = ConcurrentHashMap.newKeySet<Call>()
     private val client =
         sharedOkHttpClient
             .newBuilder()
@@ -84,7 +108,26 @@ internal class CastProxyServer(
         thread(name = "cast-media-accept", isDaemon = true) {
             while (!closed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break
-                workers.execute { runCastProxyWorker { handle(socket) } }
+                if (!isAllowedClient(socket.inetAddress)) {
+                    runCatching { socket.close() }
+                    continue
+                }
+                sockets.add(socket)
+                if (closed) {
+                    closeClient(socket)
+                    break
+                }
+                try {
+                    workers.execute {
+                        try {
+                            runCastProxyWorker(isClosed = { closed }) { handle(socket) }
+                        } finally {
+                            closeClient(socket)
+                        }
+                    }
+                } catch (_: RejectedExecutionException) {
+                    closeClient(socket)
+                }
             }
         }
     }
@@ -159,26 +202,37 @@ internal class CastProxyServer(
         media.resource.headers.forEach { (name, value) ->
             if (!name.equals("Range", ignoreCase = true)) builder.header(name, value)
         }
-        client.newCall(builder.build()).execute().use { response ->
-            val body = response.body
-            if (response.code != 206 && !(response.code == 200 && range.start == 0L)) {
-                writeError(socket, 502, "Bad Gateway")
+        val call = client.newCall(builder.build())
+        calls.add(call)
+        try {
+            if (closed) {
+                call.cancel()
                 return
             }
-            socket.soTimeout = 0
-            val output = BufferedOutputStream(socket.getOutputStream())
-            writeHeaders(output, if (partialResponse) 206 else 200, range, partialResponse)
-            body.byteStream().use { source ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var remaining = range.length
-                while (remaining > 0L) {
-                    val count = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    remaining -= count
+            call.execute().use { response ->
+                val body = response.body
+                if (response.code != 206 && !(response.code == 200 && range.start == 0L)) {
+                    Logger.w("CastProxy", "Upstream rejected range request (HTTP ${response.code})")
+                    writeError(socket, 502, "Bad Gateway")
+                    return
                 }
-                output.flush()
+                socket.soTimeout = 0
+                val output = BufferedOutputStream(socket.getOutputStream())
+                writeHeaders(output, if (partialResponse) 206 else 200, range, partialResponse)
+                body.byteStream().use { source ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var remaining = range.length
+                    while (remaining > 0L) {
+                        val count = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        remaining -= count
+                    }
+                    output.flush()
+                }
             }
+        } finally {
+            calls.remove(call)
         }
     }
 
@@ -232,10 +286,17 @@ internal class CastProxyServer(
         output.flush()
     }
 
+    private fun closeClient(socket: Socket) {
+        runCatching { socket.close() }
+        sockets.remove(socket)
+    }
+
     override fun close() {
         closed = true
         runCatching { server.close() }
         workers.shutdownNow()
+        sockets.forEach(::closeClient)
+        calls.forEach(Call::cancel)
     }
 }
 

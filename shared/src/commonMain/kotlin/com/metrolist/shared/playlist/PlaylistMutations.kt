@@ -104,20 +104,23 @@ suspend fun removeSongsFromStoredPlaylist(
         val matchedEntities = matchedPairs.mapNotNull { it.second }
         if (matchedEntities.isNotEmpty()) {
             val targetLocalId = entity?.id ?: localId
-            matchedEntities.sortedByDescending { it.map.position }.forEach { entry ->
-                database.dao().delete(entry.map)
-                database.dao().decrementPositionsAfter(targetLocalId, entry.map.position)
-            }
-            if (entity != null && entity.remoteSongCount != null) {
-                val updatedCount = (entity.remoteSongCount - matchedEntities.size).coerceAtLeast(0)
-                database.dao().update(
-                    entity.copy(
-                        remoteSongCount = updatedCount,
-                        lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                    ),
-                )
-            } else {
-                database.dao().updatePlaylistLastUpdated(targetLocalId)
+            playlistAddMutex.withLock {
+                database.withDatabaseTransaction {
+                    val dao = database.dao()
+                    val currentEntity = dao.findPlaylistEntity(targetLocalId) ?: return@withDatabaseTransaction
+                    val occurrenceIds = matchedEntities.mapTo(mutableSetOf()) { it.map.id }
+                    val currentMappings = dao.playlistSongMaps(targetLocalId, 0).filter { it.id in occurrenceIds }
+                    currentMappings.sortedByDescending { it.position }.forEach { mapping ->
+                        dao.delete(mapping)
+                        dao.decrementPositionsAfter(targetLocalId, mapping.position)
+                    }
+                    dao.update(
+                        currentEntity.copy(
+                            remoteSongCount = currentEntity.remoteSongCount?.let { (it - currentMappings.size).coerceAtLeast(0) },
+                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -351,8 +354,8 @@ suspend fun addSongToStoredPlaylist(
                 val dao = database.dao()
                 dao.upsertHistorySong(song)
                 val currentEntity = checkNotNull(dao.findPlaylistEntity(targetLocalId))
-                val existingSongs = dao.playlistSongs(targetLocalId).first()
-                val nextPosition = existingSongs.size
+                val nextPosition = dao.nextPlaylistPosition(targetLocalId)
+                val currentCount = currentEntity.remoteSongCount ?: dao.localPlaylistSongCount(targetLocalId)
                 dao.insert(
                     PlaylistSongMap(
                         playlistId = targetLocalId,
@@ -362,7 +365,7 @@ suspend fun addSongToStoredPlaylist(
                 )
                 dao.update(
                     currentEntity.copy(
-                        remoteSongCount = (currentEntity.remoteSongCount ?: nextPosition) + 1,
+                        remoteSongCount = currentCount + 1,
                         lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                     ),
                 )

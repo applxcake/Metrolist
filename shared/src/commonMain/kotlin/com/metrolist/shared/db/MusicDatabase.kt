@@ -22,6 +22,7 @@ import com.metrolist.shared.db.entities.FormatEntity
 import com.metrolist.shared.db.entities.HistoryImportPolicy
 import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
+import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.db.entities.ImportTrackMatch
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.PlayCountEntity
@@ -40,7 +41,14 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 54
+const val DATABASE_VERSION = 55
+
+// Adds the index in place; a Room-generated rebuild of event would cascade-delete its children.
+internal val MIGRATION_54_55_SQL =
+    listOf(
+        "CREATE INDEX IF NOT EXISTS index_event_timestamp ON event(timestamp)",
+        "CREATE TABLE IF NOT EXISTS history_stat_exclusion (kind TEXT NOT NULL, value TEXT NOT NULL, encodedValue TEXT NOT NULL, PRIMARY KEY(kind, value))",
+    )
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -178,6 +186,7 @@ internal val MIGRATION_53_54_SQL =
         LyricsEntity::class,
         Event::class,
         HistorySnapshot::class,
+        HistoryStatExclusion::class,
         HistoryProvenance::class,
         HistoryImportPolicy::class,
         RelatedSongMap::class,

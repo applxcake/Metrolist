@@ -144,3 +144,5 @@ val LibraryPinchColumnsKey = "library_pinch_columns"
 val LibrarySortingByFilterKey = "library_sorting_by_filter"
 val LibrarySortDirectionKey = "library_sort_direction"
 val GridItemSizeKey = "grid_item_size"
+
+val PersistentPlaybackPositionKey = "persistentPlaybackPosition"

@@ -14,6 +14,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,7 +94,7 @@ class SearchViewModel(
         if (newQuery.length >= 2) {
             suggestionsJob =
                 scope.launch {
-                    kotlinx.coroutines.delay(300L.milliseconds)
+                    delay(300L.milliseconds)
                     val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
                     if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                         _uiState.update { state ->

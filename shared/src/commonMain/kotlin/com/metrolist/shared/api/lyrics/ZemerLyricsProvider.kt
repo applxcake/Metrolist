@@ -5,12 +5,11 @@
 
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -52,25 +51,26 @@ class ZemerLyricsProvider(
         videoId: String,
         title: String?,
         artist: String?,
-    ): String? =
-        try {
-            val resolved = resolve(videoId)
+    ): String? {
+        val resolved = resolve(videoId)
+        var failure: Exception? = null
+        val lyrics =
             resolved?.sources?.sortedBy { zemerSourceRank(it.type) }?.firstNotNullOfOrNull { source ->
-                val body =
-                    try {
-                        withTimeoutOrNull(SOURCE_TIMEOUT_MS.milliseconds) { fetchBody(source) }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-                body?.takeIf(::zemerHasBody)?.let { zemerBodyToMlx(it, title, artist, videoId) }
+                try {
+                    val body =
+                        withTimeoutOrNull(SOURCE_TIMEOUT_MS.milliseconds) { fetchBody(source) to true }
+                            ?: error("Lyrics source timed out")
+                    body.first?.takeIf(::zemerHasBody)?.let { zemerBodyToMlx(it, title, artist, videoId) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    failure = error
+                    null
+                }
             }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            null
-        }
+        if (lyrics == null) failure?.let { throw it }
+        return lyrics
+    }
 
     @Serializable
     internal data class ZemerSource(
@@ -95,12 +95,11 @@ class ZemerLyricsProvider(
 
     private suspend fun resolve(videoId: String): ZemerResolved? {
         val response =
-            httpClient.get("$baseUrl/lyrics/resolve") {
+            httpClient.prepareGet("$baseUrl/lyrics/resolve") {
                 parameter("videoId", videoId)
                 header(HttpHeaders.Accept, "application/json")
             }
-        if (response.status != HttpStatusCode.OK) return null
-        val body = response.bodyAsTextLimited(MAX_RESOLVE_BYTES) ?: return null
+        val body = response.readLyricsText(MAX_RESOLVE_BYTES) ?: return null
         return zemerJson.decodeFromString(ZemerResolved.serializer(), body)
     }
 
@@ -148,18 +147,17 @@ class ZemerLyricsProvider(
         url: String,
     ): String? {
         if (!isAllowedZemerSourceUrl(sourceType, url)) return null
-        val response = httpClient.get(url) { header(HttpHeaders.Accept, "text/html,application/json") }
-        return if (response.status == HttpStatusCode.OK) response.bodyAsTextLimited(MAX_SOURCE_BYTES) else null
+        val response = httpClient.prepareGet(url) { header(HttpHeaders.Accept, "text/html,application/json") }
+        return response.readLyricsText(MAX_SOURCE_BYTES)
     }
 
     private suspend fun zingLyricsHtml(trackId: Long): String? {
         val response =
-            httpClient.post("https://jewishmusic.fm:8443/graphql") {
+            httpClient.preparePost("https://jewishmusic.fm:8443/graphql") {
                 header(HttpHeaders.ContentType, "application/json")
                 setBody("""{"query":"{ track(where:{id:$trackId}){ heLyrics enLyrics } }"}""")
             }
-        if (response.status != HttpStatusCode.OK) return null
-        val body = response.bodyAsTextLimited(MAX_RESOLVE_BYTES) ?: return null
+        val body = response.readLyricsText(MAX_RESOLVE_BYTES) ?: return null
         val track =
             try {
                 zemerJson
@@ -168,8 +166,8 @@ class ZemerLyricsProvider(
                     ?.jsonObject
                     ?.get("track")
                     ?.jsonObject
-            } catch (_: Exception) {
-                null
+            } catch (error: Exception) {
+                throw error
             } ?: return null
         return track["heLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: track["enLyrics"]?.jsonPrimitive?.contentOrNull

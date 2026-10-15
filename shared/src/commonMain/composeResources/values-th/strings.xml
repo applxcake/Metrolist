@@ -275,4 +275,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d มิลลิวินาที</string>
+    <string name="lyrics_offset_increase">+%1$d มิลลิวินาที</string>
+    <string name="milliseconds_unit">มิลลิวินาที</string>
+    <string name="playlist_add_progress">ประมวลผลแล้ว %1$d จาก %2$d เพลง</string>
+    <string name="playlist_add_stopped">เพิ่มแล้วหรือมีอยู่แล้ว %1$d เพลง และยังยืนยันการเพิ่มอีก %2$d เพลงไม่ได้ เพลงที่เพิ่มสำเร็จยังคงอยู่</string>
+    <string name="playlist_add_uncertain">คำขอล่าสุดอาจสำเร็จแล้ว โปรดตรวจสอบเพลย์ลิสต์ก่อนลองอีกครั้ง</string>
+    <string name="upload_sign_in_required">เข้าสู่ระบบ YouTube Music ก่อนอัปโหลดเพลง</string>
+    <string name="upload_unsupported_type">ไม่รองรับไฟล์ประเภทนี้ โปรดใช้ mp3, m4a, wma, flac หรือ ogg</string>
+    <string name="upload_empty_file">ไฟล์ที่เลือกว่างเปล่าหรือไม่สามารถระบุขนาดได้</string>
+    <string name="upload_too_large">ไฟล์ที่อัปโหลดไปยัง YouTube Music ต้องมีขนาดเล็กกว่า 300 MB</string>
+    <string name="upload_http_error">อัปโหลดไม่สำเร็จ (%1$d)</string>
 </resources>

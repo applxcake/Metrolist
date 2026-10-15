@@ -98,14 +98,14 @@ public final class OpusDecoder
         && (initializationData.get(1).length != 8 || initializationData.get(2).length != 8)) {
       throw new OpusDecoderException("Invalid pre-skip or seek pre-roll");
     }
-    preSkipSamples = getPreSkipSamples(initializationData);
-    seekPreRollSamples = getSeekPreRollSamples(initializationData);
-    skipSamples = preSkipSamples;
-
     byte[] headerBytes = initializationData.get(0);
     if (headerBytes.length < 19) {
       throw new OpusDecoderException("Invalid header length");
     }
+    preSkipSamples = getPreSkipSamples(initializationData);
+    seekPreRollSamples = getSeekPreRollSamples(initializationData);
+    skipSamples = preSkipSamples;
+
     channelCount = getChannelCount(headerBytes);
     int gain = readSignedLittleEndian16(headerBytes, 16);
 
@@ -204,7 +204,7 @@ public final class OpusDecoder
             new CryptoException(opusGetErrorCode(nativeDecoderContext), message);
         return new OpusDecoderException(message, cause);
       } else {
-        return new OpusDecoderException("Decode error: " + opusGetErrorMessage(result));
+        return new OpusDecoderException("Decode error: " + opusGetErrorMessage(nativeDecoderContext));
       }
     }
 

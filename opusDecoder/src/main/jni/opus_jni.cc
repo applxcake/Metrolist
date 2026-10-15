@@ -96,11 +96,6 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
   const jint outputSize = kMaxOpusOutputPacketSizeSamples * byteSizePerSample *
                           context->channelCount;
 
-  env->CallObjectMethod(jOutputBuffer, outputBufferInit, jTimeUs, outputSize);
-  if (env->ExceptionCheck()) {
-    // Exception is thrown in Java when returning from the native call.
-    return -1;
-  }
   const jobject jOutputBufferData = env->CallObjectMethod(
       jOutputBuffer, outputBufferInit, jTimeUs, outputSize);
   if (env->ExceptionCheck()) {

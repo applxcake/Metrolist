@@ -40,6 +40,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
@@ -195,7 +195,7 @@ object DownloadManager {
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val enrichmentJobs = ConcurrentHashMap<String, Job>()
     private val metadataLock = Any()
-    private val json = Json { ignoreUnknownKeys = true }
+    private val metadataStore by lazy { DownloadMetadataStore(downloadMetadataFile) }
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadState>> = _downloadStates.asStateFlow()
@@ -234,14 +234,19 @@ object DownloadManager {
 
     init {
         val loaded =
-            readMetadata().filter { entry ->
-                isValidSongId(entry.songId) &&
-                    safePersistedFile(entry.audioFilePath)?.let { it.isFile && it.length() >= MIN_AUDIO_BYTES } == true
+            runCatching { synchronized(metadataLock) { metadataStore.load() } }.getOrElse {
+                AppLogger.error("DownloadManager", "Download catalog is unavailable; metadata changes are blocked until it can be read", it)
+                emptyList()
             }
-        _downloadedFiles.value = loaded
-        _downloadStates.value = loaded.associate { it.songId to DownloadState.DOWNLOADED }
+        _downloadedFiles.value = loaded.filter { isValidSongId(it.songId) }
+        _downloadStates.value =
+            loaded
+                .filter { entry ->
+                    isValidSongId(entry.songId) &&
+                        safePersistedFile(entry.audioFilePath)?.let { it.isFile && it.length() >= MIN_AUDIO_BYTES } == true
+                }.associate { it.songId to DownloadState.DOWNLOADED }
         scope.launch {
-            database?.let { restoreDownloadedSongs(it, loaded) }
+            database?.let { restoreDownloadedSongs(it, loaded.filter { entry -> isDownloaded(entry.songId) }) }
         }
     }
 
@@ -550,29 +555,9 @@ object DownloadManager {
         if (progress == null) it - songId else it + (songId to progress.coerceIn(0f, 1f))
     }
 
-    private fun readMetadata(): List<DownloadedFile> =
-        synchronized(metadataLock) {
-            if (!downloadMetadataFile.isFile) return@synchronized emptyList()
-            runCatching { json.decodeFromString<List<DownloadedFile>>(downloadMetadataFile.readText()) }.getOrDefault(
-                emptyList(),
-            )
-        }
-
-    private fun persistMetadata(files: List<DownloadedFile>) {
-        val temp = File(downloadMetadataFile.parentFile, "${downloadMetadataFile.name}.${System.nanoTime()}.tmp")
-        try {
-            temp.writeText(json.encodeToString(files))
-            check(promoteTempFile(temp, downloadMetadataFile, 1)) { "Failed to save download metadata" }
-        } finally {
-            temp.delete()
-        }
-    }
-
     private fun mutateMetadata(block: (MutableList<DownloadedFile>) -> Unit) =
         synchronized(metadataLock) {
-            val next = _downloadedFiles.value.toMutableList().also(block)
-            persistMetadata(next)
-            _downloadedFiles.value = next
+            _downloadedFiles.value = metadataStore.mutate(block).filter { isValidSongId(it.songId) }
         }
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
@@ -622,6 +607,7 @@ object DownloadManager {
                 var audioPath: String? = null
                 var thumbnailPath: String? = null
                 try {
+                    synchronized(metadataLock) { _downloadedFiles.value = metadataStore.load().filter { isValidSongId(it.songId) } }
                     updateState(song.id, DownloadState.QUEUED)
                     downloadSemaphore.withPermit {
                         updateState(song.id, DownloadState.DOWNLOADING)
@@ -669,7 +655,7 @@ object DownloadManager {
                                 if (attempt >= maxRetries) {
                                     throw e
                                 }
-                                kotlinx.coroutines.delay((1000L * attempt).milliseconds)
+                                delay((1000L * attempt).milliseconds)
                             }
                         }
 
@@ -849,6 +835,7 @@ object DownloadManager {
 
     private fun deleteStoredDownloads(ids: Set<String>) {
         synchronized(metadataLock) {
+            _downloadedFiles.value = metadataStore.load().filter { isValidSongId(it.songId) }
             cancelDownloadJobs(ids, activeJobs)
             cancelDownloadJobs(ids, enrichmentJobs)
             val failed = _downloadedFiles.value.filter { it.songId in ids && !deleteStoredFiles(it) }.mapTo(mutableSetOf()) { it.songId }

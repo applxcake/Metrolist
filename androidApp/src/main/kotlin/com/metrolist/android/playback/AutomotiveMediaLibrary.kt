@@ -368,11 +368,12 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 AutomotiveMediaIds.ALBUMS -> {
+                    val blockedArtistIds = BlockedContent.artistIds()
                     database
                         .dao()
                         .albumsByNameAsc()
                         .first()
-                        .filterNot { album -> album.artists.any { BlockedContent.isArtistBlocked(it.id) } }
+                        .filterNot { album -> album.artists.any { it.id.isNotBlank() && it.id in blockedArtistIds } }
                         .map { album ->
                             folder(
                                 mediaId = AutomotiveMediaIds.album(album.id),
@@ -385,11 +386,12 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 AutomotiveMediaIds.ARTISTS -> {
+                    val blockedArtistIds = BlockedContent.artistIds()
                     database
                         .dao()
                         .artistsByNameAsc()
                         .first()
-                        .filterNot { BlockedContent.isArtistBlocked(it.id) }
+                        .filterNot { it.id.isNotBlank() && it.id in blockedArtistIds }
                         .map { artist ->
                             folder(
                                 mediaId = AutomotiveMediaIds.artist(artist.id),
@@ -568,12 +570,13 @@ internal class AutomotiveMediaLibrary(
             }
         }
         if (request.focus == VoiceSearchFocus.ARTIST) {
+            val blockedArtistIds = BlockedContent.artistIds()
             val artists =
                 database
                     .dao()
                     .artistsByNameAsc()
                     .first()
-                    .filterNot { BlockedContent.isArtistBlocked(it.id) }
+                    .filterNot { it.id.isNotBlank() && it.id in blockedArtistIds }
                     .map { ArtistItem(it.id, it.title, it.thumbnailUrl) }
             request.bestMatch(artists)?.let { artist ->
                 val songs =

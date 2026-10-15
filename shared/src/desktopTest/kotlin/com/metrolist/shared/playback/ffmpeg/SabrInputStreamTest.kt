@@ -3,6 +3,7 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.innertubex.sabr.SabrChunk
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -25,9 +26,43 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SabrInputStreamTest {
+    @Test
+    fun supersededFailureCannotCompleteReplacementProducer() {
+        val input = SabrInputStream(mediaSize = null, streamFactory = { _, _ -> flow { awaitCancellation() } })
+        try {
+            val start =
+                SabrInputStream::class.java.getDeclaredMethod("startProducer", Long::class.javaPrimitiveType).apply {
+                    isAccessible =
+                        true
+                }
+            val generation = SabrInputStream::class.java.getDeclaredField("producerGeneration").apply { isAccessible = true }
+            val fail =
+                SabrInputStream::class.java.getDeclaredMethod("recordFailure", Long::class.javaPrimitiveType, Throwable::class.java).apply {
+                    isAccessible =
+                        true
+                }
+            val completed = SabrInputStream::class.java.getDeclaredField("completed").apply { isAccessible = true }
+            start.invoke(input, 0L)
+            val previous = generation.getLong(input)
+            start.invoke(input, 30_000L)
+            for (failure in listOf(IOException("old request"), CancellationException("old request"))) {
+                fail.invoke(input, previous, failure)
+                assertNull(input.streamFailure)
+                assertFalse(completed.getBoolean(input))
+            }
+            val failure = IOException("current request")
+            fail.invoke(input, generation.getLong(input), failure)
+            assertEquals(failure, input.streamFailure)
+            assertTrue(completed.getBoolean(input))
+        } finally {
+            input.close()
+        }
+    }
+
     @Test
     fun stalledInitialProducerTimesOut() {
         val input =

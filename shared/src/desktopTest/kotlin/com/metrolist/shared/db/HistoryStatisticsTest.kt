@@ -58,6 +58,11 @@ class HistoryStatisticsTest {
                 )
                 BlockedContent.blockArtist("edited-artist", "Tyler, The Creator")
                 assertEquals(HistoryTotals(10_002, 100_010L), db.historyStatisticsTotals(start, until, true))
+                Settings.shared.blockedSongIds = (0..1200).joinToString(",") { "blocked-$it" }
+                Settings.shared.blockedArtistIds = (0..1200).joinToString(",") { "artist-$it" }
+                assertEquals(HistoryTotals(10_002, 100_010L), db.historyStatisticsTotals(start, until, true))
+                assertEquals(10_002, db.historySongStatistics(start, until, true).sumOf { it.playCount })
+                assertEquals(10_002, db.historyTimeBuckets(start, until, false, false, true).sumOf { it.playCount })
                 Settings.shared.dislikedSongIds = "song"
                 assertEquals(HistoryTotals(0, 0L), db.historyStatisticsTotals(start, until, true))
             } finally {

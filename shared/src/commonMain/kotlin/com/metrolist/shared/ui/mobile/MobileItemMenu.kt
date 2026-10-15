@@ -100,7 +100,6 @@ internal fun MobileItemMenu(
     when (item) {
         is SongItem, is EpisodeItem -> {
             val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
-            val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
             val pin = rememberSpeedDialToggle(song, database)
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
@@ -119,7 +118,7 @@ internal fun MobileItemMenu(
                         songMediaMenuModel(
                             song = song,
                             onDismiss = { onDismiss() },
-                            isLiked = likedSongs.any { it.id == song.id },
+                            isLiked = SongLikeState.isLiked(song.id),
                             isDisliked = SongLikeState.isDisliked(song.id),
                             isPinned = pin.isPinned,
                             isGuest = isGuest,

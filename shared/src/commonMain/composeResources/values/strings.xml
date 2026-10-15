@@ -856,6 +856,8 @@
     <string name="devtools_description" translatable="false">InnerTubeX playback diagnostics</string>
     <!-- Translators: Label for devtools enabled in the About screen. -->
     <string name="devtools_enabled" translatable="false">Devtools enabled</string>
+    <string name="devtools_disable_title" translatable="false">Disable developer tools?</string>
+    <string name="devtools_disable_message" translatable="false">This will turn off developer tools and reset the playback client override and benchmark selection.</string>
     <string name="devtools_switch_description" translatable="false">Turn off to hide Devtools and reset the playback client override</string>
     <!-- Translators: Label for client in the playback developer tools. -->
     <string name="devtools_playback_client" translatable="false">Playback client</string>
@@ -5068,4 +5070,15 @@
     <string name="recognition_tip_move_closer">Move closer to the music</string>
     <string name="recognition_tip_reduce_noise">Reduce background noise</string>
     <string name="recognition_tip_clearer_part">Try a louder or clearer part</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Processed %1$d of %2$d tracks</string>
+    <string name="playlist_add_stopped">%1$d tracks completed or already present; %2$d tracks remain unconfirmed. Completed additions were kept.</string>
+    <string name="playlist_add_uncertain">The last request may have succeeded. Check the playlist before retrying.</string>
+    <string name="upload_sign_in_required">Sign in to YouTube Music before uploading songs.</string>
+    <string name="upload_unsupported_type">Unsupported file type. Use mp3, m4a, wma, flac, or ogg.</string>
+    <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
+    <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
+    <string name="upload_http_error">Upload failed (%1$d).</string>
 </resources>

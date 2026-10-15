@@ -136,7 +136,8 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var playbackSpeed = 1.0f
 
-    private val clockLock = Any()
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private val clockLock = Object()
 
     @Volatile
     private var pausedPositionMs = 0L
@@ -488,7 +489,6 @@ actual class VideoPlayer actual constructor(
                         cachedAudioBitrateKbps = g.audioBitrate / 1000L
                         cachedSampleRate = g.sampleRate
                         cachedAudioChannels = g.audioChannels
-                        prepareBitmapPool(nativeWidth, nativeHeight)
                         grabber = g
                         currentUrl = mediaUrl
                         true
@@ -554,9 +554,15 @@ actual class VideoPlayer actual constructor(
                         resetMasterClock(startMs)
                     }
                     while (isRunning) {
-                        val seekTarget = pendingSeekMs
+                        val seekTarget =
+                            synchronized(clockLock) {
+                                while (isRunning && isPaused && initialVideoFrameRendered && pendingSeekMs == null) {
+                                    clockLock.wait()
+                                }
+                                pendingSeekMs.also { pendingSeekMs = null }
+                            }
+                        if (!isRunning) break
                         if (seekTarget != null) {
-                            pendingSeekMs = null
                             Logger.d("VideoPlayer", "Processing user seek to ${seekTarget}ms")
                             playbackSource?.updatePlaybackPosition(seekTarget)
                             var landedMs = seekTarget
@@ -571,10 +577,6 @@ actual class VideoPlayer actual constructor(
                             if (looping) resetLoopClock(landedMs)
                             resetMasterClock(landedMs)
                             initialVideoFrameRendered = false
-                        }
-                        if (isPaused && initialVideoFrameRendered) {
-                            Thread.sleep(20)
-                            continue
                         }
                         var frame = g.grabFrame(false, true, false, false, false)
                         if (frame == null) {
@@ -701,6 +703,7 @@ actual class VideoPlayer actual constructor(
                 if (looping) resetLoopClock(currentPosition)
                 pausedPositionMs = currentPosition
                 isPaused = false
+                clockLock.notifyAll()
             }
         }
     }
@@ -708,7 +711,10 @@ actual class VideoPlayer actual constructor(
     actual fun seekTo(positionMs: Long) {
         val seekTargetMs = positionMs.coerceAtLeast(0L)
         seekableSource?.updatePlaybackPosition(seekTargetMs)
-        pendingSeekMs = seekTargetMs
+        synchronized(clockLock) {
+            pendingSeekMs = seekTargetMs
+            clockLock.notifyAll()
+        }
     }
 
     actual fun setVolume(volume: Float) {
@@ -814,28 +820,21 @@ actual class VideoPlayer actual constructor(
         }
 
         val g = grabber ?: return false
-        val (nativeW, nativeH) =
-            synchronized(lifecycleLock) { nativeVideoWidth to nativeVideoHeight }
-        val currentTargetW =
-            if (nativeW > 0) {
-                nativeW
-            } else if (frame.imageWidth > 0) {
-                frame.imageWidth
-            } else {
-                g.imageWidth
+        val (currentTargetW, currentTargetH) =
+            synchronized(lifecycleLock) {
+                videoOutputSize(
+                    nativeVideoWidth.takeIf { it > 0 } ?: frame.imageWidth.takeIf { it > 0 } ?: g.imageWidth,
+                    nativeVideoHeight.takeIf { it > 0 } ?: frame.imageHeight.takeIf { it > 0 } ?: g.imageHeight,
+                    requestedTargetWidth,
+                    requestedTargetHeight,
+                    requestedFillViewport,
+                )
             }
-        val currentTargetH =
-            if (nativeH > 0) {
-                nativeH
-            } else if (frame.imageHeight > 0) {
-                frame.imageHeight
-            } else {
-                g.imageHeight
-            }
-        if (currentTargetW != cachedW || currentTargetH != cachedH) {
-            cachedW = currentTargetW
-            cachedH = currentTargetH
-        }
+        if (currentTargetW <= 0 || currentTargetH <= 0) return false
+        cachedW = currentTargetW
+        cachedH = currentTargetH
+        targetWidth = currentTargetW
+        targetHeight = currentTargetH
 
         val holder = frameHolders[nextFrameHolderIndex]
         holder.prepareForReuse()
@@ -862,7 +861,7 @@ actual class VideoPlayer actual constructor(
                     AVCOL_SPC_BT709 -> VideoColorSpace.BT709
                     AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M, AVCOL_SPC_SMPTE240M -> VideoColorSpace.BT601
                     AVCOL_SPC_BT2020_NCL, AVCOL_SPC_BT2020_CL -> VideoColorSpace.BT2020
-                    else -> if (planarInfo.height >= 720) VideoColorSpace.BT709 else VideoColorSpace.BT601
+                    else -> if (nativeVideoHeight >= 720) VideoColorSpace.BT709 else VideoColorSpace.BT601
                 }
             val colorRange = if (planarInfo.colorRange == AVCOL_RANGE_JPEG) VideoColorRange.FULL else VideoColorRange.LIMITED
 
@@ -1028,6 +1027,9 @@ actual class VideoPlayer actual constructor(
 
             // Skia Alpha8 bitmaps for planar Y, U, V
             if (planeY.width != width || planeY.height != height) {
+                bgraBitmap.reset()
+                bgraAddr = 0L
+                bgraStride = 0
                 planeY.allocPixels(ImageInfo(width, height, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
                 yAddr = planeY.peekPixels()?.use { it.addr } ?: 0L
                 yStride = planeY.rowBytes
@@ -1079,16 +1081,6 @@ actual class VideoPlayer actual constructor(
     private var nextFrameHolderIndex = 0
     private var cachedW = 0
     private var cachedH = 0
-
-    private fun prepareBitmapPool(
-        width: Int,
-        height: Int,
-    ) {
-        if (width <= 0 || height <= 0) return
-        cachedW = width
-        cachedH = height
-        frameHolders.forEach { it.allocate(width, height) }
-    }
 
     private companion object {
         val OPTIMAL_VIDEO_THREADS = minOf(8, maxOf(4, Runtime.getRuntime().availableProcessors())).toString()
@@ -1143,4 +1135,24 @@ internal class LoopingVideoTimeline {
     fun reset() {
         firstFrameTimestampMs = null
     }
+}
+
+internal fun videoOutputSize(
+    nativeWidth: Int,
+    nativeHeight: Int,
+    viewportWidth: Int,
+    viewportHeight: Int,
+    fillViewport: Boolean,
+): Pair<Int, Int> {
+    if (nativeWidth <= 0 || nativeHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) {
+        return nativeWidth to nativeHeight
+    }
+    // Compose viewport sizes are already physical pixels, including the device scale.
+    val widthScale = viewportWidth.toDouble() / nativeWidth
+    val heightScale = viewportHeight.toDouble() / nativeHeight
+    val scale = (if (fillViewport) maxOf(widthScale, heightScale) else minOf(widthScale, heightScale)).coerceAtMost(1.0)
+    if (scale == 1.0) return nativeWidth to nativeHeight
+
+    fun scaledEven(size: Int): Int = ((size * scale).toInt() / 2 * 2).coerceAtLeast(minOf(2, size))
+    return scaledEven(nativeWidth) to scaledEven(nativeHeight)
 }

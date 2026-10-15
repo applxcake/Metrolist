@@ -93,6 +93,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterForLibrarySearch
+import com.metrolist.shared.model.isSystemPlaylist
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
@@ -1031,12 +1032,6 @@ private fun libraryPlaytime(item: YTItem): Long =
         is PlaylistItem -> item.playtime ?: Long.MAX_VALUE
         else -> Long.MAX_VALUE
     }
-
-private fun PlaylistItem.isSystemPlaylist(): Boolean =
-    id.equals("LM", true) || id.equals("VLLM", true) || id.startsWith("LM:") ||
-        id.equals("RDPN", true) || id.equals("VLRDPN", true) || id.equals("SE", true) ||
-        id.equals("VLSE", true) || title.equals("Liked Music", true) ||
-        title.equals("New Episodes", true) || title.equals("Episodes for Later", true)
 
 @Composable
 private fun DownloadedCollectionIcon(modifier: Modifier = Modifier) {

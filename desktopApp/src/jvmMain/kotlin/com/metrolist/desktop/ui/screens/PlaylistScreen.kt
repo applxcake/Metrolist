@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,16 +30,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
@@ -49,6 +53,7 @@ import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
+import com.metrolist.desktop.utils.readPlaylistCover
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
@@ -88,6 +93,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -96,9 +102,16 @@ import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.utils.XdgUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import java.awt.FileDialog
+import java.awt.Frame
 import java.io.File
+import java.util.IdentityHashMap
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
@@ -111,7 +124,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         (PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem)?.let {
             if (it.thumbnail.isNullOrBlank()) it.copy(thumbnail = PlaylistAlbumState.pendingPlaylistThumbnail) else it
         }
-    val songs = PlaylistAlbumState.playlistData.playlistSongs()
+    val currentSongs = PlaylistAlbumState.playlistData.playlistSongs()
+    val songs = remember(currentSongs) { currentSongs }
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
     var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
@@ -125,15 +139,35 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             ordered.filterForPlaylistSearch(searchQuery)
         }
 
-    fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
-    val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedKeys }
+    val occurrenceKeys =
+        remember(songs) {
+            IdentityHashMap<SongItem, String>().apply {
+                songs.forEachIndexed { index, song ->
+                    if (!containsKey(song)) put(song, song.playlistOccurrenceKey(index))
+                }
+            }
+        }
+
+    fun occurrenceKey(song: SongItem): String = occurrenceKeys.getValue(song)
+    val selectedSongs = if (selectedKeys.isEmpty()) emptyList() else displayedSongs.filter { occurrenceKey(it) in selectedKeys }
 
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
     val playlistMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
     val playlistActionsMenu = rememberCursorContextMenuState()
-    var showRenameDialog by remember { mutableStateOf(false) }
+    val coverScope = rememberCoroutineScope()
+    var coverReadJob by remember { mutableStateOf<Job?>(null) }
+    var coverReadGeneration by remember { mutableStateOf(0) }
+    var coverLoading by remember { mutableStateOf(false) }
+    var showRenameDialog by remember(playlistInfo?.id) { mutableStateOf(false) }
+    DisposableEffect(playlistInfo?.id) {
+        onDispose {
+            coverReadGeneration++
+            coverReadJob?.cancel()
+            coverLoading = false
+        }
+    }
     var editName by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -167,14 +201,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             val coversDir = File(XdgUtils.getXdgDataHome(), "metrolist/playlist_covers").apply { mkdirs() }
             val dest = File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
             dest.outputStream().use { output -> output.write(bytes) }
-            coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { runCatching { it.delete() } }
             dest.absolutePath
         }.getOrNull()
 
     fun handleRemoveDesktopCover() {
         val id = playlistInfo?.id ?: return
         PlaylistAlbumState.removeSelectedPlaylistCover { result ->
-            result.onSuccess { coverFiles(id).forEach { runCatching { it.delete() } } }
+            result.onSuccess { coverScope.launch(Dispatchers.IO) { coverFiles(id).forEach { runCatching { it.delete() } } } }
             result.onFailure { coverError = true }
         }
     }
@@ -184,6 +217,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var stagedDesktopCoverRemove by remember { mutableStateOf(false) }
 
     fun clearStagedDesktopCover() {
+        coverReadGeneration++
+        coverReadJob?.cancel()
+        coverLoading = false
         stagedDesktopCoverPath = null
         stagedDesktopCoverBytes = null
         stagedDesktopCoverRemove = false
@@ -197,12 +233,25 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         }
         val bytes = stagedDesktopCoverBytes ?: return
         if (info.isLocal) {
-            val path =
-                persistDesktopCoverBytes(bytes, info.id) ?: run {
-                    coverError = true
-                    return
+            coverScope.launch {
+                val path = withContext(Dispatchers.IO) { persistDesktopCoverBytes(bytes, info.id) }
+                if (PlaylistAlbumState.selectedPlaylistId != info.id) {
+                    if (path != null) withContext(Dispatchers.IO) { File(path).delete() }
+                    return@launch
                 }
-            PlaylistAlbumState.setSelectedPlaylistCover(path) { result -> result.onFailure { coverError = true } }
+                if (path == null) {
+                    coverError = true
+                    return@launch
+                }
+                PlaylistAlbumState.setSelectedPlaylistCover(path) { result ->
+                    result.onFailure { coverError = true }
+                    result.onSuccess {
+                        coverScope.launch(Dispatchers.IO) {
+                            coverFiles(info.id).filter { it.absolutePath != path }.forEach { it.delete() }
+                        }
+                    }
+                }
+            }
         } else {
             PlaylistAlbumState.uploadSelectedPlaylistCover(bytes) { result -> result.onFailure { coverError = true } }
         }
@@ -230,20 +279,35 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     fun pickDesktopCover() {
-        val dialog = java.awt.FileDialog(null as java.awt.Frame?, editCoverLabel, java.awt.FileDialog.LOAD)
+        val dialog = FileDialog(null as Frame?, editCoverLabel, FileDialog.LOAD)
         dialog.isVisible = true
         val chosen =
             dialog.directory?.let { dir -> dialog.file?.let { file -> File(dir, file) } }?.takeIf { it.exists() }
         dialog.dispose()
         if (chosen == null) return
-        val bytes =
-            runCatching { chosen.readBytes() }.getOrNull() ?: run {
-                coverError = true
-                return
+        coverReadJob?.cancel()
+        val generation = ++coverReadGeneration
+        val playlistId = playlistInfo?.id
+        coverLoading = true
+        coverReadJob =
+            coverScope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { runCatching { readPlaylistCover(chosen) } }
+                    if (generation != coverReadGeneration || !showRenameDialog ||
+                        PlaylistAlbumState.selectedPlaylistId != playlistId
+                    ) {
+                        return@launch
+                    }
+                    result
+                        .onSuccess { bytes ->
+                            stagedDesktopCoverPath = chosen.absolutePath
+                            stagedDesktopCoverBytes = bytes
+                            stagedDesktopCoverRemove = false
+                        }.onFailure { coverError = true }
+                } finally {
+                    if (generation == coverReadGeneration) coverLoading = false
+                }
             }
-        stagedDesktopCoverPath = chosen.absolutePath
-        stagedDesktopCoverBytes = bytes
-        stagedDesktopCoverRemove = false
     }
     val navigator = LocalNavigator.current
 
@@ -485,14 +549,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (dialogPreview != null) {
-                            com.metrolist.shared.ui.components.images.AsyncImage(
+                            AsyncImage(
                                 url = dialogPreview,
                                 modifier =
                                     Modifier.size(72.dp).clip(
-                                        androidx.compose.foundation.shape
-                                            .RoundedCornerShape(12.dp),
+                                        RoundedCornerShape(12.dp),
                                     ),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                contentScale = ContentScale.Crop,
                             )
                         } else {
                             Image(
@@ -500,10 +563,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                                 contentDescription = null,
                                 modifier =
                                     Modifier.size(72.dp).clip(
-                                        androidx.compose.foundation.shape
-                                            .RoundedCornerShape(12.dp),
+                                        RoundedCornerShape(12.dp),
                                     ),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                contentScale = ContentScale.Crop,
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -512,8 +574,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             }
                             if (stagedDesktopCoverPath != null || hasDesktopCustom) {
                                 TextButton(onClick = {
-                                    stagedDesktopCoverPath = null
-                                    stagedDesktopCoverBytes = null
+                                    clearStagedDesktopCover()
                                     stagedDesktopCoverRemove = true
                                 }) { Text(stringResource(Res.string.remove_custom_image)) }
                             }
@@ -538,11 +599,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             confirmButton = {
                 if (isEditable) {
                     TextButton(
-                        enabled = editName.isNotBlank(),
+                        enabled = editName.isNotBlank() && !coverLoading,
                         onClick = { saveDesktopEdit() },
                     ) { Text(stringResource(Res.string.playlist_rename_action)) }
                 } else {
-                    TextButton(onClick = { saveDesktopEdit() }) { Text(stringResource(Res.string.done)) }
+                    TextButton(enabled = !coverLoading, onClick = { saveDesktopEdit() }) { Text(stringResource(Res.string.done)) }
                 }
             },
             dismissButton = { TextButton(onClick = { cancelDesktopEdit() }) { Text(stringResource(Res.string.cancel)) } },

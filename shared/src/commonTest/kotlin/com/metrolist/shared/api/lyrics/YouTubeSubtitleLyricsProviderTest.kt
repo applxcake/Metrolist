@@ -6,9 +6,38 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeSubtitleLyricsProviderTest {
+    @Test
+    fun emptyTranscriptsAreMissesButFailedRequestsCanRetry() =
+        runBlocking {
+            var fail = false
+            val api =
+                object : YouTubeLyricsApi {
+                    override suspend fun watchNext(videoId: String) = JsonObject(emptyMap())
+
+                    override suspend fun browse(browseId: String) = JsonObject(emptyMap())
+
+                    override suspend fun player(videoId: String): JsonObject {
+                        if (fail) error("Transient failure")
+                        return JsonObject(emptyMap())
+                    }
+
+                    override suspend fun transcript(videoId: String) = emptyList<YouTubeTranscriptCue>()
+
+                    override suspend fun getText(url: String) = ""
+                }
+            val provider = YouTubeSubtitleLyricsProvider(api)
+            assertNull(provider.getLyricsOrNull("video"))
+            fail = true
+            assertFailsWith<IllegalStateException> { provider.getLyricsOrNull("video") }
+            fail = false
+            assertNull(provider.getLyricsOrNull("video"))
+        }
+
     @Test
     fun captionTracksAndCueTextAreBounded() =
         runBlocking {

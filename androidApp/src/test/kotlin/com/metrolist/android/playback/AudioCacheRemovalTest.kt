@@ -24,6 +24,47 @@ import java.io.File
 @Config(manifest = Config.NONE, sdk = [33])
 class AudioCacheRemovalTest {
     @Test
+    fun bulkDownloadedIdsValidateOnlyDownloadCandidatesAndMatchSingleChecks() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val file = File(context.cacheDir, "batch-audio").apply { writeBytes(ByteArray(2048)) }
+            val empty = File(context.cacheDir, "batch-empty").apply { writeBytes(byteArrayOf()) }
+            try {
+                val manager = AudioCacheManager(context, database)
+                for ((id, path, kind) in listOf(
+                    Triple("valid", file.path, KIND_DOWNLOAD),
+                    Triple("cache", file.path, KIND_CACHE),
+                    Triple("empty", empty.path, KIND_DOWNLOAD),
+                    Triple("missing", file.path + "-missing", KIND_DOWNLOAD),
+                    Triple("unselected", file.path, KIND_DOWNLOAD),
+                )) {
+                    database.dao().upsert(
+                        CachedAudioEntity(
+                            id,
+                            id,
+                            "Artist",
+                            filePath = path,
+                            fileSize = 2048,
+                            cachedAt = 1,
+                            lastAccessedAt = 1,
+                            cacheLocation = "INTERNAL",
+                            kind = kind,
+                        ),
+                    )
+                }
+                val candidates = listOf("valid", "valid", "cache", "empty", "missing") + (1..1200).map { "absent-$it" }
+                assertEquals(setOf("valid"), manager.downloadedIds(candidates))
+                assertTrue(manager.downloadedIds(emptyList()).isEmpty())
+                for (id in candidates.take(5)) assertEquals(manager.isDownloaded(id), id in manager.downloadedIds(candidates))
+            } finally {
+                database.close()
+                file.delete()
+                empty.delete()
+            }
+        }
+
+    @Test
     fun customFolderIdentityIncludesProviderAndTreeInsteadOfOnlyStorageKind() {
         val document = "content://provider/tree/folder-a/document/folder-a%2Faudio.opus"
         assertTrue(audioBelongsToTree(document, "content://provider/tree/folder-a"))

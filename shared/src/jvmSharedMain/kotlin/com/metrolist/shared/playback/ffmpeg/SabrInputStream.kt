@@ -158,9 +158,9 @@ class SabrInputStream(
                         stateLock.notifyAll()
                     }
                 } catch (cancelled: CancellationException) {
-                    if (!closed && synchronized(stateLock) { producerGeneration == generation }) recordFailure(cancelled)
+                    recordFailure(generation, cancelled)
                 } catch (error: Throwable) {
-                    if (synchronized(stateLock) { producerGeneration == generation }) recordFailure(error)
+                    recordFailure(generation, error)
                 }
             }
     }
@@ -425,9 +425,13 @@ class SabrInputStream(
         cachedRanges += merged
     }
 
-    private fun recordFailure(error: Throwable) {
+    private fun recordFailure(
+        generation: Long,
+        error: Throwable,
+    ) {
         synchronized(stateLock) {
-            if (!closed) failure = error
+            if (closed || producerGeneration != generation) return
+            failure = error
             completed = true
             stateLock.notifyAll()
         }

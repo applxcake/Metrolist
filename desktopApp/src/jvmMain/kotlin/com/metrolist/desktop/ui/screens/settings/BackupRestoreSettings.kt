@@ -180,6 +180,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -451,7 +452,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             errorDetails = failMsg to emptyList()
                         }
                 } catch (e: Exception) {
-                    if (e !is kotlinx.coroutines.CancellationException) {
+                    if (e !is CancellationException) {
                         val failMsg = resolveImportError(e)
                         PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(failMsg, e))
                         errorDetails = failMsg to emptyList()
@@ -534,7 +535,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         }
                 }
             } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
+                if (e !is CancellationException) {
                     val msg = resolveImportError(e)
                     PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(msg, e))
                     errorDetails = msg to emptyList()

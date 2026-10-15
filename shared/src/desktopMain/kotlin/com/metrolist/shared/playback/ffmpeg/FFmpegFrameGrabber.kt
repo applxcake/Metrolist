@@ -323,8 +323,8 @@ class FFmpegFrameGrabber : FrameGrabber {
         img_convert_ctx?.let { sws_freeContext(it) }
         img_convert_ctx = null
 
-        planar_nv12_ctx?.let { sws_freeContext(it) }
-        planar_nv12_ctx = null
+        planar_convert_ctx?.let { sws_freeContext(it) }
+        planar_convert_ctx = null
         planar_src_data?.releaseReference()
         planar_src_data = null
         planar_src_linesize?.releaseReference()
@@ -1212,9 +1212,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         val colorSpace: Int,
     )
 
-    private var planar_nv12_ctx: SwsContext? = null
-    private var planar_nv12_src_w = 0
-    private var planar_nv12_src_h = 0
+    private var planar_convert_ctx: SwsContext? = null
     private var planar_dst_ptr_y: CustomAddressPointer? = null
     private var planar_dst_ptr_u: CustomAddressPointer? = null
     private var planar_dst_ptr_v: CustomAddressPointer? = null
@@ -1224,8 +1222,7 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var planar_dst_linesize: IntPointer? = null
 
     /**
-     * Extracts the raw planar channels (Y, U, V) directly into pre-allocated native memory
-     * addresses with zero CPU color-conversion and fast SIMD memory operations.
+     * Copies or scales planar channels (Y, U, V) directly into pre-allocated native memory.
      */
     fun processPlanarImageToAddresses(
         yAddress: Long,
@@ -1263,9 +1260,16 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
         val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
-        if (!canDirectCopyPlanar(srcW, srcH, destinationWidth, destinationHeight)) return null
+        if (srcW <= 0 || srcH <= 0 || destinationWidth <= 0 || destinationHeight <= 0) return null
+        val chromaWidth = (destinationWidth + 1) / 2
+        if (yStride < destinationWidth || uStride < chromaWidth || vStride < chromaWidth || uAddress == 0L || vAddress == 0L) return null
 
         val srcFmt = sourceFrame.format()
+        if (srcFmt != AV_PIX_FMT_NV12 && srcFmt != AV_PIX_FMT_NV21 && srcFmt != AV_PIX_FMT_YUV420P &&
+            srcFmt != AV_PIX_FMT_YUVJ420P
+        ) {
+            return null
+        }
         val srcLinesize0 = sourceFrame.linesize(0)
         val srcLinesize1 = sourceFrame.linesize(1)
         val srcLinesize2 = sourceFrame.linesize(2)
@@ -1275,35 +1279,32 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         if (srcData0 == null || srcData0.isNull) return null
 
-        when (srcFmt) {
-            AV_PIX_FMT_NV12, AV_PIX_FMT_NV21 -> {
-                if (srcData1 == null || srcData1.isNull || uAddress == 0L || uStride <= 0 || vAddress == 0L || vStride <= 0) return null
-                val chromaH = (srcH + 1) / 2
-
-                if (planar_nv12_ctx == null || planar_nv12_src_w != srcW || planar_nv12_src_h != srcH) {
-                    planar_nv12_ctx?.let { sws_freeContext(it) }
-                    planar_nv12_src_w = srcW
-                    planar_nv12_src_h = srcH
-                    planar_nv12_ctx =
-                        sws_getContext(
-                            srcW,
-                            srcH,
-                            srcFmt,
-                            srcW,
-                            srcH,
-                            AV_PIX_FMT_YUV420P,
-                            SWS_POINT,
-                            null as SwsFilter?,
-                            null as SwsFilter?,
-                            null as DoublePointer?,
-                        )
-                }
-                val sws = planar_nv12_ctx ?: return null
+        when {
+            srcFmt == AV_PIX_FMT_NV12 || srcFmt == AV_PIX_FMT_NV21 ||
+                !canDirectCopyPlanar(srcW, srcH, destinationWidth, destinationHeight) -> {
+                if (srcData1 == null || srcData1.isNull) return null
+                if ((srcFmt == AV_PIX_FMT_YUV420P || srcFmt == AV_PIX_FMT_YUVJ420P) && (srcData2 == null || srcData2.isNull)) return null
+                val chromaH = (destinationHeight + 1) / 2
+                planar_convert_ctx =
+                    sws_getCachedContext(
+                        planar_convert_ctx,
+                        srcW,
+                        srcH,
+                        srcFmt,
+                        destinationWidth,
+                        destinationHeight,
+                        if (srcFmt == AV_PIX_FMT_YUVJ420P) AV_PIX_FMT_YUVJ420P else AV_PIX_FMT_YUV420P,
+                        if (canDirectCopyPlanar(srcW, srcH, destinationWidth, destinationHeight)) SWS_POINT else SWS_BILINEAR,
+                        null,
+                        null,
+                        null as DoublePointer?,
+                    )
+                val sws = planar_convert_ctx ?: return null
 
                 if (planar_dst_ptr_y == null) planar_dst_ptr_y = CustomAddressPointer()
                 if (planar_dst_ptr_u == null) planar_dst_ptr_u = CustomAddressPointer()
                 if (planar_dst_ptr_v == null) planar_dst_ptr_v = CustomAddressPointer()
-                planar_dst_ptr_y!!.setDirectAddress(yAddress, (yStride * srcH).toLong())
+                planar_dst_ptr_y!!.setDirectAddress(yAddress, yStride.toLong() * destinationHeight)
                 planar_dst_ptr_u!!.setDirectAddress(uAddress, (uStride * chromaH).toLong())
                 planar_dst_ptr_v!!.setDirectAddress(vAddress, (vStride * chromaH).toLong())
 
@@ -1314,12 +1315,12 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                 planar_src_data!!.put(0L, srcData0)
                 planar_src_data!!.put(1L, srcData1)
-                planar_src_data!!.put(2L, null as BytePointer?)
+                planar_src_data!!.put(2L, srcData2)
                 planar_src_data!!.put(3L, null as BytePointer?)
 
                 planar_src_linesize!!.put(0L, srcLinesize0)
                 planar_src_linesize!!.put(1L, srcLinesize1)
-                planar_src_linesize!!.put(2L, 0)
+                planar_src_linesize!!.put(2L, srcLinesize2)
                 planar_src_linesize!!.put(3L, 0)
 
                 planar_dst_data!!.put(0L, planar_dst_ptr_y)
@@ -1345,7 +1346,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (ret <= 0) return null
             }
 
-            AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P -> {
+            else -> {
                 if (srcData1 == null || srcData1.isNull || uAddress == 0L || uStride <= 0) return null
                 val copyW = minOf(srcW, yStride, srcLinesize0)
                 copyPlane(srcData0.address(), srcLinesize0, yAddress, yStride, copyW, srcH)
@@ -1358,15 +1359,11 @@ class FFmpegFrameGrabber : FrameGrabber {
                     copyPlane(srcData2.address(), srcLinesize2, vAddress, vStride, chromaCopyW2, chromaH)
                 }
             }
-
-            else -> {
-                return null
-            }
         }
 
         return PlanarFrameInfo(
-            width = srcW,
-            height = srcH,
+            width = destinationWidth,
+            height = destinationHeight,
             pixelFormat = AV_PIX_FMT_YUV420P,
             colorRange = sourceFrame.color_range(),
             colorSpace = sourceFrame.colorspace(),

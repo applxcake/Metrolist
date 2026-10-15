@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,11 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
@@ -81,6 +87,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 val MinimizeIcon: ImageVector =
@@ -405,6 +412,11 @@ fun FrameWindowScope.WindowsWindowFrame(
     val pauseIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("pause.ico")) }
     val nextIcon = remember { TaskbarIconSource.FromFile(IconResources.toTempFile("next.ico")) }
 
+    val previousTooltip by rememberUpdatedState(stringResource(Res.string.previous))
+    val playTooltip by rememberUpdatedState(stringResource(Res.string.play))
+    val pauseTooltip by rememberUpdatedState(stringResource(Res.string.pause))
+    val nextTooltip by rememberUpdatedState(stringResource(Res.string.next))
+
     var taskbarReady by remember { mutableStateOf(false) }
     val nativeMutex = remember { Mutex() }
 
@@ -420,9 +432,9 @@ fun FrameWindowScope.WindowsWindowFrame(
                     Pointer.nativeValue(procedure.windowHandle.pointer),
                     buttons =
                         listOf(
-                            ThumbnailToolbarButton(id = 0, tooltip = "Previous", icon = previousIcon),
-                            ThumbnailToolbarButton(id = 1, tooltip = "Play", icon = playIcon),
-                            ThumbnailToolbarButton(id = 2, tooltip = "Next", icon = nextIcon),
+                            ThumbnailToolbarButton(id = 0, tooltip = previousTooltip, icon = previousIcon),
+                            ThumbnailToolbarButton(id = 1, tooltip = playTooltip, icon = playIcon),
+                            ThumbnailToolbarButton(id = 2, tooltip = nextTooltip, icon = nextIcon),
                         ),
                     onClick = { buttonId ->
                         when (buttonId) {
@@ -450,7 +462,15 @@ fun FrameWindowScope.WindowsWindowFrame(
         onDispose { runCatching { WindowsThumbnailToolbar.unregister(window) } }
     }
 
-    LaunchedEffect(PlayerState.isPlaying, PlayerState.isPlaybackLoading, taskbarReady) {
+    LaunchedEffect(
+        PlayerState.isPlaying,
+        PlayerState.isPlaybackLoading,
+        taskbarReady,
+        previousTooltip,
+        playTooltip,
+        pauseTooltip,
+        nextTooltip,
+    ) {
         if (!taskbarReady) return@LaunchedEffect
         val paused = !PlayerState.isPlaying || PlayerState.isPlaybackLoading
         val isTherePrevious = PlayerState.queue.getPrevious() != null || !PlayerState.isListenTogetherGuest()
@@ -464,19 +484,19 @@ fun FrameWindowScope.WindowsWindowFrame(
                     listOf(
                         ThumbnailToolbarButton(
                             id = 0,
-                            tooltip = "Previous",
+                            tooltip = previousTooltip,
                             icon = previousIcon,
                             enabled = isTherePrevious,
                         ),
                         ThumbnailToolbarButton(
                             id = 1,
-                            tooltip = if (paused) "Play" else "Pause",
+                            tooltip = if (paused) playTooltip else pauseTooltip,
                             icon = if (paused) playIcon else pauseIcon,
                             enabled = canPlay,
                         ),
                         ThumbnailToolbarButton(
                             id = 2,
-                            tooltip = "Next",
+                            tooltip = nextTooltip,
                             icon = nextIcon,
                             enabled = isThereNext,
                         ),

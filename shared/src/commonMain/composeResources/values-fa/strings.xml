@@ -378,4 +378,15 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d میلی‌ثانیه</string>
+    <string name="lyrics_offset_increase">+%1$d میلی‌ثانیه</string>
+    <string name="milliseconds_unit">میلی‌ثانیه</string>
+    <string name="playlist_add_progress">%1$d آهنگ از %2$d آهنگ پردازش شد</string>
+    <string name="playlist_add_stopped">%1$d آهنگ اضافه شده یا از قبل موجود است؛ اضافه‌شدن %2$d آهنگ هنوز تأیید نشده است. آهنگ‌های اضافه‌شده حفظ شدند.</string>
+    <string name="playlist_add_uncertain">ممکن است آخرین درخواست موفق بوده باشد. پیش از تلاش دوباره، فهرست‌پخش را بررسی کنید.</string>
+    <string name="upload_sign_in_required">پیش از بارگذاری آهنگ‌ها، وارد حساب خود در YouTube Music شوید.</string>
+    <string name="upload_unsupported_type">نوع فایل پشتیبانی نمی‌شود. از mp3، m4a، wma، flac یا ogg استفاده کنید.</string>
+    <string name="upload_empty_file">فایل انتخاب‌شده خالی است یا اندازهٔ آن در دسترس نیست.</string>
+    <string name="upload_too_large">اندازهٔ فایل‌های بارگذاری‌شده در YouTube Music باید کمتر از 300 MB باشد.</string>
+    <string name="upload_http_error">بارگذاری ناموفق بود (%1$d).</string>
 </resources>

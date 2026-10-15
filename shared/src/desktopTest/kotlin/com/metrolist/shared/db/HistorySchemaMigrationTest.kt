@@ -1,11 +1,99 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HistorySchemaMigrationTest {
+    @Test
+    fun databaseBuilderUsesTheNonDestructiveMigrationFrom54() =
+        runBlocking {
+            val path = Files.createTempFile("history-index-migration", ".db")
+            Files.delete(path)
+            val original = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                original.recordHistoryPlay(SongItem("song", "Song", null, emptyList(), null), 1000, playTimeMs = 100)
+            } finally {
+                original.close()
+            }
+            val connection = JdbcSQLiteDriver().open(path.toString())
+            try {
+                fun exec(sql: String) = connection.prepare(sql).use { it.step() }
+                exec("DROP INDEX index_event_timestamp")
+                exec("DROP TABLE history_stat_exclusion")
+                val schemaPath =
+                    sequenceOf(
+                        Path.of("schemas/com.metrolist.shared.db.MusicDatabase/54.json"),
+                        Path.of("shared/schemas/com.metrolist.shared.db.MusicDatabase/54.json"),
+                    ).first { Files.exists(it) }
+                val hash =
+                    Json
+                        .parseToJsonElement(Files.readString(schemaPath))
+                        .jsonObject
+                        .getValue("database")
+                        .jsonObject
+                        .getValue("identityHash")
+                        .jsonPrimitive.content
+                connection.prepare("UPDATE room_master_table SET identity_hash = ? WHERE id = 42").use {
+                    it.bindText(1, hash)
+                    it.step()
+                }
+                exec("PRAGMA user_version = 54")
+            } finally {
+                connection.close()
+            }
+            val migrated = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                assertEquals(1, migrated.dao().eventCount().first())
+            } finally {
+                migrated.close()
+            }
+            val verified = JdbcSQLiteDriver().open(path.toString())
+            try {
+                verified.prepare("SELECT COUNT(*) FROM history_snapshot").use {
+                    assertTrue(it.step())
+                    assertEquals(1L, it.getLong(0))
+                }
+            } finally {
+                verified.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun timestampIndexMigrationPreservesSnapshotsAndUsesARangeScan() {
+        val db = JdbcSQLiteDriver().open(":memory:")
+        try {
+            fun exec(sql: String) = db.prepare(sql).use { assertFalse(it.step()) }
+            exec("PRAGMA foreign_keys = ON")
+            exec("CREATE TABLE event (id INTEGER PRIMARY KEY, timestamp INTEGER NOT NULL)")
+            exec("CREATE TABLE history_snapshot (eventId INTEGER PRIMARY KEY REFERENCES event(id) ON DELETE CASCADE)")
+            exec("INSERT INTO event VALUES (1, 1000)")
+            exec("INSERT INTO history_snapshot VALUES (1)")
+            MIGRATION_54_55.migrate(db)
+            db.prepare("SELECT COUNT(*) FROM history_snapshot").use {
+                assertTrue(it.step())
+                assertEquals(1, it.getLong(0))
+            }
+            db.prepare("EXPLAIN QUERY PLAN SELECT * FROM event WHERE timestamp BETWEEN 500 AND 1500").use {
+                assertTrue(it.step())
+                assertTrue(it.getText(3).contains("index_event_timestamp"))
+                assertTrue(it.getText(3).contains("SEARCH"))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun upgradeKeepsExistingEventTimeAndCascadesSnapshotsButNotProvenance() {
         val db = JdbcSQLiteDriver().open(":memory:")

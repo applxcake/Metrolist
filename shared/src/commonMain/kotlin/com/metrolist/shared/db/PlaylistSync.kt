@@ -6,6 +6,7 @@ import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.parseDisplayCount
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -40,7 +41,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
                     name = item.title,
                     browseId = item.id.removePrefix("VL"),
                     thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
-                    remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull() ?: existing.remoteSongCount,
+                    remoteSongCount = parseDisplayCount(item.songCount) ?: existing.remoteSongCount,
                     playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
                     radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
                     isEditable = item.isEditable,
@@ -50,7 +51,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
                     name = item.title,
                     browseId = item.id.removePrefix("VL"),
                     thumbnailUrl = item.thumbnail,
-                    remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull(),
+                    remoteSongCount = parseDisplayCount(item.songCount),
                     playEndpointParams = item.playEndpointParams,
                     radioEndpointParams = item.radioEndpointParams,
                     isEditable = item.isEditable,

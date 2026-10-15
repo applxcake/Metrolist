@@ -10,6 +10,7 @@ import coil3.disk.DiskCache
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -126,6 +127,21 @@ class AutomotiveBrowseTest {
     }
 
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
+
+    @Test
+    fun artistAndAlbumBrowseKeepIdOnlyBlockingAndRefreshBetweenOperations() =
+        runBlocking {
+            database.dao().upsert(AlbumArtistMap("album", "artist", 0))
+            val library = library()
+            Settings.shared.blockedArtistsJson = """[{"id":"other-id","name":"Artist"}]"""
+            assertEquals(1, library.children(AutomotiveMediaIds.ALBUMS, 0, 100).size)
+            assertEquals(1, library.children(AutomotiveMediaIds.ARTISTS, 0, 100).size)
+            Settings.shared.blockedArtistIds = "artist"
+            assertTrue(library.children(AutomotiveMediaIds.ALBUMS, 0, 100).isEmpty())
+            assertTrue(library.children(AutomotiveMediaIds.ARTISTS, 0, 100).isEmpty())
+            Settings.shared.blockedArtistIds = ""
+            assertEquals(1, library.children(AutomotiveMediaIds.ARTISTS, 0, 100).size)
+        }
 
     @Test
     fun restoredCollectionsResolveBeforeTheirParentIsBrowsed() =

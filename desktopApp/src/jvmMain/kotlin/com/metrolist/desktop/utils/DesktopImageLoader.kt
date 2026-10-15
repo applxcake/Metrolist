@@ -7,13 +7,19 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
+import coil3.request.SuccessResult
+import coil3.size.Dimension
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.utils.artworkCacheCandidates
+import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.utils.evictArtworkCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
@@ -40,32 +46,36 @@ object DesktopImageLoader {
     internal fun build(
         context: PlatformContext,
         cacheDir: File,
-    ): ImageLoader =
-        ImageLoader
-            .Builder(context)
-            .components {
-                add(ArtworkSizingInterceptor)
-                add(
-                    OkHttpNetworkFetcherFactory(
-                        callFactory = {
-                            sharedOkHttpClient
-                                .newBuilder()
-                                .dns(PublicArtworkDns)
-                                .addNetworkInterceptor(ResponseSizeLimitInterceptor)
-                                .build()
-                        },
-                    ),
-                )
-            }.memoryCache {
-                MemoryCache
-                    .Builder()
-                    .maxSizeBytes(MEMORY_CACHE_BYTES)
-                    .build()
-            }.diskCache {
-                ResizableImageDiskCache(cacheDir.absolutePath.toPath(), Settings.shared.maxImageCacheSize * 1024L * 1024L)
-            }.memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
-            .build()
+    ): ImageLoader {
+        lateinit var loader: ImageLoader
+        loader =
+            ImageLoader
+                .Builder(context)
+                .components {
+                    add(ArtworkSizingInterceptor { loader })
+                    add(
+                        OkHttpNetworkFetcherFactory(
+                            callFactory = {
+                                sharedOkHttpClient
+                                    .newBuilder()
+                                    .dns(PublicArtworkDns)
+                                    .addNetworkInterceptor(ResponseSizeLimitInterceptor)
+                                    .build()
+                            },
+                        ),
+                    )
+                }.memoryCache {
+                    MemoryCache
+                        .Builder()
+                        .maxSizeBytes(MEMORY_CACHE_BYTES)
+                        .build()
+                }.diskCache {
+                    ResizableImageDiskCache(cacheDir.absolutePath.toPath(), Settings.shared.maxImageCacheSize * 1024L * 1024L)
+                }.memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        return loader
+    }
 
     @Synchronized
     fun evictArtwork(url: String?) {
@@ -80,11 +90,42 @@ object DesktopImageLoader {
     }
 }
 
-private object ArtworkSizingInterceptor : Interceptor {
+internal class ArtworkSizingInterceptor(
+    private val imageLoader: () -> ImageLoader,
+) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
-        val sizedUrl = canonicalArtworkUrl(url)
+        val width = (chain.size.width as? Dimension.Pixels)?.px
+        val height = (chain.size.height as? Dimension.Pixels)?.px
+        val resolvedSize = maxOf(width ?: 0, height ?: 0)
+        val sizedUrl = if (resolvedSize > 0) bucketedArtworkUrl(url, resolvedSize) else canonicalArtworkUrl(url)
+        if (resolvedSize > 0 && request.memoryCacheKey == null && request.diskCacheKey == null) {
+            val loader = imageLoader()
+            for (candidate in artworkCacheCandidates(url, resolvedSize)) {
+                val inMemory =
+                    request.memoryCachePolicy.readEnabled &&
+                        loader.memoryCache?.get(MemoryCache.Key(candidate, request.memoryCacheKeyExtras)) != null
+                val onDisk =
+                    !inMemory && request.diskCachePolicy.readEnabled &&
+                        withContext(Dispatchers.IO) {
+                            loader.diskCache?.openSnapshot(candidate)?.use { true } == true
+                        }
+                if (!inMemory && !onDisk) continue
+                // Let Coil validate decoded size, hardware compatibility and transformations.
+                // A concurrent eviction must fall through to the requested small bucket, never fetch a larger one.
+                val cached =
+                    chain
+                        .withRequest(
+                            request
+                                .newBuilder()
+                                .data(candidate)
+                                .networkCachePolicy(CachePolicy.DISABLED)
+                                .build(),
+                        ).proceed()
+                if (cached is SuccessResult) return cached
+            }
+        }
         return if (sizedUrl == url) {
             chain.proceed()
         } else {

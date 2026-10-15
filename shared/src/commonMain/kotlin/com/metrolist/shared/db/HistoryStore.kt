@@ -1,6 +1,9 @@
 package com.metrolist.shared.db
 
+import androidx.room.deferredTransaction
+import androidx.room.useReaderConnection
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.db.daos.HistoryRow
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
@@ -11,6 +14,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -286,32 +290,34 @@ suspend fun MusicDatabase.recordHistoryPlay(
     }
 }
 
-suspend fun MusicDatabase.history(): List<StoredHistoryRow> =
-    dao().historyRows().map { row ->
-        val event = row.event
-        val hasSnapshot = row.snapshotEventId != null
-        StoredHistoryRow(
-            id = event.id,
-            songId = event.songId,
-            title = row.snapshotTitle ?: row.title,
-            artists = row.snapshotArtists ?: row.artists.orEmpty(),
-            album = if (hasSnapshot) row.snapshotAlbum else row.album,
-            duration = if (hasSnapshot) row.snapshotDuration else row.duration?.takeIf { it > 0 },
-            thumbnailUrl = if (hasSnapshot) row.snapshotThumbnailUrl else row.thumbnailUrl,
-            playedAt = event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
-            source = event.source,
-            remoteFeedbackToken = row.snapshotToken ?: event.remoteFeedbackToken,
-            playTimeMs = event.playTime.takeIf { event.playTimeKnown },
-            artistNames =
-                if (hasSnapshot) {
-                    row.snapshotArtistNamesJson?.let { Json.decodeFromString<List<String>>(it) }
-                        ?: listOfNotNull(row.snapshotArtists?.takeIf(String::isNotBlank))
-                } else {
-                    null
-                },
-            albumId = if (hasSnapshot) row.snapshotAlbumId else row.catalogAlbumId,
-        )
-    }
+suspend fun MusicDatabase.history(): List<StoredHistoryRow> = dao().historyRows().map { it.toStoredHistoryRow() }
+
+private fun HistoryRow.toStoredHistoryRow(): StoredHistoryRow {
+    val row = this
+    val event = row.event
+    val hasSnapshot = row.snapshotEventId != null
+    return StoredHistoryRow(
+        id = event.id,
+        songId = event.songId,
+        title = row.snapshotTitle ?: row.title,
+        artists = row.snapshotArtists ?: row.artists.orEmpty(),
+        album = if (hasSnapshot) row.snapshotAlbum else row.album,
+        duration = if (hasSnapshot) row.snapshotDuration else row.duration?.takeIf { it > 0 },
+        thumbnailUrl = if (hasSnapshot) row.snapshotThumbnailUrl else row.thumbnailUrl,
+        playedAt = event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
+        source = event.source,
+        remoteFeedbackToken = row.snapshotToken ?: event.remoteFeedbackToken,
+        playTimeMs = event.playTime.takeIf { event.playTimeKnown },
+        artistNames =
+            if (hasSnapshot) {
+                row.snapshotArtistNamesJson?.let { Json.decodeFromString<List<String>>(it) }
+                    ?: listOfNotNull(row.snapshotArtists?.takeIf(String::isNotBlank))
+            } else {
+                null
+            },
+        albumId = if (hasSnapshot) row.snapshotAlbumId else row.catalogAlbumId,
+    )
+}
 
 fun List<StoredHistoryRow>.visibleHistory(): List<StoredHistoryRow> {
     val blockedSongIds = BlockedContent.songIds()
@@ -321,5 +327,32 @@ fun List<StoredHistoryRow>.visibleHistory(): List<StoredHistoryRow> {
             names.none { name ->
                 (row.artistNames ?: listOf(row.artists)).any { it.trim().equals(name, ignoreCase = true) }
             }
+    }
+}
+
+suspend fun MusicDatabase.recentVisibleHistory(
+    limit: Int,
+    sinceMs: Long? = null,
+    untilMs: Long? = null,
+): List<StoredHistoryRow> {
+    require(limit >= 0)
+    if (limit == 0) return emptyList()
+    return useReaderConnection { connection ->
+        connection.deferredTransaction {
+            val result = mutableListOf<StoredHistoryRow>()
+            var before: LocalDateTime? = null
+            var beforeId = Long.MAX_VALUE
+            val since = sinceMs?.takeUnless { it == Long.MIN_VALUE }?.historyTimestamp()
+            val until = untilMs?.takeUnless { it == Long.MAX_VALUE }?.historyTimestamp()
+            while (result.size < limit) {
+                val pageSize = 256
+                val page = dao().historyRowsPage(since, until, before, beforeId, pageSize)
+                result += page.map { it.toStoredHistoryRow() }.visibleHistory().take(limit - result.size)
+                if (page.size < pageSize) break
+                before = page.last().event.timestamp
+                beforeId = page.last().event.id
+            }
+            result
+        }
     }
 }

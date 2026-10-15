@@ -255,4 +255,15 @@
     <string name="file_size_unit_terabyte">ТБ</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d мс</string>
+    <string name="lyrics_offset_increase">+%1$d мс</string>
+    <string name="milliseconds_unit">мс</string>
+    <string name="playlist_add_progress">Апрацавана %1$d з %2$d песень</string>
+    <string name="playlist_add_stopped">Дададзена або ўжо прысутнічае %1$d песень; даданне %2$d песень застаецца непацверджаным. Дададзеныя песні захаваны.</string>
+    <string name="playlist_add_uncertain">Апошні запыт мог быць выкананы паспяхова. Праверце плэй-ліст перад паўторнай спробай.</string>
+    <string name="upload_sign_in_required">Увайдзіце ў YouTube Music перад запампоўкай песень.</string>
+    <string name="upload_unsupported_type">Тып файла не падтрымліваецца. Выкарыстоўвайце mp3, m4a, wma, flac або ogg.</string>
+    <string name="upload_empty_file">Выбраны файл пусты або яго памер недаступны.</string>
+    <string name="upload_too_large">Памер файлаў для запампоўкі ў YouTube Music павінен быць меншым за 300 МБ.</string>
+    <string name="upload_http_error">Не ўдалося запампаваць файл (%1$d).</string>
 </resources>

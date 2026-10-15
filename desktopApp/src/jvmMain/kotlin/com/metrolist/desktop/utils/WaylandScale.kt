@@ -9,9 +9,18 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.Library
 import com.sun.jna.Native
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 object WaylandScale {
     private const val MAX_COMMAND_OUTPUT_CHARS = 64 * 1_024
@@ -21,6 +30,14 @@ object WaylandScale {
     private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
     private val fallbackScale = AtomicReference(1.0f)
     private var watcherThread: Thread? = null
+    private val refreshRequested = Semaphore(0)
+    private val outputPattern = Regex("""Output:.*?(?=Output:|\z)""", RegexOption.DOT_MATCHES_ALL)
+    private val geometryPattern = Regex("""Geometry:\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)""")
+    private val scalePattern = Regex("""Scale:\s*([\d.]+)""")
+
+    fun requestMonitorRefresh() {
+        if (watcherThread != null && refreshRequested.availablePermits() == 0) refreshRequested.release()
+    }
 
     interface LibC : Library {
         fun setenv(
@@ -213,9 +230,11 @@ object WaylandScale {
                 while (!Thread.interrupted()) {
                     try {
                         refreshMonitorCache()
-                        // Sleep for a while. We can afford 2 seconds here because
-                        // the Provider also triggers checks on window move.
-                        Thread.sleep(2000)
+                        if (refreshRequested.tryAcquire(30, TimeUnit.SECONDS)) {
+                            // Coalesce drag/focus events without forking a process for every event.
+                            Thread.sleep(2000)
+                            refreshRequested.drainPermits()
+                        }
                     } catch (e: InterruptedException) {
                         break
                     } catch (_: Exception) {
@@ -243,62 +262,53 @@ object WaylandScale {
             }
 
         if (json != null) {
-            try {
-                val monitors = mutableListOf<Monitor>()
-                val blocks = json.split("},{", "}, {", "[{", "}]")
-                for (block in blocks) {
-                    if (block.isBlank()) continue
-                    val x =
-                        Regex(""""x"\s*:\s*(-?\d+)""")
-                            .find(block)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toIntOrNull() ?: 0
-                    val y =
-                        Regex(""""y"\s*:\s*(-?\d+)""")
-                            .find(block)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toIntOrNull() ?: 0
-                    val w =
-                        Regex(""""width"\s*:\s*(\d+)""")
-                            .find(block)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toIntOrNull() ?: 0
-                    val h =
-                        Regex(""""height"\s*:\s*(\d+)""")
-                            .find(block)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toIntOrNull() ?: 0
-                    val scale =
-                        Regex(""""scale"\s*:\s*([\d.]+)""")
-                            .find(block)
-                            ?.groupValues
-                            ?.get(1)
-                            ?.toFloatOrNull() ?: 1.0f
-                    monitors.add(Monitor(x, y, w, h, scale))
-                }
-                if (monitors.isNotEmpty()) {
-                    updateMonitorCache(monitors)
-                }
-            } catch (_: Exception) {
-            }
+            runCatching { parseJsonMonitors(json, desktop.contains("sway")) }.getOrNull()?.let(::updateMonitorCache)
         }
     }
 
+    internal fun parseJsonMonitors(
+        output: String,
+        sway: Boolean,
+    ): List<Monitor> =
+        Json.parseToJsonElement(output).jsonArray.mapNotNull { element ->
+            val monitor = element as? JsonObject ?: return@mapNotNull null
+            if (monitor["disabled"]?.jsonPrimitive?.booleanOrNull == true ||
+                monitor["active"]?.jsonPrimitive?.booleanOrNull == false
+            ) {
+                return@mapNotNull null
+            }
+            val geometry = if (sway) monitor["rect"] as? JsonObject ?: return@mapNotNull null else monitor
+            val scale =
+                monitor["scale"]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() && it > 0f }
+                    ?: return@mapNotNull null
+            val x = geometry["x"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            val y = geometry["y"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            var width = geometry["width"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            var height = geometry["height"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            if (!sway) {
+                if ((monitor["transform"]?.jsonPrimitive?.intOrNull ?: 0) % 2 != 0) {
+                    val previousWidth = width
+                    width = height
+                    height = previousWidth
+                }
+                width = (width / scale).roundToInt()
+                height = (height / scale).roundToInt()
+            }
+            if (width <= 0 || height <= 0) return@mapNotNull null
+            Monitor(x, y, width, height, scale)
+        }
+
     internal fun parseKScreenMonitors(output: String): List<Monitor> =
-        Regex("""Output:.*?(?=Output:|\z)""", RegexOption.DOT_MATCHES_ALL)
+        outputPattern
             .findAll(output)
             .mapNotNull { match ->
                 val geometry =
-                    Regex("""Geometry:\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)""")
+                    geometryPattern
                         .find(match.value)
                         ?.groupValues
                         ?: return@mapNotNull null
                 val scale =
-                    Regex("""Scale:\s*([\d.]+)""")
+                    scalePattern
                         .find(match.value)
                         ?.groupValues
                         ?.get(1)

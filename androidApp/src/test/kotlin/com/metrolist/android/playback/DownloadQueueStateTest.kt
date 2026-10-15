@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -37,6 +38,30 @@ class DownloadQueueStateTest {
         assertNull(downloadCompletionSummary(cancelDownloadQueue(failed)))
         assertNull(downloadCompletionSummary(emptyList()))
     }
+
+    @Test
+    fun pauseResumeAndCancellationWakeWaitersWithoutTimers() =
+        runTest {
+            val control = AudioDownloadControl()
+            control.pause()
+            val paused = launch(start = CoroutineStart.UNDISPATCHED) { control.awaitIfPaused() }
+            assertFalse(paused.isCompleted)
+            control.resume()
+            paused.join()
+            control.pause()
+            val pausedAgain = launch(start = CoroutineStart.UNDISPATCHED) { control.awaitIfPaused() }
+            val cancelled = launch(start = CoroutineStart.UNDISPATCHED) { control.awaitCancellation() }
+            assertFalse(pausedAgain.isCompleted)
+            assertFalse(cancelled.isCompleted)
+            control.cancel()
+            pausedAgain.join()
+            cancelled.join()
+            control.pause()
+            control.resume()
+            assertTrue(control.isCancelled)
+            assertFalse(control.isPaused)
+            assertEquals(0L, testScheduler.currentTime)
+        }
 
     @Test
     fun onlyQueuedAndRunningDownloadsKeepTheServiceAlive() {

@@ -1,6 +1,7 @@
 package com.metrolist.shared.db
 
 import androidx.room.RoomRawQuery
+import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.settings.BlockedContent
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -55,28 +56,19 @@ private fun historyStatsQuery(
 ): RoomRawQuery {
     val args = mutableListOf<Any>(sinceMs, untilMs)
     val filters = mutableListOf("e.timestamp BETWEEN ? AND ?")
-    val songs = BlockedContent.songIds()
-    if (songs.isNotEmpty()) {
-        filters += "e.songId NOT IN (${songs.joinToString { "?" }})"
-        args.addAll(songs)
-    }
-    BlockedContent.artists().map { it.name.trim() }.filter(String::isNotBlank).forEach { name ->
-        filters +=
-            "NOT EXISTS (SELECT 1 FROM history_snapshot blocked_snapshot WHERE blocked_snapshot.eventId = e.id AND $HISTORY_SNAPSHOT_ARTIST_MATCH_SQL)"
-        args += Json.encodeToString(name)
-        args += name
-        if (!catalogArtistIds) {
-            filters +=
-                "NOT (h.eventId IS NULL AND lower(trim(COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)), ''))) = lower(?))"
-            args += name
-        }
-    }
-    val artistIds = BlockedContent.artistIds()
-    if (catalogArtistIds && artistIds.isNotEmpty()) {
-        val placeholders = artistIds.joinToString { "?" }
-        filters += "NOT (h.eventId IS NULL AND EXISTS (SELECT 1 FROM song_artist_map m " +
-            "WHERE m.songId = e.songId AND m.artistId IN ($placeholders)))"
-        args.addAll(artistIds)
+    filters += "NOT EXISTS (SELECT 1 FROM history_stat_exclusion b WHERE b.kind = 'song' AND b.value = e.songId)"
+    filters += """NOT EXISTS (SELECT 1 FROM history_stat_exclusion b WHERE b.kind = 'name' AND
+        ((h.artistNamesJson IS NOT NULL AND instr(lower(h.artistNamesJson), lower(b.encodedValue)) > 0)
+        OR (h.eventId IS NOT NULL AND h.artistNamesJson IS NULL AND lower(trim(h.artists)) = lower(b.value))))"""
+    if (catalogArtistIds) {
+        filters += """NOT (h.eventId IS NULL AND EXISTS (
+            SELECT 1 FROM song_artist_map m JOIN history_stat_exclusion b ON b.kind = 'artist' AND b.value = m.artistId
+            WHERE m.songId = e.songId))"""
+    } else {
+        filters += """NOT (h.eventId IS NULL AND EXISTS (
+            SELECT 1 FROM history_stat_exclusion b WHERE b.kind = 'name' AND lower(b.value) =
+            lower(trim(COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM
+                (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)), '')))))"""
     }
     val where = filters.joinToString(" AND ")
     val sql =
@@ -92,19 +84,38 @@ private fun historyStatsQuery(
     }
 }
 
+// Population and consumption share a transaction so concurrent statistics requests cannot mix snapshots.
+private suspend fun <T> MusicDatabase.withHistoryStatExclusions(block: suspend () -> T): T =
+    withDatabaseTransaction {
+        val artists = BlockedContent.artists()
+        val entries =
+            BlockedContent.songIds().map { HistoryStatExclusion("song", it) } +
+                artists.map { HistoryStatExclusion("artist", it.id) } +
+                artists.mapNotNull { artist ->
+                    artist.name.trim().takeIf(String::isNotBlank)?.let { name ->
+                        HistoryStatExclusion("name", name, Json.encodeToString(name))
+                    }
+                }
+        dao().clearHistoryStatExclusions()
+        entries.chunked(250).forEach { dao().insertHistoryStatExclusions(it) }
+        block()
+    }
+
 suspend fun MusicDatabase.historyStatisticsTotals(
     sinceMs: Long,
     untilMs: Long,
     catalogArtistIds: Boolean = false,
 ): HistoryTotals =
-    dao().historyStatsTotals(
-        historyStatsQuery(
-            "SELECT COUNT(*) AS playCount, COALESCE(SUM(CASE WHEN e.playTimeKnown THEN e.playTime ELSE 0 END), 0) AS playTimeMs",
-            sinceMs,
-            untilMs,
-            catalogArtistIds,
-        ),
-    )
+    withHistoryStatExclusions {
+        dao().historyStatsTotals(
+            historyStatsQuery(
+                "SELECT COUNT(*) AS playCount, COALESCE(SUM(CASE WHEN e.playTimeKnown THEN e.playTime ELSE 0 END), 0) AS playTimeMs",
+                sinceMs,
+                untilMs,
+                catalogArtistIds,
+            ),
+        )
+    }
 
 private suspend fun MusicDatabase.statGroups(
     sinceMs: Long,
@@ -112,25 +123,27 @@ private suspend fun MusicDatabase.statGroups(
     catalogArtistIds: Boolean,
     songsOnly: Boolean = false,
 ): List<HistoryStatGroup> =
-    dao().historyStatGroups(
-        historyStatsQuery(
-            """SELECT e.songId, COALESCE(h.title, s.title) AS title,
+    withHistoryStatExclusions {
+        dao().historyStatGroups(
+            historyStatsQuery(
+                """SELECT e.songId, COALESCE(h.title, s.title) AS title,
                 COALESCE(h.artists, (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)), '') AS artists,
                 h.artistNamesJson, h.eventId IS NOT NULL AS hasSnapshot,
                 CASE WHEN h.eventId IS NOT NULL THEN h.album ELSE s.albumName END AS album,
                 CASE WHEN h.eventId IS NOT NULL THEN h.albumId ELSE s.albumId END AS albumId,
                 CASE WHEN h.eventId IS NOT NULL THEN h.thumbnailUrl ELSE s.thumbnailUrl END AS thumbnailUrl,
                 COUNT(*) AS playCount, SUM(CASE WHEN e.playTimeKnown THEN e.playTime ELSE 0 END) AS playTimeMs, MAX(e.timestamp) AS lastPlayedAt""",
-            sinceMs,
-            untilMs,
-            catalogArtistIds,
-            if (songsOnly) {
-                "GROUP BY e.songId ORDER BY playCount DESC, lastPlayedAt DESC"
-            } else {
-                "GROUP BY e.songId, h.title, h.artists, h.artistNamesJson, h.album, h.albumId, h.thumbnailUrl, (h.eventId IS NOT NULL) ORDER BY lastPlayedAt DESC"
-            },
-        ),
-    )
+                sinceMs,
+                untilMs,
+                catalogArtistIds,
+                if (songsOnly) {
+                    "GROUP BY e.songId ORDER BY playCount DESC, lastPlayedAt DESC"
+                } else {
+                    "GROUP BY e.songId, h.title, h.artists, h.artistNamesJson, h.album, h.albumId, h.thumbnailUrl, (h.eventId IS NOT NULL) ORDER BY lastPlayedAt DESC"
+                },
+            ),
+        )
+    }
 
 suspend fun MusicDatabase.historySongStatistics(
     sinceMs: Long,
@@ -233,13 +246,15 @@ suspend fun MusicDatabase.historyTimeBuckets(
 ): List<HistoryBucket> {
     val format = if (hourly) "%H" else "%Y-%m-%d"
     val zone = if (localTime) ", 'localtime'" else ""
-    return dao().historyStatBuckets(
-        historyStatsQuery(
-            "SELECT strftime('$format', e.timestamp / 1000, 'unixepoch'$zone) AS bucket, COUNT(*) AS playCount",
-            sinceMs,
-            untilMs,
-            catalogArtistIds,
-            "GROUP BY bucket ORDER BY bucket",
-        ),
-    )
+    return withHistoryStatExclusions {
+        dao().historyStatBuckets(
+            historyStatsQuery(
+                "SELECT strftime('$format', e.timestamp / 1000, 'unixepoch'$zone) AS bucket, COUNT(*) AS playCount",
+                sinceMs,
+                untilMs,
+                catalogArtistIds,
+                "GROUP BY bucket ORDER BY bucket",
+            ),
+        )
+    }
 }
