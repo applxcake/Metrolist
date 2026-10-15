@@ -241,7 +241,6 @@
     <string name="play_music_videos_description">แสดงวิดีโอของเพลงที่มีวิดีโอ (ใช้อินเทอร์เน็ตมากขึ้น)</string>
     <string name="cast_description">เล่นเพลงบนทีวี Chromecast หรือลำโพง Sonos ที่เชื่อมต่อ Wi-Fi เดียวกัน</string>
     <string name="app_language">ภาษาของแอป</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">จำนวนครั้งที่ฟัง</string>
     <string name="statistics_chart_less">น้อย</string>

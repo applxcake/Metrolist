@@ -996,7 +996,6 @@
     <string name="play_music_videos_description">जिन गानों का वीडियो है, उनका वीडियो दिखाएँ (ज़्यादा डेटा लगता है)।</string>
     <string name="cast_description">उसी वाई-फ़ाई से जुड़े अपने टीवी, Chromecast या Sonos स्पीकर पर संगीत चलाएँ।</string>
     <string name="app_language">ऐप की भाषा</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">सुनने की संख्या</string>
     <string name="statistics_chart_less">कम</string>

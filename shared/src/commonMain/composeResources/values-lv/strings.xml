@@ -67,7 +67,6 @@
     <string name="play_music_videos_description">Rādīt video dziesmām, kurām tas ir pieejams (patērē vairāk datu).</string>
     <string name="cast_description">Atskaņot mūziku televizorā, Chromecast vai Sonos skaļruņos, kas pievienoti tam pašam Wi-Fi tīklam.</string>
     <string name="app_language">Lietotnes valoda</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Atskaņošanas reizes</string>
     <string name="statistics_chart_less">Mazāk</string>

@@ -365,7 +365,6 @@
     <string name="play_music_videos_description">اعرض فيديو الأغنية إن وُجد (يستهلك بيانات أكثر).</string>
     <string name="cast_description">شغّل الموسيقى على التلفزيون أو Chromecast أو مكبرات صوت Sonos عبر شبكة Wi-Fi نفسها.</string>
     <string name="app_language">لغة التطبيق</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">مرات الاستماع</string>
     <string name="statistics_chart_less">أقل</string>

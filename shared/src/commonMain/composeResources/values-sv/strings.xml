@@ -1562,7 +1562,6 @@
     <string name="app_language_description">Språket som appen visas på.</string>
     <string name="play_music_videos_description">Visa videon för låtar som har en (använder mer data).</string>
     <string name="cast_description">Spela musik på din tv, Chromecast eller Sonos-högtalare via samma wifi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Lyssningar</string>
     <string name="statistics_chart_less">Färre</string>

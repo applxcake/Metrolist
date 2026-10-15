@@ -262,7 +262,6 @@
     <string name="play_music_videos_description">Показувати відео для пісень, які його мають (використовує більше інтернет-трафіку).</string>
     <string name="cast_description">Слухати музику на телевізорі, Chromecast або колонках Sonos у тій самій мережі Wi-Fi.</string>
     <string name="app_language">Мова застосунку</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Прослуховування</string>
     <string name="statistics_chart_less">Менше</string>

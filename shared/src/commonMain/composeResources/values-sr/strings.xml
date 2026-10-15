@@ -954,7 +954,6 @@
     <string name="app_language_description">Језик на ком се приказује апликација.</string>
     <string name="play_music_videos_description">Прикажи видео за песме које га имају (троши више података).</string>
     <string name="cast_description">Пуштај музику на телевизору, Chromecast уређају или Sonos звучницима на истој Wi-Fi мрежи.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Слушања</string>
     <string name="statistics_chart_less">Мање</string>

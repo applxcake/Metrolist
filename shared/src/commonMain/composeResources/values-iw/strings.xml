@@ -254,7 +254,6 @@
     <string name="play_music_videos_description">הצגת הסרטון של שירים שיש להם סרטון (צורך יותר נתונים).</string>
     <string name="cast_description">השמעת מוזיקה בטלוויזיה, ב-Chromecast או ברמקולי Sonos המחוברים לאותה רשת Wi-Fi.</string>
     <string name="app_language">שפת האפליקציה</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">האזנות</string>
     <string name="statistics_chart_less">פחות</string>

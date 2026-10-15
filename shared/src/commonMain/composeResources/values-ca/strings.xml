@@ -862,6 +862,7 @@
     <string name="recognition_failed_with_code">No s\u0027ha pogut reconèixer (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permís de micròfon no concedit</string>
     <string name="recognition_no_match_try_clearer_section">No s\u0027ha trobat cap coincidència. Proveu un fragment més fort o clar.</string>
+    <string name="recognition_service_temporarily_unavailable">Servei de Shazam temporalment no disponible</string>
     <string name="recognition_too_many_requests">Massa sol·licituds de reconeixement</string>
     <string name="recognize">Reconeix</string>
     <string name="recognize_nearby_music">Reconeix música propera</string>
@@ -1988,7 +1989,6 @@
     <string name="app_language_description">L’idioma en què es mostra l’aplicació.</string>
     <string name="play_music_videos_description">Mostra el vídeo de les cançons que en tenen (consumeix més dades).</string>
     <string name="cast_description">Reprodueix música al televisor, al Chromecast o als altaveus Sonos connectats a la mateixa xarxa Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Escoltes</string>
     <string name="statistics_chart_less">Menys</string>

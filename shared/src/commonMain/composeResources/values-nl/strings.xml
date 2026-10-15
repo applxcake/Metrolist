@@ -1160,7 +1160,6 @@
     <string name="app_language_description">De taal waarin de app wordt weergegeven.</string>
     <string name="play_music_videos_description">Toon de video bij nummers die er een hebben (verbruikt meer data).</string>
     <string name="cast_description">Speel muziek af op je tv, Chromecast of Sonos-speakers via hetzelfde wifi-netwerk.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Luisterbeurten</string>
     <string name="statistics_chart_less">Minder</string>

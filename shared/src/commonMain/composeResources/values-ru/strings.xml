@@ -2063,7 +2063,6 @@
     <string name="app_language_description">Язык, на котором отображается приложение.</string>
     <string name="play_music_videos_description">Показывать видео для песен, у которых оно есть (расходует больше интернет-трафика).</string>
     <string name="cast_description">Слушать музыку на телевизоре, Chromecast или колонках Sonos в той же сети Wi-Fi.</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Прослушивания</string>
     <string name="statistics_chart_less">Меньше</string>

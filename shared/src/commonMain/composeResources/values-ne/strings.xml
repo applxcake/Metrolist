@@ -961,7 +961,6 @@
     <string name="app_language_description">एप देखाइने भाषा।</string>
     <string name="play_music_videos_description">भिडियो भएका गीतको भिडियो देखाउनुहोस् (बढी डेटा खर्च हुन्छ)।</string>
     <string name="cast_description">उही वाइफाइमा जोडिएका आफ्नो टिभी, Chromecast वा Sonos स्पिकरमा सङ्गीत बजाउनुहोस्।</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">सुनेको सङ्ख्या</string>
     <string name="statistics_chart_less">कम</string>

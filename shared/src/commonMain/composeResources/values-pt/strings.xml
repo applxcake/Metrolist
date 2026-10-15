@@ -181,7 +181,7 @@
     <string name="storage">Armazenamento</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade dos vídeos músicas</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada nos vídeos musicais</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para este vídeo musical</string>
@@ -680,7 +680,6 @@
     <string name="play_music_videos_description">Mostra o vídeo das músicas que o têm (consome mais dados).</string>
     <string name="cast_description">Reproduz música na tua televisão, Chromecast ou colunas Sonos ligados à mesma rede Wi-Fi.</string>
     <string name="app_language">Idioma da aplicação</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Reproduções</string>
     <string name="statistics_chart_less">Menos</string>
@@ -689,6 +688,12 @@
     <string name="collection_sort_most_played">Mais reproduzidas</string>
     <string name="library_grid_columns">Colunas da grelha da biblioteca</string>
     <string name="artist_play_all">Reproduzir tudo</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="one">%1$d transferencia falhou</item>
+        <item quantity="many">%1$d transferencias falharam</item>
+        <item quantity="other">%1$d transferencias falharam</item>
+    </plurals>
+    <string name="download_paused">Pausado</string>
     <string name="subscribed_to_artist">Subscrição de %1$s confirmada</string>
     <string name="subscribe">Subscrever</string>
     <string name="unsubscribe">Cancelar subscrição</string>

@@ -66,7 +66,6 @@
     <string name="play_music_videos_description">جن گانوں کی ویڈیو ہے ان کی ویڈیو دکھائیں (زیادہ ڈیٹا خرچ ہوتا ہے)۔</string>
     <string name="cast_description">اسی وائی فائی سے جڑے اپنے ٹی وی، Chromecast یا Sonos اسپیکروں پر موسیقی چلائیں۔</string>
     <string name="app_language">ایپ کی زبان</string>
-
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">سننے کی تعداد</string>
     <string name="statistics_chart_less">کم</string>
